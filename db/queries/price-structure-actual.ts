@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   creatives,
@@ -98,29 +98,49 @@ const PRODUCT_NET = sql`CASE WHEN o.lines_qty IS NULL THEN NULL
   WHEN o.subtotal IS NOT NULL THEN o.subtotal - o.discount
   ELSE o.net - o.fees END`;
 
+/**
+ * One row per order LINE of the range (`o` = the orders CTE): its key, the
+ * line's share of its order's product money (`net`, before VAT), the price
+ * paid for it (`price`: that share × the order's total ÷ net, whole SAR incl.
+ * VAT) and the unit cost in force on the order's day.
+ */
+function pricedLines(acct: string): SQL {
+  const net = sql`(${PRODUCT_NET}) * CASE WHEN o.lines_total > 0
+         THEN COALESCE(${storeOrderItems.lineTotalSar}, 0) / o.lines_total
+         ELSE ${storeOrderItems.quantity}::numeric / NULLIF(o.lines_qty, 0) END`;
+  return sql`
+    SELECT COALESCE(${lineProductKey}, ${UNNAMED}) AS k,
+           ${storeOrderItems.sku} AS sku,
+           ${storeOrderItems.name} AS name,
+           ${storeOrderItems.quantity} AS q,
+           o.outcome, o.pm,
+           ${net} AS net,
+           COALESCE(ROUND(${net} * o.total / NULLIF(o.net, 0)), 0)::int AS price,
+           ${lineUnitCost} AS unit_cost
+      FROM ${storeOrderItems}
+      JOIN o ON o.id = ${storeOrderItems.storeOrderId}
+      JOIN ${storeOrders} ON ${storeOrders.id} = ${storeOrderItems.storeOrderId}
+     WHERE ${storeOrderItems.accountId} = ${acct}`;
+}
+
 export async function actualFacts(from: string, to: string, ratesFrom: string): Promise<ActualFacts> {
   const acct = await getActiveAccountId();
 
   // 1 · Lines: product net spread by line totals (by quantity when every
-  //     line total is zero/missing), the cost in force on the order's day.
+  //     line total is zero/missing), the cost in force on the order's day,
+  //     and the PRICE PAID per line (whole SAR incl. VAT) the offer is
+  //     matched by (2026-12-01).
   const lineRows = await db.execute<Record<string, string | number | null>>(sql`
-    WITH o AS MATERIALIZED (${ordersCte(acct, from, to)})
-    SELECT COALESCE(${lineProductKey}, ${UNNAMED}) AS k,
-           MAX(${storeOrderItems.name}) AS name,
-           ${storeOrderItems.quantity} AS q,
-           o.outcome, o.pm,
+    WITH o AS MATERIALIZED (${ordersCte(acct, from, to)}),
+    l AS (${pricedLines(acct)})
+    SELECT l.k, MAX(l.name) AS name, l.q, l.price, l.outcome, l.pm,
            count(*)::int AS lines,
-           COALESCE(SUM(${storeOrderItems.quantity}), 0)::int AS units,
-           COALESCE(SUM((${PRODUCT_NET}) * CASE WHEN o.lines_total > 0
-                 THEN COALESCE(${storeOrderItems.lineTotalSar}, 0) / o.lines_total
-                 ELSE ${storeOrderItems.quantity}::numeric / NULLIF(o.lines_qty, 0) END), 0) AS revenue,
-           COALESCE(SUM(${storeOrderItems.quantity} * ${lineUnitCost}), 0) AS cogs,
-           COALESCE(SUM(${storeOrderItems.quantity}) FILTER (WHERE ${lineUnitCost} IS NULL), 0)::int AS uncosted
-      FROM ${storeOrderItems}
-      JOIN o ON o.id = ${storeOrderItems.storeOrderId}
-      JOIN ${storeOrders} ON ${storeOrders.id} = ${storeOrderItems.storeOrderId}
-     WHERE ${storeOrderItems.accountId} = ${acct}
-     GROUP BY 1, ${storeOrderItems.quantity}, o.outcome, o.pm
+           COALESCE(SUM(l.q), 0)::int AS units,
+           COALESCE(SUM(l.net), 0) AS revenue,
+           COALESCE(SUM(l.q * l.unit_cost), 0) AS cogs,
+           COALESCE(SUM(l.q) FILTER (WHERE l.unit_cost IS NULL), 0)::int AS uncosted
+      FROM l
+     GROUP BY l.k, l.q, l.price, l.outcome, l.pm
   `);
 
   // 2 · Orders: totals, VAT, net and its product / fees split.
@@ -159,6 +179,7 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
     productKey: String(r.k),
     name: r.name === null ? null : String(r.name),
     quantity: num(r.q),
+    price: num(r.price),
     outcome: String(r.outcome) as Outcome,
     paymentMethod: String(r.pm),
     lines: num(r.lines),
@@ -226,7 +247,12 @@ export async function actualMappings(): Promise<ActualMappings> {
       .from(psSkuMappings)
       .where(eq(psSkuMappings.accountId, acct)),
     await db
-      .select({ k: psSkuOfferMappings.productKey, q: psSkuOfferMappings.quantity, o: psSkuOfferMappings.psOfferId })
+      .select({
+        k: psSkuOfferMappings.productKey,
+        q: psSkuOfferMappings.quantity,
+        p: psSkuOfferMappings.priceSar,
+        o: psSkuOfferMappings.psOfferId,
+      })
       .from(psSkuOfferMappings)
       .where(eq(psSkuOfferMappings.accountId, acct)),
     await db
@@ -236,9 +262,17 @@ export async function actualMappings(): Promise<ActualMappings> {
   ];
   return {
     skuProduct: Object.fromEntries(sku.map((r) => [r.k, r.p])),
-    skuOffer: Object.fromEntries(offer.map((r) => [skuOfferKey(r.k, r.q), r.o])),
+    skuOffer: Object.fromEntries(offer.map((r) => [skuOfferKey(r.k, r.q, r.p), r.o])),
     adProduct: Object.fromEntries(ad.map((r) => [r.id, r.p])),
   };
+}
+
+/** One price point of a SKU: its lines at one quantity and one price paid. */
+export interface PricePoint {
+  quantity: number;
+  /** Whole SAR incl. VAT, per line (see `LineFact.price`). */
+  price: number;
+  lines: number;
 }
 
 export interface MappingSku {
@@ -247,36 +281,43 @@ export interface MappingSku {
   name: string | null;
   /** Units sold in the window. */
   units: number;
-  /** The line quantities seen in the window, ascending. */
-  quantities: number[];
+  /** Its price points in the window, most lines first. */
+  prices: PricePoint[];
 }
 
 /**
- * Every SKU the brand's order lines carried over the window, most sold first,
- * with the quantities its lines came in — what the mapping screen lists.
+ * Every SKU the brand's order lines carried over the window, with its price
+ * points (quantity × price paid, the way the offer is matched) — what the
+ * mapping screen lists. Lost orders count too: a price is a price.
  */
 export async function mappingSkus(from: string, to: string): Promise<MappingSku[]> {
   const acct = await getActiveAccountId();
-  const rows = await db.execute<Record<string, string | number | number[] | null>>(sql`
-    SELECT ${lineProductKey} AS k, MAX(${storeOrderItems.sku}) AS sku, MAX(${storeOrderItems.name}) AS name,
-           COALESCE(SUM(${storeOrderItems.quantity}), 0)::int AS units,
-           array_agg(DISTINCT ${storeOrderItems.quantity} ORDER BY ${storeOrderItems.quantity}) AS qs
-      FROM ${storeOrderItems}
-      JOIN ${storeOrders} ON ${storeOrders.id} = ${storeOrderItems.storeOrderId}
-     WHERE ${storeOrderItems.accountId} = ${acct}
-       AND ${storeOrders.orderDate} >= ${from}
-       AND ${storeOrders.orderDate} <= ${to}
-       AND ${lineProductKey} IS NOT NULL
-     GROUP BY 1
-     ORDER BY units DESC, k
+  const rows = await db.execute<Record<string, string | number | null>>(sql`
+    WITH o AS MATERIALIZED (${ordersCte(acct, from, to)}),
+    l AS (${pricedLines(acct)})
+    SELECT l.k, MAX(l.sku) AS sku, MAX(l.name) AS name, l.q, l.price, count(*)::int AS lines
+      FROM l
+     WHERE l.k <> ${UNNAMED}
+     GROUP BY l.k, l.q, l.price
   `);
-  return rows.map((r) => ({
-    productKey: String(r.k),
-    sku: r.sku === null ? null : String(r.sku),
-    name: r.name === null ? null : String(r.name),
-    units: num(r.units),
-    quantities: (Array.isArray(r.qs) ? r.qs : []).map(Number),
-  }));
+  const by = new Map<string, MappingSku>();
+  for (const r of rows) {
+    const k = String(r.k);
+    const s = by.get(k) ?? {
+      productKey: k,
+      sku: r.sku === null ? null : String(r.sku),
+      name: r.name === null ? null : String(r.name),
+      units: 0,
+      prices: [],
+    };
+    const q = num(r.q);
+    const lines = num(r.lines);
+    s.units += q * lines;
+    s.prices.push({ quantity: q, price: num(r.price), lines });
+    by.set(k, s);
+  }
+  for (const s of by.values()) s.prices.sort((a, b) => b.lines - a.lines || a.quantity - b.quantity || b.price - a.price);
+  return [...by.values()];
 }
 
 /** The brand's Library products (active and archived) for the ad-product mapping. */
@@ -327,19 +368,25 @@ export async function setSkuProduct(
   }
 }
 
-/** Map a SKU at a quantity to an offer (null clears it). */
+/**
+ * The user's offer for a SKU at a quantity and a price paid (null price = the
+ * quantity at any price, the pre-2026-12-01 form). A null offer clears the
+ * choice — the line goes back to being matched by price.
+ */
 export async function setSkuOffer(
   exec: Exec,
   acct: string,
   userId: string,
   productKey: string,
   quantity: number,
+  priceSar: number | null,
   psOfferId: string | null,
 ): Promise<void> {
   const where = and(
     eq(psSkuOfferMappings.accountId, acct),
     eq(psSkuOfferMappings.productKey, productKey),
     eq(psSkuOfferMappings.quantity, quantity),
+    priceSar === null ? isNull(psSkuOfferMappings.priceSar) : eq(psSkuOfferMappings.priceSar, priceSar),
   );
   if (psOfferId === null) {
     await exec.delete(psSkuOfferMappings).where(where);
@@ -347,9 +394,9 @@ export async function setSkuOffer(
   }
   await exec
     .insert(psSkuOfferMappings)
-    .values({ accountId: acct, productKey, quantity, psOfferId, updatedBy: userId })
+    .values({ accountId: acct, productKey, quantity, priceSar, psOfferId, updatedBy: userId })
     .onConflictDoUpdate({
-      target: [psSkuOfferMappings.accountId, psSkuOfferMappings.productKey, psSkuOfferMappings.quantity],
+      target: [psSkuOfferMappings.accountId, psSkuOfferMappings.productKey, psSkuOfferMappings.quantity, psSkuOfferMappings.priceSar],
       set: { psOfferId, updatedBy: userId, updatedAt: sql`now()` },
     });
 }

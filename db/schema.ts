@@ -2101,16 +2101,21 @@ export const psSkuOfferMappings = pgTable(
     accountId: accountId(),
     productKey: text("product_key").notNull(),
     quantity: integer("quantity").notNull(),
+    /**
+     * The price paid per order line, whole SAR incl. VAT (2026-12-01): the
+     * offer is matched by price, and a row here is the user's choice for one
+     * price point. NULL = a quantity-wide choice (every row before that day).
+     */
+    priceSar: integer("price_sar"),
     psOfferId: varchar("ps_offer_id", { length: 200 }).notNull(),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
-    accountKeyQtyUnique: uniqueIndex("ps_sku_offer_mappings_account_key_qty_idx").on(
-      t.accountId,
-      t.productKey,
-      t.quantity,
-    ),
+    // NULLS NOT DISTINCT: one quantity-wide row per (SKU, quantity), like a price.
+    accountKeyQtyPriceUq: unique("ps_sku_offer_mappings_key_qty_price_uq")
+      .on(t.accountId, t.productKey, t.quantity, t.priceSar)
+      .nullsNotDistinct(),
   }),
 );
 

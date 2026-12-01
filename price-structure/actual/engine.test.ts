@@ -16,6 +16,7 @@ function line(p: Partial<LineFact>): LineFact {
     productKey: "S005-Black",
     name: "Ultra 3",
     quantity: 1,
+    price: 0,
     outcome: "delivered",
     paymentMethod: "mada",
     lines: 10,
@@ -69,7 +70,7 @@ function facts(over: Partial<ActualFacts> = {}): ActualFacts {
 }
 const mapped: ActualMappings = {
   skuProduct: { "S005-Black": ultra.id },
-  skuOffer: { [skuOfferKey("S005-Black", 1)]: single.id },
+  skuOffer: { [skuOfferKey("S005-Black", 1, null)]: single.id },
   adProduct: { "lib-ultra": ultra.id },
 };
 

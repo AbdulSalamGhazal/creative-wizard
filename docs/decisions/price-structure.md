@@ -109,19 +109,28 @@ module.
   order with no products (an upload), WITHHOLDS the CML, the COGS and the
   plan → actual bridge ("Incomplete", with the way to fix it). A lost unit
   needs no cost.
-- **The mapping is per BRAND, explicit, and changes no total**: a Salla line
-  key (SKU, or name) → a Pricing product; that key × a line QUANTITY → an
-  offer (user decision: "quantity decides"); a Library product → the Pricing
-  product its ad spend counts against. A key with no product, a product the
-  open version lacks, a quantity with no offer, spend on an unmapped Library
+- **The mapping is per BRAND and changes no total**: a Salla line key (SKU,
+  or name) → a Pricing product, chosen by the user; a Library product → the
+  Pricing product its ad spend counts against. **The OFFER is the price
+  paid** (user decision 2026-12-01, replacing "quantity decides": most offers
+  are one unit at a discount): each line is priced as paid — its share of
+  the order's product money after coupons and offers × total ÷ net, whole
+  SAR incl. VAT — and goes to (1) the user's choice for that SKU · quantity ·
+  price, else (2) their quantity-wide choice (rows saved before 2026-12-01),
+  else (3) the product's offer with as many units whose price is within 1%
+  (never under 1 SAR), else "No offer" — never a guess
+  (`price-structure/actual/offer-match.ts`). A key with no product, a product
+  the open version lacks, a price with no offer, spend on an unmapped Library
   product: each stays its own visible row and still counts in every total.
-  Re-pointing a SKU to another product drops its offers. Writes need
-  `price_structure.edit`; ids are re-validated against the brand's versions.
+  Re-pointing a SKU to another product drops its offer choices. Writes need
+  `price_structure.edit`, go in batches of one kind (select many, map in one
+  go — one transaction, one audit row); ids are re-validated against the
+  brand's versions.
 - **The plan → actual bridge adds up exactly**: plan CML for the same days
   (the open version's active plan) → orders · mix · delivery rate · prices
   sold · unit costs · ad spend · not in the plan → actual CML, by sequential
   substitution over the MAPPED offers; "not in the plan" carries fees,
-  unmapped SKUs, no-offer quantities and orders without products.
+  unmapped SKUs, no-offer prices and orders without products.
 - **The MCP reads Actual CML, and only that** (user decision 2026-11-27,
   reopening 2026-11-11): `get_actual_cml` runs the page's own facts, mappings
   and `computeActual` against a version's active plan (named, else the one
@@ -175,6 +184,19 @@ module.
   ORDER (sub_total − discount) makes the answer irrelevant to Actual. Whether
   Store · Insights' gross profit (line totals ÷ 1.15 − COGS) is reduced by
   order-level coupons and offers is still to verify (store.md).
+
+- **2026-12-01 — the mapping page made easy, and offers matched by price.**
+  The user found mapping slow ("sorting by name, select multiple, assign in
+  one go") and, shown offers by quantity, pointed out the flaw: their offers
+  are mostly ONE unit at different discounts (Ultra 3: 299 full price, 284.05
+  with a 5% coupon, 269.10 at 10% off), so the quantity can't tell them
+  apart. Checked on real Salla orders before building. Now: search, sort
+  (name A to Z by default, units, SKU), filters All · Not mapped · Needs an
+  offer · Mapped, checkboxes with a bar that maps every selected SKU or
+  Library product in one go; each mapped SKU lists its price points with the
+  offer each one matched, and a pick per price overrides it. Migration:
+  `ps_sku_offer_mappings.price_sar` (NULL = the old quantity-wide row, kept
+  and still honoured, shown with "Match by price" to drop it).
 
 - **2026-11-27 — the undelivered-order cost removed.** Planning the Store
   integration (real-money actual CML) raised whether actual CML should

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getActiveAccountId } from "@/lib/tenant";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
@@ -15,16 +15,18 @@ import {
   setSkuProduct,
 } from "@/db/queries/price-structure-actual";
 import { psSkuMappings } from "@/db/schema";
-import { mappingChangeSchema } from "@/validators/price-structure";
+import { mappingBatchSchema } from "@/validators/price-structure";
 import type { Product } from "@/price-structure/engine/types";
 
 /**
- * Pricing · Actual — the mapping writes (2026-11-27). Per BRAND: a SKU → a
- * Pricing product, a SKU at a quantity → an offer, a Library product's ad
- * spend → a Pricing product. Needs `price_structure.edit` (viewers see the
- * mapping read-only). A product or offer id must exist in one of the brand's
- * versions — a caller-supplied id is re-validated against the active brand
- * before it is written (tenancy rule 4). Audited one row per change.
+ * Pricing · Actual — the mapping writes (2026-11-27; batches 2026-12-01). Per
+ * BRAND: a SKU → a Pricing product, a SKU at a quantity and a price paid → an
+ * offer (the user's choice over the automatic price match), a Library
+ * product's ad spend → a Pricing product. A batch (many SKUs or Library
+ * products mapped in one go) is ONE kind of change, saved in one transaction
+ * and audited as one row. Needs `price_structure.edit`. A product or offer id
+ * must exist in one of the brand's versions — a caller-supplied id is
+ * re-validated against the active brand before it is written (tenancy rule 4).
  */
 export interface MappingResult {
   ok: boolean;
@@ -42,13 +44,13 @@ function revalidateSafe() {
   }
 }
 
-export async function saveMapping(input: unknown): Promise<MappingResult> {
+export async function saveMappings(input: unknown): Promise<MappingResult> {
   try {
     const { user, access } = await requirePriceStructureAccess();
     if (!access.edit) return { ok: false, error: EDIT_REFUSED };
-    const parsed = mappingChangeSchema.safeParse(input);
+    const parsed = mappingBatchSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
-    const change = parsed.data;
+    const batch = parsed.data;
     const acct = await getActiveAccountId();
 
     // Every product the brand's versions know, by id (a copy keeps its ids,
@@ -56,52 +58,70 @@ export async function saveMapping(input: unknown): Promise<MappingResult> {
     const known = new Map<string, Product>();
     for (const v of await listVersions(acct)) for (const p of v.data.products) if (!known.has(p.id)) known.set(p.id, p);
 
-    let to: string | null = null;
-    let libraryName: string | null = null;
-    if (change.what === "sku") {
-      if (change.psProductId !== null) {
-        const p = known.get(change.psProductId);
-        if (!p) return { ok: false, error: STALE };
-        to = p.name;
+    // Resolve and re-validate EVERYTHING before the transaction (prod's pool is one connection).
+    const tos = new Set<string | null>();
+    const keys: string[] = [];
+    let offerProduct: Map<string, string> | null = null;
+    for (const c of batch) {
+      if (c.what === "sku" || c.what === "ads") {
+        if (c.psProductId !== null) {
+          const p = known.get(c.psProductId);
+          if (!p) return { ok: false, error: STALE };
+          tos.add(p.name);
+        } else tos.add(null);
       }
-      await db.transaction((tx) => setSkuProduct(tx, acct, user.id, change.productKey, change.psProductId));
-    } else if (change.what === "offer") {
-      if (change.psOfferId !== null) {
-        const [row] = await db
-          .select({ p: psSkuMappings.psProductId })
-          .from(psSkuMappings)
-          .where(and(eq(psSkuMappings.accountId, acct), eq(psSkuMappings.productKey, change.productKey)));
-        if (!row) return { ok: false, error: "Choose the SKU's product first." };
-        const offer = known.get(row.p)?.offers.find((o) => o.id === change.psOfferId);
-        if (!offer) return { ok: false, error: STALE };
-        to = offer.name;
+      if (c.what === "ads") {
+        const name = await libraryProductInAccount(db, acct, c.productId);
+        if (name === null) return { ok: false, error: "That Library product isn't in this brand. Reload to see the latest." };
+        keys.push(name);
+      } else keys.push(c.productKey);
+      if (c.what === "offer") {
+        if (!offerProduct) {
+          const rows = await db
+            .select({ k: psSkuMappings.productKey, p: psSkuMappings.psProductId })
+            .from(psSkuMappings)
+            .where(
+              and(
+                eq(psSkuMappings.accountId, acct),
+                inArray(psSkuMappings.productKey, batch.map((x) => (x.what === "offer" ? x.productKey : ""))),
+              ),
+            );
+          offerProduct = new Map(rows.map((r) => [r.k, r.p]));
+        }
+        if (c.psOfferId !== null) {
+          const psId = offerProduct.get(c.productKey);
+          if (!psId) return { ok: false, error: "Choose the SKU's product first." };
+          const offer = known.get(psId)?.offers.find((o) => o.id === c.psOfferId);
+          if (!offer) return { ok: false, error: STALE };
+          tos.add(offer.name);
+        } else tos.add(null);
       }
-      await setSkuOffer(db, acct, user.id, change.productKey, change.quantity, change.psOfferId);
-    } else {
-      libraryName = await libraryProductInAccount(db, acct, change.productId);
-      if (libraryName === null) {
-        return { ok: false, error: "That Library product isn't in this brand. Reload to see the latest." };
-      }
-      if (change.psProductId !== null) {
-        const p = known.get(change.psProductId);
-        if (!p) return { ok: false, error: STALE };
-        to = p.name;
-      }
-      await setAdProduct(db, acct, user.id, change.productId, change.psProductId);
     }
 
+    await db.transaction(async (tx) => {
+      for (const c of batch) {
+        if (c.what === "sku") await setSkuProduct(tx, acct, user.id, c.productKey, c.psProductId);
+        else if (c.what === "offer") await setSkuOffer(tx, acct, user.id, c.productKey, c.quantity, c.price, c.psOfferId);
+        else await setAdProduct(tx, acct, user.id, c.productId, c.psProductId);
+      }
+    });
+
     revalidateSafe();
+    const first = batch[0]!;
+    const to = tos.size === 1 ? [...tos][0]! : null;
     await logAudit({
       action: AUDIT_ACTIONS.PS_MAPPING_UPDATE,
       entityType: "price_structure",
       actorUserId: user.id,
       accountId: acct,
-      meta:
-        change.what === "ads"
-          ? { what: "ads", key: libraryName, productId: change.productId, to }
-          : change.what === "offer"
-            ? { what: "offer", key: change.productKey, quantity: change.quantity, to }
-            : { what: "sku", key: change.productKey, to },
+      meta: {
+        what: first.what,
+        key: keys[0],
+        ...(batch.length > 1 ? { count: batch.length, keys: keys.slice(0, 50) } : {}),
+        ...(first.what === "offer" && batch.length === 1 ? { quantity: first.quantity, price: first.price } : {}),
+        ...(first.what === "ads" ? { productId: first.productId } : {}),
+        to,
+      },
     });
     return { ok: true };
   } catch (err) {

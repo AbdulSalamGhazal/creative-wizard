@@ -24,6 +24,7 @@ import {
 import {
   actualFacts,
   actualMappings,
+  mappingSkus,
   setAdProduct,
   setSkuOffer,
   setSkuProduct,
@@ -150,6 +151,24 @@ describe("actualFacts", () => {
     expect(by("SKU-C", 1)).toMatchObject({ outcome: "lost", uncostedUnits: 1 });
   });
 
+  it("prices each line as paid: its share of the product money after coupons, incl. VAT, whole SAR", async () => {
+    const f = await actualFacts(FROM, TO, "2026-04-01");
+    const by = (k: string, q: number) => f.lines.find((l) => l.productKey === k && l.quantity === q)!;
+    // The real order: 260 − 13 coupon = 247 net → 284.05 incl. VAT.
+    expect(by("SKU-A", 1).price).toBe(284);
+    // o2: 480 net over lines of 345 and 207, × 575 / 500.
+    expect(by("SKU-A", 2).price).toBe(Math.round(((480 * 345) / 552) * 1.15));
+    const skus = await mappingSkus(FROM, TO);
+    const a = skus.find((s) => s.productKey === "SKU-A")!;
+    expect(a.units).toBe(3);
+    expect(a.prices.map((p) => [p.quantity, p.price, p.lines]).sort()).toEqual(
+      [
+        [1, 284, 1],
+        [2, Math.round(((480 * 345) / 552) * 1.15), 1],
+      ].sort(),
+    );
+  });
+
   it("delivery rates read closed FEED orders of the window only", async () => {
     const f = await actualFacts(FROM, TO, "2026-04-01");
     const cod = f.rates.find((r) => r.paymentMethod === "cod")!;
@@ -180,7 +199,7 @@ describe("mappings", () => {
     const data = sampleVersionData();
     const p = data.products[0]!;
     await db.transaction((tx) => setSkuProduct(tx, ACCOUNT_A, null as unknown as string, "SKU-A", p.id));
-    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, p.offers[0]!.id);
+    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, null, p.offers[0]!.id);
     const [lib] = await db
       .select({ id: products.id })
       .from(products)
@@ -191,7 +210,7 @@ describe("mappings", () => {
 
     const m = await actualMappings();
     expect(m.skuProduct["SKU-A"]).toBe(p.id);
-    expect(m.skuOffer[skuOfferKey("SKU-A", 1)]).toBe(p.offers[0]!.id);
+    expect(m.skuOffer[skuOfferKey("SKU-A", 1, null)]).toBe(p.offers[0]!.id);
     setAccount(ACCOUNT_B);
     expect((await actualMappings()).skuProduct).toEqual({});
     setAccount(ACCOUNT_A);
@@ -210,6 +229,17 @@ describe("mappings", () => {
       r.withoutProductsNet -
       r.adsNotMappedSpend;
     expect(rows).toBeCloseTo(r.cml, 6);
+
+    // A choice per price sits beside the quantity-wide one; saving again replaces, null clears.
+    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, 284, p.offers[1]!.id);
+    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, 284, p.offers[0]!.id);
+    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, null, p.offers[1]!.id);
+    const m2 = await actualMappings();
+    expect(m2.skuOffer[skuOfferKey("SKU-A", 1, 284)]).toBe(p.offers[0]!.id);
+    expect(m2.skuOffer[skuOfferKey("SKU-A", 1, null)]).toBe(p.offers[1]!.id);
+    expect(Object.keys(m2.skuOffer).filter((k) => k.startsWith("SKU-A"))).toHaveLength(2);
+    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, 284, null);
+    expect((await actualMappings()).skuOffer[skuOfferKey("SKU-A", 1, 284)]).toBeUndefined();
 
     // Re-pointing the SKU at another product drops its offers (they were the old product's).
     await db.transaction((tx) => setSkuProduct(tx, ACCOUNT_A, null as unknown as string, "SKU-A", data.products[1]!.id));

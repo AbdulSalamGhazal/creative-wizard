@@ -31,6 +31,12 @@ export interface LineFact {
   /** The line's product name, for display. */
   name: string | null;
   quantity: number;
+  /**
+   * What the customer paid for ONE such line, whole SAR INCL. VAT, after
+   * coupons and offers (2026-12-01): the line's share of its order's product
+   * money × the order's total ÷ net. The offer is matched by this price.
+   */
+  price: number;
   outcome: Outcome;
   paymentMethod: string;
   /** How many lines (one line = one "order of this offer"). */
@@ -92,7 +98,11 @@ export interface ActualFacts {
 export interface ActualMappings {
   /** productKey → Pricing product id. */
   skuProduct: Record<string, string>;
-  /** `${productKey}${KEY_SEP}${quantity}` → Pricing offer id. */
+  /**
+   * The user's offer choices: `skuOfferKey(productKey, quantity, price)` →
+   * Pricing offer id. `price` null = every price of that quantity (rows
+   * saved before offers were matched by price, 2026-12-01).
+   */
   skuOffer: Record<string, string>;
   /** Library product id → Pricing product id. */
   adProduct: Record<string, string>;
@@ -101,6 +111,6 @@ export interface ActualMappings {
 /** U+0001, the house composite-key separator (never U+0000 — CLAUDE.md traps). */
 export const KEY_SEP = "\u0001";
 
-export function skuOfferKey(productKey: string, quantity: number): string {
-  return `${productKey}${KEY_SEP}${quantity}`;
+export function skuOfferKey(productKey: string, quantity: number, price: number | null): string {
+  return `${productKey}${KEY_SEP}${quantity}${KEY_SEP}${price ?? ""}`;
 }

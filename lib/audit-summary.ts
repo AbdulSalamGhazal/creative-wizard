@@ -196,12 +196,25 @@ export function metaSummary(row: AuditSummaryInput): string | null {
       return sections.length ? sections.join(", ") : null;
     }
     case "price_structure.mapping_update": {
-      // { what: "SKU" | "offer" | "ads", key, quantity?, to: name | null }
+      // { what: "sku" | "offer" | "ads", key, count?, quantity?, price?, to: name | null }
+      // count (2026-12-01) = a batch: many SKUs / Library products mapped at once.
       const what = m.what as string | undefined;
       const key = m.key as string | undefined;
       const to = m.to as string | null | undefined;
       const q = m.quantity as number | undefined;
-      const subject = what === "ads" ? `ads of ${fmtVal(key)}` : q ? `${fmtVal(key)} × ${q}` : fmtVal(key);
+      const price = m.price as number | null | undefined;
+      const count = m.count as number | undefined;
+      const subject = count
+        ? what === "ads"
+          ? `ads of ${plural(count, "Library product")}`
+          : what === "offer"
+            ? plural(count, "price point")
+            : plural(count, "SKU")
+        : what === "ads"
+          ? `ads of ${fmtVal(key)}`
+          : q
+            ? `${fmtVal(key)} × ${q}${typeof price === "number" ? ` at ${price}` : ""}`
+            : fmtVal(key);
       return join([subject, to ? `→ ${to}` : "cleared"]);
     }
     case "price_structure.version_create":

@@ -1,8 +1,8 @@
 import { evaluateOffer, type OfferResult } from "../engine/evaluate";
 import { planLines } from "../engine/blend";
 import type { Offer, Plan, Product, VersionData } from "../engine/types";
+import { offerMatcher } from "./offer-match";
 import {
-  skuOfferKey,
   type ActualFacts,
   type ActualMappings,
   type DeliveryRateFact,
@@ -252,6 +252,7 @@ export function computeActual(
   let deliveredCogs = 0;
   let uncostedUnits = 0;
   const uncostedSkus = new Set<string>();
+  const matcher = offerMatcher(settings, mappings);
   for (const l of facts.lines) {
     const f = factor(l.outcome, l.paymentMethod);
     const m: Money = {
@@ -281,7 +282,8 @@ export function computeActual(
       ({ productId: product.id, name: product.name, colorSlot: product.colorSlot, offers: [], adSpend: 0, cml: 0, ...zero() } satisfies ProductRow);
     add(prow, m);
     productRows.set(product.id, prow);
-    const offerId = mappings.skuOffer[skuOfferKey(l.productKey, l.quantity)];
+    // The offer: the user's choice, else the nearest price (`offer-match.ts`).
+    const { offerId } = matcher.match(product, l.productKey, l.quantity, l.price);
     const offer = offerId ? product.offers.find((o) => o.id === offerId) : undefined;
     const okey = `${product.id}:${offer?.id ?? ""}`;
     const orow = offerRows.get(okey) ?? { offerId: offer?.id ?? null, name: offer?.name ?? "No offer", ...zero() };
