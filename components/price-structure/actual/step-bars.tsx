@@ -55,8 +55,9 @@ export function StepBars({ bars, signed = false }: { bars: readonly StepBar[]; s
             />
           </span>
           <span className={cn("text-right tabular-nums", b.strong && "font-medium")}>
-            {signed && b.kind === "step" && b.value > 0 ? "+" : ""}
-            {money0(b.value)}
+            {signed && b.kind === "step" && Math.round(b.value) > 0 ? "+" : ""}
+            {/* Rounded first, so a remainder under 0.5 reads 0, never "−0". */}
+            {money0(Math.round(b.value) || 0)}
           </span>
         </li>
       ))}

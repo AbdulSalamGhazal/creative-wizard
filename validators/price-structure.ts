@@ -56,33 +56,3 @@ export const actualParamsSchema = z.object({
   to: z.string().date().optional().catch(undefined),
 });
 
-/** A Pricing document id (product or offer) — the version schema's own bound. */
-const psId = z.string().min(1).max(200);
-/** The Store's line key: a SKU, or a name when Salla sent none. */
-const productKey = z.string().trim().min(1).max(500);
-
-/** One mapping change; `null` clears it. */
-export const mappingChangeSchema = z.discriminatedUnion("what", [
-  z.object({ what: z.literal("sku"), productKey, psProductId: psId.nullable() }),
-  z.object({
-    what: z.literal("offer"),
-    productKey,
-    quantity: z.number().int().min(1).max(1000),
-    /** The price point (whole SAR incl. VAT); null = this quantity at any price. */
-    price: z.number().int().min(0).max(10_000_000).nullable(),
-    psOfferId: psId.nullable(),
-  }),
-  z.object({ what: z.literal("ads"), productId: z.string().uuid(), psProductId: psId.nullable() }),
-]);
-
-export type MappingChange = z.infer<typeof mappingChangeSchema>;
-
-/**
- * A batch of mapping changes, saved together (2026-12-01: select many SKUs or
- * Library products, map them in one go). One kind per batch.
- */
-export const mappingBatchSchema = z
-  .array(mappingChangeSchema)
-  .min(1)
-  .max(500)
-  .refine((b) => b.every((c) => c.what === b[0]!.what), "One kind of mapping per batch");

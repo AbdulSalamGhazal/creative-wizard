@@ -577,14 +577,39 @@ describe("product costs and COGS", () => {
     vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_A);
 
     const products = await listStoreProducts("2026-11-23");
+    // A product is its Salla name (colours folded), with each colour listed.
     expect(products.map((p) => [p.productKey, p.currentCost])).toEqual(
       expect.arrayContaining([
-        ["S005-Black", null],
+        ["Ultra 3", null],
         ["No-SKU thing", 4],
       ]),
     );
     expect(products).toHaveLength(2);
+    expect(products.find((p) => p.productKey === "Ultra 3")!.variants.map((v) => v.sku)).toEqual(["S005-Black"]);
+    expect(products.find((p) => p.productKey === "No-SKU thing")!.variants).toEqual([]);
     const page = await listStoreOrders({ from: "2026-11-08", to: "2026-11-08", page: 1, sort: "order_date", dir: "asc" });
     expect(Object.values(page.itemsByOrder).flat().map((l) => l.unitCost)).toEqual([null, 4]);
+  });
+
+  it("one cost for the product covers every colour; a colour's own cost wins from its day (2026-12-02)", async () => {
+    const silver = { ...watch, sku: "S005-Silver" };
+    await ingestConnectorEvents(
+      [onDay("9130", "2026-11-08", [watch]), onDay("9131", "2026-11-08", [silver]), onDay("9132", "2026-11-20", [silver])],
+      "webhook",
+      "live",
+    );
+    await setStoreProductCost({ productKey: "Ultra 3", unitCost: "80", effectiveFrom: "2026-11-01" });
+    await setStoreProductCost({ productKey: "S005-Silver", unitCost: "95", effectiveFrom: "2026-11-15" });
+
+    const ultra = (await listStoreProducts("2026-11-23")).find((p) => p.productKey === "Ultra 3")!;
+    expect(ultra.currentCost).toBe(80);
+    expect(ultra.uncostedVariants).toBe(0);
+    expect(ultra.variants.map((v) => [v.sku, v.ownCost]).sort()).toEqual([
+      ["S005-Black", null],
+      ["S005-Silver", 95],
+    ]);
+    // Black and the early Silver order take the product's 80; Silver from the 15th takes its own 95.
+    const page = await listStoreOrders({ from: "2026-11-08", to: "2026-11-20", page: 1, sort: "order_date", dir: "asc" });
+    expect(Object.values(page.itemsByOrder).flat().map((l) => l.unitCost).sort()).toEqual([80, 80, 95]);
   });
 });

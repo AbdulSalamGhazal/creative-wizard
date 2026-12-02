@@ -1,24 +1,32 @@
-import { evaluateOffer, type OfferResult } from "../engine/evaluate";
+import type { OfferResult } from "../engine/evaluate";
 import { planLines } from "../engine/blend";
-import type { Offer, Plan, Product, VersionData } from "../engine/types";
-import { offerMatcher } from "./offer-match";
+import type { Plan, Product, VersionData } from "../engine/types";
 import {
-  type ActualFacts,
-  type ActualMappings,
-  type DeliveryRateFact,
-  type Outcome,
-} from "./facts";
+  bracketOf,
+  bucketLabel,
+  bucketOf,
+  bucketRank,
+  FOLD_SHARE,
+  normalizeName,
+  OTHER,
+  type BucketKey,
+} from "./buckets";
+import type { ActualFacts, DeliveryRateFact, Outcome } from "./facts";
 
 /**
  * Pricing · Actual — the REAL-money CML of a date range (user decisions
- * 2026-11-27). Pure: no I/O, the same function runs wherever it is called,
- * and every figure the page shows comes from here.
+ * 2026-11-27, and 2026-12-02: nothing to map). Pure: no I/O, the same function
+ * runs wherever it is called, and every figure the page shows comes from here.
  *
  *   CML = net revenue − COGS − ad spend
  *   net revenue = delivered orders' (total − VAT)
  *               + open orders' (total − VAT) × their payment method's delivery rate
  *   lost orders (cancelled, deleted, refunded) bring no revenue and no COGS;
  *   their ad spend still counts (it was spent).
+ *
+ * The CML needs only the store, Product costs and the ads: no mapping, no
+ * version. The version is read for the PLAN comparison only — and even that
+ * matches by name and by bucket (`buckets.ts`), never by a stored link.
  *
  * Shipping and COD fees the customer paid ARE revenue (user decision); the
  * real shipping cost is outside CML. Every blended figure is a sum of
@@ -56,33 +64,46 @@ export interface Money {
   uncostedUnits: number;
 }
 
-export interface OfferRow extends Money {
-  /** null = this product's lines whose quantity has no offer mapped. */
-  offerId: string | null;
-  name: string;
+/** What a product was SOLD AS: one bucket of its lines. */
+export interface BucketRow extends Money {
+  key: BucketKey;
+  label: string;
+  /** Share of the product's placed lines. */
+  share: number;
+  /** The plan's share of the matched Pricing product's orders in this bucket (null = no plan, or no match). */
+  planShare: number | null;
 }
 
+/** One store product: every colour (SKU) of one Salla product name. */
 export interface ProductRow extends Money {
-  productId: string;
+  /** The normalised name — the row's identity. */
+  key: string;
   name: string;
-  colorSlot: number;
-  offers: OfferRow[];
+  /** The SKUs (colours) folded into it. */
+  skus: string[];
+  /** The Pricing product of the open version it matched (by name or SKU), if any. */
+  planProduct: { id: string; name: string; colorSlot: number } | null;
+  /** Ad spend of the Library products whose name matches it (SAR). */
   adSpend: number;
   /** revenue − cogs − adSpend. */
   cml: number;
-}
-
-export interface SkuRow extends Money {
-  productKey: string;
-  name: string | null;
-  /** The SKU is mapped, but to a product this version doesn't have. */
-  notInVersion: boolean;
+  buckets: BucketRow[];
 }
 
 export interface AdRow {
   productId: string;
   productName: string;
   spend: number;
+}
+
+/** Plan and actual side by side, over the same days. */
+export interface PlanSide {
+  placed: number;
+  delivered: number;
+  netRevenue: number;
+  cogs: number;
+  adSpend: number;
+  cml: number;
 }
 
 export interface BridgeStep {
@@ -95,7 +116,8 @@ export interface ActualResult {
   /** False when a delivered or open unit has no cost, or an order has no products: CML is withheld. */
   complete: boolean;
   uncostedUnits: number;
-  uncostedSkus: string[];
+  /** Products (names) with a unit that has no cost. */
+  uncostedProducts: string[];
   ordersWithoutProducts: number;
   counts: Record<Outcome, number> & { all: number };
   storeTotalInclVat: number;
@@ -126,15 +148,16 @@ export interface ActualResult {
   fees: number;
   withoutProductsNet: number;
   open: OpenRow[];
+  /** Every product sold in the range, most orders first. */
   products: ProductRow[];
-  /** SKUs with no Pricing product, or one this version lacks. */
-  unmapped: SkuRow[];
-  /** Spend on Library products with no Pricing product (or one this version lacks). */
-  adsNotMapped: AdRow[];
-  adsNotMappedSpend: number;
-  /** null when there is no plan to compare with (see `bridgeUnavailable`). */
+  /** Spend on Library products whose name matches no product sold. */
+  adsNotTied: AdRow[];
+  adsNotTiedSpend: number;
+  /** The plan over the same days (null = no plan with orders). */
+  plan: PlanSide | null;
+  /** null when there is nothing to compare with (see `bridgeUnavailable`). */
   bridge: BridgeStep[] | null;
-  bridgeUnavailable: "incomplete" | "no-plan" | "no-mapped-orders" | null;
+  bridgeUnavailable: "incomplete" | "no-plan" | "no-matched-orders" | null;
 }
 
 const ratio = (x: number, y: number) => (y === 0 ? 0 : x / y);
@@ -177,13 +200,36 @@ export function resolveRates(
   };
 }
 
-export function computeActual(
-  facts: ActualFacts,
-  mappings: ActualMappings,
-  version: VersionData,
-  plan: Plan | null,
-): ActualResult {
-  const { settings, products } = version;
+/** The store product a line belongs to: its normalised Salla name, else its SKU. */
+export function productKeyOf(name: string | null, productKey: string): string {
+  return normalizeName(name) || `sku:${productKey}`;
+}
+
+/**
+ * The Pricing product a store product matches, by name or SKU, never by a
+ * stored link: the Pricing product's name equals the Salla name, or its SKU
+ * field equals the Salla name, one of the colours' SKUs, or their common
+ * start (a SKU field of "Urjwan-S005" matches "Urjwan-S005-Black").
+ */
+export function matchPlanProduct(name: string, skus: readonly string[], products: readonly Product[]): Product | null {
+  const n = normalizeName(name);
+  const skuN = skus.map((s) => normalizeName(s));
+  for (const p of products) {
+    const pn = normalizeName(p.name);
+    const ps = normalizeName(p.sku);
+    if (pn && pn === n) return p;
+    if (ps && (ps === n || skuN.some((s) => s === ps || s.startsWith(`${ps}-`)))) return p;
+  }
+  return null;
+}
+
+/** The bucket a plan offer reads into: its units, else its discount from the Pricing list price. */
+export function offerBucket(e: OfferResult): BucketKey {
+  return bucketOf(e.units, bracketOf(e.discount));
+}
+
+export function computeActual(facts: ActualFacts, version: VersionData, plan: Plan | null): ActualResult {
+  const { settings, products: psProducts } = version;
   const days = daysInRange(facts.from, facts.to);
   const { rateOf } = resolveRates(facts.rates, settings.deliveryRate);
   // An uploaded order names no status (and, in practice, no payment method):
@@ -243,16 +289,13 @@ export function computeActual(
   }
   const netRevenue = deliveredNet + openExpectedNet + uploadedExpectedNet;
 
-  // ── Lines: products, offers and the SKUs no product claims ──────────────
-  const productById = new Map(products.map((p) => [p.id, p]));
-  const productRows = new Map<string, ProductRow>();
-  const offerRows = new Map<string, OfferRow>();
-  const unmapped = new Map<string, SkuRow>();
+  // ── Lines: products (colours folded) and what they were sold as ─────────
+  type Acc = Money & { key: string; names: Map<string, number>; skus: Set<string>; buckets: Map<BucketKey, Money> };
+  const byProduct = new Map<string, Acc>();
   let cogs = 0;
   let deliveredCogs = 0;
   let uncostedUnits = 0;
-  const uncostedSkus = new Set<string>();
-  const matcher = offerMatcher(settings, mappings);
+  const uncosted = new Set<string>();
   for (const l of facts.lines) {
     const f = factor(l.outcome, l.paymentMethod);
     const m: Money = {
@@ -267,76 +310,117 @@ export function computeActual(
     cogs += m.cogs;
     if (l.outcome === "delivered") deliveredCogs += l.cogs;
     uncostedUnits += m.uncostedUnits;
-    if (m.uncostedUnits > 0) uncostedSkus.add(l.productKey);
 
-    const psId = mappings.skuProduct[l.productKey];
-    const product = psId ? productById.get(psId) : undefined;
-    if (!product) {
-      const row = unmapped.get(l.productKey) ?? { productKey: l.productKey, name: l.name, notInVersion: !!psId, ...zero() };
-      add(row, m);
-      unmapped.set(l.productKey, row);
-      continue;
-    }
-    const prow =
-      productRows.get(product.id) ??
-      ({ productId: product.id, name: product.name, colorSlot: product.colorSlot, offers: [], adSpend: 0, cml: 0, ...zero() } satisfies ProductRow);
-    add(prow, m);
-    productRows.set(product.id, prow);
-    // The offer: the user's choice, else the nearest price (`offer-match.ts`).
-    const { offerId } = matcher.match(product, l.productKey, l.quantity, l.price);
-    const offer = offerId ? product.offers.find((o) => o.id === offerId) : undefined;
-    const okey = `${product.id}:${offer?.id ?? ""}`;
-    const orow = offerRows.get(okey) ?? { offerId: offer?.id ?? null, name: offer?.name ?? "No offer", ...zero() };
-    add(orow, m);
-    offerRows.set(okey, orow);
+    const key = productKeyOf(l.name, l.productKey);
+    const acc = byProduct.get(key) ?? { key, names: new Map(), skus: new Set(), buckets: new Map(), ...zero() };
+    add(acc, m);
+    acc.names.set(l.name ?? l.productKey, (acc.names.get(l.name ?? l.productKey) ?? 0) + l.lines);
+    acc.skus.add(l.productKey);
+    const b = bucketOf(l.quantity, l.bracket);
+    const bm = acc.buckets.get(b) ?? zero();
+    add(bm, m);
+    acc.buckets.set(b, bm);
+    byProduct.set(key, acc);
+    if (m.uncostedUnits > 0) uncosted.add(key);
   }
 
-  // ── Ad spend, by the creative's own product ─────────────────────────────
+  // The plan's mix per Pricing product, by bucket.
+  const planShareOf = new Map<string, Map<BucketKey, number>>();
+  if (plan && plan.ordersPerDay > 0) {
+    const totals = new Map<string, number>();
+    for (const pl of planLines(plan, psProducts, settings)) {
+      if (!(pl.orders > 0)) continue;
+      const m = planShareOf.get(pl.product.id) ?? new Map<BucketKey, number>();
+      const b = offerBucket(pl.r);
+      m.set(b, (m.get(b) ?? 0) + pl.orders);
+      planShareOf.set(pl.product.id, m);
+      totals.set(pl.product.id, (totals.get(pl.product.id) ?? 0) + pl.orders);
+    }
+    for (const [id, m] of planShareOf) for (const [b, v] of m) m.set(b, ratio(v, totals.get(id) ?? 0));
+  }
+
+  const productList: ProductRow[] = [];
+  for (const acc of byProduct.values()) {
+    // The name most of its lines carried (a rename leaves the older spelling behind).
+    const name = [...acc.names.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? acc.key;
+    const skus = [...acc.skus].sort();
+    const match = matchPlanProduct(name, skus, psProducts);
+    const planMix = match ? planShareOf.get(match.id) : undefined;
+    // Buckets in order; a discount bracket under FOLD_SHARE of the orders folds into "Other discounts".
+    const raw = [...acc.buckets.entries()].sort((a, b) => bucketRank(a[0]) - bucketRank(b[0]));
+    const buckets: BucketRow[] = [];
+    const other: Money = zero();
+    let otherPlan = 0;
+    for (const [key, m] of raw) {
+      const share = ratio(m.placed, acc.placed);
+      const planShare = planMix ? (planMix.get(key) ?? 0) : null;
+      if (key.startsWith("d") && share < FOLD_SHARE && !(planShare && planShare >= FOLD_SHARE)) {
+        add(other, m);
+        otherPlan += planShare ?? 0;
+        continue;
+      }
+      buckets.push({ key, label: bucketLabel(key), share, planShare, ...m });
+    }
+    if (other.placed > 0) {
+      buckets.push({ key: OTHER, label: bucketLabel(OTHER), share: ratio(other.placed, acc.placed), planShare: planMix ? otherPlan : null, ...other });
+    }
+    // A planned bucket nothing sold in still shows, at 0, so the plan's share is visible.
+    if (planMix) {
+      for (const [key, ps] of planMix) {
+        if (ps > 0 && !acc.buckets.has(key)) buckets.push({ key, label: bucketLabel(key), share: 0, planShare: ps, ...zero() });
+      }
+      buckets.sort((a, b) => bucketRank(a.key) - bucketRank(b.key));
+    }
+    productList.push({
+      key: acc.key,
+      name,
+      skus,
+      planProduct: match ? { id: match.id, name: match.name, colorSlot: match.colorSlot } : null,
+      placed: acc.placed,
+      delivered: acc.delivered,
+      units: acc.units,
+      revenue: acc.revenue,
+      cogs: acc.cogs,
+      uncostedUnits: acc.uncostedUnits,
+      adSpend: 0,
+      cml: 0,
+      buckets,
+    });
+  }
+  productList.sort((a, b) => b.placed - a.placed || a.name.localeCompare(b.name));
+
+  // ── Ad spend: every platform in the total; per product by matching name ──
   const fx = settings.usdToSar;
   let adSpendUsd = 0;
-  const adsNotMapped: AdRow[] = [];
+  const adsNotTied: AdRow[] = [];
+  const byName = new Map<string, ProductRow>();
+  for (const p of productList) {
+    byName.set(p.key, p);
+    if (p.planProduct) {
+      const pn = normalizeName(p.planProduct.name);
+      if (pn && !byName.has(pn)) byName.set(pn, p);
+    }
+  }
   for (const a of facts.adSpend) {
     adSpendUsd += a.spendUsd;
-    const psId = mappings.adProduct[a.productId];
-    const product = psId ? productById.get(psId) : undefined;
     const sar = a.spendUsd * fx;
-    if (!product) {
-      adsNotMapped.push({ productId: a.productId, productName: a.productName, spend: sar });
-      continue;
-    }
-    const prow =
-      productRows.get(product.id) ??
-      ({ productId: product.id, name: product.name, colorSlot: product.colorSlot, offers: [], adSpend: 0, cml: 0, ...zero() } satisfies ProductRow);
-    prow.adSpend += sar;
-    productRows.set(product.id, prow);
+    const p = byName.get(normalizeName(a.productName));
+    if (p) p.adSpend += sar;
+    else if (sar !== 0) adsNotTied.push({ productId: a.productId, productName: a.productName, spend: sar });
   }
+  for (const p of productList) p.cml = p.revenue - p.cogs - p.adSpend;
   const adSpend = adSpendUsd * fx;
-  const adsNotMappedSpend = adsNotMapped.reduce((s, a) => s + a.spend, 0);
-
-  // Offers under their product, in the version's own order; "No offer" last.
-  const productList: ProductRow[] = [];
-  for (const p of products) {
-    const row = productRows.get(p.id);
-    if (!row) continue;
-    const order = new Map(p.offers.map((o, i) => [o.id, i]));
-    row.offers = [...offerRows.entries()]
-      .filter(([k]) => k.startsWith(`${p.id}:`))
-      .map(([, v]) => v)
-      .sort((a, b) => (order.get(a.offerId ?? "") ?? 1e9) - (order.get(b.offerId ?? "") ?? 1e9));
-    row.cml = row.revenue - row.cogs - row.adSpend;
-    productList.push(row);
-  }
+  const adsNotTiedSpend = adsNotTied.reduce((s, a) => s + a.spend, 0);
 
   const cml = netRevenue - cogs - adSpend;
   const settledCml = deliveredNet - deliveredCogs - adSpend;
   const complete = uncostedUnits === 0 && ordersWithoutProducts === 0;
-  const unmappedList = [...unmapped.values()].sort((a, b) => b.revenue - a.revenue);
 
   const result: ActualResult = {
     days,
     complete,
     uncostedUnits,
-    uncostedSkus: [...uncostedSkus].sort(),
+    uncostedProducts: productList.filter((p) => uncosted.has(p.key)).map((p) => p.name),
     ordersWithoutProducts,
     counts,
     storeTotalInclVat,
@@ -365,85 +449,115 @@ export function computeActual(
     withoutProductsNet,
     open: [...openBy.values()].sort((a, b) => b.open - a.open),
     products: productList,
-    unmapped: unmappedList,
-    adsNotMapped: adsNotMapped.sort((a, b) => b.spend - a.spend),
-    adsNotMappedSpend,
+    adsNotTied: adsNotTied.sort((a, b) => b.spend - a.spend),
+    adsNotTiedSpend,
+    plan: planSide(version, plan, days),
     bridge: null,
     bridgeUnavailable: null,
   };
-  const bridge = complete ? planBridge(result, products, version, plan, days) : null;
+  const bridge = complete ? planBridge(result, version, plan, days) : null;
   if (!complete) result.bridgeUnavailable = "incomplete";
   else if (typeof bridge === "string") result.bridgeUnavailable = bridge;
   else result.bridge = bridge;
   return result;
 }
 
+/** The plan over `days`: placed, delivered, net revenue, COGS, ad spend and CML. */
+function planSide(version: VersionData, plan: Plan | null, days: number): PlanSide | null {
+  if (!plan || !(plan.ordersPerDay > 0)) return null;
+  const s: PlanSide = { placed: 0, delivered: 0, netRevenue: 0, cogs: 0, adSpend: 0, cml: 0 };
+  for (const l of planLines(plan, version.products, version.settings)) {
+    const P = l.orders * days;
+    const D = P * l.r.deliveryRate;
+    s.placed += P;
+    s.delivered += D;
+    s.netRevenue += D * l.r.netRevenue;
+    s.cogs += D * l.r.cogs;
+    s.adSpend += P * l.r.adSpend;
+  }
+  if (!(s.placed > 0)) return null;
+  s.cml = s.netRevenue - s.cogs - s.adSpend;
+  return s;
+}
+
 /**
- * Plan → actual, by sequential substitution over the MAPPED offers (each step
- * holds the earlier ones at actual and the later ones at plan, so the steps
- * add up to the gap exactly):
+ * Plan → actual, by sequential substitution over the cells both sides have —
+ * a cell is a Pricing product × a bucket; a store product reaches it by name
+ * or SKU (`matchPlanProduct`). Each step holds the earlier ones at actual and
+ * the later ones at plan, so the steps add up to the gap exactly:
  *
  *   plan     Σ P·d·(n − c) − A_plan            P placed, d delivery, n net, c COGS per delivered
- *   volume   (k − 1)·Σ P·d·(n − c)             k = actual mapped placed ÷ plan placed
- *   mix      Σ Q·d·(n − c) − k·Σ P·d·(n − c)   Q actual placed per offer
+ *   volume   (k − 1)·Σ P·d·(n − c)             k = actual matched placed ÷ plan placed
+ *   mix      Σ Q·d·(n − c) − k·Σ P·d·(n − c)   Q actual placed per cell
  *   delivery Σ (D − Q·d)·(n − c)               D actual delivered-equivalent
  *   price    Σ (N − D·n)                       N actual revenue
  *   cogs     −Σ (C − D·c)                      C actual COGS
  *   ads      −(A_actual − A_plan)
- *   notInPlan  everything the plan has no line for: fees, orders without
- *            products, unmapped SKUs, lines with no offer
+ *   notInPlan  everything no plan cell holds: fees, orders without products,
+ *            products the plan doesn't have, buckets it doesn't plan
+ *
+ * A cell's unit economics (d, n, c) are its plan offers' own, weighted by
+ * their plan orders.
  */
 function planBridge(
   r: ActualResult,
-  products: readonly Product[],
   version: VersionData,
   plan: Plan | null,
   days: number,
-): BridgeStep[] | "no-plan" | "no-mapped-orders" {
+): BridgeStep[] | "no-plan" | "no-matched-orders" {
   if (!plan || !(plan.ordersPerDay > 0)) return "no-plan";
-  const lines = planLines(plan, products, version.settings);
-  const evaluated = new Map<string, OfferResult>();
-  const offerOf = new Map<string, { product: Product; offer: Offer }>();
-  for (const p of products)
-    for (const o of p.offers) {
-      evaluated.set(o.id, evaluateOffer(p, o, version.settings));
-      offerOf.set(o.id, { product: p, offer: o });
-    }
-
+  type Cell = { P: number; d: number; n: number; c: number };
+  const cells = new Map<string, Cell>();
   let base = 0;
   let planPlaced = 0;
   let planAds = 0;
-  for (const l of lines) {
+  for (const l of planLines(plan, version.products, version.settings)) {
     const P = l.orders * days;
     planPlaced += P;
     base += P * l.r.deliveryRate * (l.r.netRevenue - l.r.cogs);
     planAds += P * l.r.adSpend;
+    if (!(P > 0)) continue;
+    const k = `${l.product.id}\u0001${offerBucket(l.r)}`;
+    const c = cells.get(k) ?? { P: 0, d: 0, n: 0, c: 0 };
+    // Accumulate P-weighted sums; divided below.
+    c.P += P;
+    c.d += P * l.r.deliveryRate;
+    c.n += P * l.r.netRevenue;
+    c.c += P * l.r.cogs;
+    cells.set(k, c);
   }
   if (!(planPlaced > 0)) return "no-plan";
+  for (const c of cells.values()) {
+    c.d /= c.P;
+    c.n /= c.P;
+    c.c /= c.P;
+  }
 
   let actualPlaced = 0;
   let mixAt = 0;
   let delivery = 0;
   let price = 0;
   let cogsStep = 0;
-  let mappedCml = 0;
-  for (const p of r.products)
-    for (const o of p.offers) {
-      if (!o.offerId) continue;
-      const e = evaluated.get(o.offerId);
+  let matchedCml = 0;
+  for (const p of r.products) {
+    if (!p.planProduct) continue;
+    for (const b of p.buckets) {
+      if (b.key === OTHER || !(b.placed > 0)) continue;
+      const e = cells.get(`${p.planProduct.id}\u0001${b.key}`);
       if (!e) continue;
-      const unit = e.netRevenue - e.cogs;
-      actualPlaced += o.placed;
-      mixAt += o.placed * e.deliveryRate * unit;
-      delivery += (o.delivered - o.placed * e.deliveryRate) * unit;
-      price += o.revenue - o.delivered * e.netRevenue;
-      cogsStep -= o.cogs - o.delivered * e.cogs;
-      mappedCml += o.revenue - o.cogs;
+      const unit = e.n - e.c;
+      actualPlaced += b.placed;
+      mixAt += b.placed * e.d * unit;
+      delivery += (b.delivered - b.placed * e.d) * unit;
+      price += b.revenue - b.delivered * e.n;
+      cogsStep -= b.cogs - b.delivered * e.c;
+      matchedCml += b.revenue - b.cogs;
     }
-  if (!(actualPlaced > 0)) return "no-mapped-orders";
+  }
+  if (!(actualPlaced > 0)) return "no-matched-orders";
   const k = actualPlaced / planPlaced;
   const planCml = base - planAds;
-  const notInPlan = r.cml + r.adSpend - mappedCml;
+  const notInPlan = r.cml + r.adSpend - matchedCml;
   return [
     { key: "plan", value: planCml },
     { key: "volume", value: (k - 1) * base },

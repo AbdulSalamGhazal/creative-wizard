@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { sampleVersionData } from "../engine/sample";
 import { evaluateOffer } from "../engine/evaluate";
-import { computeActual, daysInRange, MIN_CLOSED_FOR_RATE, resolveRates } from "./engine";
-import { skuOfferKey, type ActualFacts, type ActualMappings, type LineFact, type OrderFact } from "./facts";
+import type { Plan } from "../engine/types";
+import { computeActual, daysInRange, matchPlanProduct, MIN_CLOSED_FOR_RATE, resolveRates } from "./engine";
+import type { ActualFacts, LineFact, OrderFact } from "./facts";
 
 const data = sampleVersionData();
-const ultra = data.products[0]!;
-const single = ultra.offers[0]!;
+const ultra = data.products[0]!; // "Urjwan Watch Ultra 3", list 350; offers 15% off · B2G1 · B1G1 50%
+const fifteen = ultra.offers[0]!;
 const plan = data.plans.find((p) => p.id === data.activePlanId)!;
 
 const close = (a: number, b: number, eps = 1e-6) => expect(Math.abs(a - b)).toBeLessThan(eps);
@@ -14,9 +15,9 @@ const close = (a: number, b: number, eps = 1e-6) => expect(Math.abs(a - b)).toBe
 function line(p: Partial<LineFact>): LineFact {
   return {
     productKey: "S005-Black",
-    name: "Ultra 3",
+    name: ultra.name,
     quantity: 1,
-    price: 0,
+    bracket: 0,
     outcome: "delivered",
     paymentMethod: "mada",
     lines: 10,
@@ -43,7 +44,7 @@ function order(p: Partial<OrderFact>): OrderFact {
   };
 }
 
-/** Ten delivered, four open COD, six lost — one SKU, one Library product. */
+/** Ten delivered, four open COD, six lost — one product, one Library product of the same name. */
 function facts(over: Partial<ActualFacts> = {}): ActualFacts {
   return {
     from: "2026-11-01",
@@ -64,18 +65,16 @@ function facts(over: Partial<ActualFacts> = {}): ActualFacts {
     ],
     ratesFrom: "2026-08-12",
     ratesTo: "2026-11-10",
-    adSpend: [{ productId: "lib-ultra", productName: "Ultra", spendUsd: 200 }],
+    adSpend: [{ productId: "lib-ultra", productName: ultra.name, spendUsd: 200 }],
     ...over,
   };
 }
-const mapped: ActualMappings = {
-  skuProduct: { "S005-Black": ultra.id },
-  skuOffer: { [skuOfferKey("S005-Black", 1, null)]: single.id },
-  adProduct: { "lib-ultra": ultra.id },
-};
 
-describe("actual CML — real money", () => {
-  const r = computeActual(facts(), mapped, data, plan);
+const rowsFoot = (x: ReturnType<typeof computeActual>) =>
+  x.products.reduce((s, p) => s + p.cml, 0) + x.fees + x.withoutProductsNet - x.adsNotTiedSpend;
+
+describe("actual CML — real money, nothing mapped", () => {
+  const r = computeActual(facts(), data, plan);
 
   it("counts lost orders for nothing and open orders at their payment method's rate", () => {
     // COD: 30 delivered of 50 closed = 60%.
@@ -92,52 +91,106 @@ describe("actual CML — real money", () => {
     close(r.settledCml, 2608.7 - 900 - r.adSpend);
   });
 
+  it("the CML is the same whatever the names — no match, no plan, no product changes it", () => {
+    const renamed = facts({
+      lines: facts().lines.map((l) => ({ ...l, name: "Something else" })),
+      adSpend: [{ productId: "x", productName: "Unrelated", spendUsd: 200 }],
+    });
+    const blank = { ...data, products: [], plans: [] };
+    close(computeActual(renamed, data, plan).cml, r.cml);
+    close(computeActual(renamed, blank, null).cml, r.cml);
+  });
+
   it("the waterfall foots: store total − VAT − lost − open expected to fail = net revenue", () => {
     close(r.storeTotalInclVat - r.vat - r.lostNet - r.openFailNet, r.netRevenue, 1e-6);
   });
 
-  it("the rows foot to CML: products + unmapped + fees + orders without products − unmapped ads", () => {
-    const unmapped = facts({
-      lines: [...facts().lines, line({ productKey: "G999", lines: 2, units: 2, revenue: 300, cogs: 100 })],
-      orders: [...facts().orders, order({ orders: 2, totalInclVat: 345, vat: 45, net: 300, productNet: 300, feesNet: 0 })],
-      adSpend: [...facts().adSpend, { productId: "lib-other", productName: "Other", spendUsd: 10 }],
-    });
-    const x = computeActual(unmapped, mapped, data, plan);
-    const rows =
-      x.products.reduce((s, p) => s + p.cml, 0) +
-      x.unmapped.reduce((s, u) => s + u.revenue - u.cogs, 0) +
-      x.fees +
-      x.withoutProductsNet -
-      x.adsNotMappedSpend;
-    close(rows, x.cml);
-    expect(x.unmapped.map((u) => u.productKey)).toEqual(["G999"]);
-    expect(x.adsNotMapped.map((a) => a.productName)).toEqual(["Other"]);
-  });
-
-  it("puts a quantity with no offer under the product's 'No offer' row", () => {
-    const x = computeActual(facts({ lines: [line({}), line({ quantity: 2, lines: 1, units: 2, revenue: 400, cogs: 180 })] }), mapped, data, plan);
-    const offers = x.products[0]!.offers;
-    expect(offers.map((o) => o.offerId)).toEqual([single.id, null]);
-    expect(offers[1]!.name).toBe("No offer");
-  });
-
-  it("a SKU mapped to a product this version lacks reads 'not in this version'", () => {
-    const x = computeActual(facts(), { ...mapped, skuProduct: { "S005-Black": "gone" } }, data, plan);
-    expect(x.products.find((p) => p.productId === ultra.id)?.offers ?? []).toEqual([]);
-    expect(x.unmapped[0]!.notInVersion).toBe(true);
-  });
-
-  it("withholds CML while a delivered or open unit has no cost — a lost one doesn't matter", () => {
-    const lostOnly = computeActual(
-      facts({ lines: [line({}), line({ outcome: "lost", paymentMethod: "cod", uncostedUnits: 3, cogs: 0 })] }),
-      mapped,
+  it("the rows foot to CML: products + fees + orders without products − ads tied to no product", () => {
+    close(rowsFoot(r), r.cml);
+    const other = computeActual(
+      facts({
+        lines: [...facts().lines, line({ productKey: "G999", name: "Earbuds", lines: 2, units: 2, revenue: 300, cogs: 100 })],
+        orders: [...facts().orders, order({ orders: 2, totalInclVat: 345, vat: 45, net: 300, productNet: 300, feesNet: 0 })],
+        adSpend: [...facts().adSpend, { productId: "lib-other", productName: "Other", spendUsd: 10 }],
+      }),
       data,
       plan,
     );
+    close(rowsFoot(other), other.cml);
+    expect(other.adsNotTied.map((a) => a.productName)).toEqual(["Other"]);
+  });
+
+  it("folds every colour of one Salla product into one product (names compared normalised)", () => {
+    const x = computeActual(
+      facts({
+        lines: [
+          line({ productKey: "Urjwan-S005-Black", name: "ساعة أرجوان ألترا 3" }),
+          line({ productKey: "Urjwan-S005-Silver", name: "ساعه ارجوان الترا ٣", lines: 5, units: 5, revenue: 1250, cogs: 450 }),
+          line({ productKey: "Urjwan-P005", name: "ساعة أرجوان ألترا 3 برو", lines: 1, units: 1, revenue: 300, cogs: 100 }),
+        ],
+      }),
+      data,
+      plan,
+    );
+    expect(x.products).toHaveLength(2);
+    expect(x.products[0]!.skus).toEqual(["Urjwan-S005-Black", "Urjwan-S005-Silver"]);
+    expect(x.products[0]!.placed).toBe(15);
+    expect(x.products[0]!.name).toBe("ساعة أرجوان ألترا 3"); // the spelling most lines carry
+  });
+
+  it("reads what each product sold as: full price, a discount bracket, 2+ units; tiny brackets fold", () => {
+    const x = computeActual(
+      facts({
+        lines: [
+          line({ lines: 60, units: 60 }),
+          line({ bracket: 5, lines: 25, units: 25 }),
+          line({ bracket: 10, lines: 8, units: 8 }),
+          line({ bracket: 25, lines: 2, units: 2 }), // 2% of the product's orders: folds
+          line({ quantity: 2, bracket: 10, lines: 5, units: 10 }), // 2 units, whatever the discount
+        ],
+      }),
+      { ...data, plans: [] },
+      null,
+    );
+    const b = x.products[0]!.buckets;
+    expect(b.map((y) => y.label)).toEqual(["Full price", "About 5% off", "About 10% off", "2+ units", "Other discounts"]);
+    expect(b.map((y) => y.placed)).toEqual([60, 25, 8, 5, 2]);
+    close(b.reduce((s, y) => s + y.share, 0), 1);
+    expect(b.every((y) => y.planShare === null)).toBe(true);
+  });
+
+  it("sets the plan's share beside each bucket, for the Pricing product the name matches", () => {
+    const onePlan: Plan = { ...plan, ordersPerDay: 10, productShare: { [ultra.id]: 1 }, offerShare: { [fifteen.id]: 3, [ultra.offers[1]!.id]: 1 } };
+    const x = computeActual(facts({ lines: [line({ bracket: 15 })] }), data, onePlan);
+    const p = x.products[0]!;
+    expect(p.planProduct?.id).toBe(ultra.id);
+    // 15% off → "About 15% off" (75% of the plan); B2G1 is 3 units → "2+ units" (25%), sold 0.
+    expect(p.buckets.map((y) => [y.label, y.share, y.planShare])).toEqual([
+      ["About 15% off", 1, 0.75],
+      ["2+ units", 0, 0.25],
+    ]);
+  });
+
+  it("matches a Pricing product by name, or by the SKU in its SKU field (or the colours' common start)", () => {
+    const named = { ...ultra, name: "Ultra 3", sku: "Urjwan-S005" };
+    expect(matchPlanProduct("ساعة أرجوان ألترا 3", ["Urjwan-S005-Black"], [named])?.id).toBe(ultra.id);
+    expect(matchPlanProduct("ultra 3", [], [named])?.id).toBe(ultra.id);
+    expect(matchPlanProduct("Ultra 3 Pro", ["Urjwan-S007-Black"], [named])).toBeNull();
+  });
+
+  it("ad spend goes to the product of the same name; the rest is its own row, still in the total", () => {
+    const x = computeActual(facts({ adSpend: [{ productId: "a", productName: ultra.name, spendUsd: 100 }, { productId: "b", productName: "Rose Toner", spendUsd: 50 }] }), data, plan);
+    close(x.products[0]!.adSpend, 100 * data.settings.usdToSar);
+    expect(x.adsNotTied.map((a) => a.productName)).toEqual(["Rose Toner"]);
+    close(x.adSpend, 150 * data.settings.usdToSar);
+  });
+
+  it("withholds CML while a delivered or open unit has no cost — a lost one doesn't matter", () => {
+    const lostOnly = computeActual(facts({ lines: [line({}), line({ outcome: "lost", paymentMethod: "cod", uncostedUnits: 3, cogs: 0 })] }), data, plan);
     expect(lostOnly.complete).toBe(true);
-    const open = computeActual(facts({ lines: [line({ uncostedUnits: 2 })] }), mapped, data, plan);
+    const open = computeActual(facts({ lines: [line({ uncostedUnits: 2 })] }), data, plan);
     expect(open.complete).toBe(false);
-    expect(open.uncostedSkus).toEqual(["S005-Black"]);
+    expect(open.uncostedProducts).toEqual([ultra.name]);
     expect(open.bridge).toBeNull();
     expect(open.bridgeUnavailable).toBe("incomplete");
   });
@@ -145,7 +198,6 @@ describe("actual CML — real money", () => {
   it("an uploaded order (no status) counts at the brand's rate, apart from the open orders", () => {
     const x = computeActual(
       facts({ orders: [...facts().orders, order({ outcome: "uploaded", paymentMethod: "not reported", orders: 5, net: 1000, totalInclVat: 1150, vat: 150, productNet: 0, feesNet: 0, ordersWithoutLines: 5, netWithoutLines: 1000 })] }),
-      mapped,
       data,
       plan,
     );
@@ -156,18 +208,19 @@ describe("actual CML — real money", () => {
     close(x.storeTotalInclVat - x.vat - x.lostNet - x.openFailNet - x.uploadedFailNet, x.netRevenue);
     expect(x.complete).toBe(false);
   });
-
-  it("an order with no products leaves CML incomplete", () => {
-    const x = computeActual(facts({ orders: [...facts().orders, order({ orders: 1, ordersWithoutLines: 1, netWithoutLines: 100, productNet: 0, feesNet: 0, net: 100, totalInclVat: 115, vat: 15 })] }), mapped, data, plan);
-    expect(x.complete).toBe(false);
-    expect(x.ordersWithoutProducts).toBe(1);
-  });
 });
 
-describe("plan → actual bridge", () => {
-  it("adds up to the gap exactly", () => {
-    const r = computeActual(facts(), mapped, data, plan);
-    expect(r.bridge).not.toBeNull();
+describe("plan and actual", () => {
+  it("the side by side is the plan over the same days", () => {
+    const r = computeActual(facts(), data, plan);
+    const p = r.plan!;
+    close(p.placed, plan.ordersPerDay * daysInRange("2026-11-01", "2026-11-10"), 1e-6);
+    close(p.cml, p.netRevenue - p.cogs - p.adSpend);
+    expect(computeActual(facts(), data, null).plan).toBeNull();
+  });
+
+  it("the bridge adds up to the gap exactly", () => {
+    const r = computeActual(facts({ lines: facts().lines.map((l) => ({ ...l, bracket: 15 })) }), data, plan);
     const steps = r.bridge!;
     const sum = steps.filter((s) => s.key !== "plan" && s.key !== "actual").reduce((s, x) => s + x.value, steps[0]!.value);
     close(sum, r.cml, 1e-6);
@@ -175,11 +228,9 @@ describe("plan → actual bridge", () => {
   });
 
   it("an actual that IS the plan has zero steps", () => {
-    // One offer only, delivered at exactly the plan's per-order economics.
-    const onePlan = { ...plan, ordersPerDay: 2, productShare: { [ultra.id]: 1 }, offerShare: { [single.id]: 1 } };
-    const e = evaluateOffer(ultra, single, data.settings);
-    const days = 10;
-    const placed = 2 * days; // 20 placed; the sample's 85% delivers 17, loses 3
+    const onePlan: Plan = { ...plan, ordersPerDay: 2, productShare: { [ultra.id]: 1 }, offerShare: { [fifteen.id]: 1 } };
+    const e = evaluateOffer(ultra, fifteen, data.settings);
+    const placed = 2 * 10; // 20 placed; the sample's 85% delivers 17, loses 3
     const delivered = placed * e.deliveryRate;
     const lost = placed - delivered;
     expect(delivered).toBe(17);
@@ -188,8 +239,8 @@ describe("plan → actual bridge", () => {
         from: "2026-11-01",
         to: "2026-11-10",
         lines: [
-          line({ lines: delivered, units: delivered, revenue: delivered * e.netRevenue, cogs: delivered * e.cogs }),
-          line({ outcome: "lost", lines: lost, units: lost, revenue: lost * e.netRevenue, cogs: lost * e.cogs }),
+          line({ bracket: 15, lines: delivered, units: delivered, revenue: delivered * e.netRevenue, cogs: delivered * e.cogs }),
+          line({ bracket: 15, outcome: "lost", lines: lost, units: lost, revenue: lost * e.netRevenue, cogs: lost * e.cogs }),
         ],
         orders: [
           order({ orders: delivered, net: delivered * e.netRevenue, productNet: delivered * e.netRevenue, feesNet: 0 }),
@@ -198,23 +249,20 @@ describe("plan → actual bridge", () => {
         rates: [],
         ratesFrom: "2026-08-12",
         ratesTo: "2026-11-10",
-        adSpend: [{ productId: "lib-ultra", productName: "Ultra", spendUsd: (placed * e.adSpend) / data.settings.usdToSar }],
+        adSpend: [{ productId: "lib-ultra", productName: ultra.name, spendUsd: (placed * e.adSpend) / data.settings.usdToSar }],
       },
-      mapped,
       data,
       onePlan,
     );
     const by = Object.fromEntries(x.bridge!.map((s) => [s.key, s.value]));
-    close(by.volume!, 0, 1e-6);
-    close(by.mix!, 0, 1e-6);
-    close(by.price!, 0, 1e-6);
-    close(by.cogs!, 0, 1e-6);
-    close(by.ads!, 0, 1e-6);
-    close(by.notInPlan!, 0, 1e-6);
+    for (const k of ["volume", "mix", "price", "cogs", "ads", "notInPlan"]) close(by[k]!, 0, 1e-6);
+    close(x.plan!.cml, x.cml, 1e-6);
   });
 
-  it("is unavailable without a plan", () => {
-    expect(computeActual(facts(), mapped, data, null).bridgeUnavailable).toBe("no-plan");
+  it("is unavailable without a plan, or when no product sold matches one", () => {
+    expect(computeActual(facts(), data, null).bridgeUnavailable).toBe("no-plan");
+    const x = computeActual(facts({ lines: facts().lines.map((l) => ({ ...l, name: "Nothing like it" })) }), data, plan);
+    expect(x.bridgeUnavailable).toBe("no-matched-orders");
   });
 });
 

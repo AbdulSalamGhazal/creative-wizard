@@ -26,9 +26,11 @@ import { deleteStoreProductCostAction, setStoreProductCost } from "@/app/actions
 import type { StoreCostRow, StoreProductRow } from "@/db/queries/store-costs";
 
 /**
- * Store → Product costs: every product the brand's Salla orders carried, with
- * the unit cost in force today. A row (or its name, by keyboard) opens the
- * product's panel: set a cost from a day, and see / remove its history.
+ * Store → Product costs: every product the brand's Salla orders carried —
+ * its colours (SKUs) folded under the Salla name (2026-12-02) — with the
+ * product's unit cost in force today. A row (or its name, by keyboard) opens
+ * the product's panel: set the product's cost from a day (every colour), give
+ * one colour its own cost when it differs, and see / remove each history.
  * Editing needs `config.store`; everyone else reads.
  */
 export function ProductCostsView({
@@ -81,7 +83,16 @@ export function ProductCostsView({
             <span dir="auto" className="block truncate text-ink" title={r.name ?? undefined}>
               {r.name ?? r.productKey}
             </span>
-            {r.sku && <span className="block truncate font-mono text-xs text-ink-2">{r.sku}</span>}
+            <span className="block truncate text-xs text-ink-2 tabular-nums">
+              {r.variants.length === 0
+                ? r.name
+                  ? "No SKU"
+                  : <span className="font-mono">{r.productKey}</span>
+                : r.variants.length === 1
+                  ? <span className="font-mono">{r.variants[0]!.sku}</span>
+                  : `${int(r.variants.length)} colours`}
+              {ownCount(r) > 0 ? ` · ${int(ownCount(r))} with their own cost` : ""}
+            </span>
           </button>
         ),
       },
@@ -94,6 +105,8 @@ export function ProductCostsView({
         render: (r) =>
           r.currentCost !== null ? (
             <span className="tabular-nums">{sarBare(r.currentCost)}</span>
+          ) : r.uncostedVariants === 0 ? (
+            <span className="text-ink-2">By colour</span>
           ) : canEdit ? (
             <span className="text-brand">Add cost</span>
           ) : (
@@ -144,7 +157,7 @@ export function ProductCostsView({
     });
   }, [products, columns, sort]);
 
-  const missing = products.filter((p) => p.currentCost === null).length;
+  const missing = products.filter((p) => p.uncostedVariants > 0).length;
 
   return (
     <div className="space-y-2">
@@ -173,7 +186,7 @@ export function ProductCostsView({
       />
       <CostSheet
         product={open}
-        history={open ? (historyOf.get(open.productKey) ?? []) : []}
+        history={open ? [open.productKey, ...open.variants.map((v) => v.sku)].flatMap((k) => historyOf.get(k) ?? []) : []}
         today={today}
         canEdit={canEdit}
         onClose={() => setOpen(null)}
@@ -181,6 +194,11 @@ export function ProductCostsView({
       />
     </div>
   );
+}
+
+/** How many of a product's colours carry their own cost. */
+function ownCount(r: StoreProductRow): number {
+  return r.variants.filter((v) => v.ownCost !== null).length;
 }
 
 function CostSheet({
@@ -203,14 +221,27 @@ function CostSheet({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastKey, setLastKey] = useState<string | null>(null);
+  /** The cost being set: the product's (null) or one colour's (its SKU). */
+  const [variant, setVariant] = useState<string | null>(null);
+
+  const startForm = (sku: string | null) => {
+    setVariant(sku);
+    const own = sku ? product?.variants.find((v) => v.sku === sku)?.ownCost : product?.currentCost;
+    setCost(own === null || own === undefined ? "" : String(own));
+    setFrom(today);
+    setError(null);
+  };
 
   // A different product opened: start its form fresh, prefilled with today's cost.
   if (product && product.productKey !== lastKey) {
     setLastKey(product.productKey);
+    setVariant(null);
     setCost(product.currentCost === null ? "" : String(product.currentCost));
     setFrom(today);
     setError(null);
   }
+  const target = variant ?? product?.productKey ?? "";
+  const targetHistory = history.filter((h) => h.productKey === target);
 
   const save = async () => {
     if (!product) return;
@@ -218,7 +249,7 @@ function CostSheet({
     setError(null);
     try {
       const res = await safeAction(() =>
-        setStoreProductCost({ productKey: product.productKey, unitCost: cost, effectiveFrom: from }),
+        setStoreProductCost({ productKey: target, unitCost: cost, effectiveFrom: from }),
       );
       if (!res.ok) {
         setError(res.error ?? "Couldn't save the cost.");
@@ -268,7 +299,15 @@ function CostSheet({
           <>
             <SheetHeader className="border-b border-line pr-12">
               <SheetTitle dir="auto">{product.name ?? product.productKey}</SheetTitle>
-              <SheetDescription className="font-mono">{product.sku ?? "No SKU"}</SheetDescription>
+              <SheetDescription>
+                {product.variants.length === 0
+                  ? product.name
+                    ? "No SKU"
+                    : product.productKey
+                  : product.variants.length === 1
+                    ? product.variants[0]!.sku
+                    : `${int(product.variants.length)} colours`}
+              </SheetDescription>
             </SheetHeader>
 
             {canEdit && (
@@ -279,8 +318,18 @@ function CostSheet({
                   void save();
                 }}
               >
+                {variant && (
+                  <p className="flex items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate">
+                      Own cost for <span className="font-mono">{variant}</span>
+                    </span>
+                    <Button type="button" variant="ghost" size="xs" onClick={() => startForm(null)}>
+                      Back to the product
+                    </Button>
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Unit cost (SAR)" htmlFor="cost-value">
+                  <Field label={variant ? "Unit cost of this colour (SAR)" : "Unit cost, every colour (SAR)"} htmlFor="cost-value">
                     <Input
                       id="cost-value"
                       inputMode="decimal"
@@ -308,12 +357,12 @@ function CostSheet({
             )}
 
             <section aria-label="Cost history" className="border-t border-line px-4 py-3">
-              <h3 className="mb-2 text-xs text-ink-2">History</h3>
-              {history.length === 0 ? (
+              <h3 className="mb-2 text-xs text-ink-2">{variant ? `History · ${variant}` : "History"}</h3>
+              {targetHistory.length === 0 ? (
                 <p className="text-sm text-ink-2">No cost entered yet.</p>
               ) : (
                 <ul className="divide-y divide-line text-sm">
-                  {history.map((h) => (
+                  {targetHistory.map((h) => (
                     <li key={h.id} className="flex items-center justify-between gap-3 py-2">
                       <span className="tabular-nums">
                         From {isoDate(h.effectiveFrom)}
@@ -338,6 +387,34 @@ function CostSheet({
                 </ul>
               )}
             </section>
+
+            {product.variants.length > 1 && (
+              <section aria-label="Colours" className="border-t border-line px-4 py-3">
+                <h3 className="mb-2 text-xs text-ink-2">Colours</h3>
+                <ul className="divide-y divide-line text-sm">
+                  {product.variants.map((v) => (
+                    <li key={v.sku} className="flex items-center gap-3 py-2">
+                      <span className="min-w-0 flex-1 truncate font-mono text-xs">{v.sku}</span>
+                      <span className="tabular-nums text-ink-2">{int(v.units30)} sold</span>
+                      <span className="w-24 text-right tabular-nums">
+                        {v.ownCost !== null ? sarBare(v.ownCost) : <span className="text-ink-2">Product&rsquo;s</span>}
+                      </span>
+                      {canEdit && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          aria-label={v.ownCost !== null ? `Change the own cost of ${v.sku}` : `Give ${v.sku} its own cost`}
+                          onClick={() => startForm(v.sku)}
+                        >
+                          {v.ownCost !== null ? "Change" : "Own cost"}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </>
         )}
       </SheetContent>

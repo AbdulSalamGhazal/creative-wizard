@@ -12,25 +12,10 @@ vi.mock("@/lib/tenant", () => ({
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
-import {
-  creatives,
-  performanceRecords,
-  products,
-  psSkuOfferMappings,
-  storeOrderItems,
-  storeOrders,
-  storeProductCosts,
-} from "@/db/schema";
-import {
-  actualFacts,
-  actualMappings,
-  mappingSkus,
-  setAdProduct,
-  setSkuOffer,
-  setSkuProduct,
-} from "@/db/queries/price-structure-actual";
+import { performanceRecords, storeOrderItems, storeOrders, storeProductCosts } from "@/db/schema";
+import { actualFacts, SQL_MAX_BRACKET } from "@/db/queries/price-structure-actual";
 import { computeActual } from "@/price-structure/actual/engine";
-import { skuOfferKey } from "@/price-structure/actual/facts";
+import { MAX_BRACKET } from "@/price-structure/actual/buckets";
 import { sampleVersionData } from "@/price-structure/engine/sample";
 import { resetAndSeed } from "./fixtures";
 
@@ -151,22 +136,16 @@ describe("actualFacts", () => {
     expect(by("SKU-C", 1)).toMatchObject({ outcome: "lost", uncostedUnits: 1 });
   });
 
-  it("prices each line as paid: its share of the product money after coupons, incl. VAT, whole SAR", async () => {
+  it("brackets each line's discount from Salla's regular price, after coupons (2026-12-02)", async () => {
     const f = await actualFacts(FROM, TO, "2026-04-01");
     const by = (k: string, q: number) => f.lines.find((l) => l.productKey === k && l.quantity === q)!;
-    // The real order: 260 − 13 coupon = 247 net → 284.05 incl. VAT.
-    expect(by("SKU-A", 1).price).toBe(284);
-    // o2: 480 net over lines of 345 and 207, × 575 / 500.
-    expect(by("SKU-A", 2).price).toBe(Math.round(((480 * 345) / 552) * 1.15));
-    const skus = await mappingSkus(FROM, TO);
-    const a = skus.find((s) => s.productKey === "SKU-A")!;
-    expect(a.units).toBe(3);
-    expect(a.prices.map((p) => [p.quantity, p.price, p.lines]).sort()).toEqual(
-      [
-        [1, 284, 1],
-        [2, Math.round(((480 * 345) / 552) * 1.15), 1],
-      ].sort(),
-    );
+    // The real order: 260 − 13 coupon = 247 against a regular 299 incl. VAT (260 before) → 5%.
+    expect(by("SKU-A", 1).bracket).toBe(5);
+    // o2 and o3 sold at their line totals: full price.
+    expect(by("SKU-A", 2).bracket).toBe(0);
+    expect(by("SKU-B", 1).bracket).toBe(0);
+    expect(by("SKU-C", 1).bracket).toBe(0);
+    expect(SQL_MAX_BRACKET).toBe(MAX_BRACKET);
   });
 
   it("delivery rates read closed FEED orders of the window only", async () => {
@@ -194,56 +173,18 @@ describe("actualFacts", () => {
   });
 });
 
-describe("mappings", () => {
-  it("are per brand, a new product clears the SKU's offers, and the engine foots end to end", async () => {
+describe("the engine on real rows", () => {
+  it("foots end to end with nothing mapped; the upload withholds CML", async () => {
     const data = sampleVersionData();
-    const p = data.products[0]!;
-    await db.transaction((tx) => setSkuProduct(tx, ACCOUNT_A, null as unknown as string, "SKU-A", p.id));
-    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, null, p.offers[0]!.id);
-    const [lib] = await db
-      .select({ id: products.id })
-      .from(products)
-      .innerJoin(creatives, eq(creatives.productId, products.id))
-      .where(eq(products.accountId, ACCOUNT_A))
-      .limit(1);
-    if (lib) await setAdProduct(db, ACCOUNT_A, null as unknown as string, lib.id, p.id);
-
-    const m = await actualMappings();
-    expect(m.skuProduct["SKU-A"]).toBe(p.id);
-    expect(m.skuOffer[skuOfferKey("SKU-A", 1, null)]).toBe(p.offers[0]!.id);
-    setAccount(ACCOUNT_B);
-    expect((await actualMappings()).skuProduct).toEqual({});
-    setAccount(ACCOUNT_A);
-
     const f = await actualFacts(FROM, TO, "2026-04-01");
-    const r = computeActual(f, m, data, data.plans[0]!);
-    // The upload has no products: CML is withheld, but every figure still foots.
+    const r = computeActual(f, data, data.plans[0]!);
     expect(r.complete).toBe(false);
     expect(r.counts.uploaded).toBe(1);
     expect(r.open.map((o) => o.paymentMethod)).toEqual(["mada"]);
     expect(r.storeTotalInclVat - r.vat - r.lostNet - r.openFailNet - r.uploadedFailNet).toBeCloseTo(r.netRevenue, 6);
-    const rows =
-      r.products.reduce((s, x) => s + x.cml, 0) +
-      r.unmapped.reduce((s, u) => s + u.revenue - u.cogs, 0) +
-      r.fees +
-      r.withoutProductsNet -
-      r.adsNotMappedSpend;
+    const rows = r.products.reduce((s, x) => s + x.cml, 0) + r.fees + r.withoutProductsNet - r.adsNotTiedSpend;
     expect(rows).toBeCloseTo(r.cml, 6);
-
-    // A choice per price sits beside the quantity-wide one; saving again replaces, null clears.
-    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, 284, p.offers[1]!.id);
-    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, 284, p.offers[0]!.id);
-    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, null, p.offers[1]!.id);
-    const m2 = await actualMappings();
-    expect(m2.skuOffer[skuOfferKey("SKU-A", 1, 284)]).toBe(p.offers[0]!.id);
-    expect(m2.skuOffer[skuOfferKey("SKU-A", 1, null)]).toBe(p.offers[1]!.id);
-    expect(Object.keys(m2.skuOffer).filter((k) => k.startsWith("SKU-A"))).toHaveLength(2);
-    await setSkuOffer(db, ACCOUNT_A, null as unknown as string, "SKU-A", 1, 284, null);
-    expect((await actualMappings()).skuOffer[skuOfferKey("SKU-A", 1, 284)]).toBeUndefined();
-
-    // Re-pointing the SKU at another product drops its offers (they were the old product's).
-    await db.transaction((tx) => setSkuProduct(tx, ACCOUNT_A, null as unknown as string, "SKU-A", data.products[1]!.id));
-    const left = await db.select().from(psSkuOfferMappings).where(eq(psSkuOfferMappings.productKey, "SKU-A"));
-    expect(left).toEqual([]);
+    // Each line key is its own product here (the fixture names lines by SKU).
+    expect(r.products.map((p) => p.name).sort()).toEqual(["SKU-A", "SKU-B", "SKU-C"]);
   });
 });

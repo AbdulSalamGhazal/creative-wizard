@@ -109,31 +109,36 @@ module.
   order with no products (an upload), WITHHOLDS the CML, the COGS and the
   plan → actual bridge ("Incomplete", with the way to fix it). A lost unit
   needs no cost.
-- **The mapping is per BRAND and changes no total**: a Salla line key (SKU,
-  or name) → a Pricing product, chosen by the user; a Library product → the
-  Pricing product its ad spend counts against. **The OFFER is the price
-  paid** (user decision 2026-12-01, replacing "quantity decides": most offers
-  are one unit at a discount): each line is priced as paid — its share of
-  the order's product money after coupons and offers × total ÷ net, whole
-  SAR incl. VAT — and goes to (1) the user's choice for that SKU · quantity ·
-  price, else (2) their quantity-wide choice (rows saved before 2026-12-01),
-  else (3) the product's offer with as many units whose price is within 1%
-  (never under 1 SAR), else "No offer" — never a guess
-  (`price-structure/actual/offer-match.ts`). A key with no product, a product
-  the open version lacks, a price with no offer, spend on an unmapped Library
-  product: each stays its own visible row and still counts in every total.
-  Re-pointing a SKU to another product drops its offer choices. Writes need
-  `price_structure.edit`, go in batches of one kind (select many, map in one
-  go — one transaction, one audit row); ids are re-validated against the
-  brand's versions.
-- **The plan → actual bridge adds up exactly**: plan CML for the same days
-  (the open version's active plan) → orders · mix · delivery rate · prices
-  sold · unit costs · ad spend · not in the plan → actual CML, by sequential
-  substitution over the MAPPED offers; "not in the plan" carries fees,
-  unmapped SKUs, no-offer prices and orders without products.
+- **CML needs NOTHING mapped** (user decision 2026-12-02: "CML is simply
+  revenue − VAT − COGS − marketing; mapping is only to see how we sell"):
+  the store, Product costs and the Ads uploads are the whole input; no
+  version, plan or link can move the number. There is no mapping page and no
+  mapping table (dropped 2026-12-02).
+- **A product is the Salla product — every colour together.** Lines fold by
+  their Salla name, compared normalised (`normalizeName`: case, spacing,
+  Arabic letter forms, diacritics, digits) and NO word dropped, so "Ultra 3"
+  and "Ultra 3 Pro" stay two products. Salla names a product once and puts
+  the colour in the SKU, which is why this is safe.
+- **What it SOLD AS is read off the line** (`price-structure/actual/
+  buckets.ts`): 2+ units is one bucket; one unit is bracketed by its
+  discount — the line's share of the product money after coupons against
+  Salla's regular price × units (the pre-sale unit price, else the sold
+  price, else the line total before VAT) — to the nearest 5%, under 2.5% =
+  full price; a bracket under 3% of the product's orders folds into "Other
+  discounts". The SQL bracket and the TS one share `MAX_BRACKET` (test-pinned).
+- **The plan meets the actual by NAME and BUCKET, never by a link**: a
+  Pricing product matches a store product by name, or by its SKU field (a
+  colour's SKU, the colours' common start, or the Salla name); a plan offer
+  reads into the same buckets (its units, its discount from the list price).
+  Unmatched sales still count in every total. A product's ad spend is its
+  Library product's of the same name; the rest is "ads tied to no product",
+  still in the total CML.
+- **Plan and actual are shown two ways** (user decision 2026-12-02): side by
+  side first (orders, delivered, net revenue, COGS, ad spend, CML over the
+  same days), the step-by-step bridge under it.
 - **The MCP reads Actual CML, and only that** (user decision 2026-11-27,
-  reopening 2026-11-11): `get_actual_cml` runs the page's own facts, mappings
-  and `computeActual` against a version's active plan (named, else the one
+  reopening 2026-11-11): `get_actual_cml` runs the page's own facts and
+  `computeActual` against a version's active plan (named, else the one
   the user opened last), gated on `price_structure.view`, and withholds CML
   exactly when the page says "Incomplete". Versions, offers, targets and
   plans are not a tool; `lib/mcp/price-structure-actual.ts` is a projection,
@@ -184,6 +189,21 @@ module.
   ORDER (sub_total − discount) makes the answer irrelevant to Actual. Whether
   Store · Insights' gross profit (line totals ÷ 1.15 − COGS) is reduced by
   order-level coupons and offers is still to verify (store.md).
+
+- **2026-12-02 — mapping removed; the mix is a summary.** A day after the
+  easier mapping page, the user stepped back: CML is revenue − VAT − COGS −
+  marketing, all of it already known, so mapping never touched it — it only
+  served "are we selling the way the plan needs?", and that is a summary,
+  not a setup. And colours: "so hard to give a price or a map for each
+  product while all of them are the same". Now: colours fold by Salla name,
+  each product's orders read into discount brackets (user: "brackets, so 2%
+  and 3% fall together — don't show too much"), the plan is matched by name
+  and bucket, plan vs actual shows side by side with the bridge under it,
+  ad spend per product follows the Library product of the same name. The
+  three mapping tables were dropped (user decision, "drop them now");
+  migration `ps_drop_mappings`, applied AFTER the deploy so no serving code
+  reads a missing table. Store → Product costs groups the colours too
+  (store.md).
 
 - **2026-12-01 — the mapping page made easy, and offers matched by price.**
   The user found mapping slow ("sorting by name, select multiple, assign in

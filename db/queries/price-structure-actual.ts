@@ -1,12 +1,9 @@
-import { and, asc, eq, gte, isNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, lte, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   creatives,
   performanceRecords,
   products,
-  psAdProductMappings,
-  psSkuMappings,
-  psSkuOfferMappings,
   storeOrderItems,
   storeOrders,
 } from "@/db/schema";
@@ -17,21 +14,20 @@ import { ORDER_STATUS_FIELD_KEY } from "@/store/order-status";
 import { SAUDI_VAT_RATE } from "@/store/vat";
 import type {
   ActualFacts,
-  ActualMappings,
   AdSpendFact,
   DeliveryRateFact,
   LineFact,
   OrderFact,
   Outcome,
 } from "@/price-structure/actual/facts";
-import { skuOfferKey } from "@/price-structure/actual/facts";
 
 /**
  * Pricing · Actual — the query layer (2026-11-27). Reads the STORE (orders,
  * their lines, Product costs) and the ADS uploads (spend by the creative's
- * product) for a range, plus the brand's SKU / ad-product mappings. Every
- * read is account-scoped. Three scans and three small mapping reads per
- * render; `lib/db.ts` is `max: 1`, so they run one after another.
+ * product) for a range. Every read is account-scoped. Four scans per render;
+ * `lib/db.ts` is `max: 1`, so they run one after another. Nothing here is
+ * mapped (2026-12-02): products and what they were sold as are read off the
+ * lines themselves (`price-structure/actual/buckets.ts`).
  *
  * The money split is Salla's own identity (verified on a real order
  * 2026-11-27): total = sub_total − discount + shipping + COD fee + tax.
@@ -99,23 +95,35 @@ const PRODUCT_NET = sql`CASE WHEN o.lines_qty IS NULL THEN NULL
   ELSE o.net - o.fees END`;
 
 /**
+ * Discounts at or above this many percent share one bracket — the SQL twin of
+ * `MAX_BRACKET` in `price-structure/actual/buckets.ts` (a test pins both).
+ */
+export const SQL_MAX_BRACKET = 50;
+
+/**
  * One row per order LINE of the range (`o` = the orders CTE): its key, the
- * line's share of its order's product money (`net`, before VAT), the price
- * paid for it (`price`: that share × the order's total ÷ net, whole SAR incl.
- * VAT) and the unit cost in force on the order's day.
+ * line's share of its order's product money (`net`, before VAT, after
+ * coupons and offers), its discount BRACKET — that net against Salla's
+ * regular price × quantity (the unit price before a sale price, else the
+ * sold price, else the line total before VAT), to the nearest 5%, under
+ * 2.5% = 0 — and the unit cost in force on the order's day.
  */
 function pricedLines(acct: string): SQL {
   const net = sql`(${PRODUCT_NET}) * CASE WHEN o.lines_total > 0
          THEN COALESCE(${storeOrderItems.lineTotalSar}, 0) / o.lines_total
          ELSE ${storeOrderItems.quantity}::numeric / NULLIF(o.lines_qty, 0) END`;
+  const regular = sql`${storeOrderItems.quantity} * COALESCE(
+           ${storeOrderItems.originalUnitPriceSar},
+           ${storeOrderItems.unitPriceSar},
+           ${storeOrderItems.lineTotalSar} / ${1 + SAUDI_VAT_RATE} / NULLIF(${storeOrderItems.quantity}, 0))`;
   return sql`
     SELECT COALESCE(${lineProductKey}, ${UNNAMED}) AS k,
-           ${storeOrderItems.sku} AS sku,
            ${storeOrderItems.name} AS name,
            ${storeOrderItems.quantity} AS q,
            o.outcome, o.pm,
            ${net} AS net,
-           COALESCE(ROUND(${net} * o.total / NULLIF(o.net, 0)), 0)::int AS price,
+           COALESCE(LEAST(${SQL_MAX_BRACKET},
+             ROUND(GREATEST(0, 1 - (${net}) / NULLIF(${regular}, 0)) * 20) * 5), 0)::int AS bracket,
            ${lineUnitCost} AS unit_cost
       FROM ${storeOrderItems}
       JOIN o ON o.id = ${storeOrderItems.storeOrderId}
@@ -128,19 +136,18 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
 
   // 1 · Lines: product net spread by line totals (by quantity when every
   //     line total is zero/missing), the cost in force on the order's day,
-  //     and the PRICE PAID per line (whole SAR incl. VAT) the offer is
-  //     matched by (2026-12-01).
+  //     and the DISCOUNT BRACKET the line sold at (2026-12-02).
   const lineRows = await db.execute<Record<string, string | number | null>>(sql`
     WITH o AS MATERIALIZED (${ordersCte(acct, from, to)}),
     l AS (${pricedLines(acct)})
-    SELECT l.k, MAX(l.name) AS name, l.q, l.price, l.outcome, l.pm,
+    SELECT l.k, MAX(l.name) AS name, l.q, l.bracket, l.outcome, l.pm,
            count(*)::int AS lines,
            COALESCE(SUM(l.q), 0)::int AS units,
            COALESCE(SUM(l.net), 0) AS revenue,
            COALESCE(SUM(l.q * l.unit_cost), 0) AS cogs,
            COALESCE(SUM(l.q) FILTER (WHERE l.unit_cost IS NULL), 0)::int AS uncosted
       FROM l
-     GROUP BY l.k, l.q, l.price, l.outcome, l.pm
+     GROUP BY l.k, l.q, l.bracket, l.outcome, l.pm
   `);
 
   // 2 · Orders: totals, VAT, net and its product / fees split.
@@ -179,7 +186,7 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
     productKey: String(r.k),
     name: r.name === null ? null : String(r.name),
     quantity: num(r.q),
-    price: num(r.price),
+    bracket: num(r.bracket),
     outcome: String(r.outcome) as Outcome,
     paymentMethod: String(r.pm),
     lines: num(r.lines),
@@ -236,203 +243,4 @@ async function actualAdSpend(acct: string, from: string, to: string): Promise<Ad
     )
     .groupBy(creatives.productId, products.name);
   return rows.map((r) => ({ productId: r.productId, productName: r.productName, spendUsd: Number(r.spend) }));
-}
-
-/** The brand's mappings, in the engine's shape. */
-export async function actualMappings(): Promise<ActualMappings> {
-  const acct = await getActiveAccountId();
-  const [sku, offer, ad] = [
-    await db
-      .select({ k: psSkuMappings.productKey, p: psSkuMappings.psProductId })
-      .from(psSkuMappings)
-      .where(eq(psSkuMappings.accountId, acct)),
-    await db
-      .select({
-        k: psSkuOfferMappings.productKey,
-        q: psSkuOfferMappings.quantity,
-        p: psSkuOfferMappings.priceSar,
-        o: psSkuOfferMappings.psOfferId,
-      })
-      .from(psSkuOfferMappings)
-      .where(eq(psSkuOfferMappings.accountId, acct)),
-    await db
-      .select({ id: psAdProductMappings.productId, p: psAdProductMappings.psProductId })
-      .from(psAdProductMappings)
-      .where(eq(psAdProductMappings.accountId, acct)),
-  ];
-  return {
-    skuProduct: Object.fromEntries(sku.map((r) => [r.k, r.p])),
-    skuOffer: Object.fromEntries(offer.map((r) => [skuOfferKey(r.k, r.q, r.p), r.o])),
-    adProduct: Object.fromEntries(ad.map((r) => [r.id, r.p])),
-  };
-}
-
-/** One price point of a SKU: its lines at one quantity and one price paid. */
-export interface PricePoint {
-  quantity: number;
-  /** Whole SAR incl. VAT, per line (see `LineFact.price`). */
-  price: number;
-  lines: number;
-}
-
-export interface MappingSku {
-  productKey: string;
-  sku: string | null;
-  name: string | null;
-  /** Units sold in the window. */
-  units: number;
-  /** Its price points in the window, most lines first. */
-  prices: PricePoint[];
-}
-
-/**
- * Every SKU the brand's order lines carried over the window, with its price
- * points (quantity × price paid, the way the offer is matched) — what the
- * mapping screen lists. Lost orders count too: a price is a price.
- */
-export async function mappingSkus(from: string, to: string): Promise<MappingSku[]> {
-  const acct = await getActiveAccountId();
-  const rows = await db.execute<Record<string, string | number | null>>(sql`
-    WITH o AS MATERIALIZED (${ordersCte(acct, from, to)}),
-    l AS (${pricedLines(acct)})
-    SELECT l.k, MAX(l.sku) AS sku, MAX(l.name) AS name, l.q, l.price, count(*)::int AS lines
-      FROM l
-     WHERE l.k <> ${UNNAMED}
-     GROUP BY l.k, l.q, l.price
-  `);
-  const by = new Map<string, MappingSku>();
-  for (const r of rows) {
-    const k = String(r.k);
-    const s = by.get(k) ?? {
-      productKey: k,
-      sku: r.sku === null ? null : String(r.sku),
-      name: r.name === null ? null : String(r.name),
-      units: 0,
-      prices: [],
-    };
-    const q = num(r.q);
-    const lines = num(r.lines);
-    s.units += q * lines;
-    s.prices.push({ quantity: q, price: num(r.price), lines });
-    by.set(k, s);
-  }
-  for (const s of by.values()) s.prices.sort((a, b) => b.lines - a.lines || a.quantity - b.quantity || b.price - a.price);
-  return [...by.values()];
-}
-
-/** The brand's Library products (active and archived) for the ad-product mapping. */
-export async function mappingAdProducts(): Promise<Array<{ id: string; name: string; status: string }>> {
-  const acct = await getActiveAccountId();
-  return db
-    .select({ id: products.id, name: products.name, status: products.status })
-    .from(products)
-    .where(eq(products.accountId, acct))
-    .orderBy(asc(products.name));
-}
-
-// ── Writes (the server action checks `price_structure.edit` first) ──────────
-
-type Exec = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/** Map a SKU to a Pricing product (null clears it and its offers). */
-export async function setSkuProduct(
-  exec: Exec,
-  acct: string,
-  userId: string,
-  productKey: string,
-  psProductId: string | null,
-): Promise<void> {
-  if (psProductId === null) {
-    await exec.delete(psSkuMappings).where(and(eq(psSkuMappings.accountId, acct), eq(psSkuMappings.productKey, productKey)));
-    await exec
-      .delete(psSkuOfferMappings)
-      .where(and(eq(psSkuOfferMappings.accountId, acct), eq(psSkuOfferMappings.productKey, productKey)));
-    return;
-  }
-  const prev = await exec
-    .select({ p: psSkuMappings.psProductId })
-    .from(psSkuMappings)
-    .where(and(eq(psSkuMappings.accountId, acct), eq(psSkuMappings.productKey, productKey)));
-  await exec
-    .insert(psSkuMappings)
-    .values({ accountId: acct, productKey, psProductId, updatedBy: userId })
-    .onConflictDoUpdate({
-      target: [psSkuMappings.accountId, psSkuMappings.productKey],
-      set: { psProductId, updatedBy: userId, updatedAt: sql`now()` },
-    });
-  // A new product makes the old offers meaningless — they belonged to the old one.
-  if (prev[0] && prev[0].p !== psProductId) {
-    await exec
-      .delete(psSkuOfferMappings)
-      .where(and(eq(psSkuOfferMappings.accountId, acct), eq(psSkuOfferMappings.productKey, productKey)));
-  }
-}
-
-/**
- * The user's offer for a SKU at a quantity and a price paid (null price = the
- * quantity at any price, the pre-2026-12-01 form). A null offer clears the
- * choice — the line goes back to being matched by price.
- */
-export async function setSkuOffer(
-  exec: Exec,
-  acct: string,
-  userId: string,
-  productKey: string,
-  quantity: number,
-  priceSar: number | null,
-  psOfferId: string | null,
-): Promise<void> {
-  const where = and(
-    eq(psSkuOfferMappings.accountId, acct),
-    eq(psSkuOfferMappings.productKey, productKey),
-    eq(psSkuOfferMappings.quantity, quantity),
-    priceSar === null ? isNull(psSkuOfferMappings.priceSar) : eq(psSkuOfferMappings.priceSar, priceSar),
-  );
-  if (psOfferId === null) {
-    await exec.delete(psSkuOfferMappings).where(where);
-    return;
-  }
-  await exec
-    .insert(psSkuOfferMappings)
-    .values({ accountId: acct, productKey, quantity, priceSar, psOfferId, updatedBy: userId })
-    .onConflictDoUpdate({
-      target: [psSkuOfferMappings.accountId, psSkuOfferMappings.productKey, psSkuOfferMappings.quantity, psSkuOfferMappings.priceSar],
-      set: { psOfferId, updatedBy: userId, updatedAt: sql`now()` },
-    });
-}
-
-/** Map a Library product's ad spend to a Pricing product (null clears it). */
-export async function setAdProduct(
-  exec: Exec,
-  acct: string,
-  userId: string,
-  productId: string,
-  psProductId: string | null,
-): Promise<void> {
-  const where = and(eq(psAdProductMappings.accountId, acct), eq(psAdProductMappings.productId, productId));
-  if (psProductId === null) {
-    await exec.delete(psAdProductMappings).where(where);
-    return;
-  }
-  await exec
-    .insert(psAdProductMappings)
-    .values({ accountId: acct, productId, psProductId, updatedBy: userId })
-    .onConflictDoUpdate({
-      target: [psAdProductMappings.accountId, psAdProductMappings.productId],
-      set: { psProductId, updatedBy: userId, updatedAt: sql`now()` },
-    });
-}
-
-/** The Library product's name when it is the active brand's, else null (tenancy rule 4: re-validate a caller's FK). */
-export async function libraryProductInAccount(exec: Exec, acct: string, productId: string): Promise<string | null> {
-  const [row] = await exec
-    .select({ name: products.name })
-    .from(products)
-    .where(and(eq(products.accountId, acct), eq(products.id, productId)));
-  return row?.name ?? null;
-}
-
-/** Ad spend (USD) per Library product over a window — the mapping screen's ordering and figure. */
-export async function mappingAdSpend(from: string, to: string): Promise<AdSpendFact[]> {
-  return actualAdSpend(await getActiveAccountId(), from, to);
 }

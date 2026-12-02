@@ -24,22 +24,22 @@ export type Outcome = "delivered" | "open" | "lost" | "uploaded";
 
 export const OUTCOMES: readonly Outcome[] = ["delivered", "open", "lost", "uploaded"];
 
-/** One group of order LINES: a SKU at one quantity, one outcome, one payment method. */
+/** One group of order LINES: a SKU at one quantity and discount bracket, one outcome, one payment method. */
 export interface LineFact {
-  /** The Store's line key: the SKU, or the name when Salla sent none. */
+  /** The Store's line key: the SKU, or the name when Salla sent none (what a cost is keyed by). */
   productKey: string;
-  /** The line's product name, for display. */
+  /** The Salla product name — every colour (SKU) of a product shares it. */
   name: string | null;
   quantity: number;
   /**
-   * What the customer paid for ONE such line, whole SAR INCL. VAT, after
-   * coupons and offers (2026-12-01): the line's share of its order's product
-   * money × the order's total ÷ net. The offer is matched by this price.
+   * The discount bracket, whole % (`buckets.ts`): what was paid for the line
+   * (its share of the order's product money, after coupons and offers) against
+   * Salla's regular price × units, to the nearest 5%; 0 = full price.
    */
-  price: number;
+  bracket: number;
   outcome: Outcome;
   paymentMethod: string;
-  /** How many lines (one line = one "order of this offer"). */
+  /** How many lines (one line = one "order of this product"). */
   lines: number;
   units: number;
   /** The lines' share of their orders' product money, before VAT, after discounts. */
@@ -92,25 +92,4 @@ export interface ActualFacts {
   ratesFrom: string;
   ratesTo: string;
   adSpend: AdSpendFact[];
-}
-
-/** The per-brand mappings (`ps_sku_mappings`, `ps_sku_offer_mappings`, `ps_ad_product_mappings`). */
-export interface ActualMappings {
-  /** productKey → Pricing product id. */
-  skuProduct: Record<string, string>;
-  /**
-   * The user's offer choices: `skuOfferKey(productKey, quantity, price)` →
-   * Pricing offer id. `price` null = every price of that quantity (rows
-   * saved before offers were matched by price, 2026-12-01).
-   */
-  skuOffer: Record<string, string>;
-  /** Library product id → Pricing product id. */
-  adProduct: Record<string, string>;
-}
-
-/** U+0001, the house composite-key separator (never U+0000 — CLAUDE.md traps). */
-export const KEY_SEP = "\u0001";
-
-export function skuOfferKey(productKey: string, quantity: number, price: number | null): string {
-  return `${productKey}${KEY_SEP}${quantity}${KEY_SEP}${price ?? ""}`;
 }

@@ -123,8 +123,10 @@ export const TABLE_KEYS = {
   PS_VERSIONS: "ps-versions",
   /** Pricing → Actual, open orders by payment method. */
   PS_ACTUAL_OPEN: "ps-actual-open",
-  /** Pricing → Actual, by product and offer. */
+  /** Pricing → Actual, how we sold: product and what it sold as. */
   PS_ACTUAL_PRODUCTS: "ps-actual-products",
+  /** Pricing → Actual, plan and actual side by side. */
+  PS_ACTUAL_PLAN: "ps-actual-plan",
 } as const;
 
 export type TableKey = (typeof TABLE_KEYS)[keyof typeof TABLE_KEYS];

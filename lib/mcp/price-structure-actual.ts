@@ -50,7 +50,7 @@ export function actualCmlPayload(
     incomplete_because: withheld
       ? {
           uncosted_units: r.uncostedUnits,
-          uncosted_skus: r.uncostedSkus,
+          uncosted_products: r.uncostedProducts,
           orders_without_products: r.ordersWithoutProducts,
         }
       : null,
@@ -89,18 +89,29 @@ export function actualCmlPayload(
     })),
     products: r.products.map((p) => ({
       product: p.name,
+      colours: p.skus,
+      plan_product: p.planProduct?.name ?? null,
       ...money(p),
       ad_spend: r2(p.adSpend),
       cml: withheld ? null : r2(p.cml),
-      offers: p.offers.map((o) => ({ offer: o.name, mapped: o.offerId !== null, ...money(o) })),
+      sold_as: p.buckets.map((b) => ({
+        as: b.label,
+        share: r4(b.share),
+        plan_share: b.planShare === null ? null : r4(b.planShare),
+        ...money(b),
+      })),
     })),
-    skus_not_mapped: r.unmapped.map((u) => ({
-      sku: u.productKey,
-      name: u.name,
-      mapped_to_a_product_this_version_lacks: u.notInVersion,
-      ...money(u),
-    })),
-    ad_spend_not_mapped: r.adsNotMapped.map((a) => ({ library_product: a.productName, spend: r2(a.spend) })),
+    ad_spend_not_tied: r.adsNotTied.map((a) => ({ library_product: a.productName, spend: r2(a.spend) })),
+    plan_over_same_days: r.plan
+      ? {
+          orders: r2(r.plan.placed),
+          delivered: r2(r.plan.delivered),
+          net_revenue: r2(r.plan.netRevenue),
+          cogs: r2(r.plan.cogs),
+          ad_spend: r2(r.plan.adSpend),
+          cml: r2(r.plan.cml),
+        }
+      : null,
     plan_bridge: r.bridge ? r.bridge.map((s) => ({ step: BRIDGE_KEYS[s.key], value: r2(s.value) })) : null,
     plan_bridge_unavailable: r.bridgeUnavailable,
   };

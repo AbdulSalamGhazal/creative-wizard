@@ -221,10 +221,15 @@
 - **Product costs keep HISTORY** (user decision 2026-11-23):
   `store_product_costs` holds a unit cost (SAR) per product FROM a day; a
   line costs the row with the latest `effective_from` on or before its
-  order's date (`lineUnitCost`), so a new cost never rewrites past COGS. A
-  product is keyed like order lines are grouped: the SKU (colour included),
-  or the name when Salla sent none. Saving the same product and day replaces
-  that day's cost. Editing is `config.store`; the page is read-open.
+  order's date (`lineUnitCost`), so a new cost never rewrites past COGS.
+  **One cost per PRODUCT, every colour** (user decision 2026-12-02): the
+  product's cost is keyed by its Salla NAME (every colour shares it; a line
+  with no SKU was always keyed so); a colour's own cost is keyed by its SKU
+  and WINS from its day — `lineUnitCost` = the SKU's cost in force, else the
+  name's. The page lists products with their colours; the panel sets the
+  product's cost or one colour's. Saving the same key and day replaces that
+  day's cost. Editing is `config.store`; the page is read-open. (Top
+  products on Insights still rank SKUs — a colour is still a product there.)
 - **Gross profit = product sales BEFORE VAT − product cost** (user decision:
   "the VAT isn't yours"; `store/vat.ts`, 15%). Shipping and COD fees are not
   in it. A line with no cost is never guessed: the order panel shows the cost
