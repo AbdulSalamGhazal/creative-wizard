@@ -652,6 +652,20 @@
       "when": 1796207716134,
       "tag": "0092_ps_drop_mappings",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1796243380972,
+      "tag": "0093_store_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796243391496,
+      "tag": "0094_store_products_prefill",
+      "breakpoints": true
     }
   ]
 }

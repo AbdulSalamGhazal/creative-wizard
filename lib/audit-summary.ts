@@ -217,6 +217,11 @@ export function metaSummary(row: AuditSummaryInput): string | null {
             : fmtVal(key);
       return join([subject, to ? `→ ${to}` : "cleared"]);
     }
+    case "store.products_update": {
+      // { what: a one-line description of the change, written by the action }
+      const what = m.what as string | undefined;
+      return what ?? null;
+    }
     case "price_structure.version_create":
     case "price_structure.version_import": {
       const from = m.from as string | undefined;

@@ -222,14 +222,27 @@
   `store_product_costs` holds a unit cost (SAR) per product FROM a day; a
   line costs the row with the latest `effective_from` on or before its
   order's date (`lineUnitCost`), so a new cost never rewrites past COGS.
-  **One cost per PRODUCT, every colour** (user decision 2026-12-02): the
-  product's cost is keyed by its Salla NAME (every colour shares it; a line
-  with no SKU was always keyed so); a colour's own cost is keyed by its SKU
-  and WINS from its day — `lineUnitCost` = the SKU's cost in force, else the
-  name's. The page lists products with their colours; the panel sets the
-  product's cost or one colour's. Saving the same key and day replaces that
-  day's cost. Editing is `config.store`; the page is read-open. (Top
-  products on Insights still rank SKUs — a colour is still a product there.)
+  **The products are the USER's list, keyed by SKU** (user decision
+  2026-12-02, replacing that morning's grouping by Salla name: "make a table,
+  our unique key is the SKU"): `store_products` (a name the user chooses) +
+  `store_product_skus` (each Salla line key — SKU, or name when Salla sent
+  none — in ONE product, unique per brand). A cost is the product's
+  (`store_product_id`, every SKU) or one SKU's own (`product_key`), which
+  WINS from its day — `lineUnitCost` = the SKU's cost in force, else its
+  product's; a DB check keeps exactly one of the two set. The list was
+  pre-filled once (migration `store_products_prefill`: one product per Salla
+  name, normalised, no word dropped; a SKU-group whose cost histories were
+  identical moved to the product — no line's cost changed). A SKU the list
+  doesn't hold joins the product whose SKUs carry the same Salla name
+  (`attachNewSkus`, run in the feed's transaction as lines are written),
+  flagged `is_new` until the user keeps or moves it; nothing matches → it
+  stays Unassigned (its own cost still counts). The page edits the list
+  (rename, move SKUs, merge, delete an empty product) and takes BULK input
+  — rows pasted from a spreadsheet or the downloaded template uploaded — via
+  ONE reader (`store/product-sheet.ts`, S07x codes): preview first, then one
+  transaction. Saving the same target and day replaces that day's cost.
+  Editing is `config.store`; the page is read-open. (Top products on
+  Insights still rank SKUs.)
 - **Gross profit = product sales BEFORE VAT − product cost** (user decision:
   "the VAT isn't yours"; `store/vat.ts`, 15%). Shipping and COD fees are not
   in it. A line with no cost is never guessed: the order panel shows the cost

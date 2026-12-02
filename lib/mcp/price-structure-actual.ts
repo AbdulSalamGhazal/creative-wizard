@@ -89,7 +89,8 @@ export function actualCmlPayload(
     })),
     products: r.products.map((p) => ({
       product: p.name,
-      colours: p.skus,
+      skus: p.skus,
+      unassigned: p.unassigned,
       plan_product: p.planProduct?.name ?? null,
       ...money(p),
       ad_spend: r2(p.adSpend),

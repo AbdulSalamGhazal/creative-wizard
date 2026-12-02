@@ -74,10 +74,12 @@ export interface BucketRow extends Money {
   planShare: number | null;
 }
 
-/** One store product: every colour (SKU) of one Salla product name. */
+/** One product of the user's list (Store → Product costs): every SKU attached to it. */
 export interface ProductRow extends Money {
-  /** The normalised name — the row's identity. */
+  /** The store product's id (or `sku:<key>` for an Unassigned SKU) — the row's identity. */
   key: string;
+  /** A SKU no product holds yet (Store → Product costs, Unassigned). */
+  unassigned: boolean;
   name: string;
   /** The SKUs (colours) folded into it. */
   skus: string[];
@@ -200,9 +202,12 @@ export function resolveRates(
   };
 }
 
-/** The store product a line belongs to: its normalised Salla name, else its SKU. */
-export function productKeyOf(name: string | null, productKey: string): string {
-  return normalizeName(name) || `sku:${productKey}`;
+/**
+ * The product a line belongs to: its product on Store → Product costs (the
+ * user's list); an Unassigned SKU is a product of its own until placed.
+ */
+export function productKeyOf(storeProductId: string | null, productKey: string): string {
+  return storeProductId ?? `sku:${productKey}`;
 }
 
 /**
@@ -290,7 +295,7 @@ export function computeActual(facts: ActualFacts, version: VersionData, plan: Pl
   const netRevenue = deliveredNet + openExpectedNet + uploadedExpectedNet;
 
   // ── Lines: products (colours folded) and what they were sold as ─────────
-  type Acc = Money & { key: string; names: Map<string, number>; skus: Set<string>; buckets: Map<BucketKey, Money> };
+  type Acc = Money & { key: string; assigned: boolean; names: Map<string, number>; skus: Set<string>; buckets: Map<BucketKey, Money> };
   const byProduct = new Map<string, Acc>();
   let cogs = 0;
   let deliveredCogs = 0;
@@ -311,10 +316,11 @@ export function computeActual(facts: ActualFacts, version: VersionData, plan: Pl
     if (l.outcome === "delivered") deliveredCogs += l.cogs;
     uncostedUnits += m.uncostedUnits;
 
-    const key = productKeyOf(l.name, l.productKey);
-    const acc = byProduct.get(key) ?? { key, names: new Map(), skus: new Set(), buckets: new Map(), ...zero() };
+    const key = productKeyOf(l.storeProductId, l.productKey);
+    const acc = byProduct.get(key) ?? { key, assigned: l.storeProductId !== null, names: new Map(), skus: new Set(), buckets: new Map(), ...zero() };
     add(acc, m);
-    acc.names.set(l.name ?? l.productKey, (acc.names.get(l.name ?? l.productKey) ?? 0) + l.lines);
+    const label = l.storeProductName ?? l.name ?? l.productKey;
+    acc.names.set(label, (acc.names.get(label) ?? 0) + l.lines);
     acc.skus.add(l.productKey);
     const b = bucketOf(l.quantity, l.bracket);
     const bm = acc.buckets.get(b) ?? zero();
@@ -373,6 +379,7 @@ export function computeActual(facts: ActualFacts, version: VersionData, plan: Pl
     }
     productList.push({
       key: acc.key,
+      unassigned: !acc.assigned,
       name,
       skus,
       planProduct: match ? { id: match.id, name: match.name, colorSlot: match.colorSlot } : null,
@@ -395,7 +402,7 @@ export function computeActual(facts: ActualFacts, version: VersionData, plan: Pl
   const adsNotTied: AdRow[] = [];
   const byName = new Map<string, ProductRow>();
   for (const p of productList) {
-    byName.set(p.key, p);
+    byName.set(normalizeName(p.name), p);
     if (p.planProduct) {
       const pn = normalizeName(p.planProduct.name);
       if (pn && !byName.has(pn)) byName.set(pn, p);

@@ -377,7 +377,7 @@ function SoldTable({ r, withheld }: { r: ActualResult; withheld: boolean }) {
   const rows = useMemo<SRow[]>(() => {
     const out: SRow[] = [];
     for (const p of r.products) {
-      const colours = p.skus.length > 1 ? `${p.skus.length} colours` : (p.skus[0] ?? "");
+      const colours = `${p.skus.length > 1 ? `${p.skus.length} SKUs` : (p.skus[0] ?? "")}${p.unassigned ? " · unassigned" : ""}`;
       out.push({
         kind: "product",
         key: `p:${p.key}`,
@@ -462,7 +462,7 @@ function SoldTable({ r, withheld }: { r: ActualResult; withheld: boolean }) {
     <SectionCard
       title="How we sold"
       subtitle="SAR, before VAT"
-      info="A product is the Salla product: all its colours together. Under it, how its orders sold: full price, a discount bracket (to the nearest 5%, from Salla's regular price, after coupons), or 2 or more units; a bracket under 3% of the product's orders folds into Other discounts. Share = of the product's orders; Plan = the active plan's share, when a Pricing product matches by name or SKU. A product's ad spend is its Library product's of the same name. The rows add up to the totals."
+      info="A product is yours, from Store → Product costs: every SKU attached to it (a SKU no product holds shows on its own, unassigned). Under it, how its orders sold: full price, a discount bracket (to the nearest 5%, from Salla's regular price, after coupons), or 2 or more units; a bracket under 3% of the product's orders folds into Other discounts. Share = of the product's orders; Plan = the active plan's share, when a Pricing product matches by name or SKU. A product's ad spend is its Library product's of the same name. The rows add up to the totals."
       contentClassName="px-0"
     >
       <DataTable<SRow>

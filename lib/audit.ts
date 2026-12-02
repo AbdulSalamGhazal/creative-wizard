@@ -93,6 +93,7 @@ export const AUDIT_ACTIONS = {
   STORE_SOURCE_MAPPING_UPDATE: "store.source_mapping_update",
   STORE_COST_SET: "store.cost_set",
   STORE_COST_DELETE: "store.cost_delete",
+  STORE_PRODUCTS_UPDATE: "store.products_update",
 
   // Platform header mappings
   MAPPING_ADD: "mapping.add",
@@ -347,6 +348,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "store.source_mapping_update": "Updated store source mapping",
   "store.cost_set": "Set a product cost",
   "store.cost_delete": "Removed a product cost",
+  "store.products_update": "Changed the products list",
   "mapping.add": "Added CSV mapping",
   "mapping.remove": "Removed CSV mapping",
   "auth.signin": "Signed in",

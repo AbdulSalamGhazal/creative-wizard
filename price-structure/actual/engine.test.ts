@@ -16,6 +16,8 @@ function line(p: Partial<LineFact>): LineFact {
   return {
     productKey: "S005-Black",
     name: ultra.name,
+    storeProductId: "store-ultra",
+    storeProductName: ultra.name,
     quantity: 1,
     bracket: 0,
     outcome: "delivered",
@@ -93,7 +95,7 @@ describe("actual CML — real money, nothing mapped", () => {
 
   it("the CML is the same whatever the names — no match, no plan, no product changes it", () => {
     const renamed = facts({
-      lines: facts().lines.map((l) => ({ ...l, name: "Something else" })),
+      lines: facts().lines.map((l) => ({ ...l, name: "Something else", storeProductId: null, storeProductName: null })),
       adSpend: [{ productId: "x", productName: "Unrelated", spendUsd: 200 }],
     });
     const blank = { ...data, products: [], plans: [] };
@@ -109,7 +111,7 @@ describe("actual CML — real money, nothing mapped", () => {
     close(rowsFoot(r), r.cml);
     const other = computeActual(
       facts({
-        lines: [...facts().lines, line({ productKey: "G999", name: "Earbuds", lines: 2, units: 2, revenue: 300, cogs: 100 })],
+        lines: [...facts().lines, line({ productKey: "G999", name: "Earbuds", storeProductId: null, storeProductName: null, lines: 2, units: 2, revenue: 300, cogs: 100 })],
         orders: [...facts().orders, order({ orders: 2, totalInclVat: 345, vat: 45, net: 300, productNet: 300, feesNet: 0 })],
         adSpend: [...facts().adSpend, { productId: "lib-other", productName: "Other", spendUsd: 10 }],
       }),
@@ -120,13 +122,13 @@ describe("actual CML — real money, nothing mapped", () => {
     expect(other.adsNotTied.map((a) => a.productName)).toEqual(["Other"]);
   });
 
-  it("folds every colour of one Salla product into one product (names compared normalised)", () => {
+  it("a product is the user's: every SKU attached to it folds in; an Unassigned SKU stands alone", () => {
     const x = computeActual(
       facts({
         lines: [
           line({ productKey: "Urjwan-S005-Black", name: "ساعة أرجوان ألترا 3" }),
-          line({ productKey: "Urjwan-S005-Silver", name: "ساعه ارجوان الترا ٣", lines: 5, units: 5, revenue: 1250, cogs: 450 }),
-          line({ productKey: "Urjwan-P005", name: "ساعة أرجوان ألترا 3 برو", lines: 1, units: 1, revenue: 300, cogs: 100 }),
+          line({ productKey: "Urjwan-S005-Silver", name: "a renamed Salla title", lines: 5, units: 5, revenue: 1250, cogs: 450 }),
+          line({ productKey: "Urjwan-P005", name: "ساعة أرجوان ألترا 3", storeProductId: null, storeProductName: null, lines: 1, units: 1, revenue: 300, cogs: 100 }),
         ],
       }),
       data,
@@ -135,7 +137,9 @@ describe("actual CML — real money, nothing mapped", () => {
     expect(x.products).toHaveLength(2);
     expect(x.products[0]!.skus).toEqual(["Urjwan-S005-Black", "Urjwan-S005-Silver"]);
     expect(x.products[0]!.placed).toBe(15);
-    expect(x.products[0]!.name).toBe("ساعة أرجوان ألترا 3"); // the spelling most lines carry
+    expect(x.products[0]!.name).toBe(ultra.name); // the product's own name, not the Salla titles
+    expect(x.products[0]!.unassigned).toBe(false);
+    expect(x.products[1]).toMatchObject({ skus: ["Urjwan-P005"], unassigned: true });
   });
 
   it("reads what each product sold as: full price, a discount bracket, 2+ units; tiny brackets fold", () => {
@@ -261,7 +265,7 @@ describe("plan and actual", () => {
 
   it("is unavailable without a plan, or when no product sold matches one", () => {
     expect(computeActual(facts(), data, null).bridgeUnavailable).toBe("no-plan");
-    const x = computeActual(facts({ lines: facts().lines.map((l) => ({ ...l, name: "Nothing like it" })) }), data, plan);
+    const x = computeActual(facts({ lines: facts().lines.map((l) => ({ ...l, storeProductName: "Nothing like it" })) }), data, plan);
     expect(x.bridgeUnavailable).toBe("no-matched-orders");
   });
 });

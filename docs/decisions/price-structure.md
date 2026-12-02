@@ -114,11 +114,11 @@ module.
   the store, Product costs and the Ads uploads are the whole input; no
   version, plan or link can move the number. There is no mapping page and no
   mapping table (dropped 2026-12-02).
-- **A product is the Salla product — every colour together.** Lines fold by
-  their Salla name, compared normalised (`normalizeName`: case, spacing,
-  Arabic letter forms, diacritics, digits) and NO word dropped, so "Ultra 3"
-  and "Ultra 3 Pro" stay two products. Salla names a product once and puts
-  the colour in the SKU, which is why this is safe.
+- **A product is the user's, from Store → Product costs** (2026-12-02): every
+  SKU attached to it folds in (all its colours); a SKU no product holds yet
+  is a row of its own, marked unassigned. The engine never guesses a group —
+  the Store's list is the one definition (store.md). `normalizeName` is left
+  for matching names only: a Pricing product, a Library product.
 - **What it SOLD AS is read off the line** (`price-structure/actual/
   buckets.ts`): 2+ units is one bucket; one unit is bracketed by its
   discount — the line's share of the product money after coupons against
@@ -190,6 +190,10 @@ module.
   Store · Insights' gross profit (line totals ÷ 1.15 − COGS) is reduced by
   order-level coupons and offers is still to verify (store.md).
 
+- **2026-12-02 (later) — products are the user's list.** Grouping by
+  Salla name lasted a morning: the user wanted to OWN the grouping ("a table,
+  our unique key is the SKU"). Actual now reads the Store's products list;
+  see store.md for the list itself.
 - **2026-12-02 — mapping removed; the mix is a summary.** A day after the
   easier mapping page, the user stepped back: CML is revenue − VAT − COGS −
   marketing, all of it already known, so mapping never touched it — it only

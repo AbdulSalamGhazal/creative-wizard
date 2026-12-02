@@ -12,17 +12,16 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Store · Product costs" };
 
 /**
- * Store → Product costs (2026-11-23): what each product costs the brand, per
- * unit, from a day — the input to COGS and gross profit on the order panel and
- * the MCP. Lists every product the brand's Salla orders carried (SKU, or name
- * when Salla sent none). Read-open to any brand member; editing needs
- * `config.store`, like Order fields.
+ * Store → Product costs (2026-11-23; the products list since 2026-12-02):
+ * the brand's products — each Salla SKU attached to one — and what each costs
+ * per unit from a day: the input to COGS, gross profit, Pricing · Actual and
+ * the MCP. Read-open to any brand member; editing needs `config.store`.
  */
 export default async function StoreProductCostsPage() {
   const user = await auth();
   const canEdit = user ? can(user, "config.store") : false;
   const today = todayIso();
-  const [products, costs, tablePrefs] = await Promise.all([
+  const [list, costs, tablePrefs] = await Promise.all([
     listStoreProducts(today),
     listStoreProductCosts(),
     resolveTablePrefs([TABLE_KEYS.STORE_PRODUCT_COSTS]),
@@ -33,10 +32,10 @@ export default async function StoreProductCostsPage() {
       <PageHeader
         eyebrow="Store"
         title="Product costs"
-        info="Unit cost per product, in SAR. A cost applies to orders from its date until a newer one."
+        info="Your products: each Salla SKU belongs to one product and shares its cost, unless the SKU has its own. A cost applies to orders from its date until a newer one."
       />
       <ProductCostsView
-        products={products}
+        list={list}
         costs={costs}
         today={today}
         canEdit={canEdit}

@@ -10,6 +10,7 @@ import {
 import type { MappedOrderItem } from "@/lib/connector/map-order";
 import { getActiveAccountId } from "@/lib/tenant";
 import { riyadhToday } from "@/lib/connector/time";
+import { attachNewSkus } from "@/db/queries/store-costs";
 
 /**
  * The Salla connector feed's query layer. Two kinds of caller:
@@ -177,6 +178,8 @@ async function replaceOrderItems(
   for (let i = 0; i < lines.length; i += CHUNK) {
     await exec.insert(storeOrderItems).values(lines.slice(i, i + CHUNK));
   }
+  // A SKU no product holds yet joins the product of its Salla name, flagged new (2026-12-02).
+  await attachNewSkus(exec, [...new Set(applied.map((a) => a.accountId))]);
 }
 
 /** Stamp "an event just arrived" on the stores a batch touched. */

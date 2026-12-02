@@ -28,8 +28,14 @@ export const OUTCOMES: readonly Outcome[] = ["delivered", "open", "lost", "uploa
 export interface LineFact {
   /** The Store's line key: the SKU, or the name when Salla sent none (what a cost is keyed by). */
   productKey: string;
-  /** The Salla product name — every colour (SKU) of a product shares it. */
+  /** The Salla product name the lines carried. */
   name: string | null;
+  /**
+   * The PRODUCT the SKU belongs to on Store → Product costs (2026-12-02: the
+   * user's own list, a SKU in one product), or null = Unassigned.
+   */
+  storeProductId: string | null;
+  storeProductName: string | null;
   quantity: number;
   /**
    * The discount bracket, whole % (`buckets.ts`): what was paid for the line

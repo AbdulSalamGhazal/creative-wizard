@@ -5,10 +5,11 @@ import {
   performanceRecords,
   products,
   storeOrderItems,
+  storeProducts,
   storeOrders,
 } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
-import { lineProductKey, lineUnitCost } from "@/db/queries/store-costs";
+import { lineProductKey, lineStoreProductId, lineUnitCost } from "@/db/queries/store-costs";
 import { attrNum, IS_LOST_SQL } from "@/db/queries/store-insights";
 import { ORDER_STATUS_FIELD_KEY } from "@/store/order-status";
 import { SAUDI_VAT_RATE } from "@/store/vat";
@@ -118,6 +119,7 @@ function pricedLines(acct: string): SQL {
            ${storeOrderItems.lineTotalSar} / ${1 + SAUDI_VAT_RATE} / NULLIF(${storeOrderItems.quantity}, 0))`;
   return sql`
     SELECT COALESCE(${lineProductKey}, ${UNNAMED}) AS k,
+           ${lineStoreProductId} AS pid,
            ${storeOrderItems.name} AS name,
            ${storeOrderItems.quantity} AS q,
            o.outcome, o.pm,
@@ -140,14 +142,15 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
   const lineRows = await db.execute<Record<string, string | number | null>>(sql`
     WITH o AS MATERIALIZED (${ordersCte(acct, from, to)}),
     l AS (${pricedLines(acct)})
-    SELECT l.k, MAX(l.name) AS name, l.q, l.bracket, l.outcome, l.pm,
+    SELECT l.k, l.pid, (SELECT p.name FROM ${storeProducts} p WHERE p.id = l.pid) AS pname,
+           MAX(l.name) AS name, l.q, l.bracket, l.outcome, l.pm,
            count(*)::int AS lines,
            COALESCE(SUM(l.q), 0)::int AS units,
            COALESCE(SUM(l.net), 0) AS revenue,
            COALESCE(SUM(l.q * l.unit_cost), 0) AS cogs,
            COALESCE(SUM(l.q) FILTER (WHERE l.unit_cost IS NULL), 0)::int AS uncosted
       FROM l
-     GROUP BY l.k, l.q, l.bracket, l.outcome, l.pm
+     GROUP BY l.k, l.pid, l.q, l.bracket, l.outcome, l.pm
   `);
 
   // 2 · Orders: totals, VAT, net and its product / fees split.
@@ -185,6 +188,8 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
   const lines: LineFact[] = lineRows.map((r) => ({
     productKey: String(r.k),
     name: r.name === null ? null : String(r.name),
+    storeProductId: r.pid === null ? null : String(r.pid),
+    storeProductName: r.pname === null ? null : String(r.pname),
     quantity: num(r.q),
     bracket: num(r.bracket),
     outcome: String(r.outcome) as Outcome,

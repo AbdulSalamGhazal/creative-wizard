@@ -49,7 +49,8 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   // event log stays off the MCP until there is an analysis to serve from it.
   "store-connector": { mcp: "tools", tools: ["get_store"] },
   // Product costs: get_store.top_products carries COGS and gross profit.
-  "store-costs": { mcp: "tools", tools: ["get_store"] },
+  // and get_actual_cml groups by the products list (store_products, 2026-12-02).
+  "store-costs": { mcp: "tools", tools: ["get_store", "get_actual_cml"] },
   "landing-page-performance": { mcp: "tools", tools: ["get_landing_pages"] },
   trends: { mcp: "tools", tools: ["get_trends"] },
   // Pricing · Actual (user decision 2026-11-27, reopening 2026-11-11): the real

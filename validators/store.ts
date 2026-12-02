@@ -99,8 +99,14 @@ export const storeChannelMappingSchema = z.object({
  * decimals, from a day (the cost in force for every order on or after it until
  * a later one). The product key is an order line's SKU, or its name.
  */
+/** A Store line key (SKU, or name when Salla sent none). */
+const storeSku = z.string().trim().min(1).max(500);
+/** A product name the user chooses. */
+const storeProductName = z.string().trim().min(1, "Name the product").max(200, "Keep the name under 200 characters");
+
+/** A cost for a product (every SKU of it) or for one SKU's own (2026-12-02). */
 export const storeProductCostSchema = z.object({
-  productKey: z.string().trim().min(1, "Choose a product").max(500),
+  target: z.union([z.object({ productId: z.string().uuid() }), z.object({ sku: storeSku })]),
   unitCost: z
     .string()
     .trim()
@@ -109,6 +115,22 @@ export const storeProductCostSchema = z.object({
 });
 
 export const storeProductCostDeleteSchema = z.object({ id: z.string().uuid() });
+
+/** Store → Products: the list's own edits (2026-12-02). */
+export const storeProductCreateSchema = z.object({ name: storeProductName, skus: z.array(storeSku).max(500).default([]) });
+export const storeProductRenameSchema = z.object({ id: z.string().uuid(), name: storeProductName });
+/** Move SKUs into a product (by id, or a new one by name), or back to Unassigned (`to: null`). */
+export const storeSkuMoveSchema = z.object({
+  skus: z.array(storeSku).min(1).max(500),
+  to: z.union([z.object({ productId: z.string().uuid() }), z.object({ newName: storeProductName }), z.null()]),
+});
+export const storeSkuConfirmSchema = z.object({ skus: z.array(storeSku).min(1).max(500) });
+export const storeProductMergeSchema = z
+  .object({ fromId: z.string().uuid(), intoId: z.string().uuid() })
+  .refine((v) => v.fromId !== v.intoId, "Choose another product to merge into");
+export const storeProductDeleteSchema = z.object({ id: z.string().uuid() });
+/** The Products sheet, pasted (text) — an uploaded file arrives as FormData. */
+export const storeProductSheetTextSchema = z.object({ text: z.string().min(1, "Paste some rows first").max(2_000_000) });
 
 /**
  * URL filters for Store Insights — the date range, the two mapped-bucket

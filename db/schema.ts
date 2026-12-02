@@ -1576,20 +1576,71 @@ export const storeOrderItems = pgTable(
 );
 
 /**
- * What a product COSTS the brand, per unit, in SAR — entered by hand on Store
- * → Product costs (2026-11-23). A product is keyed the way order lines are
- * grouped: its SKU (which carries the colour), or its name when Salla sent no
- * SKU. Costs keep HISTORY: the cost of a line is the row with the latest
- * `effective_from` on or before the order's date, so changing a cost from
- * today never rewrites last month's COGS.
+ * The brand's PRODUCTS, owned by the user (2026-12-02, user decision: "a
+ * table whose unique key is the SKU"). A product is a name the user chooses;
+ * the Salla SKUs that sell it are attached in `store_product_skus`, each SKU
+ * to exactly one product, so every colour shares the product's cost. Seeded
+ * from the Salla names already ordered (migration `store_products`); a new
+ * SKU joins the product its Salla name matches, flagged for review.
+ */
+export const storeProducts = pgTable(
+  "store_products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: accountId(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    accountNameUnique: uniqueIndex("store_products_account_name_idx").on(t.accountId, t.name),
+  }),
+);
+
+/**
+ * Which product a SKU sells. `sku` is the Store's line key
+ * (`COALESCE(sku, name)`, `lineProductKey`) — unique per brand, so a SKU is
+ * in ONE product. `salla_name` is the Salla name the SKU carried when it was
+ * attached (how a later SKU of the same name finds its product); `is_new`
+ * marks a SKU attached automatically and not yet confirmed by the user.
+ */
+export const storeProductSkus = pgTable(
+  "store_product_skus",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: accountId(),
+    sku: text("sku").notNull(),
+    storeProductId: uuid("store_product_id")
+      .notNull()
+      .references(() => storeProducts.id, { onDelete: "cascade" }),
+    sallaName: text("salla_name"),
+    isNew: boolean("is_new").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    accountSkuUnique: uniqueIndex("store_product_skus_account_sku_idx").on(t.accountId, t.sku),
+    productIdx: index("store_product_skus_product_idx").on(t.storeProductId),
+  }),
+);
+
+/**
+ * What a product COSTS the brand, per unit, in SAR — entered on Store →
+ * Product costs (2026-11-23). A row is EITHER a product's cost
+ * (`store_product_id`, every SKU of it, 2026-12-02) OR one SKU's own cost
+ * (`product_key` = the line key), which wins over the product's. Costs keep
+ * HISTORY: the cost of a line is the row with the latest `effective_from` on
+ * or before the order's date — the SKU's own, else its product's — so
+ * changing a cost from today never rewrites last month's COGS.
  */
 export const storeProductCosts = pgTable(
   "store_product_costs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     accountId: accountId(),
-    /** `store_order_items.sku`, or its `name` when the line has no SKU. */
-    productKey: text("product_key").notNull(),
+    /** A SKU's own cost: `store_order_items.sku`, or its `name` when the line has no SKU. NULL on a product's cost. */
+    productKey: text("product_key"),
+    /** A product's cost (every SKU of it). NULL on a SKU's own cost. */
+    storeProductId: uuid("store_product_id").references(() => storeProducts.id, { onDelete: "cascade" }),
     unitCostSar: numeric("unit_cost_sar", { precision: 12, scale: 2 }).notNull(),
     effectiveFrom: date("effective_from").notNull(),
     createdByUserId: uuid("created_by_user_id").references(() => users.id),
@@ -1600,6 +1651,15 @@ export const storeProductCosts = pgTable(
       t.accountId,
       t.productKey,
       t.effectiveFrom,
+    ),
+    accountProductFromUnique: uniqueIndex("store_product_costs_account_product_from_idx").on(
+      t.accountId,
+      t.storeProductId,
+      t.effectiveFrom,
+    ),
+    oneTarget: check(
+      "store_product_costs_one_target",
+      sql`(${t.productKey} IS NULL) <> (${t.storeProductId} IS NULL)`,
     ),
   }),
 );

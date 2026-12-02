@@ -1,151 +1,211 @@
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { storeOrderItems, storeOrders, storeProductCosts, users } from "@/db/schema";
+import {
+  storeOrderItems,
+  storeOrders,
+  storeProductCosts,
+  storeProducts,
+  storeProductSkus,
+  users,
+} from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
 import { beforeVat } from "@/store/vat";
+import { normalizeName } from "@/price-structure/actual/buckets";
 
 /**
- * Product costs (COGS) for the Store module — account-scoped. A cost is
- * keyed by a PRODUCT or by one of its colours (2026-12-02, user decision:
- * "the variants should be grouped"):
- *   · the product's cost is keyed by its Salla NAME — every colour (SKU) of
- *     a product shares the name, and a line with no SKU was always keyed by
- *     its name, so one key covers both;
- *   · a colour's own cost is keyed by its SKU, and WINS over the product's.
- * The cost of a line is the cost IN FORCE on its order's date: the row with
- * the latest `effective_from` on or before it — the colour's, else the
- * product's.
+ * The brand's PRODUCTS and their costs (COGS) — account-scoped (2026-12-02,
+ * user decision: "a table whose unique key is the SKU; I identify the product
+ * by its SKU and add the cost to it").
+ *
+ *   · `store_products` is the user's list; `store_product_skus` attaches each
+ *     Salla SKU (the line key: SKU, or name when Salla sent none) to ONE product.
+ *   · A cost is a product's (every SKU of it) or one SKU's own, which wins.
+ *     The cost of a line is the cost IN FORCE on its order's date: the latest
+ *     `effective_from` on or before it — the SKU's own, else its product's.
+ *   · A SKU the list doesn't have yet joins the product whose SKUs carry the
+ *     same Salla name (`attachNewSkus`, run as the feed writes lines), flagged
+ *     `is_new`; a name nothing matches stays Unassigned until the user places it.
  */
 
 /** The product key of an order line (SQL): its SKU, or its name when Salla sent none. */
 export const lineProductKey: SQL = sql`COALESCE(${storeOrderItems.sku}, ${storeOrderItems.name})`;
 
-/** The cost in force for `key` on the line's order day (SQL scalar), or NULL. */
-const costInForce = (key: SQL) => sql`(
-  SELECT c.unit_cost_sar FROM ${storeProductCosts} c
-  WHERE c.account_id = ${storeOrderItems.accountId}
-    AND c.product_key = ${key}
-    AND c.effective_from <= ${storeOrders.orderDate}
-  ORDER BY c.effective_from DESC
-  LIMIT 1
+/** The product a line's SKU is attached to (SQL scalar uuid), or NULL = Unassigned. */
+export const lineStoreProductId: SQL = sql`(
+  SELECT s.store_product_id FROM ${storeProductSkus} s
+  WHERE s.account_id = ${storeOrderItems.accountId} AND s.sku = ${lineProductKey}
 )`;
 
 /**
  * The unit cost in force for a line, given the alias-free columns of
- * `store_order_items` and `store_orders` in scope: its colour's (SKU) cost,
- * else its product's (name). NULL = no cost entered on or before that day.
+ * `store_order_items` and `store_orders` in scope: the SKU's own cost, else
+ * its product's. NULL = no cost entered on or before that day.
  */
-export const lineUnitCost: SQL = sql`COALESCE(${costInForce(sql`${storeOrderItems.sku}`)}, ${costInForce(sql`${storeOrderItems.name}`)})`;
+export const lineUnitCost: SQL = sql`COALESCE(
+  (SELECT c.unit_cost_sar FROM ${storeProductCosts} c
+    WHERE c.account_id = ${storeOrderItems.accountId}
+      AND c.product_key = ${lineProductKey}
+      AND c.effective_from <= ${storeOrders.orderDate}
+    ORDER BY c.effective_from DESC LIMIT 1),
+  (SELECT c.unit_cost_sar FROM ${storeProductCosts} c
+    JOIN ${storeProductSkus} s ON s.store_product_id = c.store_product_id
+    WHERE s.account_id = ${storeOrderItems.accountId}
+      AND s.sku = ${lineProductKey}
+      AND c.effective_from <= ${storeOrders.orderDate}
+    ORDER BY c.effective_from DESC LIMIT 1)
+)`;
 
-/** One colour (SKU) of a product. */
-export interface StoreVariantRow {
+/** One SKU of a product (or an Unassigned one). */
+export interface StoreSkuRow {
   sku: string;
+  /** The Salla name its lines carry. */
+  sallaName: string | null;
   units30: number;
-  /** The colour's OWN cost in force today (null = it uses the product's). */
+  salesBeforeVat30: number;
+  /** Its OWN cost in force today (null = it uses the product's). */
   ownCost: number | null;
   ownFrom: string | null;
+  /** Joined its product automatically and not confirmed yet. */
+  isNew: boolean;
 }
 
-/** A product: every colour (SKU) of one Salla product name. */
 export interface StoreProductRow {
-  /** The product's cost key: its Salla name (or the SKU when Salla sent no name). */
-  productKey: string;
-  name: string | null;
-  /** Its colours, most sold first (empty for a product sold without SKUs). */
-  variants: StoreVariantRow[];
-  /** Units sold in the last 30 days (every order counts). */
+  id: string;
+  name: string;
+  skus: StoreSkuRow[];
   units30: number;
-  /** Line totals before VAT over the last 30 days, SAR. */
   salesBeforeVat30: number;
-  /** The PRODUCT's cost in force today, or null. */
+  /** The product's cost in force today, or null. */
   currentCost: number | null;
   currentFrom: string | null;
-  /** Colours left with no cost at all (neither their own nor the product's). */
-  uncostedVariants: number;
+  /** SKUs with neither an own cost nor the product's. */
+  uncostedSkus: number;
+  newSkus: number;
+}
+
+export interface StoreProductList {
+  products: StoreProductRow[];
+  /** SKUs in the orders that no product holds yet. */
+  unassigned: StoreSkuRow[];
 }
 
 /**
- * Every product the brand's orders have carried — colours folded by Salla
- * name — most sold (30 days) first, with the product's cost in force today
- * and each colour's own. One GROUP BY over the brand's lines.
+ * The brand's products with their SKUs and today's costs, most sold (30
+ * days) first, plus the SKUs no product holds. Two scans (line stats, the
+ * list) and one cost read.
  */
-export async function listStoreProducts(today: string): Promise<StoreProductRow[]> {
+export async function listStoreProducts(today: string): Promise<StoreProductList> {
   const acct = await getActiveAccountId();
   const since = sql`(${today}::date - 29)`;
-  const productKeySql = sql`COALESCE(${storeOrderItems.name}, ${storeOrderItems.sku})`;
-  const rows = await db
+  const stats = await db
     .select({
-      productKey: sql<string>`${productKeySql}`,
-      hasName: sql<boolean>`bool_or(${storeOrderItems.name} IS NOT NULL)`,
-      sku: storeOrderItems.sku,
+      sku: sql<string>`${lineProductKey}`,
+      sallaName: sql<string | null>`MAX(${storeOrderItems.name})`,
       units30: sql<number>`COALESCE(SUM(${storeOrderItems.quantity}) FILTER (WHERE ${storeOrders.orderDate} >= ${since}), 0)::int`,
       sales30: sql<string>`COALESCE(SUM(${storeOrderItems.lineTotalSar}) FILTER (WHERE ${storeOrders.orderDate} >= ${since}), 0)`,
     })
     .from(storeOrderItems)
     .innerJoin(storeOrders, eq(storeOrders.id, storeOrderItems.storeOrderId))
-    .where(and(eq(storeOrderItems.accountId, acct), sql`${productKeySql} IS NOT NULL`))
-    .groupBy(productKeySql, storeOrderItems.sku);
+    .where(and(eq(storeOrderItems.accountId, acct), sql`${lineProductKey} IS NOT NULL`))
+    .groupBy(lineProductKey);
+  const statOf = new Map(stats.map((s) => [s.sku, s]));
+
+  const list = await db
+    .select({
+      id: storeProducts.id,
+      name: storeProducts.name,
+      sku: storeProductSkus.sku,
+      sallaName: storeProductSkus.sallaName,
+      isNew: storeProductSkus.isNew,
+    })
+    .from(storeProducts)
+    .leftJoin(storeProductSkus, eq(storeProductSkus.storeProductId, storeProducts.id))
+    .where(eq(storeProducts.accountId, acct));
 
   const costs = await db
-    .selectDistinctOn([storeProductCosts.productKey], {
+    .select({
       productKey: storeProductCosts.productKey,
+      productId: storeProductCosts.storeProductId,
       unitCost: storeProductCosts.unitCostSar,
       from: storeProductCosts.effectiveFrom,
     })
     .from(storeProductCosts)
     .where(and(eq(storeProductCosts.accountId, acct), sql`${storeProductCosts.effectiveFrom} <= ${today}`))
-    .orderBy(storeProductCosts.productKey, desc(storeProductCosts.effectiveFrom));
-  const costOf = new Map(costs.map((c) => [c.productKey, c]));
-
-  const byProduct = new Map<string, { units30: number; sales30: number; variants: StoreVariantRow[]; hasName: boolean }>();
-  for (const r of rows) {
-    const p = byProduct.get(r.productKey) ?? { units30: 0, sales30: 0, variants: [], hasName: false };
-    p.hasName ||= r.hasName;
-    p.units30 += r.units30;
-    p.sales30 += Number(r.sales30);
-    if (r.sku && r.hasName) {
-      const own = costOf.get(r.sku);
-      p.variants.push({ sku: r.sku, units30: r.units30, ownCost: own ? Number(own.unitCost) : null, ownFrom: own?.from ?? null });
-    }
-    byProduct.set(r.productKey, p);
+    .orderBy(desc(storeProductCosts.effectiveFrom));
+  // Newest first, so the first one seen per key is the one in force today.
+  const ownOf = new Map<string, { unitCost: number; from: string }>();
+  const productCostOf = new Map<string, { unitCost: number; from: string }>();
+  for (const c of costs) {
+    const v = { unitCost: Number(c.unitCost), from: c.from };
+    if (c.productKey !== null && !ownOf.has(c.productKey)) ownOf.set(c.productKey, v);
+    if (c.productId !== null && !productCostOf.has(c.productId)) productCostOf.set(c.productId, v);
   }
 
-  return [...byProduct.entries()]
-    .map(([productKey, p]) => {
-      const c = costOf.get(productKey);
-      const currentCost = c ? Number(c.unitCost) : null;
-      p.variants.sort((a, b) => b.units30 - a.units30 || a.sku.localeCompare(b.sku));
-      return {
-        productKey,
-        name: p.hasName ? productKey : null,
-        variants: p.variants,
-        units30: p.units30,
-        salesBeforeVat30: beforeVat(p.sales30),
-        currentCost,
-        currentFrom: c?.from ?? null,
-        uncostedVariants:
-          currentCost !== null ? 0 : p.variants.length === 0 ? 1 : p.variants.filter((v) => v.ownCost === null).length,
-      };
-    })
-    .sort((a, b) => b.units30 - a.units30 || a.productKey.localeCompare(b.productKey));
+  const skuRow = (sku: string, sallaName: string | null, isNew: boolean): StoreSkuRow => {
+    const s = statOf.get(sku);
+    const own = ownOf.get(sku);
+    return {
+      sku,
+      sallaName: s?.sallaName ?? sallaName,
+      units30: s?.units30 ?? 0,
+      salesBeforeVat30: beforeVat(Number(s?.sales30 ?? 0)),
+      ownCost: own?.unitCost ?? null,
+      ownFrom: own?.from ?? null,
+      isNew,
+    };
+  };
+
+  const byId = new Map<string, StoreProductRow>();
+  const held = new Set<string>();
+  for (const r of list) {
+    const p =
+      byId.get(r.id) ??
+      ({ id: r.id, name: r.name, skus: [], units30: 0, salesBeforeVat30: 0, currentCost: null, currentFrom: null, uncostedSkus: 0, newSkus: 0 } satisfies StoreProductRow);
+    if (r.sku !== null) {
+      held.add(r.sku);
+      p.skus.push(skuRow(r.sku, r.sallaName, r.isNew ?? false));
+    }
+    byId.set(r.id, p);
+  }
+  const products = [...byId.values()].map((p) => {
+    const c = productCostOf.get(p.id);
+    p.skus.sort((a, b) => b.units30 - a.units30 || a.sku.localeCompare(b.sku));
+    p.units30 = p.skus.reduce((s, x) => s + x.units30, 0);
+    p.salesBeforeVat30 = p.skus.reduce((s, x) => s + x.salesBeforeVat30, 0);
+    p.currentCost = c?.unitCost ?? null;
+    p.currentFrom = c?.from ?? null;
+    p.uncostedSkus = p.currentCost !== null ? 0 : p.skus.filter((x) => x.ownCost === null).length;
+    p.newSkus = p.skus.filter((x) => x.isNew).length;
+    return p;
+  });
+  products.sort((a, b) => b.units30 - a.units30 || a.name.localeCompare(b.name));
+  const unassigned = stats
+    .filter((s) => !held.has(s.sku))
+    .map((s) => skuRow(s.sku, s.sallaName, false))
+    .sort((a, b) => b.units30 - a.units30 || a.sku.localeCompare(b.sku));
+  return { products, unassigned };
 }
 
 export interface StoreCostRow {
   id: string;
-  productKey: string;
+  /** A SKU's own cost: its key. Null on a product's cost. */
+  productKey: string | null;
+  /** A product's cost: its id. Null on a SKU's own cost. */
+  storeProductId: string | null;
   unitCost: number;
   effectiveFrom: string;
   createdBy: string | null;
   createdAt: string;
 }
 
-/** Every cost row of the brand (each product's history), newest first per product. */
+/** Every cost row of the brand (each product's and SKU's history), newest first. */
 export async function listStoreProductCosts(): Promise<StoreCostRow[]> {
   const acct = await getActiveAccountId();
   const rows = await db
     .select({
       id: storeProductCosts.id,
       productKey: storeProductCosts.productKey,
+      storeProductId: storeProductCosts.storeProductId,
       unitCost: storeProductCosts.unitCostSar,
       effectiveFrom: storeProductCosts.effectiveFrom,
       createdBy: users.name,
@@ -155,33 +215,50 @@ export async function listStoreProductCosts(): Promise<StoreCostRow[]> {
     .leftJoin(users, eq(users.id, storeProductCosts.createdByUserId))
     .where(eq(storeProductCosts.accountId, acct))
     .orderBy(asc(storeProductCosts.productKey), desc(storeProductCosts.effectiveFrom));
-  return rows.map((r) => ({
-    ...r,
-    unitCost: Number(r.unitCost),
-    createdAt: r.createdAt.toISOString(),
-  }));
+  return rows.map((r) => ({ ...r, unitCost: Number(r.unitCost), createdAt: r.createdAt.toISOString() }));
 }
 
-/** Upsert a cost from a day (same product + day replaces its cost). */
-export async function upsertStoreProductCost(row: {
-  accountId: string;
-  productKey: string;
-  unitCost: string;
-  effectiveFrom: string;
-  userId: string;
-}): Promise<void> {
-  await db
+// ── Writes (the actions check `config.store` first) ───────────────────────
+
+type Exec = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** What a cost is FOR: a product (every SKU) or one SKU's own. */
+export type CostTarget = { productId: string } | { sku: string };
+
+/** Upsert a cost from a day (same target + day replaces its cost). */
+export async function upsertStoreProductCost(
+  exec: Exec,
+  row: { accountId: string; target: CostTarget; unitCost: string; effectiveFrom: string; userId: string },
+): Promise<void> {
+  const set = { unitCostSar: row.unitCost, createdByUserId: row.userId, createdAt: new Date() };
+  if ("productId" in row.target) {
+    await exec
+      .insert(storeProductCosts)
+      .values({
+        accountId: row.accountId,
+        storeProductId: row.target.productId,
+        unitCostSar: row.unitCost,
+        effectiveFrom: row.effectiveFrom,
+        createdByUserId: row.userId,
+      })
+      .onConflictDoUpdate({
+        target: [storeProductCosts.accountId, storeProductCosts.storeProductId, storeProductCosts.effectiveFrom],
+        set,
+      });
+    return;
+  }
+  await exec
     .insert(storeProductCosts)
     .values({
       accountId: row.accountId,
-      productKey: row.productKey,
+      productKey: row.target.sku,
       unitCostSar: row.unitCost,
       effectiveFrom: row.effectiveFrom,
       createdByUserId: row.userId,
     })
     .onConflictDoUpdate({
       target: [storeProductCosts.accountId, storeProductCosts.productKey, storeProductCosts.effectiveFrom],
-      set: { unitCostSar: row.unitCost, createdByUserId: row.userId, createdAt: new Date() },
+      set,
     });
 }
 
@@ -189,12 +266,174 @@ export async function upsertStoreProductCost(row: {
 export async function deleteStoreProductCost(
   accountId: string,
   id: string,
-): Promise<{ productKey: string; effectiveFrom: string } | null> {
+): Promise<{ productKey: string | null; storeProductId: string | null; effectiveFrom: string } | null> {
   const [gone] = await db
     .delete(storeProductCosts)
     .where(and(eq(storeProductCosts.accountId, accountId), eq(storeProductCosts.id, id)))
-    .returning({ productKey: storeProductCosts.productKey, effectiveFrom: storeProductCosts.effectiveFrom });
+    .returning({
+      productKey: storeProductCosts.productKey,
+      storeProductId: storeProductCosts.storeProductId,
+      effectiveFrom: storeProductCosts.effectiveFrom,
+    });
   return gone ?? null;
+}
+
+/** The brand's product by id, or null (tenancy rule 4: re-validate a caller's id). */
+export async function storeProductInAccount(exec: Exec, acct: string, id: string): Promise<{ id: string; name: string } | null> {
+  const [row] = await exec
+    .select({ id: storeProducts.id, name: storeProducts.name })
+    .from(storeProducts)
+    .where(and(eq(storeProducts.accountId, acct), eq(storeProducts.id, id)));
+  return row ?? null;
+}
+
+/** The brand's product of this name (exact), or null. */
+export async function storeProductByName(exec: Exec, acct: string, name: string): Promise<{ id: string; name: string } | null> {
+  const [row] = await exec
+    .select({ id: storeProducts.id, name: storeProducts.name })
+    .from(storeProducts)
+    .where(and(eq(storeProducts.accountId, acct), eq(storeProducts.name, name)));
+  return row ?? null;
+}
+
+/** Create a product, or return the existing one of that exact name. */
+export async function ensureStoreProduct(exec: Exec, acct: string, name: string): Promise<{ id: string; name: string; created: boolean }> {
+  const existing = await storeProductByName(exec, acct, name);
+  if (existing) return { ...existing, created: false };
+  const [row] = await exec
+    .insert(storeProducts)
+    .values({ accountId: acct, name })
+    .returning({ id: storeProducts.id, name: storeProducts.name });
+  return { ...row!, created: true };
+}
+
+/** Rename a product; false when another product already has the name. */
+export async function renameStoreProduct(exec: Exec, acct: string, id: string, name: string): Promise<boolean> {
+  const clash = await storeProductByName(exec, acct, name);
+  if (clash && clash.id !== id) return false;
+  await exec
+    .update(storeProducts)
+    .set({ name, updatedAt: sql`now()` })
+    .where(and(eq(storeProducts.accountId, acct), eq(storeProducts.id, id)));
+  return true;
+}
+
+/**
+ * Attach SKUs to a product (moving them from wherever they were): the user's
+ * own placement, so they are no longer "new". A SKU the brand never sold is
+ * attached all the same (its orders may still be on the way).
+ */
+export async function attachSkus(exec: Exec, acct: string, productId: string, skus: readonly string[]): Promise<void> {
+  if (skus.length === 0) return;
+  await exec
+    .insert(storeProductSkus)
+    .values(skus.map((sku) => ({ accountId: acct, sku, storeProductId: productId, isNew: false })))
+    .onConflictDoUpdate({
+      target: [storeProductSkus.accountId, storeProductSkus.sku],
+      set: { storeProductId: productId, isNew: false },
+    });
+}
+
+/** Confirm SKUs where they are (clears "new"). */
+export async function confirmSkus(exec: Exec, acct: string, skus: readonly string[]): Promise<void> {
+  if (skus.length === 0) return;
+  await exec
+    .update(storeProductSkus)
+    .set({ isNew: false })
+    .where(and(eq(storeProductSkus.accountId, acct), inArray(storeProductSkus.sku, [...skus])));
+}
+
+/** Detach SKUs back to Unassigned. */
+export async function detachSkus(exec: Exec, acct: string, skus: readonly string[]): Promise<void> {
+  if (skus.length === 0) return;
+  await exec.delete(storeProductSkus).where(and(eq(storeProductSkus.accountId, acct), inArray(storeProductSkus.sku, [...skus])));
+}
+
+/**
+ * Merge `fromId` into `intoId`: its SKUs move; its cost history moves too
+ * unless the target already has a cost that day (the target's wins); then the
+ * emptied product goes.
+ */
+export async function mergeStoreProducts(exec: Exec, acct: string, fromId: string, intoId: string): Promise<void> {
+  await exec
+    .update(storeProductSkus)
+    .set({ storeProductId: intoId })
+    .where(and(eq(storeProductSkus.accountId, acct), eq(storeProductSkus.storeProductId, fromId)));
+  await exec.execute(sql`
+    UPDATE ${storeProductCosts} c SET store_product_id = ${intoId}
+     WHERE c.account_id = ${acct} AND c.store_product_id = ${fromId}
+       AND NOT EXISTS (SELECT 1 FROM ${storeProductCosts} t
+                        WHERE t.account_id = ${acct} AND t.store_product_id = ${intoId}
+                          AND t.effective_from = c.effective_from)`);
+  await exec.delete(storeProducts).where(and(eq(storeProducts.accountId, acct), eq(storeProducts.id, fromId)));
+}
+
+/** Delete a product that holds no SKU (its costs go with it). False when it still holds SKUs. */
+export async function deleteEmptyStoreProduct(exec: Exec, acct: string, id: string): Promise<boolean> {
+  const [held] = await exec
+    .select({ n: sql<number>`count(*)::int` })
+    .from(storeProductSkus)
+    .where(and(eq(storeProductSkus.accountId, acct), eq(storeProductSkus.storeProductId, id)));
+  if ((held?.n ?? 0) > 0) return false;
+  await exec.delete(storeProducts).where(and(eq(storeProducts.accountId, acct), eq(storeProducts.id, id)));
+  return true;
+}
+
+/**
+ * SKUs the feed just wrote that no product holds yet: each joins the product
+ * whose SKUs carry the same Salla name (normalised — `normalizeName`), marked
+ * `is_new`; a name nothing matches stays Unassigned. Runs inside the feed's
+ * own transaction (`exec`) for the accounts it touched.
+ */
+export async function attachNewSkus(exec: Exec, accountIds: readonly string[]): Promise<number> {
+  if (accountIds.length === 0) return 0;
+  const fresh = await exec
+    .select({
+      accountId: storeOrderItems.accountId,
+      sku: sql<string>`${lineProductKey}`,
+      name: sql<string | null>`MAX(${storeOrderItems.name})`,
+    })
+    .from(storeOrderItems)
+    .leftJoin(
+      storeProductSkus,
+      and(eq(storeProductSkus.accountId, storeOrderItems.accountId), eq(storeProductSkus.sku, lineProductKey)),
+    )
+    .where(and(inArray(storeOrderItems.accountId, [...accountIds]), isNull(storeProductSkus.id), sql`${lineProductKey} IS NOT NULL`))
+    .groupBy(storeOrderItems.accountId, lineProductKey);
+  if (fresh.length === 0) return 0;
+  const known = await exec
+    .select({
+      accountId: storeProductSkus.accountId,
+      productId: storeProductSkus.storeProductId,
+      sallaName: storeProductSkus.sallaName,
+      productName: storeProducts.name,
+    })
+    .from(storeProductSkus)
+    .innerJoin(storeProducts, eq(storeProducts.id, storeProductSkus.storeProductId))
+    .where(inArray(storeProductSkus.accountId, [...accountIds]));
+  const productOf = new Map<string, string>();
+  for (const k of known) {
+    for (const n of [k.sallaName, k.productName]) {
+      const key = `${k.accountId}\u0001${normalizeName(n)}`;
+      if (normalizeName(n) && !productOf.has(key)) productOf.set(key, k.productId);
+    }
+  }
+  const rows = fresh.flatMap((f) => {
+    const productId = productOf.get(`${f.accountId}\u0001${normalizeName(f.name ?? f.sku)}`);
+    return productId ? [{ accountId: f.accountId, sku: f.sku, storeProductId: productId, sallaName: f.name, isNew: true }] : [];
+  });
+  if (rows.length === 0) return 0;
+  await exec.insert(storeProductSkus).values(rows).onConflictDoNothing();
+  return rows.length;
+}
+
+/** Every SKU key the brand's lines carry (for validating an import). */
+export async function brandSkuKeys(acct: string): Promise<Set<string>> {
+  const rows = await db
+    .selectDistinct({ sku: sql<string>`${lineProductKey}` })
+    .from(storeOrderItems)
+    .where(and(eq(storeOrderItems.accountId, acct), sql`${lineProductKey} IS NOT NULL`));
+  return new Set(rows.map((r) => r.sku));
 }
 
 /** Does the brand have any order line at all? (cheap probe for the empty state) */
@@ -207,4 +446,3 @@ export async function brandHasOrderLines(): Promise<boolean> {
     .limit(1);
   return row !== undefined;
 }
-
