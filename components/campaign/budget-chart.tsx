@@ -109,7 +109,7 @@ export function BudgetChart({ days }: { days: readonly BudgetDay[] }) {
                   dataKey="budget"
                   stroke="var(--ink-2)"
                   strokeWidth={CHART_STROKE.secondary}
-                  dot={false}
+                  dot={withBudget.length <= 2 ? { r: 3, fill: "var(--ink-2)", strokeWidth: 0 } : false}
                   connectNulls={false}
                   isAnimationActive={false}
                 />

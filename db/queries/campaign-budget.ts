@@ -8,7 +8,7 @@
  * else writes `campaign_budget_observations`; the campaign's setup is written
  * by the campaign actions (app/actions/campaign.ts).
  */
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   campaignBudgetObservations,
