@@ -673,6 +673,13 @@
       "when": 1796408290027,
       "tag": "0095_store_product_ad_links",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796410867612,
+      "tag": "0096_campaign_budgets",
+      "breakpoints": true
     }
   ]
 }
