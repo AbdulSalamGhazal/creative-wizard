@@ -104,17 +104,28 @@ const storeSku = z.string().trim().min(1).max(500);
 /** A product name the user chooses. */
 const storeProductName = z.string().trim().min(1, "Name the product").max(200, "Keep the name under 200 characters");
 
-/** A cost for a product (every SKU of it) or for one SKU's own (2026-12-02). */
-export const storeProductCostSchema = z.object({
-  target: z.union([z.object({ productId: z.string().uuid() }), z.object({ sku: storeSku })]),
-  unitCost: z
-    .string()
-    .trim()
-    .regex(/^\d{1,9}(\.\d{1,2})?$/, "Enter a cost in SAR, like 84 or 84.50"),
-  effectiveFrom: z.string().date("Choose a date"),
-});
+const costTarget = z.union([z.object({ productId: z.string().uuid() }), z.object({ sku: storeSku })]);
 
-export const storeProductCostDeleteSchema = z.object({ id: z.string().uuid() });
+/**
+ * Costs typed into Store → Products (2026-12-04): each replaces its target's
+ * history and applies to every order; null clears it. A pasted column saves
+ * as one batch.
+ */
+export const storeCostsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        target: costTarget,
+        unitCost: z
+          .string()
+          .trim()
+          .regex(/^\d{1,9}(\.\d{1,2})?$/, "Enter a cost in SAR, like 84 or 84.50")
+          .nullable(),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
 
 /** Store → Products: the list's own edits (2026-12-02). */
 export const storeProductCreateSchema = z.object({ name: storeProductName, skus: z.array(storeSku).max(500).default([]) });

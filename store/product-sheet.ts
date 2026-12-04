@@ -10,12 +10,13 @@ import { err, type StoreValidationError } from "./errors";
  *
  * Columns, by header (any order, any case) — or, with no header row, in the
  * template's order (so rows copied from the template paste as they are):
- *   sku · salla_name (read-only, ignored) · product · product_cost · sku_cost · from
- * A blank cell changes nothing. `from` (YYYY-MM-DD, or DD/MM/YYYY) is the day
- * the row's costs start; blank = today.
+ *   sku · salla_name (read-only, ignored) · product · product_cost · sku_cost
+ * A blank cell changes nothing. A cost applies to every order, past and
+ * future (2026-12-04, user decision): it replaces the target's history. Any
+ * other column (an old template's `from`) is ignored.
  */
 
-export const SHEET_COLUMNS = ["sku", "salla_name", "product", "product_cost", "sku_cost", "from"] as const;
+export const SHEET_COLUMNS = ["sku", "salla_name", "product", "product_cost", "sku_cost"] as const;
 type Column = (typeof SHEET_COLUMNS)[number];
 
 const ALIASES: Record<string, Column> = {
@@ -30,15 +31,12 @@ const ALIASES: Record<string, Column> = {
   "sku cost": "sku_cost",
   own_cost: "sku_cost",
   "own cost": "sku_cost",
-  from: "from",
-  date: "from",
 };
 
 const COST = /^\d{1,9}(\.\d{1,2})?$/;
 
 export interface SheetCost {
   cost: string;
-  from: string;
 }
 
 export interface SheetChanges {
@@ -57,18 +55,6 @@ export interface SheetResult {
   errors: StoreValidationError[];
 }
 
-function isoDate(raw: string): string | null {
-  const v = raw.trim();
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
-  let y: number, mo: number, d: number;
-  if (m) [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v))) [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  else return null;
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
-  return dt.toISOString().slice(0, 10);
-}
-
 /** A cost cell as typed: commas and a trailing "SAR" tolerated. */
 function costOf(raw: string): string | null {
   const v = raw.trim().replace(/,/g, "").replace(/\s*(sar|ر\.?س\.?)$/i, "");
@@ -83,7 +69,6 @@ export function readProductSheet(
   table: readonly (readonly string[])[],
   knownSkus: ReadonlySet<string>,
   currentProductOf: (sku: string) => string | null,
-  today: string,
 ): SheetResult {
   const changes: SheetChanges = { assign: new Map(), productCosts: new Map(), skuCosts: new Map(), rows: 0 };
   const errors: StoreValidationError[] = [];
@@ -124,13 +109,6 @@ export function readProductSheet(
     }
     seen.set(sku, row);
 
-    const rawFrom = cell(r, "from");
-    const from = rawFrom ? isoDate(rawFrom) : today;
-    if (from === null) {
-      errors.push(err("S074", `Row ${row}: “${rawFrom}” is not a date. Use YYYY-MM-DD.`, { row, field: "from", value: rawFrom }));
-      return;
-    }
-
     const product = cell(r, "product");
     if (product) changes.assign.set(sku, product);
 
@@ -144,15 +122,15 @@ export function readProductSheet(
         errors.push(err("S076", `Row ${row}: “${sku}” has no product, so its product cost has nowhere to go. Fill in the product.`, { row, field: "product", value: sku }));
       } else {
         const prev = changes.productCosts.get(target);
-        if (prev && (prev.cost !== cost || prev.from !== from)) {
+        if (prev && prev.cost !== cost) {
           errors.push(
-            err("S075", `Row ${row}: “${target}” costs ${prev.cost} from ${prev.from} on row ${prev.row}, and ${cost} from ${from} here. One cost per product.`, {
+            err("S075", `Row ${row}: “${target}” costs ${prev.cost} on row ${prev.row}, and ${cost} here. One cost per product.`, {
               row,
               field: "product_cost",
               value: rawP,
             }),
           );
-        } else if (!prev) changes.productCosts.set(target, { cost, from, row });
+        } else if (!prev) changes.productCosts.set(target, { cost, row });
       }
     }
 
@@ -160,7 +138,7 @@ export function readProductSheet(
     if (rawS) {
       const cost = costOf(rawS);
       if (cost === null) errors.push(err("S073", `Row ${row}: “${rawS}” is not a cost in SAR, like 84 or 84.50.`, { row, field: "sku_cost", value: rawS }));
-      else changes.skuCosts.set(sku, { cost, from });
+      else changes.skuCosts.set(sku, { cost });
     }
   });
   return { changes, errors };
@@ -173,12 +151,12 @@ function csvCell(v: string): string {
 
 /** The template: every SKU with its product and today's costs, ready to edit. */
 export function productSheetCsv(
-  rows: readonly { sku: string; sallaName: string | null; product: string | null; productCost: number | null; skuCost: number | null; from: string | null }[],
+  rows: readonly { sku: string; sallaName: string | null; product: string | null; productCost: number | null; skuCost: number | null }[],
 ): string {
   const lines = [SHEET_COLUMNS.join(",")];
   for (const r of rows) {
     lines.push(
-      [r.sku, r.sallaName ?? "", r.product ?? "", r.productCost === null ? "" : r.productCost.toFixed(2), r.skuCost === null ? "" : r.skuCost.toFixed(2), r.from ?? ""]
+      [r.sku, r.sallaName ?? "", r.product ?? "", r.productCost === null ? "" : r.productCost.toFixed(2), r.skuCost === null ? "" : r.skuCost.toFixed(2)]
         .map(csvCell)
         .join(","),
     );

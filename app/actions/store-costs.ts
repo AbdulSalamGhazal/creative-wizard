@@ -11,8 +11,7 @@ import { parseFile } from "@/csv/parse";
 import { todayIso } from "@/lib/date-presets";
 import { isolate } from "@/lib/bidi";
 import {
-  storeProductCostDeleteSchema,
-  storeProductCostSchema,
+  storeCostsSchema,
   storeProductCreateSchema,
   storeProductDeleteSchema,
   storeProductMergeSchema,
@@ -26,24 +25,24 @@ import {
   brandSkuKeys,
   confirmSkus,
   deleteEmptyStoreProduct,
-  deleteStoreProductCost,
   detachSkus,
   ensureStoreProduct,
   listStoreProducts,
   mergeStoreProducts,
   renameStoreProduct,
   storeProductInAccount,
-  upsertStoreProductCost,
+  replaceStoreCost,
   type StoreProductList,
 } from "@/db/queries/store-costs";
 import { readProductSheet, type SheetChanges } from "@/store/product-sheet";
 import type { StoreValidationError } from "@/store/errors";
 
 /**
- * Store → Product costs: the brand's products (2026-12-02) and their costs —
+ * Store → Products: the brand's products (2026-12-02) and their costs —
  * permission `config.store`, like Order fields. A cost is per unit, SAR, from
  * a day, on a product (every SKU of it) or on one SKU (its own, which wins);
- * saving the same target and day again replaces that day's cost. The list's
+ * a cost typed on the page replaces the target's history and applies to
+ * every order (2026-12-04). The list's
  * own edits (create, rename, move SKUs, confirm new ones, merge, delete an
  * empty product) and the Products sheet (pasted or uploaded) are audited as
  * `store.products_update`; costs as `store.cost_set` / `store.cost_delete`.
@@ -58,7 +57,7 @@ const STALE = "That product no longer exists. Reload to see the latest.";
 
 function revalidateSafe() {
   try {
-    revalidatePath("/store/costs");
+    revalidatePath("/store/products");
     revalidatePath("/price-structure/actual");
   } catch (err) {
     console.warn("revalidatePath after a product change failed:", err);
@@ -69,44 +68,41 @@ async function auditProducts(userId: string, what: string, meta: Record<string, 
   await logAudit({ action: AUDIT_ACTIONS.STORE_PRODUCTS_UPDATE, entityType: "store", actorUserId: userId, meta: { what, ...meta } });
 }
 
-export async function setStoreProductCost(input: unknown): Promise<StoreCostResult> {
+/**
+ * Save typed costs (one cell, or a pasted column): each REPLACES its target's
+ * history and applies to every order (2026-12-04); null clears it. One
+ * transaction, one audit row.
+ */
+export async function setStoreCosts(input: unknown): Promise<StoreCostResult & { saved?: number }> {
   try {
     const me = await requirePermission("config.store");
-    const parsed = storeProductCostSchema.safeParse(input);
+    const parsed = storeCostsSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
     const acct = await getActiveAccountId();
-    const { target, unitCost, effectiveFrom } = parsed.data;
-    let label: string;
-    if ("productId" in target) {
-      const p = await storeProductInAccount(db, acct, target.productId);
+    const { items } = parsed.data;
+    // Re-validate every product id against the brand BEFORE the transaction.
+    const names = new Map<string, string>();
+    for (const it of items) {
+      if (!("productId" in it.target) || names.has(it.target.productId)) continue;
+      const p = await storeProductInAccount(db, acct, it.target.productId);
       if (!p) return { ok: false, error: STALE };
-      label = p.name;
-    } else label = target.sku;
-    await upsertStoreProductCost(db, { accountId: acct, target, unitCost, effectiveFrom, userId: me.id });
+      names.set(p.id, p.name);
+    }
+    await db.transaction(async (tx) => {
+      for (const it of items) await replaceStoreCost(tx, acct, it.target, it.unitCost, me.id);
+    });
     revalidateSafe();
+    const label = (t: (typeof items)[number]["target"]) => ("productId" in t ? (names.get(t.productId) ?? t.productId) : t.sku);
     await logAudit({
       action: AUDIT_ACTIONS.STORE_COST_SET,
       entityType: "store",
       actorUserId: me.id,
-      meta: { productKey: label, scope: "productId" in target ? "product" : "sku", unitCost, effectiveFrom },
+      meta:
+        items.length === 1
+          ? { productKey: label(items[0]!.target), unitCost: items[0]!.unitCost, scope: "all orders" }
+          : { count: items.length, changes: items.slice(0, 50).map((it) => `${label(it.target)}: ${it.unitCost ?? "cleared"}`) },
     });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: actionError(err, "store_cost") };
-  }
-}
-
-export async function deleteStoreProductCostAction(input: unknown): Promise<StoreCostResult> {
-  try {
-    const me = await requirePermission("config.store");
-    const parsed = storeProductCostDeleteSchema.safeParse(input);
-    if (!parsed.success) return { ok: false, error: "Invalid input" };
-    const acct = await getActiveAccountId();
-    const gone = await deleteStoreProductCost(acct, parsed.data.id);
-    if (!gone) return { ok: false, error: "That cost was already removed. Reload to see the latest." };
-    revalidateSafe();
-    await logAudit({ action: AUDIT_ACTIONS.STORE_COST_DELETE, entityType: "store", actorUserId: me.id, meta: gone });
-    return { ok: true };
+    return { ok: true, saved: items.length };
   } catch (err) {
     return { ok: false, error: actionError(err, "store_cost") };
   }
@@ -273,7 +269,7 @@ async function planSheet(
   const [known, list] = [await brandSkuKeys(acct), await listStoreProducts(today)];
   const productOfSku = new Map<string, string>();
   for (const p of list.products) for (const s of p.skus) productOfSku.set(s.sku, p.name);
-  const { changes, errors } = readProductSheet(table, known, (sku) => productOfSku.get(sku) ?? null, today);
+  const { changes, errors } = readProductSheet(table, known, (sku) => productOfSku.get(sku) ?? null);
   const names = new Set(list.products.map((p) => p.name));
   const productCost = new Map(list.products.map((p) => [p.name, p]));
   const own = new Map([...list.products.flatMap((p) => p.skus), ...list.unassigned].map((s) => [s.sku, s]));
@@ -290,13 +286,13 @@ async function planSheet(
   }
   for (const [name, c] of changes.productCosts) {
     const cur = productCost.get(name);
-    if (cur && cur.currentCost !== null && cur.currentCost.toFixed(2) === Number(c.cost).toFixed(2) && cur.currentFrom === c.from) continue;
-    lines.push({ kind: "product-cost", text: `“${isolate(name)}” costs ${Number(c.cost).toFixed(2)} SAR from ${c.from}` });
+    if (cur && cur.currentCost !== null && cur.currentCost.toFixed(2) === Number(c.cost).toFixed(2)) continue;
+    lines.push({ kind: "product-cost", text: `“${isolate(name)}” costs ${Number(c.cost).toFixed(2)} SAR` });
   }
   for (const [sku, c] of changes.skuCosts) {
     const cur = own.get(sku);
-    if (cur && cur.ownCost !== null && cur.ownCost.toFixed(2) === Number(c.cost).toFixed(2) && cur.ownFrom === c.from) continue;
-    lines.push({ kind: "sku-cost", text: `${isolate(sku)} costs ${Number(c.cost).toFixed(2)} SAR from ${c.from} (its own)` });
+    if (cur && cur.ownCost !== null && cur.ownCost.toFixed(2) === Number(c.cost).toFixed(2)) continue;
+    lines.push({ kind: "sku-cost", text: `${isolate(sku)} costs ${Number(c.cost).toFixed(2)} SAR (its own)` });
   }
   return { changes, errors, lines, list };
 }
@@ -336,10 +332,10 @@ export async function applyProductSheet(input: unknown): Promise<StoreCostResult
       for (const [sku, name] of changes.assign) bySku.set(name, [...(bySku.get(name) ?? []), sku]);
       for (const [name, skus] of bySku) await attachSkus(tx, acct, await ensure(name), skus);
       for (const [name, c] of changes.productCosts) {
-        await upsertStoreProductCost(tx, { accountId: acct, target: { productId: await ensure(name) }, unitCost: c.cost, effectiveFrom: c.from, userId: me.id });
+        await replaceStoreCost(tx, acct, { productId: await ensure(name) }, c.cost, me.id);
       }
       for (const [sku, c] of changes.skuCosts) {
-        await upsertStoreProductCost(tx, { accountId: acct, target: { sku }, unitCost: c.cost, effectiveFrom: c.from, userId: me.id });
+        await replaceStoreCost(tx, acct, { sku }, c.cost, me.id);
       }
     });
     revalidateSafe();

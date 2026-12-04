@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   storeOrderItems,
@@ -6,7 +6,6 @@ import {
   storeProductCosts,
   storeProducts,
   storeProductSkus,
-  users,
 } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
 import { beforeVat } from "@/store/vat";
@@ -186,38 +185,6 @@ export async function listStoreProducts(today: string): Promise<StoreProductList
   return { products, unassigned };
 }
 
-export interface StoreCostRow {
-  id: string;
-  /** A SKU's own cost: its key. Null on a product's cost. */
-  productKey: string | null;
-  /** A product's cost: its id. Null on a SKU's own cost. */
-  storeProductId: string | null;
-  unitCost: number;
-  effectiveFrom: string;
-  createdBy: string | null;
-  createdAt: string;
-}
-
-/** Every cost row of the brand (each product's and SKU's history), newest first. */
-export async function listStoreProductCosts(): Promise<StoreCostRow[]> {
-  const acct = await getActiveAccountId();
-  const rows = await db
-    .select({
-      id: storeProductCosts.id,
-      productKey: storeProductCosts.productKey,
-      storeProductId: storeProductCosts.storeProductId,
-      unitCost: storeProductCosts.unitCostSar,
-      effectiveFrom: storeProductCosts.effectiveFrom,
-      createdBy: users.name,
-      createdAt: storeProductCosts.createdAt,
-    })
-    .from(storeProductCosts)
-    .leftJoin(users, eq(users.id, storeProductCosts.createdByUserId))
-    .where(eq(storeProductCosts.accountId, acct))
-    .orderBy(asc(storeProductCosts.productKey), desc(storeProductCosts.effectiveFrom));
-  return rows.map((r) => ({ ...r, unitCost: Number(r.unitCost), createdAt: r.createdAt.toISOString() }));
-}
-
 // ── Writes (the actions check `config.store` first) ───────────────────────
 
 type Exec = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -262,20 +229,29 @@ export async function upsertStoreProductCost(
     });
 }
 
-/** Delete one cost row of the brand. Returns what was deleted (for the audit), or null. */
-export async function deleteStoreProductCost(
-  accountId: string,
-  id: string,
-): Promise<{ productKey: string | null; storeProductId: string | null; effectiveFrom: string } | null> {
-  const [gone] = await db
+/**
+ * A cost typed on Store → Products applies to EVERY order, past and future
+ * (user decision 2026-12-04: "always from the first order"): it is stored
+ * from this day, earlier than any order, and replaces the target's history.
+ */
+export const ALL_ORDERS_FROM = "2000-01-01";
+
+/**
+ * Replace a product's or a SKU's cost: every row it had goes, and `unitCost`
+ * (if not null) is stored from `ALL_ORDERS_FROM`. null clears it — a SKU then
+ * falls back to its product's cost.
+ */
+export async function replaceStoreCost(exec: Exec, acct: string, target: CostTarget, unitCost: string | null, userId: string): Promise<void> {
+  await exec
     .delete(storeProductCosts)
-    .where(and(eq(storeProductCosts.accountId, accountId), eq(storeProductCosts.id, id)))
-    .returning({
-      productKey: storeProductCosts.productKey,
-      storeProductId: storeProductCosts.storeProductId,
-      effectiveFrom: storeProductCosts.effectiveFrom,
-    });
-  return gone ?? null;
+    .where(
+      and(
+        eq(storeProductCosts.accountId, acct),
+        "productId" in target ? eq(storeProductCosts.storeProductId, target.productId) : eq(storeProductCosts.productKey, target.sku),
+      ),
+    );
+  if (unitCost === null) return;
+  await upsertStoreProductCost(exec, { accountId: acct, target, unitCost, effectiveFrom: ALL_ORDERS_FROM, userId });
 }
 
 /** The brand's product by id, or null (tenancy rule 4: re-validate a caller's id). */

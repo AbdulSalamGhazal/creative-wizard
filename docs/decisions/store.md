@@ -240,9 +240,18 @@
   (rename, move SKUs, merge, delete an empty product) and takes BULK input
   — rows pasted from a spreadsheet or the downloaded template uploaded — via
   ONE reader (`store/product-sheet.ts`, S07x codes): preview first, then one
-  transaction. Saving the same target and day replaces that day's cost.
-  Editing is `config.store`; the page is read-open. (Top products on
-  Insights still rank SKUs.)
+  transaction. **The page is Store → Products** (`/store/products`; the old
+  `/store/costs` redirects — 2026-12-04, user: "we might use it for more
+  than costing"): ONE editable grid — products with their SKUs inline, a
+  cost typed into its cell saves on Enter or leaving it, a column pasted from
+  a spreadsheet fills the cells below (one batch), SKUs ticked and moved, a
+  product's menu renames / merges / deletes. **A typed cost covers EVERY
+  order** (user decision 2026-12-04, "always from the first order"): it
+  replaces the target's history and is stored from `ALL_ORDERS_FROM`
+  (2000-01-01); an emptied cell clears it. Dated rows written before keep
+  working (`lineUnitCost` still reads history). New product details join as
+  columns of the same grid. Editing is `config.store`; the page is
+  read-open. (Top products on Insights still rank SKUs.)
 - **Gross profit = product sales BEFORE VAT − product cost** (user decision:
   "the VAT isn't yours"; `store/vat.ts`, 15%). Shipping and COD fees are not
   in it. A line with no cost is never guessed: the order panel shows the cost

@@ -115,7 +115,7 @@ function ActualBody({ r, hasPlan, planName }: { r: ActualResult; hasPlan: boolea
               {int0(r.uncostedUnits)} {r.uncostedUnits === 1 ? "unit" : "units"} of {r.uncostedProducts.length}{" "}
               {r.uncostedProducts.length === 1 ? "product" : "products"} (<bdi>{r.uncostedProducts.slice(0, 3).join("، ")}</bdi>
               {r.uncostedProducts.length > 3 ? ", …" : ""}) have no cost on their order&rsquo;s day.{" "}
-              <Link href="/store/costs" className="text-brand hover:underline">
+              <Link href="/store/products" className="text-brand hover:underline">
                 Add the costs
               </Link>
               {r.ordersWithoutProducts > 0 ? " · " : ""}
@@ -462,7 +462,7 @@ function SoldTable({ r, withheld }: { r: ActualResult; withheld: boolean }) {
     <SectionCard
       title="How we sold"
       subtitle="SAR, before VAT"
-      info="A product is yours, from Store → Product costs: every SKU attached to it (a SKU no product holds shows on its own, unassigned). Under it, how its orders sold: full price, a discount bracket (to the nearest 5%, from Salla's regular price, after coupons), or 2 or more units; a bracket under 3% of the product's orders folds into Other discounts. Share = of the product's orders; Plan = the active plan's share, when a Pricing product matches by name or SKU. A product's ad spend is its Library product's of the same name. The rows add up to the totals."
+      info="A product is yours, from Store → Products: every SKU attached to it (a SKU no product holds shows on its own, unassigned). Under it, how its orders sold: full price, a discount bracket (to the nearest 5%, from Salla's regular price, after coupons), or 2 or more units; a bracket under 3% of the product's orders folds into Other discounts. Share = of the product's orders; Plan = the active plan's share, when a Pricing product matches by name or SKU. A product's ad spend is its Library product's of the same name. The rows add up to the totals."
       contentClassName="px-0"
     >
       <DataTable<SRow>

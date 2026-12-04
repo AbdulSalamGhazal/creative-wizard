@@ -163,7 +163,7 @@ function ProfitLines({ profit }: { profit: OrderProfit }) {
   if (profit.costed === 0) {
     return (
       <p className="mt-3 border-t border-line pt-3 text-sm text-ink-2">
-        <Link href="/store/costs" className="text-brand underline-offset-2 hover:underline">
+        <Link href="/store/products" className="text-brand underline-offset-2 hover:underline">
           Add product costs
         </Link>{" "}
         to see this order&rsquo;s profit.
@@ -193,7 +193,7 @@ function ProfitLines({ profit }: { profit: OrderProfit }) {
         </dt>
         <dd className="font-semibold">
           {profit.grossProfit === null ? (
-            <Link href="/store/costs" className="font-normal text-brand underline-offset-2 hover:underline">
+            <Link href="/store/products" className="font-normal text-brand underline-offset-2 hover:underline">
               Add the missing costs
             </Link>
           ) : (

@@ -40,6 +40,7 @@ import {
   storeOrderItems,
   storeOrderFields,
   storeOrders,
+  storeProductCosts,
   storeSourceMappings,
 } from "@/db/schema";
 import { coreFieldRows, systemRequiredFieldRows, STORE_SOURCE_FIELD_KEY } from "@/store/fields";
@@ -53,18 +54,17 @@ import {
 } from "@/app/actions/store-upload";
 import { reconciliationByPlatform } from "@/db/queries/reconciliation";
 import { listStoreOrders, storeTopProducts } from "@/db/queries/store";
-import { listStoreProducts, listStoreProductCosts } from "@/db/queries/store-costs";
+import { ALL_ORDERS_FROM, listStoreProducts } from "@/db/queries/store-costs";
 import {
   applyProductSheet,
   confirmStoreSkus,
   createStoreProduct,
   deleteStoreProductAction,
-  deleteStoreProductCostAction,
   mergeStoreProductsAction,
   moveStoreSkus,
   previewProductSheet,
   renameStoreProductAction,
-  setStoreProductCost,
+  setStoreCosts,
 } from "@/app/actions/store-costs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -528,6 +528,10 @@ describe("product costs and COGS", () => {
   beforeEach(async () => {
     await db.execute(sql`DELETE FROM store_product_costs`);
   });
+  /** A dated cost row, as costs were kept before 2026-12-04 (history still reads them). */
+  const dated = (productKey: string, unitCostSar: string, effectiveFrom: string) =>
+    db.insert(storeProductCosts).values({ accountId: ACCOUNT_A, productKey, unitCostSar, effectiveFrom });
+  const typed = (target: { sku: string } | { productId: string }, unitCost: string | null) => setStoreCosts({ items: [{ target, unitCost }] });
 
   it("an order line costs what was in force on the order's date", async () => {
     await ingestConnectorEvents(
@@ -538,8 +542,8 @@ describe("product costs and COGS", () => {
       ],
       "webhook", "live",
     );
-    expect(await setStoreProductCost({ target: { sku: "S005-Black" }, unitCost: "80", effectiveFrom: "2026-11-01" })).toEqual({ ok: true });
-    expect(await setStoreProductCost({ target: { sku: "S005-Black" }, unitCost: "90.5", effectiveFrom: "2026-11-09" })).toEqual({ ok: true });
+    await dated("S005-Black", "80", "2026-11-01");
+    await dated("S005-Black", "90.5", "2026-11-09");
 
     const page = await listStoreOrders({ from: "2026-10-01", to: "2026-11-30", page: 1, sort: "order_date", dir: "asc" });
     const costOf = (orderId: string) => {
@@ -561,20 +565,20 @@ describe("product costs and COGS", () => {
     });
   });
 
-  it("the same day replaces its cost; a removed cost is gone; bad input is refused", async () => {
-    await ingestConnectorEvents([onDay("9110", "2026-11-08", [watch])], "webhook", "live");
-    await setStoreProductCost({ target: { sku: "S005-Black" }, unitCost: "70", effectiveFrom: "2026-11-01" });
-    await setStoreProductCost({ target: { sku: "S005-Black" }, unitCost: "75", effectiveFrom: "2026-11-01" });
-    const history = await listStoreProductCosts();
-    expect(history.map((h) => [h.effectiveFrom, h.unitCost])).toEqual([["2026-11-01", 75]]);
+  it("a typed cost replaces the history and covers every order; empty clears it; bad input is refused (2026-12-04)", async () => {
+    await ingestConnectorEvents([onDay("9110", "2026-10-02", [watch]), onDay("9111", "2026-11-08", [watch])], "webhook", "live");
+    await dated("S005-Black", "70", "2026-11-01");
+    expect(await typed({ sku: "S005-Black" }, "75")).toEqual({ ok: true, saved: 1 });
+    const rows = await db.select().from(storeProductCosts).where(eq(storeProductCosts.productKey, "S005-Black"));
+    expect(rows.map((r) => [r.effectiveFrom, Number(r.unitCostSar)])).toEqual([[ALL_ORDERS_FROM, 75]]);
+    const page = await listStoreOrders({ from: "2026-10-01", to: "2026-11-30", page: 1, sort: "order_date", dir: "asc" });
+    expect(Object.values(page.itemsByOrder).flat().map((l) => l.unitCost)).toEqual([75, 75]); // October too
 
-    expect((await setStoreProductCost({ target: { sku: "S005-Black" }, unitCost: "-1", effectiveFrom: "2026-11-01" })).ok).toBe(false);
-    expect((await setStoreProductCost({ target: { sku: "S005-Black" }, unitCost: "12.345", effectiveFrom: "2026-11-01" })).ok).toBe(false);
-    expect((await setStoreProductCost({ target: { sku: "" }, unitCost: "1", effectiveFrom: "2026-11-01" })).ok).toBe(false);
-
-    expect(await deleteStoreProductCostAction({ id: history[0]!.id })).toEqual({ ok: true });
-    expect(await listStoreProductCosts()).toEqual([]);
-    expect((await deleteStoreProductCostAction({ id: history[0]!.id })).ok).toBe(false);
+    expect((await typed({ sku: "S005-Black" }, "-1")).ok).toBe(false);
+    expect((await typed({ sku: "S005-Black" }, "12.345")).ok).toBe(false);
+    expect((await typed({ sku: "" }, "1")).ok).toBe(false);
+    expect(await typed({ sku: "S005-Black" }, null)).toEqual({ ok: true, saved: 1 });
+    expect(await db.select().from(storeProductCosts).where(eq(storeProductCosts.productKey, "S005-Black"))).toEqual([]);
   });
 
   it("the products list is the brand's own; a SKU no product holds is Unassigned; another brand's cost never applies", async () => {
@@ -583,9 +587,9 @@ describe("product costs and COGS", () => {
       [onDay("9120", "2026-11-08", [watch, { sku: null, name: "No-SKU thing", quantity: 3, total: 30 }]), onDay("9121", "2026-11-08", [watch], "misbah")],
       "webhook", "live",
     );
-    await setStoreProductCost({ target: { sku: "No-SKU thing" }, unitCost: "4", effectiveFrom: "2026-11-01" });
+    await typed({ sku: "No-SKU thing" }, "4");
     vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_B);
-    await setStoreProductCost({ target: { sku: "S005-Black" }, unitCost: "999", effectiveFrom: "2026-11-01" });
+    await typed({ sku: "S005-Black" }, "999");
     vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_A);
 
     const list = await listStoreProducts("2026-11-23");
@@ -603,12 +607,12 @@ describe("product costs and COGS", () => {
     await ingestConnectorEvents([onDay("9130", "2026-11-08", [watch])], "webhook", "live");
     const made = await createStoreProduct({ name: "Ultra 3", skus: ["S005-Black"] });
     expect(made.ok).toBe(true);
-    await setStoreProductCost({ target: { productId: made.id! }, unitCost: "80", effectiveFrom: "2026-11-01" });
+    await typed({ productId: made.id! }, "80");
 
     // A new colour arrives under the same Salla name: it joins "Ultra 3", flagged new.
     const silver = { ...watch, sku: "S005-Silver" };
     await ingestConnectorEvents([onDay("9131", "2026-11-08", [silver]), onDay("9132", "2026-11-20", [silver])], "webhook", "live");
-    await setStoreProductCost({ target: { sku: "S005-Silver" }, unitCost: "95", effectiveFrom: "2026-11-15" });
+    await dated("S005-Silver", "95", "2026-11-15"); // a dated own cost (before 2026-12-04) still wins from its day
 
     const ultra = (await listStoreProducts("2026-11-23")).products.find((p) => p.name === "Ultra 3")!;
     expect(ultra.currentCost).toBe(80);
@@ -631,7 +635,7 @@ describe("product costs and COGS", () => {
     await ingestConnectorEvents([onDay("9140", "2026-11-08", [watch, { ...watch, sku: "S005-Gold", name: "Ultra Gold" }])], "webhook", "live");
     const a = await createStoreProduct({ name: "Ultra 3", skus: ["S005-Black"] });
     const b = await createStoreProduct({ name: "Ultra Gold", skus: ["S005-Gold"] });
-    await setStoreProductCost({ target: { productId: b.id! }, unitCost: "70", effectiveFrom: "2026-11-01" });
+    await typed({ productId: b.id! }, "70");
     expect((await renameStoreProductAction({ id: a.id!, name: "Ultra Gold" })).ok).toBe(false); // name taken
     expect(await mergeStoreProductsAction({ fromId: b.id!, intoId: a.id! })).toEqual({ ok: true });
     let list = await listStoreProducts("2026-11-23");
@@ -651,6 +655,25 @@ describe("product costs and COGS", () => {
     expect((await renameStoreProductAction({ id: a.id!, name: "Hijacked" })).ok).toBe(false);
     vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_A);
     expect((await listStoreProducts("2026-11-23")).products.map((p) => p.name)).toEqual(["Ultra 3 watch"]);
+  });
+
+  it("a pasted column saves as one batch; a SKU's own cost wins over its product's", async () => {
+    await db.execute(sql`DELETE FROM store_products`);
+    await ingestConnectorEvents([onDay("9160", "2026-11-08", [watch, { ...watch, sku: "S005-Silver" }])], "webhook", "live");
+    const p = await createStoreProduct({ name: "Ultra 3", skus: ["S005-Black", "S005-Silver"] });
+    expect(
+      await setStoreCosts({
+        items: [
+          { target: { productId: p.id! }, unitCost: "90" },
+          { target: { sku: "S005-Silver" }, unitCost: "95" },
+        ],
+      }),
+    ).toEqual({ ok: true, saved: 2 });
+    const page = await listStoreOrders({ from: "2026-11-08", to: "2026-11-08", page: 1, sort: "order_date", dir: "asc" });
+    expect(Object.values(page.itemsByOrder).flat().map((l) => l.unitCost).sort()).toEqual([90, 95]);
+    vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_B);
+    expect((await setStoreCosts({ items: [{ target: { productId: p.id! }, unitCost: "1" }] })).ok).toBe(false); // another brand's product
+    vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_A);
   });
 
   it("the Products sheet previews, refuses bad rows, then applies in one go", async () => {

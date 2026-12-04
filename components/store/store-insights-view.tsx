@@ -570,7 +570,7 @@ export function StoreInsightsView({
           {...(gp.profit === null ? {} : vs(gp.profit, prevFigures?.profit, sar0))}
           caption={
             empty ? undefined : gp.margin === null ? (
-              <Link href="/store/costs" className="text-brand hover:underline">
+              <Link href="/store/products" className="text-brand hover:underline">
                 Add product costs
               </Link>
             ) : (

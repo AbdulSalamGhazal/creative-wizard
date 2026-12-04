@@ -596,7 +596,7 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
           <h2 className="text-sm font-medium text-ink">Products and margin</h2>
           <InfoTip label="About products and margin">
             Sales are what customers paid for each product, incl. VAT. Gross profit = sales before
-            VAT minus the unit cost in force on each order&apos;s day (Store → Product costs), over
+            VAT minus the unit cost in force on each order&apos;s day (Store → Products), over
             the units that have a cost. Shipping and fees are not in it. The top 20 products by
             units; the totals cover every product.
           </InfoTip>
@@ -604,7 +604,7 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
         {total.unitsWithoutCost > 0 && !noCosts && (
           <span className="text-xs tabular-nums text-ink-2">
             {int(total.unitsWithoutCost)} units without a cost ·{" "}
-            <Link href="/store/costs" className="text-brand hover:underline">
+            <Link href="/store/products" className="text-brand hover:underline">
               Add costs
             </Link>
           </span>
@@ -633,7 +633,7 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
       {noCosts && (
         <p className="text-xs text-ink-2">
           No product here has a cost yet, so gross profit is blank.{" "}
-          <Link href="/store/costs" className="text-brand hover:underline">
+          <Link href="/store/products" className="text-brand hover:underline">
             Add product costs
           </Link>
         </p>

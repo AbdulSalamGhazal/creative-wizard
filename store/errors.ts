@@ -30,7 +30,7 @@ export const storeErrorCodes = {
   S071: "ERROR", // SKU not in the brand's orders
   S072: "ERROR", // the same SKU twice
   S073: "ERROR", // a cost that is not a SAR amount
-  S074: "ERROR", // a date that is not a date
+  // S074 retired 2026-12-04: the sheet has no date (a cost covers every order)
   S075: "ERROR", // one product given two different costs
   S076: "ERROR", // a product cost on a SKU with no product
 } as const;

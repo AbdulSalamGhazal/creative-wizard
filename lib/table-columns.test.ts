@@ -287,7 +287,6 @@ describe("the registry", () => {
         "store-insights",
         "store-insights-products",
         "store-orders",
-        "store-product-costs",
         "store-utm-accuracy",
         "store-utm-compare",
         "store-utm-sources",
