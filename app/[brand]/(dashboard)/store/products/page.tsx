@@ -2,6 +2,9 @@ import { auth, can } from "@/lib/auth";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { listAdSources, listStoreProducts } from "@/db/queries/store-costs";
+import { brandPricingProducts } from "@/db/queries/price-structure";
+import { priceStructureAccess } from "@/lib/price-structure-access";
+import { getActiveAccountId } from "@/lib/tenant";
 import { todayIso } from "@/lib/date-presets";
 import { ProductCostsView } from "@/components/store/product-costs-view";
 
@@ -22,6 +25,8 @@ export default async function StoreProductsPage() {
   const today = todayIso();
   const list = await listStoreProducts(today);
   const adSources = await listAdSources(today);
+  // "Plan product" shows only to those who can open Pricing (its product names are Pricing's).
+  const planProducts = user && priceStructureAccess(user) ? await brandPricingProducts(await getActiveAccountId()) : null;
 
   return (
     <PageShell>
@@ -30,7 +35,7 @@ export default async function StoreProductsPage() {
         title="Products"
         info="Your products: each Salla SKU belongs to one product and shares its cost, unless the SKU has its own. A cost applies to every order."
       />
-      <ProductCostsView list={list} adSources={adSources} today={today} canEdit={canEdit} />
+      <ProductCostsView list={list} adSources={adSources} planProducts={planProducts} today={today} canEdit={canEdit} />
     </PageShell>
   );
 }

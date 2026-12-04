@@ -1650,6 +1650,12 @@ export const storeProducts = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     accountId: accountId(),
     name: text("name").notNull(),
+    /**
+     * The Pricing product this product counts toward in the plan (2026-12-04,
+     * "Plan product" on Store → Products): a version document's product id,
+     * which a copied version keeps. NULL = matched by name or SKU field.
+     */
+    planProductId: varchar("plan_product_id", { length: 200 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

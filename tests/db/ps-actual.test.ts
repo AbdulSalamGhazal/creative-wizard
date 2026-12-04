@@ -12,9 +12,9 @@ vi.mock("@/lib/tenant", () => ({
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
-import { performanceRecords, storeOrderItems, storeOrders, storeProductCosts } from "@/db/schema";
+import { performanceRecords, storeOrderItems, storeOrders, storeProductCosts, storeProducts } from "@/db/schema";
 import { actualFacts, SQL_MAX_BRACKET } from "@/db/queries/price-structure-actual";
-import { computeActual } from "@/price-structure/actual/engine";
+import { computeActual, dailyCml } from "@/price-structure/actual/engine";
 import { MAX_BRACKET } from "@/price-structure/actual/buckets";
 import { sampleVersionData } from "@/price-structure/engine/sample";
 import { resetAndSeed } from "./fixtures";
@@ -187,5 +187,32 @@ describe("the engine on real rows", () => {
     // Each line key is its own product here (the fixture names lines by SKU).
     expect(r.products.map((p) => p.name).sort()).toEqual(["SKU-A", "SKU-B", "SKU-C"]);
     expect(f.adLinks).toEqual([]);
+  });
+});
+
+describe("by day and the plan link (2026-12-04)", () => {
+  it("every fact carries its day, and the days add up to the range", async () => {
+    const data = sampleVersionData();
+    const f = await actualFacts(FROM, TO, "2026-04-01");
+    for (const x of [...f.lines, ...f.orders, ...f.adSpend]) expect(x.day).toMatch(/^2026-06-\d\d$/);
+    // Ad spend by day sums to the range's raw spend.
+    const [direct] = await db
+      .select({ s: sql<string>`COALESCE(SUM(${performanceRecords.spend}), 0)` })
+      .from(performanceRecords)
+      .where(and(eq(performanceRecords.accountId, ACCOUNT_A), gte(performanceRecords.date, FROM), lte(performanceRecords.date, TO)));
+    expect(f.adSpend.reduce((s, a) => s + a.spendUsd, 0)).toBeCloseTo(Number(direct!.s), 4);
+    const r = computeActual(f, data, data.plans[0]!);
+    const days = dailyCml(f, data, r);
+    expect(days).toHaveLength(30);
+    expect(days.reduce((s, d) => s + d.cml, 0)).toBeCloseTo(r.cml, 6);
+    expect(days.reduce((s, d) => s + d.netRevenue, 0)).toBeCloseTo(r.netRevenue, 6);
+  });
+
+  it("reads the Plan product link, this brand only", async () => {
+    const [mine] = await db.insert(storeProducts).values({ accountId: ACCOUNT_A, name: "Linked", planProductId: "pp-1" }).returning({ id: storeProducts.id });
+    await db.insert(storeProducts).values({ accountId: ACCOUNT_B, name: "Theirs", planProductId: "pp-2" });
+    await db.insert(storeProducts).values({ accountId: ACCOUNT_A, name: "Unlinked" });
+    const f = await actualFacts(FROM, TO, "2026-04-01");
+    expect(f.planLinks).toEqual([{ storeProductId: mine!.id, planProductId: "pp-1" }]);
   });
 });

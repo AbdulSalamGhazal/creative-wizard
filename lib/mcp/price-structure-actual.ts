@@ -1,9 +1,9 @@
-import type { ActualResult, BridgeStep, Money } from "@/price-structure/actual/engine";
+import type { ActualResult, BridgeStep, DayCml, Money } from "@/price-structure/actual/engine";
 
 /**
  * The `get_actual_cml` payload (2026-11-27, user decision: the user's Claude
  * reads actual CML). A pure projection of the SAME `computeActual` result the
- * Pricing · Actual page draws — no arithmetic here beyond rounding — so the
+ * Pricing · CML page and Plan · vs actual draw — no arithmetic here beyond rounding — so the
  * tool and the page can never state two numbers. CML is WITHHELD (null, with
  * the reason) exactly when the page shows "Incomplete": a delivered or open
  * unit has no cost, or an order carries no products.
@@ -39,6 +39,7 @@ export function actualCmlPayload(
   r: ActualResult,
   version: { id: string; name: string },
   plan: { id: string; name: string } | null,
+  days: readonly DayCml[] = [],
 ): Record<string, unknown> {
   const withheld = !r.complete;
   return {
@@ -113,6 +114,27 @@ export function actualCmlPayload(
           cml: r2(r.plan.cml),
         }
       : null,
+    by_day: days.map((d) => ({
+      day: d.day,
+      orders: d.placed,
+      net_revenue: r2(d.netRevenue),
+      cogs: r2(d.cogs),
+      ad_spend: r2(d.adSpend),
+      cml: d.complete ? r2(d.cml) : null,
+    })),
+    plan_vs_actual: r.planCompare.map((c) => ({
+      plan_product: c.name,
+      store_products: c.storeProducts,
+      plan: { orders: r2(c.plan.placed), delivered: r2(c.plan.delivered), net_revenue: r2(c.plan.netRevenue), ad_spend: r2(c.plan.adSpend), cml: r2(c.plan.cml) },
+      actual: {
+        orders: r2(c.actual.placed),
+        delivered: r2(c.actual.delivered),
+        net_revenue: r2(c.actual.netRevenue),
+        ad_spend: r2(c.actual.adSpend),
+        cml: withheld ? null : r2(c.actual.cml),
+      },
+      orders_by_sold_as: c.buckets.map((b) => ({ as: b.label, plan: r2(b.planPlaced), actual: r2(b.actualPlaced) })),
+    })),
     plan_bridge: r.bridge ? r.bridge.map((s) => ({ step: BRIDGE_KEYS[s.key], value: r2(s.value) })) : null,
     plan_bridge_unavailable: r.bridgeUnavailable,
   };

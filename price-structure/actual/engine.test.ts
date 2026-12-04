@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sampleVersionData } from "../engine/sample";
 import { evaluateOffer } from "../engine/evaluate";
 import type { Plan } from "../engine/types";
-import { computeActual, daysInRange, matchPlanProduct, MIN_CLOSED_FOR_RATE, resolveRates } from "./engine";
+import { computeActual, dailyCml, daysInRange, eachDay, matchPlanProduct, MIN_CLOSED_FOR_RATE, resolveRates } from "./engine";
 import type { ActualFacts, LineFact, OrderFact } from "./facts";
 
 const data = sampleVersionData();
@@ -20,6 +20,7 @@ function line(p: Partial<LineFact>): LineFact {
     storeProductName: ultra.name,
     quantity: 1,
     bracket: 0,
+    day: "2026-11-01",
     outcome: "delivered",
     paymentMethod: "mada",
     lines: 10,
@@ -32,6 +33,7 @@ function line(p: Partial<LineFact>): LineFact {
 }
 function order(p: Partial<OrderFact>): OrderFact {
   return {
+    day: "2026-11-01",
     outcome: "delivered",
     paymentMethod: "mada",
     orders: 10,
@@ -67,8 +69,9 @@ function facts(over: Partial<ActualFacts> = {}): ActualFacts {
     ],
     ratesFrom: "2026-08-12",
     ratesTo: "2026-11-10",
-    adSpend: [{ productId: "lib-ultra", productName: ultra.name, spendUsd: 200 }],
+    adSpend: [{ productId: "lib-ultra", productName: ultra.name, day: "2026-11-01", spendUsd: 200 }],
     adLinks: [],
+    planLinks: [],
     ...over,
   };
 }
@@ -97,7 +100,7 @@ describe("actual CML — real money, nothing mapped", () => {
   it("the CML is the same whatever the names — no match, no plan, no product changes it", () => {
     const renamed = facts({
       lines: facts().lines.map((l) => ({ ...l, name: "Something else", storeProductId: null, storeProductName: null })),
-      adSpend: [{ productId: "x", productName: "Unrelated", spendUsd: 200 }],
+      adSpend: [{ productId: "x", productName: "Unrelated", day: "2026-11-01", spendUsd: 200 }],
     });
     const blank = { ...data, products: [], plans: [] };
     close(computeActual(renamed, data, plan).cml, r.cml);
@@ -114,7 +117,7 @@ describe("actual CML — real money, nothing mapped", () => {
       facts({
         lines: [...facts().lines, line({ productKey: "G999", name: "Earbuds", storeProductId: null, storeProductName: null, lines: 2, units: 2, revenue: 300, cogs: 100 })],
         orders: [...facts().orders, order({ orders: 2, totalInclVat: 345, vat: 45, net: 300, productNet: 300, feesNet: 0 })],
-        adSpend: [...facts().adSpend, { productId: "lib-other", productName: "Other", spendUsd: 10 }],
+        adSpend: [...facts().adSpend, { productId: "lib-other", productName: "Other", day: "2026-11-01", spendUsd: 10 }],
       }),
       data,
       plan,
@@ -184,7 +187,7 @@ describe("actual CML — real money, nothing mapped", () => {
   });
 
   it("ad spend goes to the product of the same name; the rest is its own row, still in the total", () => {
-    const x = computeActual(facts({ adSpend: [{ productId: "a", productName: ultra.name, spendUsd: 100 }, { productId: "b", productName: "Rose Toner", spendUsd: 50 }] }), data, plan);
+    const x = computeActual(facts({ adSpend: [{ productId: "a", productName: ultra.name, day: "2026-11-01", spendUsd: 100 }, { productId: "b", productName: "Rose Toner", day: "2026-11-01", spendUsd: 50 }] }), data, plan);
     close(x.products[0]!.adSpend, 100 * data.settings.usdToSar);
     expect(x.adsNotTied.map((a) => a.productName)).toEqual(["Rose Toner"]);
     close(x.adSpend, 150 * data.settings.usdToSar);
@@ -201,10 +204,10 @@ describe("actual CML — real money, nothing mapped", () => {
           ...facts().lines.slice(1),
         ],
         adSpend: [
-          { productId: "lib-ultra-en", productName: "Ultra 3", spendUsd: 100 },
-          { productId: "lib-collection", productName: "Collection", spendUsd: 40 },
-          { productId: "lib-new", productName: "Not sold yet", spendUsd: 10 },
-          { productId: "lib-loose", productName: "Nothing like it", spendUsd: 5 },
+          { productId: "lib-ultra-en", productName: "Ultra 3", day: "2026-11-01", spendUsd: 100 },
+          { productId: "lib-collection", productName: "Collection", day: "2026-11-01", spendUsd: 40 },
+          { productId: "lib-new", productName: "Not sold yet", day: "2026-11-01", spendUsd: 10 },
+          { productId: "lib-loose", productName: "Nothing like it", day: "2026-11-01", spendUsd: 5 },
         ],
         adLinks: [
           { libraryProductId: "lib-ultra-en", storeProductId: "store-ultra", storeProductName: ultra.name },
@@ -295,8 +298,9 @@ describe("plan and actual", () => {
         rates: [],
         ratesFrom: "2026-08-12",
         ratesTo: "2026-11-10",
-        adSpend: [{ productId: "lib-ultra", productName: ultra.name, spendUsd: (placed * e.adSpend) / data.settings.usdToSar }],
+        adSpend: [{ productId: "lib-ultra", productName: ultra.name, day: "2026-11-01", spendUsd: (placed * e.adSpend) / data.settings.usdToSar }],
         adLinks: [],
+        planLinks: [],
       },
       data,
       onePlan,
@@ -330,5 +334,91 @@ describe("delivery rates", () => {
   it("counts days inclusively", () => {
     expect(daysInRange("2026-11-01", "2026-11-26")).toBe(26);
     expect(daysInRange("2026-11-01", "2026-11-01")).toBe(1);
+  });
+});
+
+describe("by day", () => {
+  const two = facts({
+    lines: [...facts().lines, line({ day: "2026-11-03", lines: 5, units: 5, revenue: 1250, cogs: 450 })],
+    orders: [...facts().orders, order({ day: "2026-11-03", orders: 5, totalInclVat: 1500, vat: 195.65, net: 1304.35, productNet: 1250, feesNet: 54.35 })],
+    adSpend: [...facts().adSpend, { productId: "lib-ultra", productName: ultra.name, day: "2026-11-05", spendUsd: 30 }],
+  });
+  const range = computeActual(two, data, plan);
+  const days = dailyCml(two, data, range);
+
+  it("has every day of the range, empty ones too", () => {
+    expect(days.map((d) => d.day)).toEqual(eachDay("2026-11-01", "2026-11-10"));
+    expect(days[1]!.placed).toBe(0);
+  });
+
+  it("the days add up to the range: CML, revenue, COGS and ads", () => {
+    for (const k of ["cml", "netRevenue", "cogs", "adSpend"] as const) close(days.reduce((s, d) => s + d[k], 0), range[k]);
+  });
+
+  it("spend on one Library product over several days is one not-tied row", () => {
+    const x = computeActual(
+      facts({
+        adSpend: [
+          { productId: "lib-x", productName: "Nothing like it", day: "2026-11-01", spendUsd: 10 },
+          { productId: "lib-x", productName: "Nothing like it", day: "2026-11-02", spendUsd: 5 },
+        ],
+      }),
+      data,
+      plan,
+    );
+    expect(x.adsNotTied).toHaveLength(1);
+    close(x.adsNotTied[0]!.spend, 15 * data.settings.usdToSar);
+  });
+
+  it("a day with ad spend and no orders is a loss of that spend", () => {
+    const d5 = days.find((d) => d.day === "2026-11-05")!;
+    close(d5.cml, -30 * data.settings.usdToSar);
+  });
+
+  it("a linked product's days add up to its range row (shared spend splits by the range's revenue)", () => {
+    const linked = facts({
+      lines: [...facts().lines, line({ day: "2026-11-04", productKey: "G1", name: "Gen", storeProductId: "store-gen", storeProductName: "Gen", lines: 2, units: 2, revenue: 400, cogs: 100 })],
+      orders: [...facts().orders, order({ day: "2026-11-04", orders: 2, totalInclVat: 460, vat: 60, net: 400, productNet: 400, feesNet: 0 })],
+      adSpend: [{ productId: "lib-coll", productName: "Collection", day: "2026-11-02", spendUsd: 100 }],
+      adLinks: [
+        { libraryProductId: "lib-coll", storeProductId: "store-ultra", storeProductName: ultra.name },
+        { libraryProductId: "lib-coll", storeProductId: "store-gen", storeProductName: "Gen" },
+      ],
+    });
+    const r = computeActual(linked, data, plan);
+    const ds = dailyCml(linked, data, r);
+    for (const p of r.products) close(ds.reduce((s, d) => s + (d.byProduct[p.key] ?? 0), 0), p.cml);
+  });
+});
+
+describe("plan product link and plan vs actual", () => {
+  it("a store product counts toward the Pricing product its link names, whatever its name", () => {
+    const other = data.products[1]!;
+    const x = computeActual(
+      facts({
+        lines: facts().lines.map((l) => ({ ...l, name: "Nothing like it", storeProductName: "Nothing like it" })),
+        planLinks: [{ storeProductId: "store-ultra", planProductId: other.id }],
+      }),
+      data,
+      plan,
+    );
+    expect(x.products[0]!.planProduct?.id).toBe(other.id);
+    expect(x.planCompare.find((r) => r.id === other.id)!.storeProducts).toEqual(["Nothing like it"]);
+  });
+
+  it("a link to a product the version lacks falls back to the name", () => {
+    const x = computeActual(facts({ planLinks: [{ storeProductId: "store-ultra", planProductId: "gone" }] }), data, plan);
+    expect(x.products[0]!.planProduct?.id).toBe(ultra.id);
+  });
+
+  it("the per-product plan adds up to the plan side; the actual to the matched products", () => {
+    const x = computeActual(facts(), data, plan);
+    close(x.planCompare.reduce((s, r) => s + r.plan.placed, 0), x.plan!.placed);
+    close(x.planCompare.reduce((s, r) => s + r.plan.cml, 0), x.plan!.cml);
+    const u = x.planCompare.find((r) => r.id === ultra.id)!;
+    close(u.actual.placed, 20);
+    close(u.buckets.reduce((s, b) => s + b.planPlaced, 0), u.plan.placed);
+    close(u.buckets.reduce((s, b) => s + b.actualPlaced, 0), u.actual.placed);
+    expect(computeActual(facts(), data, null).planCompare).toEqual([]);
   });
 });

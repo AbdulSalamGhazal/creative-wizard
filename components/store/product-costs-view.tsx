@@ -40,6 +40,7 @@ import {
   renameStoreProductAction,
   setStoreCosts,
   setStoreProductAdLinks,
+  setStoreProductPlanProduct,
   type SheetPreview,
 } from "@/app/actions/store-costs";
 import type { AdSourceRow, StoreProductList, StoreProductRow, StoreSkuRow } from "@/db/queries/store-costs";
@@ -67,11 +68,14 @@ const UNASSIGN = "__none__";
 export function ProductCostsView({
   list,
   adSources,
+  planProducts,
   today,
   canEdit,
 }: {
   list: StoreProductList;
   adSources: AdSourceRow[];
+  /** The brand's Pricing products ("Plan product"); null when the viewer can't open Pricing. */
+  planProducts: Array<{ id: string; name: string }> | null;
   today: string;
   canEdit: boolean;
 }) {
@@ -276,6 +280,7 @@ export function ProductCostsView({
                 <th className="py-2 pr-3 font-normal">Product · SKU</th>
                 <th className="w-32 py-2 pr-3 text-right font-normal">Unit cost (SAR)</th>
                 <th className="hidden w-44 py-2 pr-3 font-normal @lg/main:table-cell">Ads from</th>
+                {planProducts && <th className="hidden w-44 py-2 pr-3 font-normal @3xl/main:table-cell">Plan product</th>}
                 <th className="hidden w-24 py-2 pr-3 text-right font-normal @lg/main:table-cell">Sold 30d</th>
                 <th className="hidden w-32 py-2 pr-3 text-right font-normal @3xl/main:table-cell">Sales 30d</th>
                 <th className="w-10 py-2 pr-2" aria-label="Actions" />
@@ -316,10 +321,15 @@ export function ProductCostsView({
                       <td className="hidden py-1.5 pr-3 @lg/main:table-cell">
                         <AdsFromCell product={p} canEdit={canEdit} onOpen={() => setAdsFor(p)} />
                       </td>
+                      {planProducts && (
+                        <td className="hidden py-1.5 pr-3 @3xl/main:table-cell">
+                          <PlanProductSelect product={p} planProducts={planProducts} canEdit={canEdit} />
+                        </td>
+                      )}
                       <td className="hidden py-1.5 pr-3 text-right tabular-nums @lg/main:table-cell">{int(p.units30)}</td>
                       <td className="hidden py-1.5 pr-3 text-right tabular-nums @3xl/main:table-cell">{sarBare(p.salesBeforeVat30)}</td>
                       <td className="py-1.5 pr-2 text-right">
-                        {canEdit && <ProductMenu product={p} products={list.products} onAds={() => setAdsFor(p)} />}
+                        {canEdit && <ProductMenu product={p} products={list.products} planProducts={planProducts} onAds={() => setAdsFor(p)} />}
                       </td>
                     </tr>
                     {open &&
@@ -335,12 +345,13 @@ export function ProductCostsView({
                           onPasteColumn={pasteColumn}
                           onKeep={() => keep([s.sku])}
                           pending={pending}
+                          hasPlanColumn={planProducts !== null}
                         />
                       ))}
                     {open && p.skus.length === 0 && (
                       <tr className="border-b border-line">
                         <td />
-                        <td colSpan={6} className="py-2 pr-3 pl-6 text-xs text-ink-2">
+                        <td colSpan={planProducts ? 7 : 6} className="py-2 pr-3 pl-6 text-xs text-ink-2">
                           No SKU yet. Tick SKUs elsewhere and move them here.
                         </td>
                       </tr>
@@ -352,7 +363,7 @@ export function ProductCostsView({
                 <>
                   <tr className="border-b border-line bg-warn/5">
                     <td />
-                    <td colSpan={6} className="py-2 pr-3 text-warn">
+                    <td colSpan={planProducts ? 7 : 6} className="py-2 pr-3 text-warn">
                       Unassigned <span className="text-xs text-ink-2 tabular-nums">· {int(unassigned.length)} {unassigned.length === 1 ? "SKU" : "SKUs"}, tick them and move them to a product</span>
                     </td>
                   </tr>
@@ -368,6 +379,7 @@ export function ProductCostsView({
                       onPasteColumn={pasteColumn}
                       onKeep={() => undefined}
                       pending={pending}
+                      hasPlanColumn={planProducts !== null}
                     />
                   ))}
                 </>
@@ -416,6 +428,7 @@ function SkuRow({
   onPasteColumn,
   onKeep,
   pending,
+  hasPlanColumn,
 }: {
   sku: StoreSkuRow;
   inherited: number | null;
@@ -426,6 +439,7 @@ function SkuRow({
   onPasteColumn: (from: Target, values: string[]) => void;
   onKeep: () => void;
   pending: boolean;
+  hasPlanColumn: boolean;
 }) {
   return (
     <tr className={cn("border-b border-line", picked && "bg-brand/5")}>
@@ -467,6 +481,7 @@ function SkuRow({
         />
       </td>
       <td className="hidden @lg/main:table-cell" />
+      {hasPlanColumn && <td className="hidden @3xl/main:table-cell" />}
       <td className="hidden py-1.5 pr-3 text-right tabular-nums text-ink-2 @lg/main:table-cell">{int(sku.units30)}</td>
       <td className="hidden py-1.5 pr-3 text-right tabular-nums text-ink-2 @3xl/main:table-cell">{sarBare(sku.salesBeforeVat30)}</td>
       <td />
@@ -628,7 +643,17 @@ function MoveMenu({ products, label, disabled, onMove }: { products: StoreProduc
 }
 
 /** A product's menu: rename, merge into another, delete when empty. */
-function ProductMenu({ product, products, onAds }: { product: StoreProductRow; products: StoreProductRow[]; onAds: () => void }) {
+function ProductMenu({
+  product,
+  products,
+  planProducts,
+  onAds,
+}: {
+  product: StoreProductRow;
+  products: StoreProductRow[];
+  planProducts: Array<{ id: string; name: string }> | null;
+  onAds: () => void;
+}) {
   const [, start] = useTransition();
   const [renaming, setRenaming] = useState(false);
   const run = <T extends { ok: boolean }>(call: () => Promise<T | Awaited<ReturnType<typeof safeAction>>>, failure: string, success: string) =>
@@ -648,6 +673,28 @@ function ProductMenu({ product, products, onAds }: { product: StoreProductRow; p
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={onAds}>Ads from…</DropdownMenuItem>
+          {planProducts && planProducts.length > 0 && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Plan product</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
+                {[{ id: NO_PLAN, name: "None" }, ...planProducts].map((pp) => (
+                  <DropdownMenuItem
+                    key={pp.id}
+                    onSelect={() =>
+                      run(
+                        () => safeAction(() => setStoreProductPlanProduct({ storeProductId: product.id, planProductId: pp.id === NO_PLAN ? null : pp.id })),
+                        "Couldn't save",
+                        "Saved",
+                      )
+                    }
+                  >
+                    {(product.planProductId ?? NO_PLAN) === pp.id ? "✓ " : ""}
+                    {pp.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
           <DropdownMenuItem onSelect={() => setRenaming(true)}>Rename</DropdownMenuItem>
           {others.length > 0 && (
             <DropdownMenuSub>
@@ -849,6 +896,41 @@ function AdsSheet({
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+const NO_PLAN = "__none__";
+
+/** "Plan product": the Pricing product this product counts toward in the plan. */
+function PlanProductSelect({ product, planProducts, canEdit }: { product: StoreProductRow; planProducts: Array<{ id: string; name: string }>; canEdit: boolean }) {
+  const [pending, start] = useTransition();
+  const current = product.planProductId && planProducts.some((p) => p.id === product.planProductId) ? product.planProductId : NO_PLAN;
+  if (!canEdit) {
+    return <span className="block truncate text-xs text-ink-2">{planProducts.find((p) => p.id === current)?.name ?? "—"}</span>;
+  }
+  return (
+    <Select
+      value={current}
+      disabled={pending}
+      onValueChange={(v) =>
+        start(async () => {
+          const res = await safeAction(() => setStoreProductPlanProduct({ storeProductId: product.id, planProductId: v === NO_PLAN ? null : v }));
+          if (!res.ok) toastActionFailure(res, "Couldn't save");
+        })
+      }
+    >
+      <SelectTrigger className="h-8 w-full text-xs" aria-label={`Plan product for ${product.name}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NO_PLAN}>{planProducts.length === 0 ? "No Pricing products yet" : "None"}</SelectItem>
+        {planProducts.map((p) => (
+          <SelectItem key={p.id} value={p.id}>
+            {p.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 

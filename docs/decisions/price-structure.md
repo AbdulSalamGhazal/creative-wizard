@@ -76,13 +76,16 @@ module.
   brief's sample data stays a "Start from" choice). Sidebar links inside the
   module carry `?v=` like Budget's `?month=` (`CARRIED_PARAMS`).
 - **The module imports nothing from other modules' code or tables — except
-  the Actual page, which READS the Store and the Ads** (2026-11-27, user
+  CML and Plan · vs actual, which READ the Store and the Ads** (2026-11-27, user
   request: "enhance the price module so it can see the data from the store
   module"). Only `db/queries/price-structure-actual.ts` crosses the line, and
-  only to read `store_orders`, `store_order_items`, `store_product_costs`
+  only to read `store_orders`, `store_order_items`, `store_product_costs`,
+  `store_products` (its SKUs, "Ads from" and "Plan product" links)
   (through the Store's own `lineProductKey` / `lineUnitCost` / `IS_LOST_SQL`,
   never a copy) and `performance_records` × `creatives`. Nothing in Pricing
-  writes another module's table, and no other page reads Pricing. From the
+  writes another module's table; the one other page that reads Pricing is
+  Store → Products, for the names its "Plan product" column offers
+  (`brandPricingProducts`). From the
   host the module uses auth/permissions, tenancy, the design system,
   `lib/format`, the shared `readSheetRows` action, the CSV download helper,
   and the comments/Activity infrastructure (`CommentAnchor`, the audit).
@@ -126,23 +129,38 @@ module.
   price, else the line total before VAT) — to the nearest 5%, under 2.5% =
   full price; a bracket under 3% of the product's orders folds into "Other
   discounts". The SQL bracket and the TS one share `MAX_BRACKET` (test-pinned).
-- **The plan meets the actual by NAME and BUCKET, never by a link**: a
-  Pricing product matches a store product by name, or by its SKU field (a
-  colour's SKU, the colours' common start, or the Salla name); a plan offer
-  reads into the same buckets (its units, its discount from the list price).
-  Unmatched sales still count in every total. **A product's ad spend**
+- **The plan meets the actual by the "Plan product" link, else by NAME, and
+  by BUCKET** (2026-12-04): a store product counts toward the Pricing product
+  its "Plan product" names on Store → Products; with none (or a link to a
+  product the open version lacks) the Pricing product whose name or SKU field
+  matches (a colour's SKU, the colours' common start, or the Salla name). A
+  plan offer reads into the same buckets (its units, its discount from the
+  list price). Unmatched sales still count in every total, under "Not in the
+  plan". The link moves a COMPARISON, never the CML. **A product's ad spend**
   (2026-12-04) comes from the Library products linked to it on Store →
   Products ("Ads from"); one linked to several products is split by their
   net revenue in the range; no link → the Library product of the same name;
   else "not tied", still in the total CML.
-- **Plan and actual are shown two ways** (user decision 2026-12-02): side by
-  side first (orders, delivered, net revenue, COGS, ad spend, CML over the
-  same days), the step-by-step bridge under it.
-- **The MCP reads Actual CML, and only that** (user decision 2026-11-27,
+- **Two pages, two jobs** (user decisions 2026-12-04): **CML**
+  (`/price-structure/cml`, "Actual" until then; the old URL 308s to it) is
+  the real CML of a range — tiles, CML by day (bars; the active plan's CML
+  per day as a dashed line; a product filter), CML by product, the store
+  total → CML waterfall, open orders. **Plan · vs actual** (the Plan page's
+  toggle) holds the plan against the store: the plan scaled FLAT per day
+  (orders per day × the range's days), per Pricing product and per way it
+  sold, then the bridge. The CSV "actual periods" UI is gone (live data
+  replaced it); `data.actuals` stays in the document schema, unread by the
+  UI. An order of two products counts once per product on vs actual, as the
+  plan counts orders.
+- **The days add up to the range** (`dailyCml`): each day is the same engine
+  over that day's orders and that day's spend; shared ad spend splits by the
+  RANGE's net revenue, so a product's days add up to its row too (pinned).
+- **The MCP reads the CML, and only that** (user decision 2026-11-27,
   reopening 2026-11-11): `get_actual_cml` runs the page's own facts and
   `computeActual` against a version's active plan (named, else the one
   the user opened last), gated on `price_structure.view`, and withholds CML
-  exactly when the page says "Incomplete". Versions, offers, targets and
+  exactly when the page says "Incomplete"; it carries `by_day` and
+  `plan_vs_actual` (2026-12-04), the two pages' numbers. Versions, offers, targets and
   plans are not a tool; `lib/mcp/price-structure-actual.ts` is a projection,
   never new math.
 - **Three grants, and the SERVER decides per action** (2026-11-06):
@@ -255,3 +273,14 @@ module.
   `useFieldFlow` were lifted out of the Budget module into `components/ui/
   unit-input.tsx` so the module could use the house money input without
   importing Budget.
+
+- **2026-12-04 — CML and vs actual, two pages for two jobs.** The Actual page
+  was answering two questions at once ("what is my CML?" and "how are we
+  selling against the plan?"). The user asked for a page concentrated on the
+  CML (a daily graph, a breakdown per product) and for the plan comparison
+  to live with the plan, over any range (5, 10 days) compared proportionally
+  to a monthly plan. Decided: Actual → **CML**; the comparison → Plan's
+  **vs actual** toggle on LIVE store data (the CSV periods retired); the plan
+  scaled flat per day; a **Plan product** column on Store → Products links a
+  store product to its Pricing product (additive column
+  `store_products.plan_product_id`).

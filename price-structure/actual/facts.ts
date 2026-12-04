@@ -43,6 +43,8 @@ export interface LineFact {
    * Salla's regular price × units, to the nearest 5%; 0 = full price.
    */
   bracket: number;
+  /** The order day (YYYY-MM-DD) — the daily CML chart groups by it. */
+  day: string;
   outcome: Outcome;
   paymentMethod: string;
   /** How many lines (one line = one "order of this product"). */
@@ -58,6 +60,8 @@ export interface LineFact {
 
 /** The orders of one outcome and payment method. */
 export interface OrderFact {
+  /** The order day (YYYY-MM-DD). */
+  day: string;
   outcome: Outcome;
   paymentMethod: string;
   orders: number;
@@ -85,6 +89,8 @@ export interface DeliveryRateFact {
 export interface AdSpendFact {
   productId: string;
   productName: string;
+  /** The day the spend happened (YYYY-MM-DD). */
+  day: string;
   spendUsd: number;
 }
 
@@ -104,6 +110,8 @@ export interface ActualFacts {
    * its spend by the products' net revenue in the range.
    */
   adLinks: AdLinkFact[];
+  /** "Plan product" on Store → Products (2026-12-04): the Pricing product a store product counts toward. */
+  planLinks: Array<{ storeProductId: string; planProductId: string }>;
 }
 
 export interface AdLinkFact {

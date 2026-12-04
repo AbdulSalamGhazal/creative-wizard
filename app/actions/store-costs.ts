@@ -12,6 +12,7 @@ import { todayIso } from "@/lib/date-presets";
 import { isolate } from "@/lib/bidi";
 import {
   storeAdLinksSchema,
+  storePlanProductSchema,
   storeCostsSchema,
   storeProductCreateSchema,
   storeProductDeleteSchema,
@@ -35,9 +36,11 @@ import {
   libraryProductsInAccount,
   replaceStoreCost,
   setAdLinks,
+  setPlanProduct,
   type StoreProductList,
 } from "@/db/queries/store-costs";
 import { readProductSheet, type SheetChanges } from "@/store/product-sheet";
+import { brandPricingProducts } from "@/db/queries/price-structure";
 import type { StoreValidationError } from "@/store/errors";
 
 /**
@@ -61,7 +64,8 @@ const STALE = "That product no longer exists. Reload to see the latest.";
 function revalidateSafe() {
   try {
     revalidatePath("/store/products");
-    revalidatePath("/price-structure/actual");
+    revalidatePath("/price-structure/cml");
+    revalidatePath("/price-structure/plan");
   } catch (err) {
     console.warn("revalidatePath after a product change failed:", err);
   }
@@ -131,6 +135,35 @@ export async function setStoreProductAdLinks(input: unknown): Promise<StoreCostR
     await db.transaction((tx) => setAdLinks(tx, acct, p.id, ids));
     revalidateSafe();
     await auditProducts(me.id, `ads of “${p.name}” come from ${ids.length === 0 ? "nothing" : ids.map((i) => names.get(i)).join(", ")}`);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "store_products") };
+  }
+}
+
+/**
+ * Set a store product's "Plan product" (2026-12-04): the Pricing product it
+ * counts toward when Pricing · Plan compares the plan with what sold. The id
+ * must be a product of one of the brand's versions.
+ */
+export async function setStoreProductPlanProduct(input: unknown): Promise<StoreCostResult> {
+  try {
+    const me = await requirePermission("config.store");
+    const parsed = storePlanProductSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    const acct = await getActiveAccountId();
+    const { storeProductId, planProductId } = parsed.data;
+    const p = await storeProductInAccount(db, acct, storeProductId);
+    if (!p) return { ok: false, error: STALE };
+    let label = "nothing";
+    if (planProductId !== null) {
+      const known = (await brandPricingProducts(acct)).find((x) => x.id === planProductId);
+      if (!known) return { ok: false, error: "That Pricing product no longer exists. Reload to see the latest." };
+      label = `“${known.name}”`;
+    }
+    await setPlanProduct(db, acct, p.id, planProductId);
+    revalidateSafe();
+    await auditProducts(me.id, `“${p.name}” counts toward ${label} in the plan`);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "store_products") };

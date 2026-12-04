@@ -87,6 +87,17 @@ const namedRowOf = (r: { v: RawRow } & Names) => rowOf(r.v, r);
 
 const byOpened = [desc(psVersions.openedAt), desc(psVersions.createdAt)];
 
+/**
+ * Every Pricing product the brand's versions hold, by id — a copied version
+ * keeps its products' ids, so one id is one product; its name is the most
+ * recently opened version's. What "Plan product" on Store → Products offers.
+ */
+export async function brandPricingProducts(acct: string, exec: Exec = db): Promise<Array<{ id: string; name: string }>> {
+  const out = new Map<string, string>();
+  for (const v of await listVersions(acct, exec)) for (const p of v.data.products) if (!out.has(p.id)) out.set(p.id, p.name);
+  return [...out.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** Every version of the active brand, most recently opened first, with its data. */
 export async function listVersions(acct?: string, exec: Exec = db): Promise<VersionRow[]> {
   const account = acct ?? (await getActiveAccountId());

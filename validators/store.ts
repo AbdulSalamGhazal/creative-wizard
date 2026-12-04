@@ -140,6 +140,12 @@ export const storeProductMergeSchema = z
   .object({ fromId: z.string().uuid(), intoId: z.string().uuid() })
   .refine((v) => v.fromId !== v.intoId, "Choose another product to merge into");
 export const storeProductDeleteSchema = z.object({ id: z.string().uuid() });
+/** A store product's "Plan product": the Pricing product it counts toward (null clears it). */
+export const storePlanProductSchema = z.object({
+  storeProductId: z.string().uuid(),
+  planProductId: z.string().min(1).max(200).nullable(),
+});
+
 /** A store product's "Ads from": the Library products whose spend belongs to it (replaces the list). */
 export const storeAdLinksSchema = z.object({
   storeProductId: z.string().uuid(),

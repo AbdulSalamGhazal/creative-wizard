@@ -86,6 +86,8 @@ export interface StoreProductRow {
   newSkus: number;
   /** The Library products whose ad spend belongs to it ("Ads from", 2026-12-04). */
   adsFrom: Array<{ id: string; name: string }>;
+  /** The Pricing product it counts toward in the plan ("Plan product", 2026-12-04), or null. */
+  planProductId: string | null;
 }
 
 export interface StoreProductList {
@@ -119,6 +121,7 @@ export async function listStoreProducts(today: string): Promise<StoreProductList
     .select({
       id: storeProducts.id,
       name: storeProducts.name,
+      planProductId: storeProducts.planProductId,
       sku: storeProductSkus.sku,
       sallaName: storeProductSkus.sallaName,
       isNew: storeProductSkus.isNew,
@@ -165,7 +168,7 @@ export async function listStoreProducts(today: string): Promise<StoreProductList
   for (const r of list) {
     const p =
       byId.get(r.id) ??
-      ({ id: r.id, name: r.name, skus: [], units30: 0, salesBeforeVat30: 0, currentCost: null, currentFrom: null, uncostedSkus: 0, newSkus: 0, adsFrom: [] } satisfies StoreProductRow);
+      ({ id: r.id, name: r.name, skus: [], units30: 0, salesBeforeVat30: 0, currentCost: null, currentFrom: null, uncostedSkus: 0, newSkus: 0, adsFrom: [], planProductId: r.planProductId } satisfies StoreProductRow);
     if (r.sku !== null) {
       held.add(r.sku);
       p.skus.push(skuRow(r.sku, r.sallaName, r.isNew ?? false));
@@ -456,6 +459,14 @@ export async function attachNewSkus(exec: Exec, accountIds: readonly string[]): 
   if (rows.length === 0) return 0;
   await exec.insert(storeProductSkus).values(rows).onConflictDoNothing();
   return rows.length;
+}
+
+/** Set (or clear) the Pricing product a store product counts toward in the plan. */
+export async function setPlanProduct(exec: Exec, acct: string, storeProductId: string, planProductId: string | null): Promise<void> {
+  await exec
+    .update(storeProducts)
+    .set({ planProductId, updatedAt: sql`now()` })
+    .where(and(eq(storeProducts.accountId, acct), eq(storeProducts.id, storeProductId)));
 }
 
 /** Replace a store product's "Ads from" list. */

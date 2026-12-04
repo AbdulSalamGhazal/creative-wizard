@@ -13,7 +13,9 @@ import { newId } from "@/price-structure/engine/ids";
 import { METRICS } from "@/price-structure/engine/metrics";
 import { evenPlan } from "@/price-structure/engine/sample";
 import { isRoasTargetMetric, resolveRoasTarget } from "@/price-structure/engine/targets";
-import type { ActualPeriod, Plan } from "@/price-structure/engine/types";
+import type { Plan } from "@/price-structure/engine/types";
+import type { ActualFacts } from "@/price-structure/actual/facts";
+import type { DateRangeValue } from "@/lib/date-presets";
 import { formatMetric, money0, num2, pct2, roas2, usd0, usd2 } from "@/price-structure/format";
 import { LADDER_COLOR, productColor } from "../palette";
 import { PsPageHeader } from "../ps-page-header";
@@ -22,30 +24,35 @@ import { RoasTargetPicker } from "../roas-target-picker";
 import { SectionCard } from "../section-card";
 import { useVersion } from "../version-provider";
 import { useViewPref } from "../view-prefs";
-import { ActualPeriodsCard } from "./actual-periods-card";
-import { ActualView } from "./actual-view";
 import { CostShares } from "./cost-shares";
 import { OfferRoasChart } from "./offer-roas-chart";
 import { PlanBreakdown } from "./plan-breakdown";
 import { PERIOD_LABEL, PERIOD_MULT, PlanToolbar, type Period } from "./plan-toolbar";
 import { RoasLadder, type LadderMark } from "./roas-ladder";
 import { SalesMix } from "./sales-mix";
+import { PlanVsActual } from "./vs-actual";
 
 type Mode = "plan" | "actual";
 
 const INTRO =
-  "Split your daily orders across products and offers to see the baked-in ROAS: the account-level ROAS your price structure needs from that mix. Then load a past month to see how far actual ROAS was from it.";
+  "Split your daily orders across products and offers to see the baked-in ROAS: the account-level ROAS your price structure needs from that mix. Then switch to vs actual to see what the store really sold against it, over any range.";
 
-/** Plan (brief §6.4): the sales mix → baked-in ROAS, and actual vs plan. */
-export function PlanView() {
+/** What "vs actual" reads: the store's facts over the range, read by the server page. */
+export interface PlanActualInput {
+  facts: ActualFacts;
+  from: string | null;
+  to: string | null;
+  resolvedRange: DateRangeValue;
+}
+
+/** Plan (brief §6.4): the sales mix → baked-in ROAS; vs actual (2026-12-04): live store data against it. */
+export function PlanView({ actual }: { actual: PlanActualInput }) {
   const { open: version, updateData, access } = useVersion();
   const v = useSearchParams().get("v");
   // A viewer may look at any plan; the choice stays in this tab, not on the version.
   const [viewPlanId, setViewPlanId] = useState<string | null>(null);
   const [mode, setMode] = useViewPref<Mode>("plan.mode", "plan", ["plan", "actual"]);
   const [period, setPeriod] = useViewPref<Period>("plan.period", "day", ["day", "week", "month"]);
-  const [selectedPeriodId, setSelectedPeriodId] = useViewPref<string>("plan.selectedPeriod", "");
-  const [compareIdRaw, setCompareId] = useViewPref<string>("plan.comparePlan", "");
   const data = version?.data;
 
   const plan = useMemo(() => {
@@ -72,22 +79,6 @@ export function PlanView() {
       }),
     [updateData],
   );
-  const setActual = useCallback(
-    (id: string, fn: (p: ActualPeriod) => ActualPeriod) => updateData(`data.actuals.${id}`, (d) => ({ ...d, actuals: d.actuals.map((a) => (a.id === id ? fn(a) : a)) })),
-    [updateData],
-  );
-  const addActual = useCallback(
-    (p: ActualPeriod) => {
-      updateData(`data.actuals.${p.id}`, (d) => ({ ...d, actuals: [...d.actuals, p] }));
-      setSelectedPeriodId(p.id);
-    },
-    [updateData, setSelectedPeriodId],
-  );
-  const deleteActual = useCallback(
-    (id: string) => updateData(`data.actuals.${id}`, (d) => ({ ...d, actuals: d.actuals.filter((a) => a.id !== id) })),
-    [updateData],
-  );
-
   if (!version || !data || !plan) return <PsPageHeader title="Plan" info={INTRO} />;
   const s = data.settings;
   const products = data.products;
@@ -104,7 +95,7 @@ export function PlanView() {
           onChange={setMode}
           options={[
             { value: "plan", label: "Plan" },
-            { value: "actual", label: "Actual vs plan" },
+            { value: "actual", label: "vs actual" },
           ]}
         />
       </div>
@@ -129,24 +120,10 @@ export function PlanView() {
   }
 
   if (mode === "actual") {
-    const selected = data.actuals.find((a) => a.id === selectedPeriodId) ?? data.actuals[0] ?? null;
-    const compare = data.plans.find((p) => p.id === compareIdRaw) ?? plan;
     return (
       <>
         {header}
-        <ActualPeriodsCard
-          products={products}
-          plans={data.plans}
-          periods={data.actuals}
-          selectedId={selected?.id ?? null}
-          compareId={compare.id}
-          onSelect={setSelectedPeriodId}
-          onCompare={setCompareId}
-          onAdd={addActual}
-          onDelete={deleteActual}
-          readOnly={!access.edit}
-        />
-        {selected && <ActualView data={data} period={selected} plan={compare} onChangePeriod={(fn) => setActual(selected.id, fn)} />}
+        <PlanVsActual facts={actual.facts} from={actual.from} to={actual.to} resolvedRange={actual.resolvedRange} data={data} plan={plan} />
       </>
     );
   }
@@ -229,7 +206,7 @@ export function PlanView() {
         marks={marks}
         targetA={target ? roasA : null}
       />
-      <SalesMix plan={plan} products={products} settings={s} lines={lines} total={b} actuals={data.actuals} mult={mult} perLabel={per} onChange={(fn) => setPlan(plan.id, fn)} readOnly={!access.edit} />
+      <SalesMix plan={plan} products={products} settings={s} lines={lines} total={b} mult={mult} perLabel={per} onChange={(fn) => setPlan(plan.id, fn)} readOnly={!access.edit} />
       <OfferRoasChart lines={lines} total={b} />
       <PlanBreakdown lines={lines} total={b} products={products} settings={s} mult={mult} perLabel={per} />
     </>

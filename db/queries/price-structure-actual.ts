@@ -69,6 +69,7 @@ function ordersCte(acct: string, from: string, to: string): SQL {
   const vat = sql`COALESCE(${vatAttr}, ${total} - ${total} / ${1 + SAUDI_VAT_RATE})`;
   return sql`
     SELECT ${storeOrders.id} AS id,
+           ${storeOrders.orderDate}::text AS day,
            ${OUTCOME_SQL} AS outcome,
            ${PAYMENT_SQL} AS pm,
            ${total} AS total,
@@ -123,7 +124,7 @@ function pricedLines(acct: string): SQL {
            ${lineStoreProductId} AS pid,
            ${storeOrderItems.name} AS name,
            ${storeOrderItems.quantity} AS q,
-           o.outcome, o.pm,
+           o.day, o.outcome, o.pm,
            ${net} AS net,
            COALESCE(LEAST(${SQL_MAX_BRACKET},
              ROUND(GREATEST(0, 1 - (${net}) / NULLIF(${regular}, 0)) * 20) * 5), 0)::int AS bracket,
@@ -144,20 +145,20 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
     WITH o AS MATERIALIZED (${ordersCte(acct, from, to)}),
     l AS (${pricedLines(acct)})
     SELECT l.k, l.pid, (SELECT p.name FROM ${storeProducts} p WHERE p.id = l.pid) AS pname,
-           MAX(l.name) AS name, l.q, l.bracket, l.outcome, l.pm,
+           MAX(l.name) AS name, l.q, l.bracket, l.day, l.outcome, l.pm,
            count(*)::int AS lines,
            COALESCE(SUM(l.q), 0)::int AS units,
            COALESCE(SUM(l.net), 0) AS revenue,
            COALESCE(SUM(l.q * l.unit_cost), 0) AS cogs,
            COALESCE(SUM(l.q) FILTER (WHERE l.unit_cost IS NULL), 0)::int AS uncosted
       FROM l
-     GROUP BY l.k, l.pid, l.q, l.bracket, l.outcome, l.pm
+     GROUP BY l.k, l.pid, l.q, l.bracket, l.day, l.outcome, l.pm
   `);
 
   // 2 · Orders: totals, VAT, net and its product / fees split.
   const orderRows = await db.execute<Record<string, string | number | null>>(sql`
     WITH o AS MATERIALIZED (${ordersCte(acct, from, to)})
-    SELECT o.outcome, o.pm,
+    SELECT o.day, o.outcome, o.pm,
            count(*)::int AS orders,
            COALESCE(SUM(o.total), 0) AS total,
            COALESCE(SUM(o.vat), 0) AS vat,
@@ -167,7 +168,7 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
            count(*) FILTER (WHERE o.lines_qty IS NULL)::int AS without_lines,
            COALESCE(SUM(o.net) FILTER (WHERE o.lines_qty IS NULL), 0) AS net_without_lines
       FROM o
-     GROUP BY o.outcome, o.pm
+     GROUP BY o.day, o.outcome, o.pm
   `);
 
   // 3 · Delivery rates: CLOSED orders (delivered or lost) of the trailing
@@ -194,6 +195,11 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
     .from(storeProductAdLinks)
     .innerJoin(storeProducts, eq(storeProducts.id, storeProductAdLinks.storeProductId))
     .where(eq(storeProductAdLinks.accountId, acct));
+  const planLinkRows = await db
+    .select({ storeProductId: storeProducts.id, planProductId: storeProducts.planProductId })
+    .from(storeProducts)
+    .where(and(eq(storeProducts.accountId, acct), sql`${storeProducts.planProductId} IS NOT NULL`));
+  const planLinks = planLinkRows.map((r) => ({ storeProductId: r.storeProductId, planProductId: r.planProductId! }));
 
   const lines: LineFact[] = lineRows.map((r) => ({
     productKey: String(r.k),
@@ -202,6 +208,7 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
     storeProductName: r.pname === null ? null : String(r.pname),
     quantity: num(r.q),
     bracket: num(r.bracket),
+    day: String(r.day).slice(0, 10),
     outcome: String(r.outcome) as Outcome,
     paymentMethod: String(r.pm),
     lines: num(r.lines),
@@ -213,6 +220,7 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
   const orders: OrderFact[] = orderRows.map((r) => {
     const netWithoutLines = num(r.net_without_lines);
     return {
+      day: String(r.day).slice(0, 10),
       outcome: String(r.outcome) as Outcome,
       paymentMethod: String(r.pm),
       orders: num(r.orders),
@@ -230,7 +238,7 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
     delivered: num(r.delivered),
     lost: num(r.lost),
   }));
-  return { from, to, lines, orders, rates, ratesFrom, ratesTo: to, adSpend, adLinks };
+  return { from, to, lines, orders, rates, ratesFrom, ratesTo: to, adSpend, adLinks, planLinks };
 }
 
 /**
@@ -244,6 +252,7 @@ async function actualAdSpend(acct: string, from: string, to: string): Promise<Ad
     .select({
       productId: creatives.productId,
       productName: products.name,
+      day: performanceRecords.date,
       spend: sql<string>`COALESCE(SUM(${performanceRecords.spend}), 0)`,
     })
     .from(performanceRecords)
@@ -256,6 +265,6 @@ async function actualAdSpend(acct: string, from: string, to: string): Promise<Ad
         lte(performanceRecords.date, to),
       ),
     )
-    .groupBy(creatives.productId, products.name);
-  return rows.map((r) => ({ productId: r.productId, productName: r.productName, spendUsd: Number(r.spend) }));
+    .groupBy(creatives.productId, products.name, performanceRecords.date);
+  return rows.map((r) => ({ productId: r.productId, productName: r.productName, day: String(r.day).slice(0, 10), spendUsd: Number(r.spend) }));
 }

@@ -253,8 +253,13 @@
   columns of the same grid. **"Ads from"** (2026-12-04): each product names
   the Library products whose ad spend it carries (`store_product_ad_links`);
   a Library product on several products is split by their net revenue in
-  the range (Pricing · Actual); the page warns about Library products with
-  spend that no product claims. Editing is `config.store`; the page is
+  the range (Pricing · CML); the page warns about Library products with
+  spend that no product claims. **"Plan product"** (2026-12-04): each
+  product names the Pricing product it counts toward on Plan · vs actual
+  (`store_products.plan_product_id`, a Pricing product id — the documents
+  are jsonb, so no FK; offered from every version's products, shown only to
+  those who can open Pricing; a link the open version lacks falls back to the
+  name). It moves a comparison, never the CML. Editing is `config.store`; the page is
   read-open. (Top products on Insights still rank SKUs.)
 - **Gross profit = product sales BEFORE VAT − product cost** (user decision:
   "the VAT isn't yours"; `store/vat.ts`, 15%). Shipping and COD fees are not
@@ -263,7 +268,7 @@
   the MCP reports COGS and profit over the costed units and counts the rest
   as `units_without_cost`. Pricing's per-version unit costs are NOT read —
   that module has no current version and keys products its own way. The
-  other direction exists since 2026-11-27: Pricing · Actual READS the
+  other direction exists since 2026-11-27: Pricing · CML READS the
   orders, lines and Product costs through this module's own fragments
   (`lineProductKey`, `lineUnitCost`, `attrNum`, `IS_LOST_SQL`) —
   price-structure.md. **Open question (2026-11-27):** a line total is "what

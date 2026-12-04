@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { blend, type Blend, type Line } from "@/price-structure/engine/blend";
-import { copyMixFromPeriod, evenShares, normaliseShares, offerShareSum, productShareSum, sharesOff, SHARE_TOLERANCE } from "@/price-structure/engine/shares";
-import type { ActualPeriod, Plan, Product, Settings } from "@/price-structure/engine/types";
+import { evenShares, normaliseShares, offerShareSum, productShareSum, sharesOff, SHARE_TOLERANCE } from "@/price-structure/engine/shares";
+import type { Plan, Product, Settings } from "@/price-structure/engine/types";
 import { num2, pct1, roas2 } from "@/price-structure/format";
 import { NumberField } from "../fields";
 import { productColor } from "../palette";
@@ -15,8 +13,7 @@ import { SectionCard } from "../section-card";
 /**
  * "Sales mix" (brief §6.4): the product mix bar, the "shares don't add up"
  * note with Make them 100%, the editable share table (product share of all
- * orders, each offer's share within its product), Even split and "Copy mix &
- * volume from…" a period. An EDITOR grid, hand-rolled by decision (D22).
+ * orders, each offer's share within its product) and Even split. An EDITOR grid, hand-rolled by decision (D22).
  */
 export function SalesMix({
   plan,
@@ -24,7 +21,6 @@ export function SalesMix({
   settings,
   lines,
   total,
-  actuals,
   mult,
   perLabel,
   onChange,
@@ -35,13 +31,11 @@ export function SalesMix({
   settings: Settings;
   lines: readonly Line[];
   total: Blend;
-  actuals: readonly ActualPeriod[];
   mult: number;
   perLabel: string;
   onChange: (fn: (p: Plan) => Plan) => void;
   readOnly?: boolean;
 }) {
-  const [copyFrom, setCopyFrom] = useState("");
   const P = productShareSum(plan, products);
   const off = sharesOff(plan, products);
   const pShare = (p: Product) => (P > 0 ? Math.max(0, plan.productShare[p.id] ?? 0) / P : 0);
@@ -61,27 +55,6 @@ export function SalesMix({
           <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => onChange((pl) => ({ ...pl, ...evenShares(products) }))}>
             Even split
           </Button>
-          {actuals.length > 0 && (
-            <Select
-              value={copyFrom}
-              onValueChange={(id) => {
-                setCopyFrom("");
-                const period = actuals.find((a) => a.id === id);
-                if (period) onChange((pl) => copyMixFromPeriod(pl, period, products));
-              }}
-            >
-              <SelectTrigger size="sm" className="h-8 text-xs" aria-label="Copy mix and volume from a period">
-                <SelectValue placeholder="Copy mix & volume from…" />
-              </SelectTrigger>
-              <SelectContent align="end">
-                {actuals.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
         </>
         )
       }
