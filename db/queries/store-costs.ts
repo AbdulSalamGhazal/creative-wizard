@@ -1,8 +1,12 @@
 import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
+  creatives,
+  performanceRecords,
+  products as libraryProducts,
   storeOrderItems,
   storeOrders,
+  storeProductAdLinks,
   storeProductCosts,
   storeProducts,
   storeProductSkus,
@@ -80,6 +84,8 @@ export interface StoreProductRow {
   /** SKUs with neither an own cost nor the product's. */
   uncostedSkus: number;
   newSkus: number;
+  /** The Library products whose ad spend belongs to it ("Ads from", 2026-12-04). */
+  adsFrom: Array<{ id: string; name: string }>;
 }
 
 export interface StoreProductList {
@@ -159,7 +165,7 @@ export async function listStoreProducts(today: string): Promise<StoreProductList
   for (const r of list) {
     const p =
       byId.get(r.id) ??
-      ({ id: r.id, name: r.name, skus: [], units30: 0, salesBeforeVat30: 0, currentCost: null, currentFrom: null, uncostedSkus: 0, newSkus: 0 } satisfies StoreProductRow);
+      ({ id: r.id, name: r.name, skus: [], units30: 0, salesBeforeVat30: 0, currentCost: null, currentFrom: null, uncostedSkus: 0, newSkus: 0, adsFrom: [] } satisfies StoreProductRow);
     if (r.sku !== null) {
       held.add(r.sku);
       p.skus.push(skuRow(r.sku, r.sallaName, r.isNew ?? false));
@@ -182,7 +188,56 @@ export async function listStoreProducts(today: string): Promise<StoreProductList
     .filter((s) => !held.has(s.sku))
     .map((s) => skuRow(s.sku, s.sallaName, false))
     .sort((a, b) => b.units30 - a.units30 || a.sku.localeCompare(b.sku));
+  const links = await db
+    .select({ storeProductId: storeProductAdLinks.storeProductId, id: libraryProducts.id, name: libraryProducts.name })
+    .from(storeProductAdLinks)
+    .innerJoin(libraryProducts, eq(libraryProducts.id, storeProductAdLinks.libraryProductId))
+    .where(eq(storeProductAdLinks.accountId, acct))
+    .orderBy(libraryProducts.name);
+  for (const l of links) byId.get(l.storeProductId)?.adsFrom.push({ id: l.id, name: l.name });
   return { products, unassigned };
+}
+
+/** A Library product as an ad source: its spend over the last 30 days and the store products it feeds. */
+export interface AdSourceRow {
+  id: string;
+  name: string;
+  archived: boolean;
+  /** USD, raw (every platform, nothing excluded), the 30 days to today. */
+  spend30Usd: number;
+  linkedTo: string[];
+}
+
+/**
+ * Every Library product of the brand as an ad source, most spend (30 days)
+ * first — what the "Ads from" picker lists and what the page counts as not
+ * linked yet.
+ */
+export async function listAdSources(today: string): Promise<AdSourceRow[]> {
+  const acct = await getActiveAccountId();
+  const since = sql`(${today}::date - 29)`;
+  const rows = await db
+    .select({
+      id: libraryProducts.id,
+      name: libraryProducts.name,
+      status: libraryProducts.status,
+      spend: sql<string>`COALESCE((
+        SELECT SUM(pr.spend) FROM ${performanceRecords} pr
+        JOIN ${creatives} c ON c.id = pr.creative_id
+        WHERE pr.account_id = ${acct} AND c.product_id = "products"."id" AND pr.date >= ${since} AND pr.date <= ${today}
+      ), 0)`,
+    })
+    .from(libraryProducts)
+    .where(eq(libraryProducts.accountId, acct));
+  const links = await db
+    .select({ lib: storeProductAdLinks.libraryProductId, sp: storeProductAdLinks.storeProductId })
+    .from(storeProductAdLinks)
+    .where(eq(storeProductAdLinks.accountId, acct));
+  const linkedTo = new Map<string, string[]>();
+  for (const l of links) linkedTo.set(l.lib, [...(linkedTo.get(l.lib) ?? []), l.sp]);
+  return rows
+    .map((r) => ({ id: r.id, name: r.name, archived: r.status !== "active", spend30Usd: Number(r.spend), linkedTo: linkedTo.get(r.id) ?? [] }))
+    .sort((a, b) => b.spend30Usd - a.spend30Usd || a.name.localeCompare(b.name));
 }
 
 // ── Writes (the actions check `config.store` first) ───────────────────────
@@ -401,6 +456,28 @@ export async function attachNewSkus(exec: Exec, accountIds: readonly string[]): 
   if (rows.length === 0) return 0;
   await exec.insert(storeProductSkus).values(rows).onConflictDoNothing();
   return rows.length;
+}
+
+/** Replace a store product's "Ads from" list. */
+export async function setAdLinks(exec: Exec, acct: string, storeProductId: string, libraryProductIds: readonly string[]): Promise<void> {
+  await exec
+    .delete(storeProductAdLinks)
+    .where(and(eq(storeProductAdLinks.accountId, acct), eq(storeProductAdLinks.storeProductId, storeProductId)));
+  if (libraryProductIds.length === 0) return;
+  await exec
+    .insert(storeProductAdLinks)
+    .values(libraryProductIds.map((libraryProductId) => ({ accountId: acct, storeProductId, libraryProductId })))
+    .onConflictDoNothing();
+}
+
+/** The brand's Library products among `ids` (tenancy rule 4: re-validate a caller's ids). */
+export async function libraryProductsInAccount(acct: string, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: libraryProducts.id, name: libraryProducts.name })
+    .from(libraryProducts)
+    .where(and(eq(libraryProducts.accountId, acct), inArray(libraryProducts.id, [...ids])));
+  return new Map(rows.map((r) => [r.id, r.name]));
 }
 
 /** Every SKU key the brand's lines carry (for validating an import). */

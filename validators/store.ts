@@ -140,6 +140,11 @@ export const storeProductMergeSchema = z
   .object({ fromId: z.string().uuid(), intoId: z.string().uuid() })
   .refine((v) => v.fromId !== v.intoId, "Choose another product to merge into");
 export const storeProductDeleteSchema = z.object({ id: z.string().uuid() });
+/** A store product's "Ads from": the Library products whose spend belongs to it (replaces the list). */
+export const storeAdLinksSchema = z.object({
+  storeProductId: z.string().uuid(),
+  libraryProductIds: z.array(z.string().uuid()).max(200),
+});
 /** The Products sheet, pasted (text) — an uploaded file arrives as FormData. */
 export const storeProductSheetTextSchema = z.object({ text: z.string().min(1, "Paste some rows first").max(2_000_000) });
 

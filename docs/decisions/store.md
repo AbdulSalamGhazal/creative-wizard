@@ -250,7 +250,11 @@
   replaces the target's history and is stored from `ALL_ORDERS_FROM`
   (2000-01-01); an emptied cell clears it. Dated rows written before keep
   working (`lineUnitCost` still reads history). New product details join as
-  columns of the same grid. Editing is `config.store`; the page is
+  columns of the same grid. **"Ads from"** (2026-12-04): each product names
+  the Library products whose ad spend it carries (`store_product_ad_links`);
+  a Library product on several products is split by their net revenue in
+  the range (Pricing · Actual); the page warns about Library products with
+  spend that no product claims. Editing is `config.store`; the page is
   read-open. (Top products on Insights still rank SKUs.)
 - **Gross profit = product sales BEFORE VAT − product cost** (user decision:
   "the VAT isn't yours"; `store/vat.ts`, 15%). Shipping and COD fees are not

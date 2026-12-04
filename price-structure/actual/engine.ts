@@ -396,10 +396,15 @@ export function computeActual(facts: ActualFacts, version: VersionData, plan: Pl
   }
   productList.sort((a, b) => b.placed - a.placed || a.name.localeCompare(b.name));
 
-  // ── Ad spend: every platform in the total; per product by matching name ──
+  // ── Ad spend: every platform in the total; per product by its "Ads from" ──
+  // A Library product linked to store products splits its spend between them
+  // by their net revenue in the range (equally when none sold); a linked
+  // product that sold nothing still carries its share, as a row of its own.
+  // With no link, the Library product of the same name; else "not tied".
   const fx = settings.usdToSar;
   let adSpendUsd = 0;
   const adsNotTied: AdRow[] = [];
+  const byKey = new Map(productList.map((p) => [p.key, p]));
   const byName = new Map<string, ProductRow>();
   for (const p of productList) {
     byName.set(normalizeName(p.name), p);
@@ -408,9 +413,27 @@ export function computeActual(facts: ActualFacts, version: VersionData, plan: Pl
       if (pn && !byName.has(pn)) byName.set(pn, p);
     }
   }
+  const linksOf = new Map<string, Array<{ id: string; name: string }>>();
+  for (const l of facts.adLinks) linksOf.set(l.libraryProductId, [...(linksOf.get(l.libraryProductId) ?? []), { id: l.storeProductId, name: l.storeProductName }]);
+  const rowFor = (id: string, name: string): ProductRow => {
+    let row = byKey.get(id);
+    if (!row) {
+      row = { key: id, unassigned: false, name, skus: [], planProduct: null, adSpend: 0, cml: 0, buckets: [], ...zero() };
+      byKey.set(id, row);
+      productList.push(row);
+    }
+    return row;
+  };
   for (const a of facts.adSpend) {
     adSpendUsd += a.spendUsd;
     const sar = a.spendUsd * fx;
+    const links = linksOf.get(a.productId);
+    if (links && links.length > 0) {
+      const rows = links.map((l) => rowFor(l.id, l.name));
+      const total = rows.reduce((s, r) => s + Math.max(0, r.revenue), 0);
+      for (const r of rows) r.adSpend += total > 0 ? (sar * Math.max(0, r.revenue)) / total : sar / rows.length;
+      continue;
+    }
     const p = byName.get(normalizeName(a.productName));
     if (p) p.adSpend += sar;
     else if (sar !== 0) adsNotTied.push({ productId: a.productId, productName: a.productName, spend: sar });

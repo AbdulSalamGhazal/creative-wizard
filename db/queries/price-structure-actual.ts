@@ -5,6 +5,7 @@ import {
   performanceRecords,
   products,
   storeOrderItems,
+  storeProductAdLinks,
   storeProducts,
   storeOrders,
 } from "@/db/schema";
@@ -184,6 +185,15 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
   `);
 
   const adSpend = await actualAdSpend(acct, from, to);
+  const adLinks = await db
+    .select({
+      libraryProductId: storeProductAdLinks.libraryProductId,
+      storeProductId: storeProductAdLinks.storeProductId,
+      storeProductName: storeProducts.name,
+    })
+    .from(storeProductAdLinks)
+    .innerJoin(storeProducts, eq(storeProducts.id, storeProductAdLinks.storeProductId))
+    .where(eq(storeProductAdLinks.accountId, acct));
 
   const lines: LineFact[] = lineRows.map((r) => ({
     productKey: String(r.k),
@@ -220,7 +230,7 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
     delivered: num(r.delivered),
     lost: num(r.lost),
   }));
-  return { from, to, lines, orders, rates, ratesFrom, ratesTo: to, adSpend };
+  return { from, to, lines, orders, rates, ratesFrom, ratesTo: to, adSpend, adLinks };
 }
 
 /**

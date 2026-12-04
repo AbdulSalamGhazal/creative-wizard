@@ -130,9 +130,11 @@ module.
   Pricing product matches a store product by name, or by its SKU field (a
   colour's SKU, the colours' common start, or the Salla name); a plan offer
   reads into the same buckets (its units, its discount from the list price).
-  Unmatched sales still count in every total. A product's ad spend is its
-  Library product's of the same name; the rest is "ads tied to no product",
-  still in the total CML.
+  Unmatched sales still count in every total. **A product's ad spend**
+  (2026-12-04) comes from the Library products linked to it on Store →
+  Products ("Ads from"); one linked to several products is split by their
+  net revenue in the range; no link → the Library product of the same name;
+  else "not tied", still in the total CML.
 - **Plan and actual are shown two ways** (user decision 2026-12-02): side by
   side first (orders, delivered, net revenue, COGS, ad spend, CML over the
   same days), the step-by-step bridge under it.

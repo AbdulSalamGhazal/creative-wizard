@@ -396,7 +396,7 @@ function SoldTable({ r, withheld }: { r: ActualResult; withheld: boolean }) {
     if (r.fees !== 0) out.push({ kind: "other", key: "fees", name: "Shipping and COD fees", revenue: r.fees, ads: null, cml: r.fees });
     if (r.withoutProductsNet !== 0) out.push({ kind: "other", key: "noproducts", name: "Orders without products", revenue: r.withoutProductsNet, ads: null, cml: r.withoutProductsNet, warn: true });
     for (const a of r.adsNotTied)
-      out.push({ kind: "other", key: `ads:${a.productId}`, name: `Ads for ${a.productName}, no product of that name sold`, revenue: null, ads: a.spend, cml: -a.spend, warn: true });
+      out.push({ kind: "other", key: `ads:${a.productId}`, name: `Ads for ${a.productName}, not linked to a product`, revenue: null, ads: a.spend, cml: -a.spend, warn: true });
     return out;
   }, [r]);
 
@@ -462,7 +462,7 @@ function SoldTable({ r, withheld }: { r: ActualResult; withheld: boolean }) {
     <SectionCard
       title="How we sold"
       subtitle="SAR, before VAT"
-      info="A product is yours, from Store → Products: every SKU attached to it (a SKU no product holds shows on its own, unassigned). Under it, how its orders sold: full price, a discount bracket (to the nearest 5%, from Salla's regular price, after coupons), or 2 or more units; a bracket under 3% of the product's orders folds into Other discounts. Share = of the product's orders; Plan = the active plan's share, when a Pricing product matches by name or SKU. A product's ad spend is its Library product's of the same name. The rows add up to the totals."
+      info="A product is yours, from Store → Products: every SKU attached to it (a SKU no product holds shows on its own, unassigned). Under it, how its orders sold: full price, a discount bracket (to the nearest 5%, from Salla's regular price, after coupons), or 2 or more units; a bracket under 3% of the product's orders folds into Other discounts. Share = of the product's orders; Plan = the active plan's share, when a Pricing product matches by name or SKU. A product's ad spend comes from the Library products linked to it (“Ads from” on Store → Products); one linked to several products is shared by their net revenue. The rows add up to the totals."
       contentClassName="px-0"
     >
       <DataTable<SRow>

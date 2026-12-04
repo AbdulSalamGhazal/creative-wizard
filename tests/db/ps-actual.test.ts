@@ -186,5 +186,6 @@ describe("the engine on real rows", () => {
     expect(rows).toBeCloseTo(r.cml, 6);
     // Each line key is its own product here (the fixture names lines by SKU).
     expect(r.products.map((p) => p.name).sort()).toEqual(["SKU-A", "SKU-B", "SKU-C"]);
+    expect(f.adLinks).toEqual([]);
   });
 });

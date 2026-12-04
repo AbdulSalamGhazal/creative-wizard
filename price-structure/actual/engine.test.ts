@@ -68,6 +68,7 @@ function facts(over: Partial<ActualFacts> = {}): ActualFacts {
     ratesFrom: "2026-08-12",
     ratesTo: "2026-11-10",
     adSpend: [{ productId: "lib-ultra", productName: ultra.name, spendUsd: 200 }],
+    adLinks: [],
     ...over,
   };
 }
@@ -189,6 +190,47 @@ describe("actual CML — real money, nothing mapped", () => {
     close(x.adSpend, 150 * data.settings.usdToSar);
   });
 
+  it("\"Ads from\": a linked Library product's spend goes to its product, shared ones split by net revenue", () => {
+    const fx = data.settings.usdToSar;
+    const x = computeActual(
+      facts({
+        // The default ten delivered lines split 1875 / 625 between two products, so lines still foot to the orders.
+        lines: [
+          line({ revenue: 1875, lines: 7, units: 7, cogs: 630 }),
+          line({ productKey: "G11", name: "Gen 11", storeProductId: "store-g11", storeProductName: "Gen 11", lines: 3, units: 3, revenue: 625, cogs: 270 }),
+          ...facts().lines.slice(1),
+        ],
+        adSpend: [
+          { productId: "lib-ultra-en", productName: "Ultra 3", spendUsd: 100 },
+          { productId: "lib-collection", productName: "Collection", spendUsd: 40 },
+          { productId: "lib-new", productName: "Not sold yet", spendUsd: 10 },
+          { productId: "lib-loose", productName: "Nothing like it", spendUsd: 5 },
+        ],
+        adLinks: [
+          { libraryProductId: "lib-ultra-en", storeProductId: "store-ultra", storeProductName: ultra.name },
+          { libraryProductId: "lib-collection", storeProductId: "store-ultra", storeProductName: ultra.name },
+          { libraryProductId: "lib-collection", storeProductId: "store-g11", storeProductName: "Gen 11" },
+          { libraryProductId: "lib-new", storeProductId: "store-later", storeProductName: "Launching" },
+        ],
+      }),
+      data,
+      plan,
+    );
+    const by = (k: string) => x.products.find((p) => p.key === k)!;
+    // Ultra: its own 100 + Collection's 40 by net revenue; Gen 11: the rest of Collection.
+    const u = by("store-ultra").revenue;
+    const g = by("store-g11").revenue;
+    close(u, 1875 + 1000 * 0.6); // its open COD line counts at 60%
+    close(by("store-ultra").adSpend, (100 + (40 * u) / (u + g)) * fx);
+    close(by("store-g11").adSpend, ((40 * g) / (u + g)) * fx);
+    // A linked product that sold nothing carries its spend as a row of its own.
+    expect(by("store-later")).toMatchObject({ name: "Launching", placed: 0, skus: [] });
+    close(by("store-later").cml, -10 * fx);
+    expect(x.adsNotTied.map((a) => a.productName)).toEqual(["Nothing like it"]);
+    close(rowsFoot(x), x.cml);
+    close(x.adSpend, 155 * fx);
+  });
+
   it("withholds CML while a delivered or open unit has no cost — a lost one doesn't matter", () => {
     const lostOnly = computeActual(facts({ lines: [line({}), line({ outcome: "lost", paymentMethod: "cod", uncostedUnits: 3, cogs: 0 })] }), data, plan);
     expect(lostOnly.complete).toBe(true);
@@ -254,6 +296,7 @@ describe("plan and actual", () => {
         ratesFrom: "2026-08-12",
         ratesTo: "2026-11-10",
         adSpend: [{ productId: "lib-ultra", productName: ultra.name, spendUsd: (placed * e.adSpend) / data.settings.usdToSar }],
+        adLinks: [],
       },
       data,
       onePlan,

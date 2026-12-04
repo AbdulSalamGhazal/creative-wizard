@@ -39,9 +39,10 @@ import {
   previewProductSheet,
   renameStoreProductAction,
   setStoreCosts,
+  setStoreProductAdLinks,
   type SheetPreview,
 } from "@/app/actions/store-costs";
-import type { StoreProductList, StoreProductRow, StoreSkuRow } from "@/db/queries/store-costs";
+import type { AdSourceRow, StoreProductList, StoreProductRow, StoreSkuRow } from "@/db/queries/store-costs";
 import { productSheetCsv } from "@/store/product-sheet";
 
 /**
@@ -65,13 +66,16 @@ const UNASSIGN = "__none__";
 
 export function ProductCostsView({
   list,
+  adSources,
   today,
   canEdit,
 }: {
   list: StoreProductList;
+  adSources: AdSourceRow[];
   today: string;
   canEdit: boolean;
 }) {
+  const [adsFor, setAdsFor] = useState<StoreProductRow | null>(null);
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -239,6 +243,8 @@ export function ProductCostsView({
         </DropdownMenu>
       </div>
 
+      <AdsNotLinked sources={adSources} />
+
       {canEdit && pickedList.length > 0 && (
         <div
           className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-md border border-brand/40 bg-surface px-3 py-2 text-sm shadow-sm"
@@ -269,6 +275,7 @@ export function ProductCostsView({
                 <th className="w-8 py-2 pl-3 font-normal" aria-label="Open or select" />
                 <th className="py-2 pr-3 font-normal">Product · SKU</th>
                 <th className="w-32 py-2 pr-3 text-right font-normal">Unit cost (SAR)</th>
+                <th className="hidden w-44 py-2 pr-3 font-normal @lg/main:table-cell">Ads from</th>
                 <th className="hidden w-24 py-2 pr-3 text-right font-normal @lg/main:table-cell">Sold 30d</th>
                 <th className="hidden w-32 py-2 pr-3 text-right font-normal @3xl/main:table-cell">Sales 30d</th>
                 <th className="w-10 py-2 pr-2" aria-label="Actions" />
@@ -306,10 +313,13 @@ export function ProductCostsView({
                           onPasteColumn={pasteColumn}
                         />
                       </td>
+                      <td className="hidden py-1.5 pr-3 @lg/main:table-cell">
+                        <AdsFromCell product={p} canEdit={canEdit} onOpen={() => setAdsFor(p)} />
+                      </td>
                       <td className="hidden py-1.5 pr-3 text-right tabular-nums @lg/main:table-cell">{int(p.units30)}</td>
                       <td className="hidden py-1.5 pr-3 text-right tabular-nums @3xl/main:table-cell">{sarBare(p.salesBeforeVat30)}</td>
                       <td className="py-1.5 pr-2 text-right">
-                        {canEdit && <ProductMenu product={p} products={list.products} />}
+                        {canEdit && <ProductMenu product={p} products={list.products} onAds={() => setAdsFor(p)} />}
                       </td>
                     </tr>
                     {open &&
@@ -330,7 +340,7 @@ export function ProductCostsView({
                     {open && p.skus.length === 0 && (
                       <tr className="border-b border-line">
                         <td />
-                        <td colSpan={5} className="py-2 pr-3 pl-6 text-xs text-ink-2">
+                        <td colSpan={6} className="py-2 pr-3 pl-6 text-xs text-ink-2">
                           No SKU yet. Tick SKUs elsewhere and move them here.
                         </td>
                       </tr>
@@ -342,7 +352,7 @@ export function ProductCostsView({
                 <>
                   <tr className="border-b border-line bg-warn/5">
                     <td />
-                    <td colSpan={5} className="py-2 pr-3 text-warn">
+                    <td colSpan={6} className="py-2 pr-3 text-warn">
                       Unassigned <span className="text-xs text-ink-2 tabular-nums">· {int(unassigned.length)} {unassigned.length === 1 ? "SKU" : "SKUs"}, tick them and move them to a product</span>
                     </td>
                   </tr>
@@ -372,6 +382,7 @@ export function ProductCostsView({
         </p>
       )}
 
+      {adsFor && <AdsSheet product={adsFor} sources={adSources} products={list.products} canEdit={canEdit} onClose={() => setAdsFor(null)} />}
       {canEdit && <BulkSheet open={bulkOpen} onClose={() => setBulkOpen(false)} onTemplate={downloadTemplate} />}
       {canEdit && <NewProductSheet open={creating} onClose={() => setCreating(false)} />}
     </div>
@@ -455,6 +466,7 @@ function SkuRow({
           onPasteColumn={onPasteColumn}
         />
       </td>
+      <td className="hidden @lg/main:table-cell" />
       <td className="hidden py-1.5 pr-3 text-right tabular-nums text-ink-2 @lg/main:table-cell">{int(sku.units30)}</td>
       <td className="hidden py-1.5 pr-3 text-right tabular-nums text-ink-2 @3xl/main:table-cell">{sarBare(sku.salesBeforeVat30)}</td>
       <td />
@@ -616,7 +628,7 @@ function MoveMenu({ products, label, disabled, onMove }: { products: StoreProduc
 }
 
 /** A product's menu: rename, merge into another, delete when empty. */
-function ProductMenu({ product, products }: { product: StoreProductRow; products: StoreProductRow[] }) {
+function ProductMenu({ product, products, onAds }: { product: StoreProductRow; products: StoreProductRow[]; onAds: () => void }) {
   const [, start] = useTransition();
   const [renaming, setRenaming] = useState(false);
   const run = <T extends { ok: boolean }>(call: () => Promise<T | Awaited<ReturnType<typeof safeAction>>>, failure: string, success: string) =>
@@ -635,6 +647,7 @@ function ProductMenu({ product, products }: { product: StoreProductRow; products
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={onAds}>Ads from…</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setRenaming(true)}>Rename</DropdownMenuItem>
           {others.length > 0 && (
             <DropdownMenuSub>
@@ -703,6 +716,137 @@ function RenameSheet({ open, product, onClose }: { open: boolean; product: Store
             </Button>
           </SheetFooter>
         </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** The "Ads from" cell: the Library products whose spend this product carries. */
+function AdsFromCell({ product, canEdit, onOpen }: { product: StoreProductRow; canEdit: boolean; onOpen: () => void }) {
+  const names = product.adsFrom.map((a) => a.name);
+  const label = names.length === 0 ? (canEdit ? "Link ads" : "—") : names.length <= 2 ? names.join(", ") : `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
+  if (!canEdit) return <span className="block truncate text-xs text-ink-2">{label}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={names.join(", ") || undefined}
+      aria-label={`Ads from for ${product.name}: ${names.length ? names.join(", ") : "none linked"}`}
+      className={cn(
+        "block max-w-full truncate rounded-sm text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+        names.length === 0 ? "text-brand hover:underline" : "text-ink hover:underline",
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
+const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+/** Library products with spend in the last 30 days that no product claims yet. */
+function AdsNotLinked({ sources }: { sources: AdSourceRow[] }) {
+  const loose = sources.filter((s) => s.linkedTo.length === 0 && s.spend30Usd > 0);
+  if (loose.length === 0) return null;
+  const total = loose.reduce((t, s) => t + s.spend30Usd, 0);
+  return (
+    <Callout tone="warn">
+      Ad spend not linked to a product: {loose.map((s) => s.name).join(", ")} ({usd0.format(total)} in the last 30 days). Use “Ads from” on each product.
+    </Callout>
+  );
+}
+
+/** Pick the Library products whose ad spend belongs to a product. */
+function AdsSheet({
+  product,
+  sources,
+  products,
+  canEdit,
+  onClose,
+}: {
+  product: StoreProductRow;
+  sources: AdSourceRow[];
+  products: StoreProductRow[];
+  canEdit: boolean;
+  onClose: () => void;
+}) {
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set(product.adsFrom.map((a) => a.id)));
+  const [pending, start] = useTransition();
+  const nameOf = new Map(products.map((p) => [p.id, p.name]));
+  const save = () =>
+    start(async () => {
+      const res = await safeAction(() => setStoreProductAdLinks({ storeProductId: product.id, libraryProductIds: [...chosen] }));
+      if (!res.ok) return toastActionFailure(res, "Couldn't save");
+      toast.success("Saved");
+      onClose();
+    });
+  return (
+    <Sheet open onOpenChange={(o) => !o && !pending && onClose()}>
+      <SheetContent side="right" className="w-[min(30rem,100vw)] gap-0 overflow-y-auto sm:max-w-none">
+        <SheetHeader className="border-b border-line pr-12">
+          <SheetTitle>Ads from</SheetTitle>
+          <SheetDescription>
+            Which Library products advertise <bdi className="font-medium text-ink">{product.name}</bdi>? One linked to several products is shared by their sales.
+          </SheetDescription>
+        </SheetHeader>
+        {sources.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-ink-2">No Library products yet. Add them on Library → Products.</p>
+        ) : (
+          <ul className="divide-y divide-line px-4">
+            {sources.map((src) => {
+              const others = src.linkedTo.filter((id) => id !== product.id).map((id) => nameOf.get(id) ?? "another product");
+              const on = chosen.has(src.id);
+              return (
+                <li key={src.id}>
+                  <label className={cn("flex items-center gap-3 py-2.5", canEdit && "cursor-pointer")}>
+                    <Checkbox
+                      checked={on}
+                      aria-label={src.name}
+                      disabled={!canEdit || pending}
+                      onCheckedChange={(c) =>
+                        setChosen((s) => {
+                          const n = new Set(s);
+                          if (c === true) n.add(src.id);
+                          else n.delete(src.id);
+                          return n;
+                        })
+                      }
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm" dir="auto">
+                        {src.name}
+                        {src.archived && <span className="text-ink-2"> · archived</span>}
+                      </span>
+                      {others.length > 0 && (
+                        <span className="block truncate text-xs text-ink-2">
+                          Also on{" "}
+                          {others.map((n, i) => (
+                            <Fragment key={i}>
+                              {i > 0 && ", "}
+                              <bdi>{n}</bdi>
+                            </Fragment>
+                          ))}
+                          {on ? " · shared by sales" : ""}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-xs text-ink-2 tabular-nums">{usd0.format(src.spend30Usd)} · 30d</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {canEdit && (
+          <SheetFooter className="flex-row justify-end gap-2 border-t border-line px-4 py-3">
+            <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={pending}>
+              Cancel
+            </Button>
+            <Button type="button" size="sm" onClick={save} disabled={pending}>
+              {pending ? "Saving…" : "Save"}
+            </Button>
+          </SheetFooter>
+        )}
       </SheetContent>
     </Sheet>
   );

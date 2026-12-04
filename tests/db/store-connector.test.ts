@@ -40,6 +40,7 @@ import {
   storeOrderItems,
   storeOrderFields,
   storeOrders,
+  products as libraryProducts,
   storeProductCosts,
   storeSourceMappings,
 } from "@/db/schema";
@@ -54,7 +55,8 @@ import {
 } from "@/app/actions/store-upload";
 import { reconciliationByPlatform } from "@/db/queries/reconciliation";
 import { listStoreOrders, storeTopProducts } from "@/db/queries/store";
-import { ALL_ORDERS_FROM, listStoreProducts } from "@/db/queries/store-costs";
+import { ALL_ORDERS_FROM, listAdSources, listStoreProducts } from "@/db/queries/store-costs";
+import { actualFacts } from "@/db/queries/price-structure-actual";
 import {
   applyProductSheet,
   confirmStoreSkus,
@@ -65,6 +67,7 @@ import {
   previewProductSheet,
   renameStoreProductAction,
   setStoreCosts,
+  setStoreProductAdLinks,
 } from "@/app/actions/store-costs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -701,5 +704,31 @@ describe("product costs and COGS", () => {
     expect(list.unassigned).toEqual([]);
     // Applying the same sheet again changes nothing.
     expect((await previewProductSheet({ text })).lines).toEqual([]);
+  });
+
+  it("\"Ads from\" links Library products to a product; the brand's own only; Actual reads the links (2026-12-04)", async () => {
+    await db.execute(sql`DELETE FROM store_products`);
+    await ingestConnectorEvents([onDay("9170", "2026-11-08", [watch])], "webhook", "live");
+    const p = await createStoreProduct({ name: "Ultra 3", skus: ["S005-Black"] });
+    const libs = await db.select({ id: libraryProducts.id, name: libraryProducts.name }).from(libraryProducts).where(eq(libraryProducts.accountId, ACCOUNT_A));
+    expect(libs.length).toBeGreaterThan(0);
+    expect(await setStoreProductAdLinks({ storeProductId: p.id!, libraryProductIds: [libs[0]!.id] })).toEqual({ ok: true });
+
+    const list = await listStoreProducts("2026-11-23");
+    expect(list.products.find((x) => x.id === p.id)!.adsFrom).toEqual([{ id: libs[0]!.id, name: libs[0]!.name }]);
+    const sources = await listAdSources("2026-11-23");
+    expect(sources.find((x) => x.id === libs[0]!.id)!.linkedTo).toEqual([p.id]);
+    const facts = await actualFacts("2026-11-01", "2026-11-30", "2026-09-01");
+    expect(facts.adLinks).toEqual([{ libraryProductId: libs[0]!.id, storeProductId: p.id, storeProductName: "Ultra 3" }]);
+
+    // Another brand's Library product, or this product from another brand: refused.
+    const [other] = await db.select({ id: libraryProducts.id }).from(libraryProducts).where(eq(libraryProducts.accountId, ACCOUNT_B)).limit(1);
+    if (other) expect((await setStoreProductAdLinks({ storeProductId: p.id!, libraryProductIds: [other.id] })).ok).toBe(false);
+    vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_B);
+    expect((await setStoreProductAdLinks({ storeProductId: p.id!, libraryProductIds: [] })).ok).toBe(false);
+    vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_A);
+    // An empty list clears the links.
+    expect(await setStoreProductAdLinks({ storeProductId: p.id!, libraryProductIds: [] })).toEqual({ ok: true });
+    expect((await listStoreProducts("2026-11-23")).products.find((x) => x.id === p.id)!.adsFrom).toEqual([]);
   });
 });

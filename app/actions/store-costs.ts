@@ -11,6 +11,7 @@ import { parseFile } from "@/csv/parse";
 import { todayIso } from "@/lib/date-presets";
 import { isolate } from "@/lib/bidi";
 import {
+  storeAdLinksSchema,
   storeCostsSchema,
   storeProductCreateSchema,
   storeProductDeleteSchema,
@@ -31,7 +32,9 @@ import {
   mergeStoreProducts,
   renameStoreProduct,
   storeProductInAccount,
+  libraryProductsInAccount,
   replaceStoreCost,
+  setAdLinks,
   type StoreProductList,
 } from "@/db/queries/store-costs";
 import { readProductSheet, type SheetChanges } from "@/store/product-sheet";
@@ -105,6 +108,32 @@ export async function setStoreCosts(input: unknown): Promise<StoreCostResult & {
     return { ok: true, saved: items.length };
   } catch (err) {
     return { ok: false, error: actionError(err, "store_cost") };
+  }
+}
+
+/**
+ * Set a store product's "Ads from" (2026-12-04): the Library products whose
+ * ad spend belongs to it. A Library product on several store products splits
+ * its spend between them by net revenue (Pricing · Actual).
+ */
+export async function setStoreProductAdLinks(input: unknown): Promise<StoreCostResult> {
+  try {
+    const me = await requirePermission("config.store");
+    const parsed = storeAdLinksSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    const acct = await getActiveAccountId();
+    const { storeProductId, libraryProductIds } = parsed.data;
+    const p = await storeProductInAccount(db, acct, storeProductId);
+    if (!p) return { ok: false, error: STALE };
+    const ids = [...new Set(libraryProductIds)];
+    const names = await libraryProductsInAccount(acct, ids);
+    if (names.size !== ids.length) return { ok: false, error: "A Library product in that list isn't in this brand. Reload to see the latest." };
+    await db.transaction((tx) => setAdLinks(tx, acct, p.id, ids));
+    revalidateSafe();
+    await auditProducts(me.id, `ads of “${p.name}” come from ${ids.length === 0 ? "nothing" : ids.map((i) => names.get(i)).join(", ")}`);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "store_products") };
   }
 }
 

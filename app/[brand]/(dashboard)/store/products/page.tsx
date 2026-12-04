@@ -1,7 +1,7 @@
 import { auth, can } from "@/lib/auth";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
-import { listStoreProducts } from "@/db/queries/store-costs";
+import { listAdSources, listStoreProducts } from "@/db/queries/store-costs";
 import { todayIso } from "@/lib/date-presets";
 import { ProductCostsView } from "@/components/store/product-costs-view";
 
@@ -21,6 +21,7 @@ export default async function StoreProductsPage() {
   const canEdit = user ? can(user, "config.store") : false;
   const today = todayIso();
   const list = await listStoreProducts(today);
+  const adSources = await listAdSources(today);
 
   return (
     <PageShell>
@@ -29,7 +30,7 @@ export default async function StoreProductsPage() {
         title="Products"
         info="Your products: each Salla SKU belongs to one product and shares its cost, unless the SKU has its own. A cost applies to every order."
       />
-      <ProductCostsView list={list} today={today} canEdit={canEdit} />
+      <ProductCostsView list={list} adSources={adSources} today={today} canEdit={canEdit} />
     </PageShell>
   );
 }

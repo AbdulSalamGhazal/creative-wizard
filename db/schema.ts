@@ -1624,6 +1624,34 @@ export const storeProductSkus = pgTable(
 );
 
 /**
+ * Which LIBRARY product's ad spend belongs to which store product (2026-12-04,
+ * user decision: "Ads from" on Store → Products). Ads are tagged with Library
+ * products (a creative's `product_id`), sales with store products, so a link
+ * says where the spend goes. A Library product linked to several store
+ * products (a "Collection") splits its spend between them by their net
+ * revenue in the range; one linked to none is "not tied" — it still counts in
+ * the total CML.
+ */
+export const storeProductAdLinks = pgTable(
+  "store_product_ad_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: accountId(),
+    storeProductId: uuid("store_product_id")
+      .notNull()
+      .references(() => storeProducts.id, { onDelete: "cascade" }),
+    libraryProductId: uuid("library_product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    linkUnique: uniqueIndex("store_product_ad_links_link_idx").on(t.accountId, t.storeProductId, t.libraryProductId),
+    libraryIdx: index("store_product_ad_links_library_idx").on(t.libraryProductId),
+  }),
+);
+
+/**
  * What a product COSTS the brand, per unit, in SAR — entered on Store →
  * Product costs (2026-11-23). A row is EITHER a product's cost
  * (`store_product_id`, every SKU of it, 2026-12-02) OR one SKU's own cost

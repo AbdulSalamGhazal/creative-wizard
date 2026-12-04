@@ -98,4 +98,16 @@ export interface ActualFacts {
   ratesFrom: string;
   ratesTo: string;
   adSpend: AdSpendFact[];
+  /**
+   * "Ads from" on Store → Products (2026-12-04): which store product a Library
+   * product's spend belongs to. Several links for one Library product split
+   * its spend by the products' net revenue in the range.
+   */
+  adLinks: AdLinkFact[];
+}
+
+export interface AdLinkFact {
+  libraryProductId: string;
+  storeProductId: string;
+  storeProductName: string;
 }
