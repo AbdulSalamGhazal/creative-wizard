@@ -1,0 +1,1 @@
+ALTER TABLE "store_products" ADD COLUMN "plan_product_id" varchar(200);
