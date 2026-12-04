@@ -35,6 +35,14 @@ import {
   newAdSetRow,
   type AdSetRowDraft,
 } from "@/components/campaign/ad-set-rows";
+import {
+  BudgetSetupFields,
+  EMPTY_BUDGET_SETUP,
+  budgetSetupPayload,
+  budgetSetupReady,
+  fitBudgetToNetwork,
+  type BudgetSetupDraft,
+} from "@/components/campaign/budget-setup-fields";
 
 /**
  * Register a CAMPAIGN with its first ad sets (2026-11) — both levels on one
@@ -50,6 +58,7 @@ export function CampaignCreateForm() {
   const [name, setName] = useState("");
   const [network, setNetwork] = useState<AdNetwork | "">("");
   const [rows, setRows] = useState<AdSetRowDraft[]>([]);
+  const [budget, setBudget] = useState<BudgetSetupDraft>(EMPTY_BUDGET_SETUP);
   const [pending, start] = useTransition();
   // Navigations show the progress bar (W3-6).
   const [, startNav] = useNavTransition();
@@ -61,12 +70,15 @@ export function CampaignCreateForm() {
     ? "A campaign name can’t contain ➤"
     : fieldErrors.name || null;
   const ready =
-    name.trim() !== "" && !campaignNameHasSeparator(name) && network !== "" && adSetRowsReady(rows);
+    name.trim() !== "" && !campaignNameHasSeparator(name) && network !== "" &&
+    budgetSetupReady(budget, network) &&
+    adSetRowsReady(rows);
 
   const pickNetwork = (value: string) => {
     if (!isAdNetwork(value)) return;
     setNetwork(value);
     setAdSetErrors({});
+    setBudget((b) => fitBudgetToNetwork(b, value));
     // The rows follow the platform: their names and objectives are kept, the
     // platforms they run on become the new network's.
     setRows((prev) =>
@@ -87,7 +99,12 @@ export function CampaignCreateForm() {
     setAdSetErrors({});
     start(async () => {
       const res = await safeAction(() =>
-        createParentCampaign({ name, network: chosen, adSets: adSetDrafts(rows) }),
+        createParentCampaign({
+          name,
+          network: chosen,
+          budget: budgetSetupPayload(budget),
+          adSets: adSetDrafts(rows),
+        }),
       );
       if (res.ok && res.name && res.network) {
         toast.success(`Created “${res.name}”`);
@@ -134,6 +151,24 @@ export function CampaignCreateForm() {
             </SelectContent>
           </Select>
         </Field>
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-medium text-ink">Budget</h2>
+        {network === "" ? (
+          <p className="text-xs text-ink-2">Pick the platform first.</p>
+        ) : (
+          <BudgetSetupFields
+            network={network}
+            value={budget}
+            onChange={(next) => {
+              setBudget(next);
+              setFieldErrors({});
+            }}
+            error={fieldErrors.budget || null}
+            disabled={pending}
+          />
+        )}
       </div>
 
       <div className="space-y-2">

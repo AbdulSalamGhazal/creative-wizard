@@ -1,5 +1,6 @@
 import { ALL_PLATFORMS } from "@/lib/palette";
 import { AD_NETWORKS, CAMPAIGN_OBJECTIVES } from "@/lib/campaign";
+import { BUDGET_LEVELS, BUDGET_TYPES } from "@/lib/campaign-budget";
 
 /**
  * The vocabularies the database stores, in a module the BROWSER can import
@@ -47,6 +48,10 @@ export const campaignObjectiveEnum = CAMPAIGN_OBJECTIVES;
 
 /** Ad networks (a Campaign's level) — `AD_NETWORKS` (lib/campaign) is the root. */
 export const adNetworkEnum = AD_NETWORKS;
+
+/** Where a Campaign's budget lives, and its kind — lib/campaign-budget is the root. */
+export const budgetLevelEnum = BUDGET_LEVELS;
+export const budgetTypeEnum = BUDGET_TYPES;
 
 /**
  * What an audit event can be LINKED to (`audit_event_entities.entity_type`,

@@ -43,6 +43,11 @@ export const tiktokAdapter: PlatformAdapter = {
     video_views_50: ["Video views at 50%", "50% video views"],
     video_views_75: ["Video views at 75%", "75% video views"],
     video_views_100: ["Video views at 100%", "100% video views"],
+    // Budgets (2026-12) — ASSUMED export names; a brand fixes them in
+    // Configuration → CSV mapping. Which one is read depends on the
+    // campaign's budget level (lib/campaign-budget.ts).
+    adset_budget: ["Ad group budget", "Ad Group Budget"],
+    campaign_budget: ["Campaign budget", "Campaign Budget"],
   },
   requiredFields: REQUIRED,
   acceptedDateFormats: ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"],

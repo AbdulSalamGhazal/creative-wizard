@@ -134,7 +134,61 @@
   Its ad-set name and objective stay editable; the ad-set name is REQUIRED on
   edit as on create.
 
+- **BUDGETS (2026-12) — set on the CAMPAIGN, recorded by every upload.**
+  A `parent_campaigns` row says WHERE its budget lives (`budget_level`:
+  `campaign` = CBO / a campaign budget, `adset` = one per ad set; Google is
+  campaign only, `budgetLevelsFor`) and its KIND (`budget_type` daily or
+  lifetime; lifetime carries `budget_end_date`). There is NO "not tracked":
+  New campaign requires the setup, an older campaign without one is a gap —
+  the Campaigns list's "Budget: Setup needed" filter + per-network bulk
+  dialog close it, and an upload naming it is REFUSED (E070).
+  - An upload reads `campaign_budget` or `adset_budget` by the campaign's
+    level (E072 if the column is absent) and records ONE observation per
+    owner, for the file's LAST date only — an export states the budget as of
+    when it was exported, so a backfill never paints today's budget onto old
+    days. Same owner, two amounts in one file → E071; a row that spent with
+    a blank budget → E073. The preview lists the changes ("$100 → $150").
+  - The OWNER is the campaign under CBO (`adset_name` NULL), else the ad-set
+    NAME under the campaign — so Meta's IG and FB rows of one ad set share
+    one budget, and a CBO budget is compared with the SUM of its ad sets'
+    spend. Never one platform's row.
+  - `campaign_budget_observations` has two writers: the commit (inside its
+    transaction, `insertBudgetObservations`) and rollback
+    (`deleteBudgetObservationsForBatch`, same transaction as the records).
+    Deleting an ad set takes its budgets unless Meta's other platform row of
+    the same name still carries them; deleting a campaign cascades.
+  - ONE math path, `buildBudgetModel` (`lib/campaign-budget-model.ts`), for
+    the campaign page, the ad-set strip, the list columns and the MCP. A
+    budget carries forward from its latest observation (the latest WRITE wins
+    a day). Daily utilization = Σ spend ÷ Σ budget over the range's days that
+    had a budget; lifetime = spend to date ÷ the current budget, banded by
+    PACE against the flight. Spend is RAW — exclusions never apply (the
+    platform's budget against what the platform spent). Bands: < 80% under
+    (behind colour), ≥ 95% capped (ahead colour), between says nothing.
+  - Changing the level starts a new history: reads take only the current
+    level's observations (the old ones stay stored).
+
 ## History and rationale
+
+### Campaign budgets (2026-12-04)
+
+The user asked for a budget column in ads uploads, kept on the campaign and
+updated by every upload, with its history visible so spend can be judged
+against budget. Decisions, in the user's words where they gave them:
+- **Set on the campaign at creation** — level (Campaign / Ad set) and type
+  (Daily / Lifetime + end date). A "not tracked" option was proposed and
+  REJECTED ("this actually will cause big problems"): the two cases it was
+  for — Meta CBO, and IG+FB rows of one ad set — are solved by keying the
+  budget on its real owner instead.
+- **Multi-day files record the last day only.** **A campaign with no setup
+  BLOCKS the upload** (user choice over "skip and warn").
+- **Header names were assumed** ("the user will add it if they are not
+  correct" — Configuration → CSV mapping): Meta "Ad set budget" / "Campaign
+  budget", TikTok "Ad group budget", Snapchat "Daily Budget" (ad squad) /
+  "Campaign Daily Budget", Google "Budget".
+- Utilization bands < 80% / ≥ 95%; the panel sits right under the campaign
+  page's KPI tiles; Budget › Today's run-rate is a LATER, separate step.
+- Not done: the file's budget-TYPE column is not checked against the setup.
 
 ### Campaigns and ad sets become two levels (2026-11-23)
 

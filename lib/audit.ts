@@ -41,6 +41,8 @@ export const AUDIT_ACTIONS = {
   PARENT_CAMPAIGN_CREATE: "parent_campaign.create",
   PARENT_CAMPAIGN_UPDATE: "parent_campaign.update",
   PARENT_CAMPAIGN_DELETE: "parent_campaign.delete",
+  // Its budget setup (2026-12): level, type and a lifetime end date.
+  PARENT_CAMPAIGN_BUDGET: "parent_campaign.budget",
 
   // Exclusions
   EXCLUSION_EXCLUDE: "exclusion.exclude",
@@ -313,6 +315,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "parent_campaign.create": "Registered campaign",
   "parent_campaign.update": "Renamed campaign",
   "parent_campaign.delete": "Deleted campaign",
+  "parent_campaign.budget": "Set campaign budget",
   "exclusion.exclude": "Excluded record",
   "exclusion.include": "Re-included record",
   "exclusion.rule_create": "Created exclusion rule",

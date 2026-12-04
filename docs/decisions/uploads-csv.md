@@ -8,6 +8,14 @@
 
 ## Invariants
 
+- **Budgets ride the ads upload (2026-12).** Two optional money fields,
+  `campaign_budget` and `adset_budget` (Google: campaign only), become
+  REQUIRED per campaign by its budget setup; a campaign without one blocks
+  the file (E070), and E071–E074 cover the cells. Only the file's LAST date
+  is recorded, in the commit's transaction; the confirm step lists the
+  changes. The rules and owners are in `docs/decisions/campaigns.md`
+  ("BUDGETS"); the reader is `csv/budgets.ts`, run inside stage 4.
+
 - **An unregistered row says WHICH level is missing (2026-11).** Campaigns
   and ad sets are two levels, both registered by hand
   (`docs/decisions/campaigns.md`). The validate route hands the pipeline the

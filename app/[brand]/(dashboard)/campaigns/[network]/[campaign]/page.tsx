@@ -38,6 +38,9 @@ import { TABLE_KEYS } from "@/lib/table-columns";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import Link from "@/components/nav/link";
+import { campaignBudgetView } from "@/db/queries/campaign-budget";
+import { CampaignBudgetSection } from "@/components/campaign/campaign-budget-section";
+import { todayIso } from "@/lib/date-presets";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +82,7 @@ export default async function ParentCampaignPage({
     to?: string;
     includeExcluded?: string;
     addAdSet?: string | string[];
+    budget?: string | string[];
   }>;
 }) {
   const { network, campaign } = await params;
@@ -105,7 +109,8 @@ export default async function ParentCampaignPage({
 
   // Effective Excluded state: URL param wins, else the user's saved default.
   const inc = await resolveIncludeExcluded(sp.includeExcluded);
-  const [analytics, adSetRows, daily, creativeRows, horizon, deletionSummary] = await Promise.all([
+  const [analytics, adSetRows, daily, creativeRows, horizon, deletionSummary, budgetView] =
+    await Promise.all([
     campaignAnalytics(scope, range, inc),
     parentCampaignAdSets(meta.id, range, inc),
     parentCampaignDailyByAdSet(meta.id, range, inc),
@@ -113,7 +118,16 @@ export default async function ParentCampaignPage({
     dataHorizon(),
     // Only rendered inside the `canDelete` danger zone.
     canDelete ? parentCampaignDeletionSummary(meta.id) : Promise.resolve(null),
+    campaignBudgetView(meta.id, range, todayIso()),
   ]);
+  // The upload report's E070 way in: `?budget=setup` opens the setup dialog.
+  const budgetSection = budgetView ? (
+    <CampaignBudgetSection
+      parentId={meta.id}
+      view={budgetView}
+      autoOpenSetup={[sp.budget ?? []].flat().includes("setup")}
+    />
+  ) : null;
 
   // Edge-fill bounds for the GROUP line: trailing zeros to the data horizon (a
   // paused campaign shows the pause), leading zeros from the window start only
@@ -228,6 +242,9 @@ export default async function ParentCampaignPage({
           {/* 1 ─── Headline KPIs, broken down by ad set ─── */}
           <CampaignCreativeKpis analytics={analytics} creatives={series} />
 
+          {/* 1b ─── Its budget, against what it spent (2026-12) ─── */}
+          {budgetSection}
+
           {/* 2 ─── One line per ad set over time ─── */}
           <CampaignCreativeChart
             points={daily}
@@ -252,6 +269,7 @@ export default async function ParentCampaignPage({
           }
         />
       )}
+      {!meta.hasRecords && budgetSection}
 
       {/* 3 ─── Its ad sets, side by side ─── */}
       <div className="space-y-2">

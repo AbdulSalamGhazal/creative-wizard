@@ -42,6 +42,12 @@ export const META_HEADER_MAP: Record<InternalField, string[]> = {
   video_views_50: ["Video plays at 50%", "50% video views"],
   video_views_75: ["Video plays at 75%", "75% video views"],
   video_views_100: ["Video plays at 100%", "100% video views", "Video completions"],
+  // Budgets (2026-12) — ASSUMED Ads Manager names; a brand fixes them in
+  // Configuration → CSV mapping. A CBO campaign's ad-set rows say "Using
+  // campaign budget" in the ad-set column, so the campaign's budget LEVEL
+  // decides which column is read (lib/campaign-budget.ts).
+  adset_budget: ["Ad set budget", "Ad Set Budget"],
+  campaign_budget: ["Campaign budget", "Campaign Budget"],
 };
 
 export const META_REQUIRED_FIELDS: InternalField[] = [

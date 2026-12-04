@@ -31,6 +31,8 @@ export const portfolioFiltersSchema = z.object({
   objectives: csvEnum(campaignObjectiveEnum),
   statuses: csvEnum(CAMPAIGN_STATUSES),
   q: z.string().trim().min(1).max(120).optional().catch(undefined),
+  // Campaigns list only: "Budget setup needed" / "Budget set" (2026-12).
+  budget: z.enum(["needed", "set"]).optional().catch(undefined),
   includeExcluded: z
     .string()
     .optional()

@@ -63,6 +63,10 @@ export const googleAdapter: PlatformAdapter = {
     video_views_50: [],
     video_views_75: [],
     video_views_100: [],
+    // Budgets (2026-12): a Google budget is the CAMPAIGN's — there is no
+    // ad-group budget. ASSUMED export name; fixable in CSV mapping.
+    adset_budget: [],
+    campaign_budget: ["Budget", "Campaign budget"],
   },
   requiredFields: REQUIRED,
   acceptedDateFormats: ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"],

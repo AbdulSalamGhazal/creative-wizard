@@ -23,6 +23,9 @@ import { resolveTablePrefs } from "@/db/queries/user-prefs";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { campaignPath, parseCampaignName } from "@/lib/campaign";
+import { campaignBudgetView } from "@/db/queries/campaign-budget";
+import { AdSetBudgetStrip } from "@/components/campaign/ad-set-budget-strip";
+import { todayIso } from "@/lib/date-presets";
 import { campaignStatusFor, campaignStatusMap } from "@/db/queries/campaign-status";
 import { CampaignStatusBadge } from "@/components/campaign/campaign-status-badge";
 import { PlatformDot } from "@/components/ui/platform-dot";
@@ -125,6 +128,7 @@ export default async function AdSetDetailPage({
     byDay,
     horizon,
     tablePrefs,
+    budgetView,
   ] = await Promise.all([
     campaignAnalytics(decoded, range, inc),
     campaignCreatives(decoded, range, inc),
@@ -135,7 +139,17 @@ export default async function AdSetDetailPage({
     // Remembered columns for the records table — ONE read, cache()-deduped,
     // resolved here so the table renders the user's choice on first paint.
     resolveTablePrefs([TABLE_KEYS.CAMPAIGN_RECORDS]),
+    // Its budget (2026-12) — read off its campaign: under CBO it is shared.
+    meta.parent ? campaignBudgetView(meta.parent.id, range, todayIso()) : Promise.resolve(null),
   ]);
+  const budgetStrip =
+    budgetView && campaignHref ? (
+      <AdSetBudgetStrip
+        view={budgetView}
+        adsetName={meta.adsetName ?? nameParts.adset}
+        campaignHref={campaignHref}
+      />
+    ) : null;
 
   // The ad set's first-ever day is `meta.firstDate`: the same rows (the
   // name is unique per brand, and every record joins a creative and product),
@@ -245,6 +259,7 @@ export default async function AdSetDetailPage({
         <>
           {/* 1 ─── Headline KPIs, broken down by creative ─── */}
           <CampaignCreativeKpis analytics={analytics} creatives={creativeRows} />
+          {budgetStrip}
 
           {/* 2 ─── One line per creative over time ─── */}
           <CampaignCreativeChart
@@ -290,6 +305,7 @@ export default async function AdSetDetailPage({
           }
         />
       )}
+      {!meta.hasRecords && budgetStrip}
 
       {/* ─────────── Danger zone (delete permission only) ─────────── */}
       {canDelete && deletionSummary && (

@@ -312,7 +312,14 @@ async function main() {
     const network = adNetwork(platform)!;
     await db
       .insert(parentCampaigns)
-      .values({ name: "Always-On", network, createdByUserId: adminId })
+      // A campaign budget (2026-12): uploads refuse a campaign without one.
+      .values({
+        name: "Always-On",
+        network,
+        createdByUserId: adminId,
+        budgetLevel: "campaign",
+        budgetType: "daily",
+      })
       .onConflictDoNothing({
         target: [parentCampaigns.accountId, parentCampaigns.network, parentCampaigns.name],
       });

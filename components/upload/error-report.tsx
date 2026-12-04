@@ -30,6 +30,7 @@ const BULK_TEMPLATE_COLUMNS = ["name", "product", "type", "launch_date", "angles
 export function ErrorReport({ errors, warnings }: Props) {
   const canCreateCreative = useCan("creative.create");
   const canCreateCampaign = useCan("campaign.create");
+  const canEditCampaign = useCan("campaign.edit");
   const canLandingPages = useCan("catalog.landing_pages");
 
   // Every unregistered creative name, once — the bulk import takes them all.
@@ -68,6 +69,17 @@ export function ErrorReport({ errors, warnings }: Props) {
         >
           Add ad set
         </FixLink>
+      );
+    }
+    // No budget setup (2026-12): one campaign → its page with the budget
+    // dialog open; several → the Campaigns list on "Budget setup needed".
+    if (g.code === "E070" && canEditCampaign) {
+      const setups = g.entries.flatMap((e) => (e.budgetSetup ? [e.budgetSetup] : []));
+      const only = setups.length === 1 ? setups[0]! : null;
+      return only ? (
+        <FixLink href={`${campaignPath(only.network, only.name)}?budget=setup`}>Set budget</FixLink>
+      ) : (
+        <FixLink href="/campaigns?budget=needed">Set budgets</FixLink>
       );
     }
     if (g.code === "E023" && canLandingPages) {

@@ -31,6 +31,12 @@ export const INTERNAL_FIELDS = [
   "video_views_50",
   "video_views_75",
   "video_views_100",
+  // Budgets (2026-12): NOT stored on performance_records — an upload records
+  // them as campaign_budget_observations. Which one a row needs depends on
+  // its campaign's budget level, so neither is a header-level requirement;
+  // the pipeline refuses a file that lacks the one its campaigns need (E072).
+  "adset_budget",
+  "campaign_budget",
 ] as const;
 
 export type InternalField = (typeof INTERNAL_FIELDS)[number];
@@ -100,6 +106,9 @@ export const FIELD_META: Record<InternalField, FieldMeta> = {
   video_views_50: { kind: "count", label: "Video views 50%", required: true, unavailableOn: GOOGLE_ONLY },
   video_views_75: { kind: "count", label: "Video views 75%", required: true, unavailableOn: GOOGLE_ONLY },
   video_views_100: { kind: "count", label: "Video views 100%", required: true, unavailableOn: GOOGLE_ONLY },
+  // A Google budget is the campaign's; there is no ad-group budget.
+  adset_budget: { kind: "money", label: "Ad set budget", required: false, unavailableOn: GOOGLE_ONLY },
+  campaign_budget: { kind: "money", label: "Campaign budget", required: false },
 };
 
 /**

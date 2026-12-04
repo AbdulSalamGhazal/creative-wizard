@@ -21,6 +21,7 @@ import {
   Target,
   Ticket,
   TriangleAlert,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { ComponentType } from "react";
@@ -63,6 +64,8 @@ export const FILTER_KEY_ICONS: Readonly<Record<string, LucideIcon>> = {
   coupons: Ticket,
   offers: Gift,
   countries: MapPin,
+  // Campaigns → budget setup (2026-12).
+  budget: Wallet,
 };
 
 /** A def's icon: its own if it declared one, else the one its KEY implies. */

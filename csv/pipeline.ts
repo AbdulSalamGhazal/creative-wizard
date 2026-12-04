@@ -32,6 +32,12 @@ import {
   parentOfBuiltName,
 } from "@/lib/campaign";
 import { splitLandingCode, withLandingCode } from "@/lib/landing-code";
+import {
+  readBudgets,
+  type BudgetLevels,
+  type BudgetObservationDraft,
+  type BudgetRowInput,
+} from "@/csv/budgets";
 
 type Platform = PlatformAdapter["platform"];
 
@@ -66,6 +72,9 @@ export interface PipelineSuccess {
   ok: true;
   rows: ParsedRow[];
   warnings: ValidationError[];
+  /** The budgets this file records (csv/budgets.ts) — empty when the caller
+   *  passed no `campaignBudgetLevels`. */
+  budgets: BudgetObservationDraft[];
 }
 export interface PipelineFailure {
   ok: false;
@@ -117,6 +126,13 @@ export interface PipelineInput extends ParseInput {
   /** Upsert mode: an exact identity match is about to be UPDATED, so it is not
    *  E051. The landing-page guard (E052) applies either way. */
   allowExisting?: boolean;
+  /**
+   * Every registered campaign's budget level, keyed `parentKey(network,
+   * name)` (null = no budget setup yet). When provided, Stage 3 reads and
+   * checks the budgets (E070–E074, csv/budgets.ts) and the result carries
+   * the observations to record. Omit to skip budgets (tests of other stages).
+   */
+  campaignBudgetLevels?: BudgetLevels;
 }
 
 /** One (creative, campaign, date) the file carries — a Stage 5 lookup. */
@@ -229,6 +245,8 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
   // ---------- Stages 3 + 4 ----------
   const collected: ValidationError[] = [];
   const accepted: ParsedRow[] = [];
+  /** The accepted rows' budget cells, read after the loop (csv/budgets.ts). */
+  const budgetInputs: BudgetRowInput[] = [];
   /**
    * Dedup index keyed on (creative, campaign, date) — platform is constant
    * per file. Drives Stage 4 (intra-file duplicate -> E050) and Stage 5
@@ -581,6 +599,15 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
       videoViews100: asCountOrNull("video_views_100", videoViews100),
       rawPayload,
     });
+    budgetInputs.push({
+      rowNumber,
+      campaignName,
+      date: canonicalDate,
+      spend,
+      adsetBudget: fieldIndex.adset_budget === undefined ? undefined : cell("adset_budget"),
+      campaignBudget:
+        fieldIndex.campaign_budget === undefined ? undefined : cell("campaign_budget"),
+    });
 
     // Stage 4 — index this row by the full dedup key (creative, campaign,
     // date, landing page; platform is constant per file). A landing code is
@@ -589,6 +616,15 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
     const list = seenKeys.get(key);
     if (list) list.push(rowNumber);
     else seenKeys.set(key, [rowNumber]);
+  }
+
+  // Stage 3, budgets (2026-12) — every campaign needs a setup and the file
+  // must carry the budget it names; one budget per owner per file.
+  let budgets: BudgetObservationDraft[] = [];
+  if (input.campaignBudgetLevels) {
+    const read = readBudgets(budgetInputs, platform, input.campaignBudgetLevels);
+    collected.push(...read.errors);
+    budgets = read.observations;
   }
 
   // Stage 4 emit — reject intra-file duplicates on (creative, campaign, date,
@@ -697,7 +733,7 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
   if (collected.length > 0) {
     return { ok: false, errors: collected, warnings };
   }
-  return { ok: true, rows: accepted, warnings };
+  return { ok: true, rows: accepted, warnings, budgets };
 }
 
 // ---------- helpers ----------

@@ -35,12 +35,13 @@ import { PortfolioTable } from "@/components/portfolio/portfolio-table";
 // a client-reference proxy here, and reading it throws at request time —
 // invisible to typecheck and to `next build`).
 import { CAMPAIGN_TABLE_COLUMNS } from "@/components/portfolio/portfolio-columns";
-import { CAMPAIGN_DEFAULT_HIDDEN } from "@/components/portfolio/portfolio-columns";
+import { BUDGET_COLUMN_KEYS, CAMPAIGN_DEFAULT_HIDDEN } from "@/components/portfolio/portfolio-columns";
+import { attachBudgets } from "@/db/queries/campaign-budget";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { FilterBarSkeleton } from "@/components/layout/page-skeletons";
 import { pickFirst } from "@/lib/url";
-import { defaultDateRange } from "@/lib/date-presets";
+import { defaultDateRange, todayIso } from "@/lib/date-presets";
 import { AdDataGate } from "@/components/ui/no-ad-data-state";
 
 export const dynamic = "force-dynamic";
@@ -137,13 +138,17 @@ export default async function AdSetsPage({
   };
 
   const canCreate = can(user, "campaign.create");
-  const [{ rows: campaigns, creativesTotal }, views, campaignChoices] = await Promise.all([
+  const [{ rows: listed, creativesTotal }, views, campaignChoices] = await Promise.all([
     portfolioCampaignList(filters),
     listSummaryViews(user.id, "campaigns"),
     // The registry (not the records): "New ad set" can go under a campaign
     // that has no data yet. Only read for someone who can register.
     canCreate ? listParentCampaignOptions() : Promise.resolve([]),
   ]);
+  // The Budget / Used columns (2026-12) are read only while one is shown.
+  const campaigns = BUDGET_COLUMN_KEYS.some((k) => !columns.hidden.includes(k))
+    ? await attachBudgets(listed, "adset", { from, to }, todayIso())
+    : listed;
 
   return (
     <PageShell>

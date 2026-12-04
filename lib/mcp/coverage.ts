@@ -36,6 +36,8 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   // `get_canvas_patterns` folds to it (`level: "campaign"`).
   "parent-campaign": { mcp: "tools", tools: ["list_campaigns", "get_campaign"] },
   "campaign-status": { mcp: "tools", tools: ["get_campaign"] },
+  // A campaign's budget (2026-12): `get_campaign` carries it at both levels.
+  "campaign-budget": { mcp: "tools", tools: ["get_campaign"] },
   summary: { mcp: "tools", tools: ["get_summary"] },
   rating: { mcp: "tools", tools: ["get_summary"] },
   funnel: { mcp: "tools", tools: ["get_funnel"] },

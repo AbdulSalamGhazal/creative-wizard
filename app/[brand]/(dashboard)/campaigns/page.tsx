@@ -28,8 +28,13 @@ import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { FilterBarSkeleton } from "@/components/layout/page-skeletons";
 import { pickFirst } from "@/lib/url";
-import { defaultDateRange } from "@/lib/date-presets";
+import { defaultDateRange, todayIso } from "@/lib/date-presets";
 import { AdDataGate } from "@/components/ui/no-ad-data-state";
+import { Callout } from "@/components/ui/callout";
+import { BudgetSetupDialog } from "@/components/campaign/budget-setup-dialog";
+import { attachBudgets, campaignsNeedingBudgetSetup } from "@/db/queries/campaign-budget";
+import { BUDGET_COLUMN_KEYS } from "@/components/portfolio/portfolio-columns";
+import { AD_NETWORKS, AD_NETWORK_LABEL } from "@/lib/campaign";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +103,7 @@ export default async function CampaignsPage({
     objectives: pref.objectives,
     statuses: pref.statuses,
     q: pickFirst(params.q),
+    budget: pickFirst(params.budget),
     includeExcluded: pickFirst(params.includeExcluded),
     sort: pickFirst(params.sort),
     dir: pickFirst(params.dir),
@@ -120,12 +126,26 @@ export default async function CampaignsPage({
     statuses: parsed.statuses.length > 0 ? parsed.statuses : undefined,
     q: parsed.q,
     includeExcluded,
+    budget: parsed.budget,
   };
 
-  const [{ rows: campaigns, creativesTotal }, views] = await Promise.all([
+  const [{ rows: listed, creativesTotal }, views, needingBudget] = await Promise.all([
     portfolioParentCampaignList(filters),
     listSummaryViews(user.id, PARENT_CAMPAIGNS_VIEW_PAGE),
+    campaignsNeedingBudgetSetup(),
   ]);
+  // The Budget / Used columns (2026-12) are read only while one is shown.
+  const campaigns = BUDGET_COLUMN_KEYS.some((k) => !columns.hidden.includes(k))
+    ? await attachBudgets(listed, "campaign", { from, to }, todayIso())
+    : listed;
+  // "Budget setup needed" (2026-12): the bulk setup, one dialog per network —
+  // Google allows campaign budgets only, so it never shares a choice with Meta.
+  const showingNeeded = parsed.budget === "needed";
+  const canEditBudget = can(user, "campaign.edit");
+  const neededByNetwork = AD_NETWORKS.map((n) => ({
+    network: n,
+    ids: campaigns.filter((c) => c.network === n && !c.budgetSetUp).map((c) => c.campaignId),
+  })).filter((g) => g.ids.length > 0);
   const table = (
     <PortfolioTable
       level="campaign"
@@ -171,6 +191,39 @@ export default async function CampaignsPage({
           isAdmin={user.role === "admin"}
         />
       </Suspense>
+
+      {needingBudget > 0 && !showingNeeded && (
+        <Callout tone="warn" className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <span className="tabular-nums">{int(needingBudget)}</span> campaign
+            {needingBudget === 1 ? " has" : "s have"} no budget setup — uploads refuse{" "}
+            {needingBudget === 1 ? "it" : "them"}.
+          </span>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/campaigns?budget=needed">Show {needingBudget === 1 ? "it" : "them"}</Link>
+          </Button>
+        </Callout>
+      )}
+      {showingNeeded && canEditBudget && neededByNetwork.length > 0 && (
+        <Callout tone="warn" className="flex flex-wrap items-center justify-between gap-2">
+          <span>Set where each budget lives and its type, then upload again.</span>
+          <span className="flex flex-wrap gap-2">
+            {neededByNetwork.map((g) => (
+              <BudgetSetupDialog
+                key={g.network}
+                ids={g.ids}
+                networks={[g.network]}
+                trigger={
+                  <Button size="sm">
+                    Set {neededByNetwork.length > 1 ? `${AD_NETWORK_LABEL[g.network]} ` : ""}
+                    budget{g.ids.length === 1 ? "" : "s"} ({int(g.ids.length)})
+                  </Button>
+                }
+              />
+            ))}
+          </span>
+        </Callout>
+      )}
 
       {/* A brand with no ad data yet still LISTS its registered campaigns —
           they are registered before the first upload, and must be findable.

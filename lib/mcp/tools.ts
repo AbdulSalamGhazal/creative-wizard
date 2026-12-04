@@ -4,6 +4,8 @@ import { platformEnum, creativeTypeEnum } from "@/db/schema";
 import { CREATIVE_STAGE_OPTIONS, NA_STAGE } from "@/lib/funnel-stages";
 import { CREATIVE_STATUSES } from "@/lib/creative-status";
 import { defaultDateRange, shiftIso, todayIso } from "@/lib/date-presets";
+import { campaignBudgetView, type CampaignBudgetView } from "@/db/queries/campaign-budget";
+import { isBudgetSetUp } from "@/lib/campaign-budget";
 import { allowedAccountsForUser } from "@/lib/tenant";
 import {
   kpis,
@@ -502,11 +504,63 @@ export function registerMcpTools(server: McpServer): void {
       }),
   );
 
+  /**
+   * A campaign's budget (2026-12), as its page shows it: the setup, the
+   * latest recorded budget, how much of it the range used (lifetime: to
+   * date), each ad set's own (ad-set level) and the change log. `forAdSet`
+   * narrows to one ad set; under CBO it reports the campaign's shared budget.
+   */
+  const budgetBlock = (view: CampaignBudgetView | null, forAdSet?: string | null) => {
+    if (!view) return null;
+    const s = view.setup;
+    if (!isBudgetSetUp(s)) {
+      return { set_up: false, note: "No budget setup: uploads refuse this campaign until it is set." };
+    }
+    const shared = forAdSet !== undefined && s.level === "campaign";
+    const fig =
+      forAdSet === undefined || shared
+        ? view.total
+        : (view.owners.find((o) => o.ownerName === (forAdSet ?? "")) ?? null);
+    return {
+      set_up: true,
+      level: s.level === "campaign" ? "campaign (CBO)" : "ad_set",
+      type: s.type,
+      end_date: s.endDate,
+      shared_with_campaign: forAdSet !== undefined ? shared : undefined,
+      current: fig ? r2(fig.current) : null,
+      as_of: view.lastRecorded,
+      spend: fig ? r2(fig.spend) : null,
+      budgeted: fig ? r2(fig.budget) : null,
+      utilization: fig ? fig.utilization : null,
+      band: fig ? fig.band : null,
+      flight_elapsed: s.type === "lifetime" ? view.elapsed : undefined,
+      ad_sets:
+        forAdSet === undefined && s.level === "adset"
+          ? view.owners.map((o) => ({
+              ad_set: o.ownerName,
+              current: r2(o.current),
+              utilization: o.utilization,
+              band: o.band,
+            }))
+          : undefined,
+      changes: view.changes
+        .filter((c) => forAdSet === undefined || shared || c.ownerName === forAdSet)
+        .slice(0, 50)
+        .map((c) => ({
+          date: c.date,
+          ad_set: c.ownerName === "" ? null : c.ownerName,
+          from: r2(c.from),
+          to: r2(c.to),
+        })),
+      note: "Budgets are what each upload's export stated on its last day. utilization = spend / budget: daily sums both over the range's days that had a budget; lifetime is spend to date / the current budget, banded by pace against the flight. Spend here is RAW (exclusions never apply). band: under (<80%), normal, capped (>=95%).",
+    };
+  };
+
   // 6 ─ get_campaign ---------------------------------------------------------
   server.registerTool(
     "get_campaign",
     {
-      description: `One AD SET (a row of list_campaigns at its default level — ${TWO_LEVELS}): totals + KPIs for a range, its liveness status, the campaign it sits under, and the gap-filled daily per-creative series (the exact points its chart draws). \`level: "campaign"\`: one CAMPAIGN instead — \`name\` is the campaign's own name (the \`campaign\` field of list_campaigns at level "campaign"); totals + KPIs over every record of every ad set under it (weighted from the summed records, never an average of its ad sets), its status (active when any ad set is), every registered ad set side by side (\`has_data: false\` for one with nothing in the range), and the gap-filled daily series per ad set. A name is unique per ad network, so pass \`network\` when two networks share it. ${CONVENTIONS}`,
+      description: `One AD SET (a row of list_campaigns at its default level — ${TWO_LEVELS}): totals + KPIs for a range, its liveness status, the campaign it sits under, its budget (its own, or its campaign's shared CBO budget), and the gap-filled daily per-creative series (the exact points its chart draws). \`level: "campaign"\`: one CAMPAIGN instead — \`name\` is the campaign's own name (the \`campaign\` field of list_campaigns at level "campaign"); totals + KPIs over every record of every ad set under it (weighted from the summed records, never an average of its ad sets), its status (active when any ad set is), its budget (setup, latest budget, utilization over the range, per-ad-set budgets, the change log), every registered ad set side by side (\`has_data: false\` for one with nothing in the range), and the gap-filled daily series per ad set. A name is unique per ad network, so pass \`network\` when two networks share it. ${CONVENTIONS}`,
       inputSchema: {
         brand: brandField,
         name: z
@@ -553,10 +607,11 @@ export function registerMcpTools(server: McpServer): void {
           }
           const parent = found[0]!;
           const range = { from: args.from, to: args.to };
-          const [analytics, adSets, daily] = await Promise.all([
+          const [analytics, adSets, daily, budgetView] = await Promise.all([
             campaignAnalytics({ parentId: parent.id }, range, args.include_excluded),
             parentCampaignAdSets(parent.id, range, args.include_excluded),
             parentCampaignDailyByAdSet(parent.id, range, args.include_excluded),
+            campaignBudgetView(parent.id, range, todayIso()),
           ]);
           // A daily point is keyed by the ad set's id; its stored name is the
           // key the `adSets` rows (and get_campaign at level "ad_set") use.
@@ -577,6 +632,7 @@ export function registerMcpTools(server: McpServer): void {
               lastDate: parent.lastDate,
             },
             totals: analytics.totals,
+            budget: budgetBlock(budgetView),
             adSets: adSets.map((a) => ({
               // The ad set's full stored name — what get_campaign (level
               // "ad_set") and list_campaigns call `campaign`.
@@ -612,10 +668,11 @@ export function registerMcpTools(server: McpServer): void {
         const meta = await campaignMeta(args.name);
         if (!meta) throw new McpToolError(`No ad set named "${args.name}".`);
         const range = { from: args.from, to: args.to };
-        const [analytics, daily, statusMap] = await Promise.all([
+        const [analytics, daily, statusMap, budgetView] = await Promise.all([
           campaignAnalytics(args.name, range, args.include_excluded),
           campaignDailyByCreative(args.name, range, args.include_excluded),
           campaignStatusMap([meta.id]),
+          meta.parent ? campaignBudgetView(meta.parent.id, range, todayIso()) : Promise.resolve(null),
         ]);
         const status: string = campaignStatusFor(statusMap, meta.id);
         return ok(brand, rangeEcho(args.from, args.to), {
@@ -635,6 +692,7 @@ export function registerMcpTools(server: McpServer): void {
             status,
           },
           totals: analytics.totals,
+          budget: budgetBlock(budgetView, meta.adsetName ?? null),
           dailyByCreative: daily.map((d) => ({
             date: d.date,
             creative: d.creativeName,

@@ -56,6 +56,23 @@ export const errorCodes = {
   // not. Two levels, both registered by hand — the fix is "Add ad set" on that
   // campaign's page, not a new campaign.
   E062: "ERROR",
+  // BUDGETS (2026-12, docs/decisions/campaigns.md "Budgets"). Every campaign
+  // an upload carries must have a budget setup, and the file must carry its
+  // budget — there is no "not tracked".
+  // E070: a campaign in the file has no budget setup (registered before
+  // budgets existed). The report links to its page.
+  E070: "ERROR",
+  // E071: one budget owner (a campaign under CBO, else an ad set — Meta's IG
+  // and FB rows of it together) shows two different budgets in one file.
+  E071: "ERROR",
+  // E072: the file has no column for the budget its campaigns need (the
+  // campaign budget for a campaign-level setup, the ad-set budget otherwise).
+  E072: "ERROR",
+  // E073: a row that spent has a blank budget cell.
+  E073: "ERROR",
+  // E074: the budget cell isn't a number. "Using campaign budget" in the
+  // ad-set column means the campaign is CBO but is set up per ad set.
+  E074: "ERROR",
   W001: "WARNING",
   W002: "WARNING",
   // W003: the workbook had more than one sheet; we read the FIRST and say which.
@@ -80,4 +97,7 @@ export interface ValidationError {
   /** E062 only: the registered campaign the ad set is missing from — what the
    *  report links to ("Add ad set" on that campaign's page). */
   campaign?: { network: string; name: string; adSet: string };
+  /** E070 only: the campaign that needs a budget setup — the report links to
+   *  its page. */
+  budgetSetup?: { network: string; name: string };
 }

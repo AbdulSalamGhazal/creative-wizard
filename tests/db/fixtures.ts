@@ -115,9 +115,9 @@ export async function resetAndSeed() {
   ]);
 
   await db.insert(parentCampaigns).values([
-    { id: PARENT_1, accountId: ACCOUNT_A, name: "Camp One", network: "meta", createdByUserId: USER },
-    { id: PARENT_2, accountId: ACCOUNT_A, name: "Camp Two", network: "meta", createdByUserId: USER },
-    { id: PARENT_B, accountId: ACCOUNT_B, name: "Camp B", network: "meta", createdByUserId: USER },
+    { id: PARENT_1, accountId: ACCOUNT_A, name: "Camp One", network: "meta", createdByUserId: USER, budgetLevel: "adset", budgetType: "daily" },
+    { id: PARENT_2, accountId: ACCOUNT_A, name: "Camp Two", network: "meta", createdByUserId: USER, budgetLevel: "adset", budgetType: "daily" },
+    { id: PARENT_B, accountId: ACCOUNT_B, name: "Camp B", network: "meta", createdByUserId: USER, budgetLevel: "adset", budgetType: "daily" },
   ]);
 
   await db.insert(campaigns).values([

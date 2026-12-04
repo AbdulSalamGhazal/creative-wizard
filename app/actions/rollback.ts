@@ -9,6 +9,7 @@ import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
 import { getActiveAccountId } from "@/lib/tenant";
 import { actionError } from "@/lib/action-error";
 import { notifyRoutes } from "@/db/queries/notifications";
+import { deleteBudgetObservationsForBatch } from "@/db/queries/campaign-budget";
 import { plural } from "@/lib/format";
 import { touchesFromRecords } from "@/lib/audit-touches";
 import { ROLLBACK_WINDOW_HOURS, withinRollbackWindow } from "@/lib/upload-batches";
@@ -98,6 +99,8 @@ export async function rollbackBatch(batchId: string): Promise<RollbackResult> {
           campaignId: performanceRecords.campaignId,
           date: performanceRecords.date,
         });
+      // …and the budgets this upload recorded (2026-12) — through `tx`.
+      await deleteBudgetObservationsForBatch(tx, acct, batchId);
 
       // Same transaction as the delete: if the rollback fails, nobody is told
       // it happened.

@@ -24,6 +24,8 @@ import {
   adNetworkEnum,
   auditTouchEntityEnum,
   brandColorEnum,
+  budgetLevelEnum,
+  budgetTypeEnum,
   campaignObjectiveEnum,
   creativeTypeEnum,
   exclusionRuleKindEnum,
@@ -41,6 +43,8 @@ export {
   adNetworkEnum,
   auditTouchEntityEnum,
   brandColorEnum,
+  budgetLevelEnum,
+  budgetTypeEnum,
   campaignObjectiveEnum,
   creativeTypeEnum,
   exclusionRuleKindEnum,
@@ -493,6 +497,17 @@ export const parentCampaigns = pgTable(
     accountId: accountId(),
     name: text("name").notNull(),
     network: varchar("network", { length: 16, enum: adNetworkEnum }).notNull(),
+    /**
+     * BUDGETS (2026-12, docs/decisions/campaigns.md "Budgets"): where this
+     * campaign's budget lives (`campaign` = CBO, `adset` = per ad set) and its
+     * kind (`daily` · `lifetime`, which also carries an end date). Required by
+     * every app path that creates a campaign; NULL only on campaigns registered
+     * before budgets existed — "Budget setup needed", and an upload carrying
+     * one is refused (E070).
+     */
+    budgetLevel: varchar("budget_level", { length: 16, enum: budgetLevelEnum }),
+    budgetType: varchar("budget_type", { length: 16, enum: budgetTypeEnum }),
+    budgetEndDate: date("budget_end_date"),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
       .references(() => users.id),
@@ -504,6 +519,52 @@ export const parentCampaigns = pgTable(
       t.network,
       t.name,
     ),
+    // The Campaigns list's "Budget setup needed" filter.
+    accountBudgetLevelIdx: index("parent_campaigns_account_budget_level_idx").on(
+      t.accountId,
+      t.budgetLevel,
+    ),
+  }),
+);
+
+/**
+ * A campaign's budget as an upload recorded it (2026-12) — one row per
+ * observation, never updated: the history IS these rows. Keyed inside a
+ * campaign by `adset_name` (NULL = the campaign's own budget, level
+ * `campaign`), so Meta's IG and FB rows of one ad set share one budget. A
+ * file records ONE date — its last — because an export carries the budget
+ * as of the moment it was exported. Two observations of one (owner, date):
+ * the latest `created_at` wins. Rolling back the batch deletes its rows
+ * (app/actions/rollback.ts); a pure-update upsert opens no batch, so its
+ * observations carry NULL. Deleting the campaign cascades.
+ */
+export const campaignBudgetObservations = pgTable(
+  "campaign_budget_observations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: accountId(),
+    parentId: uuid("parent_id")
+      .notNull()
+      .references(() => parentCampaigns.id, { onDelete: "cascade" }),
+    adsetName: text("adset_name"),
+    level: varchar("level", { length: 16, enum: budgetLevelEnum }).notNull(),
+    date: date("date").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 4 }).notNull(),
+    uploadBatchId: uuid("upload_batch_id").references((): AnyPgColumn => uploadBatches.id),
+    recordedByUserId: uuid("recorded_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    // A campaign's history (its page, the lists' latest budget).
+    accountParentDateIdx: index("cbo_account_parent_date_idx").on(
+      t.accountId,
+      t.parentId,
+      t.date,
+    ),
+    // Rollback deletes a batch's observations.
+    batchIdx: index("cbo_batch_idx").on(t.uploadBatchId),
   }),
 );
 

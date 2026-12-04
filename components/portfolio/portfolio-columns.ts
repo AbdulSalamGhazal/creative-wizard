@@ -67,7 +67,14 @@ export const CAMPAIGN_COLS_META: readonly CampaignColumnMeta[] = [
   { key: "cpc", label: METRIC_LABEL.cpc, align: "right", sortable: true, defaultHidden: true },
   { key: "firstDate", label: "First", align: "right", sortable: true, defaultHidden: true },
   { key: "createdAt", label: "Created", align: "right", sortable: true, defaultHidden: true },
+  // ── Budget (2026-12): the latest recorded budget and how much of it the
+  //    range used. Read only while one of them is shown (`attachBudgets`). ──
+  { key: "budget", label: "Budget", align: "right", sortable: true, defaultHidden: true },
+  { key: "budgetUsed", label: "Used", align: "right", sortable: true, defaultHidden: true },
 ];
+
+/** The budget columns — the page reads budgets only while one is shown. */
+export const BUDGET_COLUMN_KEYS: readonly string[] = ["budget", "budgetUsed"];
 
 /** Hideable columns (everything but the identity column) — the columns control. */
 export const CAMPAIGN_TABLE_COLUMNS: ReadonlyArray<{ key: string; label: string }> =

@@ -43,6 +43,10 @@ export const snapchatAdapter: PlatformAdapter = {
     video_views_50: ["Video Views 50%", "50% Video Views"],
     video_views_75: ["Video Views 75%", "75% Video Views"],
     video_views_100: ["Video Views 100%", "100% Video Views"],
+    // Budgets (2026-12) — ASSUMED export names; a brand fixes them in
+    // Configuration → CSV mapping.
+    adset_budget: ["Daily Budget", "Ad Squad Daily Budget", "Ad Squad Budget"],
+    campaign_budget: ["Campaign Daily Budget", "Campaign Budget"],
   },
   requiredFields: REQUIRED,
   acceptedDateFormats: ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"],

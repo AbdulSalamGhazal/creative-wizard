@@ -22,6 +22,13 @@ import type { PortfolioCampaignRow, PortfolioParentRow } from "@/db/queries/port
 import { AD_NETWORK_LABEL, adSetPath, campaignPath } from "@/lib/campaign";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
+import { cn } from "@/lib/utils";
+import {
+  UTILIZATION_BAND_LABEL,
+  bandClass,
+  utilizationBand,
+  wholePct,
+} from "@/lib/campaign-budget";
 
 /**
  * The column META lives in a NON-client module (`portfolio-columns.ts`) because
@@ -177,6 +184,23 @@ export function PortfolioTable({
     };
   }, [rows]);
 
+  // Budget totals (2026-12): component sums over the rows that own their
+  // budget — a CBO ad set's figure is its campaign's, so it is left out
+  // rather than counted once per ad set. Daily-vs-lifetime figures add as
+  // stated (spend ÷ budget over what each row compares).
+  const budgetTotals = useMemo(() => {
+    let budget: number | null = null;
+    let spend = 0;
+    let base = 0;
+    for (const r of rows) {
+      if (r.budgetShared) continue;
+      if (r.budget !== null && r.budget !== undefined) budget = (budget ?? 0) + r.budget;
+      spend += r.budgetSpend ?? 0;
+      base += r.budgetBase ?? 0;
+    }
+    return { budget, used: base > 0 ? spend / base : null };
+  }, [rows]);
+
   const columns = useMemo<DataColumn<PortfolioCampaignRow>[]>(() => {
     const renderCell = (r: PortfolioCampaignRow, key: string): React.ReactNode => {
       // A campaign that has never run has no numbers to show — "—", never 0.
@@ -265,6 +289,26 @@ export function PortfolioTable({
           return isoDate(r.firstDate);
         case "createdAt":
           return isoDate(r.createdAt);
+        case "budget":
+          // Under CBO an ad set spends its campaign's budget: the figure is the
+          // campaign's, muted, and its title says so.
+          return r.budgetShared ? (
+            <span className="text-ink-3" title="The campaign's budget, shared by its ad sets">
+              {usd(r.budget)}
+            </span>
+          ) : (
+            usd(r.budget)
+          );
+        case "budgetUsed":
+          return (
+            <span
+              className={cn(bandClass(r.budgetBand), r.budgetShared && !r.budgetBand && "text-ink-3")}
+              title={r.budgetShared ? "The campaign's budget, shared by its ad sets" : undefined}
+            >
+              {wholePct(r.budgetUsed)}
+              {r.budgetBand && <span className="sr-only"> — {UTILIZATION_BAND_LABEL[r.budgetBand]}</span>}
+            </span>
+          );
         default:
           return null;
       }
@@ -309,6 +353,14 @@ export function PortfolioTable({
           return pct(totals.voc);
         case "cpc":
           return usd(totals.cpc);
+        case "budget":
+          return usd(budgetTotals.budget);
+        case "budgetUsed":
+          return (
+            <span className={bandClass(utilizationBand(budgetTotals.used))}>
+              {wholePct(budgetTotals.used)}
+            </span>
+          );
         default:
           return null;
       }
@@ -350,7 +402,7 @@ export function PortfolioTable({
             ? (r: PortfolioCampaignRow) => CAMPAIGN_STATUS_LABEL[r.status]
             : undefined,
     }));
-  }, [totals, creativesTotal, rangeFrom, rangeTo, meta]);
+  }, [totals, budgetTotals, creativesTotal, rangeFrom, rangeTo, meta]);
 
   return (
     <DataTable

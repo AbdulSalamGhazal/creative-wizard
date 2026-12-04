@@ -19,6 +19,12 @@ import { uploadTotals, type UploadTotals } from "@/csv/upload-totals";
 import { campaignPlatformCollisions } from "@/csv/cross-platform";
 import { resolveAdapter } from "@/db/queries/platforms";
 import { adSetNamesOnOtherPlatforms } from "@/db/queries/campaign";
+import {
+  budgetChangesPreview,
+  budgetLevelsForUpload,
+  type BudgetChangePreview,
+} from "@/db/queries/campaign-budget";
+import type { BudgetObservationDraft } from "@/csv/budgets";
 import { getActiveAccountId } from "@/lib/tenant";
 import { parentKey } from "@/lib/campaign";
 import { uploadPlatformSchema } from "@/validators/upload";
@@ -149,6 +155,9 @@ export async function POST(request: NextRequest) {
   // another product may not be sent to it (E024).
   const landingPageProducts = new Map(allLandingPages.map((r) => [r.code, r.productId]));
 
+  // Every campaign's budget level (null = no setup yet → E070), 2026-12.
+  const campaignBudgetLevels = await budgetLevelsForUpload(acct);
+
   const adapter = await resolveAdapter(platform);
 
   // Filled by the pipeline's single Stage 5 lookup (below); reused by the
@@ -165,6 +174,7 @@ export async function POST(request: NextRequest) {
     registeredLandingCodes,
     creativeProducts,
     landingPageProducts,
+    campaignBudgetLevels,
     // In upsert mode we DON'T reject existing rows (no E051) — we partition
     // new-vs-existing below instead. Stage 5 still runs in both modes: the
     // landing-page rename guard (E052) protects upserts too.
@@ -294,6 +304,8 @@ export async function POST(request: NextRequest) {
         : null,
     // What a buyer cross-checks against Ads Manager before importing (R-082).
     totals: uploadTotals(result.rows),
+    // The budgets this file changes (2026-12) — what the confirm step lists.
+    budgetChanges: await budgetChangesPreview(acct, result.budgets),
     ...(upsert ? { upsert: true as const, newRows, updatedRows } : {}),
   };
 
@@ -301,6 +313,7 @@ export async function POST(request: NextRequest) {
   const payload = {
     summary,
     rows: result.rows,
+    budgets: result.budgets,
     warnings: result.warnings,
     ...(existingIds ? { existingIds } : {}),
   };
@@ -349,12 +362,18 @@ export interface ValidationPayload {
     dateRange: { from: string; to: string } | null;
     /** Spend / conversions / revenue / campaigns of the validated rows. */
     totals: UploadTotals;
+    /** The budgets this file changes, with what they were (absent on a session
+     *  validated before budgets existed). */
+    budgetChanges?: BudgetChangePreview[];
     /** Present only for upsert validations. */
     upsert?: true;
     newRows?: number;
     updatedRows?: number;
   };
   rows: ParsedRow[];
+  /** Every budget the commit records (unchanged ones too — the history keeps
+   *  each day it was seen). Absent on a session validated before budgets. */
+  budgets?: BudgetObservationDraft[];
   warnings: unknown[];
   /**
    * Upsert only: aligned 1:1 with `rows`. Each entry is the existing

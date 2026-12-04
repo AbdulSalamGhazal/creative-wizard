@@ -81,6 +81,7 @@ export function PortfolioFilterBar({
     [get],
   );
   const qParam = searchParams.get("q") ?? "";
+  const budget = searchParams.get("budget");
 
   // Debounced campaign search — the shared hook (echo-guarded writes).
   const [qLocal, setQLocal] = useDebouncedSearchParam(
@@ -138,6 +139,28 @@ export function PortfolioFilterBar({
       values: statuses,
       onChange: (next) => writeMulti("statuses", next),
     },
+    // Campaigns only (2026-12): find the campaigns an upload would refuse.
+    // Not remembered — a sticky "needed" would hide the rest of the list.
+    ...(level === "campaign"
+      ? [
+          {
+            key: "budget",
+            label: "Budget",
+            type: "single" as const,
+            persist: false,
+            options: [
+              { value: "needed", label: "Setup needed" },
+              { value: "set", label: "Set up" },
+            ],
+            value: budget === "needed" || budget === "set" ? budget : null,
+            onChange: (next: string | null) =>
+              update((p) => {
+                if (next) p.set("budget", next);
+                else p.delete("budget");
+              }),
+          },
+        ]
+      : []),
   ];
 
 

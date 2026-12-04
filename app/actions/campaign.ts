@@ -16,6 +16,8 @@ import {
   type AdNetwork,
 } from "@/lib/campaign";
 import { PLATFORM_LABEL } from "@/lib/palette";
+import { budgetLevelsFor } from "@/lib/campaign-budget";
+import { deleteAdSetBudgetsIfOrphaned } from "@/db/queries/campaign-budget";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
 import { TouchCollector, touchesFromRecords } from "@/lib/audit-touches";
 import {
@@ -28,6 +30,7 @@ import { getActiveAccountId } from "@/lib/tenant";
 import {
   addAdSetsSchema,
   createParentCampaignSchema,
+  setBudgetSetupSchema,
   updateCampaignSchema,
   updateParentCampaignSchema,
   type AdSetDraft,
@@ -182,11 +185,22 @@ export async function createParentCampaign(input: unknown): Promise<CampaignMuta
       return {
         ok: false,
         error: f.adSets?.[0] ?? "Check the highlighted fields.",
-        fieldErrors: { name: f.name?.[0] ?? "", network: f.network?.[0] ?? "" },
+        fieldErrors: {
+          name: f.name?.[0] ?? "",
+          network: f.network?.[0] ?? "",
+          budget: budgetIssue(parsed.error.issues),
+        },
         adSetErrors: adSetIssueMap(parsed.error.issues),
       };
     }
-    const { name, network, adSets } = parsed.data;
+    const { name, network, adSets, budget } = parsed.data;
+    if (!budgetLevelsFor(network).includes(budget.level)) {
+      return {
+        ok: false,
+        error: GOOGLE_BUDGET_LEVEL,
+        fieldErrors: { budget: GOOGLE_BUDGET_LEVEL },
+      };
+    }
     const acct = await getActiveAccountId();
 
     const built = buildAdSetRows({ name, network }, adSets);
@@ -212,7 +226,15 @@ export async function createParentCampaign(input: unknown): Promise<CampaignMuta
 
       const [parent] = await tx
         .insert(parentCampaigns)
-        .values({ accountId: acct, name, network, createdByUserId: user.id })
+        .values({
+          accountId: acct,
+          name,
+          network,
+          budgetLevel: budget.level,
+          budgetType: budget.type,
+          budgetEndDate: budget.endDate,
+          createdByUserId: user.id,
+        })
         .returning({ id: parentCampaigns.id });
       const created = await tx
         .insert(campaigns)
@@ -255,10 +277,113 @@ export async function createParentCampaign(input: unknown): Promise<CampaignMuta
       entityId: result.parentId,
       entityLabel: name,
       actorUserId: user.id,
-      meta: { network, adSets: result.created.length },
+      meta: {
+        network,
+        adSets: result.created.length,
+        budgetLevel: budget.level,
+        budgetType: budget.type,
+        budgetEndDate: budget.endDate,
+      },
     });
     await auditAdSetsCreated(user.id, result.parentId, result.created);
     return { ok: true, name, network };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "campaign") };
+  }
+}
+
+const GOOGLE_BUDGET_LEVEL = "A Google budget is set on the campaign — pick Campaign.";
+
+/** The first Zod issue under `budget.*`, or "". */
+function budgetIssue(
+  issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>,
+): string {
+  return issues.find((i) => i.path[0] === "budget")?.message ?? "";
+}
+
+/**
+ * Set the budget setup of one campaign or of many ("Budget setup needed" →
+ * select → set, 2026-12). Every id is re-validated against the active brand;
+ * a Google campaign accepts only a campaign-level budget, and one Google
+ * campaign in a mixed selection refuses the whole change (nothing is half
+ * applied). Changing the LEVEL starts a new budget history — the old
+ * observations stay stored, read only at their own level.
+ */
+export async function setCampaignBudgetSetup(
+  input: unknown,
+): Promise<CampaignMutationResult & { updated?: number }> {
+  try {
+    const user = await requirePermission("campaign.edit");
+    const parsed = setBudgetSetupSchema.safeParse(input);
+    if (!parsed.success) {
+      const msg = budgetIssue(parsed.error.issues) || parsed.error.issues[0]?.message || "Invalid input";
+      return { ok: false, error: msg, fieldErrors: { budget: msg } };
+    }
+    const { ids, budget } = parsed.data;
+    const acct = await getActiveAccountId();
+    const targets = await db
+      .select({
+        id: parentCampaigns.id,
+        name: parentCampaigns.name,
+        network: parentCampaigns.network,
+        budgetLevel: parentCampaigns.budgetLevel,
+        budgetType: parentCampaigns.budgetType,
+        budgetEndDate: parentCampaigns.budgetEndDate,
+      })
+      .from(parentCampaigns)
+      .where(and(eq(parentCampaigns.accountId, acct), inArray(parentCampaigns.id, [...new Set(ids)])));
+    if (targets.length === 0) return { ok: false, error: "Campaign not found." };
+    const google = targets.find((t) => !budgetLevelsFor(t.network).includes(budget.level));
+    if (google) {
+      return {
+        ok: false,
+        error:
+          targets.length === 1
+            ? GOOGLE_BUDGET_LEVEL
+            : `“${google.name}” is a Google campaign — its budget is set on the campaign. Set Google campaigns separately.`,
+        fieldErrors: { budget: GOOGLE_BUDGET_LEVEL },
+      };
+    }
+    const changed = targets.filter(
+      (t) =>
+        t.budgetLevel !== budget.level ||
+        t.budgetType !== budget.type ||
+        (t.budgetEndDate ?? null) !== budget.endDate,
+    );
+    if (changed.length === 0) return { ok: true, updated: 0 };
+
+    await db
+      .update(parentCampaigns)
+      .set({ budgetLevel: budget.level, budgetType: budget.type, budgetEndDate: budget.endDate })
+      .where(
+        and(
+          eq(parentCampaigns.accountId, acct),
+          inArray(
+            parentCampaigns.id,
+            changed.map((t) => t.id),
+          ),
+        ),
+      );
+
+    for (const t of changed) {
+      await logAudit({
+        action: AUDIT_ACTIONS.PARENT_CAMPAIGN_BUDGET,
+        entityType: "parent_campaign",
+        entityId: t.id,
+        entityLabel: t.name,
+        actorUserId: user.id,
+        meta: {
+          level: budget.level,
+          type: budget.type,
+          endDate: budget.endDate,
+          was: t.budgetLevel ? `${t.budgetLevel}/${t.budgetType ?? ""}` : null,
+        },
+      });
+    }
+    // The caller stays on its page (the campaign page or the list): this
+    // render is its refresh.
+    revalidatePath("/campaigns", "layout");
+    return { ok: true, updated: changed.length };
   } catch (err) {
     return { ok: false, error: actionError(err, "campaign") };
   }
@@ -716,7 +841,12 @@ export async function deleteCampaign(
 
     // The id must exist AND belong to the active account — never trust the caller.
     const [target] = await db
-      .select({ id: campaigns.id, name: campaigns.name, parentId: campaigns.parentId })
+      .select({
+        id: campaigns.id,
+        name: campaigns.name,
+        parentId: campaigns.parentId,
+        adsetName: campaigns.adsetName,
+      })
       .from(campaigns)
       .where(and(eq(campaigns.accountId, acct), eq(campaigns.id, campaignId)))
       .limit(1);
@@ -744,6 +874,11 @@ export async function deleteCampaign(
       // were just deleted, so nothing references the rule anymore).
       await deleteRulesTargeting(tx, acct, { campaignId });
       await tx.delete(campaigns).where(eq(campaigns.id, campaignId));
+      // Its own budget history goes too (2026-12) — unless Meta's other
+      // platform row of the same ad set still carries it.
+      if (target.parentId) {
+        await deleteAdSetBudgetsIfOrphaned(tx, acct, target.parentId, target.adsetName);
+      }
       return { n, touches: touchesFromRecords(removed, { months: true }) };
     });
 

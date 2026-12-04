@@ -371,7 +371,7 @@ this map is still a rule you broke.
 
 ### Campaigns
 
-- TWO LEVELS: a `parent_campaigns` row is the UI's Campaign; every `campaign` identifier and stored key is the UI's AD SET.
+- TWO LEVELS: a `parent_campaigns` row is the UI's Campaign; every `campaign` identifier and stored key is the UI's AD SET. Its BUDGET setup is required (no "not tracked"); an upload records the budget for the file's last date, keyed by its real owner ("BUDGETS").
 - A perf row's ad set is a FK (`campaign_id`); the name format lives only in `buildCampaignName()`. A campaign is ONE group over its ad sets' records at every surface (the `parent_campaign` dimension · `parentCampaignIds` · the Canvas fold) — never a roll-up of ad-set ratios.
 
 → **`docs/decisions/campaigns.md`**

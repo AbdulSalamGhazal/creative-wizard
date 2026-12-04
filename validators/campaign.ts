@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { adNetworkEnum, campaignObjectiveEnum, platformEnum } from "@/lib/enums";
+import {
+  adNetworkEnum,
+  budgetLevelEnum,
+  budgetTypeEnum,
+  campaignObjectiveEnum,
+  platformEnum,
+} from "@/lib/enums";
 import { campaignNameHasSeparator } from "@/lib/campaign";
 
 /**
@@ -38,11 +44,41 @@ const adSetDraftsSchema = z
   .min(1, "Add at least one ad set")
   .max(50, "Register at most 50 ad sets at a time");
 
-/** "New campaign": the campaign and its first ad sets, on one screen. */
+/**
+ * A campaign's budget setup (2026-12, lib/campaign-budget.ts): where the
+ * budget lives and its kind; a lifetime budget names its end date. Required —
+ * there is no "not tracked". (Google's campaign-only rule needs the network,
+ * so the action checks it.)
+ */
+export const budgetSetupSchema = z
+  .object({
+    level: z.enum(budgetLevelEnum, { message: "Pick where the budget is set" }),
+    type: z.enum(budgetTypeEnum, { message: "Pick the budget type" }),
+    endDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the end date")
+      .nullable()
+      .optional(),
+  })
+  .refine((b) => b.type !== "lifetime" || !!b.endDate, {
+    message: "A lifetime budget needs its end date",
+    path: ["endDate"],
+  })
+  .transform((b) => ({ ...b, endDate: b.type === "lifetime" ? (b.endDate ?? null) : null }));
+export type BudgetSetupInput = z.infer<typeof budgetSetupSchema>;
+
+/** "New campaign": the campaign, its budget setup and its first ad sets. */
 export const createParentCampaignSchema = z.object({
   name: parentNameSchema,
   network: z.enum(adNetworkEnum),
+  budget: budgetSetupSchema,
   adSets: adSetDraftsSchema,
+});
+
+/** Set the budget of one campaign, or of many at once (the bulk setup). */
+export const setBudgetSetupSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1, "Pick at least one campaign").max(500),
+  budget: budgetSetupSchema,
 });
 
 /** "Add ad set" on a campaign's page. */

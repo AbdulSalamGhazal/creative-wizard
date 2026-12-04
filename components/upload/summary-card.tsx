@@ -15,9 +15,22 @@ interface Summary {
   dateRange: { from: string; to: string } | null;
   /** Absent on a summary from before R-082 (an open tab). */
   totals?: UploadTotals;
+  /** The budgets this file changes (2026-12); absent on an older summary. */
+  budgetChanges?: BudgetChangeRow[];
   upsert?: true;
   newRows?: number;
   updatedRows?: number;
+}
+
+/** One budget the file changes — `BudgetChangePreview` as the route sends it. */
+interface BudgetChangeRow {
+  campaign: string;
+  /** null = the campaign's own budget. */
+  adsetName: string | null;
+  date: string;
+  amount: number;
+  /** null = its first recording. */
+  previous: number | null;
 }
 
 export function SummaryCard({
@@ -29,6 +42,7 @@ export function SummaryCard({
 }) {
   const isUpsert = summary.upsert === true;
   const landing = summary.landingPages ?? [];
+  const budgetChanges = summary.budgetChanges ?? [];
   return (
     <div className="rounded-lg border border-pos/30 bg-pos/5 overflow-hidden">
       <div className="px-4 py-3 border-b border-pos/20 flex items-center gap-2">
@@ -100,6 +114,51 @@ export function SummaryCard({
                 </span>
               </li>
             ))}
+          </ul>
+        </div>
+      )}
+
+      {/* The budgets this file changes (2026-12) — one date, the file's last:
+          an export states the budget as of when it was exported. */}
+      {budgetChanges.length > 0 && (
+        <div className="px-4 pb-4 -mt-1">
+          <div className="text-eyebrow text-ink-3 mb-1.5">
+            Budget · {budgetChanges[0]!.date}
+          </div>
+          <ul className="divide-y divide-line rounded-md border border-line bg-surface-2 text-xs">
+            {budgetChanges.map((b) => {
+              const delta =
+                b.previous !== null && b.previous > 0 ? (b.amount - b.previous) / b.previous : null;
+              return (
+                <li
+                  key={`${b.campaign}\u0001${b.adsetName ?? ""}`}
+                  className="flex items-center justify-between gap-3 px-2.5 py-1.5"
+                >
+                  <span className="min-w-0 truncate text-ink-2" dir="auto">
+                    {b.campaign}
+                    {b.adsetName !== null && <span className="text-ink-3"> › {b.adsetName}</span>}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-ink">
+                    {b.previous === null ? (
+                      <>
+                        <span className="sr-only">first recorded budget </span>
+                        {usd(b.amount)}
+                      </>
+                    ) : (
+                      <>
+                        {usd(b.previous)} → {usd(b.amount)}
+                        {delta !== null && (
+                          <span className="ml-1.5 text-ink-3">
+                            {delta > 0 ? "+" : "−"}
+                            {Math.abs(Math.round(delta * 100))}%
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

@@ -15,6 +15,8 @@ import {
   uploadValidationSessions,
 } from "@/db/schema";
 import type { ParsedRow } from "@/csv/pipeline";
+import type { BudgetObservationDraft } from "@/csv/budgets";
+import { insertBudgetObservations } from "@/db/queries/campaign-budget";
 import {
   bulkUpdateMetricValues,
   type PerformanceMetricUpdate,
@@ -38,6 +40,8 @@ interface StoredPayload {
     updatedRows?: number;
   };
   rows: ParsedRow[];
+  /** The budgets to record (csv/budgets.ts); absent on a pre-budget session. */
+  budgets?: BudgetObservationDraft[];
   warnings: unknown[];
   /**
    * Upsert only: aligned 1:1 with `rows`. Each entry is the existing
@@ -432,6 +436,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // The file's budgets (2026-12) — in this transaction, through `tx`, tied
+    // to the batch so a rollback removes them. A pure-update upsert opens no
+    // batch: its budgets are recorded without one. A session validated before
+    // budgets existed carries none.
+    const budgetsRecorded = await insertBudgetObservations(
+      tx,
+      acct,
+      user.id,
+      batchId,
+      payload.budgets ?? [],
+    );
+
     // Tell whoever is routed for this event — inside the SAME transaction, so
     // a notification can never describe an import that rolled back.
     if (batchId) {
@@ -446,7 +462,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return { batchId, rowsImported: inserted, rowsUpdated: updated, upsert };
+    return { batchId, rowsImported: inserted, rowsUpdated: updated, upsert, budgetsRecorded };
   });
 
   // The claim found no session row — a concurrent commit already consumed the
@@ -482,6 +498,7 @@ export async function POST(request: NextRequest) {
       upsert: result.upsert,
       dateRange: payload.summary?.dateRange ?? null,
       creatives: payload.summary?.creatives ?? null,
+      budgetsRecorded: result.budgetsRecorded,
     },
     // Every row this commit wrote — inserted and updated alike — names its
     // creative, campaign and month (a record's identity can't change on an

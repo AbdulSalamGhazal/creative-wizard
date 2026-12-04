@@ -139,6 +139,15 @@ export function metaSummary(row: AuditSummaryInput): string | null {
         n ? `${plural(n, "ad set")} renamed with it` : null,
       ]);
     }
+    case "parent_campaign.budget": {
+      const level = m.level as string | undefined;
+      const type = m.type as string | undefined;
+      const end = m.endDate as string | undefined;
+      return join([
+        level === "campaign" ? "campaign budget" : level === "adset" ? "budget per ad set" : null,
+        type === "lifetime" ? (end ? `lifetime to ${end}` : "lifetime") : type === "daily" ? "daily" : null,
+      ]);
+    }
     case "parent_campaign.delete": {
       const sets = m.adSetsDeleted as number | undefined;
       const n = m.recordsDeleted as number | undefined;

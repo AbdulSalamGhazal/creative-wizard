@@ -19,6 +19,8 @@ import { ACCOUNT_A, ACCOUNT_B } from "./config";
  *    `parseCampaignName` does.
  */
 const USER = "11111111-1111-1111-1111-111111111111"; // seeded by the fixtures
+/** Every campaign is created with its budget setup (2026-12). */
+const CBO_DAILY = { level: "campaign", type: "daily", endDate: null } as const;
 
 vi.mock("@/lib/tenant", () => ({
   ACCOUNT_COOKIE: "ccms_account",
@@ -245,7 +247,7 @@ describe("a campaign as a comment / activity anchor", () => {
 
 describe("createParentCampaign / addAdSets", () => {
   it("registers the campaign and its ad sets together — one row per platform", async () => {
-    const res = await createParentCampaign({
+    const res = await createParentCampaign({ budget: CBO_DAILY,
       name: "Launch",
       network: "meta",
       adSets: [
@@ -280,7 +282,7 @@ describe("createParentCampaign / addAdSets", () => {
   });
 
   it("refuses a campaign that already exists on that network — and writes nothing", async () => {
-    const res = await createParentCampaign({
+    const res = await createParentCampaign({ budget: CBO_DAILY,
       name: "Camp One",
       network: "meta",
       adSets: [{ name: "New", objective: "Sales", platforms: ["instagram"] }],
@@ -291,14 +293,14 @@ describe("createParentCampaign / addAdSets", () => {
   });
 
   it("the same name on another network is its own campaign; a repeated ad-set name is refused by platform", async () => {
-    const tiktok = await createParentCampaign({
+    const tiktok = await createParentCampaign({ budget: CBO_DAILY,
       name: "Camp One",
       network: "tiktok",
       adSets: [{ name: "Broad", objective: "Sales", platforms: ["tiktok"] }],
     });
     expect(tiktok.ok).toBe(true);
     // "Camp One ➤ Broad" now exists on TikTok — a stored name is unique per brand.
-    const snap = await createParentCampaign({
+    const snap = await createParentCampaign({ budget: CBO_DAILY,
       name: "Camp One",
       network: "snapchat",
       adSets: [{ name: "Broad", objective: "Sales", platforms: ["snapchat"] }],
@@ -311,15 +313,15 @@ describe("createParentCampaign / addAdSets", () => {
   });
 
   it("refuses a platform outside the network, the separator, and an empty ad-set list", async () => {
-    const wrong = await createParentCampaign({
+    const wrong = await createParentCampaign({ budget: CBO_DAILY,
       name: "T",
       network: "tiktok",
       adSets: [{ name: "Broad", objective: "Sales", platforms: ["instagram"] }],
     });
     expect(wrong.ok).toBe(false);
     expect(wrong.adSetErrors?.[0]).toMatch(/Instagram isn.t part of a TikTok campaign/);
-    expect((await createParentCampaign({ name: "A ➤ B", network: "meta", adSets: [{ name: "x", objective: "Sales", platforms: ["instagram"] }] })).ok).toBe(false);
-    expect((await createParentCampaign({ name: "Bare", network: "meta", adSets: [] })).ok).toBe(false);
+    expect((await createParentCampaign({ budget: CBO_DAILY, name: "A ➤ B", network: "meta", adSets: [{ name: "x", objective: "Sales", platforms: ["instagram"] }] })).ok).toBe(false);
+    expect((await createParentCampaign({ budget: CBO_DAILY, name: "Bare", network: "meta", adSets: [] })).ok).toBe(false);
   });
 
   it("adds ad sets to an existing campaign, and refuses one it already has", async () => {

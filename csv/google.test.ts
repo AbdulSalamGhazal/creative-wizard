@@ -179,6 +179,8 @@ describe("google adapter", () => {
       "video_views_50",
       "video_views_75",
       "video_views_100",
+      // A Google budget is the campaign's — no ad-group budget (2026-12).
+      "adset_budget",
     ]);
     for (const f of googleAdapter.requiredFields) {
       expect(isFieldUnavailableOn(f, "google")).toBe(false);
