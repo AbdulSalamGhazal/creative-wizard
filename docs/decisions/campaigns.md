@@ -157,6 +157,12 @@
     (`deleteBudgetObservationsForBatch`, same transaction as the records).
     Deleting an ad set takes its budgets unless Meta's other platform row of
     the same name still carries them; deleting a campaign cascades.
+    **Renaming an ad set moves its budget history to the new name**
+    (`moveAdSetBudgetsOnRename`, inside `updateCampaign`'s transaction) under
+    the same sibling rule — the history is keyed by the NAME, so a rename that
+    left the rows behind made the old name a phantom owner, and the campaign's
+    budget counted it a second time once the next upload recorded the new
+    name (audit, 2026-12-05; pinned in `tests/db/campaign-budget.test.ts`).
   - ONE math path, `buildBudgetModel` (`lib/campaign-budget-model.ts`), for
     the campaign page, the ad-set strip, the list columns and the MCP. A
     budget carries forward from its latest observation (the latest WRITE wins

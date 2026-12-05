@@ -18,7 +18,8 @@ import {
   PORTFOLIO_LEVELS,
   type PortfolioLevel,
 } from "@/components/portfolio/portfolio-columns";
-import type { PortfolioCampaignRow, PortfolioParentRow } from "@/db/queries/portfolio";
+import type { PortfolioCampaignRow } from "@/db/queries/portfolio";
+import { isParentRow, portfolioTotals } from "@/components/portfolio/portfolio-totals";
 import { AD_NETWORK_LABEL, adSetPath, campaignPath } from "@/lib/campaign";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
@@ -45,8 +46,6 @@ export {
 const DASH = "—";
 const fRatio = (v: number | null) => roas(v);
 
-/** A CAMPAIGN-level row carries its ad-set count (an ad-set row doesn't). */
-const isParentRow = (r: PortfolioCampaignRow): r is PortfolioParentRow => "adSets" in r;
 
 /** Where a row's page is: an ad set by its stored name, a campaign by network + name. */
 const rowPath = (r: PortfolioCampaignRow): string =>
@@ -137,52 +136,7 @@ export function PortfolioTable({
   });
 
   // Weighted totals from the visible rows.
-  const totals = useMemo(() => {
-    const t = rows.reduce(
-      (acc, r) => {
-        acc.spend += r.spend;
-        acc.impressions += r.impressions;
-        acc.clicks += r.clicks;
-        acc.lpv += r.lpv ?? 0;
-        acc.orders += r.orders;
-        acc.revenue += r.revenue;
-        if (isParentRow(r)) acc.adSets += r.adSets;
-        // NULL ≠ 0: a step only sums over the rows that report it, and VOC's
-        // clicks only over rows that report LP views (the SQL guard's mirror).
-        if (r.lpv !== null) {
-          acc.lpvReported = (acc.lpvReported ?? 0) + r.lpv;
-          acc.lpvClicks += r.clicks;
-        }
-        if (r.addToCart !== null) acc.addToCart = (acc.addToCart ?? 0) + r.addToCart;
-        if (r.addPayment !== null) acc.addPayment = (acc.addPayment ?? 0) + r.addPayment;
-        return acc;
-      },
-      {
-        spend: 0,
-        impressions: 0,
-        clicks: 0,
-        lpv: 0,
-        orders: 0,
-        revenue: 0,
-        adSets: 0,
-        lpvReported: null as number | null,
-        lpvClicks: 0,
-        addToCart: null as number | null,
-        addPayment: null as number | null,
-      },
-    );
-    return {
-      ...t,
-      voc: t.lpvReported !== null && t.lpvClicks > 0 ? t.lpvReported / t.lpvClicks : null,
-      cpc: t.clicks > 0 ? t.spend / t.clicks : null,
-      cpa: t.orders > 0 ? t.spend / t.orders : null,
-      roas: t.spend > 0 ? t.revenue / t.spend : null,
-      aov: t.orders > 0 ? t.revenue / t.orders : null,
-      ctr: t.impressions > 0 ? t.clicks / t.impressions : null,
-      cpm: t.impressions > 0 ? (t.spend / t.impressions) * 1000 : null,
-      cvr: t.lpv > 0 ? t.orders / t.lpv : null,
-    };
-  }, [rows]);
+  const totals = useMemo(() => portfolioTotals(rows), [rows]);
 
   // Budget totals (2026-12): component sums over the rows that own their
   // budget — a CBO ad set's figure is its campaign's, so it is left out

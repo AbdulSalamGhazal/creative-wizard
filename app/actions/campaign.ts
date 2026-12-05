@@ -17,7 +17,10 @@ import {
 } from "@/lib/campaign";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { budgetLevelsFor } from "@/lib/campaign-budget";
-import { deleteAdSetBudgetsIfOrphaned } from "@/db/queries/campaign-budget";
+import {
+  deleteAdSetBudgetsIfOrphaned,
+  moveAdSetBudgetsOnRename,
+} from "@/db/queries/campaign-budget";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
 import { TouchCollector, touchesFromRecords } from "@/lib/audit-touches";
 import {
@@ -692,6 +695,8 @@ export async function updateCampaign(input: unknown): Promise<CampaignMutationRe
         name: campaigns.name,
         objective: campaigns.objective,
         platform: campaigns.platform,
+        parentId: campaigns.parentId,
+        adsetName: campaigns.adsetName,
         parentName: parentCampaigns.name,
         parentNetwork: parentCampaigns.network,
       })
@@ -763,6 +768,8 @@ export async function updateCampaign(input: unknown): Promise<CampaignMutationRe
         .update(campaigns)
         .set({ name, adsetName: adset, platform, objective })
         .where(and(eq(campaigns.id, id), eq(campaigns.accountId, acct)));
+      // Its budget history is keyed by the ad set's name — it follows the rename.
+      await moveAdSetBudgetsOnRename(tx, acct, current.parentId, current.adsetName, adset);
 
       if (objectiveChanged) {
         exclusionsReleased = await releaseStaleObjectiveStamps(tx, acct, id, objective, touched);

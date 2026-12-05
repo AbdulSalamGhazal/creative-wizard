@@ -1,0 +1,57 @@
+import type { PortfolioCampaignRow, PortfolioParentRow } from "@/db/queries/portfolio";
+
+/** A CAMPAIGN-level row carries its ad-set count (an ad-set row doesn't). */
+export const isParentRow = (r: PortfolioCampaignRow): r is PortfolioParentRow => "adSets" in r;
+
+/**
+ * The Campaigns list's footer: weighted totals over the visible rows, by
+ * component sums. A pure module (no "use client") so the NULL ≠ 0 rule it
+ * mirrors from `lib/metrics.ts` is pinned by a unit test.
+ */
+export function portfolioTotals(rows: readonly PortfolioCampaignRow[]) {
+  const t = rows.reduce(
+    (acc, r) => {
+      acc.spend += r.spend;
+      acc.impressions += r.impressions;
+      acc.clicks += r.clicks;
+      acc.orders += r.orders;
+      acc.revenue += r.revenue;
+      if (isParentRow(r)) acc.adSets += r.adSets;
+      // NULL ≠ 0: a step only sums over the rows that report it, and VOC's
+      // clicks and CvR's orders only over rows that report LP views (the SQL
+      // guard's mirror) — a Google row's orders have no LP view under them.
+      if (r.lpv !== null) {
+        acc.lpvReported = (acc.lpvReported ?? 0) + r.lpv;
+        acc.lpvClicks += r.clicks;
+        acc.lpvOrders += r.orders;
+      }
+      if (r.addToCart !== null) acc.addToCart = (acc.addToCart ?? 0) + r.addToCart;
+      if (r.addPayment !== null) acc.addPayment = (acc.addPayment ?? 0) + r.addPayment;
+      return acc;
+    },
+    {
+      spend: 0,
+      impressions: 0,
+      clicks: 0,
+      orders: 0,
+      revenue: 0,
+      adSets: 0,
+      lpvReported: null as number | null,
+      lpvClicks: 0,
+      lpvOrders: 0,
+      addToCart: null as number | null,
+      addPayment: null as number | null,
+    },
+  );
+  return {
+    ...t,
+    voc: t.lpvReported !== null && t.lpvClicks > 0 ? t.lpvReported / t.lpvClicks : null,
+    cpc: t.clicks > 0 ? t.spend / t.clicks : null,
+    cpa: t.orders > 0 ? t.spend / t.orders : null,
+    roas: t.spend > 0 ? t.revenue / t.spend : null,
+    aov: t.orders > 0 ? t.revenue / t.orders : null,
+    ctr: t.impressions > 0 ? t.clicks / t.impressions : null,
+    cpm: t.impressions > 0 ? (t.spend / t.impressions) * 1000 : null,
+    cvr: t.lpvReported !== null && t.lpvReported > 0 ? t.lpvOrders / t.lpvReported : null,
+  };
+}

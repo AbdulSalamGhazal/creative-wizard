@@ -218,6 +218,47 @@ export async function deleteAdSetBudgetsIfOrphaned(
     );
 }
 
+/**
+ * Renaming an ad set: its budget history follows it. The history is keyed by
+ * the ad set's NAME inside its campaign, so a rename that left the rows behind
+ * orphaned them under the old name — a phantom owner the campaign's total then
+ * counted a second time once the next upload recorded the new name. They stay
+ * put only when a sibling of the old name (Meta's other platform row) still
+ * carries them. Call it AFTER the ad set's own row is renamed, in its
+ * transaction.
+ */
+export async function moveAdSetBudgetsOnRename(
+  tx: Exec,
+  acct: string,
+  parentId: string,
+  from: string,
+  to: string,
+): Promise<void> {
+  if (from === to) return;
+  const [sibling] = await tx
+    .select({ id: campaigns.id })
+    .from(campaigns)
+    .where(
+      and(
+        eq(campaigns.accountId, acct),
+        eq(campaigns.parentId, parentId),
+        eq(campaigns.adsetName, from),
+      ),
+    )
+    .limit(1);
+  if (sibling) return;
+  await tx
+    .update(campaignBudgetObservations)
+    .set({ adsetName: to })
+    .where(
+      and(
+        eq(campaignBudgetObservations.accountId, acct),
+        eq(campaignBudgetObservations.parentId, parentId),
+        eq(campaignBudgetObservations.adsetName, from),
+      ),
+    );
+}
+
 export interface CampaignBudgetView extends BudgetModel {
   network: AdNetwork;
 }

@@ -80,6 +80,10 @@ as it stood before the restructure.*
     `completeRate`), while the ratios google fully supports (CTR, CPM, CPC,
     CPA, ROAS, AOV) and every plain SUM include it normally. A google-SCOPED
     block renders those rates as "—" (both sides empty), which is correct.
+    A total computed in the BROWSER from rows follows the same rule: the
+    Campaigns list footer sums CvR's orders, like VOC's clicks, only over the
+    rows that report LP views (`portfolio-table.tsx`; it summed every row's
+    orders until 2026-12-05, so a Google row overstated the footer CvR).
     Pinned by `lib/metrics.test.ts` (shape) and `tests/db/google.test.ts` (the
     number, against the real query, with the inflated value asserted NOT to
     appear).

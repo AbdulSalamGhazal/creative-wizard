@@ -40,7 +40,7 @@ import {
   campaignsNeedingBudgetSetup,
   insertBudgetObservations,
 } from "@/db/queries/campaign-budget";
-import { setCampaignBudgetSetup, deleteCampaign } from "@/app/actions/campaign";
+import { setCampaignBudgetSetup, deleteCampaign, updateCampaign } from "@/app/actions/campaign";
 import { rollbackBatch } from "@/app/actions/rollback";
 import { portfolioParentCampaignList } from "@/db/queries/portfolio";
 import { parentKey } from "@/lib/campaign";
@@ -140,6 +140,41 @@ describe("leaving with a batch or an ad set", () => {
     await record([draft()]);
     expect((await deleteCampaign(CAMPAIGN_1)).ok).toBe(true);
     expect(await observationsOf(PARENT_1)).toHaveLength(0);
+  });
+
+  it("renaming an ad set carries its budget history to the new name", async () => {
+    await record([draft()]);
+    const res = await updateCampaign({
+      id: CAMPAIGN_1,
+      adset: "Broad v2",
+      platform: "instagram",
+      objective: "Sales",
+    });
+    expect(res.ok).toBe(true);
+    // One owner under the new name — no phantom left under the old one.
+    expect((await observationsOf(PARENT_1)).map((o) => o.adsetName)).toEqual(["Broad v2"]);
+    const view = (await campaignBudgetView(PARENT_1, RANGE, "2026-01-03"))!;
+    expect(view.owners.map((o) => o.ownerName)).toEqual(["Broad v2"]);
+    expect(view.owners[0]!.current).toBe(150);
+  });
+
+  it("a rename leaves the history with a sibling that still has the old name", async () => {
+    await seedAdSet({
+      id: "44444444-4444-4444-4444-4444444440f1",
+      accountId: ACCOUNT_A,
+      campaign: "Camp One",
+      adset: "Broad",
+      platform: "facebook",
+    });
+    await record([draft()]);
+    const res = await updateCampaign({
+      id: CAMPAIGN_1,
+      adset: "Broad v2",
+      platform: "instagram",
+      objective: "Sales",
+    });
+    expect(res.ok).toBe(true);
+    expect((await observationsOf(PARENT_1)).map((o) => o.adsetName)).toEqual(["Broad"]);
   });
 });
 
