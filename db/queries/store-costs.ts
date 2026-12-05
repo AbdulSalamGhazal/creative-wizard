@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   creatives,
@@ -432,21 +432,49 @@ export async function attachNewSkus(
 ): Promise<number> {
   const { accountIds, orderIds, priorKeys } = written;
   if (accountIds.length === 0 || orderIds.length === 0) return 0;
-  const seen = await exec
+  // The written orders' unattached keys — read by order id, never the brand's
+  // whole history of unassigned lines (audit, 2026-12-05: every webhook
+  // regrouped all of them).
+  const writtenKeys = await exec
     .select({
       accountId: storeOrderItems.accountId,
       sku: sql<string>`${lineProductKey}`,
       name: sql<string | null>`MAX(${storeOrderItems.name})`,
-      seenElsewhere: sql<boolean>`bool_or(NOT (${inArray(storeOrderItems.storeOrderId, [...orderIds])}))`,
     })
     .from(storeOrderItems)
     .leftJoin(
       storeProductSkus,
       and(eq(storeProductSkus.accountId, storeOrderItems.accountId), eq(storeProductSkus.sku, lineProductKey)),
     )
-    .where(and(inArray(storeOrderItems.accountId, [...accountIds]), isNull(storeProductSkus.id), sql`${lineProductKey} IS NOT NULL`))
+    .where(
+      and(
+        inArray(storeOrderItems.storeOrderId, [...orderIds]),
+        isNull(storeProductSkus.id),
+        sql`${lineProductKey} IS NOT NULL`,
+      ),
+    )
     .groupBy(storeOrderItems.accountId, lineProductKey);
-  const fresh = seen.filter((f) => !f.seenElsewhere && !priorKeys.has(skuSightingKey(f.accountId, f.sku)));
+  const candidates = writtenKeys.filter((w) => !priorKeys.has(skuSightingKey(w.accountId, w.sku)));
+  if (candidates.length === 0) return 0;
+  // A first sighting only: which of those keys another order already carries.
+  // Both arms probe `store_order_items_account_sku_idx` (a key is its SKU, or
+  // its name when the SKU is NULL).
+  const keys = [...new Set(candidates.map((c) => c.sku))];
+  const elsewhere = await exec
+    .selectDistinct({ accountId: storeOrderItems.accountId, key: sql<string>`${lineProductKey}` })
+    .from(storeOrderItems)
+    .where(
+      and(
+        inArray(storeOrderItems.accountId, [...accountIds]),
+        not(inArray(storeOrderItems.storeOrderId, [...orderIds])),
+        or(
+          inArray(storeOrderItems.sku, keys),
+          and(isNull(storeOrderItems.sku), inArray(storeOrderItems.name, keys)),
+        ),
+      ),
+    );
+  const seenBefore = new Set(elsewhere.map((e) => skuSightingKey(e.accountId, e.key)));
+  const fresh = candidates.filter((c) => !seenBefore.has(skuSightingKey(c.accountId, c.sku)));
   if (fresh.length === 0) return 0;
   const known = await exec
     .select({

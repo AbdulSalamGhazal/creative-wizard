@@ -22,6 +22,10 @@
   ACTIVITY and FRESHNESS scans only: terminations come from the one cached
   `brandOverrides()` read (with each row's `terminated_at::date`), filtered
   by day in JS (W2-3, 2026-10; the Dashboard read the table three times).
+- The status scans read the brand's whole spend history, so they grow with
+  it. **Kept as they are** (audit, 2026-12-06, user decision "not now"): the
+  real fix is a stored last-spend table every record writer and exclusion
+  flip must keep in step — revisit when pages slow or production shows it.
   Reconstructing SEVERAL days is still ONE activity scan and ONE freshness
   scan — a `MAX(date) FILTER (WHERE date <= day)` per day over
   `date <= latest day` — never a pair of scans per day (2026-11).

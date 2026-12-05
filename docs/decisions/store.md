@@ -71,7 +71,9 @@
   `IS_REFUNDED_SQL` mirror `orderStatusTone` and a DB test pins them to it. A
   status is a flag: every order still counts in every total.
 - **Returning = not the customer's first order with the brand, EVER** — the
-  rank runs over every order of the brand, not the range. A customer is the
+  rank runs over the brand's orders, not the range's: every order up to the
+  range's end of every customer the range has (an order's rank needs only
+  those before it — the audit, 2026-12-05, trimmed it from every order). A customer is the
   phone, else `id:<salla_customer_id>`; it is a join key and is never shown.
   `history_from` (the brand's first order) is stated in the ⓘ because nothing
   before it can count.
@@ -249,6 +251,9 @@
   sighting is auto-placed** (2026-12-05): one that already had an order line
   — in another order, or in the orders being rewritten, read before their
   lines are replaced — stays where the user left it, Unassigned included.
+  It reads the WRITTEN orders' keys, then probes the (account, sku) index for
+  them in other orders — never the brand's whole history of unassigned lines
+  on every webhook (audit, 2026-12-05).
   The scan used to take every SKU no product held on every feed write, so
   "Move to Unassigned" was undone by the next order of a matching name. The
   cost of the rule: an Unassigned SKU does not join a product the user

@@ -1,4 +1,5 @@
-import { and, eq, gt, gte, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, gt, gte, inArray, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import {
   campaigns,
@@ -144,6 +145,9 @@ function scopedStatus(
  * read (which ad sets a campaign has — its status and its count), never a
  * second scan of the records.
  */
+/** An ad set as the OUTER row of a "spent before" probe (the probe joins `campaigns` itself). */
+const drawnAdSet = alias(campaigns, "drawn_ad_set");
+
 export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
   const acct = await getActiveAccountId();
   const level: CanvasLevel = f.level ?? "adset";
@@ -177,7 +181,7 @@ export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
     before.push(inArray(performanceRecords.platform, f.platforms));
   }
 
-  const [rows, creativeStatuses, campaignStatuses, freshness, windowHours, ratingConfig, priorCreatives, priorCampaigns, registry] = await Promise.all([
+  const [rows, creativeStatuses, campaignStatuses, freshness, windowHours, ratingConfig, registry] = await Promise.all([
     db
       .select({
         campaignId: campaigns.id,
@@ -218,22 +222,6 @@ export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
     getActiveStatusWindowHours(),
     // The Rate lens's rules — cached per request, shared with the legend.
     getRatingConfig(),
-    db
-      .selectDistinct({ id: performanceRecords.creativeId })
-      .from(performanceRecords)
-      .where(and(...before)),
-    // Who spent before, on the campaign side — at the level being drawn: a
-    // campaign launched only if NONE of its ad sets had spent before.
-    level === "campaign"
-      ? db
-          .selectDistinct({ id: campaigns.parentId })
-          .from(performanceRecords)
-          .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
-          .where(and(...before))
-      : db
-          .selectDistinct({ id: performanceRecords.campaignId })
-          .from(performanceRecords)
-          .where(and(...before)),
     // Campaign level only: which ad sets each campaign HAS (the registry, not
     // the records) — its status is "any ad set active", and that ad set may
     // have no spend inside an old range.
@@ -243,6 +231,61 @@ export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
           .from(campaigns)
           .where(eq(campaigns.accountId, acct))
       : Promise.resolve([] as Array<{ id: string; parentId: string | null }>),
+  ]);
+  // Who spent before the range — asked only of what the scan DREW, one
+  // EXISTS probe each (it stops at the first earlier spend), never a DISTINCT
+  // over the brand's whole history before the range (audit, 2026-12-05). On
+  // the campaign side, at the level being drawn: a campaign launched only if
+  // NONE of its ad sets had spent before.
+  const scannedCreativeIds = [...new Set(rows.map((r) => r.creativeId))];
+  const drawnSides =
+    level === "campaign"
+      ? [...new Set(rows.flatMap((r) => (r.parentId === null ? [] : [r.parentId])))]
+      : [...new Set(rows.map((r) => r.campaignId))];
+  const earlier = (link: SQL) =>
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(performanceRecords)
+        .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
+        .where(and(...before, link)),
+    );
+  const [priorCreatives, priorCampaigns] = await Promise.all([
+    scannedCreativeIds.length === 0
+      ? Promise.resolve([] as Array<{ id: string }>)
+      : db
+          .select({ id: creatives.id })
+          .from(creatives)
+          .where(
+            and(
+              eq(creatives.accountId, acct),
+              inArray(creatives.id, scannedCreativeIds),
+              earlier(sql`${performanceRecords.creativeId} = ${creatives.id}`),
+            ),
+          ),
+    drawnSides.length === 0
+      ? Promise.resolve([] as Array<{ id: string | null }>)
+      : level === "campaign"
+        ? db
+            .select({ id: parentCampaigns.id })
+            .from(parentCampaigns)
+            .where(
+              and(
+                eq(parentCampaigns.accountId, acct),
+                inArray(parentCampaigns.id, drawnSides),
+                earlier(sql`${campaigns.parentId} = ${parentCampaigns.id}`),
+              ),
+            )
+        : db
+            .select({ id: drawnAdSet.id })
+            .from(drawnAdSet)
+            .where(
+              and(
+                eq(drawnAdSet.accountId, acct),
+                inArray(drawnAdSet.id, drawnSides),
+                earlier(sql`${performanceRecords.campaignId} = ${drawnAdSet.id}`),
+              ),
+            ),
   ]);
   const sideNodeId = level === "campaign" ? parentNodeId : campaignNodeId;
   const spentBefore = new Set<string>([

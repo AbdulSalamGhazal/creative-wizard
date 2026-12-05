@@ -8,7 +8,7 @@
  * else writes `campaign_budget_observations`; the campaign's setup is written
  * by the campaign actions (app/actions/campaign.ts).
  */
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   campaignBudgetObservations,
@@ -327,7 +327,34 @@ export async function campaignBudgetViews(
       })
       .from(performanceRecords)
       .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
-      .where(and(eq(performanceRecords.accountId, acct), inArray(campaigns.parentId, ids)))
+      .where(
+        and(
+          eq(performanceRecords.accountId, acct),
+          inArray(campaigns.parentId, ids),
+          // A DAILY budget reads nothing before the range: its utilization and
+          // its line are in-range, and an ad set whose last spend is earlier
+          // draws no day either way. A LIFETIME one is spend to date — all of
+          // it (audit, 2026-12-05: every list render read all-time spend).
+          range.from
+            ? or(
+                gte(performanceRecords.date, range.from),
+                inArray(
+                  campaigns.parentId,
+                  db
+                    .select({ id: parentCampaigns.id })
+                    .from(parentCampaigns)
+                    .where(
+                      and(
+                        eq(parentCampaigns.accountId, acct),
+                        inArray(parentCampaigns.id, ids),
+                        eq(parentCampaigns.budgetType, "lifetime"),
+                      ),
+                    ),
+                ),
+              )
+            : undefined,
+        ),
+      )
       .groupBy(campaigns.parentId, campaigns.adsetName, performanceRecords.date),
     // The lists' own status (cached per request — no new scan): only a LIVE
     // ad set's budget is part of the campaign's current one.

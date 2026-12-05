@@ -715,6 +715,13 @@
       "when": 1796501355043,
       "tag": "0101_budget_level_since",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796504940492,
+      "tag": "0102_drop_perf_platform_date_idx",
+      "breakpoints": true
     }
   ]
 }

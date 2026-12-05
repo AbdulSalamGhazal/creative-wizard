@@ -8,6 +8,9 @@
 
 ## Invariants
 
+- **Every record keeps its original row in `raw_payload`**, unread by the app
+  — the PRD's "query platform fields later", and the only copy of the row.
+  Kept on purpose (audit, 2026-12-06, user decision) though nothing reads it.
 - **Budgets ride the ads upload (2026-12).** Two optional money fields,
   `campaign_budget` and `adset_budget` (Google: campaign only), become
   REQUIRED per campaign by its budget setup; a campaign without one blocks

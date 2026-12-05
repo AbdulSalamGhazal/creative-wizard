@@ -1,0 +1,1 @@
+DROP INDEX "perf_platform_date_idx";

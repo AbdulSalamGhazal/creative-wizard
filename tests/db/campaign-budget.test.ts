@@ -96,6 +96,20 @@ describe("recording and reading a budget", () => {
     expect(view.changes).toHaveLength(1);
   });
 
+  it("a daily budget reads only the range; a lifetime one still counts spend to date (audit, 2026-12-05)", async () => {
+    await record([draft()]);
+    const LATER = { from: "2026-01-02", to: "2026-01-03" };
+    const daily = (await campaignBudgetView(PARENT_1, LATER, "2026-01-03"))!;
+    const full = (await campaignBudgetView(PARENT_1, RANGE, "2026-01-03"))!;
+    const broad = (v: typeof daily) => v.owners.find((o) => o.ownerName === "Broad")!;
+    expect(broad(daily).spend).toBeLessThan(broad(full).spend);
+    expect(daily.daily.map((d) => d.date)).toEqual(["2026-01-02", "2026-01-03"]);
+
+    await setCampaignBudgetSetup({ ids: [PARENT_1], budget: { level: "adset", type: "lifetime", endDate: "2026-02-01" } });
+    const life = (await campaignBudgetView(PARENT_1, LATER, "2026-01-03"))!;
+    expect(broad(life).spend).toBe(broad(full).spend); // 01-01 included
+  });
+
   it("previews only the budgets a file changes", async () => {
     await record([draft()]);
     const preview = await budgetChangesPreview(ACCOUNT_A, [

@@ -1194,7 +1194,9 @@ export const performanceRecords = pgTable(
       t.campaignId,
       t.date,
     ),
-    platformDateIdx: index("perf_platform_date_idx").on(t.platform, t.date),
+    // (No `(platform, date)` index: every read is account-scoped, and
+    // `perf_account_platform_date_idx` below leads with the account — the
+    // brand-less one only slowed every write. Dropped by the audit, 2026-12-05.)
     // The per-platform freshness reads (W2-9, 2026-10): `platformHorizons()`
     // and the first-day reads ask MAX/MIN(date) PER PLATFORM for one brand,
     // with no `spend > 0` predicate, so the partial indexes below can't serve

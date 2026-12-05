@@ -13,7 +13,9 @@
 - **TWO CLOCKS, LOCKED.** The RANGE decides whether an edge EXISTS; the STATUS
   WINDOW decides whether it is LIVE. Never merge them.
 - ONE aggregation scan builds every edge and both node sets; statuses derive
-  from the cached status inputs — never another status scan.
+  from the cached status inputs — never another status scan. "Spent before
+  the range" (Launched) is asked only of the DRAWN nodes, one EXISTS probe
+  each, after the scan — never a DISTINCT over the history before the range.
 - Node totals are the entity's TRUE range spend: the status filter and the
   scale cap HIDE things, they never restate a number.
 - `@xyflow/react` has exactly ONE importer, lazily loaded — do not import it
@@ -398,9 +400,11 @@ as it stood before the restructure.*
     the MCP inside the existing patterns tool.
   - **How it's computed:** the graph scan already starts at the range's first
     day; it now also takes each pair's first real-spend day in the range, and
-    two parallel `SELECT DISTINCT` lookups (creative ids, campaign ids) find
-    who had real spend BEFORE the range — `perf_account_date_idx` covers the
-    `date < from` scan. A node's first in-range day survives only if it isn't
+    two parallel lookups (creatives, ad sets or campaigns) find which DRAWN
+    nodes had real spend BEFORE the range — an EXISTS probe per node that
+    stops at the first earlier spend (until the audit, 2026-12-05, two
+    `SELECT DISTINCT` scans over every record before the range, which grew
+    with history). A node's first in-range day survives only if it isn't
     in that set. Idle creatives never launch (no spend in the range).
   - **Placement:** informational, so the chip sits after the problem chips
     (no live · idle · losing · leaning · winners · launched · most shared).

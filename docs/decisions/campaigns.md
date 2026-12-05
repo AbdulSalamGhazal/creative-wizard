@@ -169,7 +169,9 @@
     a day). Daily utilization = Σ spend ÷ Σ budget over the range's days that
     had a budget; lifetime = spend to date ÷ the current budget, banded by
     PACE against the flight. Spend is RAW — exclusions never apply (the
-    platform's budget against what the platform spent). Bands: < 80% under
+    platform's budget against what the platform spent). A DAILY budget's
+    spend read starts at the range (nothing before it can count); a
+    LIFETIME one reads all of it — spend to date (audit, 2026-12-05). Bands: < 80% under
     (behind colour), ≥ 95% capped (ahead colour), between says nothing.
   - **A stopped ad set's budget is not the campaign's** (audit, 2026-12-05,
     user decision): the campaign's CURRENT budget sums only the ad sets the

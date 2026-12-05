@@ -309,8 +309,18 @@ export async function storeInsightsKpis(
                  ${storeOrders.createdAt} AS created_at, ${customerKey} AS ck
             FROM ${storeOrders}
            WHERE ${storeOrders.accountId} = ${acct}
+             -- An order's rank needs only the orders BEFORE it, so nothing
+             -- after the range, and only the customers the range has (audit,
+             -- 2026-12-05: it ranked every order the brand ever had).
+             AND ${storeOrders.orderDate} <= ${to}
         ) s
        WHERE s.ck IS NOT NULL
+         AND s.ck IN (
+           SELECT ${customerKey} FROM ${storeOrders}
+            WHERE ${storeOrders.accountId} = ${acct}
+              AND ${storeOrders.orderDate} >= ${from}
+              AND ${storeOrders.orderDate} <= ${to}
+         )
     ), base AS MATERIALIZED (
       SELECT ${storeOrders.totalAmount} AS t,
              ${IS_CANCELLED_SQL} AS cancelled,
