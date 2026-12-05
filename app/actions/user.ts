@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/auth";
+import { endSessions, requirePermission } from "@/lib/auth";
 import { setSessionCookie } from "@/lib/auth-cookie";
 import {
   accounts,
@@ -410,10 +410,8 @@ export async function adminSetPassword(input: unknown): Promise<UserMutationResu
     if (refusal) return { ok: false, error: refusal };
 
     const hash = await hashPassword(parsed.data.password);
-    await db
-      .update(users)
-      .set({ passwordHash: hash, sessionsRevokedAt: new Date() })
-      .where(eq(users.id, parsed.data.userId));
+    // Ends their sessions AND every API key and connected client of theirs.
+    await endSessions(parsed.data.userId, new Date(), { passwordHash: hash });
     if (parsed.data.userId === me.id) await setSessionCookie(me.id);
 
     try {
@@ -525,7 +523,7 @@ export async function endUserSessions(input: unknown): Promise<UserMutationResul
     const refusal = teamGuard(await managerScope(me), { kind: "sessions", target });
     if (refusal) return { ok: false, error: refusal };
 
-    await db.update(users).set({ sessionsRevokedAt: new Date() }).where(eq(users.id, userId));
+    await endSessions(userId, new Date());
     // No revalidation: nothing the Team page shows has changed (W2-1).
     await logAudit({
       action: AUDIT_ACTIONS.USER_SESSIONS_END,

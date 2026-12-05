@@ -37,7 +37,15 @@ import {
   signOut,
   signOutEverywhere,
 } from "@/app/actions/session";
-import { adminSetPassword } from "@/app/actions/user";
+import { adminSetPassword, endUserSessions } from "@/app/actions/user";
+import { createApiToken, verifyApiToken } from "@/lib/api-token";
+import {
+  createAuthorizationCode,
+  exchangeAuthorizationCode,
+  registerClient,
+  s256Challenge,
+  verifyAccessToken,
+} from "@/lib/oauth";
 import { resetAndSeed, USER as ADMIN } from "./fixtures";
 
 const EMAIL = "member@test.local";
@@ -179,6 +187,105 @@ describe("an admin reset ends every session of that person", () => {
     const reissued = jar.get(SESSION_COOKIE)!;
     expect(await whoIs(reissued)).toBe(ADMIN);
     expect(await whoIs(adminCookie)).toBeNull();
+  });
+});
+
+/**
+ * Ending sessions ends the OTHER ways in too (user decision 2026-12-05): a
+ * personal API key, a connected client's tokens and a code not yet exchanged.
+ * Each of the four writers is driven through its real action.
+ */
+describe("ending sessions also disconnects API keys and connected clients", () => {
+  const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+  const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+
+  /** One of everything a person can hold, each checked working first. */
+  async function holdings(userId: string) {
+    const key = (await createApiToken(userId, "laptop")).raw;
+    const c = await registerClient({
+      clientName: "Claude",
+      redirectUris: [CALLBACK],
+      tokenEndpointAuthMethod: "none",
+    });
+    const mint = () =>
+      createAuthorizationCode({
+        clientId: c.clientId,
+        userId,
+        redirectUri: CALLBACK,
+        codeChallenge: s256Challenge(VERIFIER),
+      });
+    const exchange = async (code: string) =>
+      exchangeAuthorizationCode({ code, clientId: c.clientId, redirectUri: CALLBACK, codeVerifier: VERIFIER });
+    const grant = await exchange(await mint());
+    if (!grant.ok) throw new Error("grant failed");
+    const pending = await mint();
+    expect((await verifyApiToken(`Bearer ${key}`))?.user.id).toBe(userId);
+    expect((await verifyAccessToken(`Bearer ${grant.accessToken}`))?.user.id).toBe(userId);
+    return {
+      /** What still works: the key, the connected client, the pending code. */
+      async working() {
+        return {
+          key: (await verifyApiToken(`Bearer ${key}`)) !== null,
+          client: (await verifyAccessToken(`Bearer ${grant.accessToken}`)) !== null,
+          code: (await exchange(pending)).ok,
+        };
+      },
+    };
+  }
+  const NONE = { key: false, client: false, code: false };
+
+  it("Sign out everywhere", async () => {
+    const held = await holdings(MEMBER);
+    const cookie = await deviceCookie(EMAIL, PW);
+    jar.clear();
+    jar.set(SESSION_COOKIE, cookie);
+    await expect(signOutEverywhere()).rejects.toThrow();
+    expect(await held.working()).toEqual(NONE);
+  });
+
+  it("a password change — and a key made AFTER it works", async () => {
+    const held = await holdings(MEMBER);
+    const cookie = await deviceCookie(EMAIL, PW);
+    jar.clear();
+    jar.set(SESSION_COOKIE, cookie);
+    const res = await changePassword({
+      currentPassword: PW,
+      newPassword: "member-password-2",
+      confirmPassword: "member-password-2",
+    });
+    expect(res).toEqual({ ok: true });
+    expect(await held.working()).toEqual(NONE);
+    // The new password took, in the same write.
+    expect(await whoIs(await deviceCookie(EMAIL, "member-password-2"))).toBe(MEMBER);
+    const fresh = (await createApiToken(MEMBER, "new laptop")).raw;
+    expect((await verifyApiToken(`Bearer ${fresh}`))?.user.id).toBe(MEMBER);
+  });
+
+  it("an admin's reset and an admin's sign-out end the member's — never the admin's own", async () => {
+    const member = await holdings(MEMBER);
+    const admin = await holdings(ADMIN);
+    const adminCookie = await deviceCookie("harness@test.local", "admin-password-1");
+    jar.clear();
+    jar.set(SESSION_COOKIE, adminCookie);
+    expect(await adminSetPassword({ userId: MEMBER, password: "reset-password-1" })).toEqual({ ok: true });
+    expect(await member.working()).toEqual(NONE);
+    // The pending code was spent by the check above; the key and client are what matter.
+    expect(await admin.working()).toMatchObject({ key: true, client: true });
+
+    const again = await holdings(MEMBER);
+    jar.clear();
+    jar.set(SESSION_COOKIE, adminCookie);
+    expect((await endUserSessions({ userId: MEMBER })).ok).toBe(true);
+    expect(await again.working()).toEqual(NONE);
+  });
+
+  it("plain Sign out (this device) disconnects nothing", async () => {
+    const held = await holdings(MEMBER);
+    const cookie = await deviceCookie(EMAIL, PW);
+    jar.clear();
+    jar.set(SESSION_COOKIE, cookie);
+    await expect(signOut()).rejects.toThrow();
+    expect(await held.working()).toEqual({ key: true, client: true, code: true });
   });
 });
 

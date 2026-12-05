@@ -61,7 +61,13 @@
   menu items, audited `auth.signout` / `auth.signout_everywhere`); a
   password change ends the others and re-issues the current cookie; an
   admin reset ends all of the target's. Middleware stays DB-free — never
-  move this check there.
+  move this check there. **Ending sessions also ends every other way in
+  (2026-12-05, user decision):** the person's personal API keys and OAuth
+  grants are revoked and any unexchanged authorization code is spent, in
+  ONE transaction with the stamp — `endSessions` (`lib/auth.ts`) is the one
+  writer for sign-out-everywhere, a password change, an admin reset and an
+  admin's "Sign out everywhere". Plain "Sign out" disconnects nothing.
+  Pinned in `tests/db/sessions.test.ts`.
 - **Every audit write names what it touched (2026-11).** An event that
   affects any `auditTouchEntityEnum` entity (creative, ad set, campaign,
   budget month, price version, landing page) passes them through
@@ -380,6 +386,19 @@ D3 behaviour. The password change and the admin reset are unchanged. Each
 sign-out audits under its own action, and the two-device test in
 `tests/db/sessions.test.ts` pins both (3 of its 7 cases fail on the D3
 code).
+
+**The keys that outlived a password change (2026-12-05).** The system audit
+found the stamp was read by `auth()` alone: a personal API key and an OAuth
+grant resolve their user through `loadUserById`, which never looks at it, so
+a password changed because something leaked left a leaked key or connected
+client working until someone revoked it by hand. Asked whether ending
+sessions should disconnect them too, the user said yes. They are revoked as
+ROWS (`revoked_at`; a pending code's `consumed_at`), not compared with a
+second stamp, so the Account page's key and connection lists stay true, and
+`endSessions` writes them in one transaction with the stamp and, for a
+password change, the new hash — the three sites that used to write the stamp
+inline now call it. Deactivating or removing a member was already covered:
+identity refuses a gone person's keys and grants.
 
 
 ### The Team page could not let anyone go (D4, 2026-11-06)

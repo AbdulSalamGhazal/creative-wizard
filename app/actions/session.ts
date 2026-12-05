@@ -235,10 +235,8 @@ export async function changePassword(input: unknown): Promise<ChangePasswordResu
       return { ok: false, error: "Current password is incorrect." };
     }
     const newHash = await hashPassword(newPassword);
-    await db
-      .update(users)
-      .set({ passwordHash: newHash, sessionsRevokedAt: new Date() })
-      .where(eq(users.id, me.id));
+    // Ends the other sessions AND every API key and connected client.
+    await endSessions(me.id, new Date(), { passwordHash: newHash });
     // Signed at or after the stamp above, so this device stays signed in.
     await setSessionCookie(me.id);
 

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { users } from "@/db/schema";
+import { apiTokens, oauthCodes, oauthTokens, users } from "@/db/schema";
 import { readSession, sessionRevoked } from "@/lib/auth-cookie";
 import { getTenantContext } from "@/lib/tenant-context";
 import {
@@ -112,9 +112,45 @@ async function loadUserRow(
  * out on its next request (D3). The caller that wants to KEEP the current
  * device signed in re-issues its cookie afterwards (`setSessionCookie`),
  * which is signed at or after `at`.
+ *
+ * It ends the person's OTHER ways in too (user decision 2026-12-05): every
+ * personal API key and every OAuth grant is revoked, and an authorization
+ * code not yet exchanged is spent — a password changed because something
+ * leaked must not leave a leaked key or a connected client working. They are
+ * REVOKED rows, not a second stamp to compare, so the Account page's lists
+ * stay true. One transaction with the stamp (and the new password hash, when
+ * that is why the sessions end): never the stamp without the revocations.
+ *
+ * THE one writer for "sign out everywhere", a password change and an admin's
+ * reset or sign-out. Deactivating or removing a member stamps on its own:
+ * identity already refuses their keys and grants (`loadUserRow`).
  */
-export async function endSessions(userId: string, at: Date): Promise<void> {
-  await db.update(users).set({ sessionsRevokedAt: at }).where(eq(users.id, userId));
+export async function endSessions(
+  userId: string,
+  at: Date,
+  opts: { passwordHash?: string } = {},
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({
+        sessionsRevokedAt: at,
+        ...(opts.passwordHash ? { passwordHash: opts.passwordHash } : {}),
+      })
+      .where(eq(users.id, userId));
+    await tx
+      .update(apiTokens)
+      .set({ revokedAt: at })
+      .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt)));
+    await tx
+      .update(oauthTokens)
+      .set({ revokedAt: at })
+      .where(and(eq(oauthTokens.userId, userId), isNull(oauthTokens.revokedAt)));
+    await tx
+      .update(oauthCodes)
+      .set({ consumedAt: at })
+      .where(and(eq(oauthCodes.userId, userId), isNull(oauthCodes.consumedAt)));
+  });
 }
 
 /**
