@@ -287,10 +287,9 @@ export function BudgetPlanEditor({
       ),
     };
     setDraft(nextDraft);
-    // A stored weight below the editor's floor (a legacy row, or one written
-    // before the bounds tightened) would fail save validation with a raw zod
-    // message. Clamp it into range as the draft loads — what you see is what
-    // saves.
+    // A stored weight outside the bounds (a hand-written row) would fail save
+    // validation with a raw zod message. Clamp it into range as the draft
+    // loads — what you see is what saves.
     const nextWeights = Object.fromEntries(
       Object.entries(data.dayWeightOverrides).map(([day, w]) => [
         Number(day),

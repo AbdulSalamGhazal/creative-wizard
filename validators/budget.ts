@@ -4,7 +4,10 @@ import { csvEnum } from "@/validators/shared";
 import {
   BUDGET_OBJECTIVES,
   PLAN_MODES,
+  WEIGHT_MAX,
+  WEIGHT_MIN,
   clampRangeMonths,
+  daysInMonth,
   isValidIsoDate,
   mergeAllocationsToBuckets,
   monthEndIso,
@@ -50,14 +53,11 @@ export function resolveBudgetRange(
 }
 
 /**
- * Day-weight bounds — these MIRROR the Plan editor's clamp (0.5 step, 0.5..10)
- * so a hand-rolled request can't store a weight the UI could never produce.
- * `lib/budget.ts` `validateWeight` stays looser on purpose (> 0, ≤ 10): it
- * guards values READ back from the DB, where a legacy row may sit below 0.5 and
- * must keep working (and keep copying) rather than break the month.
+ * Day-weight bounds — defined ONCE in `lib/budget.ts` (0 = a day off … 1000)
+ * and re-exported here, so the wire schema, the writer and the reader agree.
+ * There is no grid: the editor stores exactly what was typed.
  */
-export const WEIGHT_MIN = 0.5;
-export const WEIGHT_MAX = 10;
+export { WEIGHT_MAX, WEIGHT_MIN };
 
 /** One day-grain cell of a daily-mode plan. */
 export const planDayCellSchema = z.object({
@@ -116,6 +116,17 @@ export const planSchema = z.object({
   }
   if (plan.mode === "curve" && plan.targetRoas !== null) {
     ctx.addIssue({ code: "custom", message: "A target ROAS is only for day-by-day plans." });
+  }
+  // A day may be off (weight 0), but not the whole month: with every day at 0
+  // the curve has nothing to divide and the plan would pace as nothing at all.
+  if (plan.mode === "curve" && MONTH_KEY.test(plan.month)) {
+    const monthDays = daysInMonth(monthStartIso(plan.month));
+    const off = new Set(
+      plan.dayWeights.filter((w) => w.weight === 0 && w.day <= monthDays).map((w) => w.day),
+    );
+    if (off.size >= monthDays) {
+      ctx.addIssue({ code: "custom", message: "Every day is off — leave at least one day on." });
+    }
   }
 });
 

@@ -1362,7 +1362,7 @@ export const budgetTargets = pgTable(
 /**
  * Day-weight overrides for the Budget plan curve. Only NON-1 weights are
  * stored — an absent day means weight 1, so a month with no rows is exactly
- * the linear v1 curve. Weights (code-validated > 0, ≤ 10) normalize into a
+ * the linear v1 curve. Weights (code-validated 0..1000, 0 = a day off) normalize into a
  * fraction-of-month curve that drives BOTH spend and revenue pacing/projection
  * (one curve — user decision). Tenant table (§4.1).
  */
@@ -1375,7 +1375,9 @@ export const budgetDayWeights = pgTable(
     month: date("month").notNull(),
     /** Day of month, 1..31 (code-validated ≤ the month's real length). */
     day: smallint("day").notNull(),
-    weight: numeric("weight", { precision: 6, scale: 2 }).notNull(),
+    /** 0 = a day off … 1000; six decimals so a typed amount lands to the cent
+     *  (`WEIGHT_DECIMALS` in lib/budget.ts — keep the two in step). */
+    weight: numeric("weight", { precision: 12, scale: 6 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({

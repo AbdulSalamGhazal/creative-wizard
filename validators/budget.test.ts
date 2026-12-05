@@ -17,29 +17,32 @@ const base = {
 const withWeight = (weight: number) =>
   planSchema.safeParse({ ...base, dayWeights: [{ day: 27, weight }] });
 
-// The server rejects any day weight the Plan editor's clamp could not have
-// produced (0.5..10). `validateWeight` in lib/budget.ts stays looser on purpose
-// — it guards values read back FROM the DB (a legacy sub-0.5 row must keep
-// working and keep copying), not values coming IN over the wire.
+// One pair of bounds for the wire, the writer and the reader (lib/budget.ts):
+// 0 is a day off, there is no grid, and the ceiling is 1000.
 describe("planSchema day-weight bounds", () => {
-  it("accepts the clamp's endpoints and a normal payday weight", () => {
-    for (const w of [WEIGHT_MIN, 1, 3, WEIGHT_MAX]) {
+  it("accepts the endpoints and any value between — there is no grid", () => {
+    for (const w of [WEIGHT_MIN, 0.25, 1, 2.368421, 3, WEIGHT_MAX]) {
       expect(withWeight(w).success, `expected ${w} to be valid`).toBe(true);
     }
+    expect(WEIGHT_MIN).toBe(0);
   });
 
-  it("rejects weights below the clamp — including ones validateWeight allows", () => {
-    // 0.25 is > 0 and ≤ 10, so lib/budget's validateWeight would pass it; the
-    // wire schema must not.
-    for (const w of [0.25, 0, -1]) {
+  it("rejects weights outside the bounds", () => {
+    for (const w of [-0.01, -1, WEIGHT_MAX + 0.5, 99_999]) {
       expect(withWeight(w).success, `expected ${w} to be rejected`).toBe(false);
     }
   });
 
-  it("rejects weights above the clamp", () => {
-    for (const w of [10.5, 99]) {
-      expect(withWeight(w).success, `expected ${w} to be rejected`).toBe(false);
-    }
+  it("lets days be off, but not the whole month", () => {
+    const offThrough = (n: number) =>
+      planSchema.safeParse({
+        ...base,
+        dayWeights: Array.from({ length: n }, (_, i) => ({ day: i + 1, weight: 0 })),
+      });
+    expect(offThrough(29).success).toBe(true); // September: the 30th is still on
+    expect(offThrough(30).success).toBe(false);
+    // Day 31 doesn't exist in September, so it can't be the day that is "on".
+    expect(offThrough(31).success).toBe(false);
   });
 
   it("defaults dayWeights and reserve when omitted", () => {

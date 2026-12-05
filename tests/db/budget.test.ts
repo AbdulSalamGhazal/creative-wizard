@@ -199,6 +199,20 @@ describe("budget v2 — day weights, reserve, daily series, history", () => {
     ).rejects.toThrow(/duplicate key|unique/i);
   });
 
+  it("a day off (0) and a typed-amount weight (6 decimals) round-trip exactly", async () => {
+    await replaceBudgetMonth(db, ACCOUNT_A, MONTH, {
+      allocations: [],
+      plannedRevenueSar: null,
+      // 9.616667 is what a typed $3,000 day solves to on a $20,000 month; the
+      // old numeric(6,2) column would have handed back 9.62 — $3,001.
+      dayWeights: { 4: 0, 10: 9.616667, 20: 2.0000004 },
+    });
+    const data = await getBudgetMonth(MONTH);
+    // 0 is a real override (a day off), not "absent"; a seventh decimal is
+    // rounded at the writer, never refused by the column.
+    expect(data.dayWeightOverrides).toEqual({ 4: 0, 10: 9.616667, 20: 2 });
+  });
+
   it("reserve persists — including a reserve-only month (no revenue target)", async () => {
     await replaceBudgetMonth(db, ACCOUNT_A, MONTH, {
       allocations: [],

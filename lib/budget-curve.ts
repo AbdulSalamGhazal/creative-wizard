@@ -1,146 +1,47 @@
 /**
- * The plan curve's EDITING vocabulary (2026-12): patterns, brushes, special
- * days and "type the dollars". Pure — no React, no DB.
+ * The plan curve's EDITING vocabulary (2026-12, second pass): SELECT days,
+ * then say what they get — a level (× a normal day), an amount per day, a
+ * share of the month, or a ramp from one value to another. Pure — no React,
+ * no DB.
  *
- * Storage is unchanged: a curve month is still `Record<day, weight>` with
- * absent = 1, every weight on the 0.5 grid within [WEIGHT_MIN, WEIGHT_MAX].
- * Nothing here is stored — a pattern is a way of WRITING weights, and the
- * special-days list is a way of READING them, so a plan reopens exactly as it
- * was saved (user decision: patterns only, no smooth shapes, because a smooth
- * shape would reopen as 31 unnamed rows).
+ * Storage is the same thing it has been since v2: a curve month is
+ * `Record<day, weight>` with absent = 1. What changed is that a weight is now
+ * ANY number in [WEIGHT_MIN, WEIGHT_MAX] at the stored precision — 0 is a day
+ * off, and there is no 0.5 grid — so an amount typed here is the amount the
+ * plan carries (user decision: "customize it as much as I want").
+ *
+ * Nothing in this file is stored. An edit WRITES weights and `curveRuns` READS
+ * them back, so a plan reopens as the same short list it was saved as — a
+ * ramp included, because a ramp is recognised from its weights.
  */
-import { WEIGHT_MAX, WEIGHT_MIN } from "@/validators/budget";
-import { monthStartIso } from "@/lib/budget";
+import { WEIGHT_DECIMALS, WEIGHT_MAX, WEIGHT_MIN, monthStartIso } from "@/lib/budget";
 
 export type DayWeights = Record<number, number>;
 
-/** Snap to the stored grid (0.5) and bounds. */
-export function snapWeight(weight: number): number {
+const SCALE = 10 ** WEIGHT_DECIMALS;
+/** Two weights are one level when they agree at the stored precision. */
+const SAME = 0.5 / SCALE;
+/** Neighbouring steps of one ramp differ by the rounding of their ends. */
+const STEP_SLACK = 2.5 / SCALE;
+/** A step smaller than this is a flat run, not a ramp. */
+const MIN_STEP = 1e-4;
+/** A ramp needs a middle: two days are just two different days. */
+export const RAMP_MIN_DAYS = 3;
+
+/** Clamp to the bounds and round to the stored precision; garbage → normal. */
+export function cleanWeight(weight: number): number {
   if (!Number.isFinite(weight)) return 1;
-  return Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, Math.round(weight * 2) / 2));
+  const clamped = Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, weight));
+  return Math.round(clamped * SCALE) / SCALE;
 }
-
-/** Set days to a weight; weight 1 removes the override (1 = no override). */
-export function setDays(weights: DayWeights, days: readonly number[], weight: number): DayWeights {
-  const next = { ...weights };
-  const w = snapWeight(weight);
-  for (const day of days) {
-    if (w === 1) delete next[day];
-    else next[day] = w;
-  }
-  return next;
-}
-
-/** The three brushes. "Off" (×0) is deliberately absent — weights stay ≥ 0.5. */
-export const CURVE_BRUSHES = [
-  { key: "high", label: "High", weight: 2 },
-  { key: "normal", label: "Normal", weight: 1 },
-  { key: "low", label: "Low", weight: 0.5 },
-] as const;
-export type CurveBrush = (typeof CURVE_BRUSHES)[number]["key"];
-
-/** A pattern: a named set of days at one weight, toggled on and off. */
-export interface CurvePattern {
-  key: "paydays" | "weekends";
-  label: string;
-  title: string;
-  weight: number;
-  days: (month: string, totalDays: number) => number[];
-}
-
-export const CURVE_PATTERNS: readonly CurvePattern[] = [
-  {
-    key: "paydays",
-    label: "Paydays ×3",
-    title: "The 10th and the 25th at three times a normal day",
-    weight: 3,
-    days: (_month, totalDays) => [10, 25].filter((d) => d <= totalDays),
-  },
-  {
-    key: "weekends",
-    label: "Weekends ×½",
-    // Fri–Sat: the Saudi weekend, not Sat–Sun.
-    title: "Fridays and Saturdays at half a normal day",
-    weight: 0.5,
-    days: (month, totalDays) => {
-      const start = monthStartIso(month);
-      const out: number[] = [];
-      for (let day = 1; day <= totalDays; day++) {
-        const weekday = new Date(
-          `${start.slice(0, 8)}${String(day).padStart(2, "0")}T00:00:00Z`,
-        ).getUTCDay();
-        if (weekday === 5 || weekday === 6) out.push(day);
-      }
-      return out;
-    },
-  },
-];
 
 const weightOf = (weights: DayWeights, day: number) => weights[day] ?? 1;
+const same = (a: number, b: number) => Math.abs(a - b) <= SAME;
 
-/*
- * Patterns can share a day (the 25th is a payday AND, some months, a Friday).
- * `CURVE_PATTERNS` order is PRIORITY: an earlier pattern that is on owns the
- * shared day, so a later one neither overwrites it nor counts it when asking
- * "am I on?" — and turning the earlier one off hands the day back to the
- * later one's weight instead of to normal.
- */
-
-/** A pattern's days minus those owned by an earlier pattern that is on. */
-function ownDays(
-  pattern: CurvePattern,
-  weights: DayWeights,
-  month: string,
-  totalDays: number,
-): number[] {
-  const idx = CURVE_PATTERNS.findIndex((p) => p.key === pattern.key);
-  const taken = new Set<number>();
-  for (const earlier of CURVE_PATTERNS.slice(0, Math.max(0, idx))) {
-    if (patternIsOn(earlier, weights, month, totalDays)) {
-      for (const d of earlier.days(month, totalDays)) taken.add(d);
-    }
-  }
-  return pattern.days(month, totalDays).filter((d) => !taken.has(d));
-}
-
-/** A pattern is ON when every day it owns carries its weight. */
-export function patternIsOn(
-  pattern: CurvePattern,
-  weights: DayWeights,
-  month: string,
-  totalDays: number,
-): boolean {
-  const days = ownDays(pattern, weights, month, totalDays);
-  return days.length > 0 && days.every((d) => weightOf(weights, d) === pattern.weight);
-}
-
-/**
- * Toggle a pattern. On: the days it owns take its weight (overwriting). Off:
- * only the days still at its weight change — a day the user edited since
- * keeps the edit — and each goes back to the next pattern that is on and
- * includes it, else to normal.
- */
-export function togglePattern(
-  pattern: CurvePattern,
-  weights: DayWeights,
-  month: string,
-  totalDays: number,
-): DayWeights {
-  const days = ownDays(pattern, weights, month, totalDays);
-  if (!patternIsOn(pattern, weights, month, totalDays)) {
-    return setDays(weights, days, pattern.weight);
-  }
-  const idx = CURVE_PATTERNS.findIndex((p) => p.key === pattern.key);
-  const later = CURVE_PATTERNS.slice(idx + 1).filter((p) =>
-    patternIsOn(p, weights, month, totalDays),
-  );
-  let next = weights;
-  for (const day of days) {
-    if (weightOf(weights, day) !== pattern.weight) continue;
-    const heir = later.find((p) => p.days(month, totalDays).includes(day));
-    next = setDays(next, [day], heir ? heir.weight : 1);
-  }
-  return next;
+function weightSum(weights: DayWeights, totalDays: number): number {
+  let sum = 0;
+  for (let day = 1; day <= totalDays; day++) sum += weightOf(weights, day);
+  return sum;
 }
 
 /** Inclusive day range, clamped to the month and ordered. */
@@ -150,46 +51,325 @@ export function dayRange(from: number, to: number, totalDays: number): number[] 
   return Array.from({ length: b - a + 1 }, (_, i) => a + i);
 }
 
-/** One row of the special-days list: a run of consecutive days at one weight. */
-export interface SpecialRun {
-  from: number;
-  to: number;
-  weight: number;
+/** Sorted, de-duplicated, inside the month. */
+export function cleanDays(days: Iterable<number>, totalDays: number): number[] {
+  return [...new Set(days)]
+    .filter((d) => Number.isInteger(d) && d >= 1 && d <= totalDays)
+    .sort((a, b) => a - b);
 }
 
-/** The days that differ from normal, as runs of consecutive equal weights. */
-export function specialRuns(weights: DayWeights, totalDays: number): SpecialRun[] {
-  const runs: SpecialRun[] = [];
+/** True when sorted `days` are one unbroken run. */
+export function isContiguous(days: readonly number[]): boolean {
+  return days.length > 0 && days[days.length - 1]! - days[0]! === days.length - 1;
+}
+
+// ── Writing ──────────────────────────────────────────────────────────────────
+
+/** Why an edit was refused — the editor turns each into a sentence. */
+export type CurveEditError =
+  /** Every day of the month would be off. */
+  | "all_off"
+  /** No other day carries weight, so these days already share the whole plan. */
+  | "needs_other_days"
+  /** The days would take the whole plan or more. */
+  | "over_plan"
+  /** A day would need more than WEIGHT_MAX × a normal day. */
+  | "too_much";
+
+export type CurveEdit =
+  | { ok: true; weights: DayWeights }
+  | { ok: false; error: CurveEditError };
+
+/**
+ * Apply per-day weights. Weight 1 removes the override (1 = no override), and
+ * a month whose days all land on ONE level is "every day equal" — stored as
+ * nothing, since a curve is only its proportions.
+ */
+function write(
+  weights: DayWeights,
+  entries: ReadonlyArray<readonly [number, number]>,
+  totalDays: number,
+): CurveEdit {
+  if (entries.some(([, w]) => w > WEIGHT_MAX + SAME)) return { ok: false, error: "too_much" };
+  const next: DayWeights = {};
   for (let day = 1; day <= totalDays; day++) {
-    const w = weightOf(weights, day);
-    if (w === 1) continue;
-    const last = runs[runs.length - 1];
-    if (last && last.to === day - 1 && last.weight === w) last.to = day;
-    else runs.push({ from: day, to: day, weight: w });
+    const w = weights[day];
+    if (w !== undefined && w !== 1) next[day] = w;
   }
-  return runs;
+  for (const [day, weight] of entries) {
+    if (day < 1 || day > totalDays) continue;
+    const w = cleanWeight(weight);
+    if (w === 1) delete next[day];
+    else next[day] = w;
+  }
+  if (weightSum(next, totalDays) <= 0) return { ok: false, error: "all_off" };
+  const first = weightOf(next, 1);
+  let level = true;
+  for (let day = 2; day <= totalDays && level; day++) level = same(weightOf(next, day), first);
+  return { ok: true, weights: level ? {} : next };
+}
+
+/** Every one of `days` at `weight` × a normal day (0 = off, 1 = normal). */
+export function setLevel(
+  weights: DayWeights,
+  days: readonly number[],
+  weight: number,
+  totalDays: number,
+): CurveEdit {
+  return write(
+    weights,
+    days.map((d) => [d, weight] as const),
+    totalDays,
+  );
+}
+
+/** The straight line between two values over `n` days. */
+function line(from: number, to: number, n: number): number[] {
+  if (n <= 1) return [from];
+  return Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - 1));
+}
+
+/** `days` (sorted) climb or fall in equal steps from `from` × to `to` ×. */
+export function setRamp(
+  weights: DayWeights,
+  days: readonly number[],
+  from: number,
+  to: number,
+  totalDays: number,
+): CurveEdit {
+  const levels = line(from, to, days.length);
+  return write(
+    weights,
+    days.map((d, i) => [d, levels[i]!] as const),
+    totalDays,
+  );
 }
 
 /**
- * The weight that makes EACH of `days` plan `perDay` out of `planned`, with
- * every other day kept as it is. Solves planned·w ÷ (others + n·w) = perDay
- * → w = perDay·others ÷ (planned − n·perDay), then snaps to the grid — so the
- * figure shown afterwards may differ slightly from the one typed.
+ * The weights that make each of `days` plan its `amounts[i]` out of `planned`,
+ * every other day kept as it is. With O = Σ other weights and A = Σ amounts,
+ * the days' weights must total S where planned·S ÷ (O + S) = A, so
+ * S = A·O ÷ (planned − A) and each wᵢ = aᵢ·(O + S) ÷ planned.
  */
-export function weightForAmount(
+function solveAmounts(
+  weights: DayWeights,
+  days: readonly number[],
+  amounts: readonly number[],
+  totalDays: number,
+  planned: number,
+): CurveEdit {
+  const inSet = new Set(days);
+  let others = 0;
+  for (let day = 1; day <= totalDays; day++) {
+    if (!inSet.has(day)) others += weightOf(weights, day);
+  }
+  if (others <= 0) return { ok: false, error: "needs_other_days" };
+  const asked = amounts.reduce((s, a) => s + a, 0);
+  if (!(planned > 0) || asked >= planned) return { ok: false, error: "over_plan" };
+  const scale = (others + (asked * others) / (planned - asked)) / planned;
+  return write(
+    weights,
+    days.map((d, i) => [d, amounts[i]! * scale] as const),
+    totalDays,
+  );
+}
+
+/** Each of `days` plans `perDay` (same unit as `planned`); 0 = off. */
+export function setAmount(
   weights: DayWeights,
   days: readonly number[],
   totalDays: number,
   planned: number,
   perDay: number,
-): number {
-  if (!(planned > 0) || !(perDay > 0) || days.length === 0) return WEIGHT_MIN;
-  const inRun = new Set(days);
-  let others = 0;
-  for (let day = 1; day <= totalDays; day++) {
-    if (!inRun.has(day)) others += weightOf(weights, day);
-  }
-  const denom = planned - days.length * perDay;
-  if (denom <= 0 || others <= 0) return WEIGHT_MAX;
-  return snapWeight((perDay * others) / denom);
+): CurveEdit {
+  return solveAmounts(
+    weights,
+    days,
+    days.map(() => perDay),
+    totalDays,
+    planned,
+  );
 }
+
+/** `days` (sorted) run in equal steps from `first` per day to `last` per day. */
+export function setAmountRamp(
+  weights: DayWeights,
+  days: readonly number[],
+  totalDays: number,
+  planned: number,
+  first: number,
+  last: number,
+): CurveEdit {
+  return solveAmounts(weights, days, line(first, last, days.length), totalDays, planned);
+}
+
+/** `days` together take `sharePct`% of the month, split evenly between them. */
+export function setShare(
+  weights: DayWeights,
+  days: readonly number[],
+  totalDays: number,
+  sharePct: number,
+): CurveEdit {
+  if (days.length === 0) return { ok: true, weights };
+  return solveAmounts(
+    weights,
+    days,
+    days.map(() => sharePct / days.length),
+    totalDays,
+    100,
+  );
+}
+
+// ── Reading ──────────────────────────────────────────────────────────────────
+
+/** One row of the special-days list. */
+export type CurveRun =
+  /** Consecutive days at one level. */
+  | { kind: "flat"; from: number; to: number; weight: number }
+  /** Consecutive days in equal steps from one level to another. */
+  | { kind: "ramp"; from: number; to: number; startWeight: number; endWeight: number };
+
+/** How many days from `day` on sit at `day`'s level. */
+function flatLength(weights: DayWeights, day: number, totalDays: number): number {
+  const w = weightOf(weights, day);
+  let n = 1;
+  while (day + n <= totalDays && same(weightOf(weights, day + n), w)) n++;
+  return n;
+}
+
+/** How many days from `day` on move in one equal, non-zero step (≥ 2, or 1). */
+function rampLength(weights: DayWeights, day: number, totalDays: number): number {
+  if (day >= totalDays) return 1;
+  const step = weightOf(weights, day + 1) - weightOf(weights, day);
+  if (Math.abs(step) < MIN_STEP) return 1;
+  let n = 2;
+  while (
+    day + n <= totalDays &&
+    Math.abs(weightOf(weights, day + n) - weightOf(weights, day + n - 1) - step) <= STEP_SLACK
+  ) {
+    n++;
+  }
+  return n;
+}
+
+/**
+ * The length of the ramp the LIST shows starting at `day`, or 0. A ramp may
+ * start or end on a normal day (×1 → ×2 is a ramp), but RAMP_MIN_DAYS of its
+ * days must differ from normal — otherwise two unrelated special days next to
+ * a normal one (×3, ×2, then ×1) would read as a ramp nobody drew.
+ */
+function listedRamp(weights: DayWeights, day: number, totalDays: number): number {
+  const n = rampLength(weights, day, totalDays);
+  if (n < RAMP_MIN_DAYS) return 0;
+  let special = 0;
+  for (let d = day; d < day + n; d++) if (!same(weightOf(weights, d), 1)) special++;
+  return special >= RAMP_MIN_DAYS ? n : 0;
+}
+
+/**
+ * The days that differ from normal, as the fewest rows that say it: runs at
+ * one level, and ramps. A level run gives its last day to a ramp that begins
+ * there, so "×2 for a week, then down to ×1" is two rows.
+ */
+export function curveRuns(weights: DayWeights, totalDays: number): CurveRun[] {
+  const runs: CurveRun[] = [];
+  let day = 1;
+  while (day <= totalDays) {
+    const w = weightOf(weights, day);
+    const flat = flatLength(weights, day, totalDays);
+    if (flat >= 2) {
+      const last = day + flat - 1;
+      const end = listedRamp(weights, last, totalDays) > 0 ? last - 1 : last;
+      if (!same(w, 1)) runs.push({ kind: "flat", from: day, to: end, weight: w });
+      day = end + 1;
+      continue;
+    }
+    const ramp = listedRamp(weights, day, totalDays);
+    if (ramp > 0) {
+      const to = day + ramp - 1;
+      runs.push({
+        kind: "ramp",
+        from: day,
+        to,
+        startWeight: w,
+        endWeight: weightOf(weights, to),
+      });
+      day = to + 1;
+      continue;
+    }
+    if (!same(w, 1)) runs.push({ kind: "flat", from: day, to: day, weight: w });
+    day++;
+  }
+  return runs;
+}
+
+/** What a selection currently holds — decides what the editor's boxes show. */
+export type SelectionShape =
+  | { kind: "flat"; weight: number }
+  | { kind: "ramp"; startWeight: number; endWeight: number }
+  | { kind: "mixed" };
+
+export function selectionShape(weights: DayWeights, days: readonly number[]): SelectionShape {
+  if (days.length === 0) return { kind: "mixed" };
+  const first = weightOf(weights, days[0]!);
+  if (days.every((d) => same(weightOf(weights, d), first))) return { kind: "flat", weight: first };
+  if (days.length >= RAMP_MIN_DAYS && isContiguous(days)) {
+    const last = days[days.length - 1]!;
+    if (rampLength(weights, days[0]!, last) >= days.length) {
+      return { kind: "ramp", startWeight: first, endWeight: weightOf(weights, last) };
+    }
+  }
+  return { kind: "mixed" };
+}
+
+// ── Quick selections ─────────────────────────────────────────────────────────
+
+/** Weekday (0 = Sunday) of a day of `month` (YYYY-MM or any ISO date in it). */
+export function weekdayOf(month: string, day: number): number {
+  const start = monthStartIso(month);
+  return new Date(`${start.slice(0, 8)}${String(day).padStart(2, "0")}T00:00:00Z`).getUTCDay();
+}
+
+/** Fri–Sat: the Saudi weekend, not Sat–Sun. */
+export const isWeekend = (month: string, day: number): boolean => {
+  const weekday = weekdayOf(month, day);
+  return weekday === 5 || weekday === 6;
+};
+
+/** A named set of days the editor can select in one click. It sets NOTHING —
+ *  the user then types what those days get. */
+export interface CurveSelect {
+  key: "weekends" | "fridays" | "paydays" | "last7";
+  label: string;
+  title: string;
+  days: (month: string, totalDays: number) => number[];
+}
+
+const monthDays = (totalDays: number) => Array.from({ length: totalDays }, (_, i) => i + 1);
+
+export const CURVE_SELECTS: readonly CurveSelect[] = [
+  {
+    key: "weekends",
+    label: "Weekends",
+    title: "Every Friday and Saturday",
+    days: (month, totalDays) => monthDays(totalDays).filter((d) => isWeekend(month, d)),
+  },
+  {
+    key: "fridays",
+    label: "Fridays",
+    title: "Every Friday",
+    days: (month, totalDays) => monthDays(totalDays).filter((d) => weekdayOf(month, d) === 5),
+  },
+  {
+    key: "paydays",
+    label: "Paydays",
+    title: "The 10th and the 25th",
+    days: (_month, totalDays) => [10, 25].filter((d) => d <= totalDays),
+  },
+  {
+    key: "last7",
+    label: "Last 7 days",
+    title: "The last seven days of the month",
+    days: (_month, totalDays) => dayRange(totalDays - 6, totalDays, totalDays),
+  },
+];

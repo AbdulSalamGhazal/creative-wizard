@@ -207,13 +207,42 @@ describe("day-weight curve (v2)", () => {
     expect(projectedMonthEnd(1000, "2026-09", {}, 0)).toBeNull();
   });
 
-  it("weight bounds: > 0, ≤ 10; invalid overrides fall back to 1", () => {
-    expect(validateWeight(0.5)).toBe(true);
-    expect(validateWeight(10)).toBe(true);
-    expect(validateWeight(0)).toBe(false);
-    expect(validateWeight(10.5)).toBe(false);
-    expect(dayWeights("2026-09", { 5: 0, 6: 99 })[4]).toBe(1); // invalid → 1
-    expect(dayWeights("2026-09", { 5: 0, 6: 99 })[5]).toBe(1);
+  it("weight bounds: 0 (a day off) to 1000, any value; invalid overrides fall back to 1", () => {
+    expect(validateWeight(0)).toBe(true);
+    expect(validateWeight(0.37)).toBe(true);
+    expect(validateWeight(99)).toBe(true);
+    expect(validateWeight(1000)).toBe(true);
+    expect(validateWeight(-0.1)).toBe(false);
+    expect(validateWeight(1000.5)).toBe(false);
+    expect(validateWeight(Number.NaN)).toBe(false);
+    const w = dayWeights("2026-09", { 5: 0, 6: 99, 7: -2, 8: 5000 });
+    expect(w[4]).toBe(0);
+    expect(w[5]).toBe(99);
+    expect(w[6]).toBe(1); // invalid → 1
+    expect(w[7]).toBe(1);
+  });
+
+  it("a day off plans nothing, paces nothing, and never divides by zero", () => {
+    const off = { 1: 0, 2: 0, 15: 0 };
+    const days = monthDayIncrements("2026-09-01", off, 2700); // 27 days on
+    expect(days[0]).toBe(0);
+    expect(days[14]).toBe(0);
+    expect(days[2]).toBeCloseTo(100, 10);
+    expect(days.reduce((s, v) => s + v, 0)).toBeCloseTo(2700, 8);
+    // Nothing is expected through the two off days that open the month…
+    expect(curveFraction("2026-09", off, 2)).toBe(0);
+    expect(curveExpected(2700, "2026-09", off, 2)).toBe(0);
+    // …so there is no projection yet (null → "—"), then it resumes.
+    expect(projectedMonthEnd(50, "2026-09", off, 2)).toBeNull();
+    expect(projectedMonthEnd(300, "2026-09", off, 5)).toBeCloseTo(2700, 8);
+    // An off day in the middle adds nothing to the plan-to-date.
+    expect(curveFraction("2026-09", off, 15)).toBe(curveFraction("2026-09", off, 14));
+  });
+
+  it("copying to a shorter month never yields a month with every day off", () => {
+    const onlyThe31st = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 1, 0]));
+    expect(mapWeightsToMonth(onlyThe31st, "2026-10")).toEqual(onlyThe31st); // 31 days: day 31 on
+    expect(mapWeightsToMonth(onlyThe31st, "2026-09")).toEqual({}); // 30 days: nothing on → equal
   });
 
   it("copy mapping drops day 31 for shorter months, keeps the rest", () => {

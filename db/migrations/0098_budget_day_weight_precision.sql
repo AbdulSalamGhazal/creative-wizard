@@ -1,0 +1,1 @@
+ALTER TABLE "budget_day_weights" ALTER COLUMN "weight" SET DATA TYPE numeric(12, 6);

@@ -33,6 +33,7 @@ import {
   revenueFromRoas,
   toBudgetObjective,
   validateWeight,
+  WEIGHT_DECIMALS,
   type BudgetObjective,
   type PlanDayCell,
   type PlanMode,
@@ -348,8 +349,10 @@ export async function replaceBudgetMonth(
     await exec
       .delete(budgetDayWeights)
       .where(and(eq(budgetDayWeights.accountId, acct), eq(budgetDayWeights.month, start)));
+    // Rounded to the stored precision BEFORE the "is it 1?" test, so a weight
+    // that would be stored as 1.000000 is not stored at all (absent = 1).
     const weightEntries = Object.entries(plan.dayWeights ?? {})
-      .map(([d, w]) => ({ day: Number(d), weight: w }))
+      .map(([d, w]) => ({ day: Number(d), weight: Number(w.toFixed(WEIGHT_DECIMALS)) }))
       .filter((e) => e.day >= 1 && e.day <= 31 && e.weight !== 1 && validateWeight(e.weight));
     if (weightEntries.length > 0) {
       await exec.insert(budgetDayWeights).values(
@@ -357,7 +360,7 @@ export async function replaceBudgetMonth(
           accountId: acct,
           month: start,
           day: e.day,
-          weight: e.weight.toFixed(2),
+          weight: e.weight.toFixed(WEIGHT_DECIMALS),
         })),
       );
     }

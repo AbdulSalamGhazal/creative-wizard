@@ -264,9 +264,23 @@ export function spendInDisplayCurrency(
 // deliberately OUTSIDE the curve — it is part of the total, held back rather
 // than scheduled, so only the ALLOCATED plan is paced.
 
-/** A day weight must be a positive number, at most 10. */
+/**
+ * Day-weight bounds (2026-12, user decision: "customize it as much as I
+ * want"). 0 is a DAY OFF, 1 a normal day (never stored), and the ceiling is
+ * high enough that one day can carry almost the whole month. ONE pair for the
+ * wire schema (`validators/budget.ts` re-exports it), the writer and the
+ * reader — there is no grid any more, so nothing the editor can produce is
+ * refused and nothing stored is unreadable.
+ */
+export const WEIGHT_MIN = 0;
+export const WEIGHT_MAX = 1000;
+/** Decimals a weight is stored with (`budget_day_weights.weight`, numeric(12,6))
+ *  — fine enough that an amount typed in the editor lands to the cent. */
+export const WEIGHT_DECIMALS = 6;
+
+/** A day weight is a finite number within the bounds (0 = off). */
 export function validateWeight(weight: number): boolean {
-  return Number.isFinite(weight) && weight > 0 && weight <= 10;
+  return Number.isFinite(weight) && weight >= WEIGHT_MIN && weight <= WEIGHT_MAX;
 }
 
 /** Per-day weight array (index 0 = day 1) for the month; absent day → 1. */
@@ -340,7 +354,11 @@ export function mapWeightsToMonth(
     const day = Number(dayStr);
     if (day >= 1 && day <= limit) out[day] = weight;
   }
-  return out;
+  // Days can be off (weight 0). If the only days that were ON fall past the
+  // target's length, the copy would be a month with nothing to divide — fall
+  // back to every day equal rather than hand over a plan that paces as zero.
+  const anyOn = Array.from({ length: limit }, (_, i) => out[i + 1] ?? 1).some((w) => w > 0);
+  return anyOn ? out : {};
 }
 
 // ── Percentage-based distribution (Plan editor, 2026-09) ─────────────────────

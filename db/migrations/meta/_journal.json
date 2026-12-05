@@ -687,6 +687,13 @@
       "when": 1796418807884,
       "tag": "0097_store_plan_product",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796470686454,
+      "tag": "0098_budget_day_weight_precision",
+      "breakpoints": true
     }
   ]
 }

@@ -39,13 +39,19 @@
   curve or read day cells in a page again.
 - A month is planned by the CURVE system **or** by day cells — one mode at a
   time, pinned by `savePlanSchema.source` and refused server-side otherwise.
-- **The plan curve is edited through PATTERNS, a painted calendar and a
-  special-days list — never a stored shape (2026-12).** Storage is still day
-  weights (0.5–10, 0.5 grid, absent = 1); a pattern WRITES weights and the
-  list READS them (`lib/budget-curve.ts`), so a plan reopens exactly as saved.
-  No smooth shapes (they'd reopen as 31 unnamed rows) and no "Off" brush
-  (×0 is below `WEIGHT_MIN`) — both user decisions. Patterns share days by
-  PRIORITY (`CURVE_PATTERNS` order: Paydays before Weekends).
+- **The plan curve has ONE way to edit: select days, then type what they get
+  (2026-12-05).** Storage is still day weights (absent = 1) and nothing else —
+  no stored shape, pattern or fixed amount. A weight is ANY number 0–1000 at
+  6 decimals (`WEIGHT_MIN` / `WEIGHT_MAX` / `WEIGHT_DECIMALS` in
+  `lib/budget.ts`, the one definition); **0 is a day off**. Every edit —
+  amount, × normal, % of month, ramp — goes through `lib/budget-curve.ts`,
+  which WRITES weights; the special-days list READS them back (`curveRuns`),
+  so a plan reopens exactly as saved, a ramp as one row.
+- **A month is never all off.** Refused at three doors: the edit
+  (`CurveEdit` `all_off`), the validator, and `mapWeightsToMonth` (a copy to a
+  shorter month falls back to equal days).
+- **A day keeps its SHARE when the total changes** — a typed amount is solved
+  into a weight at that moment, never pinned in dollars (user decision).
 - **`replaceBudgetMonth` is the ONE plan writer** (save, upload, copy, restore,
   convert). In daily mode allocations are DERIVED sums, never client-supplied.
 - Every write that changes a plan appends a revision snapshot **inside the same
@@ -1070,3 +1076,72 @@ rate for the whole system, in configuration: `setUsdToSarRate` moved to
 `app/actions/account.ts` (`config.brands`, audited `account.rate_update`
 before → after), the Plan bar's rate editor and every "at X SAR/USD" note
 were removed, and the rate is read through `db/queries/fx.ts`.
+
+### The plan curve, second pass: select days, type what they get (2026-12-05)
+
+**Why.** The rebuild above shipped in the morning and the user rejected it the
+same day: "Only 1.5x, 2x, 3x. Why? I should be able to customize it as much as
+I want, and I should be able to read it as easy as I want." Three separate
+tools (pattern toggles, a brush, `Push dates…`) each offered a handful of
+fixed levels, and the 0.5 grid meant a typed amount landed NEAR what was typed.
+None of those limits came from the database — they were editor rules.
+
+**What.** One gesture, any number:
+- **Select** — click a day, drag across days, shift-click a range, ⌘/ctrl-click
+  to add, or a chip (Weekends · Fridays · Paydays · Last 7 days). A chip only
+  SELECTS; it sets nothing. On touch a tap adds a day and a sideways drag on
+  the strip takes a range (a vertical drag still scrolls the page).
+- **Type** — three linked boxes for the selection: per-day amount, × normal,
+  % of the month. Fill any one. `Even` gives every selected day the same;
+  `Ramp` takes a first and a last value and fills between. `Day off` and
+  `Back to normal` are one press.
+- **Read** — a bar per day (Strip, the default) or a month grid (Calendar), one
+  click apart; a dashed line marks a normal day, the weekend is shaded, an off
+  day is hollow. `Special days` lists every run that differs, a ramp as ONE
+  row (`$637 → $2,093`), with its share of the month; a row selects its days.
+
+The limits went with the tools: `validateWeight` is 0–1000 with no grid, and
+migration `budget_day_weight_precision` widens `budget_day_weights.weight`
+from numeric(6,2) to numeric(12,6) so a typed $3,000 day is $3,000.00, not
+$3,001 (additive — no row is rewritten). The amount is solved exactly: with
+`O` the other days' weights and `A` the asked money,
+`w = a · (O + A·O ÷ (planned − A)) ÷ planned`.
+
+Removed: `CURVE_PATTERNS`, `CURVE_BRUSHES`, `togglePattern`, `Push dates…`,
+`snapWeight`, `weightForAmount`.
+
+**Decided with the user (2026-12-05, mockup + three questions):** Strip by
+default with Calendar one click away; Day off and Ramp now, SAVED NAMED
+PATTERNS later (not built); a day keeps its share when the monthly total
+changes (no fixed-dollar pins). Offered as "decided unless you object" and not
+objected to: typed amounts land exactly (the migration), the ×10 ceiling is
+gone, the panel stays at the end of the Plan page.
+
+**Refusals, each with its sentence.** Every day off; an amount that needs the
+whole month selected (nothing left to take the money from); an amount above
+the plan; a level past ×1,000. A refused entry reverts the box.
+
+**Pacing with days off.** `curveFraction` already tolerated a zero day (daily
+mode has them); an off day plans $0, Daily shows spend on it as a bare amount
+(there is no plan to take a percentage of), and a projection stays null while
+the elapsed fraction is 0. Unit-pinned in `lib/budget.test.ts`.
+
+**Judgment calls.**
+- The bounds are defined once in `lib/budget.ts` and re-exported by the
+  validator — two copies had drifted before.
+- ×1,000 and 6 decimals: enough for one day to carry a whole month against 30
+  near-empty days, and cent-exact on any plan the app can hold.
+- A month where every day shares one level is stored as `{}` — the same plan.
+- A ramp is listed as one row only when ≥3 of its days differ from normal;
+  otherwise two neighbouring special days read as a ramp nobody drew.
+- The Strip / Calendar choice is NOT remembered: `lib/browser-storage.test.ts`
+  forbids new localStorage use, and a saved preference is a column for a
+  toggle. Raise it if it annoys.
+- Paydays stays the 10th and 25th — the old pattern's days.
+- Pressing the only selected day deselects it.
+- Phone-width cells print bare figures (`312`, `1.7`); the unit is in the
+  header once.
+
+**MCP: not relevant** — no new data. `get_budget` reads the plan through
+`buildPlanSeries`, which now also carries days off; no tool describes the
+weight range.

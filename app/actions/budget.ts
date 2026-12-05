@@ -246,7 +246,7 @@ function planShapeProblem(
   for (const w of plan.dayWeights) {
     if (w.day > monthDays) return `Day ${w.day} doesn't exist in ${monthLabel(month)}.`;
     if (w.weight !== 1 && !validateWeight(w.weight)) {
-      return "Weights must be greater than 0 and at most 10.";
+      return "A day can be anything from off (0) to 1,000 times a normal day.";
     }
   }
   if (new Set(plan.dayWeights.map((w) => w.day)).size !== plan.dayWeights.length) {
