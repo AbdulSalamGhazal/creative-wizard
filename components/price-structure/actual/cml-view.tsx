@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Bar, CartesianGrid, Cell, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from "recharts";
-import { Banknote, CalendarDays, Coins, Megaphone, Package, Receipt } from "lucide-react";
+import { Coins, Megaphone, Package, Receipt } from "lucide-react";
 import Link from "@/components/nav/link";
 import { ChartTooltip } from "@/components/charts/chart-tooltip";
 import { MetricCard } from "@/components/overview/metric-card";
@@ -17,7 +17,16 @@ import { TABLE_KEYS } from "@/lib/table-columns";
 import { useNavTransition } from "@/lib/nav-progress";
 import { useRouter } from "@/lib/brand-nav";
 import type { DateRangeValue } from "@/lib/date-presets";
-import { computeActual, dailyCml, type ActualResult, type DayCml, type RateSource } from "@/price-structure/actual/engine";
+import {
+  computeActual,
+  dailyCml,
+  daysWithoutAds,
+  marginOf,
+  withoutDays,
+  type ActualResult,
+  type DayCml,
+  type RateSource,
+} from "@/price-structure/actual/engine";
 import type { ActualFacts } from "@/price-structure/actual/facts";
 import { int0, money0, pct1 } from "@/price-structure/format";
 import { Num } from "../num";
@@ -33,11 +42,38 @@ const RATE_SOURCE: Record<RateSource, string> = {
   version: "the version's delivery rate (no closed orders yet)",
 };
 
+const dayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const longDayFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const dayLabel = (iso: string, long = false) => (long ? longDayFmt : dayFmt).format(new Date(`${iso}T00:00:00Z`));
+
+/** "Dec 3", "Dec 3 – Dec 4", or "Dec 3, Dec 5 and 2 more days". */
+/** Days whose ads aren't uploaded: margins leave them out (CML and Plan · vs actual). */
+export function MissingAdsCallout({ missing }: { missing: readonly string[] }) {
+  if (missing.length === 0) return null;
+  return (
+    <Callout tone="warn" size="md">
+      No ad spend uploaded for {daysText(missing)}: margins leave {missing.length === 1 ? "that day" : "those days"} out until it is.{" "}
+      <Link href="/uploads" className="text-brand hover:underline">
+        Upload ads
+      </Link>
+    </Callout>
+  );
+}
+
+function daysText(days: readonly string[]): string {
+  if (days.length === 0) return "";
+  const contiguous = days.every((d, i) => i === 0 || Date.parse(d) - Date.parse(days[i - 1]!) === 86_400_000);
+  if (days.length === 1) return dayLabel(days[0]!);
+  if (contiguous) return `${dayLabel(days[0]!)} – ${dayLabel(days[days.length - 1]!)}`;
+  return days.length <= 3 ? days.map((d) => dayLabel(d)).join(", ") : `${dayLabel(days[0]!)}, ${dayLabel(days[1]!)} and ${days.length - 2} more days`;
+}
+
 /**
- * Pricing · CML (2026-12-04; "Actual" until then): the REAL CML of a range and
- * where it came from — day by day, product by product, store total down to
- * CML. The plan comparison lives on Plan · vs actual. The engine runs here
- * against the open version (for its USD rate and delivery-rate fallback).
+ * Pricing · CML (2026-12-04; percent first 2026-12-05): the REAL CML of a
+ * range, read as a MARGIN — what share of net revenue is left after COGS and
+ * ads, day by day and product by product. Money totals stay for the store
+ * total → CML walk. Days whose ads aren't uploaded yet are left out of every
+ * margin (shown hollow), so a missing upload never reads as a good day.
  */
 export function CmlView({
   facts,
@@ -58,8 +94,14 @@ export function CmlView({
 
   const data = open?.data ?? null;
   const plan = data ? (data.plans.find((p) => p.id === data.activePlanId) ?? null) : null;
-  const r = useMemo(() => (data ? computeActual(facts, data, plan) : null), [facts, data, plan]);
-  const days = useMemo(() => (data && r ? dailyCml(facts, data, r) : []), [facts, data, r]);
+  const model = useMemo(() => {
+    if (!data) return null;
+    const r = computeActual(facts, data, plan);
+    const missing = daysWithoutAds(facts);
+    // Margins over the days that have their ads; totals over every day.
+    const m = missing.length > 0 ? computeActual(withoutDays(facts, missing), data, plan) : r;
+    return { r, m, missing, days: dailyCml(facts, data, r) };
+  }, [facts, data, plan]);
 
   function setRange(nf: string | null, nt: string | null) {
     const p = new URLSearchParams(sp.toString());
@@ -75,7 +117,7 @@ export function CmlView({
     <div className="space-y-4">
       <PsPageHeader
         title="CML"
-        info="Real money from the store: delivered orders, plus open orders at their payment method's real delivery rate, minus COGS on each order's day and every platform's ad spend. Shipping and COD fees count as revenue; the shipping cost is outside CML."
+        info="CML margin = what's left of net revenue after COGS and ad spend. Real money from the store: delivered orders, plus open orders at their payment method's real delivery rate, minus COGS on each order's day and every platform's ad spend. Shipping and COD fees count as revenue; the shipping cost is outside CML."
       />
       <FilterShell
         filters={[]}
@@ -83,22 +125,23 @@ export function CmlView({
           <DateRangePicker from={from} to={to} onChange={setRange} remember fullWidth={fullWidth} fallback={resolvedRange} />
         )}
       />
-      {!data || !r ? null : !hasData ? (
+      {!model ? null : !hasData ? (
         <Callout tone="info" size="md">
           No store orders or ad spend in this range.
         </Callout>
       ) : (
-        <CmlBody r={r} days={days} planPerDay={r.plan ? r.plan.cml / r.days : null} />
+        <CmlBody {...model} />
       )}
     </div>
   );
 }
 
-function CmlBody({ r, days, planPerDay }: { r: ActualResult; days: DayCml[]; planPerDay: number | null }) {
-  const withheld = !r.complete;
+function CmlBody({ r, m, missing, days }: { r: ActualResult; m: ActualResult; missing: string[]; days: DayCml[] }) {
+  const withheld = !m.complete;
+  const planMargin = m.plan ? marginOf(m.plan.netRevenue, m.plan.cogs, m.plan.adSpend, m.plan.cml).cml : null;
   return (
     <>
-      {withheld && (
+      {!r.complete && (
         <Callout tone="warn" size="md">
           CML is withheld until every sold product has a cost:{" "}
           {r.uncostedUnits > 0 && (
@@ -120,35 +163,34 @@ function CmlBody({ r, days, planPerDay }: { r: ActualResult; days: DayCml[]; pla
           )}
         </Callout>
       )}
+      <MissingAdsCallout missing={missing} />
 
-      <div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-3 @5xl/main:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 @5xl/main:grid-cols-4">
         <MetricCard
-          label="CML"
+          label="CML margin"
           icon={Coins}
-          value={withheld ? "Incomplete" : money0(r.cml)}
-          caption={withheld ? undefined : <span className="tabular-nums">{pct1(r.cmlPct)} of net revenue</span>}
+          value={withheld ? "Incomplete" : pct1(m.cmlPct)}
+          caption={
+            withheld ? undefined : (
+              <span className="tabular-nums">
+                {money0(r.cml)} SAR{planMargin !== null ? ` · plan ${pct1(planMargin)}` : ""}
+              </span>
+            )
+          }
           hideBreakdown
         />
-        <MetricCard
-          label="CML per day"
-          icon={CalendarDays}
-          value={withheld ? "—" : money0(r.cml / r.days)}
-          caption={<span className="tabular-nums">over {int0(r.days)} {r.days === 1 ? "day" : "days"}</span>}
-          hideBreakdown
-        />
-        <MetricCard label="Net revenue" icon={Banknote} value={money0(r.netRevenue)} caption="before VAT" hideBreakdown />
         <MetricCard
           label="COGS"
           icon={Package}
-          value={withheld ? "—" : money0(r.cogs)}
-          caption={withheld ? undefined : <span className="tabular-nums">{pct1(r.cogsPct)}</span>}
+          value={withheld ? "—" : pct1(m.cogsPct)}
+          caption={withheld ? undefined : <span className="tabular-nums">{money0(r.cogs)} SAR</span>}
           hideBreakdown
         />
         <MetricCard
           label="Ad spend"
           icon={Megaphone}
-          value={money0(r.adSpend)}
-          caption={<span className="tabular-nums">{pct1(r.adPct)}</span>}
+          value={pct1(m.adPct)}
+          caption={<span className="tabular-nums">{money0(r.adSpend)} SAR</span>}
           hideBreakdown
         />
         <MetricCard
@@ -165,10 +207,11 @@ function CmlBody({ r, days, planPerDay }: { r: ActualResult; days: DayCml[]; pla
         />
       </div>
 
-      <DailyChart r={r} days={days} planPerDay={planPerDay} />
-      <ByProduct r={r} withheld={withheld} />
+      <DailyChart r={r} m={m} days={days} planMargin={planMargin} />
+      <RevenueSplit m={m} withheld={withheld} />
+      <ByProduct r={r} m={m} withheld={withheld} />
       <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-2">
-        <Waterfall r={r} withheld={withheld} />
+        <Waterfall r={r} withheld={!r.complete} />
         <OpenOrders r={r} />
       </div>
     </>
@@ -176,32 +219,45 @@ function CmlBody({ r, days, planPerDay }: { r: ActualResult; days: DayCml[]; pla
 }
 
 const ALL = "__all__";
-const dayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const longDayFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-const dayLabel = (iso: string, long = false) => (long ? longDayFmt : dayFmt).format(new Date(`${iso}T00:00:00Z`));
 
-/** CML day by day — the whole brand, or one product; the plan's CML per day as a line. */
-function DailyChart({ r, days, planPerDay }: { r: ActualResult; days: DayCml[]; planPerDay: number | null }) {
+/**
+ * CML margin day by day — the whole brand, or one product — against the
+ * plan's margin. A day whose ads aren't uploaded shows hollow: its margin is
+ * too high to judge by.
+ */
+function DailyChart({ r, m, days, planMargin }: { r: ActualResult; m: ActualResult; days: DayCml[]; planMargin: number | null }) {
   const [productKey, setProductKey] = useState(ALL);
   const product = productKey === ALL ? null : (r.products.find((p) => p.key === productKey) ?? null);
-  const rows = days.map((d) => ({
-    day: d.day,
-    cml: product ? (d.byProduct[product.key] ?? 0) : d.cml,
-    complete: d.complete,
-    placed: d.placed,
-    netRevenue: d.netRevenue,
-    cogs: d.cogs,
-    adSpend: d.adSpend,
-  }));
+  const planLine = product
+    ? product.planProduct
+      ? (m.planCompare.find((c) => c.id === product.planProduct!.id)?.planMargin ?? null)
+      : null
+    : planMargin;
+  const rows = days.map((d) => {
+    const p = product ? d.byProduct[product.key] : null;
+    const net = product ? (p?.netRevenue ?? 0) : d.netRevenue;
+    const cml = product ? (p?.cml ?? 0) : d.cml;
+    return {
+      day: d.day,
+      margin: net === 0 ? null : cml / net,
+      cml,
+      net,
+      complete: d.complete,
+      adsUploaded: d.adsUploaded,
+      placed: d.placed,
+      cogs: d.cogs,
+      adSpend: d.adSpend,
+    };
+  });
+  const judged = rows.filter((x) => x.adsUploaded && x.margin !== null);
   const anyIncomplete = rows.some((x) => !x.complete);
-  const showPlan = !product && planPerDay !== null;
-  const best = rows.reduce((m, x) => Math.max(m, x.cml), rows[0]?.cml ?? 0);
-  const worst = rows.reduce((m, x) => Math.min(m, x.cml), rows[0]?.cml ?? 0);
+  const anyMissing = rows.some((x) => !x.adsUploaded);
+  const best = judged.reduce<number | null>((mx, x) => (mx === null || x.margin! > mx ? x.margin : mx), null);
+  const worst = judged.reduce<number | null>((mn, x) => (mn === null || x.margin! < mn ? x.margin : mn), null);
   return (
     <SectionCard
-      title="CML by day"
-      subtitle="SAR"
-      info="Each day's CML from that day's orders and that day's ad spend; the days add up to the range. A product's ad spend shared with others splits by their net revenue over the whole range. The dashed line is the active plan's CML per day."
+      title="CML margin by day"
+      info="Each day's CML as a share of its net revenue, from that day's orders and that day's ad spend. The dashed line is the active plan's margin. Hollow days have no ad spend uploaded yet: their margin is too high to judge by."
       actions={
         <Select value={product ? product.key : ALL} onValueChange={setProductKey}>
           <SelectTrigger size="sm" className="h-8 max-w-[12rem] text-xs" aria-label="Product">
@@ -209,11 +265,13 @@ function DailyChart({ r, days, planPerDay }: { r: ActualResult; days: DayCml[]; 
           </SelectTrigger>
           <SelectContent align="end">
             <SelectItem value={ALL}>All products</SelectItem>
-            {r.products.map((p) => (
-              <SelectItem key={p.key} value={p.key}>
-                <bdi>{p.name}</bdi>
-              </SelectItem>
-            ))}
+            {r.products
+              .filter((p) => p.revenue > 0)
+              .map((p) => (
+                <SelectItem key={p.key} value={p.key}>
+                  <bdi>{p.name}</bdi>
+                </SelectItem>
+              ))}
           </SelectContent>
         </Select>
       }
@@ -221,7 +279,7 @@ function DailyChart({ r, days, planPerDay }: { r: ActualResult; days: DayCml[]; 
       <div
         className="h-56"
         role="img"
-        aria-label={`CML by day${product ? ` for ${product.name}` : ""}: best ${money0(best)}, worst ${money0(worst)}${showPlan ? `, plan ${money0(planPerDay)} per day` : ""}`}
+        aria-label={`CML margin by day${product ? ` for ${product.name}` : ""}: best ${pct1(best)}, worst ${pct1(worst)}${planLine !== null ? `, plan ${pct1(planLine)}` : ""}${anyMissing ? ". Some days have no ad spend uploaded" : ""}`}
       >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart accessibilityLayer data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -230,18 +288,18 @@ function DailyChart({ r, days, planPerDay }: { r: ActualResult; days: DayCml[]; 
             <YAxis
               tick={{ fill: "var(--ink-3)", fontSize: 10 }}
               stroke="var(--line-2)"
-              width={56}
-              tickFormatter={(v: number) => money0(v)}
+              width={44}
+              tickFormatter={(v: number) => `${Math.round(v * 100)}%`}
               // The plan's line always in view, however far from the days.
-              domain={[(lo: number) => Math.min(0, lo, showPlan ? planPerDay : 0), (hi: number) => Math.max(0, hi, showPlan ? planPerDay : 0)]}
+              domain={[(lo: number) => Math.min(0, lo, planLine ?? 0), (hi: number) => Math.max(0, hi, planLine ?? 0)]}
             />
             <ReferenceLine y={0} stroke="var(--line-2)" />
-            {showPlan && (
+            {planLine !== null && (
               <ReferenceLine
-                y={planPerDay}
+                y={planLine}
                 stroke="var(--brand)"
                 strokeDasharray="4 3"
-                label={{ value: `Plan ${money0(planPerDay)}`, position: "insideTopRight", fill: "var(--brand)", fontSize: 10 }}
+                label={{ value: `Plan ${pct1(planLine)}`, position: "insideTopRight", fill: "var(--brand)", fontSize: 10 }}
               />
             )}
             <Tooltip
@@ -257,57 +315,184 @@ function DailyChart({ r, days, planPerDay }: { r: ActualResult; days: DayCml[]; 
                         {product.name}
                       </div>
                     )}
-                    <div className="mt-1 tabular-nums text-ink">{d.complete ? `CML ${money0(d.cml)}` : "CML incomplete: a unit has no cost"}</div>
-                    {!product && (
-                      <div className="tabular-nums text-ink-3">
-                        {int0(d.placed)} orders · net {money0(d.netRevenue)} · COGS {money0(d.cogs)} · ads {money0(d.adSpend)}
-                      </div>
-                    )}
+                    <div className="mt-1 tabular-nums text-ink">
+                      {!d.complete ? "Incomplete: a unit has no cost" : d.margin === null ? "No sales" : `CML margin ${pct1(d.margin)}`}
+                    </div>
+                    {!d.adsUploaded && <div className="text-warn">No ad spend uploaded</div>}
+                    <div className="tabular-nums text-ink-3">
+                      CML {money0(d.cml)} of {money0(d.net)} SAR
+                      {!product && ` · ${int0(d.placed)} orders · COGS ${money0(d.cogs)} · ads ${money0(d.adSpend)}`}
+                    </div>
                   </ChartTooltip>
                 );
               }}
             />
-            <Bar dataKey="cml" isAnimationActive={false} radius={[2, 2, 0, 0]}>
-              {rows.map((d) => (
-                <Cell key={d.day} fill={!d.complete ? "var(--ink-3)" : d.cml < 0 ? "var(--neg)" : PART_COLOR.cml} />
-              ))}
+            <Bar dataKey="margin" isAnimationActive={false} radius={[2, 2, 0, 0]}>
+              {rows.map((d) =>
+                !d.adsUploaded ? (
+                  <Cell key={d.day} fill="transparent" stroke={PART_COLOR.cml} strokeDasharray="3 2" />
+                ) : (
+                  <Cell key={d.day} fill={!d.complete ? "var(--ink-3)" : (d.margin ?? 0) < 0 ? "var(--neg)" : PART_COLOR.cml} />
+                ),
+              )}
             </Bar>
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      {anyIncomplete && <p className="mt-2 text-xs text-ink-2">Grey days have a unit with no cost: their CML is not final.</p>}
+      {(anyIncomplete || anyMissing) && (
+        <p className="mt-2 text-xs text-ink-2">
+          {anyMissing ? "Hollow = no ad spend uploaded. " : ""}
+          {anyIncomplete ? "Grey = a unit with no cost: not final." : ""}
+        </p>
+      )}
     </SectionCard>
   );
 }
 
-type PRow =
-  | { kind: "product"; key: string; name: string; sub: string; color: string | null; placed: number; revenue: number; cogs: number; ads: number; cml: number }
-  | { kind: "other"; key: string; name: string; revenue: number | null; ads: number | null; cml: number; warn?: boolean };
+/** Products under this share of net revenue fold into one "Other products" bar. */
+const SPLIT_MIN_SHARE = 0.01;
 
-/** CML per product: every product of Store → Products that sold or carries ad spend, then what no product holds. */
-function ByProduct({ r, withheld }: { r: ActualResult; withheld: boolean }) {
-  const rows = useMemo<PRow[]>(() => {
-    const out: PRow[] = r.products.map((p) => ({
-      kind: "product",
+/**
+ * Where each product's net revenue goes: COGS, ads, and the CML left — one
+ * 100% bar per product, biggest first, the plan's margin as a tick.
+ */
+function RevenueSplit({ m, withheld }: { m: ActualResult; withheld: boolean }) {
+  const rows = useMemo(() => {
+    const sold = m.products.filter((p) => p.revenue > 0).sort((a, b) => b.revenue - a.revenue);
+    const small = sold.filter((p) => p.revenue / m.netRevenue < SPLIT_MIN_SHARE);
+    // One small product is shown by name: a group of one says less than the product.
+    const big = small.length === 1 ? sold : sold.filter((p) => p.revenue / m.netRevenue >= SPLIT_MIN_SHARE);
+    const rest = small.length === 1 ? [] : small;
+    const out = big.map((p) => ({
       key: p.key,
       name: p.name,
-      sub: `${p.skus.length > 1 ? `${p.skus.length} SKUs` : (p.skus[0] ?? "")}${p.unassigned ? " · unassigned" : ""}`,
-      color: p.planProduct ? productColor(p.planProduct.colorSlot) : null,
-      placed: p.placed,
-      revenue: p.revenue,
-      cogs: p.cogs,
-      ads: p.adSpend,
-      cml: p.cml,
+      share: p.revenue / m.netRevenue,
+      margin: p.margin,
+      plan: p.planProduct ? (m.planCompare.find((c) => c.id === p.planProduct!.id)?.planMargin ?? null) : null,
     }));
-    out.sort((a, b) => b.cml - a.cml);
-    if (r.fees !== 0) out.push({ kind: "other", key: "fees", name: "Shipping and COD fees", revenue: r.fees, ads: null, cml: r.fees });
-    if (r.withoutProductsNet !== 0) out.push({ kind: "other", key: "noproducts", name: "Orders without products", revenue: r.withoutProductsNet, ads: null, cml: r.withoutProductsNet, warn: true });
-    for (const a of r.adsNotTied)
-      out.push({ kind: "other", key: `ads:${a.productId}`, name: `Ads for ${a.productName}, not linked to a product`, revenue: null, ads: a.spend, cml: -a.spend, warn: true });
+    if (rest.length > 0) {
+      const sum = (f: (p: (typeof rest)[number]) => number) => rest.reduce((s, p) => s + f(p), 0);
+      const rev = sum((p) => p.revenue);
+      out.push({
+        key: "other",
+        name: `${rest.length} other products`,
+        share: rev / m.netRevenue,
+        margin: marginOf(rev, sum((p) => p.cogs), sum((p) => p.adSpend), sum((p) => p.cml)),
+        plan: null,
+      });
+    }
     return out;
-  }, [r]);
+  }, [m]);
+  if (withheld || rows.length === 0) return null;
+  return (
+    <SectionCard
+      title="Where each product's revenue goes"
+      info="Each bar is one product's net revenue: COGS, ad spend, and the CML left, as shares of it. The black tick is the plan's margin for that product. Biggest products first; products under 1% of net revenue are grouped."
+    >
+      <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
+        <Swatch color={PART_COLOR.cogs} label="COGS" />
+        <Swatch color={PART_COLOR.marketing} label="Ad spend" />
+        <Swatch color={PART_COLOR.cml} label="CML" />
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-0.5 bg-ink" aria-hidden />
+          Plan margin
+        </span>
+      </div>
+      <ul className="space-y-2">
+        {rows.map((x) => {
+          const cogs = x.margin.cogs ?? 0;
+          const ads = x.margin.ads ?? 0;
+          const cml = x.margin.cml ?? 0;
+          // A loss: COGS and ads fill the bar between them; the margin shows in the loss colour.
+          const scale = Math.max(1, cogs + ads);
+          return (
+            <li
+              key={x.key}
+              className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_3.5rem] items-center gap-3 text-xs @2xl/main:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_4rem]"
+              aria-label={`${x.name}: CML margin ${pct1(cml)}, COGS ${pct1(cogs)}, ad spend ${pct1(ads)}${x.plan !== null ? `, plan ${pct1(x.plan)}` : ""}, ${pct1(x.share)} of net revenue`}
+            >
+              <span className="min-w-0">
+                <span className="block truncate font-medium text-ink" dir="auto">
+                  {x.name}
+                </span>
+                <span className="block tabular-nums text-ink-2">{pct1(x.share)} of revenue</span>
+              </span>
+              <span className="relative flex h-4 overflow-visible rounded-sm bg-surface-2">
+                <span style={{ width: `${(cogs / scale) * 100}%`, background: PART_COLOR.cogs }} className="h-full first:rounded-l-sm" />
+                <span style={{ width: `${(ads / scale) * 100}%`, background: PART_COLOR.marketing }} className="h-full" />
+                <span style={{ width: `${(Math.max(0, cml) / scale) * 100}%`, background: PART_COLOR.cml }} className="h-full rounded-r-sm" />
+                {x.plan !== null && x.plan > 0 && x.plan < 1 && (
+                  <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ right: `${x.plan * 100}%` }} title={`Plan ${pct1(x.plan)}`} aria-hidden />
+                )}
+              </span>
+              <span className={`text-right font-medium tabular-nums ${cml < 0 ? "text-neg" : "text-ink"}`}>{pct1(cml)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </SectionCard>
+  );
+}
 
-  const money = (v: number | null) => (v === null ? "" : money0(v));
+function Swatch({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="size-2.5 rounded-sm" style={{ background: color }} aria-hidden />
+      {label}
+    </span>
+  );
+}
+
+function pctCell(withheld: boolean, v: number | null | undefined) {
+  return withheld || v === null || v === undefined ? "" : <Num value={v} kind="pct1" />;
+}
+
+type PRow =
+  | {
+      kind: "product";
+      key: string;
+      name: string;
+      sub: string;
+      color: string | null;
+      placed: number;
+      revenue: number;
+      cml: number;
+      margin: number | null;
+      cogsPct: number | null;
+      adPct: number | null;
+    }
+  | { kind: "other"; key: string; name: string; revenue: number | null; cml: number; warn?: boolean };
+
+/**
+ * Every product: its margins over the days with ads (`m`), its money over the
+ * whole range (`r`); then what no product holds.
+ */
+function ByProduct({ r, m, withheld }: { r: ActualResult; m: ActualResult; withheld: boolean }) {
+  const rows = useMemo<PRow[]>(() => {
+    const mOf = new Map(m.products.map((p) => [p.key, p.margin]));
+    const out: PRow[] = r.products.map((p) => {
+      const mg = mOf.get(p.key);
+      return {
+        kind: "product",
+        key: p.key,
+        name: p.name,
+        sub: `${p.skus.length > 1 ? `${p.skus.length} SKUs` : (p.skus[0] ?? "")}${p.unassigned ? " · unassigned" : ""}`,
+        color: p.planProduct ? productColor(p.planProduct.colorSlot) : null,
+        placed: p.placed,
+        revenue: p.revenue,
+        cml: p.cml,
+        margin: mg?.cml ?? null,
+        cogsPct: mg?.cogs ?? null,
+        adPct: mg?.ads ?? null,
+      };
+    });
+    out.sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0));
+    if (r.fees !== 0) out.push({ kind: "other", key: "fees", name: "Shipping and COD fees", revenue: r.fees, cml: r.fees });
+    if (r.withoutProductsNet !== 0) out.push({ kind: "other", key: "noproducts", name: "Orders without products", revenue: r.withoutProductsNet, cml: r.withoutProductsNet, warn: true });
+    for (const a of r.adsNotTied) out.push({ kind: "other", key: `ads:${a.productId}`, name: `Ads for ${a.productName}, not linked to a product`, revenue: null, cml: -a.spend, warn: true });
+    return out;
+  }, [r, m]);
+
   const columns: DataColumn<PRow>[] = useMemo(
     () => [
       {
@@ -316,7 +501,7 @@ function ByProduct({ r, withheld }: { r: ActualResult; withheld: boolean }) {
         pinned: true,
         render: (x) =>
           x.kind === "product" ? (
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 max-w-[11rem] items-center gap-2 sm:max-w-[20rem]" title={x.name}>
               <span className="size-2 shrink-0 rounded-full" style={{ background: x.color ?? "var(--ink-3)" }} aria-hidden />
               <span className="min-w-0">
                 <span className="block truncate font-medium" dir="auto">
@@ -326,26 +511,26 @@ function ByProduct({ r, withheld }: { r: ActualResult; withheld: boolean }) {
               </span>
             </span>
           ) : (
-            <span className={x.warn ? "truncate text-warn" : "truncate"}>{x.name}</span>
+            <span className={`block max-w-[11rem] truncate sm:max-w-[20rem] ${x.warn ? "text-warn" : ""}`} title={x.name}>{x.name}</span>
           ),
         total: () => "Total",
       },
       {
-        key: "placed",
-        label: "Orders",
+        key: "cmlPct",
+        label: "CML margin",
         align: "right",
-        render: (x) => <span className="tabular-nums">{x.kind === "other" ? "" : int0(x.placed)}</span>,
-        total: () => <span className="tabular-nums">{int0(r.counts.all)}</span>,
+        render: (x) => (x.kind === "product" ? <span className="font-medium">{pctCell(withheld, x.margin)}</span> : ""),
+        total: () => <span className="font-medium">{pctCell(withheld, m.cmlPct)}</span>,
       },
-      { key: "revenue", label: "Net revenue", align: "right", render: (x) => <span className="tabular-nums">{money(x.revenue)}</span>, total: () => <span className="tabular-nums">{money0(r.netRevenue)}</span> },
+      { key: "cogsPct", label: "COGS", align: "right", render: (x) => (x.kind === "product" ? pctCell(withheld, x.cogsPct) : ""), total: () => pctCell(withheld, m.cogsPct) },
+      { key: "adPct", label: "Ad spend", align: "right", render: (x) => (x.kind === "product" ? pctCell(withheld, x.adPct) : ""), total: () => pctCell(withheld, m.adPct) },
       {
-        key: "cogs",
-        label: "COGS",
+        key: "revenue",
+        label: "Net revenue",
         align: "right",
-        render: (x) => <span className="tabular-nums">{withheld || x.kind === "other" ? "" : money0(x.cogs)}</span>,
-        total: () => <span className="tabular-nums">{withheld ? "—" : money0(r.cogs)}</span>,
+        render: (x) => <span className="tabular-nums text-ink-2">{x.revenue === null ? "" : money0(x.revenue)}</span>,
+        total: () => <span className="tabular-nums text-ink-2">{money0(r.netRevenue)}</span>,
       },
-      { key: "ads", label: "Ad spend", align: "right", render: (x) => <span className="tabular-nums">{money(x.ads)}</span>, total: () => <span className="tabular-nums">{money0(r.adSpend)}</span> },
       {
         key: "cml",
         label: "CML",
@@ -354,22 +539,22 @@ function ByProduct({ r, withheld }: { r: ActualResult; withheld: boolean }) {
         total: () => (withheld ? "—" : <Num value={r.cml} kind="money0" />),
       },
       {
-        key: "cmlPct",
-        label: "CML %",
+        key: "placed",
+        label: "Orders",
         align: "right",
-        render: (x) => (withheld || x.kind === "other" || x.revenue === 0 ? "" : <Num value={x.cml / x.revenue} kind="pct1" />),
-        total: () => (withheld ? "—" : <Num value={r.cmlPct} kind="pct1" />),
+        render: (x) => <span className="tabular-nums">{x.kind === "other" ? "" : int0(x.placed)}</span>,
+        total: () => <span className="tabular-nums">{int0(r.counts.all)}</span>,
       },
     ],
-    [r, withheld],
+    [r, m, withheld],
   );
   const hideable = columns.filter((c) => !c.pinned).map((c) => c.key);
   const cols = useTableColumns({ tableKey: TABLE_KEYS.PS_ACTUAL_PRODUCTS, hideable, defaults: hideable });
   return (
     <SectionCard
-      title="CML by product"
-      subtitle="SAR, before VAT"
-      info="A product is yours, from Store → Products: every SKU attached to it (a SKU no product holds shows on its own, unassigned). Its ad spend comes from the Library products linked to it (“Ads from” on Store → Products); one linked to several products is shared by their net revenue. The rows add up to the totals."
+      title="By product"
+      subtitle="margins, then SAR before VAT"
+      info="A product is yours, from Store → Products: every SKU attached to it (a SKU no product holds shows on its own, unassigned). Margins are shares of its net revenue over the days with ads uploaded; Net revenue, CML and Orders cover every day. Its ad spend comes from the Library products linked to it (“Ads from” on Store → Products); one linked to several products is shared by their net revenue."
       contentClassName="px-0"
     >
       <DataTable<PRow>
@@ -409,7 +594,7 @@ function Waterfall({ r, withheld }: { r: ActualResult; withheld: boolean }) {
   return (
     <SectionCard
       title="From the store total to CML"
-      subtitle="SAR"
+      subtitle="SAR, every day of the range"
       info="The store total is every order in the range, as Store · Insights counts it. Lost = cancelled, deleted or refunded; open orders count at their payment method's delivery rate."
     >
       <StepBars bars={bars} />
@@ -464,3 +649,4 @@ function OpenOrders({ r }: { r: ActualResult }) {
     </SectionCard>
   );
 }
+

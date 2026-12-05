@@ -124,11 +124,28 @@ module.
   for matching names only: a Pricing product, a Library product.
 - **What it SOLD AS is read off the line** (`price-structure/actual/
   buckets.ts`): 2+ units is one bucket; one unit is bracketed by its
-  discount — the line's share of the product money after coupons against
+  discount, to the nearest 5%, under 2.5% = full price; a bracket under 3% of
+  the product's orders folds into "Other discounts". **The discount is read
+  against the plan's own price** (2026-12-05): a store product that counts
+  toward a Pricing product is bracketed by what one unit was paid (VAT
+  included, after coupons) against that product's list price VAT included —
+  the price the plan's offers are read off — so plan and actual can never
+  disagree about "full price". A product outside the plan falls back to
   Salla's regular price × units (the pre-sale unit price, else the sold
-  price, else the line total before VAT) — to the nearest 5%, under 2.5% =
-  full price; a bracket under 3% of the product's orders folds into "Other
-  discounts". The SQL bracket and the TS one share `MAX_BRACKET` (test-pinned).
+  price, else the line total). **Salla's prices INCLUDE VAT**: the net gets
+  its VAT back before it is compared (comparing a before-VAT net with them
+  read every full-price sale as "About 15% off"). The SQL bracket and the TS
+  one share `MAX_BRACKET` (test-pinned).
+- **Percent first** (user decisions 2026-12-05): both pages lead with the
+  CML MARGIN (CML ÷ net revenue), never the SAR volume; COGS and ads are
+  shares of the same net revenue, so the three add up to 100%. **Days with
+  no ad spend uploaded** (the range has spend, the day has none —
+  `daysWithoutAds`) are left out of EVERY margin and shown hollow on the
+  daily chart, with a callout; SAR totals and orders still count every day.
+  **"Needs adjusting most"** on Plan · vs actual is the planned product
+  furthest behind its planned orders (`needsAdjusting`), nothing else; the
+  table is one row per product, worst first, and "Break down by offer"
+  opens each into how it sold.
 - **The plan meets the actual by the "Plan product" link, else by NAME, and
   by BUCKET** (2026-12-04): a store product counts toward the Pricing product
   its "Plan product" names on Store → Products; with none (or a link to a
@@ -143,8 +160,10 @@ module.
   else "not tied", still in the total CML.
 - **Two pages, two jobs** (user decisions 2026-12-04): **CML**
   (`/price-structure/cml`, "Actual" until then; the old URL 308s to it) is
-  the real CML of a range — tiles, CML by day (bars; the active plan's CML
-  per day as a dashed line; a product filter), CML by product, the store
+  the real CML of a range — margin tiles, CML margin by day (bars; the
+  active plan's margin as a dashed line; a product filter), where each
+  product's revenue goes (COGS · ads · CML, the plan's margin a tick), the
+  by-product table, the store
   total → CML waterfall, open orders. **Plan · vs actual** (the Plan page's
   toggle) holds the plan against the store: the plan scaled FLAT per day
   (orders per day × the range's days), per Pricing product and per way it
@@ -160,7 +179,9 @@ module.
   `computeActual` against a version's active plan (named, else the one
   the user opened last), gated on `price_structure.view`, and withholds CML
   exactly when the page says "Incomplete"; it carries `by_day` and
-  `plan_vs_actual` (2026-12-04), the two pages' numbers. Versions, offers, targets and
+  `plan_vs_actual` (2026-12-04), the two pages' numbers, and since 2026-12-05
+  their margins (`margins`, each product's `margin`, `needs_adjusting_most`,
+  `ads_uploaded` per day), read over the same days the pages read them. Versions, offers, targets and
   plans are not a tool; `lib/mcp/price-structure-actual.ts` is a projection,
   never new math.
 - **Three grants, and the SERVER decides per action** (2026-11-06):
@@ -284,3 +305,15 @@ module.
   scaled flat per day; a **Plan product** column on Store → Products links a
   store product to its Pricing product (additive column
   `store_products.plan_product_id`).
+- **2026-12-05 — percent first, and the buckets fixed.** On real data the
+  plan's "full price · 5% · 10%" met actual "15% · 20% · 25%": Salla's unit
+  prices include VAT and were compared with a before-VAT net (every
+  full-price Ultra 3, 299 SAR, read "About 15% off"), and the packs carry a
+  Salla "was" price above the plan's list. Decided: bracket a planned
+  product against its Pricing list price, Salla's (VAT fixed) only outside
+  the plan. The user also asked both pages to lead with the margin, not the
+  SAR CML; Plan to answer "how far off the plan?" and "which product needs
+  adjusting most?" (orders shortfall) with a product-only table and offers
+  behind a toggle; CML to have smarter charts — margin by day (days without
+  ad uploads hollow and out of every margin: Dec 3–4 had read 64%) and each
+  product's revenue split into COGS, ads and CML.

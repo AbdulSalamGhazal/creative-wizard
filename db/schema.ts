@@ -1619,7 +1619,7 @@ export const storeOrderItems = pgTable(
     quantity: integer("quantity").notNull(),
     lineTotalSar: numeric("line_total_sar", { precision: 12, scale: 2 }),
     /**
-     * Per unit, EXCL. VAT, SAR (2026-11-23): what it sold at, and the product's
+     * Per unit, SAR, AS SALLA SENDS IT — VAT INCLUDED (read off real orders 2026-12-05; the 2026-11-23 note said excluded): what it sold at, and the product's
      * regular price before a Salla sale price (equal when not on sale). Null
      * when the connector sent none (lines received before 14:46 Riyadh that
      * day, until pulled again) or no rate converts it.

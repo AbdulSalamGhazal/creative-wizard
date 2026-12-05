@@ -115,10 +115,14 @@ function pricedLines(acct: string): SQL {
   const net = sql`(${PRODUCT_NET}) * CASE WHEN o.lines_total > 0
          THEN COALESCE(${storeOrderItems.lineTotalSar}, 0) / o.lines_total
          ELSE ${storeOrderItems.quantity}::numeric / NULLIF(o.lines_qty, 0) END`;
+  // Salla's unit prices and line total INCLUDE VAT (2026-12-05: a full-price
+  // 299 SAR Ultra 3 — 260 before VAT — read "About 15% off" while the net was
+  // compared with them as is), so the net gets its VAT back first.
   const regular = sql`${storeOrderItems.quantity} * COALESCE(
            ${storeOrderItems.originalUnitPriceSar},
            ${storeOrderItems.unitPriceSar},
-           ${storeOrderItems.lineTotalSar} / ${1 + SAUDI_VAT_RATE} / NULLIF(${storeOrderItems.quantity}, 0))`;
+           ${storeOrderItems.lineTotalSar} / NULLIF(${storeOrderItems.quantity}, 0))`;
+  const gross = sql`(${net}) * ${1 + SAUDI_VAT_RATE}`;
   return sql`
     SELECT COALESCE(${lineProductKey}, ${UNNAMED}) AS k,
            ${lineStoreProductId} AS pid,
@@ -127,7 +131,8 @@ function pricedLines(acct: string): SQL {
            o.day, o.outcome, o.pm,
            ${net} AS net,
            COALESCE(LEAST(${SQL_MAX_BRACKET},
-             ROUND(GREATEST(0, 1 - (${net}) / NULLIF(${regular}, 0)) * 20) * 5), 0)::int AS bracket,
+             ROUND(GREATEST(0, 1 - ${gross} / NULLIF(${regular}, 0)) * 20) * 5), 0)::int AS bracket,
+           CASE WHEN ${storeOrderItems.quantity} = 1 THEN COALESCE(ROUND(${gross}), 0) ELSE 0 END::int AS paid,
            ${lineUnitCost} AS unit_cost
       FROM ${storeOrderItems}
       JOIN o ON o.id = ${storeOrderItems.storeOrderId}
@@ -145,14 +150,14 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
     WITH o AS MATERIALIZED (${ordersCte(acct, from, to)}),
     l AS (${pricedLines(acct)})
     SELECT l.k, l.pid, (SELECT p.name FROM ${storeProducts} p WHERE p.id = l.pid) AS pname,
-           MAX(l.name) AS name, l.q, l.bracket, l.day, l.outcome, l.pm,
+           MAX(l.name) AS name, l.q, l.bracket, l.paid, l.day, l.outcome, l.pm,
            count(*)::int AS lines,
            COALESCE(SUM(l.q), 0)::int AS units,
            COALESCE(SUM(l.net), 0) AS revenue,
            COALESCE(SUM(l.q * l.unit_cost), 0) AS cogs,
            COALESCE(SUM(l.q) FILTER (WHERE l.unit_cost IS NULL), 0)::int AS uncosted
       FROM l
-     GROUP BY l.k, l.pid, l.q, l.bracket, l.day, l.outcome, l.pm
+     GROUP BY l.k, l.pid, l.q, l.bracket, l.paid, l.day, l.outcome, l.pm
   `);
 
   // 2 · Orders: totals, VAT, net and its product / fees split.
@@ -208,6 +213,7 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
     storeProductName: r.pname === null ? null : String(r.pname),
     quantity: num(r.q),
     bracket: num(r.bracket),
+    paidInclVat: num(r.paid),
     day: String(r.day).slice(0, 10),
     outcome: String(r.outcome) as Outcome,
     paymentMethod: String(r.pm),

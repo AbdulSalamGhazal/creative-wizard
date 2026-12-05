@@ -1,4 +1,4 @@
-import type { ActualResult, BridgeStep, DayCml, Money } from "@/price-structure/actual/engine";
+import { marginOf, type ActualResult, type BridgeStep, type DayCml, type Money } from "@/price-structure/actual/engine";
 
 /**
  * The `get_actual_cml` payload (2026-11-27, user decision: the user's Claude
@@ -40,9 +40,28 @@ export function actualCmlPayload(
   version: { id: string; name: string },
   plan: { id: string; name: string } | null,
   days: readonly DayCml[] = [],
+  /**
+   * The same engine over the days whose ads are uploaded (2026-12-05): every
+   * margin is read from it, as both pages do. Absent = every day has its ads.
+   */
+  covered: { m: ActualResult; missing: readonly string[] } = { m: r, missing: [] },
 ): Record<string, unknown> {
   const withheld = !r.complete;
+  const m = covered.m;
+  const mWithheld = !m.complete;
+  const pct = (v: number | null) => (v === null || mWithheld ? null : r4(v));
+  const marginByKey = new Map(m.products.map((p) => [p.key, p.margin]));
+  const cmpById = new Map(m.planCompare.map((c) => [c.id, c]));
+  const planMargin = m.plan ? marginOf(m.plan.netRevenue, m.plan.cogs, m.plan.adSpend, m.plan.cml).cml : null;
   return {
+    margins: {
+      days_without_ads: covered.missing,
+      cml_margin: pct(m.cmlPct),
+      cogs_pct: pct(m.cogsPct),
+      ad_pct: pct(m.adPct),
+      plan_cml_margin: planMargin === null ? null : r4(planMargin),
+    },
+    needs_adjusting_most: r.planCompare.find((c) => c.id === r.needsAdjusting)?.name ?? null,
     currency: "SAR, before VAT (store totals marked incl_vat include it)",
     version: { id: version.id, name: version.name },
     plan: plan ? { id: plan.id, name: plan.name } : null,
@@ -96,6 +115,10 @@ export function actualCmlPayload(
       ...money(p),
       ad_spend: r2(p.adSpend),
       cml: withheld ? null : r2(p.cml),
+      margin: (() => {
+        const mg = marginByKey.get(p.key);
+        return mg ? { cml: pct(mg.cml), cogs: pct(mg.cogs), ads: pct(mg.ads) } : null;
+      })(),
       sold_as: p.buckets.map((b) => ({
         as: b.label,
         share: r4(b.share),
@@ -121,6 +144,8 @@ export function actualCmlPayload(
       cogs: r2(d.cogs),
       ad_spend: r2(d.adSpend),
       cml: d.complete ? r2(d.cml) : null,
+      cml_margin: d.complete && d.margin !== null ? r4(d.margin) : null,
+      ads_uploaded: d.adsUploaded,
     })),
     plan_vs_actual: r.planCompare.map((c) => ({
       plan_product: c.name,
@@ -133,7 +158,16 @@ export function actualCmlPayload(
         ad_spend: r2(c.actual.adSpend),
         cml: withheld ? null : r2(c.actual.cml),
       },
-      orders_by_sold_as: c.buckets.map((b) => ({ as: b.label, plan: r2(b.planPlaced), actual: r2(b.actualPlaced) })),
+      orders_vs_plan: c.pace === null ? null : r4(c.pace),
+      share_of_orders: { plan: r4(c.planShare), actual: r4(c.actualShare) },
+      cml_margin: { plan: cmpById.get(c.id)?.planMargin ?? c.planMargin, actual: pct(cmpById.get(c.id)?.actualMargin ?? null) },
+      orders_by_sold_as: c.buckets.map((b) => ({
+        as: b.label,
+        plan: r2(b.planPlaced),
+        actual: r2(b.actualPlaced),
+        plan_share: r4(b.planShare),
+        actual_share: r4(b.actualShare),
+      })),
     })),
     plan_bridge: r.bridge ? r.bridge.map((s) => ({ step: BRIDGE_KEYS[s.key], value: r2(s.value) })) : null,
     plan_bridge_unavailable: r.bridgeUnavailable,

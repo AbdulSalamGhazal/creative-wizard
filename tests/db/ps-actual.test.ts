@@ -146,6 +146,9 @@ describe("actualFacts", () => {
     expect(by("SKU-B", 1).bracket).toBe(0);
     expect(by("SKU-C", 1).bracket).toBe(0);
     expect(SQL_MAX_BRACKET).toBe(MAX_BRACKET);
+    // What one unit was paid, VAT back on (2026-12-05): 247 × 1.15 = 284.05 → 284; a 2-unit line has none.
+    expect(by("SKU-A", 1).paidInclVat).toBe(284);
+    expect(by("SKU-A", 2).paidInclVat).toBe(0);
   });
 
   it("delivery rates read closed FEED orders of the window only", async () => {

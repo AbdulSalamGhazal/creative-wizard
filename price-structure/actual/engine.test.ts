@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sampleVersionData } from "../engine/sample";
 import { evaluateOffer } from "../engine/evaluate";
 import type { Plan } from "../engine/types";
-import { computeActual, dailyCml, daysInRange, eachDay, matchPlanProduct, MIN_CLOSED_FOR_RATE, resolveRates } from "./engine";
+import { computeActual, dailyCml, daysInRange, daysWithoutAds, eachDay, listPriceInclVat, matchPlanProduct, MIN_CLOSED_FOR_RATE, resolveRates, withoutDays } from "./engine";
 import type { ActualFacts, LineFact, OrderFact } from "./facts";
 
 const data = sampleVersionData();
@@ -20,6 +20,7 @@ function line(p: Partial<LineFact>): LineFact {
     storeProductName: ultra.name,
     quantity: 1,
     bracket: 0,
+    paidInclVat: 0,
     day: "2026-11-01",
     outcome: "delivered",
     paymentMethod: "mada",
@@ -387,7 +388,7 @@ describe("by day", () => {
     });
     const r = computeActual(linked, data, plan);
     const ds = dailyCml(linked, data, r);
-    for (const p of r.products) close(ds.reduce((s, d) => s + (d.byProduct[p.key] ?? 0), 0), p.cml);
+    for (const p of r.products) close(ds.reduce((s, d) => s + (d.byProduct[p.key]?.cml ?? 0), 0), p.cml);
   });
 });
 
@@ -420,5 +421,48 @@ describe("plan product link and plan vs actual", () => {
     close(u.buckets.reduce((s, b) => s + b.planPlaced, 0), u.plan.placed);
     close(u.buckets.reduce((s, b) => s + b.actualPlaced, 0), u.actual.placed);
     expect(computeActual(facts(), data, null).planCompare).toEqual([]);
+  });
+});
+
+describe("percent first (2026-12-05)", () => {
+  it("a planned product's sale is bracketed against its Pricing list price, VAT included, not Salla's", () => {
+    const list = listPriceInclVat(ultra, data.settings);
+    // Salla's "was" price read it as 15% off; it was paid the full list price.
+    const x = computeActual(facts({ lines: [line({ bracket: 15, paidInclVat: Math.round(list) })] }), data, plan);
+    expect(x.products[0]!.buckets.find((b) => b.placed > 0)!.key).toBe("full");
+    const y = computeActual(facts({ lines: [line({ bracket: 0, paidInclVat: Math.round(list * 0.9) })] }), data, plan);
+    expect(y.products[0]!.buckets.find((b) => b.placed > 0)!.key).toBe("d10");
+    // Unknown paid price: Salla's bracket stands.
+    const z = computeActual(facts({ lines: [line({ bracket: 20, paidInclVat: 0 })] }), data, plan);
+    expect(z.products[0]!.buckets.find((b) => b.placed > 0)!.key).toBe("d20");
+  });
+
+  it("margins are shares of net revenue that add up to one", () => {
+    const x = computeActual(facts(), data, plan);
+    const p = x.products[0]!;
+    close(p.margin.cml! + p.margin.cogs! + p.margin.ads!, 1);
+    close(p.margin.cml!, p.cml / p.revenue);
+  });
+
+  it("plan vs actual: pace, shares, and the product furthest behind its orders", () => {
+    const x = computeActual(facts(), data, plan);
+    close(x.planCompare.reduce((s, r) => s + r.planShare, 0), 1);
+    for (const r of x.planCompare) if (r.pace !== null) close(r.pace, r.actual.placed / r.plan.placed - 1);
+    const paces = x.planCompare.filter((r) => r.pace !== null).map((r) => r.pace!);
+    expect(x.planCompare[0]!.pace).toBe(Math.min(...paces));
+    expect(x.needsAdjusting).toBe(Math.min(...paces) < 0 ? x.planCompare[0]!.id : null);
+  });
+
+  it("days without ads: a range with spend marks the days that have none, and margins can leave them out", () => {
+    const f = facts();
+    const missing = daysWithoutAds(f);
+    expect(missing).toHaveLength(9);
+    expect(missing).not.toContain("2026-11-01");
+    expect(daysWithoutAds(facts({ adSpend: [] }))).toEqual([]);
+    const days = dailyCml(f, data, computeActual(f, data, plan));
+    expect(days.filter((d) => !d.adsUploaded).map((d) => d.day)).toEqual(missing);
+    const covered = withoutDays(f, missing);
+    expect(covered.lines.every((l) => l.day === "2026-11-01")).toBe(true);
+    expect(covered.from).toBe(f.from);
   });
 });

@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Banknote, Coins, Package, Truck } from "lucide-react";
+import { Coins, Crosshair, Package } from "lucide-react";
 import Link from "@/components/nav/link";
 import { MetricCard } from "@/components/overview/metric-card";
 import { Callout } from "@/components/ui/callout";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
+import { Switch } from "@/components/ui/switch";
 import { DateRangePicker } from "@/components/filters/date-range-picker";
 import { FilterShell } from "@/components/filters/filter-shell";
 import { useTableColumns } from "@/components/ui/use-table-columns";
@@ -14,10 +15,11 @@ import { TABLE_KEYS } from "@/lib/table-columns";
 import { useNavTransition } from "@/lib/nav-progress";
 import { useRouter } from "@/lib/brand-nav";
 import type { DateRangeValue } from "@/lib/date-presets";
-import { computeActual, type ActualResult, type BridgeStep } from "@/price-structure/actual/engine";
+import { computeActual, daysWithoutAds, marginOf, withoutDays, type ActualResult, type BridgeStep } from "@/price-structure/actual/engine";
 import type { ActualFacts } from "@/price-structure/actual/facts";
 import type { Plan, VersionData } from "@/price-structure/engine/types";
-import { int0, money0, pct1 } from "@/price-structure/format";
+import { int0, pct1, pp1, signedPct1 } from "@/price-structure/format";
+import { MissingAdsCallout } from "../actual/cml-view";
 import { StepBars, type StepBar } from "../actual/step-bars";
 import { PART_COLOR, productColor } from "../palette";
 import { SectionCard } from "../section-card";
@@ -43,27 +45,29 @@ const BRIDGE_TIP: Partial<Record<BridgeStep["key"], string>> = {
   notInPlan: "Shipping and COD fees, products the plan doesn't have, ways of selling it doesn't plan (a discount bracket or 2+ units), and orders without products.",
 };
 
-/** actual ÷ plan − 1, null when the plan is 0. */
-const pace = (actual: number, plan: number) => (plan === 0 ? null : actual / plan - 1);
-
-/** A signed gap in the direction colour: ahead blue when better than plan, behind amber when worse. */
-function Gap({ value, better = "more", text }: { value: number | null; better?: "more" | "less"; text?: string }) {
+/**
+ * A signed gap in the direction colour: ahead blue when better than plan,
+ * behind amber when worse. The words stay for screen readers.
+ */
+function Gap({ value, text }: { value: number | null; text: string }) {
   if (value === null || !Number.isFinite(value)) return null;
-  const good = value === 0 ? null : better === "more" ? value > 0 : value < 0;
+  const good = Math.abs(value) < 1e-9 ? null : value > 0;
   return (
     <span className={good === null ? "tabular-nums" : good ? "tabular-nums text-ahead" : "tabular-nums text-behind"}>
-      {text ?? `${value > 0 ? "+" : value < 0 ? "−" : ""}${pct1(Math.abs(value))}`}
+      {text}
       {good !== null && <span className="sr-only">{good ? " ahead of plan" : " behind plan"}</span>}
     </span>
   );
 }
+const Pace = ({ v }: { v: number | null }) => <Gap value={v} text={signedPct1(v)} />;
+const Pts = ({ v }: { v: number | null }) => <Gap value={v} text={pp1(v)} />;
 
 /**
- * Plan · vs actual (2026-12-04): what the store really sold over a range
- * against the plan over the same days — the plan's orders per day × the
- * range's days (flat per day, user decision). Live store data; no periods to
- * load. A store product counts toward the Pricing product its "Plan product"
- * names on Store → Products, else the one its name or SKU matches.
+ * Plan · vs actual (2026-12-04; percent first 2026-12-05): two questions,
+ * answered first — how far is the store from the plan, and which product
+ * needs adjusting most (the one furthest behind its planned orders, user
+ * decision). Orders count every day of the range; margins leave out the days
+ * whose ads aren't uploaded. The plan is its orders per day × the days (flat).
  */
 export function PlanVsActual({
   facts,
@@ -83,7 +87,12 @@ export function PlanVsActual({
   const router = useRouter();
   const sp = useSearchParams();
   const [, startNav] = useNavTransition();
-  const r = useMemo(() => computeActual(facts, data, plan), [facts, data, plan]);
+  const model = useMemo(() => {
+    const r = computeActual(facts, data, plan);
+    const missing = daysWithoutAds(facts);
+    const m = missing.length > 0 ? computeActual(withoutDays(facts, missing), data, plan) : r;
+    return { r, m, missing };
+  }, [facts, data, plan]);
 
   function setRange(nf: string | null, nt: string | null) {
     const p = new URLSearchParams(sp.toString());
@@ -102,7 +111,7 @@ export function PlanVsActual({
           <DateRangePicker from={from} to={to} onChange={setRange} remember fullWidth={fullWidth} fallback={resolvedRange} />
         )}
       />
-      {!r.plan ? (
+      {!model.r.plan ? (
         <Callout tone="info" size="md">
           The plan <bdi>{plan.name}</bdi> has no orders per day yet.
         </Callout>
@@ -111,18 +120,21 @@ export function PlanVsActual({
           No store orders or ad spend in this range.
         </Callout>
       ) : (
-        <VsBody r={r} planName={plan.name} />
+        <VsBody {...model} planName={plan.name} />
       )}
     </>
   );
 }
 
-function VsBody({ r, planName }: { r: ActualResult; planName: string }) {
+function VsBody({ r, m, missing, planName }: { r: ActualResult; m: ActualResult; missing: string[]; planName: string }) {
   const p = r.plan!;
-  const withheld = !r.complete;
+  const withheld = !m.complete;
   // Orders as the plan counts them: one per product sold (an order of two products is two).
   const placed = r.products.reduce((s, x) => s + x.placed, 0);
-  const delivered = r.products.reduce((s, x) => s + x.delivered, 0);
+  const pace = p.placed > 0 ? placed / p.placed - 1 : null;
+  const planMargin = m.plan ? marginOf(m.plan.netRevenue, m.plan.cogs, m.plan.adSpend, m.plan.cml).cml : null;
+  const marginGap = planMargin !== null ? m.cmlPct - planMargin : null;
+  const worst = r.planCompare.find((c) => c.id === r.needsAdjusting) ?? null;
   const unlinked = r.products.filter((x) => !x.planProduct && x.placed > 0);
   return (
     <>
@@ -134,54 +146,50 @@ function VsBody({ r, planName }: { r: ActualResult; planName: string }) {
           </Link>
         </Callout>
       )}
-      <div className="grid grid-cols-2 gap-3 @5xl/main:grid-cols-4">
+      <MissingAdsCallout missing={missing} />
+      <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-3">
         <MetricCard
-          label="Orders"
+          label="Orders vs plan"
           icon={Package}
-          value={int0(placed)}
+          value={signedPct1(pace)}
+          figure={
+            <span className="font-display text-[2.6rem] leading-none">
+              <Pace v={pace} />
+            </span>
+          }
           caption={
-            <>
-              <span className="tabular-nums">plan {int0(p.placed)}</span> · <Gap value={pace(placed, p.placed)} />
-            </>
+            <span className="tabular-nums">
+              {int0(placed)} · plan {int0(p.placed)}
+            </span>
           }
           hideBreakdown
         />
         <MetricCard
-          label="Delivered"
-          icon={Truck}
-          value={int0(delivered)}
-          caption={
-            <>
-              <span className="tabular-nums">plan {int0(p.delivered)}</span> · <Gap value={pace(delivered, p.delivered)} />
-            </>
-          }
-          hideBreakdown
-        />
-        <MetricCard
-          label="Net revenue"
-          icon={Banknote}
-          value={money0(r.netRevenue)}
-          caption={
-            <>
-              <span className="tabular-nums">plan {money0(p.netRevenue)}</span> · <Gap value={pace(r.netRevenue, p.netRevenue)} />
-            </>
-          }
-          hideBreakdown
-        />
-        <MetricCard
-          label="CML"
+          label="CML margin"
           icon={Coins}
-          value={withheld ? "Incomplete" : money0(r.cml)}
+          value={withheld ? "Incomplete" : pct1(m.cmlPct)}
           caption={
-            <>
-              <span className="tabular-nums">plan {money0(p.cml)}</span>
-              {!withheld && (
-                <>
-                  {" · "}
-                  <Gap value={r.cml - p.cml} text={`${r.cml - p.cml > 0 ? "+" : r.cml - p.cml < 0 ? "−" : ""}${money0(Math.abs(r.cml - p.cml))}`} />
-                </>
-              )}
-            </>
+            withheld || planMargin === null ? undefined : (
+              <>
+                <Pts v={marginGap} /> <span className="tabular-nums">· plan {pct1(planMargin)}</span>
+              </>
+            )
+          }
+          hideBreakdown
+        />
+        <MetricCard
+          label="Needs adjusting most"
+          icon={Crosshair}
+          value={worst ? worst.name : "None behind plan"}
+          caption={
+            worst ? (
+              <>
+                orders <Pace v={worst.pace} /> ·{" "}
+                <span className="tabular-nums">
+                  share {pct1(worst.actualShare)} vs {pct1(worst.planShare)}
+                </span>
+              </>
+            ) : undefined
           }
           hideBreakdown
         />
@@ -201,57 +209,110 @@ function VsBody({ r, planName }: { r: ActualResult; planName: string }) {
           </Link>
         </Callout>
       )}
-      <ByPlanProduct r={r} withheld={withheld} placed={placed} planName={planName} />
+      <ByPlanProduct r={r} m={m} withheld={withheld} placed={placed} pace={pace} marginGap={marginGap} planName={planName} />
       <Bridge r={r} planName={planName} />
     </>
   );
 }
 
 type VRow =
-  | { kind: "product"; key: string; name: string; sub: string; color: string; planPlaced: number; actualPlaced: number; planCml: number; actualCml: number }
-  | { kind: "bucket"; key: string; name: string; planPlaced: number; actualPlaced: number }
-  | { kind: "other"; key: string; name: string; actualPlaced: number; actualCml: number };
+  | {
+      kind: "product";
+      key: string;
+      name: string;
+      sub: string;
+      color: string;
+      worst: boolean;
+      actualPlaced: number;
+      planPlaced: number;
+      pace: number | null;
+      actualShare: number;
+      planShare: number;
+      margin: number | null;
+      marginGap: number | null;
+    }
+  | { kind: "bucket"; key: string; name: string; actualPlaced: number; planPlaced: number; pace: number | null; actualShare: number; planShare: number }
+  | { kind: "other"; key: string; name: string; actualPlaced: number; actualShare: number };
 
-/** Per Pricing product: plan orders and CML against what sold, and how it sold (bucket by bucket). */
-function ByPlanProduct({ r, withheld, placed, planName }: { r: ActualResult; withheld: boolean; placed: number; planName: string }) {
+/**
+ * One row per planned product, worst first: its orders against the plan, its
+ * share of all orders against the plan's, and its CML margin against the
+ * plan's. "Break down by offer" opens each into how it sold.
+ */
+function ByPlanProduct({
+  r,
+  m,
+  withheld,
+  placed,
+  pace,
+  marginGap,
+  planName,
+}: {
+  r: ActualResult;
+  m: ActualResult;
+  withheld: boolean;
+  placed: number;
+  pace: number | null;
+  marginGap: number | null;
+  planName: string;
+}) {
+  const [byOffer, setByOffer] = useState(false);
+  const switchId = useId();
   const rows = useMemo<VRow[]>(() => {
     const out: VRow[] = [];
-    let matchedCml = 0;
-    let matchedPlaced = 0;
+    const marginOfId = new Map(m.planCompare.map((c) => [c.id, c]));
+    let matched = 0;
     for (const c of r.planCompare) {
-      matchedCml += c.actual.cml;
-      matchedPlaced += c.actual.placed;
+      matched += c.actual.placed;
+      const mc = marginOfId.get(c.id);
+      const margin = mc?.actualMargin ?? null;
+      const planM = mc?.planMargin ?? c.planMargin;
       out.push({
         kind: "product",
         key: c.id,
         name: c.name,
         sub: c.storeProducts.length === 0 ? "nothing sold" : c.storeProducts.length === 1 ? c.storeProducts[0]! : `${c.storeProducts.length} store products`,
         color: productColor(c.colorSlot),
-        planPlaced: c.plan.placed,
+        worst: c.id === r.needsAdjusting,
         actualPlaced: c.actual.placed,
-        planCml: c.plan.cml,
-        actualCml: c.actual.cml,
+        planPlaced: c.plan.placed,
+        pace: c.pace,
+        actualShare: c.actualShare,
+        planShare: c.planShare,
+        margin,
+        marginGap: margin !== null && planM !== null ? margin - planM : null,
       });
-      for (const b of c.buckets) out.push({ kind: "bucket", key: `${c.id}:${b.key}`, name: b.label, planPlaced: b.planPlaced, actualPlaced: b.actualPlaced });
+      if (byOffer)
+        for (const b of c.buckets)
+          out.push({
+            kind: "bucket",
+            key: `${c.id}:${b.key}`,
+            name: b.label,
+            actualPlaced: b.actualPlaced,
+            planPlaced: b.planPlaced,
+            pace: b.planPlaced > 0 ? b.actualPlaced / b.planPlaced - 1 : null,
+            actualShare: b.actualShare,
+            planShare: b.planShare,
+          });
     }
-    // Everything no planned product holds: products without a Pricing product, fees, orders without products, ads tied to nothing.
-    out.push({ kind: "other", key: "other", name: "Not in the plan", actualPlaced: placed - matchedPlaced, actualCml: r.cml - matchedCml });
+    if (placed - matched > 0) out.push({ kind: "other", key: "other", name: "Not in the plan", actualPlaced: placed - matched, actualShare: placed === 0 ? 0 : (placed - matched) / placed });
     return out;
-  }, [r, placed]);
+  }, [r, m, placed, byOffer]);
 
   const columns: DataColumn<VRow>[] = useMemo(
     () => [
       {
         key: "name",
-        label: "Product · sold as",
+        label: byOffer ? "Product · sold as" : "Product",
         pinned: true,
         render: (x) =>
           x.kind === "product" ? (
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 max-w-[11rem] items-center gap-2 sm:max-w-[20rem]" title={x.name}>
               <span className="size-2 shrink-0 rounded-full" style={{ background: x.color }} aria-hidden />
               <span className="min-w-0">
-                <span className="block truncate font-medium" dir="auto">
+                <span className={`block truncate font-medium ${x.worst ? "text-behind" : ""}`} dir="auto">
                   {x.name}
+                  {x.worst && <span className="sr-only"> — needs adjusting most</span>}
                 </span>
                 <span className="block truncate text-xs text-ink-2" dir="auto">
                   {x.sub}
@@ -259,77 +320,94 @@ function ByPlanProduct({ r, withheld, placed, planName }: { r: ActualResult; wit
               </span>
             </span>
           ) : x.kind === "bucket" ? (
-            <span className="truncate pl-4 text-ink-2">{x.name}</span>
+            <span className="block max-w-[11rem] truncate pl-4 text-ink-2 sm:max-w-[20rem]">{x.name}</span>
           ) : (
-            <span className="truncate">{x.name}</span>
+            <span className="block max-w-[11rem] truncate text-ink-2 sm:max-w-[20rem]">{x.name}</span>
           ),
         total: () => "Total",
-      },
-      {
-        key: "planOrders",
-        label: "Plan orders",
-        align: "right",
-        render: (x) => <span className="tabular-nums text-ink-2">{x.kind === "other" ? "" : int0(x.planPlaced)}</span>,
-        total: () => <span className="tabular-nums text-ink-2">{int0(r.plan!.placed)}</span>,
       },
       {
         key: "orders",
         label: "Orders",
         align: "right",
-        render: (x) => <span className="tabular-nums">{int0(x.actualPlaced)}</span>,
-        total: () => <span className="tabular-nums">{int0(placed)}</span>,
+        render: (x) => (
+          <span className="tabular-nums">
+            {int0(x.actualPlaced)}
+            {x.kind !== "other" && <span className="text-ink-2"> / {int0(x.planPlaced)}</span>}
+          </span>
+        ),
+        total: () => (
+          <span className="tabular-nums">
+            {int0(placed)}
+            <span className="text-ink-2"> / {int0(r.plan!.placed)}</span>
+          </span>
+        ),
       },
       {
         key: "pace",
         label: "vs plan",
         align: "right",
-        render: (x) => (x.kind === "other" ? "" : <Gap value={pace(x.actualPlaced, x.planPlaced)} />),
-        total: () => <Gap value={pace(placed, r.plan!.placed)} />,
+        render: (x) => (x.kind === "other" ? "" : <Pace v={x.pace} />),
+        total: () => <Pace v={pace} />,
       },
       {
-        key: "planCml",
-        label: "Plan CML",
+        key: "share",
+        label: "Share of orders",
         align: "right",
-        render: (x) => <span className="tabular-nums text-ink-2">{x.kind === "product" ? money0(x.planCml) : ""}</span>,
-        total: () => <span className="tabular-nums text-ink-2">{money0(r.plan!.cml)}</span>,
+        render: (x) => (
+          <span className={`tabular-nums ${x.kind === "bucket" ? "text-ink-2" : ""}`}>
+            {pct1(x.actualShare)}
+            {x.kind !== "other" && <span className="text-ink-2"> / {pct1(x.planShare)}</span>}
+          </span>
+        ),
+        total: () => <span className="tabular-nums">100%</span>,
       },
       {
-        key: "cml",
-        label: "CML",
-        align: "right",
-        render: (x) => <span className="tabular-nums">{withheld || x.kind === "bucket" ? "" : money0(x.actualCml)}</span>,
-        total: () => <span className="tabular-nums">{withheld ? "—" : money0(r.cml)}</span>,
-      },
-      {
-        key: "gap",
-        label: "Gap",
+        key: "margin",
+        label: "CML margin",
         align: "right",
         render: (x) =>
-          withheld || x.kind !== "product" ? "" : (
-            <Gap value={x.actualCml - x.planCml} text={`${x.actualCml - x.planCml > 0 ? "+" : x.actualCml - x.planCml < 0 ? "−" : ""}${money0(Math.abs(x.actualCml - x.planCml))}`} />
+          withheld || x.kind !== "product" || x.margin === null ? (
+            ""
+          ) : (
+            <span className="tabular-nums">
+              {pct1(x.margin)} <Pts v={x.marginGap} />
+            </span>
           ),
         total: () =>
-          withheld ? "" : <Gap value={r.cml - r.plan!.cml} text={`${r.cml - r.plan!.cml > 0 ? "+" : r.cml - r.plan!.cml < 0 ? "−" : ""}${money0(Math.abs(r.cml - r.plan!.cml))}`} />,
+          withheld ? (
+            "—"
+          ) : (
+            <span className="tabular-nums">
+              {pct1(m.cmlPct)} <Pts v={marginGap} />
+            </span>
+          ),
       },
     ],
-    [r, withheld, placed],
+    [r, m, withheld, placed, pace, marginGap, byOffer],
   );
   const hideable = columns.filter((c) => !c.pinned).map((c) => c.key);
   const cols = useTableColumns({ tableKey: TABLE_KEYS.PS_ACTUAL_PLAN, hideable, defaults: hideable });
   return (
     <SectionCard
       title="By product"
-      subtitle={`${planName} over the same ${int0(r.days)} ${r.days === 1 ? "day" : "days"}, SAR`}
-      info="The plan's orders per day × the range's days, against what sold. An order of two products counts once per product, as the plan counts them. Under each product, how it sold: full price, a discount bracket, or 2 or more units. Not in the plan = products with no Pricing product, shipping and COD fees, orders without products, and ads tied to no product. Blue = ahead of plan, amber = behind."
+      subtitle={`${planName} over the same ${int0(r.days)} ${r.days === 1 ? "day" : "days"}`}
+      info="Actual / plan. The plan is its orders per day × the range's days. An order of two products counts once per product, as the plan counts them. Worst first: furthest behind its planned orders. CML margin = CML ÷ net revenue, against the plan's margin for that product, over the days with ads uploaded. Break down by offer: how each product sold — full price, a discount from its Pricing list price, or 2 or more units. Blue = ahead of plan, amber = behind."
+      actions={
+        <label htmlFor={switchId} className="flex cursor-pointer items-center gap-2 text-xs text-ink-2">
+          <Switch id={switchId} checked={byOffer} onCheckedChange={setByOffer} />
+          Break down by offer
+        </label>
+      }
       contentClassName="px-0"
     >
       <DataTable<VRow>
         columns={columns}
         rows={rows}
         rowKey={(x) => x.key}
-        rowClassName={(x) => (x.kind === "product" ? "bg-surface-2/40" : "")}
+        rowClassName={(x) => (byOffer && x.kind === "product" ? "bg-surface-2/40" : "")}
         showTotals
-        minWidthClass="min-w-[640px]"
+        minWidthClass="min-w-[560px]"
         {...cols.tableProps}
       />
     </SectionCard>

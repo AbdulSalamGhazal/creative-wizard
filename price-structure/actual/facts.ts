@@ -39,10 +39,18 @@ export interface LineFact {
   quantity: number;
   /**
    * The discount bracket, whole % (`buckets.ts`): what was paid for the line
-   * (its share of the order's product money, after coupons and offers) against
-   * Salla's regular price × units, to the nearest 5%; 0 = full price.
+   * (its share of the order's product money, after coupons and offers, VAT
+   * added back) against Salla's regular price × units (VAT included, as Salla
+   * sends it), to the nearest 5%; 0 = full price.
    */
   bracket: number;
+  /**
+   * What ONE unit was paid, VAT included, whole SAR (one-unit lines only; 0 on
+   * a 2+ unit line, or unknown). A store product that counts toward a Pricing
+   * product is bracketed against THAT product's list price instead of Salla's
+   * (2026-12-05): plan and actual then read discounts off the same price.
+   */
+  paidInclVat: number;
   /** The order day (YYYY-MM-DD) — the daily CML chart groups by it. */
   day: string;
   outcome: Outcome;
