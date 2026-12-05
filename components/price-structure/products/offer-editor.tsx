@@ -260,7 +260,7 @@ export function OfferEditor({
                 onChange={(v) => set("deliveryRateOverride", v)}
               />
             ) : (
-              <p className="text-[11px] text-ink-3">Using default rate {pct1(settings.deliveryRate)}</p>
+              <p className="text-[11px] text-ink-3">Using the brand&rsquo;s rate {pct1(settings.deliveryRate)}</p>
             )}
           </div>
           {offer.notes && (

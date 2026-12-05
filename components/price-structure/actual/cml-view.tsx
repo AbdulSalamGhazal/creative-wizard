@@ -25,7 +25,6 @@ import {
   withoutDays,
   type ActualResult,
   type DayCml,
-  type RateSource,
 } from "@/price-structure/actual/engine";
 import type { ActualFacts } from "@/price-structure/actual/facts";
 import { int0, money0, pct1 } from "@/price-structure/format";
@@ -35,12 +34,6 @@ import { PsPageHeader } from "../ps-page-header";
 import { SectionCard } from "../section-card";
 import { useVersion } from "../version-provider";
 import { StepBars, type StepBar } from "./step-bars";
-
-const RATE_SOURCE: Record<RateSource, string> = {
-  method: "its own closed orders",
-  brand: "the brand's closed orders (too few of its own)",
-  version: "the version's delivery rate (no closed orders yet)",
-};
 
 const dayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const longDayFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -117,7 +110,7 @@ export function CmlView({
     <div className="space-y-4">
       <PsPageHeader
         title="CML"
-        info="CML margin = what's left of net revenue after COGS and ad spend. Real money from the store: delivered orders, plus open orders at their payment method's real delivery rate, minus COGS on each order's day and every platform's ad spend. Shipping and COD fees count as revenue; the shipping cost is outside CML."
+        info="CML margin = what's left of net revenue after COGS and ad spend. Real money from the store: delivered orders, plus open orders as far as the brand's delivery rate still expects them to arrive (each order day held to it, after its lost orders), minus COGS on each order's day and every platform's ad spend. Shipping and COD fees count as revenue; the shipping cost is outside CML."
       />
       <FilterShell
         filters={[]}
@@ -595,7 +588,7 @@ function Waterfall({ r, withheld }: { r: ActualResult; withheld: boolean }) {
     <SectionCard
       title="From the store total to CML"
       subtitle="SAR, every day of the range"
-      info="The store total is every order in the range, as Store · Insights counts it. Lost = cancelled, deleted or refunded; open orders count at their payment method's delivery rate."
+      info="The store total is every order in the range, as Store · Insights counts it. Lost = cancelled, deleted or refunded. Open orders: what each order day still expects to fail under the brand's delivery rate, after the orders it has already lost."
     >
       <StepBars bars={bars} />
       <p className="mt-3 border-t border-line pt-2 text-xs text-ink-2 tabular-nums">
@@ -606,43 +599,50 @@ function Waterfall({ r, withheld }: { r: ActualResult; withheld: boolean }) {
   );
 }
 
+/** Open-orders columns a person opts into: the rest of the day's story, kept off the phone's width by default. */
+const OPEN_DEFAULT_HIDDEN = ["delivered", "openNet"];
+
+/** A count that can be fractional (an expected number of orders): whole when it is, one decimal otherwise. */
+const count1 = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? int0(v) : v.toFixed(1));
+
 function OpenOrders({ r }: { r: ActualResult }) {
   type Row = ActualResult["open"][number];
+  const t = r.openTotal;
+  const num = (v: string) => <span className="tabular-nums">{v}</span>;
   const columns: DataColumn<Row>[] = useMemo(
     () => [
-      { key: "pm", label: "Payment method", pinned: true, render: (o) => o.paymentMethod, total: () => "Total" },
-      { key: "open", label: "Open", align: "right", render: (o) => <span className="tabular-nums">{int0(o.open)}</span>, total: () => <span className="tabular-nums">{int0(r.counts.open)}</span> },
+      { key: "day", label: "Order day", pinned: true, render: (o) => num(o.day), total: () => "Total" },
+      { key: "placed", label: "Orders", align: "right", render: (o) => num(int0(o.placed)), total: () => num(int0(t.placed)) },
+      { key: "delivered", label: "Delivered", align: "right", render: (o) => num(int0(o.delivered)), total: () => num(int0(t.delivered)) },
+      { key: "lost", label: "Lost", align: "right", render: (o) => num(int0(o.lost)), total: () => num(int0(t.lost)) },
+      { key: "open", label: "Open", align: "right", render: (o) => num(int0(o.open)), total: () => num(int0(t.open)) },
       {
-        key: "rate",
-        label: "Delivered when closed",
+        key: "fail",
+        label: "Expected to fail",
         align: "right",
-        render: (o) => (
-          <span className="tabular-nums" title={`From ${RATE_SOURCE[o.rateSource]}`}>
-            {pct1(o.rate)}
-            {o.rateSource !== "method" ? "*" : ""}
-          </span>
-        ),
-        total: () => <span className="tabular-nums">{pct1(r.openNet === 0 ? 0 : r.openExpectedNet / r.openNet)}</span>,
+        render: (o) => num(count1(o.projectedFail)),
+        total: () => num(count1(t.projectedFail)),
       },
-      { key: "openNet", label: "Net revenue", align: "right", render: (o) => <span className="tabular-nums">{money0(o.openNet)}</span>, total: () => <span className="tabular-nums">{money0(r.openNet)}</span> },
-      { key: "expected", label: "Expected", align: "right", render: (o) => <span className="tabular-nums">{money0(o.expectedNet)}</span>, total: () => <span className="tabular-nums">{money0(r.openExpectedNet)}</span> },
+      { key: "factor", label: "Each counts at", align: "right", render: (o) => num(pct1(o.factor)), total: () => num(pct1(t.factor)) },
+      { key: "openNet", label: "Open net revenue", align: "right", render: (o) => num(money0(o.openNet)), total: () => num(money0(t.openNet)) },
+      { key: "expected", label: "Expected", align: "right", render: (o) => num(money0(o.expectedNet)), total: () => num(money0(t.expectedNet)) },
     ],
-    [r],
+    [t],
   );
   const hideable = columns.filter((c) => !c.pinned).map((c) => c.key);
-  const cols = useTableColumns({ tableKey: TABLE_KEYS.PS_ACTUAL_OPEN, hideable, defaults: hideable });
+  const cols = useTableColumns({ tableKey: TABLE_KEYS.PS_ACTUAL_OPEN, hideable, defaults: hideable, defaultHidden: OPEN_DEFAULT_HIDDEN });
   return (
     <SectionCard
       title="Open orders"
-      subtitle="SAR, before VAT"
-      info="Each open order counts at the share of its payment method's orders that ended delivered, over the closed orders of the last 90 days. * = too few closed orders of its own: the brand's rate is used."
+      subtitle={`Held to ${pct1(r.deliveryRate)} delivered`}
+      info="Each order day is held to the brand's delivery rate (Configuration → Brands), counted in orders, not money. The rate says how many of the day's orders end undelivered; the ones already lost count toward that, and only the rest is expected to fail, spread evenly over the day's open orders. A day already past the rate expects nothing more. Uploaded orders with no status count as open. Money is SAR before VAT."
       contentClassName="px-0"
     >
       <DataTable<Row>
         columns={columns}
         rows={r.open}
-        rowKey={(o) => o.paymentMethod}
-        showTotals={r.open.length > 0}
+        rowKey={(o) => o.day}
+        showTotals={r.open.length > 1}
         empty={<span className="text-xs text-ink-2">Every order in this range is closed.</span>}
         {...cols.tableProps}
       />

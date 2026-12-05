@@ -11,7 +11,7 @@ import {
   OTHER,
   type BucketKey,
 } from "./buckets";
-import type { ActualFacts, DeliveryRateFact, Outcome } from "./facts";
+import type { ActualFacts, OrderFact, Outcome } from "./facts";
 
 /**
  * Pricing · Actual — the REAL-money CML of a date range (user decisions
@@ -20,12 +20,19 @@ import type { ActualFacts, DeliveryRateFact, Outcome } from "./facts";
  *
  *   CML = net revenue − COGS − ad spend
  *   net revenue = delivered orders' (total − VAT)
- *               + open orders' (total − VAT) × their payment method's delivery rate
+ *               + open orders' (total − VAT) × what their order day still expects of them
  *   lost orders (cancelled, deleted, refunded) bring no revenue and no COGS;
  *   their ad spend still counts (it was spent).
  *
- * The CML needs only the store, Product costs and the ads: no mapping, no
- * version. The version is read for the PLAN comparison only: a store product
+ * OPEN ORDERS (user decision 2026-12-05, `openDays`): each ORDER DAY is held
+ * to the brand's delivery rate (Configuration → Brands), counted in ORDERS,
+ * never money. The rate says what share of the day's orders ends undelivered;
+ * the ones already lost count toward it, and only the rest is taken from the
+ * day's open orders, evenly. A day already past the rate projects nothing
+ * more, and a closed day is pure fact.
+ *
+ * The CML needs only the store, Product costs, the ads and that one rate: no
+ * mapping, no version. The version is read for the PLAN comparison only: a store product
  * counts toward the Pricing product its "Plan product" names (Store →
  * Products, 2026-12-04), else the one its name or SKU matches; offers read by
  * bucket (`buckets.ts`). The link moves a comparison, never the CML.
@@ -35,30 +42,30 @@ import type { ActualFacts, DeliveryRateFact, Outcome } from "./facts";
  * components; ratios divide totals.
  */
 
-/** A payment method needs this many closed orders before its own rate is used. */
-export const MIN_CLOSED_FOR_RATE = 20;
-
-/** No payment method is ever named this, so `rateOf` falls through to the brand's rate. */
-const UPLOADED_RATE_KEY = "\u0001uploaded";
-
-export type RateSource = "method" | "brand" | "version";
-
-export interface OpenRow {
-  paymentMethod: string;
+/**
+ * One ORDER DAY held to the brand's delivery rate (2026-12-05). Counts are
+ * orders; `open` includes uploaded orders (no status), which nothing closes.
+ */
+export interface OpenDay {
+  day: string;
+  placed: number;
+  delivered: number;
+  lost: number;
   open: number;
-  /** Placed orders that ended delivered, over the trailing window's closed orders. */
-  rate: number;
-  rateSource: RateSource;
-  closed: number;
+  /** Open orders the rate still expects to fail: (1 − rate) × placed − lost, between 0 and `open`. */
+  projectedFail: number;
+  /** What each open order of the day counts at: 1 − projectedFail ÷ open. */
+  factor: number;
+  /** The open orders' net, and what is expected of it (`openNet × factor`). */
   openNet: number;
   expectedNet: number;
 }
 
-/** Money of a group, already weighted by outcome (delivered 1 · open × rate · lost 0). */
+/** Money of a group, already weighted by outcome (delivered 1 · open × its day's factor · lost 0). */
 export interface Money {
   /** Placed: every line or order, whatever happened to it. */
   placed: number;
-  /** Delivered-equivalent: delivered + open × rate. */
+  /** Delivered-equivalent: delivered + open × its day's factor. */
   delivered: number;
   units: number;
   revenue: number;
@@ -194,7 +201,7 @@ export interface ActualResult {
   openExpectedNet: number;
   /** Open orders' net expected to fail: openNet − openExpectedNet. */
   openFailNet: number;
-  /** Uploaded orders (no status): their net, and what the brand's rate expects of it. */
+  /** Uploaded orders (no status): their net, and what their day still expects of it (they count as open). */
   uploadedNet: number;
   uploadedExpectedNet: number;
   uploadedFailNet: number;
@@ -212,7 +219,12 @@ export interface ActualResult {
   adPct: number;
   fees: number;
   withoutProductsNet: number;
-  open: OpenRow[];
+  /** The brand's delivery rate every order day is held to. */
+  deliveryRate: number;
+  /** The order days that still have open orders, newest first. */
+  open: OpenDay[];
+  /** Those days together; `factor` = 1 − projectedFail ÷ open over all of them. */
+  openTotal: Omit<OpenDay, "day">;
   /** Every product sold in the range, most orders first. */
   products: ProductRow[];
   /** Spend on Library products whose name matches no product sold. */
@@ -246,27 +258,40 @@ export function daysInRange(from: string, to: string): number {
   return Math.max(1, Math.round(ms / 86_400_000) + 1);
 }
 
+const noOpen = (): Omit<OpenDay, "day"> => ({ placed: 0, delivered: 0, lost: 0, open: 0, projectedFail: 0, factor: 1, openNet: 0, expectedNet: 0 });
+
 /**
- * The delivery rate an open order is counted at: its payment method's own
- * closed orders when there are enough, else the brand's, else the version's
- * setting. Rate = delivered ÷ (delivered + lost).
+ * Each order day held to the delivery rate (user decision 2026-12-05) — in
+ * ORDERS, so one huge cancelled order is one lost order like any other:
+ *
+ *   expected undelivered = (1 − rate) × placed
+ *   still to fail        = expected undelivered − lost, never under 0, never over the open orders
+ *   an open order counts = 1 − still to fail ÷ open
+ *
+ * No floor on that share (user decision): a day that is nearly closed and
+ * beat the rate has its last open orders counted for little or nothing. An
+ * uploaded order (no status) is open: nothing ever closes it.
  */
-export function resolveRates(
-  rates: readonly DeliveryRateFact[],
-  fallback: number,
-): { rateOf: (pm: string) => { rate: number; source: RateSource; closed: number } } {
-  const byMethod = new Map(rates.map((r) => [r.paymentMethod, r]));
-  const brandDelivered = rates.reduce((s, r) => s + r.delivered, 0);
-  const brandClosed = rates.reduce((s, r) => s + r.delivered + r.lost, 0);
-  return {
-    rateOf(pm) {
-      const r = byMethod.get(pm);
-      const closed = r ? r.delivered + r.lost : 0;
-      if (r && closed >= MIN_CLOSED_FOR_RATE) return { rate: r.delivered / closed, source: "method", closed };
-      if (brandClosed >= MIN_CLOSED_FOR_RATE) return { rate: brandDelivered / brandClosed, source: "brand", closed };
-      return { rate: fallback, source: "version", closed };
-    },
-  };
+export function openDays(orders: readonly OrderFact[], deliveryRate: number): Map<string, OpenDay> {
+  const rate = Number.isFinite(deliveryRate) ? Math.min(1, Math.max(0, deliveryRate)) : 1;
+  const days = new Map<string, OpenDay>();
+  for (const o of orders) {
+    const d = days.get(o.day) ?? { day: o.day, ...noOpen() };
+    d.placed += o.orders;
+    if (o.outcome === "delivered") d.delivered += o.orders;
+    else if (o.outcome === "lost") d.lost += o.orders;
+    else {
+      d.open += o.orders;
+      d.openNet += o.net;
+    }
+    days.set(o.day, d);
+  }
+  for (const d of days.values()) {
+    d.projectedFail = Math.min(d.open, Math.max(0, (1 - rate) * d.placed - d.lost));
+    d.factor = d.open > 0 ? 1 - d.projectedFail / d.open : 1;
+    d.expectedNet = d.openNet * d.factor;
+  }
+  return days;
 }
 
 /**
@@ -320,11 +345,10 @@ export function computeActual(
   const { settings, products: psProducts } = version;
   const planLinkOf = new Map(facts.planLinks.map((l) => [l.storeProductId, l.planProductId]));
   const days = daysInRange(facts.from, facts.to);
-  const { rateOf } = resolveRates(facts.rates, settings.deliveryRate);
-  // An uploaded order names no status (and, in practice, no payment method):
-  // the brand's rate, whatever its payment cell says.
-  const factor = (o: Outcome, pm: string) =>
-    o === "delivered" ? 1 : o === "lost" ? 0 : o === "uploaded" ? rateOf(UPLOADED_RATE_KEY).rate : rateOf(pm).rate;
+  // `settings.deliveryRate` is the BRAND's rate: every version read carries it
+  // (`db/queries/price-structure.ts`), so no version can move the CML.
+  const byDay = openDays(facts.orders, settings.deliveryRate);
+  const factor = (o: Outcome, day: string) => (o === "delivered" ? 1 : o === "lost" ? 0 : (byDay.get(day)?.factor ?? 1));
 
   // ── Orders: the store total down to net revenue ──────────────────────────
   const counts = { delivered: 0, open: 0, lost: 0, uploaded: 0, all: 0 };
@@ -340,9 +364,8 @@ export function computeActual(
   let fees = 0;
   let withoutProductsNet = 0;
   let ordersWithoutProducts = 0;
-  const openBy = new Map<string, OpenRow>();
   for (const o of facts.orders) {
-    const f = factor(o.outcome, o.paymentMethod);
+    const f = factor(o.outcome, o.day);
     counts[o.outcome] += o.orders;
     counts.all += o.orders;
     storeTotalInclVat += o.totalInclVat;
@@ -354,28 +377,26 @@ export function computeActual(
     if (o.outcome === "lost") lostNet += o.net;
     else if (o.outcome === "delivered") deliveredNet += o.net;
     else if (o.outcome === "uploaded") {
-      // No status: counted at the brand's rate, never in the open-orders table.
+      // No status: open like the rest of its day, on its own waterfall step.
       uploadedNet += o.net;
       uploadedExpectedNet += o.net * f;
     } else {
       openNet += o.net;
       openExpectedNet += o.net * f;
-      const r = rateOf(o.paymentMethod);
-      const row = openBy.get(o.paymentMethod) ?? {
-        paymentMethod: o.paymentMethod,
-        open: 0,
-        rate: r.rate,
-        rateSource: r.source,
-        closed: r.closed,
-        openNet: 0,
-        expectedNet: 0,
-      };
-      row.open += o.orders;
-      row.openNet += o.net;
-      row.expectedNet += o.net * f;
-      openBy.set(o.paymentMethod, row);
     }
   }
+  const open = [...byDay.values()].filter((d) => d.open > 0).sort((a, b) => b.day.localeCompare(a.day));
+  const openTotal = noOpen();
+  for (const d of open) {
+    openTotal.placed += d.placed;
+    openTotal.delivered += d.delivered;
+    openTotal.lost += d.lost;
+    openTotal.open += d.open;
+    openTotal.projectedFail += d.projectedFail;
+    openTotal.openNet += d.openNet;
+    openTotal.expectedNet += d.expectedNet;
+  }
+  openTotal.factor = openTotal.open > 0 ? 1 - openTotal.projectedFail / openTotal.open : 1;
   const netRevenue = deliveredNet + openExpectedNet + uploadedExpectedNet;
 
   // ── Lines: products (colours folded) and what they were sold as ─────────
@@ -394,7 +415,7 @@ export function computeActual(
   let uncostedUnits = 0;
   const uncosted = new Set<string>();
   for (const l of facts.lines) {
-    const f = factor(l.outcome, l.paymentMethod);
+    const f = factor(l.outcome, l.day);
     const m: Money = {
       placed: l.lines,
       delivered: l.lines * f,
@@ -589,7 +610,9 @@ export function computeActual(
     adPct: ratio(adSpend, netRevenue),
     fees,
     withoutProductsNet,
-    open: [...openBy.values()].sort((a, b) => b.open - a.open),
+    deliveryRate: settings.deliveryRate,
+    open,
+    openTotal,
     products: productList,
     adsNotTied: adsNotTied.sort((a, b) => b.spend - a.spend),
     adsNotTiedSpend,
@@ -811,7 +834,7 @@ export function daysWithoutAds(facts: ActualFacts): string[] {
   return eachDay(facts.from, facts.to).filter((d) => !withAds.has(d));
 }
 
-/** The same facts without the given days (rates, links and range kept). */
+/** The same facts without the given days (links and range kept). */
 export function withoutDays(facts: ActualFacts, days: readonly string[]): ActualFacts {
   if (days.length === 0) return facts;
   const drop = new Set(days);

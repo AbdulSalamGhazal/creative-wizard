@@ -1,9 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { usePathname, useRouter } from "@/lib/brand-nav";
-import { Check, Eye, Loader2, RefreshCw, Settings2, TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Check, Eye, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -14,22 +12,22 @@ import {
 } from "@/components/ui/select";
 import { useNavTransition } from "@/lib/nav-progress";
 import { cn } from "@/lib/utils";
-import { SettingsSheet } from "./settings-sheet";
 import { useVersion, type SaveState } from "./version-provider";
 
 const MANAGE = "__manage";
 
 /**
  * The module's header controls (brief §6.0): the version picker (last entry
- * "Manage versions…"), the Settings button, and the save status. Sits in
- * every page header's right slot.
+ * "Manage versions…") and the save status. Sits in every page header's right
+ * slot. There is no Settings button (2026-12-05): VAT is fixed at 15% with
+ * prices including it, and the USD → SAR and delivery rates are the brand's,
+ * set on Configuration → Brands.
  */
 export function VersionBar() {
   const { access, versions, open, saveState, switchTo, flush, retry } = useVersion();
   const router = useRouter();
   const pathname = usePathname();
   const [, startNav] = useNavTransition();
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const pick = (value: string) => {
     if (value === MANAGE) {
@@ -69,11 +67,6 @@ export function VersionBar() {
           </SelectItem>
         </SelectContent>
       </Select>
-      <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setSettingsOpen(true)} disabled={!open}>
-        <Settings2 aria-hidden />
-        Settings
-      </Button>
-      <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sampleVersionData } from "../engine/sample";
 import { evaluateOffer } from "../engine/evaluate";
 import type { Plan } from "../engine/types";
-import { computeActual, dailyCml, daysInRange, daysWithoutAds, eachDay, listPriceInclVat, matchPlanProduct, MIN_CLOSED_FOR_RATE, resolveRates, withoutDays } from "./engine";
+import { computeActual, dailyCml, daysInRange, daysWithoutAds, eachDay, listPriceInclVat, matchPlanProduct, openDays, withoutDays } from "./engine";
 import type { ActualFacts, LineFact, OrderFact } from "./facts";
 
 const data = sampleVersionData();
@@ -49,7 +49,11 @@ function order(p: Partial<OrderFact>): OrderFact {
   };
 }
 
-/** Ten delivered, four open COD, six lost — one product, one Library product of the same name. */
+/**
+ * Ten delivered, four open COD, six lost on ONE order day — one product, one
+ * Library product of the same name. At the sample's 85% the day expects 3 of
+ * its 20 orders to fail and has already lost 6: its open orders count in full.
+ */
 function facts(over: Partial<ActualFacts> = {}): ActualFacts {
   return {
     from: "2026-11-01",
@@ -64,12 +68,6 @@ function facts(over: Partial<ActualFacts> = {}): ActualFacts {
       order({ outcome: "open", paymentMethod: "cod", orders: 4, totalInclVat: 1200, vat: 156.52, net: 1043.48, productNet: 1000, feesNet: 43.48 }),
       order({ outcome: "lost", paymentMethod: "cod", orders: 6, totalInclVat: 1800, vat: 234.78, net: 1565.22, productNet: 1500, feesNet: 65.22 }),
     ],
-    rates: [
-      { paymentMethod: "cod", delivered: 30, lost: 20 },
-      { paymentMethod: "mada", delivered: 99, lost: 1 },
-    ],
-    ratesFrom: "2026-08-12",
-    ratesTo: "2026-11-10",
     adSpend: [{ productId: "lib-ultra", productName: ultra.name, day: "2026-11-01", spendUsd: 200 }],
     adLinks: [],
     planLinks: [],
@@ -83,12 +81,40 @@ const rowsFoot = (x: ReturnType<typeof computeActual>) =>
 describe("actual CML — real money, nothing mapped", () => {
   const r = computeActual(facts(), data, plan);
 
-  it("counts lost orders for nothing and open orders at their payment method's rate", () => {
-    // COD: 30 delivered of 50 closed = 60%.
-    close(r.openExpectedNet, 1043.48 * 0.6);
-    close(r.netRevenue, 2608.7 + 1043.48 * 0.6);
-    close(r.cogs, 900 + 360 * 0.6);
+  it("counts lost orders for nothing; a day already past the rate counts its open orders in full", () => {
+    expect(r.deliveryRate).toBe(0.85);
+    close(r.openExpectedNet, 1043.48);
+    close(r.netRevenue, 2608.7 + 1043.48);
+    close(r.cogs, 900 + 360);
     expect(r.counts).toEqual({ delivered: 10, open: 4, lost: 6, uploaded: 0, all: 20 });
+    expect(r.open).toEqual([expect.objectContaining({ day: "2026-11-01", placed: 20, lost: 6, open: 4, projectedFail: 0, factor: 1 })]);
+  });
+
+  it("a day short of its losses takes only the gap from its open orders, revenue and COGS alike", () => {
+    // 100 orders at 80%: 40 delivered, 13 lost, 47 open → 20 expected to fail, 7 still to come.
+    const at80 = { ...data, settings: { ...data.settings, deliveryRate: 0.8 } };
+    const x = computeActual(
+      facts({
+        lines: [
+          line({ lines: 40, units: 40, revenue: 8000, cogs: 2000 }),
+          line({ outcome: "lost", lines: 13, units: 13, revenue: 2600, cogs: 650 }),
+          line({ outcome: "open", lines: 47, units: 47, revenue: 9400, cogs: 2350 }),
+        ],
+        orders: [
+          order({ orders: 40, net: 8000, productNet: 8000, feesNet: 0 }),
+          order({ outcome: "lost", orders: 13, net: 2600, productNet: 2600, feesNet: 0 }),
+          order({ outcome: "open", orders: 47, net: 9400, productNet: 9400, feesNet: 0 }),
+        ],
+      }),
+      at80,
+      null,
+    );
+    close(x.open[0]!.projectedFail, 7);
+    close(x.open[0]!.factor, 40 / 47);
+    close(x.openExpectedNet, 8000);
+    close(x.netRevenue, 16000);
+    close(x.cogs, 2000 + 2350 * (40 / 47));
+    close(x.products[0]!.delivered, 80); // 40 delivered + 47 × 40/47: the day lands on its 80%
   });
 
   it("CML = net revenue − COGS − ad spend, ad spend at the version's rate", () => {
@@ -224,7 +250,7 @@ describe("actual CML — real money, nothing mapped", () => {
     // Ultra: its own 100 + Collection's 40 by net revenue; Gen 11: the rest of Collection.
     const u = by("store-ultra").revenue;
     const g = by("store-g11").revenue;
-    close(u, 1875 + 1000 * 0.6); // its open COD line counts at 60%
+    close(u, 1875 + 1000); // its day is past the rate: the open COD line counts in full
     close(by("store-ultra").adSpend, (100 + (40 * u) / (u + g)) * fx);
     close(by("store-g11").adSpend, ((40 * g) / (u + g)) * fx);
     // A linked product that sold nothing carries its spend as a row of its own.
@@ -245,16 +271,16 @@ describe("actual CML — real money, nothing mapped", () => {
     expect(open.bridgeUnavailable).toBe("incomplete");
   });
 
-  it("an uploaded order (no status) counts at the brand's rate, apart from the open orders", () => {
+  it("an uploaded order (no status) is open on its day, on its own waterfall step", () => {
     const x = computeActual(
-      facts({ orders: [...facts().orders, order({ outcome: "uploaded", paymentMethod: "not reported", orders: 5, net: 1000, totalInclVat: 1150, vat: 150, productNet: 0, feesNet: 0, ordersWithoutLines: 5, netWithoutLines: 1000 })] }),
+      facts({ orders: [...facts().orders, order({ day: "2026-11-02", outcome: "uploaded", paymentMethod: "not reported", orders: 5, net: 1000, totalInclVat: 1150, vat: 150, productNet: 0, feesNet: 0, ordersWithoutLines: 5, netWithoutLines: 1000 })] }),
       data,
       plan,
     );
-    // Brand: (30 + 99) delivered of 150 closed.
-    close(x.uploadedExpectedNet, 1000 * (129 / 150));
+    // Nov 2: five orders, none closed → 15% of them expected to fail.
+    close(x.uploadedExpectedNet, 1000 * 0.85);
     expect(x.counts.uploaded).toBe(5);
-    expect(x.open.map((o) => o.paymentMethod)).toEqual(["cod"]);
+    expect(x.open.map((o) => o.day)).toEqual(["2026-11-02", "2026-11-01"]);
     close(x.storeTotalInclVat - x.vat - x.lostNet - x.openFailNet - x.uploadedFailNet, x.netRevenue);
     expect(x.complete).toBe(false);
   });
@@ -296,9 +322,6 @@ describe("plan and actual", () => {
           order({ orders: delivered, net: delivered * e.netRevenue, productNet: delivered * e.netRevenue, feesNet: 0 }),
           order({ outcome: "lost", orders: lost, net: lost * e.netRevenue, productNet: lost * e.netRevenue, feesNet: 0 }),
         ],
-        rates: [],
-        ratesFrom: "2026-08-12",
-        ratesTo: "2026-11-10",
         adSpend: [{ productId: "lib-ultra", productName: ultra.name, day: "2026-11-01", spendUsd: (placed * e.adSpend) / data.settings.usdToSar }],
         adLinks: [],
         planLinks: [],
@@ -318,19 +341,55 @@ describe("plan and actual", () => {
   });
 });
 
-describe("delivery rates", () => {
-  it("falls back from method to brand to the version setting", () => {
-    const few = MIN_CLOSED_FOR_RATE - 1;
-    const { rateOf } = resolveRates(
-      [
-        { paymentMethod: "cod", delivered: 40, lost: 10 },
-        { paymentMethod: "stc_pay", delivered: few, lost: 0 },
-      ],
-      0.85,
+describe("open orders: each order day held to the brand's rate (2026-12-05)", () => {
+  /** One day's orders: delivered, lost, open (counts), every order 200 SAR net. */
+  const day = (d: string, delivered: number, lost: number, open: number, net = 200) =>
+    [
+      order({ day: d, orders: delivered, net: delivered * net }),
+      order({ day: d, outcome: "lost", orders: lost, net: lost * net }),
+      order({ day: d, outcome: "open", orders: open, net: open * net }),
+    ].filter((o) => o.orders > 0);
+  const one = (orders: ReturnType<typeof day>, rate = 0.8) => openDays(orders, rate).values().next().value!;
+
+  it("the user's rows: only the gap to the rate is taken from the open orders", () => {
+    expect(one(day("2026-11-01", 40, 13, 47))).toMatchObject({ placed: 100, open: 47 });
+    close(one(day("2026-11-01", 40, 13, 47)).projectedFail, 7);
+    close(one(day("2026-11-01", 40, 13, 47)).factor, 40 / 47);
+    // Already worse than the rate: nothing more is projected.
+    expect(one(day("2026-11-01", 45, 25, 30))).toMatchObject({ projectedFail: 0, factor: 1 });
+    // Nothing known yet: the open orders count at the rate itself.
+    close(one(day("2026-11-01", 0, 0, 100)).factor, 0.8);
+  });
+
+  it("the same day as it ages stays on the rate until it closes", () => {
+    for (const [d, l, o] of [[0, 0, 100], [20, 6, 74], [40, 13, 47]] as const) {
+      const x = one(day("2026-11-01", d, l, o));
+      close(d + x.open * x.factor, 80);
+    }
+    const closed = one(day("2026-11-01", 82, 18, 0));
+    expect(closed).toMatchObject({ open: 0, projectedFail: 0, factor: 1 });
+  });
+
+  it("no floor: a nearly closed day that beat the rate can count its last open orders at nothing", () => {
+    expect(one(day("2026-11-01", 90, 5, 5))).toMatchObject({ projectedFail: 5, factor: 0 });
+  });
+
+  it("counts orders, not money: one huge cancelled order is one lost order", () => {
+    const small = one([...day("2026-11-01", 40, 12, 47), order({ outcome: "lost", orders: 1, net: 200 })]);
+    const huge = one([...day("2026-11-01", 40, 12, 47), order({ outcome: "lost", orders: 1, net: 30_000 })]);
+    expect(huge.factor).toBe(small.factor);
+  });
+
+  it("each day stands alone: a closed day's surplus never moves another day's open orders", () => {
+    const days = openDays([...day("2026-11-01", 85, 15, 0), ...day("2026-11-02", 0, 0, 100)], 0.8);
+    close(days.get("2026-11-02")!.factor, 0.8);
+    const x = computeActual(
+      facts({ lines: [], orders: [...day("2026-11-01", 85, 15, 0), ...day("2026-11-02", 0, 0, 100)] }),
+      { ...data, settings: { ...data.settings, deliveryRate: 0.8 } },
+      null,
     );
-    expect(rateOf("cod")).toMatchObject({ rate: 0.8, source: "method" });
-    expect(rateOf("stc_pay").source).toBe("brand");
-    expect(resolveRates([], 0.85).rateOf("cod")).toMatchObject({ rate: 0.85, source: "version" });
+    expect(x.open.map((o) => o.day)).toEqual(["2026-11-02"]);
+    close(x.openExpectedNet, 100 * 200 * 0.8);
   });
   it("counts days inclusively", () => {
     expect(daysInRange("2026-11-01", "2026-11-26")).toBe(26);

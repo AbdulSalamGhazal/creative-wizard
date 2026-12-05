@@ -694,6 +694,20 @@
       "when": 1796470686454,
       "tag": "0098_budget_day_weight_precision",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796493647206,
+      "tag": "0099_brand_delivery_rate",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796493731644,
+      "tag": "0100_brand_delivery_rate_backfill",
+      "breakpoints": true
     }
   ]
 }

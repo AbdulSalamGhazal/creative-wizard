@@ -4,9 +4,9 @@ import { AccessRefused } from "@/components/layout/access-refused";
 import { versionNameFor } from "@/db/queries/price-structure";
 import { PageShell } from "@/components/layout/page-shell";
 import { PlanView } from "@/components/price-structure/plan/plan-view";
-import { actualFacts, RATE_WINDOW_DAYS } from "@/db/queries/price-structure-actual";
+import { actualFacts } from "@/db/queries/price-structure-actual";
 import { resolvePreferredRange } from "@/db/queries/user-prefs";
-import { defaultDateRange, shiftIso } from "@/lib/date-presets";
+import { defaultDateRange } from "@/lib/date-presets";
 import { actualParamsSchema } from "@/validators/price-structure";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const f = actualParamsSchema.parse({ from: pick(sp.from), to: pick(sp.to) });
   // URL → the user's saved range → last 30 days, as on Pricing · CML.
   const range = await resolvePreferredRange(f.from, f.to, defaultDateRange(30));
-  const facts = await actualFacts(range.from, range.to, shiftIso(range.to, -(RATE_WINDOW_DAYS - 1)));
+  const facts = await actualFacts(range.from, range.to);
   return (
     <PageShell>
       <PlanView actual={{ facts, from: f.from ?? null, to: f.to ?? null, resolvedRange: range }} />

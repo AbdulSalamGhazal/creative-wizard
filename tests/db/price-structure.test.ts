@@ -71,13 +71,14 @@ describe("optimistic concurrency", () => {
   it("a save with the live revision goes through and bumps it", async () => {
     const v = await insertVersion(db, ACCOUNT_A, USER_ID, { name: "Main", notes: "", data: blankVersionData() });
     expect(v.revision).toBe(1);
-    const data = { ...v.data, settings: { ...v.data.settings, deliveryRate: 0.9 } };
+    // A version-owned field (settings are the brand's since 2026-12-05).
+    const data = { ...v.data, plans: v.data.plans.map((p) => ({ ...p, ordersPerDay: 250 })) };
     const res = await saveVersion({ id: v.id, revision: 1, name: "Main", notes: "n", data });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.revision).toBe(2);
     const row = await getVersion(ACCOUNT_A, v.id);
-    expect(row?.data.settings.deliveryRate).toBe(0.9);
+    expect(row?.data.plans[0]?.ordersPerDay).toBe(250);
     expect(row?.notes).toBe("n");
   });
 

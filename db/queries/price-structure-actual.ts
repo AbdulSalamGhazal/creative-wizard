@@ -17,7 +17,6 @@ import { SAUDI_VAT_RATE } from "@/store/vat";
 import type {
   ActualFacts,
   AdSpendFact,
-  DeliveryRateFact,
   LineFact,
   OrderFact,
   Outcome,
@@ -26,7 +25,9 @@ import type {
 /**
  * Pricing · Actual — the query layer (2026-11-27). Reads the STORE (orders,
  * their lines, Product costs) and the ADS uploads (spend by the creative's
- * product) for a range. Every read is account-scoped. Four scans per render;
+ * product) for a range. Every read is account-scoped. Three scans per render
+ * (the trailing 90-day delivery-rate scan went 2026-12-05: open orders are
+ * held to the brand's own rate, per order day, from the orders already read);
  * `lib/db.ts` is `max: 1`, so they run one after another. Nothing here is
  * mapped (2026-12-02): products and what they were sold as are read off the
  * lines themselves (`price-structure/actual/buckets.ts`).
@@ -45,9 +46,6 @@ const PAYMENT_KEY = "payment_method";
 
 /** A line Salla sent with neither SKU nor name — kept, so the lines still foot to the orders. */
 export const UNNAMED = "(no SKU or name)";
-
-/** How many days of closed orders give a payment method its delivery rate. */
-export const RATE_WINDOW_DAYS = 90;
 
 const statusSlug = sql`LOWER(COALESCE(${storeOrders.attributes} ->> ${ORDER_STATUS_FIELD_KEY}, ''))`;
 /**
@@ -140,7 +138,7 @@ function pricedLines(acct: string): SQL {
      WHERE ${storeOrderItems.accountId} = ${acct}`;
 }
 
-export async function actualFacts(from: string, to: string, ratesFrom: string): Promise<ActualFacts> {
+export async function actualFacts(from: string, to: string): Promise<ActualFacts> {
   const acct = await getActiveAccountId();
 
   // 1 · Lines: product net spread by line totals (by quantity when every
@@ -174,20 +172,6 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
            COALESCE(SUM(o.net) FILTER (WHERE o.lines_qty IS NULL), 0) AS net_without_lines
       FROM o
      GROUP BY o.day, o.outcome, o.pm
-  `);
-
-  // 3 · Delivery rates: CLOSED orders (delivered or lost) of the trailing
-  //     window that ends with the range, per payment method.
-  const rateRows = await db.execute<Record<string, string | number | null>>(sql`
-    SELECT ${PAYMENT_SQL} AS pm,
-           count(*) FILTER (WHERE ${OUTCOME_SQL} = 'delivered')::int AS delivered,
-           count(*) FILTER (WHERE ${OUTCOME_SQL} = 'lost')::int AS lost
-      FROM ${storeOrders}
-     WHERE ${storeOrders.accountId} = ${acct}
-       AND ${storeOrders.orderDate} >= ${ratesFrom}
-       AND ${storeOrders.orderDate} <= ${to}
-       AND ${storeOrders.connectorUpdatedAt} IS NOT NULL
-     GROUP BY 1
   `);
 
   const adSpend = await actualAdSpend(acct, from, to);
@@ -239,12 +223,7 @@ export async function actualFacts(from: string, to: string, ratesFrom: string): 
       netWithoutLines,
     };
   });
-  const rates: DeliveryRateFact[] = rateRows.map((r) => ({
-    paymentMethod: String(r.pm),
-    delivered: num(r.delivered),
-    lost: num(r.lost),
-  }));
-  return { from, to, lines, orders, rates, ratesFrom, ratesTo: to, adSpend, adLinks, planLinks };
+  return { from, to, lines, orders, adSpend, adLinks, planLinks };
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   setActiveAccountSchema,
   setStatusWindowSchema,
   setUsdToSarRateSchema,
+  setDeliveryRateSchema,
   setBrandColorSchema,
   brandTargetSchema,
 } from "@/validators/account";
@@ -220,6 +221,52 @@ export async function setUsdToSarRate(input: unknown): Promise<ActionResult> {
     });
 
     // Every module reads it — Budget, Pricing, uploads — so everything re-reads.
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "account") };
+  }
+}
+
+/**
+ * Set a brand's ONE delivery rate (2026-12-05, user rule: out of every Pricing
+ * version, into configuration). Pricing's plan model and Pricing · CML read it
+ * (`db/queries/delivery-rate.ts`); CML holds each order day's open orders to it.
+ */
+export async function setDeliveryRate(input: unknown): Promise<ActionResult> {
+  try {
+    const user = await requirePermission("config.brands");
+    const parsed = setDeliveryRateSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid delivery rate" };
+    }
+    const allowed = await listAccounts();
+    if (!allowed.some((a) => a.id === parsed.data.id)) {
+      return { ok: false, error: "Unknown brand" };
+    }
+    const rate = Math.round(parsed.data.rate * 10_000) / 10_000;
+    const [before] = await db
+      .select({ name: accounts.name, rate: accounts.deliveryRate })
+      .from(accounts)
+      .where(eq(accounts.id, parsed.data.id))
+      .limit(1);
+
+    await db
+      .update(accounts)
+      .set({ deliveryRate: rate.toFixed(4) })
+      .where(eq(accounts.id, parsed.data.id));
+
+    await logAudit({
+      action: AUDIT_ACTIONS.ACCOUNT_DELIVERY_RATE_UPDATE,
+      entityType: "account",
+      entityId: parsed.data.id,
+      entityLabel: before?.name ?? null,
+      actorUserId: user.id,
+      accountId: parsed.data.id,
+      meta: { fromRate: before?.rate != null ? Number(before.rate) : null, toRate: rate },
+    });
+
+    // Every Pricing page reads it, through the module's one nested layout.
     revalidatePath("/", "layout");
     return { ok: true };
   } catch (err) {

@@ -386,6 +386,12 @@ export function metaSummary(row: AuditSummaryInput): string | null {
       const to = m.toRate as number | undefined;
       return to !== undefined ? `${from != null ? from : "—"} → ${to}` : null;
     }
+    case "account.delivery_rate_update": {
+      const from = m.fromRate as number | null | undefined;
+      const to = m.toRate as number | undefined;
+      const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
+      return to !== undefined ? `${from != null ? pct(from) : "—"} → ${pct(to)}` : null;
+    }
     case "account.window_update": {
       const from = m.fromHours as number | null | undefined;
       const to = m.toHours as number | undefined;

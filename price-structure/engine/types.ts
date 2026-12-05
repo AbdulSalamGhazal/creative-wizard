@@ -11,16 +11,26 @@
  * UI always shows the CML labels from `METRICS` (metrics.ts).
  */
 
+/**
+ * What the engine computes with. NONE of it is a version's own choice any
+ * more (2026-12-05, user rule): every read fills it from the brand —
+ * `usdToSar` and `deliveryRate` from Configuration → Brands, VAT fixed at
+ * `FIXED_VAT`. The document keeps the keys so old documents and exports
+ * still parse; nothing reads what it stores.
+ */
 export interface Settings {
-  /** Default 0.15. */
+  /** Always 0.15 (`FIXED_VAT`). */
   vatRate: number;
-  /** Default true: product prices are entered incl. VAT. */
+  /** Always true: product prices are entered incl. VAT (`FIXED_VAT`). */
   pricesIncludeVat: boolean;
-  /** Default 3.75. */
+  /** The brand's USD → SAR rate. */
   usdToSar: number;
-  /** Share of placed orders that get delivered, 0.01–1. Default 0.85. */
+  /** The brand's delivery rate: share of placed orders that get delivered, 0.01–1. */
   deliveryRate: number;
 }
+
+/** Saudi VAT, and prices always include it (user rule 2026-12-05) — no version can change either. */
+export const FIXED_VAT = { vatRate: 0.15, pricesIncludeVat: true } as const satisfies Pick<Settings, "vatRate" | "pricesIncludeVat">;
 
 export type Mechanic =
   | { kind: "percent"; qty: number; pct: number }
@@ -45,7 +55,7 @@ export interface Offer {
   cpaUsd: number;
   /** Platform ROAS (adMode = 'roas'), ≥ 0.01. */
   platformRoas: number;
-  /** null = use settings.deliveryRate. */
+  /** null = use settings.deliveryRate (the brand's rate). */
   deliveryRateOverride: number | null;
   /** Optional placed orders/month, integer ≥ 0 (Overview monthly tiles). */
   ordersPerMonth: number;
@@ -138,8 +148,7 @@ export function orderKey(productId: string, offerId: string): string {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  vatRate: 0.15,
-  pricesIncludeVat: true,
+  ...FIXED_VAT,
   usdToSar: 3.75,
   deliveryRate: 0.85,
 };

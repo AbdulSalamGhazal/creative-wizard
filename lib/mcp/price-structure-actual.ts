@@ -1,4 +1,4 @@
-import { marginOf, type ActualResult, type BridgeStep, type DayCml, type Money } from "@/price-structure/actual/engine";
+import { marginOf, type ActualResult, type BridgeStep, type DayCml, type Money, type OpenDay } from "@/price-structure/actual/engine";
 
 /**
  * The `get_actual_cml` payload (2026-11-27, user decision: the user's Claude
@@ -32,6 +32,19 @@ function money(m: Money) {
     net_revenue: r2(m.revenue),
     cogs: r2(m.cogs),
     uncosted_units: m.uncostedUnits,
+  };
+}
+
+function openDay(d: Omit<OpenDay, "day">) {
+  return {
+    orders_placed: d.placed,
+    delivered: d.delivered,
+    lost: d.lost,
+    open: d.open,
+    still_expected_to_fail: r2(d.projectedFail),
+    counts_at: r4(d.factor),
+    open_net: r2(d.openNet),
+    expected_net: r2(d.expectedNet),
   };
 }
 
@@ -98,15 +111,13 @@ export function actualCmlPayload(
     },
     shipping_and_cod_fees: r2(r.fees),
     orders_without_products_net: r2(r.withoutProductsNet),
-    open_orders: r.open.map((o) => ({
-      payment_method: o.paymentMethod,
-      open: o.open,
-      delivery_rate: r4(o.rate),
-      rate_from: o.rateSource,
-      closed_orders_behind_rate: o.closed,
-      open_net: r2(o.openNet),
-      expected_net: r2(o.expectedNet),
-    })),
+    // The brand's ONE delivery rate (Configuration → Brands) and the order
+    // days it still projects onto (2026-12-05, `openDays`).
+    delivery_rate: r4(r.deliveryRate),
+    open_orders: {
+      ...openDay(r.openTotal),
+      by_order_day: r.open.map((d) => ({ day: d.day, ...openDay(d) })),
+    },
     products: r.products.map((p) => ({
       product: p.name,
       skus: p.skus,

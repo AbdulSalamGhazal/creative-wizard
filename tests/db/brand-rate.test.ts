@@ -28,11 +28,14 @@ vi.mock("@/lib/auth", async (importOriginal) => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { and, eq } from "drizzle-orm";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { accounts, auditEvents, psVersions } from "@/db/schema";
-import { setUsdToSarRate } from "@/app/actions/account";
+import { setDeliveryRate, setUsdToSarRate } from "@/app/actions/account";
 import { brandUsdToSar } from "@/db/queries/fx";
+import { brandDeliveryRate } from "@/db/queries/delivery-rate";
 import { getUsdToSarRate } from "@/db/queries/budget";
 import { getVersion, insertVersion, listVersions, updateVersionIfRevision } from "@/db/queries/price-structure";
 import { blankVersionData } from "@/price-structure/engine/sample";
@@ -47,7 +50,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   activeAccount = ACCOUNT_A;
   await db.delete(psVersions);
-  await db.update(accounts).set({ usdToSarRate: "3.7700" });
+  await db.update(accounts).set({ usdToSarRate: "3.7700", deliveryRate: "0.8500" });
 });
 
 describe("setUsdToSarRate (Configuration → Brands)", () => {
@@ -91,5 +94,64 @@ describe("every module reads the one rate", () => {
     // Another brand's rate never reaches this brand's versions.
     await setUsdToSarRate({ id: ACCOUNT_B, rate: 3.5 });
     expect((await getVersion(ACCOUNT_A, v.id))!.data.settings.usdToSar).toBe(3.8);
+  });
+});
+
+describe("the brand's ONE delivery rate, and VAT fixed (2026-12-05)", () => {
+  it("sets the named brand's rate, leaves the other alone, audits before → after, refuses nonsense", async () => {
+    expect(await setDeliveryRate({ id: ACCOUNT_B, rate: 0.8 })).toEqual({ ok: true });
+    expect(await brandDeliveryRate(ACCOUNT_B)).toBe(0.8);
+    expect(await brandDeliveryRate(ACCOUNT_A)).toBe(0.85);
+    const [row] = await db
+      .select({ meta: auditEvents.meta })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.action, "account.delivery_rate_update"), eq(auditEvents.entityId, ACCOUNT_B)));
+    expect(row).toMatchObject({ meta: { fromRate: 0.85, toRate: 0.8 } });
+
+    expect(await setDeliveryRate({ id: OTHER_BRAND, rate: 0.8 })).toEqual({ ok: false, error: "Unknown brand" });
+    for (const bad of [0, 0.005, 1.01, 80, "abc"]) expect((await setDeliveryRate({ id: ACCOUNT_A, rate: bad })).ok).toBe(false);
+    expect(await brandDeliveryRate(ACCOUNT_A)).toBe(0.85);
+  });
+
+  it("every Pricing version reads the brand's delivery rate and 15% VAT incl., whatever it stored — on every read path", async () => {
+    const blank = blankVersionData();
+    const stored = { ...blank, settings: { ...blank.settings, deliveryRate: 0.6, vatRate: 0.05, pricesIncludeVat: false } };
+    const v = await insertVersion(db, ACCOUNT_A, USER_ID, { name: "Old", notes: "", data: stored });
+    expect(v.data.settings).toMatchObject({ deliveryRate: 0.85, vatRate: 0.15, pricesIncludeVat: true });
+
+    await setDeliveryRate({ id: ACCOUNT_A, rate: 0.78 });
+    expect((await getVersion(ACCOUNT_A, v.id))!.data.settings.deliveryRate).toBe(0.78);
+    expect((await listVersions(ACCOUNT_A))[0]!.data.settings.deliveryRate).toBe(0.78);
+    const saved = await updateVersionIfRevision(ACCOUNT_A, v.id, v.revision, { name: "Old", notes: "", data: stored }, USER_ID);
+    expect(saved!.data.settings).toMatchObject({ deliveryRate: 0.78, vatRate: 0.15, pricesIncludeVat: true });
+
+    await setDeliveryRate({ id: ACCOUNT_B, rate: 0.5 });
+    expect((await getVersion(ACCOUNT_A, v.id))!.data.settings.deliveryRate).toBe(0.78);
+  });
+
+  it("the deploy backfill takes each brand's most recently OPENED valid version rate, and is idempotent", async () => {
+    const blank = blankVersionData();
+    const withRate = (deliveryRate: unknown) => ({ ...blank, settings: { ...blank.settings, deliveryRate } });
+    const put = async (accountId: string, deliveryRate: unknown, openedAt: string) => {
+      const [row] = await db
+        .insert(psVersions)
+        .values({ accountId, name: "v", data: withRate(deliveryRate), openedAt: new Date(openedAt) })
+        .returning({ id: psVersions.id });
+      return row!.id;
+    };
+    // Brand A: older 0.7, newest-opened 0.72, and a newer-still nonsense one that must be skipped.
+    await put(ACCOUNT_A, 0.7, "2026-11-01T00:00:00Z");
+    await put(ACCOUNT_A, 0.72345, "2026-12-01T00:00:00Z");
+    await put(ACCOUNT_A, "abc", "2026-12-03T00:00:00Z");
+    await put(ACCOUNT_A, 80, "2026-12-04T00:00:00Z");
+    // Brand B: only an out-of-range rate → keeps the default.
+    await put(ACCOUNT_B, 1.5, "2026-12-01T00:00:00Z");
+
+    const file = path.join(process.cwd(), "db/migrations/0100_brand_delivery_rate_backfill.sql");
+    await db.execute(sql.raw(readFileSync(file, "utf8")));
+    expect(await brandDeliveryRate(ACCOUNT_A)).toBe(0.7235);
+    expect(await brandDeliveryRate(ACCOUNT_B)).toBe(0.85);
+    await db.execute(sql.raw(readFileSync(file, "utf8")));
+    expect(await brandDeliveryRate(ACCOUNT_A)).toBe(0.7235);
   });
 });

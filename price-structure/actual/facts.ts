@@ -18,7 +18,9 @@
 /**
  * Where an order stands: delivered · lost (cancelled, deleted, refunded) ·
  * open (any other Salla status) · uploaded (an order the feed never wrote:
- * no status at all, so nothing says whether it arrived).
+ * no status at all, so nothing says whether it arrived — it counts as open).
+ * What an open order counts at is decided per ORDER DAY from these counts and
+ * the brand's delivery rate (`openDays` in `./engine.ts`, 2026-12-05).
  */
 export type Outcome = "delivered" | "open" | "lost" | "uploaded";
 
@@ -86,13 +88,6 @@ export interface OrderFact {
   netWithoutLines: number;
 }
 
-/** Closed orders of one payment method over the trailing window — its real delivery rate. */
-export interface DeliveryRateFact {
-  paymentMethod: string;
-  delivered: number;
-  lost: number;
-}
-
 /** Ad spend of one Library product over the range (raw, every platform). */
 export interface AdSpendFact {
   productId: string;
@@ -107,10 +102,6 @@ export interface ActualFacts {
   to: string;
   lines: LineFact[];
   orders: OrderFact[];
-  rates: DeliveryRateFact[];
-  /** The trailing window the rates were read over. */
-  ratesFrom: string;
-  ratesTo: string;
   adSpend: AdSpendFact[];
   /**
    * "Ads from" on Store → Products (2026-12-04): which store product a Library

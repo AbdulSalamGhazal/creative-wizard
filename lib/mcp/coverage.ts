@@ -48,6 +48,9 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   // The brand's ONE USD→SAR rate (2026-12-05): Budget's tools state it as
   // `usd_to_sar_rate`; Pricing's read it through every version's settings.
   fx: { mcp: "tools", tools: ["get_budget", "get_budget_review"] },
+  // The brand's ONE delivery rate (2026-12-05): get_actual_cml states it as
+  // `delivery_rate`, beside the order days it holds to it.
+  "delivery-rate": { mcp: "tools", tools: ["get_actual_cml"] },
   "store-insights": { mcp: "tools", tools: ["get_store"] },
   reconciliation: { mcp: "tools", tools: ["get_store"] },
   // The Salla feed: get_store carries its freshness (`salla_feed`). The raw

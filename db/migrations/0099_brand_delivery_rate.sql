@@ -1,0 +1,1 @@
+ALTER TABLE "accounts" ADD COLUMN "delivery_rate" numeric(5, 4) DEFAULT '0.85' NOT NULL;

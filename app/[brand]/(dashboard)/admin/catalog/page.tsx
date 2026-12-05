@@ -4,6 +4,7 @@ import { CONFIGURATION_TABS, passes } from "@/lib/page-gates";
 import { PageTabs } from "@/components/layout/page-tabs";
 import { getRatingConfig } from "@/db/queries/rating";
 import { brandUsdToSarRates, DEFAULT_USD_TO_SAR } from "@/db/queries/fx";
+import { brandDeliveryRates, DEFAULT_DELIVERY_RATE } from "@/db/queries/delivery-rate";
 import { getActiveAccountId, listAccounts } from "@/lib/tenant";
 import { RatingRulesAdmin } from "@/components/rating/rating-rules-admin";
 import { AccountsAdmin } from "@/components/account/accounts-admin";
@@ -123,13 +124,18 @@ async function ExclusionsTab() {
   );
 }
 
-/** The Brands tab: every brand this user may see, each with its one USD→SAR rate. */
+/** The Brands tab: every brand this user may see, each with its one USD→SAR rate and delivery rate. */
 async function BrandsTab() {
   const [list, activeId] = await Promise.all([listAccounts(), getActiveAccountId()]);
   const rates = await brandUsdToSarRates(list.map((a) => a.id));
+  const delivery = await brandDeliveryRates(list.map((a) => a.id));
   return (
     <AccountsAdmin
-      accounts={list.map((a) => ({ ...a, usdToSar: rates.get(a.id) ?? DEFAULT_USD_TO_SAR }))}
+      accounts={list.map((a) => ({
+        ...a,
+        usdToSar: rates.get(a.id) ?? DEFAULT_USD_TO_SAR,
+        deliveryRate: delivery.get(a.id) ?? DEFAULT_DELIVERY_RATE,
+      }))}
       activeId={activeId}
     />
   );

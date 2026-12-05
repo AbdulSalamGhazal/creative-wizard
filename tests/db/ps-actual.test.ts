@@ -110,7 +110,7 @@ beforeEach(() => setAccount(ACCOUNT_A));
 
 describe("actualFacts", () => {
   it("splits every order as Salla's identity says, and the lines foot to the product money", async () => {
-    const f = await actualFacts(FROM, TO, "2026-04-01");
+    const f = await actualFacts(FROM, TO);
     const sum = (k: "totalInclVat" | "vat" | "net" | "productNet" | "feesNet" | "netWithoutLines") =>
       f.orders.reduce((s, o) => s + o[k], 0);
     expect(sum("totalInclVat")).toBeCloseTo(294.05 + 575 + 115 + 230, 6);
@@ -128,7 +128,7 @@ describe("actualFacts", () => {
   });
 
   it("reads outcomes from the Store's status stages, and costs on the order's day", async () => {
-    const f = await actualFacts(FROM, TO, "2026-04-01");
+    const f = await actualFacts(FROM, TO);
     const by = (k: string, q: number) => f.lines.find((l) => l.productKey === k && l.quantity === q)!;
     expect(by("SKU-A", 1)).toMatchObject({ outcome: "delivered", paymentMethod: "cod", cogs: 57, uncostedUnits: 0 });
     expect(by("SKU-A", 2)).toMatchObject({ outcome: "open", paymentMethod: "mada", cogs: 114 });
@@ -137,7 +137,7 @@ describe("actualFacts", () => {
   });
 
   it("brackets each line's discount from Salla's regular price, after coupons (2026-12-02)", async () => {
-    const f = await actualFacts(FROM, TO, "2026-04-01");
+    const f = await actualFacts(FROM, TO);
     const by = (k: string, q: number) => f.lines.find((l) => l.productKey === k && l.quantity === q)!;
     // The real order: 260 − 13 coupon = 247 against a regular 299 incl. VAT (260 before) → 5%.
     expect(by("SKU-A", 1).bracket).toBe(5);
@@ -151,16 +151,8 @@ describe("actualFacts", () => {
     expect(by("SKU-A", 2).paidInclVat).toBe(0);
   });
 
-  it("delivery rates read closed FEED orders of the window only", async () => {
-    const f = await actualFacts(FROM, TO, "2026-04-01");
-    const cod = f.rates.find((r) => r.paymentMethod === "cod")!;
-    // 3 delivered + o1 delivered; 1 restored + o3 cancelled. The upload has no status and isn't a feed order.
-    expect(cod).toEqual({ paymentMethod: "cod", delivered: 4, lost: 2 });
-    expect(f.rates.find((r) => r.paymentMethod === "mada")).toEqual({ paymentMethod: "mada", delivered: 0, lost: 0 });
-  });
-
   it("ad spend is the raw sum by the creative's product over the range", async () => {
-    const f = await actualFacts(FROM, TO, "2026-04-01");
+    const f = await actualFacts(FROM, TO);
     const [direct] = await db
       .select({ s: sql<string>`COALESCE(SUM(${performanceRecords.spend}), 0)` })
       .from(performanceRecords)
@@ -170,7 +162,7 @@ describe("actualFacts", () => {
 
   it("never reads another brand", async () => {
     setAccount(ACCOUNT_B);
-    const f = await actualFacts(FROM, TO, "2026-04-01");
+    const f = await actualFacts(FROM, TO);
     expect(f.orders.reduce((s, o) => s + o.orders, 0)).toBe(1);
     expect(f.lines).toEqual([]);
   });
@@ -179,11 +171,13 @@ describe("actualFacts", () => {
 describe("the engine on real rows", () => {
   it("foots end to end with nothing mapped; the upload withholds CML", async () => {
     const data = sampleVersionData();
-    const f = await actualFacts(FROM, TO, "2026-04-01");
+    const f = await actualFacts(FROM, TO);
     const r = computeActual(f, data, data.plans[0]!);
     expect(r.complete).toBe(false);
     expect(r.counts.uploaded).toBe(1);
-    expect(r.open.map((o) => o.paymentMethod)).toEqual(["mada"]);
+    // Open orders are listed by order day; an upload (no status) is open on its day too.
+    expect(r.open.every((d) => d.open > 0)).toBe(true);
+    expect(r.openTotal.open).toBe(r.counts.open + r.counts.uploaded);
     expect(r.storeTotalInclVat - r.vat - r.lostNet - r.openFailNet - r.uploadedFailNet).toBeCloseTo(r.netRevenue, 6);
     const rows = r.products.reduce((s, x) => s + x.cml, 0) + r.fees + r.withoutProductsNet - r.adsNotTiedSpend;
     expect(rows).toBeCloseTo(r.cml, 6);
@@ -196,7 +190,7 @@ describe("the engine on real rows", () => {
 describe("by day and the plan link (2026-12-04)", () => {
   it("every fact carries its day, and the days add up to the range", async () => {
     const data = sampleVersionData();
-    const f = await actualFacts(FROM, TO, "2026-04-01");
+    const f = await actualFacts(FROM, TO);
     for (const x of [...f.lines, ...f.orders, ...f.adSpend]) expect(x.day).toMatch(/^2026-06-\d\d$/);
     // Ad spend by day sums to the range's raw spend.
     const [direct] = await db
@@ -215,7 +209,7 @@ describe("by day and the plan link (2026-12-04)", () => {
     const [mine] = await db.insert(storeProducts).values({ accountId: ACCOUNT_A, name: "Linked", planProductId: "pp-1" }).returning({ id: storeProducts.id });
     await db.insert(storeProducts).values({ accountId: ACCOUNT_B, name: "Theirs", planProductId: "pp-2" });
     await db.insert(storeProducts).values({ accountId: ACCOUNT_A, name: "Unlinked" });
-    const f = await actualFacts(FROM, TO, "2026-04-01");
+    const f = await actualFacts(FROM, TO);
     expect(f.planLinks).toEqual([{ storeProductId: mine!.id, planProductId: "pp-1" }]);
   });
 });

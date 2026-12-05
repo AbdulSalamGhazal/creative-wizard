@@ -37,6 +37,20 @@ export const setUsdToSarRateSchema = z.object({
     .max(100, "The rate must be at most 100"),
 });
 
+/**
+ * The brand's ONE delivery rate (Configuration → Brands, 2026-12-05): the
+ * share of placed orders that end delivered, as a fraction 0.01–1 (the
+ * control sends the percent ÷ 100).
+ */
+export const setDeliveryRateSchema = z.object({
+  id: z.string().uuid(),
+  rate: z.coerce
+    .number({ message: "Enter a number" })
+    .finite("Enter a number")
+    .min(0.01, "The delivery rate must be at least 1%")
+    .max(1, "The delivery rate must be at most 100%"),
+});
+
 /** A brand's swatch (Configuration → Brands, 2026-11). */
 export const setBrandColorSchema = z.object({
   id: z.string().uuid(),

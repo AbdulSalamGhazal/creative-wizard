@@ -3,10 +3,11 @@ import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { accounts, auditEvents, psUserState, psVersions, users } from "@/db/schema";
-import { brandUsdToSar, parseUsdToSar } from "@/db/queries/fx";
+import { parseUsdToSar } from "@/db/queries/fx";
+import { parseDeliveryRate } from "@/db/queries/delivery-rate";
 import { getActiveAccountId } from "@/lib/tenant";
 import { versionDataSchema } from "@/price-structure/schema";
-import type { VersionData } from "@/price-structure/engine/types";
+import { FIXED_VAT, type VersionData } from "@/price-structure/engine/types";
 
 /**
  * Price Structure versions — the query layer. Every read injects the active
@@ -60,24 +61,32 @@ const summaryOf = (
   updatedByName: names.updatedByName,
 });
 
+/** What the BRAND decides for every version (2026-12-05) — never the document. */
+interface BrandSettings {
+  usdToSar: number;
+  deliveryRate: number;
+}
+
 /**
  * Parse a stored row; null (and a log line) when the document fails the schema.
- * The USD→SAR rate is the BRAND's (2026-12-05, `db/queries/fx.ts`): whatever
- * a document stored in `settings.usdToSar` is replaced on every read, so every
- * version — old ones included — computes at the one rate Configuration sets.
+ * The brand's settings replace the document's on every read (2026-12-05):
+ * the USD→SAR rate (`db/queries/fx.ts`) and the delivery rate
+ * (`db/queries/delivery-rate.ts`) are set on Configuration → Brands, and VAT
+ * is always Saudi 15% with prices including it — so every version, old ones
+ * included, computes at what Configuration says, whatever it stored.
  */
-function rowOf(r: RawRow, usdToSar: number, names: Names = NO_NAMES): VersionRow | null {
+function rowOf(r: RawRow, brand: BrandSettings, names: Names = NO_NAMES): VersionRow | null {
   const parsed = versionDataSchema.safeParse(r.data);
   if (!parsed.success) {
     console.error(`[price-structure] version ${r.id} has an invalid document:`, parsed.error.issues[0]);
     return null;
   }
-  const data = { ...parsed.data, settings: { ...parsed.data.settings, usdToSar } };
-  return { ...summaryOf(r, names), data };
+  const settings = { ...parsed.data.settings, ...FIXED_VAT, usdToSar: brand.usdToSar, deliveryRate: brand.deliveryRate };
+  return { ...summaryOf(r, names), data: { ...parsed.data, settings } };
 }
 
 // The two people a version names: PK joins off columns the row already carries;
-// the brand's rate rides the same read (a PK join off `account_id`).
+// the brand's rates ride the same read (a PK join off `account_id`).
 const creator = alias(users, "ps_creator");
 const updater = alias(users, "ps_updater");
 const WITH_NAMES = {
@@ -85,9 +94,15 @@ const WITH_NAMES = {
   createdByName: creator.name,
   updatedByName: updater.name,
   rate: accounts.usdToSarRate,
+  deliveryRate: accounts.deliveryRate,
 };
 
-/** `psVersions` with its creator's and last saver's names, and the brand's rate. */
+const brandOf = (r: { rate: string | null; deliveryRate: string | null }): BrandSettings => ({
+  usdToSar: parseUsdToSar(r.rate),
+  deliveryRate: parseDeliveryRate(r.deliveryRate),
+});
+
+/** `psVersions` with its creator's and last saver's names, and the brand's rates. */
 function selectWithNames(exec: Exec) {
   return exec
     .select(WITH_NAMES)
@@ -97,7 +112,7 @@ function selectWithNames(exec: Exec) {
     .leftJoin(updater, eq(updater.id, psVersions.updatedBy));
 }
 
-const namedRowOf = (r: { v: RawRow; rate: string } & Names) => rowOf(r.v, parseUsdToSar(r.rate), r);
+const namedRowOf = (r: { v: RawRow; rate: string; deliveryRate: string } & Names) => rowOf(r.v, brandOf(r), r);
 
 const byOpened = [desc(psVersions.openedAt), desc(psVersions.createdAt)];
 
@@ -202,7 +217,13 @@ export async function updateVersionIfRevision(
     })
     .where(and(eq(psVersions.accountId, acct), eq(psVersions.id, id), eq(psVersions.revision, revision)))
     .returning();
-  return row ? rowOf(row, await brandUsdToSar(acct)) : null;
+  if (!row) return null;
+  const [brand] = await db
+    .select({ rate: accounts.usdToSarRate, deliveryRate: accounts.deliveryRate })
+    .from(accounts)
+    .where(eq(accounts.id, acct))
+    .limit(1);
+  return rowOf(row, brandOf(brand ?? { rate: null, deliveryRate: null }));
 }
 
 export async function deleteVersion(acct: string, id: string): Promise<boolean> {
