@@ -67,6 +67,8 @@ export const googleAdapter: PlatformAdapter = {
     // ad-group budget. ASSUMED export name; fixable in CSV mapping.
     adset_budget: [],
     campaign_budget: ["Budget", "Campaign budget"],
+    // Optional: blank/absent = USD; SAR converts (csv/currency.ts).
+    currency: ["Currency", "Currency code", "Currency Code"],
   },
   requiredFields: REQUIRED,
   acceptedDateFormats: ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"],

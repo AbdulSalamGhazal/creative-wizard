@@ -306,6 +306,8 @@ export async function POST(request: NextRequest) {
     totals: uploadTotals(result.rows),
     // The budgets this file changes (2026-12) — what the confirm step lists.
     budgetChanges: await budgetChangesPreview(acct, result.budgets),
+    // SAR rows converted to USD (csv/currency.ts) — the commit audits it.
+    converted: result.converted,
     ...(upsert ? { upsert: true as const, newRows, updatedRows } : {}),
   };
 
@@ -365,6 +367,9 @@ export interface ValidationPayload {
     /** The budgets this file changes, with what they were (absent on a session
      *  validated before budgets existed). */
     budgetChanges?: BudgetChangePreview[];
+    /** SAR rows converted to USD and the rate (null: an all-USD file; absent
+     *  on a session validated before currencies). */
+    converted?: { from: "SAR"; rate: number; rows: number } | null;
     /** Present only for upsert validations. */
     upsert?: true;
     newRows?: number;

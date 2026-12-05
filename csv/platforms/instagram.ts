@@ -48,6 +48,8 @@ export const META_HEADER_MAP: Record<InternalField, string[]> = {
   // decides which column is read (lib/campaign-budget.ts).
   adset_budget: ["Ad set budget", "Ad Set Budget"],
   campaign_budget: ["Campaign budget", "Campaign Budget"],
+  // Optional: blank/absent = USD; SAR converts (csv/currency.ts).
+  currency: ["Currency", "Currency code", "Currency Code"],
 };
 
 export const META_REQUIRED_FIELDS: InternalField[] = [

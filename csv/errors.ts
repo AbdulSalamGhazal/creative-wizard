@@ -73,6 +73,9 @@ export const errorCodes = {
   // E074: the budget cell isn't a number. "Using campaign budget" in the
   // ad-set column means the campaign is CBO but is set up per ad set.
   E074: "ERROR",
+  // E075 (2026-12): a row's currency is neither USD nor SAR (blank = USD).
+  // Refused, never guessed — a wrong currency would be stored silently.
+  E075: "ERROR",
   W001: "WARNING",
   W002: "WARNING",
   // W003: the workbook had more than one sheet; we read the FIRST and say which.
@@ -81,6 +84,9 @@ export const errorCodes = {
   // number. Google's data-driven attribution reports conversions fractionally
   // ("11.5"), and those columns are integers — see docs/validation-spec.md §6.
   W004: "WARNING",
+  // W005 (2026-12): SAR rows were converted to USD at the fixed rate
+  // (csv/currency.ts). One line with the row count and the rate.
+  W005: "WARNING",
 } as const;
 
 export type ErrorCode = keyof typeof errorCodes;

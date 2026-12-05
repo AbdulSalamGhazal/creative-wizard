@@ -38,6 +38,8 @@ interface StoredPayload {
     upsert?: true;
     newRows?: number;
     updatedRows?: number;
+    /** SAR rows converted to USD, and the rate (csv/currency.ts). */
+    converted?: { from: "SAR"; rate: number; rows: number } | null;
   };
   rows: ParsedRow[];
   /** The budgets to record (csv/budgets.ts); absent on a pre-budget session. */
@@ -499,6 +501,8 @@ export async function POST(request: NextRequest) {
       dateRange: payload.summary?.dateRange ?? null,
       creatives: payload.summary?.creatives ?? null,
       budgetsRecorded: result.budgetsRecorded,
+      // A past upload keeps the rate it used: the audit names it.
+      currency: payload.summary?.converted ?? null,
     },
     // Every row this commit wrote — inserted and updated alike — names its
     // creative, campaign and month (a record's identity can't change on an

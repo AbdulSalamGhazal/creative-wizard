@@ -47,6 +47,8 @@ export const snapchatAdapter: PlatformAdapter = {
     // Configuration → CSV mapping.
     adset_budget: ["Daily Budget", "Ad Squad Daily Budget", "Ad Squad Budget"],
     campaign_budget: ["Campaign Daily Budget", "Campaign Budget"],
+    // Optional: blank/absent = USD; SAR converts (csv/currency.ts).
+    currency: ["Currency", "Currency code", "Currency Code"],
   },
   requiredFields: REQUIRED,
   acceptedDateFormats: ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"],

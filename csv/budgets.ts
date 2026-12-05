@@ -11,6 +11,7 @@
  * docs/decisions/campaigns.md ("Budgets").
  */
 import { isEmptyMarker, parseNumber } from "@/csv/numeric";
+import { toUsd, type UploadCurrency } from "@/csv/currency";
 import type { ValidationError } from "@/csv/errors";
 import { FIELD_META } from "@/csv/platforms/types";
 import { parentKey, parentOfBuiltName, type AdNetwork } from "@/lib/campaign";
@@ -30,6 +31,9 @@ export interface BudgetRowInput {
   /** Raw, trimmed cells; undefined when the file has no such column. */
   adsetBudget: string | undefined;
   campaignBudget: string | undefined;
+  /** The row's currency (csv/currency.ts); a budget is recorded in USD.
+   *  Omitted = USD. `spend` above is already USD. */
+  currency?: UploadCurrency;
 }
 
 /** A budget the commit will record. */
@@ -105,7 +109,8 @@ export function readBudgets(
       }
       continue;
     }
-    const amount = parseNumber(raw);
+    const parsed = parseNumber(raw);
+    const amount = parsed === null ? null : toUsd(parsed, r.currency ?? "USD");
     if (amount === null || amount < 0) {
       const cbo = level === "adset" && /campaign budget/i.test(raw);
       errors.push({

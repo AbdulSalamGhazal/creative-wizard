@@ -127,6 +127,18 @@
   the active brand BEFORE the delete's transaction. The pickers AND together
   like every filter there, so a campaign plus one of its ad sets is that ad
   set. Both are recorded in the audit event's `filters`.
+- **An upload may be in SAR; everything stored is USD (2026-12).** The
+  optional `currency` field (blank/absent = USD) is read per row by ONE
+  helper, `csv/currency.ts`: `SAR` converts every `kind: "money"` field
+  (spend, conversion value, both budgets) at the FIXED `SAR_PER_USD = 3.77`
+  during normalization — never at insert — so the confirm screen, the
+  totals and the stored rows state the same USD figure. Any other code is
+  E075 (refused, never guessed); the conversion is never silent (W005, one
+  line). Counts are never converted; the raw payload keeps the original
+  cells; the commit's audit names the rate (`meta.currency`), so a past
+  upload keeps the rate it used. The rate is a constant, not a setting
+  (user decision). Not the Store module: its SAR is module-local and
+  unconverted.
 
 ## History and rationale
 
@@ -338,3 +350,14 @@ CSV re-saved from a US-locale Excel (`10/5/2026` … `10/13/2026`) read its
 silently, unless a misread day happened to land in the future (E031). The
 order is now decided once per file from the cells that settle it; a file whose
 dates never settle it keeps day-first, as before.
+
+### Uploads in Saudi riyals (2026-12-05)
+
+Some ad accounts bill in SAR while the app speaks USD everywhere. The user
+asked for a Currency column, USD by default, SAR converted at 3.77 across
+every money metric (budget, spend, revenue). Decided with the user: a code
+other than USD/SAR refuses the upload; the preview says how many rows were
+converted (W005); only USD is stored (the commit's audit keeps the rate);
+the rate is a fixed constant, not a Configuration setting. Header names
+assumed (`Currency`, `Currency code`) — fixable in CSV mapping like any
+other.

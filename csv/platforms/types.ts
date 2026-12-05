@@ -37,6 +37,9 @@ export const INTERNAL_FIELDS = [
   // the pipeline refuses a file that lacks the one its campaigns need (E072).
   "adset_budget",
   "campaign_budget",
+  // Currency (2026-12): optional; blank or absent = USD, SAR converts every
+  // money field at normalization (csv/currency.ts). Not stored as a column.
+  "currency",
 ] as const;
 
 export type InternalField = (typeof INTERNAL_FIELDS)[number];
@@ -109,6 +112,7 @@ export const FIELD_META: Record<InternalField, FieldMeta> = {
   // A Google budget is the campaign's; there is no ad-group budget.
   adset_budget: { kind: "money", label: "Ad set budget", required: false, unavailableOn: GOOGLE_ONLY },
   campaign_budget: { kind: "money", label: "Campaign budget", required: false },
+  currency: { kind: "text", label: "Currency", required: false },
 };
 
 /**

@@ -48,6 +48,8 @@ export const tiktokAdapter: PlatformAdapter = {
     // campaign's budget level (lib/campaign-budget.ts).
     adset_budget: ["Ad group budget", "Ad Group Budget"],
     campaign_budget: ["Campaign budget", "Campaign Budget"],
+    // Optional: blank/absent = USD; SAR converts (csv/currency.ts).
+    currency: ["Currency", "Currency code", "Currency Code"],
   },
   requiredFields: REQUIRED,
   acceptedDateFormats: ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY"],

@@ -15,6 +15,13 @@
  */
 import { parseCsv, type ParseInput } from "@/csv/parse";
 import { isEmptyMarker, parseNumber } from "@/csv/numeric";
+import {
+  readCurrency,
+  SAR_PER_USD,
+  toUsd,
+  toUsdOrNull,
+  type UploadCurrency,
+} from "@/csv/currency";
 import { ADAPTERS } from "@/csv/platforms";
 import {
   COUNT_FIELDS,
@@ -75,6 +82,9 @@ export interface PipelineSuccess {
   /** The budgets this file records (csv/budgets.ts) — empty when the caller
    *  passed no `campaignBudgetLevels`. */
   budgets: BudgetObservationDraft[];
+  /** Set when the file converted SAR rows to USD (csv/currency.ts): what the
+   *  commit's audit records so a past upload keeps the rate it used. */
+  converted: { from: "SAR"; rate: number; rows: number } | null;
 }
 export interface PipelineFailure {
   ok: false;
@@ -285,6 +295,9 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
   };
   const asCountOrNull = (field: InternalField, value: number | null): number | null =>
     value === null ? null : asCount(field, value);
+
+  /** Accepted rows converted from SAR (→ W005 and the commit's audit). */
+  let sarRows = 0;
 
   // The file's day/month order, decided ONCE from every date cell.
   const dateIdx = fieldIndex.date;
@@ -499,6 +512,24 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
     const videoViews75 = numericCell("video_views_75");
     const videoViews100 = numericCell("video_views_100");
 
+    // Currency (2026-12) — blank or no column = USD; SAR converts every MONEY
+    // field (spend, conversion value, budgets) to USD here, at normalization,
+    // so the preview, the totals and the stored rows agree. Anything else is
+    // refused: a wrong currency is never stored (csv/currency.ts).
+    const currencyCell = fieldIndex.currency === undefined ? "" : cell("currency");
+    const currency = readCurrency(currencyCell);
+    if (currency === null) {
+      errorsForRow.push({
+        code: "E075",
+        severity: "ERROR",
+        message: `Row ${rowNumber}: currency \`'${currencyCell}'\` isn't supported — use USD or SAR.`,
+        row: rowNumber,
+        field: "currency",
+        value: currencyCell,
+      });
+    }
+    const rowCurrency: UploadCurrency = currency ?? "USD";
+
     if (
       nameParsed &&
       canonicalDate !== null &&
@@ -578,17 +609,19 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
       continue;
     }
 
+    const spendUsd = toUsd(spend, rowCurrency);
+    if (rowCurrency === "SAR") sarRows++;
     accepted.push({
       rowNumber,
       creativeName,
       landingCode,
       campaignName,
       date: canonicalDate,
-      spend,
+      spend: spendUsd,
       impressions: asCount("impressions", impressions),
       clicks: asCount("clicks", clicks),
       conversions: asCountOrNull("conversions", conversions),
-      conversionValue,
+      conversionValue: toUsdOrNull(conversionValue, rowCurrency),
       landingPageViews: asCountOrNull("landing_page_views", landingPageViews),
       addToCart: asCountOrNull("add_to_cart", addToCart),
       addPayment: asCountOrNull("add_payment", addPayment),
@@ -603,7 +636,8 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
       rowNumber,
       campaignName,
       date: canonicalDate,
-      spend,
+      spend: spendUsd,
+      currency: rowCurrency,
       adsetBudget: fieldIndex.adset_budget === undefined ? undefined : cell("adset_budget"),
       campaignBudget:
         fieldIndex.campaign_budget === undefined ? undefined : cell("campaign_budget"),
@@ -661,6 +695,17 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
           ? " Google's data-driven attribution reports conversions fractionally."
           : ""),
       field,
+    });
+  }
+
+  // W005 — a currency conversion is never silent either: one line naming the
+  // rows and the rate. An all-USD file says nothing.
+  if (sarRows > 0) {
+    warnings.push({
+      code: "W005",
+      severity: "WARNING",
+      message: `${sarRows} ${sarRows === 1 ? "row was" : "rows were"} converted from SAR to USD at ${SAR_PER_USD} — spend, conversion value and budgets are stored in USD.`,
+      field: "currency",
     });
   }
 
@@ -733,7 +778,13 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
   if (collected.length > 0) {
     return { ok: false, errors: collected, warnings };
   }
-  return { ok: true, rows: accepted, warnings, budgets };
+  return {
+    ok: true,
+    rows: accepted,
+    warnings,
+    budgets,
+    converted: sarRows > 0 ? { from: "SAR", rate: SAR_PER_USD, rows: sarRows } : null,
+  };
 }
 
 // ---------- helpers ----------
