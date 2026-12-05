@@ -11,7 +11,6 @@ import {
   Trash2,
   Upload,
   Pencil,
-  RotateCcw,
   Scale,
   Split,
   Wallet,
@@ -47,7 +46,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { PlatformDot } from "@/components/ui/platform-dot";
 import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
-import { fxRate, pct1, plural, roas as fmtRoas, sar, usd } from "@/lib/format";
+import {
+  fxRate,
+  int,
+  intCompact,
+  pct1,
+  plural,
+  roas as fmtRoas,
+  sar,
+  usd,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   BUDGET_OBJECTIVES,
@@ -59,12 +67,12 @@ import {
   daysInMonth,
   distributePlatformsEvenly,
   distributeShareEvenly,
-  monthDayIncrements,
   monthLabel,
   moveMoney,
   normalizeShares,
   planGateProblems,
   monthStartIso,
+  spendInDisplayCurrency,
   pctShare,
   prevMonthKey,
   roasThroughRate,
@@ -105,9 +113,8 @@ import { BudgetPlanUpload, downloadPlanSheet } from "@/components/budget/budget-
 import { EmptyState } from "@/components/ui/empty-state";
 import { Callout } from "@/components/ui/callout";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes-guard";
-import { panelClass } from "@/components/ui/panel";
+import { PlanCurveEditor } from "@/components/budget/plan-curve-editor";
 
-const WEIGHT_STEP = 0.5;
 /** An objective's share of its platform colour, in BUDGET_OBJECTIVES order. */
 const OBJECTIVE_SHADE = [100, 60, 35, 20] as const;
 const NOTE_MAX = 200;
@@ -231,7 +238,6 @@ export function BudgetPlanEditor({
    *  out from under the caret by the recomputed value. */
   const [shareEdit, setShareEdit] = useState<{ key: string; raw: string } | null>(null);
   const [totalFocused, setTotalFocused] = useState(false);
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string>("");
   const [moveOpen, setMoveOpen] = useState(false);
@@ -300,7 +306,6 @@ export function BudgetPlanEditor({
     setBaseline(draftKey(nextDraft, nextWeights));
     setNote("");
     setShareEdit(null);
-    setSelectedDay(null);
     setEditing(true);
   };
   const stopEditing = () => {
@@ -310,7 +315,6 @@ export function BudgetPlanEditor({
     setWeightsDraft({});
     setNote("");
     setShareEdit(null);
-    setSelectedDay(null);
   };
 
   // ── Derivation ─────────────────────────────────────────────────────────────
@@ -759,45 +763,30 @@ export function BudgetPlanEditor({
 
   // ── Day-weight editing ─────────────────────────────────────────────────────
   const activeWeights = editing ? weightsDraft : data.dayWeightOverrides;
-  const weightOf = (day: number) => {
-    const w = activeWeights[day];
-    return w !== undefined && validateWeight(w) ? w : 1;
-  };
-  const setWeight = (day: number, weight: number) => {
-    setWeightsDraft((prev) => {
-      const next = { ...prev };
-      if (weight === 1) delete next[day]; // weight 1 = no override
-      else next[day] = weight;
-      return next;
-    });
-  };
-  const bump = (day: number, delta: number) => {
-    const next = Math.round((weightOf(day) + delta) * 2) / 2;
-    setWeight(day, Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, next)));
-  };
   const overrideCount = Object.values(activeWeights).filter(
     (w) => w !== 1 && validateWeight(w),
   ).length;
   const curveEditor = (
-    <DayCurveEditor
+    <PlanCurveEditor
       month={month}
       totalDays={totalDays}
-      weightOf={weightOf}
-      /** The pot the bars divide up: the draft's allocated amount while
+      weights={activeWeights}
+      /** The pot the curve divides: the draft's allocated amount while
        *  editing, the stored allocated total otherwise. */
       plannedTotal={editing ? allocatable : storedAllocated}
-      weights={activeWeights}
       fmtSpend={fmtSpend}
-      editing={editing}
-      selectedDay={selectedDay}
-      onSelectDay={setSelectedDay}
-      onBump={bump}
-      onSetWeight={setWeight}
-      onResetAll={() => {
-        setWeightsDraft({});
-        setSelectedDay(null);
+      fmtCompact={(v) => {
+        // A BARE number — the unit is printed once, in the header's "Normal
+        // day ≈" (a cell is ~44px wide at 375px; "SAR 1,525" did not fit).
+        // Whole units below 1K ("581"), compact above ("1.2K").
+        const shown = spendInDisplayCurrency(v, currency, rate);
+        return shown < 1000 ? int(shown) : intCompact(shown);
       }}
-      overrideCount={overrideCount}
+      currencyUnit={currency}
+      toUsd={(display) => (currency === "SAR" && rate > 0 ? display / rate : display)}
+      fromUsd={(v) => spendInDisplayCurrency(v, currency, rate)}
+      editing={editing}
+      onChange={setWeightsDraft}
     />
   );
 
@@ -1840,46 +1829,6 @@ function CompositionBar({
   );
 }
 
-/** Weight presets — one tap for the two curves people actually plan around. */
-const CURVE_PRESETS: Array<{
-  label: string;
-  title: string;
-  /** Which days of THIS month the preset weights, and to what. */
-  days: (totalDays: number, month: string) => Array<{ day: number; weight: number }>;
-}> = [
-  {
-    label: "Paydays (10th & 25th) ×3",
-    title: "Weight the 10th and 25th at ×3",
-    days: (totalDays) =>
-      [10, 25].filter((d) => d <= totalDays).map((day) => ({ day, weight: 3 })),
-  },
-  {
-    label: "Weekends (Fri–Sat) ×0.5",
-    // Deliberately Fri–Sat: this is the Saudi working week, not Sat–Sun.
-    title: "Halve Fridays and Saturdays — the Saudi weekend",
-    days: (totalDays, month) => {
-      const start = monthStartIso(month);
-      const out: Array<{ day: number; weight: number }> = [];
-      for (let day = 1; day <= totalDays; day++) {
-        const weekday = new Date(
-          `${start.slice(0, 8)}${String(day).padStart(2, "0")}T00:00:00Z`,
-        ).getUTCDay();
-        if (weekday === 5 || weekday === 6) out.push({ day, weight: 0.5 });
-      }
-      return out;
-    },
-  },
-];
-
-/**
- * The plan curve: a weekday calendar beside a live bar chart of what each day
- * is planned to spend.
- *
- * The model is normalized shares — weighting a day gives it a bigger slice and
- * shrinks every other day, so the month always totals the budget. That is the
- * part people got wrong when it was invisible, so the bars ARE the explanation:
- * change a weight and every bar moves. Calendar and chart select in sync.
- */
 /**
  * A daily month's day grain — read-only. The SAME bars the curve editor draws,
  * fed by the month's series (its cells, verbatim), so both kinds of month read
@@ -1936,232 +1885,6 @@ function DailyPlanPanel({
           <>The sheet planned no spend for this month.</>
         )}
       </p>
-    </div>
-  );
-}
-
-function DayCurveEditor({
-  month,
-  totalDays,
-  weightOf,
-  plannedTotal,
-  weights,
-  fmtSpend,
-  editing,
-  selectedDay,
-  onSelectDay,
-  onBump,
-  onSetWeight,
-  onResetAll,
-  overrideCount,
-}: {
-  month: string;
-  totalDays: number;
-  weightOf: (day: number) => number;
-  /** The allocatable the curve divides. 0 → bars are labelled as % of plan. */
-  plannedTotal: number;
-  weights: Record<number, number>;
-  fmtSpend: (usd: number) => string;
-  editing: boolean;
-  selectedDay: number | null;
-  onSelectDay: (day: number | null) => void;
-  onBump: (day: number, delta: number) => void;
-  onSetWeight: (day: number, weight: number) => void;
-  onResetAll: () => void;
-  overrideCount: number;
-}) {
-  // Sunday-first weekday of day 1, for calendar alignment.
-  const startIso = monthStartIso(month);
-  const firstWeekday = new Date(`${startIso}T00:00:00Z`).getUTCDay();
-
-  const hasMoney = plannedTotal > 0;
-  // The SAME numbers the pacing math uses — with no total yet, plot the shares
-  // (a 100-unit pot) so the shape is still readable.
-  const perDay = monthDayIncrements(startIso, weights, hasMoney ? plannedTotal : 100);
-  const normalDay = monthDayIncrements(startIso, {}, hasMoney ? plannedTotal : 100)[0] ?? 0;
-  const dayValue = (day: number) => perDay[day - 1] ?? 0;
-  const label = (value: number) =>
-    hasMoney ? fmtSpend(value) : `${value.toFixed(1)}% of plan`;
-
-  const [typedWeight, setTypedWeight] = useState("");
-
-  const applyPreset = (preset: (typeof CURVE_PRESETS)[number]) => {
-    for (const { day, weight } of preset.days(totalDays, month)) onSetWeight(day, weight);
-  };
-
-  return (
-    <div className={`${panelClass()} space-y-3`}>
-      <div>
-        <h3 className="inline-flex items-center gap-1.5 text-sm font-medium text-ink">
-          Plan curve
-          <InfoTip label="How the curve works">
-            The plan always totals your budget — weighting a day gives it a bigger slice and
-            shrinks the others.
-          </InfoTip>
-        </h3>
-        {overrideCount > 0 && (
-          <p className="text-[11px] text-ink-3">
-            <span className="tabular-nums">{overrideCount}</span> weighted day
-            {overrideCount === 1 ? "" : "s"}
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        {/* Calendar */}
-        <div className="grid grid-cols-7 gap-1 sm:w-[19rem] sm:shrink-0">
-          {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-            <div key={`${d}${i}`} className="text-center text-[10px] text-ink-2">
-              {d}
-            </div>
-          ))}
-          {Array.from({ length: firstWeekday }, (_, i) => (
-            <div key={`pad${i}`} />
-          ))}
-          {Array.from({ length: totalDays }, (_, i) => {
-            const day = i + 1;
-            const w = weightOf(day);
-            const overridden = w !== 1;
-            const selected = selectedDay === day;
-            return (
-              <button
-                key={day}
-                type="button"
-                disabled={!editing}
-                onClick={() => onSelectDay(selected ? null : day)}
-                title={`${label(dayValue(day))}${overridden ? ` · ×${w}` : ""}`}
-                aria-label={`Day ${day}, weight ${w}, ${label(dayValue(day))}`}
-                className={cn(
-                  "flex h-10 flex-col items-center justify-center rounded-md border text-[11px] tabular-nums transition-colors",
-                  overridden
-                    ? "border-brand/50 bg-brand-soft text-ink"
-                    : "border-line text-ink-2",
-                  editing && "hover:border-brand/60 cursor-pointer",
-                  !editing && "cursor-default",
-                  selected && "ring-2 ring-brand",
-                )}
-              >
-                <span>{day}</span>
-                {overridden && <span className="text-[9px] leading-none text-ink-2">×{w}</span>}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Live per-day bars — one per day, height = that day's planned money */}
-        <div className="min-w-0 flex-1 space-y-2">
-          <PlanDayBars
-            values={perDay}
-            label={(value) => label(value)}
-            emphasize={(day) => weightOf(day) !== 1}
-            selectedDay={selectedDay}
-            onSelectDay={editing ? onSelectDay : undefined}
-            ariaLabel={`Planned spend per day — ${label(normalDay)} on a normal day`}
-          />
-          <p className="text-[11px] text-ink-3">
-            {selectedDay !== null ? (
-              <>
-                Day {selectedDay} · ×{weightOf(selectedDay)} · ≈{" "}
-                <span className="tabular-nums text-ink-2">{label(dayValue(selectedDay))}</span>{" "}
-                (normal day ≈ {label(normalDay)})
-              </>
-            ) : hasMoney ? (
-              <>A normal day is ≈ {label(normalDay)}.</>
-            ) : (
-              <>Bars show each day&rsquo;s share — set a total to see dollars.</>
-            )}
-          </p>
-        </div>
-      </div>
-
-      {/* Controls */}
-      {editing && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-          {selectedDay !== null ? (
-            <>
-              <span className="text-label text-ink-3">Day {selectedDay}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => onBump(selectedDay, -WEIGHT_STEP)}
-                aria-label="Decrease weight"
-              >
-                −
-              </Button>
-              <span className="tabular-nums w-10 text-center">×{weightOf(selectedDay)}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => onBump(selectedDay, WEIGHT_STEP)}
-                aria-label="Increase weight"
-              >
-                +
-              </Button>
-              <Input
-                value={typedWeight}
-                onChange={(e) => setTypedWeight(e.target.value.replace(/[^0-9.]/g, ""))}
-                onBlur={() => {
-                  if (typedWeight.trim() === "") return;
-                  // Snap to the 0.5 grid and the stored bounds, so a typed
-                  // 7.3 becomes a weight the save schema will accept.
-                  const snapped = Math.min(
-                    WEIGHT_MAX,
-                    Math.max(WEIGHT_MIN, Math.round(Number(typedWeight) * 2) / 2),
-                  );
-                  if (Number.isFinite(snapped)) onSetWeight(selectedDay, snapped);
-                  setTypedWeight("");
-                }}
-                placeholder="e.g. 2.5"
-                inputMode="decimal"
-                className="h-7 w-20 text-right tabular-nums"
-                aria-label={`Weight for day ${selectedDay}`}
-              />
-              {weightOf(selectedDay) !== 1 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => onSetWeight(selectedDay, 1)}
-                >
-                  Reset to 1
-                </Button>
-              )}
-              <span className="text-[11px] text-ink-3">0.5–10, in steps of 0.5.</span>
-            </>
-          ) : (
-            <span className="text-[11px] text-ink-3">
-              Pick a day — on the calendar or the chart — to weight it.
-            </span>
-          )}
-
-          <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            {CURVE_PRESETS.map((preset) => (
-              <Button
-                key={preset.label}
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => applyPreset(preset)}
-                title={preset.title}
-              >
-                {preset.label}
-              </Button>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={onResetAll}
-              disabled={overrideCount === 0}
-            >
-              <RotateCcw className="h-3 w-3" />
-              Clear all
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

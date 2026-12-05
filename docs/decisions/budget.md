@@ -37,6 +37,13 @@
   curve or read day cells in a page again.
 - A month is planned by the CURVE system **or** by day cells — one mode at a
   time, pinned by `savePlanSchema.source` and refused server-side otherwise.
+- **The plan curve is edited through PATTERNS, a painted calendar and a
+  special-days list — never a stored shape (2026-12).** Storage is still day
+  weights (0.5–10, 0.5 grid, absent = 1); a pattern WRITES weights and the
+  list READS them (`lib/budget-curve.ts`), so a plan reopens exactly as saved.
+  No smooth shapes (they'd reopen as 31 unnamed rows) and no "Off" brush
+  (×0 is below `WEIGHT_MIN`) — both user decisions. Patterns share days by
+  PRIORITY (`CURVE_PATTERNS` order: Paydays before Weekends).
 - **`replaceBudgetMonth` is the ONE plan writer** (save, upload, copy, restore,
   convert). In daily mode allocations are DERIVED sums, never client-supplied.
 - Every write that changes a plan appends a revision snapshot **inside the same
@@ -618,7 +625,8 @@ as it stood before the restructure.*
       mode (editor ⇒ curve, upload ⇒ daily), and `saveBudgetMonth` refuses an
       editor save onto a daily month. The Plan tab on a daily month renders
       the mode badge, read-only totals (platform → bucket), the daily bars
-      (`PlanDayBars`, the curve editor's bars lifted into budget-shared),
+      (`PlanDayBars`, the curve editor's bars lifted into budget-shared — the
+      curve itself stopped drawing them in the 2026-12 rebuild),
       Download sheet / "Upload new sheet…", and **"Switch to editor planning"**
       (`convertPlanToCurve`): the days COLLAPSE to their monthly sums, the
       curve resets to LINEAR (the dormant weights must not resurface), the
@@ -1003,3 +1011,51 @@ per-platform `data_through`, `projected_month_end`, `needed_per_day`, and
 
 **Not done.** The Plan editor's own Move-money dialog (inside edit mode) did
 NOT gain the preview — only Today's sheet has it.
+
+### The plan curve rebuilt: patterns, a painted calendar, special days (2026-12-05)
+
+**Why.** The curve editor asked for abstract multipliers: pick a day, press
+− / + in 0.5 steps, read "×3" and work out the money from a line under the
+chart. Raising one day silently shrank the rest, there was no way to mark a
+run of days at once, and only two presets existed. The user found it hard to
+read and slow to set.
+
+**What.** One panel, three ways in, ONE stored thing (the day weights,
+unchanged — no migration):
+- **Patterns** — `Paydays ×3` and `Weekends ×½` (Fri–Sat) are toggles that
+  read as ON while every day they own carries their weight, and `Push dates…`
+  sets a day range to ×1.5 / ×2 / ×3. Shared days go by priority (Paydays
+  before Weekends); turning the earlier one off hands a shared day back to the
+  later one's weight, and a day the user edited since keeps the edit.
+- **The calendar** shows every day's MONEY (bare compact numbers — the unit is
+  printed once, in the header's "Normal day ≈"); a brush (High ×2 · Normal ·
+  Low ×½) paints on click, on Enter/Space, and on a MOUSE drag. On touch a
+  drag scrolls the page, so a tap paints one day.
+- **Special days** lists the days that differ, grouped into runs of equal
+  weight, each with its per-day amount. Typing an amount solves for the
+  weight (`weightForAmount`: planned·w ÷ (others + n·w) = amount) and snaps
+  to the grid, so the figure shown afterwards is the one the plan carries.
+  A row's × sends it back to normal.
+
+Read-only, the panel is the calendar + the list; with every day equal it
+still collapses to "Plan curve · every day equal". The bars left the curve
+(the calendar's numbers are the same reading twice over); the daily-mode panel
+keeps `PlanDayBars`.
+
+**Decided with the user (2026-12-05):** patterns only — no smooth shapes
+(Front-loaded / Ramp up would reopen as 31 unnamed rows, or need a stored
+shape and a migration); no "Off" brush (×0 is below `WEIGHT_MIN`, a validator
+and pacing decision for another day); amounts are typed in dollars and snap.
+
+**Judgment calls.**
+- The editor moved to its own file, `components/budget/plan-curve-editor.tsx`,
+  and its pure half to `lib/budget-curve.ts` (unit-tested) — the plan editor
+  was 2,173 lines.
+- An amount box remounts whenever its figure moves (another day changed, a
+  snap, the currency), so it never shows a stale amount — the first walk
+  caught exactly that.
+- Pattern priority is the array order rather than a field: two patterns, one
+  overlap.
+
+**MCP: not relevant** — no new data; `get_budget` already reads the plan
+through `buildPlanSeries`, which this change does not touch.
