@@ -33,7 +33,9 @@ module.
   everything else per DELIVERED order. Full precision in storage and
   calculation; rounding only in `price-structure/format.ts`.
 - **x ÷ 0 is never NaN**: 0 → 0, positive → +∞, negative → −∞ (`safeDiv`),
-  and an infinite value shows as "—". A status against a target treats +∞ as
+  and an infinite value shows as "—". `blend()`'s ROAS goes through it too —
+  an empty plan's ROAS is 0, not ∞ (it read as ∞ and banded B until the
+  audit, 2026-12-05). A status against a target treats +∞ as
   B when higher is better and as Miss otherwise.
 - **"ROAS for A / B" has ONE source**: `resolveRoasTarget` (eligible = enabled
   targets on CML %, CML per order or CML per unit; the chosen `roasTargetId`,
@@ -165,8 +167,12 @@ module.
   plan". The link moves a COMPARISON, never the CML. **A product's ad spend**
   (2026-12-04) comes from the Library products linked to it on Store →
   Products ("Ads from"); one linked to several products is split by their
-  net revenue in the range; no link → the Library product of the same name;
-  else "not tied", still in the total CML.
+  net revenue in the range; no link → the store products of the Library
+  product's name; with none, the ones whose Pricing product has that name
+  (audit, 2026-12-05, user decision: split the same way — it had gone whole
+  to the biggest seller); else "not tied", still in the total CML. A linked
+  product that sold nothing still meets the plan through its "Plan product"
+  (its spend had dropped out of Plan · vs actual).
 - **Two pages, two jobs** (user decisions 2026-12-04): **CML**
   (`/price-structure/cml`, "Actual" until then; the old URL 308s to it) is
   the real CML of a range — margin tiles, CML margin by day (bars; the
@@ -182,7 +188,13 @@ module.
   plan counts orders.
 - **The days add up to the range** (`dailyCml`): each day is the same engine
   over that day's orders and that day's spend; shared ad spend splits by the
-  RANGE's net revenue, so a product's days add up to its row too (pinned).
+  RANGE's net revenue, and the RANGE's rows stand in on a day a product sold
+  nothing — so a product's days add up to its row too, name-tied spend
+  included (pinned; until 2026-12-05 such a day's spend fell to "not tied").
+- **A save is compared and stored with the BRAND's settings**
+  (`withBrandSettings`): a tab opened before the rate changed still sends the
+  old one, which is no edit — it refused a rename to a `versions`-only member
+  and logged a "settings" line (audit, 2026-12-05).
 - **The MCP reads the CML, and only that** (user decision 2026-11-27,
   reopening 2026-11-11): `get_actual_cml` runs the page's own facts and
   `computeActual` against a version's active plan (named, else the one

@@ -220,7 +220,7 @@ describe("the three grants (2026-11-06)", () => {
     if (!boot.ok) return;
     const v = boot.version;
     expect((await openVersion({ id: v.id })).ok).toBe(true);
-    const changed = { ...v.data, settings: { ...v.data.settings, deliveryRate: 0.9 } };
+    const changed = { ...v.data, plans: v.data.plans.map((p) => ({ ...p, ordersPerDay: 250 })) };
     const save = await saveVersion({ id: v.id, revision: v.revision, name: v.name, notes: v.notes, data: changed });
     expect(save.ok).toBe(false);
     expect(!save.ok && save.error).toBe("Missing permission: price_structure.edit");
@@ -234,7 +234,7 @@ describe("the three grants (2026-11-06)", () => {
   it("an editor changes the document but not the version's name", async () => {
     grants = new Set(["price_structure.edit"]);
     const v = await seed();
-    const changed = { ...v.data, settings: { ...v.data.settings, deliveryRate: 0.9 } };
+    const changed = { ...v.data, plans: v.data.plans.map((p) => ({ ...p, ordersPerDay: 250 })) };
     const save = await saveVersion({ id: v.id, revision: 1, name: v.name, notes: v.notes, data: changed });
     expect(save.ok).toBe(true);
     const rename = await saveVersion({ id: v.id, revision: 2, name: "Renamed", notes: "", data: changed });
@@ -247,7 +247,7 @@ describe("the three grants (2026-11-06)", () => {
     const v = await seed();
     const rename = await saveVersion({ id: v.id, revision: 1, name: "Renamed", notes: "why", data: v.data });
     expect(rename.ok).toBe(true);
-    const changed = { ...v.data, settings: { ...v.data.settings, deliveryRate: 0.9 } };
+    const changed = { ...v.data, plans: v.data.plans.map((p) => ({ ...p, ordersPerDay: 250 })) };
     const edit = await saveVersion({ id: v.id, revision: 2, name: "Renamed", notes: "why", data: changed });
     expect(!edit.ok && edit.error).toBe("Missing permission: price_structure.edit");
     const copy = await createVersion({ name: "", notes: "", from: { kind: "copy", id: v.id } });

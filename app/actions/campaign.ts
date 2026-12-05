@@ -355,18 +355,37 @@ export async function setCampaignBudgetSetup(
     );
     if (changed.length === 0) return { ok: true, updated: 0 };
 
-    await db
-      .update(parentCampaigns)
-      .set({ budgetLevel: budget.level, budgetType: budget.type, budgetEndDate: budget.endDate })
-      .where(
-        and(
-          eq(parentCampaigns.accountId, acct),
-          inArray(
-            parentCampaigns.id,
-            changed.map((t) => t.id),
+    // A LEVEL change (not a first setup) starts a new budget history: reads
+    // take only observations recorded from now on (audit, 2026-12-05).
+    const relevelled = changed.filter((t) => t.budgetLevel !== null && t.budgetLevel !== budget.level);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(parentCampaigns)
+        .set({ budgetLevel: budget.level, budgetType: budget.type, budgetEndDate: budget.endDate })
+        .where(
+          and(
+            eq(parentCampaigns.accountId, acct),
+            inArray(
+              parentCampaigns.id,
+              changed.map((t) => t.id),
+            ),
           ),
-        ),
-      );
+        );
+      if (relevelled.length > 0) {
+        await tx
+          .update(parentCampaigns)
+          .set({ budgetLevelSince: new Date() })
+          .where(
+            and(
+              eq(parentCampaigns.accountId, acct),
+              inArray(
+                parentCampaigns.id,
+                relevelled.map((t) => t.id),
+              ),
+            ),
+          );
+      }
+    });
 
     for (const t of changed) {
       await logAudit({

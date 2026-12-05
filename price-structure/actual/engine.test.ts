@@ -449,6 +449,63 @@ describe("by day", () => {
     const ds = dailyCml(linked, data, r);
     for (const p of r.products) close(ds.reduce((s, d) => s + (d.byProduct[p.key]?.cml ?? 0), 0), p.cml);
   });
+
+  it("a NAME-tied product keeps its spend on a day it sold nothing (audit, 2026-12-05)", () => {
+    // `two`'s 11-05 spend is on a day Ultra sold nothing: it was "not tied" that day.
+    const d5 = days.find((d) => d.day === "2026-11-05")!;
+    close(d5.byProduct["store-ultra"]!.cml, -30 * data.settings.usdToSar);
+    expect(range.adsNotTied).toEqual([]);
+    for (const p of range.products) close(days.reduce((s, d) => s + (d.byProduct[p.key]?.cml ?? 0), 0), p.cml);
+  });
+});
+
+describe("ad spend tied by name (audit, 2026-12-05)", () => {
+  /** Two store products, neither named like the Library product, both counting toward Ultra. */
+  const twoUnderUltra = facts({
+    lines: [
+      line({ name: "Ultra Gift Box", storeProductName: "Ultra Gift Box", revenue: 3000 }),
+      line({ productKey: "G2", storeProductId: "store-ultra-2", name: "Ultra Duo", storeProductName: "Ultra Duo", revenue: 1000 }),
+    ],
+    planLinks: [
+      { storeProductId: "store-ultra", planProductId: ultra.id },
+      { storeProductId: "store-ultra-2", planProductId: ultra.id },
+    ],
+  });
+
+  it("with no store product of its name, splits across the ones its Pricing product holds, by net revenue", () => {
+    const x = computeActual(twoUnderUltra, data, plan);
+    const sar = 200 * data.settings.usdToSar;
+    close(x.products.find((p) => p.key === "store-ultra")!.adSpend, sar * 0.75);
+    close(x.products.find((p) => p.key === "store-ultra-2")!.adSpend, sar * 0.25);
+    expect(x.adsNotTied).toEqual([]);
+  });
+
+  it("a store product of the same name still takes it all", () => {
+    const x = computeActual(
+      facts({ lines: [...twoUnderUltra.lines, line({ productKey: "G3", storeProductId: "store-exact" })], planLinks: twoUnderUltra.planLinks }),
+      data,
+      plan,
+    );
+    close(x.products.find((p) => p.key === "store-exact")!.adSpend, 200 * data.settings.usdToSar);
+    expect(x.products.find((p) => p.key === "store-ultra")!.adSpend).toBe(0);
+  });
+});
+
+describe("a linked product that sold nothing (audit, 2026-12-05)", () => {
+  it("keeps its spend in plan vs actual through its Plan product", () => {
+    const x = computeActual(
+      facts({
+        adSpend: [{ productId: "lib-coll", productName: "Collection", day: "2026-11-02", spendUsd: 100 }],
+        adLinks: [{ libraryProductId: "lib-coll", storeProductId: "store-quiet", storeProductName: "Quiet" }],
+        planLinks: [{ storeProductId: "store-quiet", planProductId: ultra.id }],
+      }),
+      data,
+      plan,
+    );
+    const quiet = x.products.find((p) => p.key === "store-quiet")!;
+    expect(quiet.planProduct?.id).toBe(ultra.id);
+    close(x.planCompare.find((r) => r.id === ultra.id)!.actual.adSpend, 100 * data.settings.usdToSar);
+  });
 });
 
 describe("plan product link and plan vs actual", () => {

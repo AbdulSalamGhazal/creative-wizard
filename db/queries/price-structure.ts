@@ -62,7 +62,7 @@ const summaryOf = (
 });
 
 /** What the BRAND decides for every version (2026-12-05) — never the document. */
-interface BrandSettings {
+export interface BrandSettings {
   usdToSar: number;
   deliveryRate: number;
 }
@@ -81,8 +81,20 @@ function rowOf(r: RawRow, brand: BrandSettings, names: Names = NO_NAMES): Versio
     console.error(`[price-structure] version ${r.id} has an invalid document:`, parsed.error.issues[0]);
     return null;
   }
-  const settings = { ...parsed.data.settings, ...FIXED_VAT, usdToSar: brand.usdToSar, deliveryRate: brand.deliveryRate };
-  return { ...summaryOf(r, names), data: { ...parsed.data, settings } };
+  return { ...summaryOf(r, names), data: withBrandSettings(parsed.data, brand) };
+}
+
+/**
+ * A document with the BRAND's settings in place of its own — what every read
+ * returns, and what a save is compared and stored as: a tab opened before the
+ * rate changed still sends the old one, which is no edit of the version
+ * (audit, 2026-12-05: it refused a rename and logged a "settings" edit).
+ */
+export function withBrandSettings(data: VersionData, brand: BrandSettings): VersionData {
+  return {
+    ...data,
+    settings: { ...data.settings, ...FIXED_VAT, usdToSar: brand.usdToSar, deliveryRate: brand.deliveryRate },
+  };
 }
 
 // The two people a version names: PK joins off columns the row already carries;

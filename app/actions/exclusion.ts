@@ -11,12 +11,17 @@ import { getActiveAccountId } from "@/lib/tenant";
 import { ruleDescriptor } from "@/lib/exclusion-rules";
 import { actionError } from "@/lib/action-error";
 import { touchesFromRecords } from "@/lib/audit-touches";
-import { ruleExcludingRecord } from "@/db/queries/exclusion-rules";
+import { ruleExcludingRecord, stampAgainstActiveRules } from "@/db/queries/exclusion-rules";
 
 
 export interface ActionResult {
   ok: boolean;
   error?: string;
+  /**
+   * Re-include only: an active rule also covers the record, so it stays
+   * excluded under that rule (audit, 2026-12-05) — the rule, worded.
+   */
+  stillExcludedBy?: string;
 }
 
 /**
@@ -129,37 +134,55 @@ export async function includeRecord(recordId: number): Promise<ActionResult> {
       };
     }
 
-    const [updated] = await db
-      .update(performanceRecords)
-      .set({
-        excludedFromAggregates: false,
-        excludedSource: null,
-        excludedRuleId: null,
-        excludedReason: null,
-        excludedByUserId: null,
-        excludedAt: null,
-      })
-      .where(
-        and(
-          eq(performanceRecords.accountId, acct),
-          eq(performanceRecords.id, id),
-          // Never a rule's row, even one a rule stamped after the check above.
-          or(
-            isNull(performanceRecords.excludedSource),
-            ne(performanceRecords.excludedSource, "rule"),
+    // Clearing the manual flag, then handing the row to any ACTIVE rule that
+    // covers it (the first, as a sweep would) — in one transaction, so the
+    // record never sits in totals until some later sweep silently takes it
+    // back (audit, 2026-12-05). `acct` was resolved before: nothing here
+    // reads through `db`.
+    const result = await db.transaction(async (tx) => {
+      const [cleared] = await tx
+        .update(performanceRecords)
+        .set({
+          excludedFromAggregates: false,
+          excludedSource: null,
+          excludedRuleId: null,
+          excludedReason: null,
+          excludedByUserId: null,
+          excludedAt: null,
+        })
+        .where(
+          and(
+            eq(performanceRecords.accountId, acct),
+            eq(performanceRecords.id, id),
+            // Never a rule's row, even one a rule stamped after the check above.
+            or(
+              isNull(performanceRecords.excludedSource),
+              ne(performanceRecords.excludedSource, "rule"),
+            ),
           ),
-        ),
-      )
-      .returning({
-        creativeId: performanceRecords.creativeId,
-        campaignId: performanceRecords.campaignId,
-        date: performanceRecords.date,
-        platform: performanceRecords.platform,
-      });
+        )
+        .returning({
+          creativeId: performanceRecords.creativeId,
+          campaignId: performanceRecords.campaignId,
+          date: performanceRecords.date,
+          platform: performanceRecords.platform,
+        });
+      if (!cleared) return null;
+      const handedOver = await stampAgainstActiveRules(tx, acct, [eq(performanceRecords.id, id)]);
+      return { cleared, handedOver: handedOver > 0 };
+    });
 
-    if (!updated) {
+    if (!result) {
       return { ok: false, error: "Record not found" };
     }
+    const updated = result.cleared;
+    const rule = result.handedOver ? await ruleExcludingRecord(id) : null;
+    const stillExcludedBy = rule
+      ? ruleDescriptor(
+          { kind: rule.kind, objective: rule.objective, campaignId: null, creativeId: null },
+          rule.targetLabel,
+        )
+      : undefined;
 
     const creativeName = await revalidateAffectedPaths(updated.creativeId);
     await logAudit({
@@ -173,10 +196,11 @@ export async function includeRecord(recordId: number): Promise<ActionResult> {
         campaignId: updated.campaignId,
         date: updated.date,
         platform: updated.platform,
+        ...(rule ? { handedToRuleId: rule.id } : {}),
       },
       touches: touchesFromRecords([updated], { months: false }),
     });
-    return { ok: true };
+    return stillExcludedBy ? { ok: true, stillExcludedBy } : { ok: true };
   } catch (err) {
     return { ok: false, error: errMsg(err) };
   }

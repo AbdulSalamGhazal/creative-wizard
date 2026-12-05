@@ -139,6 +139,32 @@ describe("includeRecord — the manual un-exclude", () => {
     expect(await flag(A_RECORD)).toMatchObject({ excluded: true, source: "rule", ruleId: rule!.id });
   });
 
+  it("a manual row an active rule also covers is handed to the rule, never back to totals (audit, 2026-12-05)", async () => {
+    await excludeRecord(A_RECORD, "test spend");
+    // The rule arrives later: applying it skips the already-excluded row.
+    const [rule] = await db
+      .insert(exclusionRules)
+      .values({ accountId: ACCOUNT_A, kind: "campaign", campaignId: CAMPAIGN_1, active: true, createdByUserId: USER })
+      .returning();
+
+    const res = await includeRecord(A_RECORD);
+    expect(res.ok).toBe(true);
+    expect(res.stillExcludedBy).toBeTruthy();
+    expect(await flag(A_RECORD)).toEqual({ excluded: true, source: "rule", ruleId: rule!.id, reason: null, by: null });
+    expect((await kpis({})).spend).toBeCloseTo(300, 4);
+    const [audit] = await auditRows("exclusion.include");
+    expect(audit!.meta).toMatchObject({ handedToRuleId: rule!.id });
+  });
+
+  it("an INACTIVE rule takes nothing over", async () => {
+    await excludeRecord(A_RECORD, "test spend");
+    await db
+      .insert(exclusionRules)
+      .values({ accountId: ACCOUNT_A, kind: "campaign", campaignId: CAMPAIGN_1, active: false, createdByUserId: USER });
+    expect(await includeRecord(A_RECORD)).toEqual({ ok: true });
+    expect((await flag(A_RECORD)).excluded).toBe(false);
+  });
+
   it("cannot un-exclude another brand's record", async () => {
     await db
       .update(performanceRecords)

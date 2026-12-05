@@ -1,4 +1,4 @@
-import { evaluateOffer, type OfferResult } from "./evaluate";
+import { evaluateOffer, safeDiv, type OfferResult } from "./evaluate";
 import type { RoasTargetMetric } from "./targets";
 import { orderKey, type ActualPeriod, type Offer, type Plan, type Product, type Settings } from "./types";
 
@@ -86,8 +86,9 @@ export function blend(
     margin: share(profit),
     cogsPct: share(cogs),
     marketingPct: share(adSpend),
-    platformRoas: adSpend > 0 ? gross / adSpend : Infinity,
-    accountantRoas: adSpend > 0 ? netRevenue / adSpend : Infinity,
+    // Brief §5.2: 0 ÷ 0 is 0 (an empty plan), x ÷ 0 is ∞ — never NaN.
+    platformRoas: safeDiv(gross, adSpend),
+    accountantRoas: safeDiv(netRevenue, adSpend),
     cpaUsd: orders > 0 ? adSpend / orders / settings.usdToSar : 0,
   };
 }

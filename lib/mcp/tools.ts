@@ -552,7 +552,7 @@ export function registerMcpTools(server: McpServer): void {
           from: r2(c.from),
           to: r2(c.to),
         })),
-      note: "Budgets are what each upload's export stated on its last day. utilization = spend / budget: daily sums both over the range's days that had a budget; lifetime is spend to date / the current budget, banded by pace against the flight. Spend here is RAW (exclusions never apply). band: under (<80%), normal, capped (>=95%).",
+      note: "Budgets are what each upload's export stated on its last day. utilization = spend / budget: daily sums both over the range's days that had a budget; lifetime is spend to date / the current budget, banded by pace against the flight. Spend here is RAW (exclusions never apply). band: under (<80%), normal, capped (>=95%). A campaign's current sums only the ad sets that are Active now (null when none is); a stopped ad set still lists its own last budget under ad_sets. A budget-level change starts a new history.",
     };
   };
 

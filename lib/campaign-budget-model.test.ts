@@ -112,6 +112,45 @@ describe("buildBudgetModel — daily", () => {
   });
 });
 
+describe("a stopped ad set (audit, 2026-12-05)", () => {
+  // A stopped on 12-02 at $100; B runs on at $50.
+  const input = {
+    setup: DAILY_ADSET,
+    ownerNames: ["A", "B"],
+    observations: [obs("A", "2026-12-01", 100), obs("B", "2026-12-01", 50)],
+    spend: [
+      sp("A", "2026-12-01", 90),
+      sp("A", "2026-12-02", 95),
+      sp("B", "2026-12-01", 40),
+      sp("B", "2026-12-02", 45),
+      sp("B", "2026-12-03", 50),
+      sp("B", "2026-12-04", 48),
+    ],
+    range: { from: "2026-12-01", to: "2026-12-04" },
+    today: "2026-12-04",
+  };
+
+  it("is not part of the campaign's current budget once it isn't live", () => {
+    expect(buildBudgetModel({ ...input, liveOwners: new Set(["B"]) }).total.current).toBe(50);
+    // Its own figure still says what it last had.
+    const m = buildBudgetModel({ ...input, liveOwners: new Set(["B"]) });
+    expect(m.owners.find((o) => o.ownerName === "A")!.current).toBe(100);
+    // No status given: every owner, as before.
+    expect(buildBudgetModel(input).total.current).toBe(150);
+  });
+
+  it("leaves the daily line after its last spend day", () => {
+    const m = buildBudgetModel({ ...input, liveOwners: new Set(["B"]) });
+    expect(m.daily.map((d) => d.budget)).toEqual([150, 150, 50, 50]);
+    // Utilization already counted only the days it ran.
+    expect(m.total.budget).toBe(100 + 100 + 50 * 4);
+  });
+
+  it("with no ad set live, the campaign has no current budget", () => {
+    expect(buildBudgetModel({ ...input, liveOwners: new Set() }).total.current).toBeNull();
+  });
+});
+
 describe("buildBudgetModel — lifetime", () => {
   it("compares spend to date with the budget and bands it by the flight's pace", () => {
     const m = buildBudgetModel({

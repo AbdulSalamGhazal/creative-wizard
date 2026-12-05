@@ -517,6 +517,13 @@ export const parentCampaigns = pgTable(
     budgetLevel: varchar("budget_level", { length: 16, enum: budgetLevelEnum }),
     budgetType: varchar("budget_type", { length: 16, enum: budgetTypeEnum }),
     budgetEndDate: date("budget_end_date"),
+    /**
+     * When `budget_level` last CHANGED (NULL = never since setup): a level
+     * change starts a new history, so reads take only observations recorded
+     * from here on — switching back must not revive the old level's rows,
+     * which stay stored (audit, 2026-12-05). Filtered in JS, never in SQL.
+     */
+    budgetLevelSince: timestamp("budget_level_since", { withTimezone: true }),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
       .references(() => users.id),

@@ -62,39 +62,45 @@ describe("autosaves become one line per person per section per sitting", () => {
   it("repeat saves to the same section write one line; a new section writes another", async () => {
     const v = await fresh();
     let revision = v.revision;
-    const save = async (patch: (d: typeof v.data) => void, name = v.name) => {
-      const data = structuredClone(v.data);
-      patch(data);
-      v.data = data;
-      const res = await saveVersion({ id: v.id, revision, name, notes: v.notes, data });
+    const save = async (notes: string, name = v.name) => {
+      const res = await saveVersion({ id: v.id, revision, name, notes, data: v.data });
       if (!res.ok) throw new Error(res.error);
       revision = res.revision;
     };
 
-    await save((d) => (d.settings = { ...d.settings, vatRate: 0.2 }));
-    await save((d) => (d.settings = { ...d.settings, vatRate: 0.21 }));
-    await save((d) => (d.settings = { ...d.settings, vatRate: 0.22 }), "Ramadan");
+    await save("a");
+    await save("b");
+    await save("c", "Ramadan");
 
     expect((await editLines(v.id)).map((r) => (r.meta as { sections: string[] }).sections)).toEqual([
-      ["settings"],
+      ["notes"],
       ["name"],
     ]);
     // An unchanged save says nothing.
-    const res = await saveVersion({ id: v.id, revision, name: "Ramadan", notes: v.notes, data: v.data });
+    const res = await saveVersion({ id: v.id, revision, name: "Ramadan", notes: "c", data: v.data });
     expect(res.ok).toBe(true);
     expect(await editLines(v.id)).toHaveLength(2);
   });
 
   it("the version's Activity lists its edits and its creation", async () => {
     const v = await fresh();
-    const data = structuredClone(v.data);
-    data.settings = { ...data.settings, usdToSar: 3.8 };
-    await saveVersion({ id: v.id, revision: v.revision, name: v.name, notes: v.notes, data });
+    await saveVersion({ id: v.id, revision: v.revision, name: v.name, notes: "Eid prices", data: v.data });
     const page = await entityActivityPage("ps_version", v.id, null);
     expect(page.rows.map((r) => r.action)).toEqual([
       "price_structure.version_edit",
       "price_structure.version_create",
     ]);
+  });
+
+  it("a tab opened before the brand's rate changed renames cleanly (audit, 2026-12-05)", async () => {
+    const v = await fresh();
+    // The tab still holds the old rates; the brand has moved on.
+    const stale = structuredClone(v.data);
+    stale.settings = { ...stale.settings, usdToSar: stale.settings.usdToSar + 0.05, deliveryRate: 0.5 };
+    grants = new Set(["price_structure.view", "price_structure.versions"]); // may rename, may not edit
+    const res = await saveVersion({ id: v.id, revision: v.revision, name: "Renamed", notes: v.notes, data: stale });
+    expect(res.ok).toBe(true);
+    expect((await editLines(v.id)).map((r) => (r.meta as { sections: string[] }).sections)).toEqual([["name"]]);
   });
 });
 

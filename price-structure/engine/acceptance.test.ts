@@ -323,4 +323,11 @@ describe("§11.6 identities", () => {
     const b2 = blend(lines, S, b.adSpend * 1.25);
     close(b2.platformRoas, b.platformRoas / 1.25, 1e-9);
   });
+
+  it("an empty plan's ROAS is 0 (0 ÷ 0, §5.2), never ∞ (audit, 2026-12-05)", () => {
+    const e = blend([], S);
+    expect(e.platformRoas).toBe(0);
+    expect(e.accountantRoas).toBe(0);
+    expect(blend(planLines(data.plans[0]!, data.products, S), S, 0).platformRoas).toBe(Infinity);
+  });
 });

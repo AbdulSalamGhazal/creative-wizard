@@ -18,6 +18,7 @@ import {
   uploadBatches,
 } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
+import { campaignStatusFor, campaignStatusMap } from "@/db/queries/campaign-status";
 import { parentKey, type AdNetwork } from "@/lib/campaign";
 import {
   isBudgetSetUp,
@@ -280,7 +281,7 @@ export async function campaignBudgetViews(
   if (parentIds.length === 0) return out;
   const acct = await getActiveAccountId();
   const ids = [...new Set(parentIds)];
-  const [parents, adSetRows, obsRows, spendRows] = await Promise.all([
+  const [parents, adSetRows, obsRows, spendRows, statuses] = await Promise.all([
     db
       .select({
         id: parentCampaigns.id,
@@ -288,11 +289,12 @@ export async function campaignBudgetViews(
         budgetLevel: parentCampaigns.budgetLevel,
         budgetType: parentCampaigns.budgetType,
         budgetEndDate: parentCampaigns.budgetEndDate,
+        budgetLevelSince: parentCampaigns.budgetLevelSince,
       })
       .from(parentCampaigns)
       .where(and(eq(parentCampaigns.accountId, acct), inArray(parentCampaigns.id, ids))),
     db
-      .selectDistinct({ parentId: campaigns.parentId, adsetName: campaigns.adsetName })
+      .select({ id: campaigns.id, parentId: campaigns.parentId, adsetName: campaigns.adsetName })
       .from(campaigns)
       .where(and(eq(campaigns.accountId, acct), inArray(campaigns.parentId, ids))),
     db
@@ -327,6 +329,9 @@ export async function campaignBudgetViews(
       .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
       .where(and(eq(performanceRecords.accountId, acct), inArray(campaigns.parentId, ids)))
       .groupBy(campaigns.parentId, campaigns.adsetName, performanceRecords.date),
+    // The lists' own status (cached per request — no new scan): only a LIVE
+    // ad set's budget is part of the campaign's current one.
+    campaignStatusMap(),
   ]);
 
   for (const p of parents) {
@@ -340,12 +345,16 @@ export async function campaignBudgetViews(
       continue;
     }
     const owner = (adsetName: string | null) => (level === "campaign" ? "" : (adsetName ?? ""));
+    const since = p.budgetLevelSince;
     const observations: ObservationIn[] = obsRows
       .filter(
         (o) =>
           o.parentId === p.id &&
           o.level === level &&
-          (level === "campaign" ? o.adsetName === null : o.adsetName !== null),
+          (level === "campaign" ? o.adsetName === null : o.adsetName !== null) &&
+          // A level change starts a new history: switching back never revives
+          // the old rows (audit, 2026-12-05).
+          (since === null || o.createdAt >= since),
       )
       .map((o) => ({
         ownerName: owner(o.adsetName),
@@ -357,13 +366,16 @@ export async function campaignBudgetViews(
     const spend: SpendIn[] = spendRows
       .filter((s) => s.parentId === p.id)
       .map((s) => ({ ownerName: owner(s.adsetName), date: s.date, spend: Number(s.spend ?? 0) }));
-    const ownerNames =
+    const own = adSetRows.filter((a) => a.parentId === p.id);
+    const ownerNames = level === "campaign" ? [""] : [...new Set(own.map((a) => a.adsetName))];
+    // An ad-set NAME is live when any of its rows is (Meta's IG and FB share it).
+    const liveOwners =
       level === "campaign"
-        ? [""]
-        : adSetRows.filter((a) => a.parentId === p.id).map((a) => a.adsetName);
+        ? undefined
+        : new Set(own.filter((a) => campaignStatusFor(statuses, a.id) === "active").map((a) => a.adsetName));
     out.set(p.id, {
       network: p.network,
-      ...buildBudgetModel({ setup, ownerNames, observations, spend, range, today }),
+      ...buildBudgetModel({ setup, ownerNames, observations, spend, range, today, liveOwners }),
     });
   }
   return out;

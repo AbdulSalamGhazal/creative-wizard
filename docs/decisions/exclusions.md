@@ -15,7 +15,9 @@
   with that rule's id AND `excluded_source='rule'`, then RE-SWEEPS the
   remaining active rules.
 - **Manual un-exclude REFUSES a rule-excluded row** — restore it by
-  deactivating the rule.
+  deactivating the rule. A MANUAL row an active rule also covers is handed
+  to that rule in Re-include's transaction (`stampAgainstActiveRules` on the
+  one row), never returned to totals for a later sweep to take back.
 - Any edit path that can change an AD SET's OBJECTIVE must release stale
   stamps and re-sweep, in the same transaction as the write.
 - Rules are account-GLOBAL; the Excluded toggle is per-user.
@@ -61,7 +63,13 @@ as it stood before the restructure.*
   «Objective awareness»" — the rule named by kind and target, linking to
   Configuration → Exclusions — and its badge reads "Excluded · rule" (R-007,
   2026-11; rules have no name, `lib/exclusion-rule-label.ts` words them)) — restore
-  them by deactivating the rule in Configuration → Exclusions (still there). Rule mutations
+  them by deactivating the rule in Configuration → Exclusions (still there).
+  **A MANUAL row an active rule also covers is handed to that rule on
+  Re-include** (audit, 2026-12-05, user decision): `includeRecord` clears the
+  manual stamp and runs `stampAgainstActiveRules` on that row in the same
+  transaction, so it stays excluded as the rule's (first rule by created_at,
+  as a sweep would) and the toast says "Still excluded by rule «…»" — before,
+  it went back into totals until some later sweep silently took it again. Rule mutations
   reuse `record.exclude` but are always preview-then-confirm with an
   acknowledgement checkbox, and audited (`exclusion.rule_*`) with the count the
   engine ACTUALLY flipped. New/upserted uploads are stamped against ACTIVE

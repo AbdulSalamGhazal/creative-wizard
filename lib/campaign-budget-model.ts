@@ -18,6 +18,10 @@
  *   elapsed (first spend day → end date).
  * - Component sums, always: a campaign's figure is Σ spend ÷ Σ budget over
  *   its owners, never a mean of their ratios.
+ * - A STOPPED ad set's budget is not the campaign's (audit, 2026-12-05, user
+ *   decision): the current total sums the LIVE owners only (the lists' own
+ *   status), and on the daily line an owner's budget ends after its last
+ *   spend day.
  */
 import {
   utilization,
@@ -145,6 +149,11 @@ export function buildBudgetModel(input: {
   range: { from?: string; to?: string };
   /** YYYY-MM-DD, for a lifetime campaign's elapsed share. */
   today: string;
+  /**
+   * The owners that are live now (ad-set level: the ad sets the lists show
+   * Active). Only they make up the current total; absent = every owner.
+   */
+  liveOwners?: ReadonlySet<string>;
 }): BudgetModel {
   const { setup, range } = input;
   const byOwner = dedupe(input.observations);
@@ -152,12 +161,15 @@ export function buildBudgetModel(input: {
     (!range.from || d >= range.from) && (!range.to || d <= range.to);
 
   const spendByOwnerDay = new Map<string, Map<string, number>>();
+  /** Each owner's last day with real spend: its budget line ends there. */
+  const lastSpendDay = new Map<string, string>();
   let firstSpendDay: string | null = null;
   for (const s of input.spend) {
     const m = spendByOwnerDay.get(s.ownerName) ?? new Map<string, number>();
     m.set(s.date, (m.get(s.date) ?? 0) + s.spend);
     spendByOwnerDay.set(s.ownerName, m);
     if (firstSpendDay === null || s.date < firstSpendDay) firstSpendDay = s.date;
+    if (s.spend > 0 && s.date > (lastSpendDay.get(s.ownerName) ?? "")) lastSpendDay.set(s.ownerName, s.date);
   }
 
   const lifetime = setup.type === "lifetime";
@@ -200,7 +212,8 @@ export function buildBudgetModel(input: {
 
   const tSpend = owners.reduce((s, o) => s + o.spend, 0);
   const tBudget = owners.reduce((s, o) => s + o.budget, 0);
-  const currents = owners.filter((o) => o.current !== null);
+  const live = input.liveOwners;
+  const currents = owners.filter((o) => o.current !== null && (!live || live.has(o.ownerName)));
   const total = {
     ...figure(tSpend, tBudget, lifetime ? elapsed : null),
     current: currents.length ? currents.reduce((s, o) => s + (o.current ?? 0), 0) : null,
@@ -212,7 +225,8 @@ export function buildBudgetModel(input: {
       let b: number | null = null;
       let s = 0;
       for (const name of names) {
-        const carried = budgetOn(byOwner.get(name) ?? [], d);
+        const ran = lastSpendDay.get(name);
+        const carried = ran !== undefined && d <= ran ? budgetOn(byOwner.get(name) ?? [], d) : null;
         if (carried !== null) b = (b ?? 0) + carried;
         s += spendByOwnerDay.get(name)?.get(d) ?? 0;
       }

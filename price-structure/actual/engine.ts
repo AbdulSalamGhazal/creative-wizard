@@ -335,12 +335,12 @@ export function computeActual(
   version: VersionData,
   plan: Plan | null,
   /**
-   * Fixed weights for splitting a Library product's spend between its linked
-   * store products (by row key). The daily series passes the RANGE's net
-   * revenue, so a product's days add up to its range row; absent = this
-   * facts' own net revenue.
+   * The RANGE's product rows, when this call is one day of it (`dailyCml`):
+   * shared spend splits by THEIR net revenue, and a product the range sold
+   * stands in on a day it sold nothing — so a product's days add up to its
+   * range row. Absent = this facts' own rows.
    */
-  adWeights?: ReadonlyMap<string, number>,
+  rangeRows?: readonly ProductRow[],
 ): ActualResult {
   const { settings, products: psProducts } = version;
   const planLinkOf = new Map(facts.planLinks.map((l) => [l.storeProductId, l.planProductId]));
@@ -524,43 +524,72 @@ export function computeActual(
   // A Library product linked to store products splits its spend between them
   // by their net revenue in the range (equally when none sold); a linked
   // product that sold nothing still carries its share, as a row of its own.
-  // With no link, the Library product of the same name; else "not tied".
+  // With no link: the store products of the same name; with none, the ones
+  // whose Pricing product has that name (audit, 2026-12-05) — split the same
+  // way; else "not tied".
   const fx = settings.usdToSar;
   let adSpendUsd = 0;
   const adsNotTied: AdRow[] = [];
   const byKey = new Map(productList.map((p) => [p.key, p]));
-  const byName = new Map<string, ProductRow>();
-  for (const p of productList) {
-    byName.set(normalizeName(p.name), p);
-    if (p.planProduct) {
-      const pn = normalizeName(p.planProduct.name);
-      if (pn && !byName.has(pn)) byName.set(pn, p);
-    }
+  // Who can carry spend: the range's rows on a day of it, else this call's own.
+  const candidates = rangeRows ?? productList;
+  const rangeByKey = new Map((rangeRows ?? []).map((p) => [p.key, p]));
+  const weightOf = rangeRows ? new Map(rangeRows.map((p) => [p.key, p.revenue])) : null;
+  const byOwnName = new Map<string, ProductRow[]>();
+  const byPlanName = new Map<string, ProductRow[]>();
+  const push = (m: Map<string, ProductRow[]>, k: string, p: ProductRow) => {
+    if (k) m.set(k, [...(m.get(k) ?? []), p]);
+  };
+  for (const p of candidates) {
+    push(byOwnName, normalizeName(p.name), p);
+    if (p.planProduct) push(byPlanName, normalizeName(p.planProduct.name), p);
   }
   const linksOf = new Map<string, Array<{ id: string; name: string }>>();
   for (const l of facts.adLinks) linksOf.set(l.libraryProductId, [...(linksOf.get(l.libraryProductId) ?? []), { id: l.storeProductId, name: l.storeProductName }]);
+  // A product with no sales here still gets a row to carry its spend: the
+  // range's own row when it has one, else matched to the plan like a sold one.
   const rowFor = (id: string, name: string): ProductRow => {
     let row = byKey.get(id);
     if (!row) {
-      row = { key: id, unassigned: false, name, skus: [], planProduct: null, adSpend: 0, cml: 0, margin: marginOf(0, 0, 0, 0), buckets: [], ...zero() };
+      const like = rangeByKey.get(id);
+      const linkedId = planLinkOf.get(id);
+      const match = like
+        ? like.planProduct
+        : ((linkedId ? psProducts.find((pp) => pp.id === linkedId) : undefined) ?? matchPlanProduct(name, [], psProducts));
+      row = {
+        key: id,
+        unassigned: like?.unassigned ?? false,
+        name: like?.name ?? name,
+        skus: like ? [...like.skus] : [],
+        planProduct: match ? { id: match.id, name: match.name, colorSlot: match.colorSlot } : null,
+        adSpend: 0,
+        cml: 0,
+        margin: marginOf(0, 0, 0, 0),
+        buckets: [],
+        ...zero(),
+      };
       byKey.set(id, row);
       productList.push(row);
     }
     return row;
+  };
+  /** Split `sar` across rows by net revenue in the range (equally when none sold). */
+  const split = (rows: readonly ProductRow[], sar: number) => {
+    const weight = (r: ProductRow) => Math.max(0, weightOf ? (weightOf.get(r.key) ?? 0) : r.revenue);
+    const total = rows.reduce((s, r) => s + weight(r), 0);
+    for (const r of rows) r.adSpend += total > 0 ? (sar * weight(r)) / total : sar / rows.length;
   };
   for (const a of facts.adSpend) {
     adSpendUsd += a.spendUsd;
     const sar = a.spendUsd * fx;
     const links = linksOf.get(a.productId);
     if (links && links.length > 0) {
-      const rows = links.map((l) => rowFor(l.id, l.name));
-      const weight = (r: ProductRow) => Math.max(0, adWeights ? (adWeights.get(r.key) ?? 0) : r.revenue);
-      const total = rows.reduce((s, r) => s + weight(r), 0);
-      for (const r of rows) r.adSpend += total > 0 ? (sar * weight(r)) / total : sar / rows.length;
+      split(links.map((l) => rowFor(l.id, l.name)), sar);
       continue;
     }
-    const p = byName.get(normalizeName(a.productName));
-    if (p) p.adSpend += sar;
+    const n = normalizeName(a.productName);
+    const tied = byOwnName.get(n) ?? byPlanName.get(n);
+    if (tied && tied.length > 0) split(tied.map((p) => rowFor(p.key, p.name)), sar);
     else if (sar !== 0) {
       // Spend arrives per day: one row per Library product.
       const row = adsNotTied.find((x) => x.productId === a.productId);
@@ -862,7 +891,6 @@ export function eachDay(from: string, to: string): string[] {
  * carries its ad spend.
  */
 export function dailyCml(facts: ActualFacts, version: VersionData, range: ActualResult): DayCml[] {
-  const weights = new Map(range.products.map((p) => [p.key, p.revenue]));
   const lines = groupBy(facts.lines, (l) => l.day);
   const orders = groupBy(facts.orders, (o) => o.day);
   const ads = groupBy(facts.adSpend, (a) => a.day);
@@ -872,7 +900,7 @@ export function dailyCml(facts: ActualFacts, version: VersionData, range: Actual
       { ...facts, from: day, to: day, lines: lines.get(day) ?? [], orders: orders.get(day) ?? [], adSpend: ads.get(day) ?? [] },
       version,
       null,
-      weights,
+      range.products,
     );
     const byProduct: DayCml["byProduct"] = {};
     for (const p of r.products) byProduct[p.key] = { cml: p.cml, netRevenue: p.revenue };

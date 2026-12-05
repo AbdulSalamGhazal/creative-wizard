@@ -77,7 +77,8 @@ export function ExcludeRowAction({ recordId, excluded, excludedSource, ruleLabel
         toastActionFailure(res, "Couldn't re-include record");
         return;
       }
-      toast.success("Record back in totals");
+      if (res.stillExcludedBy) toast.info(`Still excluded by rule «${res.stillExcludedBy}»`);
+      else toast.success("Record back in totals");
     });
   };
 

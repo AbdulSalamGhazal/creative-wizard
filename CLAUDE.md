@@ -426,7 +426,7 @@ this map is still a rule you broke.
 ### Exclusions
 
 - `excluded_from_aggregates` has exactly two writers: manual and rule.
-- Un-applying a rule re-sweeps the survivors; manual un-exclude refuses a rule's row. A whole-campaign rule (`parent_campaign`) is its ad sets AT SWEEP TIME — never a stored list.
+- Un-applying a rule re-sweeps the survivors; manual un-exclude refuses a rule's row, and hands a manual row an active rule covers to that rule. A whole-campaign rule (`parent_campaign`) is its ad sets AT SWEEP TIME — never a stored list.
 
 → **`docs/decisions/exclusions.md`**
 

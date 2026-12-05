@@ -1,0 +1,1 @@
+ALTER TABLE "parent_campaigns" ADD COLUMN "budget_level_since" timestamp with time zone;

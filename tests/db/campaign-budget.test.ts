@@ -216,6 +216,32 @@ describe("the setup", () => {
     expect(b!.budgetLevel).toBe("adset");
   });
 
+  it("a level change starts a new history — switching back never revives the old one (audit, 2026-12-05)", async () => {
+    await record([draft()]);
+    const there = await setCampaignBudgetSetup({ ids: [PARENT_1], budget: { level: "campaign", type: "daily" } });
+    expect(there.ok).toBe(true);
+    const back = await setCampaignBudgetSetup({ ids: [PARENT_1], budget: { level: "adset", type: "daily" } });
+    expect(back.ok).toBe(true);
+
+    const view = (await campaignBudgetView(PARENT_1, RANGE, "2026-01-03"))!;
+    expect(view.owners.find((o) => o.ownerName === "Broad")!.current).toBeNull();
+    expect(view.changes).toEqual([]);
+    expect(await observationsOf(PARENT_1)).toHaveLength(1); // still stored
+
+    // The next upload starts the new history.
+    await record([draft({ date: "2026-01-02", amount: 90 })]);
+    const after = (await campaignBudgetView(PARENT_1, RANGE, "2026-01-03"))!;
+    expect(after.owners.find((o) => o.ownerName === "Broad")!.current).toBe(90);
+  });
+
+  it("a type-only change keeps the history", async () => {
+    await record([draft()]);
+    await setCampaignBudgetSetup({ ids: [PARENT_1], budget: { level: "adset", type: "lifetime", endDate: "2026-02-01" } });
+    const [p] = await db.select().from(parentCampaigns).where(eq(parentCampaigns.id, PARENT_1));
+    expect(p!.budgetLevelSince).toBeNull();
+    expect((await campaignBudgetView(PARENT_1, RANGE, "2026-01-03"))!.owners[0]!.current).toBe(150);
+  });
+
   it("refuses a lifetime budget without its end date, and ad-set budgets on Google", async () => {
     const noEnd = await setCampaignBudgetSetup({
       ids: [PARENT_1],

@@ -171,8 +171,18 @@
     PACE against the flight. Spend is RAW — exclusions never apply (the
     platform's budget against what the platform spent). Bands: < 80% under
     (behind colour), ≥ 95% capped (ahead colour), between says nothing.
+  - **A stopped ad set's budget is not the campaign's** (audit, 2026-12-05,
+    user decision): the campaign's CURRENT budget sums only the ad sets the
+    lists show Active (`campaignStatusMap`, cached — no new scan; a name is
+    live when any of its rows is), none live → no current budget; on the
+    daily line an ad set's budget ends after its last spend day. Its own
+    figure (the ad-set row, the owner list) still shows its last budget.
   - Changing the level starts a new history: reads take only the current
-    level's observations (the old ones stay stored).
+    level's observations recorded since `parent_campaigns.budget_level_since`
+    (stamped by `setCampaignBudgetSetup` when the level CHANGES; a first setup
+    or a type-only change leaves it). The old rows stay stored, and switching
+    back never revives them — before the stamp (audit, 2026-12-05), ad set →
+    campaign → ad set brought the old ad-set history back.
 
 ## History and rationale
 

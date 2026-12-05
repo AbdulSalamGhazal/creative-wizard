@@ -13,6 +13,7 @@ import {
   sittingEditSections,
   touchVersionOpened,
   updateVersionIfRevision,
+  withBrandSettings,
   type VersionRow,
   type VersionSummary,
 } from "@/db/queries/price-structure";
@@ -56,13 +57,15 @@ export async function saveVersion(input: unknown): Promise<SaveVersionResult> {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
     }
     const acct = await getActiveAccountId();
-    const { id, revision, name, notes, data } = parsed.data;
+    const { id, revision, name, notes } = parsed.data;
     // The live row, read first: a member without the full set may still save
     // as long as what they changed is theirs to change (the document needs
     // `edit`, the name and notes need `versions`), and the history names the
     // sections this save changed.
     const before = await getVersion(acct, id);
     if (!before) return { ok: false, error: VERSION_GONE_MESSAGE, gone: true };
+    // The brand's rates are the brand's: what this tab loaded is not an edit.
+    const data = withBrandSettings(parsed.data.data, before.data.settings);
     if (!access.edit && JSON.stringify(before.data) !== JSON.stringify(data)) return { ok: false, error: EDIT_REFUSED };
     if (!access.versions && (before.name !== name || before.notes !== notes)) return { ok: false, error: VERSIONS_REFUSED };
     const saved = await updateVersionIfRevision(acct, id, revision, { name, notes, data }, me.id);

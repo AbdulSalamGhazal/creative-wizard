@@ -26,7 +26,9 @@ export const setStatusWindowSchema = z.object({
 
 /**
  * The brand's ONE USD→SAR rate (Configuration → Brands, 2026-12-05):
- * a real positive number, capped at 100 (fat-finger guard).
+ * a real positive number, capped at 100 (fat-finger guard). It is stored at
+ * four decimals, so anything that rounds to 0 there is refused — a stored 0
+ * would silently read as the 3.77 default (audit, 2026-12-05).
  */
 export const setUsdToSarRateSchema = z.object({
   id: z.string().uuid(),
@@ -34,7 +36,8 @@ export const setUsdToSarRateSchema = z.object({
     .number({ message: "Enter a number" })
     .finite("Enter a number")
     .gt(0, "The rate must be greater than 0")
-    .max(100, "The rate must be at most 100"),
+    .max(100, "The rate must be at most 100")
+    .refine((v) => Math.round(v * 10_000) > 0, "The rate must be at least 0.0001"),
 });
 
 /**
