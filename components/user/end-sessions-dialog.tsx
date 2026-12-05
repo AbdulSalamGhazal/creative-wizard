@@ -60,7 +60,8 @@ export function EndSessionsDialog({
           <ToneDialogTitle tone="warn">Sign {member?.name} out everywhere?</ToneDialogTitle>
           <DialogDescription>
             Every device they are signed in on is signed out. Their password is unchanged —
-            they simply sign in again.
+            they simply sign in again. Their API keys and connected apps (like Claude) are
+            disconnected too.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

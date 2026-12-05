@@ -75,7 +75,8 @@ export function AdminSetPasswordDialog({
           <DialogDescription>
             A new password for <span className="font-medium text-ink">{member?.name}</span>.
             Every device they are signed in on is signed out; share the new password with
-            them over a trusted channel.
+            them over a trusted channel. Their API keys and connected apps (like Claude) are
+            disconnected too.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3">
