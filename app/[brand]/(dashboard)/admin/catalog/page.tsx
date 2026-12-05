@@ -3,6 +3,7 @@ import { auth, can } from "@/lib/auth";
 import { CONFIGURATION_TABS, passes } from "@/lib/page-gates";
 import { PageTabs } from "@/components/layout/page-tabs";
 import { getRatingConfig } from "@/db/queries/rating";
+import { brandUsdToSarRates, DEFAULT_USD_TO_SAR } from "@/db/queries/fx";
 import { getActiveAccountId, listAccounts } from "@/lib/tenant";
 import { RatingRulesAdmin } from "@/components/rating/rating-rules-admin";
 import { AccountsAdmin } from "@/components/account/accounts-admin";
@@ -87,10 +88,7 @@ export default async function CatalogAdminPage({ searchParams }: Props) {
 
       {active === "rating" && <RatingRulesAdmin config={await getRatingConfig()} />}
       {active === "brands" && (
-        <AccountsAdmin
-          accounts={await listAccounts()}
-          activeId={await getActiveAccountId()}
-        />
+        <BrandsTab />
       )}
       {active === "exclusions" && <ExclusionsTab />}
       {active === "notifications" && <NotificationsTab />}
@@ -121,6 +119,18 @@ async function ExclusionsTab() {
       }))}
       campaigns={ruleCampaigns}
       creatives={ruleCreatives.map((c) => ({ id: c.id, name: c.name, hint: c.productName }))}
+    />
+  );
+}
+
+/** The Brands tab: every brand this user may see, each with its one USD→SAR rate. */
+async function BrandsTab() {
+  const [list, activeId] = await Promise.all([listAccounts(), getActiveAccountId()]);
+  const rates = await brandUsdToSarRates(list.map((a) => a.id));
+  return (
+    <AccountsAdmin
+      accounts={list.map((a) => ({ ...a, usdToSar: rates.get(a.id) ?? DEFAULT_USD_TO_SAR }))}
+      activeId={activeId}
     />
   );
 }

@@ -14,6 +14,7 @@ import {
   renameAccountSchema,
   setActiveAccountSchema,
   setStatusWindowSchema,
+  setUsdToSarRateSchema,
   setBrandColorSchema,
   brandTargetSchema,
 } from "@/validators/account";
@@ -172,6 +173,53 @@ export async function setStatusWindow(input: unknown): Promise<ActionResult> {
       meta: { fromHours: before?.hours ?? null, toHours: parsed.data.hours },
     });
 
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "account") };
+  }
+}
+
+/**
+ * Set a brand's ONE USD→SAR rate (2026-12-05, user rule: one rate for the
+ * whole system, set only here). Budget, every Pricing version, SAR ad uploads
+ * and the MCP read it (`db/queries/fx.ts`); a past upload keeps the rate it
+ * converted at (its rows are stored in USD).
+ */
+export async function setUsdToSarRate(input: unknown): Promise<ActionResult> {
+  try {
+    const user = await requirePermission("config.brands");
+    const parsed = setUsdToSarRateSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid rate" };
+    }
+    const allowed = await listAccounts();
+    if (!allowed.some((a) => a.id === parsed.data.id)) {
+      return { ok: false, error: "Unknown brand" };
+    }
+    const rate = Math.round(parsed.data.rate * 10_000) / 10_000;
+    const [before] = await db
+      .select({ name: accounts.name, rate: accounts.usdToSarRate })
+      .from(accounts)
+      .where(eq(accounts.id, parsed.data.id))
+      .limit(1);
+
+    await db
+      .update(accounts)
+      .set({ usdToSarRate: rate.toFixed(4) })
+      .where(eq(accounts.id, parsed.data.id));
+
+    await logAudit({
+      action: AUDIT_ACTIONS.ACCOUNT_RATE_UPDATE,
+      entityType: "account",
+      entityId: parsed.data.id,
+      entityLabel: before?.name ?? null,
+      actorUserId: user.id,
+      accountId: parsed.data.id,
+      meta: { fromRate: before?.rate != null ? Number(before.rate) : null, toRate: rate },
+    });
+
+    // Every module reads it — Budget, Pricing, uploads — so everything re-reads.
     revalidatePath("/", "layout");
     return { ok: true };
   } catch (err) {

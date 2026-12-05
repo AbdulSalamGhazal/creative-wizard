@@ -100,7 +100,7 @@ module.
   UPLOADED order (no status) at the brand's rate, never in the open table.
   COGS = units × the Product cost in force on the order's day. Ad spend =
   every platform's spend over the range, RAW like Budget (no exclusion
-  filter), × the version's USD → SAR. The engine (`price-structure/actual/
+  filter), × the brand's USD → SAR (Configuration → Brands). The engine (`price-structure/actual/
   engine.ts`) is pure; the page shows only what it returns.
 - **An order's money splits by Salla's own identity** (verified on a real
   order 2026-11-27): total = sub_total − discount + shipping + COD fee + VAT,
@@ -210,6 +210,12 @@ module.
   order", "{period}, whole period"); how to read the card is its `info` —
   an InfoTip beside the title — like every other page (ux-standards, Show,
   don't label). The module records no exception.
+- **The USD → SAR rate is the BRAND's, not a version's** (user rule
+  2026-12-05: one rate for the whole system, set in configuration). Every
+  read of a version (`db/queries/price-structure.ts`: get, list, poll, save)
+  replaces `settings.usdToSar` with `accounts.usd_to_sar_rate`, joined on the
+  same read; Settings has no rate field. The document keeps the key only so
+  old documents and exports still parse — nothing reads what it stores.
 
 ## History and rationale
 
@@ -317,3 +323,9 @@ module.
   behind a toggle; CML to have smarter charts — margin by day (days without
   ad uploads hollow and out of every margin: Dec 3–4 had read 64%) and each
   product's revenue split into COGS, ads and CML.
+- **2026-12-05 — one USD → SAR rate.** Checking November's CML, the versions
+  disagreed with Budget (3.75 in some, 3.77 in Budget and SAR uploads). The
+  user ruled one rate for every place, kept in configuration: it is the
+  brand's, set on Configuration → Brands, and every version — old ones too —
+  now computes at it. A version saved at 3.75 moved its SAR ad-spend figures
+  by about 0.5%.

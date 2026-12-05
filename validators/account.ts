@@ -24,6 +24,19 @@ export const setStatusWindowSchema = z.object({
     .max(720, "At most 720 hours (30 days)"),
 });
 
+/**
+ * The brand's ONE USD→SAR rate (Configuration → Brands, 2026-12-05):
+ * a real positive number, capped at 100 (fat-finger guard).
+ */
+export const setUsdToSarRateSchema = z.object({
+  id: z.string().uuid(),
+  rate: z.coerce
+    .number({ message: "Enter a number" })
+    .finite("Enter a number")
+    .gt(0, "The rate must be greater than 0")
+    .max(100, "The rate must be at most 100"),
+});
+
 /** A brand's swatch (Configuration → Brands, 2026-11). */
 export const setBrandColorSchema = z.object({
   id: z.string().uuid(),

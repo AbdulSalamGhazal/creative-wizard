@@ -17,7 +17,6 @@ import { parseCsv, type ParseInput } from "@/csv/parse";
 import { isEmptyMarker, parseNumber } from "@/csv/numeric";
 import {
   readCurrency,
-  SAR_PER_USD,
   toUsd,
   toUsdOrNull,
   type UploadCurrency,
@@ -143,6 +142,11 @@ export interface PipelineInput extends ParseInput {
    * the observations to record. Omit to skip budgets (tests of other stages).
    */
   campaignBudgetLevels?: BudgetLevels;
+  /**
+   * The brand's USD→SAR rate (`db/queries/fx.ts`, set on Configuration →
+   * Brands): what an SAR row's money fields are divided by (csv/currency.ts).
+   */
+  sarPerUsd: number;
 }
 
 /** One (creative, campaign, date) the file carries — a Stage 5 lookup. */
@@ -609,7 +613,7 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
       continue;
     }
 
-    const spendUsd = toUsd(spend, rowCurrency);
+    const spendUsd = toUsd(spend, rowCurrency, input.sarPerUsd);
     if (rowCurrency === "SAR") sarRows++;
     accepted.push({
       rowNumber,
@@ -621,7 +625,7 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
       impressions: asCount("impressions", impressions),
       clicks: asCount("clicks", clicks),
       conversions: asCountOrNull("conversions", conversions),
-      conversionValue: toUsdOrNull(conversionValue, rowCurrency),
+      conversionValue: toUsdOrNull(conversionValue, rowCurrency, input.sarPerUsd),
       landingPageViews: asCountOrNull("landing_page_views", landingPageViews),
       addToCart: asCountOrNull("add_to_cart", addToCart),
       addPayment: asCountOrNull("add_payment", addPayment),
@@ -656,7 +660,7 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
   // must carry the budget it names; one budget per owner per file.
   let budgets: BudgetObservationDraft[] = [];
   if (input.campaignBudgetLevels) {
-    const read = readBudgets(budgetInputs, platform, input.campaignBudgetLevels);
+    const read = readBudgets(budgetInputs, platform, input.campaignBudgetLevels, input.sarPerUsd);
     collected.push(...read.errors);
     budgets = read.observations;
   }
@@ -704,7 +708,7 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
     warnings.push({
       code: "W005",
       severity: "WARNING",
-      message: `${sarRows} ${sarRows === 1 ? "row was" : "rows were"} converted from SAR to USD at ${SAR_PER_USD} — spend, conversion value and budgets are stored in USD.`,
+      message: `${sarRows} ${sarRows === 1 ? "row was" : "rows were"} converted from SAR to USD at ${input.sarPerUsd} — spend, conversion value and budgets are stored in USD.`,
       field: "currency",
     });
   }
@@ -783,7 +787,7 @@ export async function runPipeline(input: PipelineInput): Promise<PipelineResult>
     rows: accepted,
     warnings,
     budgets,
-    converted: sarRows > 0 ? { from: "SAR", rate: SAR_PER_USD, rows: sarRows } : null,
+    converted: sarRows > 0 ? { from: "SAR", rate: input.sarPerUsd, rows: sarRows } : null,
   };
 }
 

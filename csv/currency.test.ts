@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readCurrency, SAR_PER_USD, toUsd, toUsdOrNull } from "@/csv/currency";
+import { readCurrency, toUsd, toUsdOrNull } from "@/csv/currency";
 import { runPipeline, type PipelineSuccess } from "@/csv/pipeline";
 import { parentKey } from "@/lib/campaign";
 
@@ -20,15 +20,15 @@ describe("readCurrency", () => {
 });
 
 describe("toUsd", () => {
-  it("divides SAR by the fixed rate, kept to 4 decimals", () => {
-    expect(SAR_PER_USD).toBe(3.77);
-    expect(toUsd(377, "SAR")).toBe(100);
-    expect(toUsd(100, "SAR")).toBe(26.5252);
-    expect(toUsd(0, "SAR")).toBe(0);
+  it("divides SAR by the brand's rate, kept to 4 decimals", () => {
+    expect(toUsd(377, "SAR", 3.77)).toBe(100);
+    expect(toUsd(100, "SAR", 3.77)).toBe(26.5252);
+    expect(toUsd(375, "SAR", 3.75)).toBe(100);
+    expect(toUsd(0, "SAR", 3.77)).toBe(0);
   });
   it("leaves USD and NULL alone", () => {
-    expect(toUsd(100.12345, "USD")).toBe(100.12345);
-    expect(toUsdOrNull(null, "SAR")).toBeNull();
+    expect(toUsd(100.12345, "USD", 3.77)).toBe(100.12345);
+    expect(toUsdOrNull(null, "SAR", 3.77)).toBeNull();
   });
 });
 
@@ -40,10 +40,11 @@ const HEADER =
 const line = (date: string, spend: string, value: string, extra: string[] = []) =>
   ["URJ_VID_001", "Spring Launch", "Broad", date, spend, "100", "5", "1", value, "0", "0", "0", "0", "0", "0", ...extra].join(",");
 
-const run = (csv: string, withBudgets = false) =>
+const run = (csv: string, withBudgets = false, sarPerUsd = 3.77) =>
   runPipeline({
     content: csv,
     platform: "instagram",
+    sarPerUsd,
     registeredNames: new Set(["URJ_VID_001"]),
     ...(withBudgets
       ? { campaignBudgetLevels: new Map([[parentKey("meta", "Spring Launch"), "adset" as const]]) }
@@ -86,6 +87,14 @@ describe("an ads upload with a Currency column", () => {
       "2 rows were converted from SAR to USD at 3.77 — spend, conversion value and budgets are stored in USD.",
     );
     expect(res.converted).toEqual({ from: "SAR", rate: 3.77, rows: 2 });
+  });
+
+  it("converts at the BRAND's rate (Configuration → Brands), and W005 names it", async () => {
+    const res = (await run([`${HEADER},Currency`, line("2026-05-01", "375", "750", ["SAR"])].join("\n"), false, 3.75)) as PipelineSuccess;
+    expect(res.ok).toBe(true);
+    expect(res.rows[0]).toMatchObject({ spend: 100, conversionValue: 200 });
+    expect(res.warnings.find((w) => w.code === "W005")!.message).toContain("at 3.75");
+    expect(res.converted).toEqual({ from: "SAR", rate: 3.75, rows: 1 });
   });
 
   it("E075: a currency that is neither USD nor SAR refuses the upload, naming the row", async () => {

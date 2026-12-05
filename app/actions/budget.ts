@@ -1,9 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { accounts } from "@/db/schema";
+import { brandUsdToSar } from "@/db/queries/fx";
 import { requireAuth, requirePermission } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
 import { brandChanged } from "@/lib/action-failure";
@@ -14,7 +13,6 @@ import {
   monthStartIso,
   revenueFromRoas,
   toBudgetObjective,
-  validateRate,
   validateWeight,
 } from "@/lib/budget";
 import {
@@ -26,7 +24,6 @@ import {
   planSchema,
   restoreRevisionSchema,
   savePlanSchema,
-  rateInputSchema,
   snapshotToPlanInput,
 } from "@/validators/budget";
 import {
@@ -269,14 +266,8 @@ function planShapeProblem(
   return null;
 }
 
-async function brandRate(acct: string): Promise<number> {
-  const [row] = await db
-    .select({ rate: accounts.usdToSarRate })
-    .from(accounts)
-    .where(eq(accounts.id, acct))
-    .limit(1);
-  return Number(row?.rate ?? 3.77);
-}
+/** The brand's one USD→SAR rate (Configuration → Brands). */
+const brandRate = (acct: string): Promise<number> => brandUsdToSar(acct);
 
 /**
  * Switch a DAILY month back to editor planning. The day cells COLLAPSE to
@@ -608,46 +599,6 @@ export async function restorePlanRevision(input: unknown): Promise<BudgetActionR
         mode: restoredMode,
         allocations: plan.data.allocations.length,
       },
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: errMsg(err) };
-  }
-}
-
-export async function setUsdToSarRate(input: unknown): Promise<BudgetActionResult> {
-  try {
-    const user = await requirePermission("budget.manage");
-    const parsed = rateInputSchema.safeParse(input);
-    const rate = !parsed.success
-      ? null
-      : typeof parsed.data === "number"
-        ? parsed.data
-        : parsed.data.rate;
-    if (rate === null || !validateRate(rate)) {
-      return { ok: false, error: "Rate must be greater than 0 and at most 100." };
-    }
-    const acct = await getActiveAccountId();
-    // Pinned to the brand the page rendered under (2026-11-01); a bare number
-    // (a tab from before the pin) carries none.
-    const moved = brandChanged(
-      parsed.success && typeof parsed.data !== "number" ? parsed.data.brand : undefined,
-      acct,
-    );
-    if (moved) return moved;
-    await db
-      .update(accounts)
-      .set({ usdToSarRate: rate.toFixed(4) })
-      .where(eq(accounts.id, acct));
-
-    revalidateBudget();
-    await logAudit({
-      action: AUDIT_ACTIONS.BUDGET_UPDATE,
-      entityType: "budget",
-      entityId: null,
-      entityLabel: `USD→SAR rate ${rate.toFixed(4)}`,
-      actorUserId: user.id,
-      meta: { op: "rate", rate },
     });
     return { ok: true };
   } catch (err) {

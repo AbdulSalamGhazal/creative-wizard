@@ -58,6 +58,8 @@ export function readBudgets(
   rows: readonly BudgetRowInput[],
   platform: string,
   levels: BudgetLevels,
+  /** The brand's USD→SAR rate, for a row whose currency is SAR. */
+  sarPerUsd: number,
 ): { errors: ValidationError[]; observations: BudgetObservationDraft[] } {
   const errors: ValidationError[] = [];
   const notSetUp = new Map<string, { network: AdNetwork; name: string; rows: number[] }>();
@@ -110,7 +112,7 @@ export function readBudgets(
       continue;
     }
     const parsed = parseNumber(raw);
-    const amount = parsed === null ? null : toUsd(parsed, r.currency ?? "USD");
+    const amount = parsed === null ? null : toUsd(parsed, r.currency ?? "USD", sarPerUsd);
     if (amount === null || amount < 0) {
       const cbo = level === "adset" && /campaign budget/i.test(raw);
       errors.push({

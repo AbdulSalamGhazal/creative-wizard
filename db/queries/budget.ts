@@ -17,6 +17,7 @@ import {
 } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
 import { sumConversions, sumConversionValue } from "@/lib/metrics";
+import { brandUsdToSar, parseUsdToSar } from "@/db/queries/fx";
 import {
   storedSnapshotSchema,
   type BudgetPlanSnapshot,
@@ -183,7 +184,7 @@ export async function getBudgetMonth(month: string): Promise<BudgetMonthData> {
     ]);
 
   const planMode: PlanMode = targetRows[0]?.mode === "daily" ? "daily" : "curve";
-  const usdToSarRate = Number(rateRow[0]?.rate ?? 3.77);
+  const usdToSarRate = parseUsdToSar(rateRow[0]?.rate);
   const planDays = planMode === "daily" ? dayRows.map(toDayCell) : [];
   const targetRoas =
     planMode === "daily" && targetRows[0]?.roas != null ? Number(targetRows[0].roas) : null;
@@ -480,7 +481,7 @@ export async function copyBudgetMonth(
     input.plannedRevenueSar = dailyRevenueTarget(
       srcDays,
       input.targetRoas ?? null,
-      Number(rateRow?.rate ?? 3.77),
+      parseUsdToSar(rateRow?.rate),
     );
   }
   const plan = await replaceBudgetMonth(exec, acct, toMonth, input);
@@ -491,13 +492,7 @@ export async function copyBudgetMonth(
 
 /** The active brand's USD→SAR rate (History needs just this, not a full month). */
 export async function getUsdToSarRate(): Promise<number> {
-  const acct = await getActiveAccountId();
-  const [row] = await db
-    .select({ rate: accounts.usdToSarRate })
-    .from(accounts)
-    .where(eq(accounts.id, acct))
-    .limit(1);
-  return Number(row?.rate ?? 3.77);
+  return brandUsdToSar(await getActiveAccountId());
 }
 
 export interface BudgetPacingDaySpend {

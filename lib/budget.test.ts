@@ -44,7 +44,6 @@ import {
   variance,
   variancePct,
   roasThroughRate,
-  validateRate,
   spendInDisplayCurrency,
   PACING_WARN_THRESHOLD,
   round2,
@@ -169,13 +168,6 @@ describe("variance + ROAS-through-rate + rate", () => {
     expect(roasThroughRate(3770, 500, 3.77)).toBeCloseTo(2, 6); // 3770/(500*3.77)
     expect(roasThroughRate(1000, 0, 3.77)).toBeNull();
     expect(roasThroughRate(1000, 100, 0)).toBeNull();
-  });
-  it("rate validation: > 0, ≤ 100, finite", () => {
-    expect(validateRate(3.77)).toBe(true);
-    expect(validateRate(0)).toBe(false);
-    expect(validateRate(-1)).toBe(false);
-    expect(validateRate(100.01)).toBe(false);
-    expect(validateRate(Number.NaN)).toBe(false);
   });
   it("display conversion only applies on the SAR side of the toggle", () => {
     expect(spendInDisplayCurrency(100, "USD", 3.77)).toBe(100);

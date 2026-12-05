@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { readBudgets, type BudgetLevels, type BudgetRowInput } from "@/csv/budgets";
+import { readBudgets as readAt, type BudgetLevels, type BudgetRowInput } from "@/csv/budgets";
 import { buildCampaignName, parentKey } from "@/lib/campaign";
+
+/** Every case here is USD; the rate only matters to an SAR row (csv/currency.test.ts). */
+const readBudgets = (rows: readonly BudgetRowInput[], platform: string, lv: BudgetLevels) =>
+  readAt(rows, platform, lv, 3.77);
 
 const row = (
   over: Partial<BudgetRowInput> & { campaign?: string; adset?: string; platform?: string },

@@ -99,8 +99,8 @@
 - **A preview-then-commit write is pinned to the PREVIEW's brand (2026-11-01).**
   The ads commit pins it in its validation session; the Store upload, the bulk
   creative import and EVERY Budget plan-page writer (save · delete · upload,
-  convert to the editor, copy from a month, restore a revision, the USD→SAR
-  rate) resolve the cookie at commit, so their preview (or the page render)
+  convert to the editor, copy from a month, restore a revision; the USD→SAR
+  rate moved to Configuration → Brands, which names its brand) resolve the cookie at commit, so their preview (or the page render)
   hands the client its brand and the write refuses a moved one through
   `brandChanged` (lib/action-failure.ts — the stale-tab failure, so the toast
   offers Reload), checked BEFORE any brand-scoped read. Without it, preview in

@@ -14,7 +14,6 @@ import {
   Scale,
   Split,
   Wallet,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -47,7 +46,6 @@ import {
 import { PlatformDot } from "@/components/ui/platform-dot";
 import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
 import {
-  fxRate,
   int,
   intCompact,
   pct1,
@@ -83,7 +81,6 @@ import {
   sharesComplete,
   sharesFromStoredPlan,
   splitTotalByShares,
-  validateRate,
   validateWeight,
   type BudgetObjective,
 } from "@/lib/budget";
@@ -92,7 +89,6 @@ import {
   saveBudgetMonth,
   convertPlanToCurve,
   copyBudgetFromMonth,
-  setUsdToSarRate,
 } from "@/app/actions/budget";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
@@ -265,7 +261,6 @@ export function BudgetPlanEditor({
    */
   const isDaily = data.planMode === "daily";
   const series = useMemo(() => buildPlanSeries(planSeriesSourceOf(data, month)), [data, month]);
-  const [rateDraft, setRateDraft] = useState<string | null>(null);
 
   // Phone + keyboard flow for every numeric field in the cascade (useFieldFlow).
   const { formRef, fieldProps } = useFieldFlow();
@@ -732,27 +727,6 @@ export function BudgetPlanEditor({
     }
   };
 
-  const saveRate = async () => {
-    if (rateDraft === null) return;
-    const value = Number(rateDraft);
-    if (!validateRate(value)) {
-      toast.error("Rate must be greater than 0 and at most 100.");
-      return;
-    }
-    setIsPending(true);
-    try {
-      const res = await safeAction(() => setUsdToSarRate({ rate: value, brand }));
-      if (!res.ok) {
-        toastActionFailure(res, "Couldn't save the rate");
-        return;
-      }
-      toast.success(`Rate set to ${fxRate(value)}`);
-      setRateDraft(null);
-    } finally {
-      setIsPending(false);
-    }
-  };
-
   // A reserve-only month IS planned — Today and the delete check both
   // count it; this used to show it as "No plan" with Delete disabled (W1-13).
   const hasPlan =
@@ -864,41 +838,6 @@ export function BudgetPlanEditor({
             Day by day
           </span>
         )}
-        {/* Rate (display + inline edit) */}
-        <span className="text-[11px] text-ink-3 tabular-nums">
-          1 USD ={" "}
-          {rateDraft === null ? (
-            <>
-              {fxRate(rate)} SAR
-              {canManage && (
-                <button
-                  type="button"
-                  onClick={() => setRateDraft(String(rate))}
-                  className="ml-1 text-ink-3 hover:text-ink"
-                  aria-label="Edit rate"
-                >
-                  <Pencil className="inline h-3 w-3" />
-                </button>
-              )}
-            </>
-          ) : (
-            <span className="inline-flex items-center gap-1">
-              <Input
-                value={rateDraft}
-                onChange={(e) => setRateDraft(numeric(e.target.value))}
-                className="h-6 w-20 text-right tabular-nums"
-                aria-label="USD to SAR rate"
-              />
-              <button type="button" onClick={saveRate} disabled={isPending} className="text-pos" aria-label="Save rate">
-                <Check className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" onClick={() => setRateDraft(null)} className="text-ink-3" aria-label="Cancel rate edit">
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </span>
-          )}
-        </span>
-
         <CurrencyToggle currency={currency} onChange={pickCurrency} />
 
         <BudgetPlanRevisions
@@ -1071,7 +1010,7 @@ export function BudgetPlanEditor({
                 <span className="flex items-center gap-1.5 text-label text-ink-3">
                   <span className="truncate">Implied ROAS target</span>
                   <InfoTip label="How the implied ROAS target is computed">
-                    Revenue target ÷ (allocated spend × rate). The reserve is not expected to be
+                    Revenue target ÷ (allocated spend × the brand&rsquo;s USD → SAR rate). The reserve is not expected to be
                     spent.
                   </InfoTip>
                 </span>
@@ -1080,7 +1019,6 @@ export function BudgetPlanEditor({
                   aria-live="polite"
                 >
                   <span className="tabular-nums text-sm text-ink">{fmtRoas(impliedRoas)}</span>
-                  <span className="tabular-nums truncate text-[11px] text-ink-3">at {fxRate(rate)} SAR/USD</span>
                 </div>
               </div>
             </div>
@@ -1389,11 +1327,10 @@ export function BudgetPlanEditor({
                     <InfoTip label={isDaily ? "How the target ROAS is read" : "How the implied ROAS target is computed"}>
                       {isDaily
                         ? "Each day\u2019s revenue target is that day\u2019s spend × this ROAS, through the brand rate."
-                        : "Revenue target ÷ (allocated spend × rate). The reserve is not expected to be spent."}
+                        : "Revenue target ÷ (allocated spend × the brand\u2019s USD → SAR rate). The reserve is not expected to be spent."}
                     </InfoTip>
                   </span>
                   <span className="tabular-nums text-ink">{fmtRoas(storedImpliedRoas)}</span>
-                  <span className="tabular-nums text-[11px] text-ink-3">at {fxRate(rate)} SAR/USD</span>
                 </span>
               </div>
 

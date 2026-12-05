@@ -130,14 +130,16 @@
 - **An upload may be in SAR; everything stored is USD (2026-12).** The
   optional `currency` field (blank/absent = USD) is read per row by ONE
   helper, `csv/currency.ts`: `SAR` converts every `kind: "money"` field
-  (spend, conversion value, both budgets) at the FIXED `SAR_PER_USD = 3.77`
+  (spend, conversion value, both budgets) at the BRAND's one USD→SAR rate
+  (Configuration → Brands; the validate route reads it through
+  `db/queries/fx.ts` and hands it to the pipeline as `sarPerUsd`)
   during normalization — never at insert — so the confirm screen, the
   totals and the stored rows state the same USD figure. Any other code is
   E075 (refused, never guessed); the conversion is never silent (W005, one
   line). Counts are never converted; the raw payload keeps the original
   cells; the commit's audit names the rate (`meta.currency`), so a past
-  upload keeps the rate it used. The rate is a constant, not a setting
-  (user decision). Not the Store module: its SAR is module-local and
+  upload keeps the rate it used. The rate is the brand's one setting (user
+  decision 2026-12-05, which replaced the fixed constant). Not the Store module: its SAR is module-local and
   unconverted.
 
 ## History and rationale
@@ -361,3 +363,13 @@ converted (W005); only USD is stored (the commit's audit keeps the rate);
 the rate is a fixed constant, not a Configuration setting. Header names
 assumed (`Currency`, `Currency code`) — fixable in CSV mapping like any
 other.
+
+### One rate for the whole system (2026-12-05)
+
+The same day, the user found the USD→SAR rate set in three places (Budget's
+plan page, each Pricing version's Settings at 3.75 or 3.77, and this
+constant) and ruled: one rate, in configuration, applied everywhere. The rate
+is now the brand's (`accounts.usd_to_sar_rate`, Configuration → Brands); the
+validate route reads it and the pipeline takes it as `sarPerUsd`. The
+constant is gone. A past upload is unaffected: its rows are USD and its audit
+names the rate it used.

@@ -24,6 +24,7 @@ const run = (content: string, registeredCampaigns = CAMPAIGNS) =>
     content,
     byteLength: content.length,
     adapter: googleAdapter,
+    sarPerUsd: 3.77,
     registeredNames: REGISTERED,
     registeredCampaigns,
   });

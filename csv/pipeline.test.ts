@@ -66,6 +66,7 @@ async function run(
   return runPipeline({
     content: csv,
     platform: "instagram",
+    sarPerUsd: 3.77,
     registeredNames: REGISTERED,
     registeredCampaigns: opts.registeredCampaigns,
     registeredParents: opts.registeredParents,

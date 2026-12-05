@@ -218,15 +218,6 @@ export const restoreRevisionSchema = z.object({
 });
 
 /**
- * The USD→SAR rate: `{ rate, brand }` from the plan page (pinned to the brand
- * it rendered under), or a bare number from a tab that predates the pin.
- */
-export const rateInputSchema = z.union([
-  z.number(),
-  z.object({ rate: z.number(), brand: z.string().optional() }),
-]);
-
-/**
  * The stored shape of a plan revision's `snapshot` jsonb. Deliberately
  * STRUCTURAL only — platform/objective are plain strings here so that an old
  * snapshot carrying a retired objective still PARSES, and then fails loudly at

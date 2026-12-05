@@ -14,13 +14,14 @@ import { Field, NumberField } from "./fields";
 import { useVersion } from "./version-provider";
 
 /**
- * The Settings drawer (brief §6.0): the open version's five assumptions.
+ * The Settings drawer (brief §6.0): the open version's assumptions. The USD → SAR
+ * rate is not one of them: it is the brand's, set on Configuration → Brands (2026-12-05).
  * Every page recalculates as you type — the edits go straight through the
  * provider's autosave.
  */
 export function SettingsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { open: version, updateData, access } = useVersion();
-  const ids = { vat: useId(), incl: useId(), fx: useId(), delivery: useId() };
+  const ids = { vat: useId(), incl: useId(), delivery: useId() };
   const s = version?.data.settings;
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     updateData("data.settings", (d) => ({ ...d, settings: { ...d.settings, [key]: value } }));
@@ -41,9 +42,6 @@ export function SettingsSheet({ open, onOpenChange }: { open: boolean; onOpenCha
             </Field>
             <Field label="Prices include VAT" htmlFor={ids.incl} inline>
               <Switch id={ids.incl} checked={s.pricesIncludeVat} onCheckedChange={(v) => set("pricesIncludeVat", v)} />
-            </Field>
-            <Field label="USD → SAR" hint="For CPA in dollars" htmlFor={ids.fx}>
-              <NumberField id={ids.fx} value={s.usdToSar} unit="SAR" min={0.0001} onChange={(v) => set("usdToSar", v)} />
             </Field>
             <Field label="Delivery rate" hint="Placed orders that get delivered" htmlFor={ids.delivery}>
               <NumberField id={ids.delivery} value={s.deliveryRate} pct unit="%" min={1} max={100} onChange={(v) => set("deliveryRate", v)} />

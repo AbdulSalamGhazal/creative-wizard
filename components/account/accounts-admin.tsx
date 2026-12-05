@@ -17,6 +17,10 @@ import {
   STATUS_WINDOW_INFO,
   StatusWindowControl,
 } from "@/components/creative/status-config-admin";
+import { UsdSarRateControl } from "@/components/account/usd-sar-rate-control";
+
+const USD_SAR_INFO =
+  "SAR per US dollar — the brand's one rate. Budget, every Pricing version and SAR ad uploads all use it. A past upload keeps the rate it converted at.";
 
 interface AccountRow {
   id: string;
@@ -26,6 +30,8 @@ interface AccountRow {
   logoUrl: string | null;
   /** The brand's Active window — its own column (R-068; the Status tab folded in). */
   statusWindowHours: number;
+  /** The brand's ONE USD→SAR rate (2026-12-05) — every module reads it. */
+  usdToSar: number;
 }
 
 /**
@@ -139,6 +145,12 @@ export function AccountsAdmin({
                   <InfoTip label="About the active window">{STATUS_WINDOW_INFO}</InfoTip>
                 </span>
               </th>
+              <th className="font-medium px-3 py-2.5">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  USD → SAR
+                  <InfoTip label="About the USD to SAR rate">{USD_SAR_INFO}</InfoTip>
+                </span>
+              </th>
               <th className="font-medium px-3 py-2.5 text-right"></th>
             </tr>
           </thead>
@@ -180,6 +192,9 @@ export function AccountsAdmin({
                   <td className="px-3 py-2 text-ink-3">{r.slug}</td>
                   <td className="px-3 py-2">
                     <StatusWindowControl brandId={r.id} hours={r.statusWindowHours} />
+                  </td>
+                  <td className="px-3 py-2">
+                    <UsdSarRateControl brandId={r.id} rate={r.usdToSar} />
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     {editing ? (

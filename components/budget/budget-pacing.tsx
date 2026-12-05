@@ -1313,7 +1313,6 @@ export function BudgetPacing({
         title={rangeTitle(from, to)}
         card={rangeCard}
         fmtSpend={fmtSpend}
-        rate={rate}
       />
 
       {/* Chart */}

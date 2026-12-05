@@ -155,6 +155,8 @@ export const AUDIT_ACTIONS = {
   ACCOUNT_CREATE: "account.create",
   ACCOUNT_RENAME: "account.rename",
   ACCOUNT_WINDOW_UPDATE: "account.window_update",
+  // The brand's one USD→SAR rate (2026-12-05, db/queries/fx.ts).
+  ACCOUNT_RATE_UPDATE: "account.rate_update",
   ACCOUNT_STYLE_UPDATE: "account.style_update",
 } as const;
 
@@ -380,6 +382,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "account.create": "Created brand",
   "account.rename": "Renamed brand",
   "account.window_update": "Changed status window",
+  "account.rate_update": "Changed USD → SAR rate",
   "account.style_update": "Restyled brand",
 };
 

@@ -160,6 +160,7 @@ introducing the violation and watching it fail:
 | No exclusion filtering on Budget actuals | enforced | `tests/db/budget.test.ts` (raw totals reconcile) |
 | Revenue is a monthly store total; no platform attribution | enforced | `lib/budget.test.ts` (platform filter locks to Spend) |
 | ROAS always through accounts.usd_to_sar_rate | enforced | `lib/budget.test.ts` roasThroughRate |
+| ONE USD→SAR rate per brand (Configuration → Brands), read by Budget, every Pricing version and SAR uploads | enforced | `tests/db/brand-rate.test.ts`, `csv/currency.test.ts` |
 | Every plan-to-date number goes through buildPlanSeries | enforced | `lib/budget.test.ts` pins curve months BIT-IDENTICAL |
 | One plan mode at a time, pinned by savePlanSchema.source | enforced | `validators/budget.test.ts`, `tests/db/budget.test.ts` |
 | replaceBudgetMonth is the ONE writer; daily allocations derived | enforced | `tests/db/budget-revisions.test.ts` |

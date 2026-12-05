@@ -2,6 +2,7 @@ import Link from "@/components/nav/link";
 import {
   Building2,
   Clock,
+  Coins,
   Palette,
   GitBranch,
   Images,
@@ -118,6 +119,7 @@ function ActionIcon({ action }: { action: AuditAction }) {
     "account.create": Building2,
     "account.rename": Building2,
     "account.window_update": Clock,
+    "account.rate_update": Coins,
     "account.style_update": Palette,
   };
   const Icon = map[action] ?? ListFilter;

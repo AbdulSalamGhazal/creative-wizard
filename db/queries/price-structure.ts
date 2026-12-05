@@ -2,7 +2,8 @@ import { cache } from "react";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
-import { auditEvents, psUserState, psVersions, users } from "@/db/schema";
+import { accounts, auditEvents, psUserState, psVersions, users } from "@/db/schema";
+import { brandUsdToSar, parseUsdToSar } from "@/db/queries/fx";
 import { getActiveAccountId } from "@/lib/tenant";
 import { versionDataSchema } from "@/price-structure/schema";
 import type { VersionData } from "@/price-structure/engine/types";
@@ -59,31 +60,44 @@ const summaryOf = (
   updatedByName: names.updatedByName,
 });
 
-/** Parse a stored row; null (and a log line) when the document fails the schema. */
-function rowOf(r: RawRow, names: Names = NO_NAMES): VersionRow | null {
+/**
+ * Parse a stored row; null (and a log line) when the document fails the schema.
+ * The USD→SAR rate is the BRAND's (2026-12-05, `db/queries/fx.ts`): whatever
+ * a document stored in `settings.usdToSar` is replaced on every read, so every
+ * version — old ones included — computes at the one rate Configuration sets.
+ */
+function rowOf(r: RawRow, usdToSar: number, names: Names = NO_NAMES): VersionRow | null {
   const parsed = versionDataSchema.safeParse(r.data);
   if (!parsed.success) {
     console.error(`[price-structure] version ${r.id} has an invalid document:`, parsed.error.issues[0]);
     return null;
   }
-  return { ...summaryOf(r, names), data: parsed.data };
+  const data = { ...parsed.data, settings: { ...parsed.data.settings, usdToSar } };
+  return { ...summaryOf(r, names), data };
 }
 
-// The two people a version names: PK joins off columns the row already carries.
+// The two people a version names: PK joins off columns the row already carries;
+// the brand's rate rides the same read (a PK join off `account_id`).
 const creator = alias(users, "ps_creator");
 const updater = alias(users, "ps_updater");
-const WITH_NAMES = { v: psVersions, createdByName: creator.name, updatedByName: updater.name };
+const WITH_NAMES = {
+  v: psVersions,
+  createdByName: creator.name,
+  updatedByName: updater.name,
+  rate: accounts.usdToSarRate,
+};
 
-/** `psVersions` with its creator's and last saver's names. */
+/** `psVersions` with its creator's and last saver's names, and the brand's rate. */
 function selectWithNames(exec: Exec) {
   return exec
     .select(WITH_NAMES)
     .from(psVersions)
+    .innerJoin(accounts, eq(accounts.id, psVersions.accountId))
     .leftJoin(creator, eq(creator.id, psVersions.createdBy))
     .leftJoin(updater, eq(updater.id, psVersions.updatedBy));
 }
 
-const namedRowOf = (r: { v: RawRow } & Names) => rowOf(r.v, r);
+const namedRowOf = (r: { v: RawRow; rate: string } & Names) => rowOf(r.v, parseUsdToSar(r.rate), r);
 
 const byOpened = [desc(psVersions.openedAt), desc(psVersions.createdAt)];
 
@@ -188,7 +202,7 @@ export async function updateVersionIfRevision(
     })
     .where(and(eq(psVersions.accountId, acct), eq(psVersions.id, id), eq(psVersions.revision, revision)))
     .returning();
-  return row ? rowOf(row) : null;
+  return row ? rowOf(row, await brandUsdToSar(acct)) : null;
 }
 
 export async function deleteVersion(acct: string, id: string): Promise<boolean> {

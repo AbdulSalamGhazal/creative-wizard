@@ -39,6 +39,7 @@ describe("fractional counts survive a real commit", () => {
     const res = await runPipeline({
       content: FRACTIONAL,
       platform: "instagram",
+      sarPerUsd: 3.77,
       registeredNames: new Set(["A-Creative-1"]),
     });
     expect(res.ok).toBe(true);

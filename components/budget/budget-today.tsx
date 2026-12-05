@@ -165,9 +165,9 @@ export function BudgetToday({
       </div>
 
       <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-3">
-        <RangeCard metric="spend" title={title} card={model.card} fmtSpend={fmtSpend} rate={rate} />
-        <RangeCard metric="revenue" title={title} card={model.card} fmtSpend={fmtSpend} rate={rate} />
-        <RangeCard metric="roas" title={title} card={model.card} fmtSpend={fmtSpend} rate={rate} />
+        <RangeCard metric="spend" title={title} card={model.card} fmtSpend={fmtSpend} />
+        <RangeCard metric="revenue" title={title} card={model.card} fmtSpend={fmtSpend} />
+        <RangeCard metric="roas" title={title} card={model.card} fmtSpend={fmtSpend} />
       </div>
 
       <AttentionList items={attention} month={month} fmt={fmtWhole} canManage={canManage} />

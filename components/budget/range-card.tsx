@@ -1,6 +1,6 @@
 "use client";
 
-import { fxRate, monthDay, roas as fmtRoas, sar } from "@/lib/format";
+import { monthDay, roas as fmtRoas, sar } from "@/lib/format";
 import { pacingDeviation, type TrackerBar } from "@/lib/budget";
 import type { RangeCardData } from "@/lib/budget-range";
 import { Hero, HeroVerdict, PaceBar, anchorWords } from "@/components/budget/budget-shared";
@@ -41,23 +41,20 @@ export function RangeCard({
   title,
   card,
   fmtSpend,
-  rate,
 }: {
   metric: RangeMetric;
   title: string;
   card: RangeCardData;
   fmtSpend: (usd: number) => string;
-  rate: number;
 }) {
   if (metric === "roas") {
     const r = card.roas;
-    const rateNote = `at ${fxRate(rate)} SAR/USD`;
     if (r.target === null) {
       return (
         <Hero
           label="ROAS"
           value={fmtRoas(r.actual)}
-          context={<>no plan for this range · {rateNote}</>}
+          context="no plan for this range"
         />
       );
     }
@@ -70,7 +67,7 @@ export function RangeCard({
           label="ROAS"
           value={fmtRoas(r.target)}
           aside={<span className="text-[11px] text-ink-3">on plan</span>}
-          context={<>for {title} · {rateNote}</>}
+          context={<>for {title}</>}
         >
           <div className="mt-3">
             <PaceBar bar={bar} fmt={fmtRoas} name="ROAS" scale={scale} anchor="when it starts" />
@@ -85,7 +82,7 @@ export function RangeCard({
         context={
           <>
             on plan <span className="tabular-nums text-ink-2">{fmtRoas(r.target)}</span> for{" "}
-            {title} · {rateNote}
+            {title}
           </>
         }
       >

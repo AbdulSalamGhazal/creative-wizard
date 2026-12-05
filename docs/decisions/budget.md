@@ -32,7 +32,9 @@
   "All-platforms only" while saying All; ticking the last one back now writes
   no param at all.
 - The USD↔SAR toggle is display-only, but **ROAS is always computed through
-  `accounts.usd_to_sar_rate`** (default 3.77).
+  `accounts.usd_to_sar_rate`** (default 3.77). That rate is the brand's ONE
+  rate (2026-12-05): set only on Configuration → Brands, never on a Budget
+  page, and Budget pages print no rate.
 - **Every plan-to-date number goes through `buildPlanSeries`.** Never expand a
   curve or read day cells in a page again.
 - A month is planned by the CURVE system **or** by day cells — one mode at a
@@ -1059,3 +1061,12 @@ and pacing decision for another day); amounts are typed in dollars and snap.
 
 **MCP: not relevant** — no new data; `get_budget` already reads the plan
 through `buildPlanSeries`, which this change does not touch.
+
+### The rate moved to Configuration (2026-12-05)
+
+The USD→SAR rate was editable inline on Plan (`budget.manage`) while Pricing
+kept its own per version and SAR uploads used a constant. The user ruled one
+rate for the whole system, in configuration: `setUsdToSarRate` moved to
+`app/actions/account.ts` (`config.brands`, audited `account.rate_update`
+before → after), the Plan bar's rate editor and every "at X SAR/USD" note
+were removed, and the rate is read through `db/queries/fx.ts`.

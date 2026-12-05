@@ -248,11 +248,6 @@ export function roasThroughRate(
   return revenueSar / (spendUsd * rate);
 }
 
-/** The rate must be a real positive number, capped at 100 (fat-finger guard). */
-export function validateRate(rate: number): boolean {
-  return Number.isFinite(rate) && rate > 0 && rate <= 100;
-}
-
 /** Spend display conversion: USD natively, or ×rate when the toggle says SAR. */
 export function spendInDisplayCurrency(
   usd: number,

@@ -381,6 +381,11 @@ export function metaSummary(row: AuditSummaryInput): string | null {
       const to = m.toColor as string | undefined;
       return to ? `colour ${(m.fromColor as string | null | undefined) ?? "—"} → ${to}` : null;
     }
+    case "account.rate_update": {
+      const from = m.fromRate as number | null | undefined;
+      const to = m.toRate as number | undefined;
+      return to !== undefined ? `${from != null ? from : "—"} → ${to}` : null;
+    }
     case "account.window_update": {
       const from = m.fromHours as number | null | undefined;
       const to = m.toHours as number | undefined;

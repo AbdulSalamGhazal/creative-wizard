@@ -214,6 +214,7 @@ describe("the ads pipeline accepts a workbook", () => {
       fileName: "meta.xlsx",
       byteLength: bytes.byteLength,
       platform: "instagram",
+      sarPerUsd: 3.77,
       registeredNames: new Set(["URJ_VID_001"]),
     });
     expect(res.ok).toBe(true);
