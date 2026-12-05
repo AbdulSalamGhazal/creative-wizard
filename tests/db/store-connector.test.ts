@@ -231,7 +231,8 @@ describe("ingest — the raw log and the order it applies", () => {
       [event("urjwan_brush", "1006"), "not an event", { id: "x" }],
       "webhook", "live",
     );
-    expect(r).toMatchObject({ received: 1, stored: 1, applied: 0, unknownStore: 1 });
+    // Dropped, but counted (and logged) — never silently.
+    expect(r).toMatchObject({ received: 1, malformed: 2, stored: 1, applied: 0, unknownStore: 1 });
     const [log] = await db.select().from(storeConnectorEvents);
     expect(log!.accountId).toBeNull();
     expect((await db.select().from(storeOrders)).length).toBe(0);
@@ -704,6 +705,43 @@ describe("product costs and COGS", () => {
     expect(list.unassigned).toEqual([]);
     // Applying the same sheet again changes nothing.
     expect((await previewProductSheet({ text })).lines).toEqual([]);
+
+    // A row that restates today's cost writes NOTHING: a product that still has
+    // a dated history keeps it when another row of the sheet changes.
+    const ultra = list.products.find((p) => p.name === "Ultra 3")!;
+    await db.execute(sql`UPDATE store_product_costs SET unit_cost_sar = 70 WHERE store_product_id = ${ultra.id}`);
+    await db.insert(storeProductCosts).values({ accountId: ACCOUNT_A, storeProductId: ultra.id, unitCostSar: "90", effectiveFrom: "2026-11-10" });
+    const next = "sku,product,product_cost\nS005-Black,Ultra 3,90\nStrap,Strap,6";
+    expect((await previewProductSheet({ text: next })).lines.map((l) => l.kind)).toEqual(["product-cost"]);
+    expect(await applyProductSheet({ text: next })).toEqual({ ok: true, applied: 1 });
+    const history = await db
+      .select({ cost: storeProductCosts.unitCostSar, from: storeProductCosts.effectiveFrom })
+      .from(storeProductCosts)
+      .where(eq(storeProductCosts.storeProductId, ultra.id));
+    expect(history.map((h) => [Number(h.cost), h.from]).sort()).toEqual([
+      [70, "2000-01-01"],
+      [90, "2026-11-10"],
+    ]);
+  });
+
+  it("a SKU the user moved to Unassigned stays there when the feed writes it again", async () => {
+    await db.execute(sql`DELETE FROM store_products`);
+    await ingestConnectorEvents([onDay("9160", "2026-11-08", [watch])], "webhook", "live");
+    expect((await createStoreProduct({ name: "Ultra 3", skus: ["S005-Black"] })).ok).toBe(true);
+    const silver = { ...watch, sku: "S005-Silver" };
+    await ingestConnectorEvents([onDay("9161", "2026-11-09", [silver])], "webhook", "live");
+    const joined = (await listStoreProducts("2026-11-23")).products.find((p) => p.name === "Ultra 3")!;
+    expect(joined.skus.map((s) => s.sku).sort()).toEqual(["S005-Black", "S005-Silver"]);
+
+    expect(await moveStoreSkus({ skus: ["S005-Silver"], to: null })).toEqual({ ok: true });
+    // The same order rewritten on its own (its old lines are the only earlier
+    // sighting), then a new order: neither is the SKU's first sighting.
+    await ingestConnectorEvents([onDay("9161", "2026-11-09", [silver])], "webhook", "live");
+    await ingestConnectorEvents([onDay("9162", "2026-11-10", [silver])], "webhook", "live");
+
+    const list = await listStoreProducts("2026-11-23");
+    expect(list.unassigned.map((s) => s.sku)).toEqual(["S005-Silver"]);
+    expect(list.products.find((p) => p.name === "Ultra 3")!.skus.map((s) => s.sku)).toEqual(["S005-Black"]);
   });
 
   it("\"Ads from\" links Library products to a product; the brand's own only; Actual reads the links (2026-12-04)", async () => {

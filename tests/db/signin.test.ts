@@ -215,7 +215,10 @@ describe("the throttle counts per network address (F1)", () => {
     expect(await signInFrom(null, EMAIL, PW)).toEqual(THROTTLED);
     const [failed] = await rows(AUDIT_ACTIONS.AUTH_SIGNIN_FAILED);
     expect(failed!.meta).not.toHaveProperty("ip");
-  });
+    // Twelve sign-ins and a re-seed: ~4.8 s alone, so the default 5 s limit
+    // failed it whenever the suite ran under load. The limit is the fix —
+    // nothing here was slow by mistake.
+  }, 20_000);
 
   it("the per-address count can use its index (bounded on every attempt)", async () => {
     // DETERMINISTIC (W3, 2026-10): this used to EXPLAIN with every index in

@@ -166,7 +166,16 @@
   `event_id`; a pulled order's id is its own version). `store_orders` holds
   only what the pages read; the raw log is what later analysis reads. Don't
   trim the payload. Personal data (name, phone, email) was opened on the
-  connector side at the user's request (2026-11-21).
+  connector side at the user's request (2026-11-21). The one thing that
+  cannot be kept is something that is not an event at all (no id, type or
+  store — the log is keyed by event id): it is dropped, but COUNTED
+  (`IngestResult.malformed`, in the webhook's reply) and logged by field
+  name, never by payload (2026-12-05; it used to vanish without a trace).
+- **Every request to the connector's read API has a 15 s limit**
+  (`REQUEST_TIMEOUT_MS`, `lib/connector/client.ts`). A stall is a
+  `ConnectorApiError(0, "timeout")`, so the nightly sync records it on the
+  store; without the limit a hung connector got the whole run killed and
+  nothing was recorded (2026-12-05).
 - **The ordering guard:** a connector write lands only when its `updated_at`
   is not older than `store_orders.connector_updated_at`. An older event after
   a newer one is logged, never applied.
@@ -236,11 +245,20 @@
   doesn't hold joins the product whose SKUs carry the same Salla name
   (`attachNewSkus`, run in the feed's transaction as lines are written),
   flagged `is_new` until the user keeps or moves it; nothing matches → it
-  stays Unassigned (its own cost still counts). The page edits the list
+  stays Unassigned (its own cost still counts). **Only a SKU's FIRST
+  sighting is auto-placed** (2026-12-05): one that already had an order line
+  — in another order, or in the orders being rewritten, read before their
+  lines are replaced — stays where the user left it, Unassigned included.
+  The scan used to take every SKU no product held on every feed write, so
+  "Move to Unassigned" was undone by the next order of a matching name. The
+  cost of the rule: an Unassigned SKU does not join a product the user
+  creates LATER under its name; they place it. The page edits the list
   (rename, move SKUs, merge, delete an empty product) and takes BULK input
   — rows pasted from a spreadsheet or the downloaded template uploaded — via
   ONE reader (`store/product-sheet.ts`, S07x codes): preview first, then one
-  transaction. **The page is Store → Products** (`/store/products`; the old
+  transaction — and Apply writes ONLY the lines the preview listed
+  (`planSheet` drops a row that restates today's value; before 2026-12-05 an
+  unchanged cost row still replaced that product's dated history). **The page is Store → Products** (`/store/products`; the old
   `/store/costs` redirects — 2026-12-04, user: "we might use it for more
   than costing"): ONE editable grid — products with their SKUs inline, a
   cost typed into its cell saves on Enter or leaving it, a column pasted from

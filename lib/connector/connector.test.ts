@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { signConnectorBody, verifyConnectorSignature } from "@/lib/connector/verify";
 import {
   CONNECTOR_CUSTOMER_KEYS,
@@ -6,6 +6,7 @@ import {
   mapConnectorOrder,
 } from "@/lib/connector/map-order";
 import { pulledOrderEvent } from "@/lib/connector/ingest";
+import { pullOrders } from "@/lib/connector/client";
 import { riyadhToday } from "@/lib/connector/time";
 import { orderStatusLabel, orderStatusTone } from "@/store/order-status";
 import { FEED_FIELDS, FEED_FIELD_KEYS, FEED_FIELDS_HIDDEN_BY_DEFAULT } from "@/store/feed-fields";
@@ -317,5 +318,28 @@ describe("helpers", () => {
     expect(orderStatusLabel("completed")).toBe("Ready to ship");
     // …and one Salla adds later is still shown, humanized.
     expect(orderStatusLabel("on_hold")).toBe("On hold");
+  });
+});
+
+describe("connector read API client", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("gives every request a time limit, and a stall is a recorded timeout", async () => {
+    vi.stubEnv("CONNECTOR_API_KEY", "test-key");
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    // A ConnectorApiError, so the nightly sync records it on the store
+    // instead of the run being killed with nothing written.
+    await expect(pullOrders({ store: "urjwan", onPage: async () => {} })).rejects.toMatchObject({
+      status: 0,
+      code: "timeout",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

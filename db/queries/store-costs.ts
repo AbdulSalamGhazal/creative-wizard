@@ -414,18 +414,30 @@ export async function deleteEmptyStoreProduct(exec: Exec, acct: string, id: stri
 }
 
 /**
- * SKUs the feed just wrote that no product holds yet: each joins the product
- * whose SKUs carry the same Salla name (normalised — `normalizeName`), marked
+ * SKUs the feed just wrote FOR THE FIRST TIME: each joins the product whose
+ * SKUs carry the same Salla name (normalised — `normalizeName`), marked
  * `is_new`; a name nothing matches stays Unassigned. Runs inside the feed's
- * own transaction (`exec`) for the accounts it touched.
+ * own transaction (`exec`) for the orders it just wrote.
+ *
+ * "First time" is what keeps the user's list theirs: a SKU that already had a
+ * line — in another order (`seenElsewhere`) or in these orders before this
+ * write replaced their lines (`priorKeys`, read by the caller BEFORE the
+ * delete) — was seen before, so wherever it is now (Unassigned included) is
+ * where the user left it. Without this, "Move to Unassigned" was undone by
+ * the next feed write of a matching name.
  */
-export async function attachNewSkus(exec: Exec, accountIds: readonly string[]): Promise<number> {
-  if (accountIds.length === 0) return 0;
-  const fresh = await exec
+export async function attachNewSkus(
+  exec: Exec,
+  written: { accountIds: readonly string[]; orderIds: readonly string[]; priorKeys: ReadonlySet<string> },
+): Promise<number> {
+  const { accountIds, orderIds, priorKeys } = written;
+  if (accountIds.length === 0 || orderIds.length === 0) return 0;
+  const seen = await exec
     .select({
       accountId: storeOrderItems.accountId,
       sku: sql<string>`${lineProductKey}`,
       name: sql<string | null>`MAX(${storeOrderItems.name})`,
+      seenElsewhere: sql<boolean>`bool_or(NOT (${inArray(storeOrderItems.storeOrderId, [...orderIds])}))`,
     })
     .from(storeOrderItems)
     .leftJoin(
@@ -434,6 +446,7 @@ export async function attachNewSkus(exec: Exec, accountIds: readonly string[]): 
     )
     .where(and(inArray(storeOrderItems.accountId, [...accountIds]), isNull(storeProductSkus.id), sql`${lineProductKey} IS NOT NULL`))
     .groupBy(storeOrderItems.accountId, lineProductKey);
+  const fresh = seen.filter((f) => !f.seenElsewhere && !priorKeys.has(skuSightingKey(f.accountId, f.sku)));
   if (fresh.length === 0) return 0;
   const known = await exec
     .select({
@@ -459,6 +472,21 @@ export async function attachNewSkus(exec: Exec, accountIds: readonly string[]): 
   if (rows.length === 0) return 0;
   await exec.insert(storeProductSkus).values(rows).onConflictDoNothing();
   return rows.length;
+}
+
+/** One (brand, line key) — how the feed names a SKU it has seen before. */
+export function skuSightingKey(accountId: string, key: string): string {
+  return `${accountId}\u0001${key}`;
+}
+
+/** The line keys these orders carry right now — read before their lines are replaced. */
+export async function lineKeysOfOrders(exec: Exec, orderIds: readonly string[]): Promise<Set<string>> {
+  if (orderIds.length === 0) return new Set();
+  const rows = await exec
+    .selectDistinct({ accountId: storeOrderItems.accountId, key: sql<string | null>`${lineProductKey}` })
+    .from(storeOrderItems)
+    .where(inArray(storeOrderItems.storeOrderId, [...orderIds]));
+  return new Set(rows.flatMap((r) => (r.key === null ? [] : [skuSightingKey(r.accountId, r.key)])));
 }
 
 /** Set (or clear) the Pricing product a store product counts toward in the plan. */

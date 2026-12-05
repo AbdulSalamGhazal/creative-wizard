@@ -322,7 +322,12 @@ async function sheetTable(input: unknown): Promise<{ ok: true; table: string[][]
   return { ok: true, table: [parsed.header, ...parsed.rows], notices: [] };
 }
 
-/** Read the sheet against the brand's list; the lines say what would change. */
+/**
+ * Read the sheet against the brand's list; the lines say what would change.
+ * `changes` comes back holding ONLY those lines' writes — a row that restates
+ * today's value is dropped here, so Apply writes exactly what the preview
+ * listed (an unchanged cost row used to replace that product's dated history).
+ */
 async function planSheet(
   acct: string,
   table: string[][],
@@ -339,7 +344,10 @@ async function planSheet(
   const lines: SheetPreviewLine[] = [];
   const newNames = new Set<string>();
   for (const [sku, name] of changes.assign) {
-    if (productOfSku.get(sku) === name) continue;
+    if (productOfSku.get(sku) === name) {
+      changes.assign.delete(sku);
+      continue;
+    }
     if (!names.has(name) && !newNames.has(name)) {
       newNames.add(name);
       lines.push({ kind: "new-product", text: `New product “${isolate(name)}”` });
@@ -348,12 +356,18 @@ async function planSheet(
   }
   for (const [name, c] of changes.productCosts) {
     const cur = productCost.get(name);
-    if (cur && cur.currentCost !== null && cur.currentCost.toFixed(2) === Number(c.cost).toFixed(2)) continue;
+    if (cur && cur.currentCost !== null && cur.currentCost.toFixed(2) === Number(c.cost).toFixed(2)) {
+      changes.productCosts.delete(name);
+      continue;
+    }
     lines.push({ kind: "product-cost", text: `“${isolate(name)}” costs ${Number(c.cost).toFixed(2)} SAR` });
   }
   for (const [sku, c] of changes.skuCosts) {
     const cur = own.get(sku);
-    if (cur && cur.ownCost !== null && cur.ownCost.toFixed(2) === Number(c.cost).toFixed(2)) continue;
+    if (cur && cur.ownCost !== null && cur.ownCost.toFixed(2) === Number(c.cost).toFixed(2)) {
+      changes.skuCosts.delete(sku);
+      continue;
+    }
     lines.push({ kind: "sku-cost", text: `${isolate(sku)} costs ${Number(c.cost).toFixed(2)} SAR (its own)` });
   }
   return { changes, errors, lines, list };

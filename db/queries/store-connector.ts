@@ -10,7 +10,7 @@ import {
 import type { MappedOrderItem } from "@/lib/connector/map-order";
 import { getActiveAccountId } from "@/lib/tenant";
 import { riyadhToday } from "@/lib/connector/time";
-import { attachNewSkus } from "@/db/queries/store-costs";
+import { attachNewSkus, lineKeysOfOrders } from "@/db/queries/store-costs";
 
 /**
  * The Salla connector feed's query layer. Two kinds of caller:
@@ -156,12 +156,11 @@ async function replaceOrderItems(
 ): Promise<void> {
   if (applied.length === 0) return;
   const itemsOf = new Map(rows.map((r) => [`${r.accountId}:${r.orderId}`, r.items]));
-  await exec.delete(storeOrderItems).where(
-    inArray(
-      storeOrderItems.storeOrderId,
-      applied.map((a) => a.id),
-    ),
-  );
+  const orderIds = applied.map((a) => a.id);
+  // What these orders carried BEFORE this write — a rewritten order is not a
+  // SKU's first sighting (see `attachNewSkus`).
+  const priorKeys = await lineKeysOfOrders(exec, orderIds);
+  await exec.delete(storeOrderItems).where(inArray(storeOrderItems.storeOrderId, orderIds));
   const lines = applied.flatMap((a) =>
     (itemsOf.get(`${a.accountId}:${a.orderId}`) ?? []).map((l) => ({
       accountId: a.accountId,
@@ -178,8 +177,13 @@ async function replaceOrderItems(
   for (let i = 0; i < lines.length; i += CHUNK) {
     await exec.insert(storeOrderItems).values(lines.slice(i, i + CHUNK));
   }
-  // A SKU no product holds yet joins the product of its Salla name, flagged new (2026-12-02).
-  await attachNewSkus(exec, [...new Set(applied.map((a) => a.accountId))]);
+  // A SKU seen for the FIRST time joins the product of its Salla name, flagged
+  // new (2026-12-02); one seen before stays where the user left it.
+  await attachNewSkus(exec, {
+    accountIds: [...new Set(applied.map((a) => a.accountId))],
+    orderIds,
+    priorKeys,
+  });
 }
 
 /** Stamp "an event just arrived" on the stores a batch touched. */

@@ -26,6 +26,12 @@ export function connectorMode(): ConnectorMode {
 export interface IngestResult {
   /** Events in the batch that were well-formed. */
   received: number;
+  /**
+   * Events that were not an event at all (no id, type or store): they cannot
+   * be kept raw — the log is keyed by event id — so they are counted and
+   * logged instead of vanishing.
+   */
+  malformed: number;
   /** Of those, new to the raw log (the rest were redeliveries). */
   stored: number;
   /** Orders inserted or updated in `store_orders`. */
@@ -60,12 +66,21 @@ export async function ingestConnectorEvents(
   mode: ConnectorMode = connectorMode(),
 ): Promise<IngestResult> {
   const events: ConnectorEvent[] = [];
+  // Which fields failed, never the payload itself (an order carries a customer).
+  const malformed: string[] = [];
   for (const raw of rawEvents) {
     const parsed = connectorEventSchema.safeParse(raw);
     if (parsed.success) events.push(parsed.data);
+    else malformed.push(parsed.error.issues.map((i) => i.path.join(".") || "(event)").join(", "));
+  }
+  if (malformed.length > 0) {
+    console.error(
+      `[connector] ${malformed.length} of ${rawEvents.length} events via ${via} were malformed and dropped — first: ${malformed[0]}`,
+    );
   }
   const result: IngestResult = {
     received: events.length,
+    malformed: malformed.length,
     stored: 0,
     applied: 0,
     unreadable: 0,

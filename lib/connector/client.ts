@@ -5,6 +5,13 @@ const PAGE_LIMIT = 100;
 const MAX_RETRIES = 3;
 /** Never wait longer than this on one `Retry-After` — a cron run is 60 s. */
 const MAX_WAIT_MS = 10_000;
+/**
+ * One request may take this long, headers and body. Without a limit a
+ * connector that accepted the connection and then went quiet held the cron
+ * run until the platform killed it — and a killed run records nothing, so the
+ * Orders page kept showing the last GOOD pull.
+ */
+const REQUEST_TIMEOUT_MS = 15_000;
 
 export class ConnectorApiError extends Error {
   constructor(
@@ -25,11 +32,21 @@ function config() {
 async function getJson(pathAndQuery: string): Promise<unknown> {
   const { key, base } = config();
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${base}${pathAndQuery}`, {
-      headers: { "X-App-Key": key, accept: "application/json" },
-      cache: "no-store",
-    });
-    if (res.ok) return res.json();
+    let res: Response;
+    try {
+      res = await fetch(`${base}${pathAndQuery}`, {
+        headers: { "X-App-Key": key, accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      // Awaited HERE: the same signal ends a body that stalls mid-stream.
+      if (res.ok) return await res.json();
+    } catch (err) {
+      if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+        throw new ConnectorApiError(0, "timeout");
+      }
+      throw err;
+    }
     // Back off on rate limits and load shedding; anything else is final.
     if ((res.status === 429 || res.status === 503) && attempt < MAX_RETRIES) {
       const retryAfter = Number(res.headers.get("retry-after"));
