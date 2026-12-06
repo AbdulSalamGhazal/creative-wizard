@@ -337,13 +337,19 @@ export async function listCreativeSummary(
   }
 
   // -------- JOIN clauses on performance_records --------
-  // NB: deliberately NOT filtered by platform. The blended Total must always be
-  // every platform's combined figure regardless of which per-platform columns
-  // are shown, and each per-platform block isolates its own platform via a
-  // FILTER aggregate (scopedMetrics). So a creative that ran on a hidden
+  // NB: NOT filtered by the user's platform SELECTION. The blended Total is
+  // every creative platform's combined figure regardless of which per-platform
+  // columns are shown, and each per-platform block isolates its own platform via
+  // a FILTER aggregate (scopedMetrics). So a creative that ran on a hidden
   // platform still contributes to its Total. Platform selection only controls
   // which per-platform *columns* are emitted (the SELECT loop below).
-  const joinConds: SQL[] = [eq(performanceRecords.creativeId, creatives.id)];
+  // It IS scoped to PLATFORMS_WITH_CREATIVES: Ads has no Google column group,
+  // so Google's records stay out of the Total too, and a google-only creative is
+  // an all-dash row (user decision, 2026-12-06; the Total counted google before).
+  const joinConds: SQL[] = [
+    eq(performanceRecords.creativeId, creatives.id),
+    inArray(performanceRecords.platform, [...PLATFORMS_WITH_CREATIVES]),
+  ];
   if (filters.from && filters.to) {
     joinConds.push(between(performanceRecords.date, filters.from, filters.to));
   }
@@ -425,10 +431,10 @@ export async function listCreativeSummary(
     createdAt: creatives.createdAt,
     creatorName: users.name,
     creatorEmail: users.email,
-    // Blended totals — canonical lib/metrics fragments over ALL platforms (the
-    // JOIN is intentionally not platform-filtered), so the Total is the combined
-    // figure across every platform regardless of which per-platform columns are
-    // shown.
+    // Blended totals — canonical lib/metrics fragments over every CREATIVE
+    // platform (the JOIN is scoped to PLATFORMS_WITH_CREATIVES, not to the
+    // selection), so the Total is the combined figure regardless of which
+    // per-platform columns are shown.
     totalSpend: sumSpend,
     totalImpressions: sumImpressions,
     totalClicks: sumClicks,

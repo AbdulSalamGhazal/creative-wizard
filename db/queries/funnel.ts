@@ -761,7 +761,12 @@ async function funnelFirstDay(
   f: FunnelFilters,
   acct: string,
 ): Promise<string | null> {
-  const c: SQL[] = [eq(performanceRecords.accountId, acct)];
+  const c: SQL[] = [
+    eq(performanceRecords.accountId, acct),
+    // whereFor's platform scope: the funnel has no google rows, so google's
+    // earlier records must not pull its leading edge back (audit, 2026-12-06).
+    inArray(performanceRecords.platform, [...PLATFORMS_WITH_CREATIVES]),
+  ];
   if (!f.includeExcluded) {
     c.push(eq(performanceRecords.excludedFromAggregates, false));
   }

@@ -21,7 +21,7 @@ vi.mock("@/lib/auth", () => ({
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { performanceRecords, uploadBatches } from "@/db/schema";
-import { campaignFunnel, funnelOverview } from "@/db/queries/funnel";
+import { campaignFunnel, funnelDaily, funnelOverview } from "@/db/queries/funnel";
 import { kpis, compareDimensions } from "@/db/queries/performance";
 import { listCreativeSummary } from "@/db/queries/summary";
 import { campaignRecordsByDay } from "@/db/queries/campaign";
@@ -202,6 +202,14 @@ describe("creative-level surfaces: the creative is ordinary, the DATA stays out"
     for (const platform of all.platforms) {
       expect(row!.perPlatform[platform]?.spend ?? null).toBeNull();
     }
+    // The Total too (2026-12-06): it counted google's 200 before.
+    expect(row!.total.spend).toBe(0); // a sum over no rows; the table shows "—" for 0 spend
+    expect(row!.total.conversions).toBeNull();
+    expect(row!.total.roas).toBeNull();
+    expect(row!.total.cpa).toBeNull();
+    // A creative that ran on instagram keeps its Total — instagram's alone.
+    const ig = all.rows.find((r) => r.creativeId === CREATIVE_1);
+    expect(ig!.total.spend).toBe(100);
   });
 
   it("…and still never builds a Google column group, even if one is asked for", async () => {
@@ -254,5 +262,32 @@ describe("a google campaign's records grouped by day keep NULL as NULL (2026-10-
     expect(day!.landingPageViews).toBeNull();
     expect(day!.addToCart).toBeNull();
     expect(day!.videoViews2s).toBeNull();
+  });
+});
+
+describe("the funnel's leading edge ignores google's records (2026-12-06)", () => {
+  // The fixtures' first creative-platform record is 2026-01-01. A google
+  // record a month earlier must not pull the funnel's live series back to it:
+  // the funnel has no google rows, so those days would be empty padding.
+  beforeAll(async () => {
+    await db.insert(performanceRecords).values({
+      accountId: ACCOUNT_A,
+      creativeId: GOOGLE_ONLY_CREATIVE,
+      platform: "google",
+      date: "2025-12-01",
+      campaignId: GOOGLE_CAMPAIGN,
+      spend: "50",
+      impressions: 500,
+      clicks: 50,
+      conversions: 5,
+      conversionValue: "250",
+      rawPayload: {},
+      uploadBatchId: GOOGLE_BATCH,
+    });
+  });
+
+  it("starts the filled series on the first non-google day", async () => {
+    const days = await funnelDaily({ from: "2025-12-01", to: "2026-01-31" }, { fillEdges: true });
+    expect(days[0]?.date).toBe("2026-01-01");
   });
 });

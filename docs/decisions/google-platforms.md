@@ -96,6 +96,15 @@ as it stood before the restructure.*
     siblings). This is a PLATFORM rule, not a creative one:
     a creative whose only spend is google's still appears on those surfaces,
     as an all-dash row, exactly like a creative that never ran there.
+    **Ads' blended Total is scoped the same way** (user decision, 2026-12-06):
+    its JOIN takes `PLATFORMS_WITH_CREATIVES`, not the user's selection, so the
+    Total still sums hidden creative platforms but never google — and the Rate
+    sort/filter, which read the Total, follow. The Total had counted google
+    since June (612f9c89, "Total = all platforms always"); the September rule
+    above never reached it, and its test checked the platform blocks only.
+    **The funnel's leading edge (`funnelFirstDay`) takes `whereFor`'s platform
+    scope too** — google's earlier records had pulled the live series back to
+    their first day, padding it with empty days (audit, 2026-12-06).
     **Brand/campaign granularity keeps google:** Dashboard, Trends over-time,
     Campaigns, Budget, Reconciliation. **Library shows everything**, google
     totals included.
