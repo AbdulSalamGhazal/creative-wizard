@@ -96,6 +96,87 @@ describe("buildDayGrid — one day against that day's plan", () => {
   });
 });
 
+describe("what a day is MEANT to spend — the whole plan, and the days still ahead", () => {
+  it("today before its upload is not reported by state, but still to be spent — with its plan", () => {
+    expect(cell("2026-10-23")).toMatchObject({
+      state: "not_reported",
+      upcoming: true,
+      plan: 200,
+      planAll: 200,
+    });
+    expect(cell("2026-10-28")).toMatchObject({ state: "future", upcoming: true, planAll: 200 });
+  });
+
+  it("a PAST day nobody uploaded is never upcoming", () => {
+    const stale = buildDayGrid(model, "2026-10-26").find((c) => c.date === "2026-10-23")!;
+    expect(stale).toMatchObject({ state: "not_reported", upcoming: false });
+  });
+
+  it("a partly reported day keeps the whole plan beside the part it is judged on", () => {
+    // The 20th: only Instagram reported — judged on its 100, planned 200 in all.
+    expect(cell("2026-10-20")).toMatchObject({ plan: 100, planAll: 200, upcoming: false });
+  });
+});
+
+describe("buildDayDetail — platforms by VOLUME", () => {
+  const sized = (platform: string, plannedSpend: number) => ({
+    platform,
+    objective: "Awareness" as const,
+    plannedSpend,
+  });
+  // Plans: Facebook $310/day-month (10 a day), Instagram 100 a day, TikTok 200 a day.
+  // Snapchat has spent before but is planned nothing.
+  const volume = buildRangeModel({
+    from: FROM,
+    to: TO,
+    series: {
+      spend: [
+        ...spend("facebook", "2026-10-22", () => 40),
+        ...spend("instagram", "2026-10-22", () => 90),
+        ...spend("tiktok", "2026-10-15", () => 500),
+        ...spend("snapchat", "2026-10-15", () => 5),
+      ],
+      days: [],
+    },
+    plans: [
+      {
+        ...plan([]),
+        allocations: [sized("facebook", 310), sized("instagram", 3100), sized("tiktok", 6200)],
+      },
+    ],
+    rate: 3.75,
+    platforms: [],
+    coverage: {
+      facebook: "2026-10-22",
+      instagram: "2026-10-22",
+      tiktok: "2026-10-15",
+      snapchat: "2026-10-15",
+    },
+    storeHorizon: null,
+    today: TODAY,
+  });
+  const order = (date: string) =>
+    buildDayDetail(volume, date, TODAY).platforms.map((p) => p.platform);
+
+  it("a reported day lists the biggest spender first", () => {
+    expect(order("2026-10-10")).toEqual(["tiktok", "instagram", "facebook", "snapchat"]);
+  });
+
+  it("the platforms that reported come first, then the ones still to report by their plan", () => {
+    // The 20th: Instagram 90 and Facebook 40 reported; TikTok (200 planned)
+    // and Snapchat (no plan) are owed.
+    expect(order("2026-10-20")).toEqual(["instagram", "facebook", "tiktok", "snapchat"]);
+  });
+
+  it("a day still ahead is ordered by plan, and a platform planned nothing is left out", () => {
+    expect(order("2026-10-28")).toEqual(["tiktok", "instagram", "facebook"]);
+  });
+
+  it("today before its upload still lists a platform with no plan — its figures are owed", () => {
+    expect(order(TODAY)).toEqual(["tiktok", "instagram", "facebook", "snapchat"]);
+  });
+});
+
 describe("a FINISHED month's unreported days", () => {
   it("the days after the last upload read not reported, never −100%", () => {
     const later = buildRangeModel({

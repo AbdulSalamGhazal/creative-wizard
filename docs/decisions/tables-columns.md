@@ -74,7 +74,9 @@
   plus `truncate`, and a closed vocabulary needs neither.
 - A flat DATA table is a `DataTable`. The only licences to leave it are a
   GROUPED header (the two twins: Ads summary, Reconciliation's Platforms), an
-  admin list with inline edit rows, and an editor or a pre-save preview —
+  admin list with inline edit rows, an editor or a pre-save preview, and a
+  one-record read-out whose rows are GROUPED or a receipt (a drawer's lines;
+  Daily's day panel: platform · bar · stages, 2026-12-06) —
   each named with its reason in `table-columns-coverage.test.ts`
   (`HAND_ROLLED_OK`), which fails on any other `<table>` (D22, 2026-10).
 - The consumer may keep the sort when the comparator is composite, when nulls

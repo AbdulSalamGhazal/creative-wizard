@@ -424,6 +424,12 @@ function pctOfScale(value: number, scale: number): number {
  * so the whole width is the scale and the tick is the target); `tone` forces
  * the tint where there is no deviation to judge (the reserve row).
  *
+ * Optional, for Daily's day panel: `trackToPlan` (with `scale`) ends the track
+ * at the row's own PLAN instead of spanning the axis — the rows of one day
+ * share one scale, so a track's length is that platform's size, a plan nobody
+ * has spent yet still shows how big it is, and a fill that runs past its track
+ * is overspend.
+ *
  * The aria-label says the whole thing in words, because a bar a screen reader
  * can't read is decoration.
  */
@@ -436,6 +442,7 @@ export function PaceBar({
   projection = null,
   reserve = 0,
   scale,
+  trackToPlan = false,
   tone,
   words: wordsOverride,
 }: {
@@ -453,11 +460,20 @@ export function PaceBar({
   reserve?: number;
   /** A ratio's axis: the bar runs 0..scale and the track spans all of it. */
   scale?: number;
+  /** With `scale`: the track ends at this row's plan rather than the axis's end. */
+  trackToPlan?: boolean;
   /** Override the tone when the row has no deviation of its own to judge. */
   tone?: PacingTone;
 }) {
   const max = scale ?? bar.plan + reserve;
-  const trackPct = scale !== undefined || reserve <= 0 ? 100 : pctOfScale(bar.plan, max);
+  const trackPct =
+    scale !== undefined
+      ? trackToPlan
+        ? pctOfScale(bar.plan, max)
+        : 100
+      : reserve <= 0
+        ? 100
+        : pctOfScale(bar.plan, max);
   const fill = pctOfScale(bar.actual, max);
   const tick = pctOfScale(bar.planToDate, max);
   const projected =
@@ -489,12 +505,14 @@ export function PaceBar({
     >
       {/* The track: the plan (or the whole axis, for a ratio). */}
       <div
-        className="absolute inset-y-0 left-0 rounded-full bg-surface-2"
+        // A track whose LENGTH is the reading (`trackToPlan`) is drawn a step
+        // stronger: unspent, it is the only mark on the row.
+        className={cn("absolute inset-y-0 left-0 rounded-full", trackToPlan ? "bg-line-2" : "bg-surface-2")}
         style={{ width: `${trackPct}%` }}
       />
       {/* The reserve tail: money carved out beyond the plan — an outline, not
           a track, because nothing is EXPECTED to be spent there. */}
-      {trackPct < 100 && (
+      {reserve > 0 && trackPct < 100 && (
         <div
           className="absolute inset-y-0 right-0 rounded-full border border-dashed border-line-2"
           style={{ left: `calc(${trackPct}% + 2px)` }}

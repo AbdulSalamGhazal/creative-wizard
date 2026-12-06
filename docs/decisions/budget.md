@@ -143,6 +143,16 @@
   reported" — never zero, never −100%, in a finished month too. Cells are
   tinted through `pacingTone` only (direction × strong/faint) with the
   magnitude printed — never a gradient.
+- **Daily's day panel is ONE table — Planned · Spent · vs plan** (2026-12-06,
+  user decisions): the day, each platform and each of its stages share the
+  three columns, named once; the ONLY percentage is over/under plan (size is
+  the bar, never a share-of-day figure). Platforms are by VOLUME
+  (`buildDayDetail`: reported ones by spend, then the ones still to report by
+  plan); a platform's stages stay in funnel order and are always listed. A day
+  STILL TO BE SPENT (`DayCell.upcoming`: nothing reported, today or later)
+  shows the PLAN — the day's own planned amount, never a catch-up figure —
+  for the day, every platform and every stage, in the panel and in its
+  calendar cell; only a PAST unreported day reads "not reported".
 - **Review judges CLOSED months only, against TWO baselines** (user decision;
   `buildMonthReview`, `lib/budget-review.ts`): the FINAL plan (what the month
   ended up planned as) and the FIRST plan on record (`planRevisionStats`: the
@@ -1145,3 +1155,53 @@ the elapsed fraction is 0. Unit-pinned in `lib/budget.test.ts`.
 **MCP: not relevant** — no new data. `get_budget` reads the plan through
 `buildPlanSeries`, which now also carries days off; no tool describes the
 weight range.
+
+### Daily's day panel: one table, and the plan on the days ahead (2026-12-06)
+
+The user's report, on the panel beside the calendar: the lines read
+"$505 of $290 +$214 (+74%)" and it was not clear what the percentage was;
+platforms sat in a fixed order; and today (before its upload) said only "Not
+reported yet", while a later day gave each platform as "not uploaded yet ·
+$286 planned" with no stage breakdown — so the page could not answer "what
+should I spend today?".
+
+**What changed** (`DayPanel`, now its own file `components/budget/day-panel.tsx`;
+`lib/budget-daily.ts`). The panel is a table with the columns named once —
+Planned · Spent · vs plan — shared by a Total row, each platform and each of
+its stages (a stage row now has its own difference; a single-stage platform
+still lists its stage). Under each platform the house `PaceBar` draws the same
+two figures: the track is the plan, the fill what was spent, the tick the
+plan's end (so a fill past it is overspend; the direction colour appears only
+past the 15% threshold). The bars share one scale through the new
+`trackToPlan` prop, so the longest is the biggest platform and an unspent plan
+still shows its size. `buildDayDetail` orders platforms by volume. While the
+panel is narrower than 24rem the percentage sits under the amount, so names
+never truncate on a phone. A day still to be spent is the
+same table with the Planned column alone; the Spent and vs plan columns arrive
+with the upload. `DayCell` gained `planAll` (the whole day's plan) and
+`upcoming`; today's calendar cell shows its planned amount like the days after
+it. In SAR the unit is printed once, in the table's header.
+
+**Decided by the user:** "should spend" is the PLAN's amount for the day (not
+a catch-up amount — Today's board carries that); one percentage only; today's
+calendar cell reads like an upcoming day; the stage breakdown must be plain for
+every platform.
+
+**Judgment calls.**
+- The partly-reported rule is unchanged: the Total row compares only the
+  platforms that reported; the rest show their plan and "not uploaded yet".
+- On a day still AHEAD a platform with nothing planned is left out (it was
+  listed as "not uploaded yet"); today and past days still list it.
+- The bar is the pace board's `PaceBar` extended, not a second bar — the
+  mockup drew an outline and a grey on-track fill; the house bar's track, tick
+  and brand-coloured on-track fill say the same thing in the board's grammar.
+- The panel is a hand-rolled `<table>`, named in `HAND_ROLLED_OK`: its rows
+  are grouped (platform · bar · stages · results), which `DataTable` has no
+  shape for, and there is nothing to sort or hide.
+- A month with nothing reported opens on TODAY when today is in it (it opened
+  on the 1st).
+- The results line names its figures ("12 purchases · 3.1× ROAS · $55.00 CPA").
+- The month-to-date footer is a row of the same table ("Oct 1–14").
+
+**MCP: not relevant** — presentation only; `get_budget` already reads the
+same model, and no new figure exists.

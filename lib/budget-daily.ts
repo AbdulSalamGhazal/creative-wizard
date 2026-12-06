@@ -42,6 +42,17 @@ export interface DayCell {
   state: DayState;
   /** The reporting platforms' plan for the day (the whole plan on a future day). */
   plan: number;
+  /**
+   * The WHOLE day's plan — every in-scope platform, reported or not. What the
+   * day is meant to spend; `plan` is the part of it a verdict may be drawn on.
+   */
+  planAll: number;
+  /**
+   * Still to be spent: nothing reported and the day is today or later. Today
+   * before its upload is `not_reported` by state, but it reads as the plan it
+   * is waiting on (2026-12-06) — a PAST day nobody uploaded never does.
+   */
+  upcoming: boolean;
   /** Null when nothing is reported for the day. */
   actual: number | null;
   /** actual − plan (null unless judged). */
@@ -80,12 +91,19 @@ export function buildDayGrid(model: RangeModel, today: string): DayCell[] {
   return isoDaysBetween(model.from, model.to).map((date) => {
     const reporters = keys.filter((p) => reportedOn(model, p, date));
     const reporting = reporters.length;
-    const base = { date, reporting, platforms: keys.length };
+    const planAll = round2(at(model.planSpendPerDay, TOTAL_SERIES_KEY, date) ?? 0);
+    const base = {
+      date,
+      reporting,
+      platforms: keys.length,
+      planAll,
+      upcoming: reporting === 0 && date >= today,
+    };
     if (reporting === 0) {
       return {
         ...base,
         state: date > today ? ("future" as const) : ("not_reported" as const),
-        plan: round2(at(model.planSpendPerDay, TOTAL_SERIES_KEY, date) ?? 0),
+        plan: planAll,
         actual: null,
         delta: null,
         deviation: null,
@@ -136,6 +154,11 @@ export interface DayPlatform extends DayLine {
 export interface DayDetail {
   date: string;
   cell: DayCell;
+  /**
+   * By VOLUME (2026-12-06): the platforms that reported the day, most spent
+   * first; then the ones still to report, most planned first. A platform's
+   * buckets stay in funnel order.
+   */
   platforms: DayPlatform[];
   /** The range through this day: actual against each platform's own expectation. */
   toDate: { actual: number; expected: number; delta: number; deviation: number | null };
@@ -150,6 +173,15 @@ function line(plan: number, actual: number): DayLine {
   };
 }
 
+/**
+ * Reported platforms first, by what they spent; the rest by what they are
+ * planned. `sort` is stable, so equal volumes keep the canonical platform order.
+ */
+function byVolume(a: DayPlatform, b: DayPlatform): number {
+  if (a.reported !== b.reported) return a.reported ? -1 : 1;
+  return a.reported ? b.actual - a.actual : b.plan - a.plan;
+}
+
 /** Everything about ONE day: each platform, its buckets, and the range to date. */
 export function buildDayDetail(model: RangeModel, date: string, today: string): DayDetail {
   const cell =
@@ -158,6 +190,8 @@ export function buildDayDetail(model: RangeModel, date: string, today: string): 
       date,
       state: "future",
       plan: 0,
+      planAll: 0,
+      upcoming: date >= today,
       actual: null,
       delta: null,
       deviation: null,
@@ -199,7 +233,12 @@ export function buildDayDetail(model: RangeModel, date: string, today: string): 
   return {
     date,
     cell,
-    platforms: platforms.filter((p) => p.plan > 0 || p.actual > 0 || !p.reported),
+    // A platform that hasn't uploaded a day it could have is listed even with
+    // no plan (its figures are owed); on a day still ahead, a platform with
+    // nothing planned has nothing to say.
+    platforms: platforms
+      .filter((p) => p.plan > 0 || p.actual > 0 || (!p.reported && date <= today))
+      .sort(byVolume),
     toDate: {
       actual: round2(actualToDate),
       expected: round2(expectedToDate),
