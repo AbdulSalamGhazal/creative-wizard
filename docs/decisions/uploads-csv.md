@@ -383,7 +383,19 @@ SheetJS inflates the whole workbook before anything else runs, so a 4 MB
 "zip bomb" could take the function's memory down. `parseXlsx` now reads the
 zip's central directory first (`zipDeclaredSize`) and refuses a workbook that
 declares more than 200 MB unpacked (`MAX_XLSX_UNPACKED_BYTES`) with E001 —
-"too large once opened". Real 4 MB workbooks unpack to ~10–40 MB. The
-`xlsx` package itself (0.18.5) carries two advisories (prototype pollution,
-ReDoS) whose fix ships only from SheetJS's own CDN, not npm — a dependency
-source change awaiting the user's go-ahead.
+"too large once opened". Real 4 MB workbooks unpack to ~10–40 MB.
+
+### SheetJS from its own CDN, 0.18.5 → 0.20.3 (2026-12-06, user-approved)
+
+npm's last `xlsx` is 0.18.5, which carries two advisories on exactly what
+this app does — parsing an uploaded file on the server (prototype pollution,
+GHSA-4r6h-8v6p-xvw6; ReDoS, GHSA-5pgg-2g8v-p4x9). SheetJS publishes the fixed
+releases only at cdn.sheetjs.com, so `package.json` names that tarball and
+the lockfile pins its sha512. **To upgrade later, change the tarball URL —
+`npm update` will never move it.** Same library, same API: the conversion
+layer needed no change. Checked against a workbook written by openpyxl (not
+SheetJS, so the test isn't the library reading itself): every cell's type,
+value and number format reads identically in both versions, and `parseFile`
+gives the same rows. The one difference is in `sheet_to_json`, which in
+0.20 hands date-formatted cells back as `Date`s — `parseXlsx` already turns
+those cells into ISO strings before calling it, which is why nothing moved.
