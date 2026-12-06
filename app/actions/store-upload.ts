@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { storeOrders, storeUploadBatches } from "@/db/schema";
 import { can, requirePermission } from "@/lib/auth";
@@ -341,9 +341,19 @@ export async function rollbackStoreBatch(
         );
       // Deletes only rows this batch INSERTED — updated rows kept their original
       // batch id, so they survive (updates aren't rollback-able, same as ads).
+      // The feed check is repeated here: a webhook that commits between the
+      // detach above and this delete would otherwise lose its order — the
+      // detach never saw it, and READ COMMITTED lets the delete see it
+      // (audit, 2026-12-06).
       const rows = await tx
         .delete(storeOrders)
-        .where(and(eq(storeOrders.accountId, acct), eq(storeOrders.uploadBatchId, parsed.data)))
+        .where(
+          and(
+            eq(storeOrders.accountId, acct),
+            eq(storeOrders.uploadBatchId, parsed.data),
+            isNull(storeOrders.connectorUpdatedAt),
+          ),
+        )
         .returning({ id: storeOrders.id });
       // Notify like the ads rollback does (D30) — in the same transaction as
       // the delete, so nobody is told about a rollback that didn't happen.

@@ -118,6 +118,14 @@
   never makes the rows stop summing to the total.
 - The order-cleanup tool deletes EXACTLY the previewed count or nothing —
   the ads tool's rule (`lib/cleanup-guard.ts`, uploads-csv.md).
+- **The order-cleanup tool deletes whatever its filter matches, feed orders
+  included** (user decision, 2026-12-06) — even by batch, where a rollback
+  of the same batch DETACHES the orders the feed has since written and keeps
+  them. Cleanup is the deliberate "delete these orders" tool; a deleted feed
+  order comes back on the feed's next write of it. A ROLLBACK never deletes a
+  feed-held order: its delete repeats the `connector_updated_at IS NULL`
+  check, and its warning count (`storeBatchRowsUpdatedSince`) leaves those
+  orders out.
 - **UTMs (`/store/utms`, 2026-10-25) buckets EXACTLY as Reconciliation does**
   — the same LEFT JOIN on the unique `(account_id, raw_value)` source
   mapping, the same platform expression. Its only refinement is that

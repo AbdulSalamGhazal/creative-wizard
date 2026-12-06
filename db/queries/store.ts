@@ -920,6 +920,11 @@ export async function storeBatchRowsUpdatedSince(
       and(
         eq(storeOrders.accountId, accountId),
         eq(storeOrders.uploadBatchId, batchId),
+        // An order the feed has written is DETACHED by a rollback, not deleted,
+        // so its newer values are not lost — and the feed's write bumps
+        // updated_at, which counted it here as "updated by a later upload"
+        // (audit, 2026-12-06).
+        sql`${storeOrders.connectorUpdatedAt} IS NULL`,
         // Compared INSIDE SQL against the batch's stored timestamp — a JS
         // round-trip truncates microseconds and would report every freshly
         // inserted order as already revised.

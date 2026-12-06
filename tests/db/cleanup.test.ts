@@ -130,5 +130,13 @@ describe("rollback since-updated counts", () => {
       .set({ updatedAt: new Date(batch!.uploadedAt.getTime() + 60_000) })
       .where(eq(storeOrders.orderId, "RB1"));
     expect(await storeBatchRowsUpdatedSince(ACCOUNT_A, batchId)).toBe(1);
+
+    // The Salla feed writing it instead is NOT counted: a rollback detaches
+    // a feed-held order and keeps it, so nothing newer is lost (2026-12-06).
+    await db
+      .update(storeOrders)
+      .set({ connectorUpdatedAt: new Date(batch!.uploadedAt.getTime() + 120_000) })
+      .where(eq(storeOrders.orderId, "RB1"));
+    expect(await storeBatchRowsUpdatedSince(ACCOUNT_A, batchId)).toBe(0);
   });
 });
