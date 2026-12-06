@@ -286,16 +286,21 @@ export interface TokenPair {
  * code's row id for a fresh grant, and carries over through every rotation —
  * that lineage is what reuse detection and the user's Revoke button act on.
  */
-async function issueTokenPair(args: {
-  familyId: string;
-  clientId: string;
-  userId: string;
-  scope: string;
-}): Promise<TokenPair> {
+type Exec = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function issueTokenPair(
+  args: {
+    familyId: string;
+    clientId: string;
+    userId: string;
+    scope: string;
+  },
+  exec: Exec = db,
+): Promise<TokenPair> {
   const accessToken = randomSecret(ACCESS_TOKEN_PREFIX);
   const refreshToken = randomSecret(REFRESH_TOKEN_PREFIX);
   const now = Date.now();
-  await db.insert(oauthTokens).values([
+  await exec.insert(oauthTokens).values([
     {
       kind: "access",
       tokenHash: hashSecret(accessToken),
@@ -328,8 +333,8 @@ async function issueTokenPair(args: {
  * Revoke every un-revoked token in a family. Used by reuse detection, by code
  * replay, and by the user's Revoke button — one lineage, one kill switch.
  */
-export async function revokeTokenFamily(familyId: string): Promise<number> {
-  const rows = await db
+export async function revokeTokenFamily(familyId: string, exec: Exec = db): Promise<number> {
+  const rows = await exec
     .update(oauthTokens)
     .set({ revokedAt: new Date() })
     .where(and(eq(oauthTokens.familyId, familyId), isNull(oauthTokens.revokedAt)))
@@ -402,69 +407,80 @@ export async function exchangeAuthorizationCode(
   // THE ATOMIC CONSUME. One statement claims the code; two concurrent
   // exchanges cannot both win, because only one UPDATE sees `consumed_at IS
   // NULL`. A read-then-write here would be the replay bug this guards against.
-  const [claimed] = await db
-    .update(oauthCodes)
-    .set({ consumedAt: now })
-    .where(
-      and(
-        eq(oauthCodes.codeHash, codeHash),
-        isNull(oauthCodes.consumedAt),
-        // Drizzle's own comparator, not a raw template: a JS Date can't be bound
-        // inside `sql` by the postgres driver.
-        gt(oauthCodes.expiresAt, now),
-      ),
-    )
-    .returning({
-      id: oauthCodes.id,
-      clientId: oauthCodes.clientId,
-      userId: oauthCodes.userId,
-      redirectUri: oauthCodes.redirectUri,
-      codeChallenge: oauthCodes.codeChallenge,
-      scope: oauthCodes.scope,
-    });
-
-  if (!claimed) {
-    // Why did it fail? An ALREADY-CONSUMED code is a replay: either the client
-    // is buggy or someone stole the code, and in both cases the safe move is to
-    // kill what that code produced (RFC 6749 §10.5 / OAuth 2.1 §4.1.3).
-    const [existing] = await db
-      .select({
+  //
+  // The claim and the token issue share ONE transaction (audit round 6,
+  // 2026-12-06). Apart, a replay landing between them saw the code consumed,
+  // revoked a family that had no tokens yet, and the winner's pair was then
+  // issued alive. Together, the replay's UPDATE waits on the row lock until
+  // the pair is committed, so its revocation catches the pair.
+  const granted = await db.transaction(async (tx): Promise<GrantResult | null> => {
+    const [claimed] = await tx
+      .update(oauthCodes)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(oauthCodes.codeHash, codeHash),
+          isNull(oauthCodes.consumedAt),
+          // Drizzle's own comparator, not a raw template: a JS Date can't be bound
+          // inside `sql` by the postgres driver.
+          gt(oauthCodes.expiresAt, now),
+        ),
+      )
+      .returning({
         id: oauthCodes.id,
-        consumedAt: oauthCodes.consumedAt,
-        expiresAt: oauthCodes.expiresAt,
-      })
-      .from(oauthCodes)
-      .where(eq(oauthCodes.codeHash, codeHash))
-      .limit(1);
-    if (existing?.consumedAt) {
-      await revokeTokenFamily(existing.id);
-      return fail("invalid_grant", "Authorization code already used.");
+        clientId: oauthCodes.clientId,
+        userId: oauthCodes.userId,
+        redirectUri: oauthCodes.redirectUri,
+        codeChallenge: oauthCodes.codeChallenge,
+        scope: oauthCodes.scope,
+      });
+    if (!claimed) return null;
+
+    // Bindings. A code issued to client A is useless to client B, and it only
+    // works at the exact redirect_uri it was minted for.
+    if (claimed.clientId !== client.id) {
+      await revokeTokenFamily(claimed.id, tx);
+      return fail("invalid_grant", "Authorization code was issued to another client.");
     }
-    if (existing) return fail("invalid_grant", "Authorization code expired.");
-    return fail("invalid_grant", "Authorization code is invalid.");
-  }
+    if (claimed.redirectUri !== input.redirectUri) {
+      return fail("invalid_grant", "redirect_uri does not match the authorization request.");
+    }
+    // PKCE: the verifier must hash to the challenge recorded at authorize time.
+    if (s256Challenge(input.codeVerifier) !== claimed.codeChallenge) {
+      return fail("invalid_grant", "PKCE verification failed.");
+    }
 
-  // Bindings. A code issued to client A is useless to client B, and it only
-  // works at the exact redirect_uri it was minted for.
-  if (claimed.clientId !== client.id) {
-    await revokeTokenFamily(claimed.id);
-    return fail("invalid_grant", "Authorization code was issued to another client.");
-  }
-  if (claimed.redirectUri !== input.redirectUri) {
-    return fail("invalid_grant", "redirect_uri does not match the authorization request.");
-  }
-  // PKCE: the verifier must hash to the challenge recorded at authorize time.
-  if (s256Challenge(input.codeVerifier) !== claimed.codeChallenge) {
-    return fail("invalid_grant", "PKCE verification failed.");
-  }
-
-  const pair = await issueTokenPair({
-    familyId: claimed.id,
-    clientId: client.id,
-    userId: claimed.userId,
-    scope: claimed.scope ?? DEFAULT_SCOPE,
+    const pair = await issueTokenPair(
+      {
+        familyId: claimed.id,
+        clientId: client.id,
+        userId: claimed.userId,
+        scope: claimed.scope ?? DEFAULT_SCOPE,
+      },
+      tx,
+    );
+    return { ok: true, ...pair };
   });
-  return { ok: true, ...pair };
+  if (granted) return granted;
+
+  // Why did it fail? An ALREADY-CONSUMED code is a replay: either the client
+  // is buggy or someone stole the code, and in both cases the safe move is to
+  // kill what that code produced (RFC 6749 §10.5 / OAuth 2.1 §4.1.3).
+  const [existing] = await db
+    .select({
+      id: oauthCodes.id,
+      consumedAt: oauthCodes.consumedAt,
+      expiresAt: oauthCodes.expiresAt,
+    })
+    .from(oauthCodes)
+    .where(eq(oauthCodes.codeHash, codeHash))
+    .limit(1);
+  if (existing?.consumedAt) {
+    await revokeTokenFamily(existing.id);
+    return fail("invalid_grant", "Authorization code already used.");
+  }
+  if (existing) return fail("invalid_grant", "Authorization code expired.");
+  return fail("invalid_grant", "Authorization code is invalid.");
 }
 
 // ---- Grant: refresh_token ---------------------------------------------------

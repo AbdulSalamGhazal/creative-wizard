@@ -86,12 +86,47 @@ function rateLimited(): Response {
   );
 }
 
-/** Bearer-authenticate, rate-limit, then run the MCP handler as the token owner. */
+/**
+ * The most one MCP request may carry (audit round 6, 2026-12-06). A tool call
+ * is a few hundred bytes; the pinned SDK (1.26, held by mcp-handler 1.x) sets
+ * no body or JSON-RPC batch limit of its own and can exhaust memory validating
+ * an oversized one (GHSA-f897-62hf-6gxq, GHSA-46jr-4wx8-v453). These two caps
+ * close that here until the SDK upgrade, which is its own change.
+ */
+const MAX_MCP_BODY_BYTES = 256 * 1024;
+const MAX_MCP_BATCH = 20;
+
+function tooLarge(): Response {
+  return Response.json(
+    { jsonrpc: "2.0", error: { code: -32600, message: "Request too large." }, id: null },
+    { status: 413 },
+  );
+}
+
+/** The request again with its body read once and checked, or null when it's over a cap. */
+async function capped(req: Request): Promise<Request | null> {
+  if (req.method !== "POST") return req;
+  const declared = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_MCP_BODY_BYTES) return null;
+  const body = await req.text();
+  if (new TextEncoder().encode(body).byteLength > MAX_MCP_BODY_BYTES) return null;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (Array.isArray(parsed) && parsed.length > MAX_MCP_BATCH) return null;
+  } catch {
+    // Not JSON: the handler answers that with its own parse error.
+  }
+  return new Request(req.url, { method: req.method, headers: req.headers, body });
+}
+
+/** Bearer-authenticate, rate-limit, cap the body, then run the MCP handler as the token owner. */
 async function handle(req: Request): Promise<Response> {
   const actor = await authenticate(req);
   if (!actor) return unauthorized(req);
   if (!rateLimitOk(actor.tokenId)) return rateLimited();
-  return runWithMcpActor(actor, () => mcpHandler(req));
+  const checked = await capped(req);
+  if (!checked) return tooLarge();
+  return runWithMcpActor(actor, () => mcpHandler(checked));
 }
 
 export { handle as GET, handle as POST, handle as DELETE };

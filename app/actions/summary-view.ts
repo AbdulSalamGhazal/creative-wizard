@@ -7,6 +7,7 @@ import { requireAuth } from "@/lib/auth";
 import { summaryViews } from "@/db/schema";
 import { getSummaryView } from "@/db/queries/summary-views";
 import { createSummaryViewSchema } from "@/validators/summary-view";
+import { uuidSchema } from "@/validators/shared";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
 import { getActiveAccountId } from "@/lib/tenant";
 import { actionError } from "@/lib/action-error";
@@ -101,7 +102,7 @@ export async function deleteSummaryView(
 ): Promise<ViewMutationResult> {
   try {
     const user = await requireAuth();
-    if (!z_uuid(id)) return { ok: false, error: "Invalid id." };
+    if (!uuidSchema.safeParse(id).success) return { ok: false, error: "Invalid id." };
 
     const acct = await getActiveAccountId();
     const view = await getSummaryView(id);
@@ -147,7 +148,7 @@ export async function deleteSummaryView(
 export async function setDefaultView(id: string): Promise<ViewMutationResult> {
   try {
     const user = await requireAuth();
-    if (!z_uuid(id)) return { ok: false, error: "Invalid id." };
+    if (!uuidSchema.safeParse(id).success) return { ok: false, error: "Invalid id." };
 
     const acct = await getActiveAccountId();
     const view = await getSummaryView(id);
@@ -205,7 +206,3 @@ export async function setDefaultView(id: string): Promise<ViewMutationResult> {
   }
 }
 
-/** Tiny UUID check without pulling zod into this hot path twice. */
-function z_uuid(s: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
-}

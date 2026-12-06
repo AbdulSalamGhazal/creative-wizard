@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
-import { numberToPlainString, parseFile, xlsxFailure } from "@/csv/parse";
+import {
+  MAX_XLSX_UNPACKED_BYTES,
+  numberToPlainString,
+  parseFile,
+  xlsxFailure,
+  zipDeclaredSize,
+} from "@/csv/parse";
 import { runPipeline } from "@/csv/pipeline";
 import { runStorePipeline } from "@/store/pipeline";
 import { parsePlanCsvMatrix, planCsvHeader, planCsvRows } from "@/lib/budget-plan-csv";
@@ -28,6 +34,27 @@ const xlsx = (bytes: Uint8Array, fileName = "upload.xlsx") =>
   parseFile({ content: bytes, fileName, byteLength: bytes.byteLength });
 
 describe("xlsx → rows (the one conversion layer)", () => {
+  it("refuses a workbook that declares it unpacks past the cap (a zip bomb), before SheetJS opens it", () => {
+    const bytes = book({ Sheet1: [["Ad name"], ["URJ_VID_001"]] });
+    const real = zipDeclaredSize(bytes);
+    expect(real).not.toBeNull();
+    expect(real!).toBeGreaterThan(0);
+    expect(real!).toBeLessThan(MAX_XLSX_UNPACKED_BYTES);
+    // Rewrite the first central-directory entry's uncompressed size to ~4 GB.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let cd = -1;
+    for (let i = 0; i < bytes.byteLength - 4; i++) {
+      if (view.getUint32(i, true) === 0x02014b50) {
+        cd = i;
+        break;
+      }
+    }
+    view.setUint32(cd + 24, 0xf0000000, true);
+    const res = xlsx(bytes);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.code).toBe("E001");
+  });
+
   it("reads a sheet as header + body rows of strings", () => {
     const res = xlsx(book({ Sheet1: [["Ad name", "Day"], ["URJ_VID_001", "2026-05-01"]] }));
     expect(res.ok).toBe(true);

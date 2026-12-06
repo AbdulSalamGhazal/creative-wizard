@@ -665,3 +665,13 @@ are ranked bars, not tables, and Products is a `DataTable` with its own
 columns key. The MCP's `get_store` gained `by_status`, `by_city`,
 `by_coupon`, `by_shipping_company`, `outcomes`, `customers`,
 `promotions_sar` and `gross_profit`, and every split carries `lost_orders`.
+
+### The Products sheet download gets the formula guard (2026-12-06, audit)
+
+`productSheetCsv` wrote cells raw while every other export went through
+`neutralizeFormula`: a Salla name or SKU starting with = + - @ would run
+when the sheet was opened in Excel. It now writes those with a leading
+apostrophe like the rest, and `readProductSheet` strips that apostrophe back
+off, so the template still round-trips (pinned in `product-sheet.test.ts`).
+The bulk-creative template builds its rows through `matrixToCsv` for the same
+reason.

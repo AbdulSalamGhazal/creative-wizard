@@ -10,6 +10,7 @@ import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
 import { getActiveAccountId } from "@/lib/tenant";
 import { actionError } from "@/lib/action-error";
 import { angleNameSchema } from "@/validators/angle";
+import { uuidSchema } from "@/validators/shared";
 
 export interface AngleMutationResult {
   ok: boolean;
@@ -85,6 +86,7 @@ export async function renameAngle(
     const next = parsed.data;
     const acct = await getActiveAccountId();
 
+    if (!uuidSchema.safeParse(id).success) return { ok: false, error: "Angle not found." };
     const angle = await getAngle(id);
     if (!angle) return { ok: false, error: "Angle not found." };
     if (angle.name === next) return { ok: true };
@@ -143,6 +145,7 @@ export async function deleteAngle(id: string): Promise<AngleMutationResult> {
   try {
     const user = await requirePermission("catalog.angles");
     const acct = await getActiveAccountId();
+    if (!uuidSchema.safeParse(id).success) return { ok: false, error: "Angle not found." };
     const angle = await getAngle(id);
     if (!angle) return { ok: false, error: "Angle not found." };
 

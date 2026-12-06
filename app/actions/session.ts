@@ -22,6 +22,17 @@ import {
   SIGNIN_THROTTLE_WINDOW_MS,
 } from "@/db/queries/auth";
 
+/**
+ * A bcrypt hash of a throwaway password, made once per instance at the real
+ * cost, for `signIn` to compare against when the email has no account — so
+ * both answers take the same time (audit round 6).
+ */
+let dummyHashPromise: Promise<string> | null = null;
+function dummyHash(): Promise<string> {
+  dummyHashPromise ??= hashPassword("no-such-account-timing-pad");
+  return dummyHashPromise;
+}
+
 export interface SignInResult {
   ok: boolean;
   error?: string;
@@ -115,6 +126,9 @@ export async function signIn(formData: FormData): Promise<SignInResult> {
     .limit(1);
 
   if (!row) {
+    // Spend the same bcrypt time a real account would, so an unknown address
+    // can't be told from a known one by how fast the answer comes back.
+    await verifyPassword(password, await dummyHash());
     await auditAnonymous(AUDIT_ACTIONS.AUTH_SIGNIN_FAILED, null, { reason: "user_not_found" });
     return { ok: false, error: genericError };
   }

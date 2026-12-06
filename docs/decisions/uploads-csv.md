@@ -376,3 +376,14 @@ is now the brand's (`accounts.usd_to_sar_rate`, Configuration → Brands); the
 validate route reads it and the pipeline takes it as `sarPerUsd`. The
 constant is gone. A past upload is unaffected: its rows are USD and its audit
 names the rate it used.
+
+### A cap on how big an .xlsx may unpack to (2026-12-06, audit)
+
+SheetJS inflates the whole workbook before anything else runs, so a 4 MB
+"zip bomb" could take the function's memory down. `parseXlsx` now reads the
+zip's central directory first (`zipDeclaredSize`) and refuses a workbook that
+declares more than 200 MB unpacked (`MAX_XLSX_UNPACKED_BYTES`) with E001 —
+"too large once opened". Real 4 MB workbooks unpack to ~10–40 MB. The
+`xlsx` package itself (0.18.5) carries two advisories (prototype pollution,
+ReDoS) whose fix ships only from SheetJS's own CDN, not npm — a dependency
+source change awaiting the user's go-ahead.

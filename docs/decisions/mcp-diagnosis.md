@@ -270,3 +270,21 @@ null while the page says "Incomplete". The ONE tool that checks a grant:
 `price_structure.view`, because the module's three grants are its only door
 in the app. `coverage.ts`: `price-structure` and `price-structure-actual` →
 `get_actual_cml`. Pinned by `tests/db/mcp.test.ts`.
+
+### Security round of the system audit (2026-12-06)
+
+- **Body caps on `/api/mcp`.** The pinned SDK (1.26, held exactly by
+  mcp-handler 1.1) has advisories for unbounded request bodies and JSON-RPC
+  batches. Until the SDK upgrade (mcp-handler 2 moves to
+  `@modelcontextprotocol/server` v2 — a migration of its own), the route
+  refuses, AFTER authentication, a body over 256 KB or a batch over 20 with
+  a 413. The SDK's other advisories don't apply here: no experimental tasks,
+  its own bearer auth unused (ours is `authenticate`), and it is never a
+  client.
+- **OAuth code replay.** The code claim and the token issue are now one
+  transaction: a replay that arrived between them used to revoke a family
+  with no tokens yet, leaving the winner's pair alive.
+- **Open registration is bounded per row**: every `redirect_uris` entry ≤
+  2048 chars, `grant_types`/`response_types` ≤ 10 entries of ≤ 64. The NUMBER
+  of registrations is still unbounded (no per-address limit) — noted, not
+  built. The MCP rate limit is in-memory per instance, as before.

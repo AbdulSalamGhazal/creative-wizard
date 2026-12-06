@@ -257,7 +257,55 @@ export function xlsxFailure(err: unknown): ValidationError {
   };
 }
 
+/**
+ * The most an .xlsx may unpack to (audit round 6, 2026-12-06). A 4 MB upload
+ * of real spreadsheet XML unpacks to ~10–40 MB; a "zip bomb" built to unpack
+ * to gigabytes would take the function's memory down before SheetJS returned.
+ * 200 MB refuses only the bomb.
+ */
+export const MAX_XLSX_UNPACKED_BYTES = 200 * 1024 * 1024;
+
+/**
+ * The total uncompressed size a zip's central directory DECLARES, or null when
+ * it isn't a readable zip (SheetJS then reports it as it always has). ZIP64
+ * sizes (0xFFFFFFFF) count as infinite: no spreadsheet under 4 MB needs them.
+ */
+export function zipDeclaredSize(bytes: Uint8Array): number | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // End-of-central-directory record: 22 bytes + an optional comment of ≤ 65535.
+  let eocd = -1;
+  for (let i = bytes.byteLength - 22; i >= Math.max(0, bytes.byteLength - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return null;
+  const entries = view.getUint16(eocd + 10, true);
+  let at = view.getUint32(eocd + 16, true);
+  let total = 0;
+  for (let n = 0; n < entries; n++) {
+    if (at + 46 > bytes.byteLength || view.getUint32(at, true) !== 0x02014b50) return null;
+    const size = view.getUint32(at + 24, true);
+    if (size === 0xffffffff) return Number.POSITIVE_INFINITY;
+    total += size;
+    at += 46 + view.getUint16(at + 28, true) + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return total;
+}
+
 function parseXlsx(bytes: Uint8Array): ParseResult {
+  const unpacked = hasXlsxMagic(bytes) ? zipDeclaredSize(bytes) : null;
+  if (unpacked !== null && unpacked > MAX_XLSX_UNPACKED_BYTES) {
+    return {
+      ok: false,
+      error: {
+        code: "E001",
+        severity: "FATAL",
+        message: "This Excel file is too large once opened. Save it as CSV, or split it into smaller files.",
+      },
+    };
+  }
   let workbook: XLSX.WorkBook;
   try {
     // Dates are read as Excel stores them — a SERIAL number in a date-format

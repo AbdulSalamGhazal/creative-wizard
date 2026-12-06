@@ -17,7 +17,7 @@ import { toastActionFailure } from "@/lib/action-toast";
 import { useNavTransition } from "@/lib/nav-progress";
 import { plural } from "@/lib/format";
 import { DownloadCsvButton } from "@/components/ui/download-csv-button";
-import { rowsToCsv, todayStamp } from "@/lib/csv-export";
+import { matrixToCsv, rowsToCsv, todayStamp } from "@/lib/csv-export";
 import { cn } from "@/lib/utils";
 import { panelClass } from "@/components/ui/panel";
 
@@ -90,12 +90,16 @@ export function BulkCreativeImport({ products }: Props) {
 
   const downloadTemplate = () => {
     const sampleProduct = products[0] ?? "Your Product";
-    const lines = [
-      "name,product,type,launch_date,angles",
-      `URJ_VID_100,${sampleProduct},video,2026-05-01,launch;ugc`,
-      `URJ_IMG_101,${sampleProduct},image,,evergreen`,
-    ];
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    // Through the shared writer: a product name with a comma stays one cell,
+    // and one starting with = + - @ is written as text.
+    const csv = matrixToCsv(
+      ["name", "product", "type", "launch_date", "angles"],
+      [
+        ["URJ_VID_100", sampleProduct, "video", "2026-05-01", "launch;ugc"],
+        ["URJ_IMG_101", sampleProduct, "image", "", "evergreen"],
+      ],
+    );
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

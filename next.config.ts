@@ -12,6 +12,26 @@ const nextConfig: NextConfig = {
     // its multipart wrapping fits.
     serverActions: { bodySizeLimit: "4.5mb" },
   },
+  // Security headers (audit round 6, 2026-12-06). The safe set only: no page
+  // may be framed (clickjacking — nothing embeds the app), no MIME sniffing,
+  // no full URL (with its brand and ids) leaked to other sites, HTTPS pinned
+  // for two years, and no camera/mic/location. A script-src CSP is NOT here:
+  // Next's inline bootstrap scripts need nonces, a change of its own.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   images: {
     // Creative thumbnails are uploaded to Vercel Blob, served from
     // <store-id>.public.blob.vercel-storage.com. Allow next/image to optimize

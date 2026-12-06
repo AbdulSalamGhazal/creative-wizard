@@ -25,11 +25,16 @@ export async function writeAvatar(input: {
     return { ok: false, error: "That isn't an uploaded photo." };
   }
   const [before] = await db
-    .select({ email: users.email, avatarUrl: users.avatarUrl })
+    .select({ email: users.email, avatarUrl: users.avatarUrl, removedAt: users.removedAt })
     .from(users)
     .where(eq(users.id, input.targetUserId))
     .limit(1);
   if (!before) return { ok: false, error: "That person no longer exists." };
+  // A removed member is a tombstone (D4): their photo may be cleared, never
+  // replaced — history keeps the face they had.
+  if (before.removedAt && input.url !== null) {
+    return { ok: false, error: "That person has been removed from the team." };
+  }
 
   await db
     .update(users)

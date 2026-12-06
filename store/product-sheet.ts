@@ -1,3 +1,4 @@
+import { neutralizeFormula } from "@/lib/csv-export";
 import { err, type StoreValidationError } from "./errors";
 
 /**
@@ -89,7 +90,9 @@ export function readProductSheet(
   const body = hasHeader ? rows.slice(1) : rows;
   const cell = (r: readonly string[], c: Column) => {
     const i = colOf.get(c);
-    return i === undefined ? "" : (r[i] ?? "").trim();
+    const v = i === undefined ? "" : (r[i] ?? "").trim();
+    // Undo the template's formula guard (`csvCell`): "'=X" was written for "=X".
+    return /^'[=+\-@]/.test(v) ? v.slice(1) : v;
   };
 
   const seen = new Map<string, number>();
@@ -144,9 +147,16 @@ export function readProductSheet(
   return { changes, errors };
 }
 
-/** A cell for the template file: quoted when it holds a comma, quote or line break. */
+/**
+ * A cell for the template file: formula-neutralized like every other export
+ * (a SKU or Salla name starting with = + - @ gains a leading apostrophe, so a
+ * spreadsheet shows it instead of running it), then quoted when it holds a
+ * comma, quote or line break. The reader strips that apostrophe back off, so
+ * the template still round-trips.
+ */
 function csvCell(v: string): string {
-  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const s = String(neutralizeFormula(v));
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 /** The template: every SKU with its product and today's costs, ready to edit. */

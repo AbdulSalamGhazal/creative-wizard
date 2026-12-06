@@ -18,8 +18,10 @@ export const oauthRevokeSchema = z.object({ familyId: z.string().uuid() });
 
 export const oauthRegisterSchema = z.object({
   client_name: z.string().trim().min(1).max(120).optional(),
-  redirect_uris: z.array(z.string()).min(1).max(10),
+  // Open registration stores what it's sent: every list and string is bounded
+  // (audit round 6), so one request can't write an arbitrarily large row.
+  redirect_uris: z.array(z.string().max(2048)).min(1).max(10),
   token_endpoint_auth_method: z.enum(["none", "client_secret_post"]).optional(),
-  grant_types: z.array(z.string()).optional(),
-  response_types: z.array(z.string()).optional(),
+  grant_types: z.array(z.string().max(64)).max(10).optional(),
+  response_types: z.array(z.string().max(64)).max(10).optional(),
 });

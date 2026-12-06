@@ -60,4 +60,14 @@ describe("the Products sheet", () => {
     expect(csv.startsWith("﻿sku,salla_name,product,product_cost,sku_cost\r\n")).toBe(true);
     expect(csv).toContain('"ساعة, ألترا 3"');
   });
+
+  it("a formula-shaped name is written as text and still reads back as itself", () => {
+    const csv = productSheetCsv([{ sku: "=G11", sallaName: "=HYPERLINK(\"x\")", product: "@Gen", productCost: null, skuCost: null }]);
+    expect(csv).toContain("'=G11,");
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(csv).toContain(",'@Gen,");
+    const r = readProductSheet([["sku", "product"], ["'=G11", "'@Gen"]], new Set(["=G11"]), () => null);
+    expect(r.errors).toEqual([]);
+    expect([...r.changes.assign]).toEqual([["=G11", "@Gen"]]);
+  });
 });

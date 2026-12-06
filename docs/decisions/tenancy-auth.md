@@ -513,3 +513,33 @@ top bar. User decisions: a refusal screen (not a silent swap) for a brand you
 can't open; an item's page switches to its section's list WITH a toast.
 Walked: two tabs on two brands, a product created in the older tab landed in
 its own brand while the other was the browser's last.
+
+### Security round of the system audit (2026-12-06)
+
+The audit's security items, fixed or decided:
+- **Security headers** (`next.config.ts` `headers()`): no framing
+  (`X-Frame-Options: DENY` + `frame-ancestors 'none'`), `nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, HSTS for two years,
+  camera/mic/location off. A script-src CSP is NOT set: Next's inline
+  bootstrap needs nonces, a change of its own.
+- **Sign-in timing.** An unknown email now spends the same bcrypt time
+  against a per-instance dummy hash, so response time no longer tells a
+  known address from an unknown one. Still open, on purpose: "This account
+  has no password set yet" names an existing account (it is the person's
+  only way to learn why), and the throttle stays per (email, address) — F1's
+  decision, so a stranger can't lock you out; a spray across many emails
+  from one address isn't capped.
+- **A removed member's photo** can be cleared, never replaced
+  (`writeAvatar`): the tombstone keeps the face history shows.
+- **Ids through Zod.** `renameAngle`/`deleteAngle` and the saved-summary
+  actions check their id with `uuidSchema` (`validators/shared.ts`); the hand
+  regex in `summary-view.ts` is gone.
+- **Errors.** The thumbnail upload route logs the storage error and answers
+  "Upload failed." — the raw message could name the store.
+- **Kept, noted:** an admin resetting their OWN password on the Team page
+  isn't asked for the current one (documented behaviour; changing it is a
+  product call). The thumbnail URL check accepts any
+  `*.public.blob.vercel-storage.com` host rather than ours alone — pinning it
+  needs the store id from the token at build time, unverifiable locally.
+  `canonicalOrigin` trusts `x-forwarded-host` without `APP_ORIGIN`, which on
+  Vercel is set by the edge, not the client.

@@ -86,9 +86,9 @@ export async function POST(req: Request): Promise<Response> {
     );
     return Response.json({ url: blob.url });
   } catch (err) {
-    return Response.json(
-      { error: err instanceof Error ? err.message : "Upload failed." },
-      { status: 500 },
-    );
+    // The storage error stays in the logs: its text can name the store and
+    // the token's scope, which is nothing a browser needs (audit round 6).
+    console.error("Thumbnail upload failed:", err);
+    return Response.json({ error: "Upload failed." }, { status: 500 });
   }
 }
