@@ -13,10 +13,11 @@
 >
 > - **Auth:** custom HMAC-signed cookie sessions + bcrypt passwords
 >   (`lib/auth-cookie.ts`), enforced by `middleware.ts` — NOT Google SSO/Auth.js.
-> - **Platforms:** `instagram` / `facebook` / `tiktok` / `snapchat` — Meta was
->   split into IG + FB, and Google/YouTube was dropped.
+> - **Platforms:** `instagram` / `facebook` / `tiktok` / `snapchat` / `google` —
+>   Meta was split into IG + FB; Google was dropped, then re-added (see
+>   `docs/decisions/google-platforms.md`).
 > - **Multi-tenant:** 2–5 brands in one DB via row-level `account_id`
->   (`accounts` table + `ccms_account` cookie switcher) — not single-tenant.
+>   (`accounts` table; the brand is in the URL, `/<slug>/…`, since 2026-11) — not single-tenant.
 > - **Campaign identity:** `performance_records.campaign_id` (uuid FK → the
 >   `campaigns` registry — the AD SETS; since 2026-11 a `parent_campaigns` row
 >   is the Campaign above them, see `docs/decisions/campaigns.md`). An ad
@@ -25,7 +26,9 @@
 > - **Video metrics:** 2s views + 25/50/75/100% quartiles — not 3s/15s.
 > - **Upload sessions:** stored in Postgres (`upload_validation_sessions`) —
 >   Vercel KV was never used.
-> - **Mutations:** Next.js Server Actions — there is no REST API surface.
+> - **Mutations:** Next.js Server Actions; the only route handlers are uploads,
+>   the read-only MCP server and its OAuth, the Salla webhook/cron, and a few
+>   reads (`app/api/*`) — no general REST API.
 > - **Thumbnails:** stored PUBLIC in Vercel Blob (deliberate decision) — not
 >   private+signed.
 > - **Creative status:** derived dynamically from spend recency (4-state) with

@@ -317,7 +317,7 @@ module.
   pages (the house pattern of Budget and Store) rather than in-page tabs;
   explicit grant of the one permission; the first version Blank; CSV and
   Excel uploads. Convention calls, reported in the build: the first nested
-  layout in the app (`app/(dashboard)/price-structure/layout.tsx`) holds the
+  layout in the app (`app/[brand]/(dashboard)/price-structure/layout.tsx`) holds the
   client provider so edits and the autosave timer survive a page switch; the
   document is stored whole; realtime is the bell's polling pattern (10 s
   while visible + focus); view toggles live in `localStorage` in one file;

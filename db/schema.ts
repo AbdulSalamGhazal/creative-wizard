@@ -333,9 +333,9 @@ export const accounts = pgTable("accounts", {
    */
   storeSourceFieldKey: varchar("store_source_field_key", { length: 48 }),
   /**
-   * USD→SAR conversion rate for the Budget module's display toggle and its
-   * ROAS-through-rate math (revenue is SAR, spend is USD). Per-brand,
-   * user-editable on /budget (budget.manage). Default 3.77 (the peg).
+   * The brand's ONE USD→SAR rate (2026-12-05): Budget's display toggle and
+   * ROAS-through-rate math, SAR ad uploads (W005), and every Pricing version's
+   * settings all read it. Edited on Configuration → Brands. Default 3.77 (the peg).
    */
   usdToSarRate: numeric("usd_to_sar_rate", { precision: 8, scale: 4 })
     .notNull()

@@ -149,6 +149,9 @@ export function orderKey(productId: string, offerId: string): string {
 
 export const DEFAULT_SETTINGS: Settings = {
   ...FIXED_VAT,
+  // 3.75, not the 3.77 peg, ON PURPOSE: the brief's §11 numbers (the engine's
+  // contract, `acceptance.test.ts`) are worked at 3.75. Inert in the app — the
+  // brand's ONE rate replaces it on every read and save (`withBrandSettings`).
   usdToSar: 3.75,
   deliveryRate: 0.85,
 };

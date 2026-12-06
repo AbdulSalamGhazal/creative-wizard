@@ -84,8 +84,8 @@ export const errorCodes = {
   // number. Google's data-driven attribution reports conversions fractionally
   // ("11.5"), and those columns are integers — see docs/validation-spec.md §6.
   W004: "WARNING",
-  // W005 (2026-12): SAR rows were converted to USD at the fixed rate
-  // (csv/currency.ts). One line with the row count and the rate.
+  // W005 (2026-12): SAR rows were converted to USD at the brand's rate
+  // (`accounts.usd_to_sar_rate`, csv/currency.ts). One line with the row count and the rate.
   W005: "WARNING",
 } as const;
 
