@@ -41,19 +41,15 @@ const usdCompactFormatter = new Intl.NumberFormat("en-US", {
 // SAR (Saudi Riyal) — the Store module's ONLY currency. Order/revenue data from
 // Salla is in SAR and is NEVER converted to USD in this module (blending with ad
 // spend is a later phase). en-US locale so grouping/decimals match the rest of
-// the app; the currency code renders as "SAR".
-const sarFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "SAR",
-});
+// the app. The code goes AFTER the amount — "1,234.50 SAR" — everywhere
+// (user decision, 2026-12-06: Store and Budget wrote "SAR 1,234.50" while
+// Pricing wrote "1,234 SAR"). A no-break space joins them so a narrow tile
+// never wraps between the number and its unit.
+const SAR_SUFFIX = "\u00a0SAR";
 const sar0Formatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "SAR",
   maximumFractionDigits: 0,
 });
 const sarCompactFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "SAR",
   notation: "compact",
   minimumFractionDigits: 0, // same server/browser agreement as usdCompact
   maximumFractionDigits: 1,
@@ -180,16 +176,16 @@ export function usd0(value: number | null | undefined): string {
   return usd0Formatter.format(value);
 }
 
-/** SAR currency (e.g. "SAR 1,234.50") — the Store module's only money format. */
-export function sar(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return EM_DASH;
-  return sarFormatter.format(value);
-}
-
 const amount2Formatter = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
+
+/** SAR currency (e.g. "1,234.50 SAR") — the Store module's only money format. */
+export function sar(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return EM_DASH;
+  return amount2Formatter.format(value) + SAR_SUFFIX;
+}
 
 /**
  * A SAR amount WITHOUT its unit ("1,227.63") — for a table cell whose column
@@ -201,10 +197,10 @@ export function sarBare(value: number | null | undefined): string {
   return amount2Formatter.format(value);
 }
 
-/** SAR with no fils (e.g. "SAR 1,235") — a READING, where the cents are noise. */
+/** SAR with no fils (e.g. "1,235 SAR") — a READING, where the cents are noise. */
 export function sar0(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return EM_DASH;
-  return sar0Formatter.format(value);
+  return sar0Formatter.format(value) + SAR_SUFFIX;
 }
 
 /**
@@ -218,10 +214,10 @@ export function fxRate(value: number | null | undefined): string {
   return fxRateFormatter.format(value);
 }
 
-/** Compact SAR for tight spaces (e.g. "SAR 1.2M"). */
+/** Compact SAR for tight spaces (e.g. "1.2M SAR"). */
 export function sarCompact(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return EM_DASH;
-  return sarCompactFormatter.format(value);
+  return sarCompactFormatter.format(value) + SAR_SUFFIX;
 }
 
 /** Compact currency for tight spaces (e.g. "$1.2M", "$8.4K"). */

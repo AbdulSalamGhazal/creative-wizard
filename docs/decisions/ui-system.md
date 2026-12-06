@@ -265,6 +265,16 @@ and as-you-type name validation.
   Store, Pricing) (R-100).
 - **A unit is printed once:** a table whose header says "(SAR)" prints bare
   amounts (`sarBare`) (R-111).
+- **A riyal amount is "1,234.50 SAR" — the code AFTER the number, everywhere**
+  (user decision, 2026-12-06). `sar` / `sar0` / `sarCompact` in `lib/format.ts`
+  and Pricing's `sar2` / `sar0` all print it that way; never
+  `Intl`'s `style: "currency"` for SAR, which puts the code first. Store and
+  Budget wrote "SAR 1,234.50" while Pricing wrote "1,234 SAR" until the audit
+  caught it. Dollars are unchanged ("$1,234.50").
+- **A timestamp in a table cell is its ISO day with the full date and time on
+  hover** (`<time title={dateTimeLabel(…)}>{isoDate(…)}</time>`). The Pricing
+  versions table printed "Dec 5, 2026, 3:40 PM" in three columns (audit,
+  2026-12-06).
 - **`SectionCard`'s `subtitle` is one fact; an explanation goes in its
   `info` ⓘ** (R-058).
 - **Names render `dir="auto"`** (R-040).

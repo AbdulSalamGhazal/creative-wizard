@@ -25,7 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { Dropzone } from "@/components/upload/dropzone";
-import { int, sarBare } from "@/lib/format";
+import { int, sarBare, usd0 } from "@/lib/format";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import { cn } from "@/lib/utils";
@@ -789,8 +789,6 @@ function AdsFromCell({ product, canEdit, onOpen }: { product: StoreProductRow; c
   );
 }
 
-const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-
 /** Library products with spend in the last 30 days that no product claims yet. */
 function AdsNotLinked({ sources }: { sources: AdSourceRow[] }) {
   const loose = sources.filter((s) => s.linkedTo.length === 0 && s.spend30Usd > 0);
@@ -798,7 +796,7 @@ function AdsNotLinked({ sources }: { sources: AdSourceRow[] }) {
   const total = loose.reduce((t, s) => t + s.spend30Usd, 0);
   return (
     <Callout tone="warn">
-      Ad spend not linked to a product: {loose.map((s) => s.name).join(", ")} ({usd0.format(total)} in the last 30 days). Use “Ads from” on each product.
+      Ad spend not linked to a product: {loose.map((s) => s.name).join(", ")} ({usd0(total)} in the last 30 days). Use “Ads from” on each product.
     </Callout>
   );
 }
@@ -877,7 +875,7 @@ function AdsSheet({
                         </span>
                       )}
                     </span>
-                    <span className="shrink-0 text-xs text-ink-2 tabular-nums">{usd0.format(src.spend30Usd)} · 30d</span>
+                    <span className="shrink-0 text-xs text-ink-2 tabular-nums">{usd0(src.spend30Usd)} · 30d</span>
                   </label>
                 </li>
               );

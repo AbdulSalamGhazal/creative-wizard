@@ -435,7 +435,9 @@ as it stood before the restructure.*
       composer pinned below, scrolled to the end on open). **Clicking a comment
       that carries a view APPLIES that view to the page beside the panel**, which
       stays open — the panel is a set of saved states, and this is the point of
-      capturing the view at all. Reply is the only visible row action; Edit and
+      capturing the view at all. The row's "View" chip is a real BUTTON that
+      does the same, so the keyboard can apply it too — the row's click alone
+      was a mouse-only path (audit, 2026-12-06). Reply is the only visible row action; Edit and
       Delete live behind a "…" menu. **Delete = UNDO toast (8s), never a
       confirm**: `restoreComment` is allowed ONLY for whoever performed the
       delete (author, or the admin who removed it), checked against the

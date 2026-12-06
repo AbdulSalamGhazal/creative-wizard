@@ -750,7 +750,7 @@ export function BudgetPlanEditor({
       fmtSpend={fmtSpend}
       fmtCompact={(v) => {
         // A BARE number — the unit is printed once, in the header's "Normal
-        // day ≈" (a cell is ~44px wide at 375px; "SAR 1,525" did not fit).
+        // day ≈" (a cell is ~44px wide at 375px; "1,525 SAR" did not fit).
         // Whole units below 1K ("581"), compact above ("1.2K").
         const shown = spendInDisplayCurrency(v, currency, rate);
         return shown < 1000 ? int(shown) : intCompact(shown);

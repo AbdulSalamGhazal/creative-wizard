@@ -20,7 +20,7 @@
   pipeline in `csv/` (they share only the `csv/parse.ts` conversion layer),
   `upload_batches` or `performance_records` for them**; own catalog
   (`store/errors.ts`, S-codes) and EXPLICIT header mapping, no auto-detect.
-- **Currency is SAR, module-local (`sar()`). Never convert to USD here.**
+- **Currency is SAR, module-local (`sar()`, printed "1,234.50 SAR"). Never convert to USD here.**
 - Exactly 3 CORE fields, 2 SYSTEM-REQUIRED (`utm_source`, `channel`, enforced
   server-side), everything else in `attributes` jsonb.
 - **Upsert PATCHES `attributes`**: column present + value sets it, present +

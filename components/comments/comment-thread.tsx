@@ -282,14 +282,21 @@ export function CommentThread({
                 <span className="shrink-0 text-[10px] text-ink-2">· edited</span>
               )}
               {differs && (
-                <span
-                  title="Click this comment to see the filters and range it was written under"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line px-1.5 py-0.5 text-[10px] text-ink-2"
+                // A real button: the row's click is a mouse-only path, and
+                // this chip is the keyboard's way to apply the saved view.
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onApplyView(comment);
+                  }}
+                  title="See the filters and range this comment was written under"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line px-1.5 py-0.5 text-[10px] text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   <Eye className="h-3 w-3" aria-hidden />
-                  <span className="sr-only">Has its own view — </span>
+                  <span className="sr-only">Apply this comment&rsquo;s </span>
                   View
-                </span>
+                </button>
               )}
 
               {(canEdit || canDelete) && editing !== comment.id && (

@@ -22,14 +22,14 @@ describe("usd / sar / int — null vs zero", () => {
     expect(usd(Number.NaN)).toBe("—");
     expect(int(0)).toBe("0");
     expect(int(null)).toBe("—");
-    expect(sar(0)).toMatch(/^SAR\s0\.00$/);
+    expect(sar(0)).toBe("0.00\u00a0SAR");
     expect(sar(null)).toBe("—");
   });
 
   it("groups thousands and keeps two decimals for money", () => {
     expect(usd(1234.5)).toBe("$1,234.50");
     expect(int(1234567)).toBe("1,234,567");
-    expect(sar(1234.5)).toMatch(/^SAR\s1,234\.50$/);
+    expect(sar(1234.5)).toBe("1,234.50\u00a0SAR");
   });
 
   it("negatives keep their sign", () => {
@@ -114,8 +114,8 @@ describe("compact money renders the SAME on the server and in the browser (W2-10
     expect(usdCompact(77.96)).toBe("$78");
     expect(usdCompact(1000)).toBe("$1K");
     expect(usdCompact(1234)).toBe("$1.2K");
-    expect(sarCompact(78)).toBe("SAR\u00a078"); // ICU puts a no-break space after the code
-    expect(sarCompact(25_400)).toBe("SAR\u00a025.4K");
+    expect(sarCompact(78)).toBe("78\u00a0SAR"); // a no-break space, so the unit never wraps away
+    expect(sarCompact(25_400)).toBe("25.4K\u00a0SAR");
   });
 });
 

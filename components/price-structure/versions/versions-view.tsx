@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { TypeToConfirm, confirmMatches } from "@/components/ui/type-to-confirm";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { dateTimeLabel, isoDate } from "@/lib/format";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import type { VersionRow } from "@/db/queries/price-structure";
 import type { CreateVersionInput } from "@/validators/price-structure";
@@ -40,8 +41,20 @@ const INTRO = (
 );
 
 const WHEN = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
-const DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 const STAMP = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+/**
+ * A table cell's timestamp: the ISO day (the house rule for dates in tables),
+ * with the full date and time on hover — the pattern the activity feed uses.
+ */
+function When({ at }: { at: Date | string }) {
+  const d = typeof at === "string" ? new Date(at) : at;
+  return (
+    <time dateTime={d.toISOString()} title={dateTimeLabel(d)} className="whitespace-nowrap tabular-nums text-ink-2">
+      {isoDate(d)}
+    </time>
+  );
+}
 
 function downloadJson(filename: string, payload: unknown) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
@@ -168,7 +181,7 @@ export function VersionsView() {
                 <span className="truncate font-medium text-ink" dir="auto">{r.name}</span>
                 {current && <span className="shrink-0 rounded-sm border border-brand/50 px-1 text-[10px] text-brand">This tab</span>}
               </span>
-              <span className="block truncate text-[10px] text-ink-2" dir="auto">{r.notes || `Created ${DAY.format(new Date(r.createdAt))}`}</span>
+              <span className="block truncate text-[10px] text-ink-2" dir="auto">{r.notes || `Created ${isoDate(r.createdAt)}`}</span>
             </span>
           );
         },
@@ -187,11 +200,11 @@ export function VersionsView() {
         },
       },
       { key: "periods", label: "Actual periods", align: "right", render: (r) => <span className="tabular-nums">{summarise(r).periods}</span> },
-      { key: "opened", label: "Last opened", align: "right", render: (r) => <span className="tabular-nums text-ink-2">{WHEN.format(new Date(r.openedAt))}</span> },
+      { key: "opened", label: "Last opened", align: "right", render: (r) => <When at={r.openedAt} /> },
       // Optional (defaultHidden): the row's own bookkeeping.
-      { key: "edited", label: "Last edited", align: "right", render: (r) => <span className="tabular-nums text-ink-2">{WHEN.format(new Date(r.updatedAt))}</span> },
+      { key: "edited", label: "Last edited", align: "right", render: (r) => <When at={r.updatedAt} /> },
       { key: "revisions", label: "Revision", align: "right", render: (r) => <span className="tabular-nums">{r.revision}</span> },
-      { key: "created", label: "Created", align: "right", render: (r) => <span className="tabular-nums text-ink-2">{WHEN.format(new Date(r.createdAt))}</span> },
+      { key: "created", label: "Created", align: "right", render: (r) => <When at={r.createdAt} /> },
       { key: "createdBy", label: "Created by", render: (r) => <PersonName name={r.createdByName} /> },
       { key: "updatedBy", label: "Last edited by", render: (r) => <PersonName name={r.updatedByName} /> },
       {

@@ -15,7 +15,7 @@ export interface BreakdownBar {
 
 /**
  * A headline figure's size: `max` normally, stepped down only as far as the
- * card is actually too narrow for the string. A wide figure — `SAR 999,999.00`
+ * card is actually too narrow for the string. A wide figure — `999,999.00 SAR`
  * in Budget's SAR mode — needs ~216px at 2.6rem, but a two-column card at 375px
  * offers ~124px, so it used to clip.
  *
