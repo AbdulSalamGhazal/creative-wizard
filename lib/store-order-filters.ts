@@ -1,20 +1,20 @@
 import { resolveFilterPrefs } from "@/db/queries/user-prefs";
 import { storeOrdersFiltersSchema } from "@/validators/store";
-import { platformEnum } from "@/lib/enums";
 import { CHANNEL_DESTINATIONS, UNMAPPED_CHANNEL } from "@/store/channels";
-import { UNATTRIBUTED } from "@/store/sources";
 
 /**
  * Store → Orders: the Filters dialog's keys, remembered per user per brand
- * like every standard filter (0049). `platforms` and `channels` are SHARED
- * with Insights on purpose — the same key, the same buckets, the same
- * remembered choice. The status tab (`stage`), the search, sort and page are
- * never remembered.
+ * like every standard filter (0049). `channels` is SHARED with Insights on
+ * purpose — the same key, the same buckets, the same remembered choice.
+ * `utmSources` is Orders' own (2026-12-07): the raw `utm_source` values, where
+ * Insights' `platforms` is the MAPPED platform — a different question, so a
+ * different key, and neither page reads the other's. The status tab
+ * (`stage`), the search, sort and page are never remembered.
  */
 export const STORE_ORDER_FILTER_KEYS = [
   "payments",
   "paymentTypes",
-  "platforms",
+  "utmSources",
   "channels",
   "skus",
   "coupons",
@@ -31,11 +31,7 @@ export const STORE_ORDER_FILTER_KEYS = [
 export async function resolveStoreOrderFilters(raw: (key: string) => string | undefined) {
   const pref = await resolveFilterPrefs(
     STORE_ORDER_FILTER_KEYS.map((key) =>
-      key === "platforms"
-        ? { key, allow: [...platformEnum, UNATTRIBUTED] }
-        : key === "channels"
-          ? { key, allow: [...CHANNEL_DESTINATIONS, UNMAPPED_CHANNEL] }
-          : { key },
+      key === "channels" ? { key, allow: [...CHANNEL_DESTINATIONS, UNMAPPED_CHANNEL] } : { key },
     ),
     raw,
   );

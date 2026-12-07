@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, gte, ilike, inArray, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import {
@@ -6,14 +6,23 @@ import {
   storeOrderItems,
   storeOrders,
   storeOrderFields,
-  storeSourceMappings,
   storeUploadBatches,
   users,
 } from "@/db/schema";
 import { STORE_SOURCE_FIELD_KEY } from "@/store/fields";
 import { STORE_CHANNEL_FIELD_KEY, UNMAPPED_CHANNEL } from "@/store/channels";
-import { UNATTRIBUTED } from "@/store/sources";
-import { ORDER_STAGES, ORDER_STATUS_FIELD_KEY, type OrderStage } from "@/store/order-status";
+import { NO_SOURCE } from "@/store/sources";
+import {
+  ORDER_CREATED_AT_COLUMN_KEY,
+  ORDER_PRODUCTS_COLUMN_KEY,
+  ORDER_SOURCE_COLUMN_KEY,
+  ORDER_STAGES,
+  ORDER_STATUS_FIELD_KEY,
+  ORDER_SYNCED_AT_COLUMN_KEY,
+  ORDER_UPDATED_AT_COLUMN_KEY,
+  ORDER_UPLOAD_FILE_COLUMN_KEY,
+  type OrderStage,
+} from "@/store/order-status";
 import { getActiveAccountId } from "@/lib/tenant";
 import { beforeVat } from "@/store/vat";
 import { isCoreKey, isSystemRequiredKey, type StoreField, type StoreFieldType } from "@/store/fields";
@@ -65,21 +74,80 @@ export async function listStoreFields(): Promise<StoreField[]> {
 // ── Orders (paginated) ───────────────────────────────────────────────────────
 
 /**
- * The orders table's sort — one for the page and the export. By date, the
- * placed-at time orders a day's orders (2026-11-28); an order with no time
- * (only a file wrote it) sorts as the START of its day — last on newest-first,
- * first on oldest-first, exactly as the table's client sort places it.
+ * The orders table's sort — one for the page and the export, and EVERY column
+ * of the table (2026-12-07, user request): the three core columns, the
+ * built-in `_` columns and any custom field, all server-side, so a sort orders
+ * the whole filtered result and never just the page in view.
+ *
+ * By date, the placed-at time orders a day's orders (2026-11-28); an order
+ * with no time (only a file wrote it) sorts as the START of its day — last on
+ * newest-first, first on oldest-first.
+ *
+ * Every other column puts its EMPTY cells last in both directions. A custom
+ * field sorts by its type: a number field numerically (a cell that isn't a
+ * plain number reads as empty rather than erroring the page), anything else
+ * as text, case-insensitively. The field is looked up in the brand's own fields, so an unknown
+ * `?sort=` falls back to the date instead of reaching the query.
  */
-function orderRowSort(f: Pick<StoreOrdersFilters, "sort" | "dir">): SQL[] {
+async function orderRowSort(
+  acct: string,
+  f: Pick<StoreOrdersFilters, "sort" | "dir">,
+): Promise<SQL[]> {
   const dir = f.dir === "asc" ? asc : desc;
-  if (f.sort === "order_id") return [dir(storeOrders.orderId)];
-  if (f.sort === "total_amount") return [dir(storeOrders.totalAmount)];
-  return [
+  const emptyLast = (e: SQL) =>
+    f.dir === "asc" ? sql`${e} ASC NULLS LAST` : sql`${e} DESC NULLS LAST`;
+  // Text reads A→Z whatever its case ("direct" before "Instagram", where byte
+  // order puts every capital first); the value itself settles a tie.
+  const textSort = (e: SQL) => [emptyLast(sql`LOWER(${e})`), emptyLast(e)];
+  const byDate = [
     dir(storeOrders.orderDate),
     f.dir === "asc"
       ? sql`${storeOrders.orderedAt} ASC NULLS FIRST`
       : sql`${storeOrders.orderedAt} DESC NULLS LAST`,
   ];
+  switch (f.sort) {
+    case "order_date":
+      return byDate;
+    case "order_id":
+      return [dir(storeOrders.orderId)];
+    case "total_amount":
+      return [dir(storeOrders.totalAmount)];
+    case ORDER_PRODUCTS_COLUMN_KEY:
+      // The cell's first line — the order's first product, by name (or SKU).
+      return textSort(sql`(
+        SELECT COALESCE(${storeOrderItems.name}, ${storeOrderItems.sku})
+          FROM ${storeOrderItems}
+         WHERE ${storeOrderItems.storeOrderId} = ${storeOrders.id}
+         ORDER BY ${storeOrderItems.position}
+         LIMIT 1
+      )`);
+    case ORDER_SOURCE_COLUMN_KEY:
+      // "Salla" before "Upload" ascending, as the labels read.
+      return [dir(sql`(${storeOrders.connectorUpdatedAt} IS NULL)`)];
+    case ORDER_SYNCED_AT_COLUMN_KEY:
+      return [emptyLast(sql`${storeOrders.connectorUpdatedAt}`)];
+    case ORDER_UPLOAD_FILE_COLUMN_KEY:
+      return textSort(sql`${storeUploadBatches.fileName}`);
+    case ORDER_CREATED_AT_COLUMN_KEY:
+      return [dir(storeOrders.createdAt)];
+    case ORDER_UPDATED_AT_COLUMN_KEY:
+      return [dir(storeOrders.updatedAt)];
+  }
+  const [field] = await db
+    .select({ type: storeOrderFields.type })
+    .from(storeOrderFields)
+    .where(and(eq(storeOrderFields.accountId, acct), eq(storeOrderFields.key, f.sort)))
+    .limit(1);
+  if (!field) return byDate;
+  const text = sql`NULLIF(${attr(f.sort)}, '')`;
+  if (field.type === "number") {
+    return [
+      emptyLast(
+        sql`(CASE WHEN ${text} ~ '^-?[0-9]+([.][0-9]+)?$' THEN (${text})::numeric END)`,
+      ),
+    ];
+  }
+  return textSort(text);
 }
 
 export interface StoreOrderRow {
@@ -150,15 +218,18 @@ export interface StoreOrdersFilters {
   to?: string;
   q?: string;
   page: number;
-  /** Core sort key only ('order_id' | 'order_date' | 'total_amount'); custom cols sort client-side. */
-  sort: "order_id" | "order_date" | "total_amount";
+  /** A table column's key — a core key, a built-in `_` column or a custom
+   *  field's key. One the brand doesn't have sorts by date (`orderRowSort`). */
+  sort: string;
   dir: "asc" | "desc";
   /** The status tab; absent = All. */
   stage?: OrderStage;
   /** Filters (2026-11-27) — each list ORs within itself, the lists AND. */
   payments?: readonly string[];
   paymentTypes?: readonly string[];
-  platforms?: readonly string[];
+  /** Raw `utm_source` values as the orders carry them, or `NO_SOURCE` for an
+   *  order with none — the value itself, never its mapped platform (2026-12-07). */
+  utmSources?: readonly string[];
   channels?: readonly string[];
   skus?: readonly string[];
   coupons?: readonly string[];
@@ -229,8 +300,16 @@ function orderConds(
       )}]::text[]`,
     );
   }
-  if (f.platforms && f.platforms.length > 0) {
-    c.push(inArray(platformBucketSql(acct), [...f.platforms]));
+  if (f.utmSources && f.utmSources.length > 0) {
+    // The value itself, exactly as the order carries it — no mapping involved.
+    const named = f.utmSources.filter((v) => v !== NO_SOURCE);
+    const parts: SQL[] = [];
+    if (named.length > 0) parts.push(inArray(attr(STORE_SOURCE_FIELD_KEY), named));
+    if (named.length < f.utmSources.length) {
+      parts.push(sql`NULLIF(${attr(STORE_SOURCE_FIELD_KEY)}, '') IS NULL`);
+    }
+    const cond = or(...parts);
+    if (cond) c.push(cond);
   }
   if (f.channels && f.channels.length > 0) {
     c.push(inArray(channelBucketSql(acct), [...f.channels]));
@@ -254,19 +333,11 @@ function attr(key: string) {
 }
 
 /**
- * An order's platform bucket, EXACTLY as Insights and Reconciliation bucket it
- * — the unique `(account_id, raw_value)` source mapping, unmapped → the
- * Unattributed sentinel — as a scalar subquery, so the listing's own joins
- * stay as they are.
+ * An order's channel bucket, EXACTLY as Insights and Reconciliation bucket it
+ * — the unique `(account_id, raw_value)` channel mapping, unmapped → the
+ * Unmapped sentinel — as a scalar subquery, so the listing's own joins stay
+ * as they are.
  */
-function platformBucketSql(acct: string) {
-  return sql<string>`COALESCE((
-    SELECT ${storeSourceMappings.platform} FROM ${storeSourceMappings}
-     WHERE ${storeSourceMappings.accountId} = ${acct}
-       AND ${storeSourceMappings.rawValue} = ${attr(STORE_SOURCE_FIELD_KEY)}
-  ), ${UNATTRIBUTED})`;
-}
-
 function channelBucketSql(acct: string) {
   return sql<string>`COALESCE((
     SELECT ${storeChannelMappings.destination} FROM ${storeChannelMappings}
@@ -343,7 +414,7 @@ export async function listStoreOrders(
   const conds = orderConds(acct, f);
   const page = Math.max(1, f.page);
 
-  const orderBy = orderRowSort(f);
+  const orderBy = await orderRowSort(acct, f);
 
   const [rows, [agg]] = await Promise.all([
     db
@@ -402,6 +473,8 @@ export async function storeOrderStageCounts(
 export const ORDER_FILTER_OPTION_CAP = 200;
 
 export interface StoreOrderFilterOptions {
+  /** Every `utm_source` value the brand's orders carry — a new one simply appears. */
+  utmSources: string[];
   payments: string[];
   paymentTypes: string[];
   coupons: string[];
@@ -430,6 +503,7 @@ export async function storeOrderFilterOptions(): Promise<StoreOrderFilterOptions
         SELECT lens, value, ROW_NUMBER() OVER (PARTITION BY lens ORDER BY n DESC, value) AS rn
           FROM (
             ${lens("payments", attr("payment_method"))}
+            UNION ALL ${lens("utmSources", attr(STORE_SOURCE_FIELD_KEY))}
             UNION ALL ${lens("paymentTypes", attr("payment_type"))}
             UNION ALL ${lens("coupons", attr("coupon_code"))}
             UNION ALL ${lens("countries", attr("country"))}
@@ -453,6 +527,7 @@ export async function storeOrderFilterOptions(): Promise<StoreOrderFilterOptions
       .limit(ORDER_FILTER_OPTION_CAP),
   ]);
   const out: StoreOrderFilterOptions = {
+    utmSources: [],
     payments: [],
     paymentTypes: [],
     coupons: [],
@@ -599,7 +674,7 @@ export async function storeOrdersForExport(
 ): Promise<{ rows: StoreOrderRow[]; truncated: boolean }> {
   const acct = await getActiveAccountId();
   const conds = orderConds(acct, f);
-  const orderBy = orderRowSort(f);
+  const orderBy = await orderRowSort(acct, f);
   const rows = await db
     .select(ORDER_ROW_SELECT)
     .from(storeOrders)

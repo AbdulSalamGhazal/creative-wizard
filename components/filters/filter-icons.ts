@@ -12,6 +12,7 @@ import {
   HandCoins,
   Layers,
   LayoutDashboard,
+  Link2,
   MapPin,
   Package,
   Reply,
@@ -54,6 +55,9 @@ export const FILTER_KEY_ICONS: Readonly<Record<string, LucideIcon>> = {
   objectives: Target,
   rate: Gauge,
   channels: Globe,
+  // Store → Orders: the order's raw UTM source (2026-12-07) — the link it
+  // arrived by, where `platforms` is the platform that link maps to.
+  utmSources: Link2,
   // The Audit log's one filter: what kind of thing an event touched.
   category: Boxes,
   // Store → Orders (2026-11-27). A product is a product on every page, so

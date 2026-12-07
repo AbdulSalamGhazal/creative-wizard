@@ -2,7 +2,6 @@ import { z } from "zod";
 import { platformEnum, storeFieldTypeEnum } from "@/lib/enums";
 import { SORT_DIRS, csvEnum, csvList } from "@/validators/shared";
 import { ORDER_STAGES } from "@/store/order-status";
-import { CORE_KEYS } from "@/store/fields";
 import { CHANNEL_DESTINATIONS, UNMAPPED_CHANNEL } from "@/store/channels";
 import { UNATTRIBUTED } from "@/store/sources";
 
@@ -20,7 +19,13 @@ export const storeOrdersFiltersSchema = z.object({
     .optional()
     .transform((s) => (s && s.trim() ? s.trim() : undefined)),
   page: z.coerce.number().int().min(1).catch(1),
-  sort: z.enum(CORE_KEYS).catch("order_date"),
+  /** Any column of the table (2026-12-07): a core key, a built-in `_` column
+   *  or a custom field's key. Only the shape is checked — the query resolves
+   *  it against the brand's own fields and falls back to the date. */
+  sort: z
+    .string()
+    .regex(/^[a-z0-9_]{1,64}$/)
+    .catch("order_date"),
   dir: z.enum(SORT_DIRS).catch("desc"),
   /** The status tab (2026-11-27); absent = All. An unknown stage reads as All. */
   stage: z.enum(ORDER_STAGES).optional().catch(undefined),
@@ -28,7 +33,9 @@ export const storeOrdersFiltersSchema = z.object({
    *  matched exactly, so an unknown one simply matches nothing. */
   payments: csvList(),
   paymentTypes: csvList(),
-  platforms: csvEnum([...platformEnum, UNATTRIBUTED]),
+  /** Raw `utm_source` values, or the `NO_SOURCE` sentinel (2026-12-07) — the
+   *  values themselves, not their mapped platform, so the list is open. */
+  utmSources: csvList(),
   channels: csvEnum([...CHANNEL_DESTINATIONS, UNMAPPED_CHANNEL]),
   /** Product keys (SKU, or the name when Salla sent none). Not `products`:
    *  that remembered key holds the ads pages' product ids. */

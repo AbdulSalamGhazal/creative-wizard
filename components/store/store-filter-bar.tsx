@@ -7,10 +7,8 @@ import { FilterSearch } from "@/components/filters/filter-pill";
 import { FilterShell } from "@/components/filters/filter-shell";
 import { useFilterParams } from "@/components/filters/use-filter-params";
 import type { FilterDef } from "@/components/filters/filter-model";
-import { platformEnum } from "@/lib/enums";
-import { PLATFORM_LABEL } from "@/lib/palette";
 import { CHANNEL_DESTINATIONS, CHANNEL_LABEL, UNMAPPED_CHANNEL } from "@/store/channels";
-import { UNATTRIBUTED } from "@/store/sources";
+import { NO_SOURCE } from "@/store/sources";
 import { paymentMethodLabel } from "@/store/payment-methods";
 import type { StoreOrderFilterOptions } from "@/db/queries/store";
 
@@ -25,7 +23,7 @@ function paymentTypeLabel(v: string): string {
 /**
  * Store orders filters (2026-11-27, user decision): the range, a search over
  * the order AND its customer, and a Filters dialog — payment method, COD or
- * prepaid, platform, channel, product, coupon, offer, country. Status is NOT here: it
+ * prepaid, UTM source, channel, product, coupon, offer, country. Status is NOT here: it
  * is the tab row under this bar. Every option list is the brand's own values
  * (`storeOrderFilterOptions`), most-used first. URL-backed and remembered per
  * user per brand like every standard filter; a search is debounced 250ms; any
@@ -102,15 +100,17 @@ export function StoreFilterBar({
       ...wire("paymentTypes"),
     },
     {
-      key: "platforms",
-      label: "Platform",
+      // The order's own `utm_source`, value by value (2026-12-07) — not the
+      // platform a value maps to, so a new source is offered the day an order
+      // carries it. The last option is the orders that carry none.
+      key: "utmSources",
+      label: "UTM source",
       type: "multi",
       options: [
-        ...platformEnum.map((p) => ({ value: p, label: PLATFORM_LABEL[p] })),
-        // The bucket, not a platform — an order whose source nobody mapped.
-        { value: UNATTRIBUTED, label: "Unattributed" },
+        ...options.utmSources.map((v) => ({ value: v, label: v })),
+        { value: NO_SOURCE, label: "No UTM source" },
       ],
-      ...wire("platforms"),
+      ...wire("utmSources"),
     },
     {
       key: "channels",

@@ -41,6 +41,25 @@ describe("storeCleanupFiltersSchema", () => {
   });
 });
 
+describe("the orders page's sort and UTM source (2026-12-07)", () => {
+  it("accepts any column key's shape and drops anything else to the date", () => {
+    for (const sort of ["order_id", "utm_source", "payment_method", "_products", "_synced_at"]) {
+      expect(storeOrdersFiltersSchema.parse({ sort }).sort).toBe(sort);
+    }
+    for (const sort of [undefined, "", "a b", "x'; --", "A".repeat(65), "utm-source"]) {
+      expect(storeOrdersFiltersSchema.parse({ sort }).sort).toBe("order_date");
+    }
+  });
+
+  it("takes UTM sources as free values — the list is open, no vocabulary", () => {
+    expect(storeOrdersFiltersSchema.parse({ utmSources: "tt,brand_new_source" }).utmSources).toEqual([
+      "tt",
+      "brand_new_source",
+    ]);
+    expect(storeOrdersFiltersSchema.parse({}).utmSources).toEqual([]);
+  });
+});
+
 describe("real dates only (2026-10-31)", () => {
   it("the orders page DROPS a malformed or impossible date instead of throwing", () => {
     const f = storeOrdersFiltersSchema.parse({ from: "abc", to: "2026-02-30" });

@@ -45,7 +45,7 @@ export async function exportStoreOrders(
         stage: f.stage,
         payments: f.payments,
         paymentTypes: f.paymentTypes,
-        platforms: f.platforms,
+        utmSources: f.utmSources,
         channels: f.channels,
         skus: f.skus,
         coupons: f.coupons,

@@ -36,15 +36,36 @@
   remembered. The search matches order ID, customer name, phone, email,
   coupon code and tracking number; a leading "#" is dropped, LIKE wildcards
   are literal, and 5+ digits also match the phone by digits (00966 / 966 / 0
-  stripped). The Filters dialog: payment method, COD or prepaid, platform,
-  channel (the SAME keys and buckets as Insights), product (`skus` — never
+  stripped). The Filters dialog: payment method, COD or prepaid, UTM source,
+  channel (the SAME key and buckets as Insights), product (`skus` — never
   `products`, which holds the ads pages' product ids), coupon, offer (one
   of several joined with ", "), country (`countries`, the feed's shipping
-  country as Salla sends it — added on request the same day). Options are the brand's own values, all
+  country as Salla sends it — added on request the same day). **UTM source
+  (`utmSources`, 2026-12-07, user decision) is the order's RAW `utm_source`,
+  value by value — never the mapped platform**: it replaced a "Platform"
+  filter that bucketed through `store_source_mappings` and was mislabelled
+  for what it did. Its options are every value the brand's orders carry, so
+  a new source is offered the day an order arrives with it and mapping plays
+  no part; the last option, "No UTM source" (`NO_SOURCE`), is the orders
+  that carry none. Insights keeps its mapped `platforms` lens — a different
+  question under a different key. Options are the brand's own values, all
   time, most-used first, capped at `ORDER_FILTER_OPTION_CAP`; a value with a
   comma can't ride the URL and isn't offered. Filters are remembered per user
   per brand, so the page AND the CSV resolve them through ONE function,
   `resolveStoreOrderFilters` — the export never trusts the URL alone.
+- **Every Orders column sorts, on the SERVER (2026-12-07, user request).**
+  `?sort=` names any column — a core key, a built-in `_` column (products,
+  source, synced / created / updated at, upload file; the keys live in
+  `store/order-status.ts`) or a custom field's key — and `orderRowSort`
+  orders the WHOLE filtered result for the page and the CSV alike; the old
+  page-only client sort (off once orders spanned pages) is gone. Empty cells
+  sort last in both directions; a number field sorts numerically (a cell
+  that isn't a plain number reads as empty, never a 22P02); Products sorts by
+  the order's first line; a key the brand has no field for falls back to the
+  date. Text sorts case-insensitively ("direct" before "Instagram") and
+  opens A→Z. The sort is never remembered. No index backs
+  a jsonb-attribute sort (the key is the brand's own) — it runs over the
+  range the `(account_id, order_date)` index already narrowed.
 - **An order's time is the feed's alone (2026-11-28, user request).**
   `store_orders.ordered_at` = the instant of `created_at`, read as Riyadh
   wall time (`+03:00` or no zone; anything else, or a bare date, is NULL);

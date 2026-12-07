@@ -42,9 +42,14 @@
   control's Reset also clears widths (R-083). Persisting widths needs a
   schema change and has not been made.
 - **A column note is `DataColumn.info`** — an ⓘ beside the header label.
-  Store orders uses it to say why a custom field doesn't sort while the
-  orders span several pages (a page-local sort would pass for a global one,
-  R-078).
+  (Store orders used it to say why a custom field didn't sort while the
+  orders spanned several pages, R-078; since 2026-12-07 every Orders column
+  sorts server-side, so the note is gone.)
+- **A SERVER-PAGINATED table sorts on the server, every column** — Store
+  orders (2026-12-07, user request). A page-local sort passes for a global
+  one, so its columns carry NO `sortValue` (DataTable would re-sort the page
+  by it): `onSort` writes `?sort=&dir=` and the query orders the whole
+  filtered result (`orderRowSort`, `docs/decisions/store.md`).
 - HIDDEN-key semantics: a column absent from `hidden` is VISIBLE — **except a
   `defaultHidden` one, whose absence means HIDDEN and whose opt-in is stored
   explicitly as `!key`** (`SHOW_MARKER`), so a new catalog column cannot pop

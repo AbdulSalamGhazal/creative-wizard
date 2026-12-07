@@ -67,7 +67,7 @@ const PAGES = {
     defs: [
       "payments",
       "paymentTypes",
-      "platforms",
+      "utmSources",
       "channels",
       "skus",
       "coupons",

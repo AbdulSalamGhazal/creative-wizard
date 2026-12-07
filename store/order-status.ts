@@ -95,4 +95,14 @@ export function orderStatusStage(slug: string | null | undefined): OrderStage {
  * with `_`, which `slugifyKey` can never produce, so no custom field collides.
  */
 export const ORDER_SOURCE_COLUMN_KEY = "_source";
+/**
+ * The table's other built-in columns, `_`-prefixed for the same reason. They
+ * live here because the listing query sorts by them (`?sort=`), so the table
+ * and the query must name them identically.
+ */
+export const ORDER_PRODUCTS_COLUMN_KEY = "_products";
+export const ORDER_SYNCED_AT_COLUMN_KEY = "_synced_at";
+export const ORDER_UPLOAD_FILE_COLUMN_KEY = "_upload_file";
+export const ORDER_CREATED_AT_COLUMN_KEY = "_created_at";
+export const ORDER_UPDATED_AT_COLUMN_KEY = "_updated_at";
 export const orderSourceLabel = (fromFeed: boolean) => (fromFeed ? "Salla" : "Upload");

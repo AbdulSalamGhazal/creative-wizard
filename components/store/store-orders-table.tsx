@@ -24,23 +24,20 @@ import { FEED_FIELDS_HIDDEN_BY_DEFAULT } from "@/store/feed-fields";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Chip } from "@/components/ui/chip";
 import {
+  ORDER_CREATED_AT_COLUMN_KEY as CREATED_AT_KEY,
+  ORDER_PRODUCTS_COLUMN_KEY as PRODUCTS_KEY,
   ORDER_SOURCE_COLUMN_KEY,
   ORDER_STATUS_FIELD_KEY,
+  ORDER_SYNCED_AT_COLUMN_KEY as SYNCED_AT_KEY,
+  ORDER_UPDATED_AT_COLUMN_KEY as UPDATED_AT_KEY,
+  ORDER_UPLOAD_FILE_COLUMN_KEY as UPLOAD_FILE_KEY,
   orderSourceLabel,
   orderStatusLabel,
   orderStatusTone,
 } from "@/store/order-status";
 
-const CORE_SORT = new Set(["order_id", "order_date", "total_amount"]);
-
-// Row bookkeeping columns (defaultHidden). The `_` prefix keeps them clear of
-// any custom field key, which the field admin derives from a label.
-const SYNCED_AT_KEY = "_synced_at";
-const UPLOAD_FILE_KEY = "_upload_file";
-const CREATED_AT_KEY = "_created_at";
-const UPDATED_AT_KEY = "_updated_at";
-/** The order's product lines (Salla feed only). */
-const PRODUCTS_KEY = "_products";
+// Row bookkeeping columns (defaultHidden). Their `_` keys live beside the
+// Source column's, in store/order-status — the listing query sorts by them.
 const BOOKKEEPING_KEYS = [UPLOAD_FILE_KEY, CREATED_AT_KEY, UPDATED_AT_KEY] as const;
 
 /** A timestamp cell: the business day, the exact time on hover. */
@@ -52,8 +49,6 @@ function Stamp({ iso }: { iso: string | null }) {
     </span>
   );
 }
-
-type SortKey = "order_id" | "order_date" | "total_amount";
 
 export function StoreOrdersTable({
   rows,
@@ -78,7 +73,8 @@ export function StoreOrdersTable({
   sumTotal: number;
   page: number;
   pageSize: number;
-  sort: SortKey;
+  /** The column the SERVER sorted by — any column's key. */
+  sort: string;
   dir: "asc" | "desc";
   canUpload: boolean;
   /** The brand has no orders at all — the first-use state (R-059). */
@@ -132,28 +128,13 @@ export function StoreOrdersTable({
     initial: columnPref,
   });
 
-  // Core columns sort server-side (URL); custom columns sort client-side over
-  // the current page (acceptable v1). `clientSort` overrides the URL sort.
+  // EVERY column sorts server-side, through the URL (2026-12-07): the query
+  // orders the whole filtered result, so page 1 is the top of all of it. No
+  // column carries a `sortValue` — DataTable would re-sort the page by it, and
+  // the server's order is the one order.
   const [openOrder, setOpenOrder] = useState<StoreOrderRow | null>(null);
   // The order-number button that opened the panel gets focus back on close.
   const returnFocus = useRef<HTMLElement | null>(null);
-  const [clientSort, setClientSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(
-    null,
-  );
-  // R-078: a page-local sort over a MULTI-page result would read as the top of
-  // all orders and be the top of 50. So while the orders span several pages a
-  // custom column doesn't sort, and its header says why.
-  const multiPage = total > pageSize;
-  const customSort = useMemo<Pick<DataColumn<StoreOrderRow>, "sortable" | "info">>(
-    () =>
-      multiPage
-        ? {
-            sortable: false,
-            info: "Sorting by this field would sort only the orders on this page, so it’s off while they span several pages.",
-          }
-        : { sortable: true },
-    [multiPage],
-  );
 
   const columns: DataColumn<StoreOrderRow>[] = useMemo(() => {
     const cols: DataColumn<StoreOrderRow>[] = [
@@ -184,7 +165,6 @@ export function StoreOrdersTable({
               {r.orderId}
             </span>
           ),
-        sortValue: (r) => r.orderId,
         csv: (r) => r.orderId,
         total: () => (
           <span className="text-ink-3">
@@ -203,7 +183,6 @@ export function StoreOrdersTable({
             {r.orderTime && <span className="ml-1.5 text-ink-2">{r.orderTime}</span>}
           </span>
         ),
-        sortValue: (r) => `${r.orderDate} ${r.orderTime ?? ""}`,
         defaultSortDir: "desc",
       },
       {
@@ -212,7 +191,6 @@ export function StoreOrdersTable({
         align: "right",
         sortable: true,
         render: (r) => <span className="tabular-nums">{sarBare(r.totalAmount)}</span>,
-        sortValue: (r) => r.totalAmount,
         defaultSortDir: "desc",
         total: () => (
           <span className="tabular-nums font-semibold">{sarBare(sumTotal)}</span>
@@ -224,6 +202,9 @@ export function StoreOrdersTable({
             {
               key: PRODUCTS_KEY,
               label: "Products",
+              // By the first product, the one the cell shows.
+              sortable: true,
+              defaultSortDir: "asc",
               render: (r: StoreOrderRow) => {
                 const p = productsSummary(itemsByOrder[r.id]);
                 if (!p) return "—";
@@ -248,7 +229,7 @@ export function StoreOrdersTable({
             key: f.key,
             label: f.label,
             align: "right",
-            ...customSort,
+            sortable: true,
             render: (r) => {
               const v = get(r);
               return v === undefined || v === null ? (
@@ -257,22 +238,17 @@ export function StoreOrdersTable({
                 <span className="tabular-nums">{num(Number(v))}</span>
               );
             },
-            sortValue: (r) => {
-              const v = get(r);
-              return v === undefined || v === null ? null : Number(v);
-            },
           };
         }
         if (f.type === "date") {
           return {
             key: f.key,
             label: f.label,
-            ...customSort,
+            sortable: true,
             render: (r) => {
               const v = get(r);
               return v ? <span className="tabular-nums">{isoDate(String(v))}</span> : "—";
             },
-            sortValue: (r) => (get(r) ? String(get(r)) : null),
           };
         }
         if (f.key === ORDER_STATUS_FIELD_KEY) {
@@ -281,20 +257,21 @@ export function StoreOrdersTable({
           return {
             key: f.key,
             label: f.label,
-            ...customSort,
+            sortable: true,
+            defaultSortDir: "asc",
             render: (r) => {
               const v = get(r);
               if (v === undefined || v === null || v === "") return "—";
               const label = orderStatusLabel(String(v));
               return <Chip tone={orderStatusTone(String(v))}>{label}</Chip>;
             },
-            sortValue: (r) => (get(r) == null ? null : String(get(r))),
           };
         }
         return {
           key: f.key,
           label: f.label,
-          ...customSort,
+          sortable: true,
+          defaultSortDir: "asc",
           render: (r) => {
             const v = get(r);
             if (v === undefined || v === null || v === "") return "—";
@@ -305,7 +282,6 @@ export function StoreOrdersTable({
               </span>
             );
           },
-          sortValue: (r) => (get(r) == null ? null : String(get(r))),
         };
       }),
     ];
@@ -314,16 +290,15 @@ export function StoreOrdersTable({
       cols.push({
         key: ORDER_SOURCE_COLUMN_KEY,
         label: "Source",
-        ...customSort,
+        sortable: true,
+        defaultSortDir: "asc",
         render: (r) => orderSourceLabel(r.fromFeed),
-        sortValue: (r) => orderSourceLabel(r.fromFeed),
       });
       cols.push({
         key: SYNCED_AT_KEY,
         label: "Synced at",
-        ...customSort,
+        sortable: true,
         render: (r) => <Stamp iso={r.connectorUpdatedAt} />,
-        sortValue: (r) => r.connectorUpdatedAt,
       });
     }
     // Row bookkeeping the query already carries — offered, collapsed.
@@ -331,7 +306,8 @@ export function StoreOrdersTable({
       {
         key: UPLOAD_FILE_KEY,
         label: "Upload file",
-        ...customSort,
+        sortable: true,
+        defaultSortDir: "asc",
         render: (r) =>
           r.uploadFileName === null ? (
             "—"
@@ -340,57 +316,29 @@ export function StoreOrdersTable({
               {r.uploadFileName}
             </span>
           ),
-        sortValue: (r) => r.uploadFileName,
       },
       {
         key: CREATED_AT_KEY,
         label: "Created at",
-        ...customSort,
+        sortable: true,
         render: (r) => <Stamp iso={r.createdAt} />,
-        sortValue: (r) => r.createdAt,
       },
       {
         key: UPDATED_AT_KEY,
         label: "Updated at",
-        ...customSort,
+        sortable: true,
         render: (r) => <Stamp iso={r.updatedAt} />,
-        sortValue: (r) => r.updatedAt,
       },
     );
     return cols;
-  }, [customCols, total, sumTotal, customSort, showSource, itemsByOrder]);
+  }, [customCols, total, sumTotal, showSource, itemsByOrder]);
 
-  const displayRows = useMemo(() => {
-    if (!clientSort || multiPage) return rows;
-    const col = columns.find((c) => c.key === clientSort.key);
-    if (!col?.sortValue) return rows;
-    const sv = col.sortValue;
-    const mult = clientSort.dir === "asc" ? 1 : -1;
-    return [...rows].sort((a, b) => {
-      const av = sv(a);
-      const bv = sv(b);
-      if (av === null || av === undefined) return 1; // nulls sink
-      if (bv === null || bv === undefined) return -1;
-      if (av < bv) return -1 * mult;
-      if (av > bv) return 1 * mult;
-      return 0;
-    });
-  }, [rows, clientSort, columns, multiPage]);
-
-  const pushSort = (key: string, d: "asc" | "desc") => {
+  const onSort = (key: string, d: "asc" | "desc") => {
     const next = new URLSearchParams(searchParams.toString());
     next.set("sort", key);
     next.set("dir", d);
     next.delete("page");
     startNav(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
-  };
-  const onSort = (key: string, d: "asc" | "desc") => {
-    if (CORE_SORT.has(key)) {
-      setClientSort(null);
-      pushSort(key, d);
-    } else {
-      setClientSort({ key, dir: d });
-    }
   };
 
   const goToPage = (p: number) => {
@@ -398,10 +346,6 @@ export function StoreOrdersTable({
     next.set("page", String(p));
     startNav(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
   };
-
-  const liveClientSort = multiPage ? null : clientSort;
-  const activeSort = liveClientSort?.key ?? sort;
-  const activeDir = liveClientSort?.dir ?? dir;
 
   return (
     <div className="space-y-2">
@@ -413,10 +357,10 @@ export function StoreOrdersTable({
 
       <DataTable<StoreOrderRow>
         columns={columns}
-        rows={displayRows}
+        rows={rows}
         rowKey={(r) => r.id}
-        sort={activeSort}
-        dir={activeDir}
+        sort={sort}
+        dir={dir}
         {...cols.tableProps}
         onSort={onSort}
         onRowClick={showSource ? (r) => setOpenOrder(r) : undefined}
