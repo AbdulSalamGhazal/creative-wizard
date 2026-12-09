@@ -7,7 +7,7 @@ export default function Loading() {
     <div className="space-y-4">
       <HeaderSkeleton eyebrow right />
       <Skeleton className="h-9 w-full max-w-md rounded-md" />
-      <KpiRowSkeleton count={6} cols="grid-cols-2 @2xl/main:grid-cols-3 @5xl/main:grid-cols-6" />
+      <KpiRowSkeleton count={5} cols="grid-cols-2 @5xl/main:grid-cols-5" />
       <ChartCardSkeleton height="h-56" />
       <TableSkeleton rows={8} wide />
       <div className="grid gap-4 @5xl/main:grid-cols-2">

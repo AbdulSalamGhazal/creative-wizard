@@ -175,7 +175,8 @@ module.
   (its spend had dropped out of Plan · vs actual).
 - **Two pages, two jobs** (user decisions 2026-12-04): **CML**
   (`/price-structure/cml`, "Actual" until then; the old URL 308s to it) is
-  the real CML of a range — margin tiles, CML margin by day (bars; the
+  the real CML of a range — a Net revenue tile first (the expected part ·
+  of all sales after VAT under it; 2026-12-09) and the margin tiles, CML margin by day (bars; the
   active plan's margin as a dashed line; a product filter), where each
   product's revenue goes (COGS · ads · CML, the plan's margin a tick), the
   by-product table, the store
@@ -373,3 +374,7 @@ module.
   `brand_delivery_rate_backfill` (each brand takes its most recently opened
   version's valid rate, so no brand's numbers move on deploy; pinned in
   `tests/db/brand-rate.test.ts` by running the file's own SQL).
+- **2026-12-09 — Net revenue joins the CML tiles.** The three money tiles were
+  shares of a figure the header never showed. Net revenue now leads them
+  (a full row on the phone), with what open and uploaded orders are still
+  expected to bring and all sales after VAT (`netAll`) on its caption.

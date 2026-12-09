@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Bar, CartesianGrid, Cell, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from "recharts";
-import { Coins, Megaphone, Package, Receipt } from "lucide-react";
+import { Banknote, Coins, Megaphone, Package, Receipt } from "lucide-react";
 import Link from "@/components/nav/link";
 import { ChartTooltip } from "@/components/charts/chart-tooltip";
 import { MetricCard } from "@/components/overview/metric-card";
@@ -131,6 +131,8 @@ export function CmlView({
 
 function CmlBody({ r, m, missing, days }: { r: ActualResult; m: ActualResult; missing: string[]; days: DayCml[] }) {
   const withheld = !m.complete;
+  // What open and uploaded orders are still expected to bring: the part of net revenue not yet delivered.
+  const expectedNet = r.openExpectedNet + r.uploadedExpectedNet;
   const planMargin = m.plan ? marginOf(m.plan.netRevenue, m.plan.cogs, m.plan.adSpend, m.plan.cml).cml : null;
   return (
     <>
@@ -158,7 +160,26 @@ function CmlBody({ r, m, missing, days }: { r: ActualResult; m: ActualResult; mi
       )}
       <MissingAdsCallout missing={missing} />
 
-      <div className="grid grid-cols-2 gap-3 @5xl/main:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @5xl/main:grid-cols-5">
+        {/* The figure the three money tiles are a share of: a full row on the phone, the 2×2 under it. */}
+        <div className="col-span-2 grid @5xl/main:col-span-1">
+          <MetricCard
+            label="Net revenue"
+            icon={Banknote}
+            value={`${money0(r.netRevenue)} SAR`}
+            caption={
+              <span className="tabular-nums">
+                {expectedNet !== 0 && (
+                  <>
+                    {money0(expectedNet)} expected<span className="sr-only"> from open orders</span> ·{" "}
+                  </>
+                )}
+                of {money0(r.netAll)} sales<span className="sr-only"> after VAT, before lost and expected-to-fail orders</span>
+              </span>
+            }
+            hideBreakdown
+          />
+        </div>
         <MetricCard
           label="CML margin"
           icon={Coins}
