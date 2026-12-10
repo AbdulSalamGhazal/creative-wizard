@@ -1,4 +1,4 @@
-import { marginOf, type ActualResult, type BridgeStep, type DayCml, type Money, type OpenDay } from "@/price-structure/actual/engine";
+import { marginOf, productOrdersPace, type ActualResult, type BridgeStep, type DayCml, type Money, type OpenDay } from "@/price-structure/actual/engine";
 
 /**
  * The `get_actual_cml` payload (2026-11-27, user decision: the user's Claude
@@ -61,7 +61,9 @@ export function actualCmlPayload(
 ): Record<string, unknown> {
   const withheld = !r.complete;
   const m = covered.m;
-  const mWithheld = !m.complete;
+  // The page hides every margin while ANY sold unit in the RANGE has no cost
+  // (2026-12-06); the MCP withholds exactly what the page hides.
+  const mWithheld = withheld || !m.complete;
   const pct = (v: number | null) => (v === null || mWithheld ? null : r4(v));
   const marginByKey = new Map(m.products.map((p) => [p.key, p.margin]));
   const cmpById = new Map(m.planCompare.map((c) => [c.id, c]));
@@ -90,13 +92,13 @@ export function actualCmlPayload(
     cml: withheld ? null : r2(r.cml),
     cml_settled: withheld ? null : r2(r.settledCml),
     cml_expected: withheld ? null : r2(r.expectedCml),
-    cml_pct: withheld ? null : r4(r.cmlPct),
+    cml_pct: withheld || r.cmlPct === null ? null : r4(r.cmlPct),
     net_revenue: r2(r.netRevenue),
-    cogs: r2(r.cogs),
+    cogs: withheld ? null : r2(r.cogs),
     ad_spend: r2(r.adSpend),
     ad_spend_usd: r2(r.adSpendUsd),
-    cogs_pct: r4(r.cogsPct),
-    ad_pct: r4(r.adPct),
+    cogs_pct: withheld || r.cogsPct === null ? null : r4(r.cogsPct),
+    ad_pct: r.adPct === null ? null : r4(r.adPct),
     orders: r.counts,
     waterfall: {
       store_total_incl_vat: r2(r.storeTotalInclVat),
@@ -105,7 +107,7 @@ export function actualCmlPayload(
       open_expected_to_fail: r2(r.openFailNet),
       uploaded_expected_to_fail: r2(r.uploadedFailNet),
       net_revenue: r2(r.netRevenue),
-      cogs: r2(r.cogs),
+      cogs: withheld ? null : r2(r.cogs),
       ad_spend: r2(r.adSpend),
       cml: withheld ? null : r2(r.cml),
     },
@@ -138,6 +140,9 @@ export function actualCmlPayload(
       })),
     })),
     ad_spend_not_tied: r.adsNotTied.map((a) => ({ library_product: a.productName, spend: r2(a.spend) })),
+    // The page's "Orders vs plan": one order per product per order.
+    product_orders: productOrdersPace(r).placed,
+    orders_vs_plan: ((p) => (p === null ? null : r4(p)))(productOrdersPace(r).pace),
     plan_over_same_days: r.plan
       ? {
           orders: r2(r.plan.placed),

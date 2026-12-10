@@ -12,10 +12,10 @@ vi.mock("@/lib/tenant", () => ({
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
-import { performanceRecords, storeOrderItems, storeOrders, storeProductCosts, storeProducts } from "@/db/schema";
+import { performanceRecords, storeOrderItems, storeOrders, storeProductCosts, storeProductSkus, storeProducts } from "@/db/schema";
 import { actualFacts, SQL_MAX_BRACKET } from "@/db/queries/price-structure-actual";
-import { computeActual, dailyCml } from "@/price-structure/actual/engine";
-import { MAX_BRACKET } from "@/price-structure/actual/buckets";
+import { computeActual, dailyCml, productOrdersPace } from "@/price-structure/actual/engine";
+import { MAX_BRACKET, MULTI } from "@/price-structure/actual/buckets";
 import { sampleVersionData } from "@/price-structure/engine/sample";
 import { resetAndSeed } from "./fixtures";
 
@@ -211,5 +211,49 @@ describe("by day and the plan link (2026-12-04)", () => {
     await db.insert(storeProducts).values({ accountId: ACCOUNT_A, name: "Unlinked" });
     const f = await actualFacts(FROM, TO);
     expect(f.planLinks).toEqual([{ storeProductId: mine!.id, planProductId: "pp-1" }]);
+  });
+});
+
+// User decision (2026-12-06): one order holding a Black AND a White of the
+// same Store product is ONE order of 2 units — "2+ units", as the plan counts
+// orders — not two one-unit orders each judged at half the bundle price.
+// July, so June's totals above are untouched.
+describe("an order's colours of one product are one order (2026-12-06)", () => {
+  it("merges them into one 2-unit order of the product; another product stays its own", async () => {
+    const [shoe] = await db.insert(storeProducts).values({ accountId: ACCOUNT_A, name: "Shoe" }).returning({ id: storeProducts.id });
+    await db.insert(storeProductSkus).values([
+      { accountId: ACCOUNT_A, sku: "SHOE-BLK", storeProductId: shoe!.id },
+      { accountId: ACCOUNT_A, sku: "SHOE-WHT", storeProductId: shoe!.id },
+    ]);
+    await db.insert(storeProductCosts).values({ accountId: ACCOUNT_A, storeProductId: shoe!.id, unitCostSar: "50.00", effectiveFrom: "2026-01-01" });
+    const attrs = { payment_method: "mada", order_status: "delivered", discount: 0, vat: 0 };
+    const both = await order("2026-07-02", "300.00", { ...attrs, subtotal: 300 });
+    const one = await order("2026-07-03", "150.00", { ...attrs, subtotal: 150 });
+    await db.insert(storeOrderItems).values([
+      item(both, 0, "SHOE-BLK", 1, "150.00"),
+      item(both, 1, "SHOE-WHT", 1, "150.00"),
+      item(both, 2, "SKU-A", 1, "0.00"),
+      item(one, 0, "SHOE-WHT", 1, "150.00"),
+    ]);
+
+    const f = await actualFacts("2026-07-01", "2026-07-31");
+    const shoeFacts = f.lines.filter((l) => l.storeProductId === shoe!.id);
+    const merged = shoeFacts.find((l) => l.day === "2026-07-02")!;
+    expect(merged).toMatchObject({ quantity: 2, lines: 1, units: 2, cogs: 100, uncostedUnits: 0, paidInclVat: 0 });
+    expect(merged.productKeys).toEqual(["SHOE-BLK", "SHOE-WHT"]);
+    expect(merged.revenue).toBeCloseTo(300, 6);
+    // SKU-A has no Store product: still its own order of its own SKU.
+    expect(f.lines.filter((l) => l.day === "2026-07-02" && l.productKey === "SKU-A")).toHaveLength(1);
+
+    const data = sampleVersionData();
+    const r = computeActual(f, data, data.plans[0]!);
+    const row = r.products.find((x) => x.key === shoe!.id)!;
+    expect(row.placed).toBe(2);
+    expect(row.units).toBe(3);
+    expect(row.skus).toEqual(["SHOE-BLK", "SHOE-WHT"]);
+    expect(row.buckets.find((b) => b.key === MULTI)?.placed).toBe(1);
+    // Orders per product: the Shoe twice, SKU-A once — three, over two orders.
+    expect(productOrdersPace(r).placed).toBe(3);
+    expect(r.counts.all).toBe(2);
   });
 });

@@ -1140,7 +1140,11 @@ the elapsed fraction is 0. Unit-pinned in `lib/budget.test.ts`.
 - The bounds are defined once in `lib/budget.ts` and re-exported by the
   validator — two copies had drifted before.
 - ×1,000 and 6 decimals: enough for one day to carry a whole month against 30
-  near-empty days, and cent-exact on any plan the app can hold.
+  near-empty days. A typed day amount comes back within about planned × 5e-7 ÷
+  the month's total weight — cent-exact below roughly $1M a month, about $1.55
+  off at $99,999,999 (audit, 2026-12-06; the old line said cent-exact on any
+  plan). The all-off check rounds weights to these 6 decimals before judging,
+  as the save does.
 - A month where every day shares one level is stored as `{}` — the same plan.
 - A ramp is listed as one row only when ≥3 of its days differ from normal;
   otherwise two neighbouring special days read as a ramp nobody drew.

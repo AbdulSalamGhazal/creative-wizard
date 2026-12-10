@@ -45,6 +45,17 @@ describe("planSchema day-weight bounds", () => {
     expect(offThrough(31).success).toBe(false);
   });
 
+  it("judges \"off\" at the decimals the save stores (audit, 2026-12-06)", () => {
+    const lastDayAt = (w: number) =>
+      planSchema.safeParse({
+        ...base,
+        dayWeights: Array.from({ length: 30 }, (_, i) => ({ day: i + 1, weight: i === 29 ? w : 0 })),
+      });
+    // 0.0000001 is stored as 0.000000: the whole month off.
+    expect(lastDayAt(0.0000001).success).toBe(false);
+    expect(lastDayAt(0.000001).success).toBe(true);
+  });
+
   it("defaults dayWeights and reserve when omitted", () => {
     const res = planSchema.safeParse(base);
     expect(res.success).toBe(true);

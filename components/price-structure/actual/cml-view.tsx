@@ -22,6 +22,7 @@ import {
   dailyCml,
   daysWithoutAds,
   marginOf,
+  productOrdersPace,
   withoutDays,
   type ActualResult,
   type DayCml,
@@ -130,13 +131,16 @@ export function CmlView({
 }
 
 function CmlBody({ r, m, missing, days }: { r: ActualResult; m: ActualResult; missing: string[]; days: DayCml[] }) {
-  const withheld = !m.complete;
+  // Withheld while ANY sold unit in the RANGE has no cost (user decision,
+  // 2026-12-06) — not only on the days with ads (`m`): r's CML and COGS money
+  // showed beside the "withheld" callout when today sold an uncosted SKU.
+  const withheld = !r.complete || !m.complete;
   // What open and uploaded orders are still expected to bring: the part of net revenue not yet delivered.
   const expectedNet = r.openExpectedNet + r.uploadedExpectedNet;
   const planMargin = m.plan ? marginOf(m.plan.netRevenue, m.plan.cogs, m.plan.adSpend, m.plan.cml).cml : null;
   return (
     <>
-      {!r.complete && (
+      {withheld && (
         <Callout tone="warn" size="md">
           CML is withheld until every sold product has a cost:{" "}
           {r.uncostedUnits > 0 && (
@@ -225,7 +229,7 @@ function CmlBody({ r, m, missing, days }: { r: ActualResult; m: ActualResult; mi
       <RevenueSplit m={m} withheld={withheld} />
       <ByProduct r={r} m={m} withheld={withheld} />
       <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-2">
-        <Waterfall r={r} withheld={!r.complete} />
+        <Waterfall r={r} withheld={withheld} />
         <OpenOrders r={r} />
       </div>
     </>
@@ -557,7 +561,9 @@ function ByProduct({ r, m, withheld }: { r: ActualResult; m: ActualResult; withh
         label: "Orders",
         align: "right",
         render: (x) => <span className="tabular-nums">{x.kind === "other" ? "" : int0(x.placed)}</span>,
-        total: () => <span className="tabular-nums">{int0(r.counts.all)}</span>,
+        // The column's own total — orders per product, as its rows and the plan
+        // count them; the Orders tile above counts each order once.
+        total: () => <span className="tabular-nums">{int0(productOrdersPace(r).placed)}</span>,
       },
     ],
     [r, m, withheld],

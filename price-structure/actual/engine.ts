@@ -110,6 +110,19 @@ export interface Margin {
   ads: number | null;
 }
 
+/**
+ * Orders as the plan counts them — one per product per order, an order's
+ * colours of one product being ONE — and their pace against the plan over
+ * the same days (null without a plan or with no planned orders). The page's
+ * "Orders vs plan" and the MCP read this one function (audit, 2026-12-06:
+ * the page summed it in the component and the MCP had no such figure).
+ */
+export function productOrdersPace(r: ActualResult): { placed: number; pace: number | null } {
+  const placed = r.products.reduce((s, x) => s + x.placed, 0);
+  const planned = r.plan?.placed ?? 0;
+  return { placed, pace: planned > 0 ? placed / planned - 1 : null };
+}
+
 export function marginOf(netRevenue: number, cogs: number, adSpend: number, cml: number): Margin {
   if (netRevenue === 0) return { cml: null, cogs: null, ads: null };
   return { cml: cml / netRevenue, cogs: cogs / netRevenue, ads: adSpend / netRevenue };
@@ -214,9 +227,10 @@ export interface ActualResult {
   cml: number;
   settledCml: number;
   expectedCml: number;
-  cmlPct: number;
-  cogsPct: number;
-  adPct: number;
+  /** Shares of net revenue; null when there is none (shown "—", never 0%). */
+  cmlPct: number | null;
+  cogsPct: number | null;
+  adPct: number | null;
   fees: number;
   withoutProductsNet: number;
   /** The brand's delivery rate every order day is held to. */
@@ -434,7 +448,7 @@ export function computeActual(
     add(acc, m);
     const label = l.storeProductName ?? l.name ?? l.productKey;
     acc.names.set(label, (acc.names.get(label) ?? 0) + l.lines);
-    acc.skus.add(l.productKey);
+    for (const sku of l.productKeys ?? [l.productKey]) acc.skus.add(sku);
     acc.lines.push({ quantity: l.quantity, bracket: l.bracket, paidInclVat: l.paidInclVat, m });
     byProduct.set(key, acc);
     if (m.uncostedUnits > 0) uncosted.add(key);
@@ -634,9 +648,9 @@ export function computeActual(
     cml,
     settledCml,
     expectedCml: cml - settledCml,
-    cmlPct: ratio(cml, netRevenue),
-    cogsPct: ratio(cogs, netRevenue),
-    adPct: ratio(adSpend, netRevenue),
+    // marginOf's null on no net revenue — `ratio` read 0% here while every
+    // product row read "—" (audit, 2026-12-06).
+    ...((mg) => ({ cmlPct: mg.cml, cogsPct: mg.cogs, adPct: mg.ads }))(marginOf(netRevenue, cogs, adSpend, cml)),
     fees,
     withoutProductsNet,
     deliveryRate: settings.deliveryRate,

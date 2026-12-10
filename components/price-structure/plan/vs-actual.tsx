@@ -15,7 +15,7 @@ import { TABLE_KEYS } from "@/lib/table-columns";
 import { useNavTransition } from "@/lib/nav-progress";
 import { useRouter } from "@/lib/brand-nav";
 import type { DateRangeValue } from "@/lib/date-presets";
-import { computeActual, daysWithoutAds, marginOf, withoutDays, type ActualResult, type BridgeStep } from "@/price-structure/actual/engine";
+import { computeActual, daysWithoutAds, marginOf, productOrdersPace, withoutDays, type ActualResult, type BridgeStep } from "@/price-structure/actual/engine";
 import type { ActualFacts } from "@/price-structure/actual/facts";
 import type { Plan, VersionData } from "@/price-structure/engine/types";
 import { int0, pct1, pp1, signedPct1 } from "@/price-structure/format";
@@ -128,12 +128,14 @@ export function PlanVsActual({
 
 function VsBody({ r, m, missing, planName }: { r: ActualResult; m: ActualResult; missing: string[]; planName: string }) {
   const p = r.plan!;
-  const withheld = !m.complete;
+  // Withheld while ANY sold unit in the RANGE has no cost (user decision,
+  // 2026-12-06) — not only on the days with ads (`m`): r's CML and COGS money
+  // showed beside the "withheld" callout when today sold an uncosted SKU.
+  const withheld = !r.complete || !m.complete;
   // Orders as the plan counts them: one per product sold (an order of two products is two).
-  const placed = r.products.reduce((s, x) => s + x.placed, 0);
-  const pace = p.placed > 0 ? placed / p.placed - 1 : null;
+  const { placed, pace } = productOrdersPace(r);
   const planMargin = m.plan ? marginOf(m.plan.netRevenue, m.plan.cogs, m.plan.adSpend, m.plan.cml).cml : null;
-  const marginGap = planMargin !== null ? m.cmlPct - planMargin : null;
+  const marginGap = planMargin !== null && m.cmlPct !== null ? m.cmlPct - planMargin : null;
   const worst = r.planCompare.find((c) => c.id === r.needsAdjusting) ?? null;
   const unlinked = r.products.filter((x) => !x.planProduct && x.placed > 0);
   return (

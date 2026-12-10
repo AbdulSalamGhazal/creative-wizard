@@ -582,3 +582,13 @@ describe("percent first (2026-12-05)", () => {
     expect(covered.from).toBe(f.from);
   });
 });
+
+describe("margin totals with no net revenue (audit, 2026-12-06)", () => {
+  it("are null — shown \"—\" like every product row — never 0%", () => {
+    const r = computeActual(facts({ lines: [], orders: [] }), data, plan);
+    expect(r.netRevenue).toBe(0);
+    expect(r.adSpend).toBeGreaterThan(0);
+    expect([r.cmlPct, r.cogsPct, r.adPct]).toEqual([null, null, null]);
+  });
+});
+

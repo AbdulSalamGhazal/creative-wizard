@@ -30,6 +30,11 @@ export const OUTCOMES: readonly Outcome[] = ["delivered", "open", "lost", "uploa
 export interface LineFact {
   /** The Store's line key: the SKU, or the name when Salla sent none (what a cost is keyed by). */
   productKey: string;
+  /**
+   * Every SKU this row merged (an order's colours of one Store product are ONE
+   * row, 2026-12-06); `productKey` is the first. Absent = just `productKey`.
+   */
+  productKeys?: string[];
   /** The Salla product name the lines carried. */
   name: string | null;
   /**

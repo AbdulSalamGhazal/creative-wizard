@@ -5,6 +5,7 @@ import {
   BUDGET_OBJECTIVES,
   PLAN_MODES,
   WEIGHT_MAX,
+  WEIGHT_DECIMALS,
   WEIGHT_MIN,
   clampRangeMonths,
   daysInMonth,
@@ -119,10 +120,12 @@ export const planSchema = z.object({
   }
   // A day may be off (weight 0), but not the whole month: with every day at 0
   // the curve has nothing to divide and the plan would pace as nothing at all.
+  // Judged at the decimals the save STORES (audit, 2026-12-06): 0.0000001
+  // passed as "on" here and was written as 0, an all-off month.
   if (plan.mode === "curve" && MONTH_KEY.test(plan.month)) {
     const monthDays = daysInMonth(monthStartIso(plan.month));
     const off = new Set(
-      plan.dayWeights.filter((w) => w.weight === 0 && w.day <= monthDays).map((w) => w.day),
+      plan.dayWeights.filter((w) => Number(w.weight.toFixed(WEIGHT_DECIMALS)) === 0 && w.day <= monthDays).map((w) => w.day),
     );
     if (off.size >= monthDays) {
       ctx.addIssue({ code: "custom", message: "Every day is off — leave at least one day on." });

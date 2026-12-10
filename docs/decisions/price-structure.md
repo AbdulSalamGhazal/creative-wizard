@@ -186,7 +186,13 @@ module.
   sold, then the bridge. The CSV "actual periods" UI is gone (live data
   replaced it); `data.actuals` stays in the document schema, unread by the
   UI. An order of two products counts once per product on vs actual, as the
-  plan counts orders.
+  plan counts orders — and an order's colours of ONE product are one order
+  of their summed units (Black ×1 + White ×1 = one order in "2+ units").
+  "Orders vs plan" is `productOrdersPace`, read by the page and the MCP.
+  **CML is withheld while ANY sold unit in the RANGE has no cost**: the
+  callout, the tiles' SAR captions, the product rows, the waterfall and
+  every MCP margin go together. Margin totals on no net revenue are null
+  ("—"), never 0%.
 - **The days add up to the range** (`dailyCml`): each day is the same engine
   over that day's orders and that day's spend; shared ad spend splits by the
   RANGE's net revenue, and the RANGE's rows stand in on a day a product sold
@@ -378,3 +384,18 @@ module.
   shares of a figure the header never showed. Net revenue now leads them
   (a full row on the phone), with what open and uploaded orders are still
   expected to bring and all sales after VAT (`netAll`) on its caption.
+- **2026-12-06 — Audit round 11: colours, withholding, empty margins.**
+  Two user decisions. (1) One order of a Black ×1 and a White ×1 of one
+  product counted as TWO orders, each one unit, judged against half the
+  bundle price — the plan counts it as one. The line query now merges an
+  order's lines of one Store product (a SKU with no product merges with
+  itself only) before grouping, brackets the merged money, and keeps every
+  SKU for the plan match; `lines` now counts orders of the product. The CML
+  table's Orders column totals its own rows (orders per product); the tile
+  above still counts each order once. (2) The page hid the CML margin while
+  the days WITH ADS had an uncosted unit, yet showed the RANGE's CML and
+  COGS money when only a day without ads had one — now one rule, the range,
+  for the page and the MCP. Also: the margin totals read 0% on no net
+  revenue while each product read "—"; they are null now, like `marginOf`.
+  Pinned in `tests/db/ps-actual.test.ts`, `engine.test.ts` and
+  `lib/mcp/price-structure-actual.test.ts`.
