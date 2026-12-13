@@ -22,7 +22,8 @@ import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { performanceRecords, uploadBatches } from "@/db/schema";
 import { campaignFunnel, funnelDaily, funnelOverview } from "@/db/queries/funnel";
-import { kpis, compareDimensions } from "@/db/queries/performance";
+import { kpis, compareDimensions, compareSideSeries } from "@/db/queries/performance";
+import { sideFilter } from "@/lib/compare-side";
 import { listCreativeSummary } from "@/db/queries/summary";
 import { campaignRecordsByDay } from "@/db/queries/campaign";
 import { resetAndSeed, seedAdSet, CREATIVE_1, CREATIVE_2 } from "./fixtures";
@@ -225,6 +226,20 @@ describe("creative-level surfaces: the creative is ordinary, the DATA stays out"
       platforms: ["google"],
     });
     expect(onlyGoogle.platforms).toEqual([]);
+  });
+
+  it("Compare's numbers leave google out too, totals and daily series alike (2026-12-13)", async () => {
+    const all = { platforms: [], parents: [], campaigns: [], creatives: [], landingPages: [] };
+    const f = sideFilter(all, { from: FROM, to: TO }, false);
+    const k = await kpis(f);
+    expect(k.spend).toBe(100); // NOT 300: google's 200 is the brand total's, not Compare's
+    expect(k.conversions).toBe(10);
+    expect(k.ctr).toBeCloseTo(200 / 1000, 9);
+    const series = await compareSideSeries({ ...f, metrics: ["spend"] });
+    expect(series.get("spend")).toEqual([{ date: "2026-03-10", value: 100 }]);
+    // A creative that only ran on google has nothing to compare here.
+    const only = await kpis(sideFilter({ ...all, creatives: [GOOGLE_ONLY_CREATIVE] }, { from: FROM, to: TO }, false));
+    expect(only.spend).toBeNull();
   });
 
   it("Compare's picker still offers no google platform or campaign", async () => {

@@ -249,7 +249,9 @@ and as-you-type name validation.
 - **Charts:** plot height through `plotClass(inFull, "lg" | "md")` (lg for a
   primary over-time chart, md in cards), line weight through `CHART_STROKE`,
   every chart root has `accessibilityLayer`, and `ChartShell` requires a
-  `summary` (its accessible name). A chart's metric, Smooth and Group live in
+  `summary` (its accessible name). A day-by-day axis shows EVERY day: a
+  pause keeps its width, never two dates side by side with a line across
+  (`fillDailyGaps`; Compare: `compareChartRows`, a break). A chart's metric, Smooth and Group live in
   shallow URL params through `useChartView(prefix)`; the Dashboard's tiles
   and chart share the `ot` prefix (R-022, R-023, R-101, R-102, R-070).
 - **Toasts never cover the docked comment panel** (R-086).

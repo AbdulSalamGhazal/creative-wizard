@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { platformEnum } from "@/lib/enums";
+import type { platformEnum } from "@/lib/enums";
+import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import type { CompareMetric } from "@/db/queries/performance";
-import { defaultDateRange } from "@/lib/date-presets";
+import { defaultDateRange, explicitRange } from "@/lib/date-presets";
 import { parseCsvEnum } from "@/validators/shared";
 
 type Platform = (typeof platformEnum)[number];
@@ -46,8 +47,9 @@ function csvList(s: string | undefined): string[] {
   return s ? uniq(s.split(",").filter(Boolean)) : [];
 }
 
+/** Only the platforms Compare covers — `aPlatforms=google` is dropped. */
 function csvPlatforms(s: string | undefined): Platform[] {
-  return uniq(parseCsvEnum(s, platformEnum));
+  return uniq(parseCsvEnum(s, PLATFORMS_WITH_CREATIVES));
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,19 +89,6 @@ export interface CompareSide {
   /** Side-specific window — null means "follow the shared range". */
   from: string | null;
   to: string | null;
-}
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** A side window counts only when both ends are valid and ordered. */
-function sideRange(
-  from: string | undefined,
-  to: string | undefined,
-): { from: string; to: string } | null {
-  if (from && to && ISO_DATE.test(from) && ISO_DATE.test(to) && from <= to) {
-    return { from, to };
-  }
-  return null;
 }
 
 /**
@@ -172,15 +161,16 @@ export const compareFiltersSchema = z
       from: string | undefined,
       to: string | undefined,
     ): CompareSide => {
-      const r = sideRange(from, to);
+      // Both ends real dates in order, or the side follows the shared range.
+      const r = explicitRange(from, to);
       return {
         key,
         label: `Side ${key.toUpperCase()}`,
         platforms: csvPlatforms(platforms),
         parents: csvUuids(parents),
         campaigns: csvList(campaigns),
-        creatives: csvList(creatives),
-        landingPages: csvList(landingPages),
+        creatives: csvUuids(creatives),
+        landingPages: csvList(landingPages).filter((v) => v === OWN_LANDING_PAGE || UUID.test(v)),
         from: r?.from ?? null,
         to: r?.to ?? null,
       };

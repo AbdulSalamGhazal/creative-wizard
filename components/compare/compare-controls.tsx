@@ -21,6 +21,7 @@ import { DateRangePicker } from "@/components/filters/date-range-picker";
 import { COMPARE_COLORS } from "@/components/charts/compare-chart";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
 import { AD_NETWORK_LABEL } from "@/lib/campaign";
+import { SIDE_LEVELS, pruneBelow, type SideLevel } from "@/lib/compare-side";
 import { cn } from "@/lib/utils";
 import type { CompareDimensionRow } from "@/db/queries/performance";
 import { OWN_LANDING_PAGE, type CompareSide, type SideKey } from "@/validators/compare";
@@ -66,8 +67,8 @@ export function CompareControls({ dimensions, sides, from, to, range, includeExc
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }),
     );
   };
-  /** One navigation for one OR several side params (a campaign pick also
-   *  prunes the ad sets it no longer contains). */
+  /** One navigation for one OR several side params (a pick also prunes the
+   *  picks below it that it no longer contains). */
   const setParams = (next: Record<string, string[]>) =>
     update((p) => {
       for (const [key, values] of Object.entries(next)) {
@@ -75,7 +76,6 @@ export function CompareControls({ dimensions, sides, from, to, range, includeExc
         else p.delete(key);
       }
     });
-  const setParam = (key: string, values: string[]) => setParams({ [key]: values });
   const setRange = (f: string | null, t: string | null) =>
     update((p) => {
       if (f) p.set("from", f);
@@ -122,7 +122,6 @@ export function CompareControls({ dimensions, sides, from, to, range, includeExc
             accent={COMPARE_COLORS[i % COMPARE_COLORS.length]!}
             dimensions={dimensions}
             sharedRange={sharedRange}
-            setParam={setParam}
             setParams={setParams}
             setSideRange={setSideRange}
             onRemove={side.key === "c" ? removeSideC : undefined}
@@ -158,7 +157,6 @@ function SideCard({
   accent,
   dimensions,
   sharedRange,
-  setParam,
   setParams,
   setSideRange,
   onRemove,
@@ -167,13 +165,22 @@ function SideCard({
   accent: string;
   dimensions: CompareDimensionRow[];
   sharedRange: { from: string; to: string } | undefined;
-  setParam: (key: string, values: string[]) => void;
   setParams: (next: Record<string, string[]>) => void;
   setSideRange: (prefix: SideKey, f: string | null, t: string | null) => void;
   onRemove?: () => void;
 }) {
   const prefix = side.key;
   const platformOpts = uniq(dimensions.map((d) => d.platform)) as Platform[];
+  // A pick that changes one level drops the picks below it that no longer
+  // fit, in the same navigation (`pruneBelow`).
+  const pick = (level: SideLevel, v: string) => {
+    const next = pruneBelow({ ...side, [level]: toggle(side[level], v) }, level, dimensions);
+    setParams(
+      Object.fromEntries(
+        SIDE_LEVELS.map((l) => [`${prefix}${l[0]!.toUpperCase()}${l.slice(1)}`, next[l]]),
+      ),
+    );
+  };
 
   // Cascading, top to bottom: Platform → Campaign → Ad set → Creative →
   // Landing page. Each level's options reflect what is picked above it; an
@@ -205,21 +212,11 @@ function SideCard({
     }
   }
   parentOpts.sort((x, y) => x.label.localeCompare(y.label));
-  /** The ad sets a set of campaigns contains (all of them when none is picked). */
-  const inParents = (parents: readonly string[]) => (d: CompareDimensionRow) =>
-    parents.length === 0 || (d.parentId !== null && parents.includes(d.parentId));
-  const toggleParent = (id: string) => {
-    const parents = toggle(side.parents, id);
-    // A picked ad set outside the campaigns now chosen would silently match
-    // nothing (the two AND together) — drop it with the pick that orphaned it.
-    const stillThere = new Set(platformPool.filter(inParents(parents)).map((d) => d.campaign));
-    setParams({
-      [`${prefix}Parents`]: parents,
-      [`${prefix}Campaigns`]: side.campaigns.filter((c) => stillThere.has(c)),
-    });
-  };
 
-  const campaignPool = platformPool.filter(inParents(side.parents));
+  const campaignPool = platformPool.filter(
+    (d) =>
+      side.parents.length === 0 || (d.parentId !== null && side.parents.includes(d.parentId)),
+  );
   const campaignOpts = uniq(campaignPool.map((d) => d.campaign));
   // One campaign name belongs to exactly one platform (E060), so this is 1:1.
   const platformByCampaign = new Map<string, Platform>(
@@ -327,13 +324,13 @@ function SideCard({
           dot: PLATFORM_COLOR[p],
         }))}
         selected={side.platforms}
-        onToggle={(v) => setParam(`${prefix}Platforms`, toggle(side.platforms, v))}
+        onToggle={(v) => pick("platforms", v)}
       />
       <MultiSelect
         label="Campaign"
         options={parentOpts}
         selected={side.parents}
-        onToggle={toggleParent}
+        onToggle={(v) => pick("parents", v)}
         // The value is an id: one that is no longer an option (deleted, or
         // on a platform Compare doesn't cover) must not print as a uuid.
         fallbackLabel="Unavailable campaign"
@@ -350,23 +347,19 @@ function SideCard({
           };
         })}
         selected={side.campaigns}
-        onToggle={(v) => setParam(`${prefix}Campaigns`, toggle(side.campaigns, v))}
+        onToggle={(v) => pick("campaigns", v)}
       />
       <MultiSelect
         label="Creative"
         options={creativeOpts}
         selected={side.creatives}
-        onToggle={(v) =>
-          setParam(`${prefix}Creatives`, toggle(side.creatives, v))
-        }
+        onToggle={(v) => pick("creatives", v)}
       />
       <MultiSelect
         label="Landing page"
         options={landingOpts}
         selected={side.landingPages}
-        onToggle={(v) =>
-          setParam(`${prefix}LandingPages`, toggle(side.landingPages, v))
-        }
+        onToggle={(v) => pick("landingPages", v)}
       />
     </div>
   );

@@ -30,7 +30,7 @@ import { campaignStatusFor, campaignStatusMap } from "@/db/queries/campaign-stat
 import { CampaignStatusBadge } from "@/components/campaign/campaign-status-badge";
 import { PlatformDot } from "@/components/ui/platform-dot";
 import { parseCampaignDetailParams } from "@/validators/campaign";
-import { PLATFORM_LABEL } from "@/lib/palette";
+import { PLATFORM_LABEL, PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { safeDecodeURIComponent, withDateRange } from "@/lib/url";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
@@ -98,6 +98,9 @@ export default async function AdSetDetailPage({
 
   const meta = await campaignMeta(decoded);
   if (!meta) notFound();
+
+  // Compare covers only the platforms that report a funnel (as on the campaign page).
+  const comparable = PLATFORMS_WITH_CREATIVES.includes(meta.platform);
 
   const user = await auth();
   const canDelete = user ? can(user, "campaign.delete") : false;
@@ -198,10 +201,12 @@ export default async function AdSetDetailPage({
             {/* Into Compare with this ad set as side A (R-045), and onto
                 the Canvas. From lg they live in the rail (2026-11-21). */}
             <RailLinks
-              compare={compareHref({ campaigns: meta.campaign }, eff)}
+              compare={comparable ? compareHref({ campaigns: meta.campaign }, eff) : undefined}
               canvas={canvasFocusHref({ campaignId: meta.id }, eff)}
             />
-            <CompareLink side={{ campaigns: meta.campaign }} from={eff.from} to={eff.to} className="lg:hidden" />
+            {comparable && (
+              <CompareLink side={{ campaigns: meta.campaign }} from={eff.from} to={eff.to} className="lg:hidden" />
+            )}
             <CanvasLink entity={{ campaignId: meta.id }} from={eff.from} to={eff.to} className="lg:hidden" />
             <ExcludedParamToggle on={inc} />
             <AnalyticsDateFilter

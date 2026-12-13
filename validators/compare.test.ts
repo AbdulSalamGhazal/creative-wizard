@@ -6,14 +6,17 @@ import {
   sideLandingFilter,
 } from "@/validators/compare";
 
+const LP1 = "66666666-6666-4666-8666-666666666601";
+const LP2 = "66666666-6666-4666-8666-666666666602";
+
 describe("Compare's Landing page level", () => {
   it("reads each side's landing pages from its own CSV param", () => {
-    const v = compareFiltersSchema.parse({ aLandingPages: "lp1,own,lp1", cLandingPages: "lp2" });
-    expect(v.sides.map((s) => s.landingPages)).toEqual([["lp1", "own"], [], ["lp2"]]);
+    const v = compareFiltersSchema.parse({ aLandingPages: `${LP1},own,${LP1}`, cLandingPages: LP2 });
+    expect(v.sides.map((s) => s.landingPages)).toEqual([[LP1, "own"], [], [LP2]]);
   });
 
   it("a landing page alone makes a side non-empty (and keeps side C)", () => {
-    const v = compareFiltersSchema.parse({ cLandingPages: "lp2" });
+    const v = compareFiltersSchema.parse({ cLandingPages: LP2 });
     expect(v.sides).toHaveLength(3);
     expect(sideIsEmpty(v.sides[2]!)).toBe(false);
   });
@@ -23,5 +26,34 @@ describe("Compare's Landing page level", () => {
     expect(sideLandingFilter(["lp1"])).toEqual({ landingPageIds: ["lp1"], ownLandingPage: undefined });
     expect(sideLandingFilter([OWN_LANDING_PAGE])).toEqual({ landingPageIds: undefined, ownLandingPage: true });
     expect(sideLandingFilter(["lp1", OWN_LANDING_PAGE])).toEqual({ landingPageIds: ["lp1"], ownLandingPage: true });
+  });
+});
+
+// A hand-edited or stale link must never reach Postgres as a value it rejects
+// (22008 / 22P02) — the page fell to its error boundary (audit, 2026-12-13).
+describe("Compare's side params are checked before the query", () => {
+  it("a side window needs two real dates in order, else the side follows the shared one", () => {
+    const windowOf = (aFrom: string, aTo: string) => {
+      const { from, to } = compareFiltersSchema.parse({ aFrom, aTo }).sides[0]!;
+      return { from, to };
+    };
+    expect(windowOf("2026-02-01", "2026-03-05")).toEqual({ from: "2026-02-01", to: "2026-03-05" });
+    for (const [f, t] of [["2026-02-30", "2026-03-05"], ["2026-13-01", "2026-13-02"], ["2026-03-05", "2026-03-01"]]) {
+      expect(windowOf(f!, t!)).toEqual({ from: null, to: null });
+    }
+  });
+
+  it("drops creative and landing-page ids that aren't ids, keeping the valid ones", () => {
+    const [a] = compareFiltersSchema.parse({
+      aCreatives: `foo,${LP1}`,
+      aLandingPages: `lp1,own,${LP2}`,
+    }).sides;
+    expect(a!.creatives).toEqual([LP1]);
+    expect(a!.landingPages).toEqual(["own", LP2]);
+  });
+
+  it("drops a platform Compare doesn't cover", () => {
+    const [a] = compareFiltersSchema.parse({ aPlatforms: "google,tiktok" }).sides;
+    expect(a!.platforms).toEqual(["tiktok"]);
   });
 });

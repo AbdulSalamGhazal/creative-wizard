@@ -21,9 +21,9 @@ import {
   SmoothToggle, plotClass } from "@/components/charts/chart-shell";
 import { smoothColumns } from "@/lib/chart-smooth";
 import { COMPARE_METRIC_LABEL } from "@/validators/compare";
-// EXEMPT from fillDailyGaps: this chart aligns sides by day-INDEX since each
-// side's first data day (deliberate design), so calendar gap-filling would
-// distort the alignment rather than fix it.
+// Not fillDailyGaps: sides may align by day-INDEX since each one's first data
+// day, so `compareChartRows` fills the empty days on either axis itself.
+import { addDaysIso, compareChartRows, firstDates } from "@/lib/compare-rows";
 import type { CompareMetric, CompareSeriesPoint } from "@/db/queries/performance";
 import { CHART_CURSOR, ChartTooltip, CHART_STROKE } from "@/components/charts/chart-tooltip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -53,15 +53,6 @@ interface Props {
 // with two near-identical greens. Index-keyed so a side keeps its color.
 const COLORS = [0, 1, 2, 3, 4].map(seriesColor);
 
-const DAY_MS = 86_400_000;
-/** Whole days between two ISO dates (UTC-midnight parse, so no DST drift). */
-function diffDays(a: string, b: string): number {
-  return Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS);
-}
-function addDaysIso(a: string, n: number): string {
-  return new Date(Date.parse(a) + n * DAY_MS).toISOString().slice(0, 10);
-}
-
 function fmt(metric: CompareMetric, v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
   switch (metric) {
@@ -90,8 +81,6 @@ export function CompareChart({
   align = false,
   header,
 }: Props) {
-  type ChartRow = Record<string, string | number | null>;
-
   const [smooth, setSmooth] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
 
@@ -121,42 +110,15 @@ export function CompareChart({
 
   // In aligned mode each side is anchored to ITS OWN first data day; we keep
   // the anchor around so the tooltip can recover real calendar dates.
-  const firstDateBySide = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const r of rows) {
-      const cur = m.get(r.creativeId);
-      if (!cur || r.date < cur) m.set(r.creativeId, r.date);
-    }
-    return m;
-  }, [rows]);
+  const firstDateBySide = useMemo(() => firstDates(rows), [rows]);
 
   const xKey = align ? "day" : "date";
 
-  const data = useMemo<ChartRow[]>(() => {
-    const byX = new Map<string | number, ChartRow>();
-    for (const r of rows) {
-      if (!shown.has(r.creativeId)) continue;
-      // Calendar-gap-preserving day index (D1 = the side's first data day).
-      const x = align
-        ? diffDays(firstDateBySide.get(r.creativeId) ?? r.date, r.date) + 1
-        : r.date;
-      const existing = byX.get(x);
-      if (existing) {
-        existing[r.creativeId] = r.value;
-        continue;
-      }
-      const fresh: ChartRow = { [xKey]: x };
-      for (const c of shownSides) fresh[c.id] = null;
-      fresh[r.creativeId] = r.value;
-      byX.set(x, fresh);
-    }
-    const out = [...byX.values()].sort((a, b) =>
-      align
-        ? Number(a.day) - Number(b.day)
-        : String(a.date).localeCompare(String(b.date)),
-    );
-    return smooth ? smoothColumns(out, shownSides.map((c) => c.id)) : out;
-  }, [rows, shownSides, shown, align, firstDateBySide, xKey, smooth]);
+  const data = useMemo(() => {
+    const ids = shownSides.map((c) => c.id);
+    const out = compareChartRows(rows, ids, align);
+    return smooth ? smoothColumns(out, ids) : out;
+  }, [rows, shownSides, align, smooth]);
 
   const yValues = useMemo(() => {
     const out: number[] = [];

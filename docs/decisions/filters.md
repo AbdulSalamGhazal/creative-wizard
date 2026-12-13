@@ -58,7 +58,10 @@
   Campaigns, Ad sets and Store orders use it; never hand-roll another.
 - **Compare's shared window resolves like every range page** (R-067,
   2026-11-07): URL → saved range → last 7 days, and a pick is remembered.
-  Its per-side windows are tool ranges (`pageRange={false}`), never saved.
+  Its per-side windows are tool ranges (`pageRange={false}`), never saved;
+  one that isn't two real dates in order (`explicitRange`) falls back to the
+  shared window, and an id that isn't an id is dropped — both reached
+  Postgres and broke the page (2026-12-13).
 - **The date picker's ‹ › step the same-length window** (R-087): back or
   forward by the range's own length (`stepRange`, lib/date-presets), in the
   popover header, never on the strip. No step forward past today, none back

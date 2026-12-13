@@ -102,6 +102,12 @@ as it stood before the restructure.*
     sort/filter, which read the Total, follow. The Total had counted google
     since June (612f9c89, "Total = all platforms always"); the September rule
     above never reached it, and its test checked the platform blocks only.
+    **Compare's numbers are scoped the same way** (user decision,
+    2026-12-13): `sideFilter` (lib/compare-side) reads "no platform picked" as
+    `PLATFORMS_WITH_CREATIVES`, and the validator drops `google` from a side's
+    platforms. Only the pickers had left it out, so an "All data" side, a
+    creative-only side and their charts all counted google. An ad set's page
+    hides Compare for a google ad set, as a campaign's does.
     **The funnel's leading edge (`funnelFirstDay`) takes `whereFor`'s platform
     scope too** — google's earlier records had pulled the live series back to
     their first day, padding it with empty days (audit, 2026-12-06).

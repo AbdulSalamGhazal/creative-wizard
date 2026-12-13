@@ -4,7 +4,6 @@ import {
   compareSideSeries,
   type CompareDimensionRow,
   type CompareMetric,
-  type KpiFilters,
 } from "@/db/queries/performance";
 import { CompareControls } from "@/components/compare/compare-controls";
 import {
@@ -24,31 +23,15 @@ import { resolveIncludeExcluded, resolvePreferredRange } from "@/db/queries/user
 import {
   compareFiltersSchema,
   sideIsEmpty,
-  sideLandingFilter,
   type CompareSide,
 } from "@/validators/compare";
+import { sideFilter } from "@/lib/compare-side";
 import { pickFirst } from "@/lib/url";
 import { AdDataGate } from "@/components/ui/no-ad-data-state";
 
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
-/** Map a Compare side's selections onto the shared KpiFilters shape. */
-function sideFilter(
-  side: CompareSide,
-  range: { from: string; to: string },
-  includeExcluded: boolean,
-): KpiFilters {
-  return {
-    platforms: side.platforms.length ? side.platforms : undefined,
-    parentCampaignIds: side.parents.length ? side.parents : undefined,
-    campaignNames: side.campaigns.length ? side.campaigns : undefined,
-    creativeIds: side.creatives.length ? side.creatives : undefined,
-    ...sideLandingFilter(side.landingPages),
-    includeExcluded,
-    ...range,
-  };
-}
 
 /**
  * What a side covers, as the totals row says it: a count per level — except

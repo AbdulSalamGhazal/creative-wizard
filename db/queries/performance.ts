@@ -1939,8 +1939,9 @@ export interface CompareSidePoint {
  * the same `GROUP BY date`, so the WHERE, the groups and each metric's
  * expression are exactly what a single-metric query would run (a page of
  * 3 sides × 6 blocks went from 18 series queries to 3).
- * EXEMPT from fillDailyGaps: the compare chart aligns sides by day-INDEX since
- * each side's first data day (deliberate design), not by calendar.
+ * EXEMPT from fillDailyGaps: the compare chart may align sides by day-INDEX
+ * since each side's first data day, so the chart fills the empty days itself
+ * (`compareChartRows`, lib/compare-rows).
  */
 export async function compareSideSeries(
   filters: KpiFilters & { metrics: readonly CompareMetric[] },

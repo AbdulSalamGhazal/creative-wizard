@@ -258,10 +258,12 @@ questions (all four recommendations taken):
 - **Compare** — its own `Campaign` row between Platform and Ad set (a mixed
   picker was declined: a campaign and one of its own ad sets could both be
   ticked). `xParents` holds campaign IDS; with ad sets picked too the two AND
-  together, so picking a campaign prunes ad sets it doesn't contain in the
-  same navigation. The campaign page's rail got Compare and Open in Canvas —
-  no Compare for a Google campaign (Compare covers the platforms that report
-  a funnel).
+  together, so a pick at ANY level prunes the picks below it that no longer
+  fit, in the same navigation (`pruneBelow`, lib/compare-side; only the
+  campaign did until 2026-12-13, so a platform change left an ad set that
+  matched nothing and every number read "—"). The campaign page's rail got
+  Compare and Open in Canvas — no Compare for a Google campaign, nor for a
+  Google ad set (Compare covers the platforms that report a funnel).
 - **Funnel · Trends › Changes · the one-platform Dashboard** — open on the
   CAMPAIGN (the user's choice: the campaign is the level they think in; the ad
   set is one click away). Funnel's one switch drives the bottom table and what
