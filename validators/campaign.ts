@@ -65,7 +65,6 @@ export const budgetSetupSchema = z
     path: ["endDate"],
   })
   .transform((b) => ({ ...b, endDate: b.type === "lifetime" ? (b.endDate ?? null) : null }));
-export type BudgetSetupInput = z.infer<typeof budgetSetupSchema>;
 
 /** "New campaign": the campaign, its budget setup and its first ad sets. */
 export const createParentCampaignSchema = z.object({

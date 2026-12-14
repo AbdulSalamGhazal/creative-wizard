@@ -30,13 +30,6 @@ export function canHoldSession(row: LifecycleStamps): boolean {
   return memberStatus(row) === "active";
 }
 
-/** The Team page's one-word status badge; null for an active member (no badge). */
-export const MEMBER_STATUS_LABEL: Record<MemberStatus, string | null> = {
-  active: null,
-  deactivated: "Deactivated",
-  removed: "Removed",
-};
-
 /** What the sign-in form says to a deactivated person who typed the right password. */
 export const DEACTIVATED_SIGNIN_MESSAGE =
   "This account has been deactivated. Ask an admin to reactivate it.";

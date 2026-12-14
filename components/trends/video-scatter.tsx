@@ -75,9 +75,11 @@ export function VideoScatter({ rows }: { rows: VideoDiagnosticRow[] }) {
           <h3 className="text-sm font-medium text-ink">Diagnostic scatter</h3>
           <p className="text-[10px] text-ink-2">Each dot is a video · bubble = spend · click to open</p>
         </div>
-        <div className="flex items-center gap-1.5 text-xs">
+        {/* On a phone each axis gets its own full row: side by side they were
+            two narrow stacks of wrapped options. */}
+        <div className="flex flex-col items-start gap-1.5 text-xs sm:flex-row sm:items-center">
           <Pick label="Y" value={yKey} onChange={setYKey} />
-          <span className="text-ink-3">vs</span>
+          <span className="hidden text-ink-3 sm:inline">vs</span>
           <Pick label="X" value={xKey} onChange={setXKey} />
         </div>
       </div>

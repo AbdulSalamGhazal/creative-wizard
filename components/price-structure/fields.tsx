@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { UnitInput } from "@/components/ui/unit-input";
 import { cn } from "@/lib/utils";
@@ -155,16 +155,5 @@ export function TextField({
       onChange={(e) => onChange(e.target.value)}
       className={cn("h-8 text-sm", className)}
     />
-  );
-}
-
-/** A labelled number field with an id wired up, for forms. */
-export function LabelledNumber(props: Parameters<typeof NumberField>[0] & { label: ReactNode; hint?: ReactNode }) {
-  const id = useId();
-  const { label, hint, ...rest } = props;
-  return (
-    <Field label={label} hint={hint} htmlFor={id}>
-      <NumberField {...rest} id={id} />
-    </Field>
   );
 }

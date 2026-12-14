@@ -61,7 +61,12 @@
   Its per-side windows are tool ranges (`pageRange={false}`), never saved;
   one that isn't two real dates in order (`explicitRange`) falls back to the
   shared window, and an id that isn't an id is dropped — both reached
-  Postgres and broke the page (2026-12-13).
+  Postgres and broke the page (2026-12-13). The shared window takes the same
+  rule (a backwards link opened an empty page). A URL list of free TEXT — a
+  side's ad set names — is written by `joinCsvText` and read by `parseCsvText`
+  (lib/csv-params): a comma inside a name had split it into two that match
+  nothing. The pickers follow the Excluded toggle like the numbers do
+  (2026-12-14).
 - **The date picker's ‹ › step the same-length window** (R-087): back or
   forward by the range's own length (`stepRange`, lib/date-presets), in the
   popover header, never on the strip. No step forward past today, none back

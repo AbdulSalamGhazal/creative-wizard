@@ -1,6 +1,7 @@
 import Link from "@/components/nav/link";
 import { GitCompare } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { joinCsvText } from "@/lib/csv-params";
 
 /** Compare with `side` as side A over the shared window — the link and the rail's (2026-11-21). */
 export type CompareEntity =
@@ -17,7 +18,7 @@ export function compareHref(
 ): string {
   const p = new URLSearchParams();
   if ("creatives" in side) p.set("aCreatives", side.creatives);
-  else if ("campaigns" in side) p.set("aCampaigns", side.campaigns);
+  else if ("campaigns" in side) p.set("aCampaigns", joinCsvText([side.campaigns]));
   else if ("parents" in side) p.set("aParents", side.parents);
   else p.set("aLandingPages", side.landingPages);
   p.set("from", range.from);

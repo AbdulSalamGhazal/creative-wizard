@@ -31,12 +31,6 @@ export function money2(v: number | null | undefined): string {
 export function money0(v: number | null | undefined): string {
   return finite(v) ? typo(F0.format(v)) : DASH;
 }
-export function sar2(v: number | null | undefined): string {
-  return finite(v) ? `${money2(v)} SAR` : DASH;
-}
-export function sar0(v: number | null | undefined): string {
-  return finite(v) ? `${money0(v)} SAR` : DASH;
-}
 /** A fraction as a percentage with 1 decimal: 0.2752 → "27.5%". */
 export function pct1(v: number | null | undefined): string {
   return finite(v) ? `${typo(F1.format(v * 100))}%` : DASH;

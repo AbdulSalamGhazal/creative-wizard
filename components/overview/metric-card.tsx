@@ -148,9 +148,14 @@ export function MetricCard({
                 style={{ background: dot }}
               />
             ) : Icon ? (
-              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <Icon className="h-3.5 w-3.5 shrink-0 @max-[12rem]:hidden" />
             ) : null}
-            <span className="truncate" title={label}>{label}</span>
+            {/* A narrow tile gives the icon's room to the words and wraps what
+                still doesn't fit: "ORDERS PER D…" named nothing, and a phone
+                has no hover to read the rest. */}
+            <span className="truncate @max-[12rem]:whitespace-normal" title={label}>
+              {label}
+            </span>
           </div>
           {aside}
           {delta && !empty ? (

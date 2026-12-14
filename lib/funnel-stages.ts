@@ -99,7 +99,6 @@ export const STAGE_FILTER_VALUES = [
   ...CREATIVE_STAGE_OPTIONS,
   "unassigned",
 ] as const;
-export type StageFilterValue = (typeof STAGE_FILTER_VALUES)[number];
 
 export function stageFilterLabel(value: string): string {
   return value === "unassigned" ? "Unassigned" : isCreativeStage(value) ? stageLabel(value) : value;

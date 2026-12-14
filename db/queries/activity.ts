@@ -216,8 +216,8 @@ export async function listActivity(params: ActivityParams): Promise<ActivityResu
 
   return {
     rows: rows.map((r) => {
-      // The column holds only the vocabulary — `anchorTypeSchema` guards the
-      // one write path — so the stored string IS a CommentAnchorType.
+      // The column holds only the vocabulary — `liveAnchorTypeSchema` guards
+      // the one write path — so the stored string IS a CommentAnchorType.
       const anchorType = r.anchorType as CommentAnchorType;
       const anchorLabel = labelOf(anchorType, r.anchorId);
       return {

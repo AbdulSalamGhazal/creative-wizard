@@ -1871,7 +1871,9 @@ export interface CompareDimensionRow {
  * in the data — powers the cascading Platform → Campaign → Creative → Landing
  * page selectors on Compare.
  */
-export async function compareDimensions(): Promise<CompareDimensionRow[]> {
+export async function compareDimensions({
+  includeExcluded = false,
+}: { includeExcluded?: boolean } = {}): Promise<CompareDimensionRow[]> {
   const acct = await getActiveAccountId();
   const rows = await db
     .selectDistinct({
@@ -1896,7 +1898,7 @@ export async function compareDimensions(): Promise<CompareDimensionRow[]> {
     .where(
       and(
         eq(performanceRecords.accountId, acct),
-        eq(performanceRecords.excludedFromAggregates, false),
+        includeExcluded ? undefined : eq(performanceRecords.excludedFromAggregates, false),
         // Compare is CREATIVE-level and compares platforms on metrics google
         // doesn't report, so its rows stay out — which takes google's
         // platform and campaigns out of the pickers with them. The creatives

@@ -24,8 +24,6 @@
  */
 export type Outcome = "delivered" | "open" | "lost" | "uploaded";
 
-export const OUTCOMES: readonly Outcome[] = ["delivered", "open", "lost", "uploaded"];
-
 /** One group of order LINES: a SKU at one quantity and discount bracket, one outcome, one payment method. */
 export interface LineFact {
   /** The Store's line key: the SKU, or the name when Salla sent none (what a cost is keyed by). */

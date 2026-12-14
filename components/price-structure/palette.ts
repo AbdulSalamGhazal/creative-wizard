@@ -38,8 +38,6 @@ export const STATUS_META: Record<
   miss: { label: "Misses A", short: "Miss", icon: "✕", chip: "bg-neg text-on-fill", text: "text-neg" },
 };
 
-export const STATUS_ORDER: readonly Status[] = ["b", "a", "miss"];
-
 /** The marks on the ROAS ladder. */
 export const LADDER_COLOR = {
   targetA: "var(--warn)",

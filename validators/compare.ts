@@ -3,7 +3,7 @@ import type { platformEnum } from "@/lib/enums";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import type { CompareMetric } from "@/db/queries/performance";
 import { defaultDateRange, explicitRange } from "@/lib/date-presets";
-import { parseCsvEnum } from "@/lib/csv-params";
+import { parseCsvEnum, parseCsvText } from "@/lib/csv-params";
 import {
   COMPARE_METRICS,
   MAX_COMPARE_BLOCKS,
@@ -45,7 +45,8 @@ function csvUuids(s: string | undefined): string[] {
  * empty level = "all"; `xParents` is the campaign, `xCampaigns` the ad set —
  * lib/campaign.ts "TWO LEVELS") plus
  * an optional side-specific time window (`aFrom`/`aTo`, …) that overrides the
- * shared `from`/`to`. Side params are CSV in the URL. The third side renders
+ * shared `from`/`to`. Side params are CSV in the URL (`xCampaigns` holds NAMES,
+ * so it is written by `joinCsvText`, which keeps a name's own comma). The third side renders
  * when `sides=3` or when any `c*` param carries state (so shared URLs keep
  * their third side even if the flag is dropped).
  */
@@ -84,19 +85,8 @@ export const compareFiltersSchema = z
         const deduped = uniq(valid).slice(0, MAX_COMPARE_BLOCKS);
         return deduped.length > 0 ? deduped : ["spend"];
       }),
-    // Default to the last 7 days when no range is set (Lifetime is concrete).
-    from: z
-      .string()
-      .date()
-      .optional()
-      .catch(undefined)
-      .transform((v) => v ?? defaultDateRange().from),
-    to: z
-      .string()
-      .date()
-      .optional()
-      .catch(undefined)
-      .transform((v) => v ?? defaultDateRange().to),
+    from: z.string().optional(),
+    to: z.string().optional(),
   })
   .transform((v) => {
     const mk = (
@@ -116,7 +106,7 @@ export const compareFiltersSchema = z
         label: `Side ${key.toUpperCase()}`,
         platforms: csvPlatforms(platforms),
         parents: csvUuids(parents),
-        campaigns: csvList(campaigns),
+        campaigns: parseCsvText(campaigns),
         creatives: csvUuids(creatives),
         landingPages: csvList(landingPages).filter((v) => v === OWN_LANDING_PAGE || UUID.test(v)),
         from: r?.from ?? null,
@@ -129,5 +119,8 @@ export const compareFiltersSchema = z
     ];
     const c = mk("c", v.cPlatforms, v.cParents, v.cCampaigns, v.cCreatives, v.cLandingPages, v.cFrom, v.cTo);
     if (v.sides === "3" || !sideIsEmpty(c) || c.from !== null) sides.push(c);
-    return { sides, metrics: v.metrics, from: v.from, to: v.to };
+    // Both ends real dates in order, else the last 7 days (2026-12-14: each end
+    // was checked alone, so a backwards range came through and matched nothing).
+    const shared = explicitRange(v.from, v.to) ?? defaultDateRange();
+    return { sides, metrics: v.metrics, from: shared.from, to: shared.to };
   });

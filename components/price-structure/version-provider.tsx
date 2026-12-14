@@ -92,11 +92,6 @@ export function useOpenVersion(): VersionRow | null {
   return useVersion().open;
 }
 
-/** What this member may change. */
-export function useAccess(): PriceStructureAccess {
-  return useVersion().access;
-}
-
 const byOpened = (a: VersionSummary, b: VersionSummary) =>
   b.openedAt.localeCompare(a.openedAt) || b.createdAt.localeCompare(a.createdAt);
 

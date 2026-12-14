@@ -154,6 +154,16 @@ describe("Compare — a side that is a whole campaign", () => {
     const tt = dims.find((d) => d.campaign === "Multi ➤ All")!;
     expect(tt).toMatchObject({ parentId: PARENT_T, parentNetwork: "tiktok" });
   });
+
+  it("the pickers follow the Excluded toggle, as the numbers do", async () => {
+    await db
+      .update(performanceRecords)
+      .set({ excludedFromAggregates: true, excludedSource: "manual" })
+      .where(eq(performanceRecords.campaignId, AS_FB));
+    const names = (dims: { campaign: string }[]) => dims.map((d) => d.campaign);
+    expect(names(await compareDimensions())).not.toContain("Multi ➤ Broad (FB)");
+    expect(names(await compareDimensions({ includeExcluded: true }))).toContain("Multi ➤ Broad (FB)");
+  });
 });
 
 describe("the campaign breakdown dimension (Dashboard, MCP)", () => {

@@ -173,7 +173,9 @@ export function DataTable<T>({
   showTotals?: boolean;
   minWidthClass?: string;
   /**
-   * Divide the width evenly across columns (`table-fixed`) instead of sizing to
+   * Divide the width evenly across columns (`table-fixed`, from a 72rem page:
+   * below it an even share is narrower than a header or the Total label, and
+   * they ran into the next column) instead of sizing to
    * content. Drag-resize still wins per column — a fixed layout honours an
    * explicit width and shares the rest.
    */
@@ -373,7 +375,7 @@ export function DataTable<T>({
           under the page's sticky filter bar when the page scrolls it there. */}
       <div className="relative isolate">
       <div className="relative rounded-lg border border-line bg-surface overflow-auto max-h-[70vh]">
-      <table className={cn(minWidthClass, "w-full text-xs tabular-nums", evenColumns && "table-fixed")}>
+      <table className={cn(minWidthClass, "w-full text-xs tabular-nums", evenColumns && "@min-[72rem]/main:table-fixed")}>
         <thead className="sticky top-0 z-20 bg-surface">
           <tr className="text-label text-ink-2 border-b border-line bg-surface-2/40">
             {cols.map((c, i) => {

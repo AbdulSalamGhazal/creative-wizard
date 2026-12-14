@@ -53,6 +53,7 @@ export function DateRangePicker({
   fullWidth = false,
   hidePresets,
   pageRange = true,
+  named = false,
 }: {
   from: string | null;
   to: string | null;
@@ -79,6 +80,9 @@ export function DateRangePicker({
    * Compare's per-side windows), which is not what the page shows.
    */
   pageRange?: boolean;
+  /** A label beside the picker already names it (Compare's "Window"), so the
+   *  trigger drops its own "Date" and the dates get the room. */
+  named?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // Two months side by side from `sm` up; one on a phone (W3, 375px).
@@ -182,7 +186,7 @@ export function DateRangePicker({
           // the page headers no longer restate the range (R-049).
           title={`${eff.from} → ${eff.to}`}
           className={cn(
-            "inline-flex items-center gap-2 h-8 px-3 rounded-md border text-xs transition-colors",
+            "inline-flex max-w-full items-center gap-2 h-8 px-3 rounded-md border text-xs transition-colors",
             explicit
               ? "border-brand/50 text-ink bg-brand-soft"
               : "border-line text-ink-2 bg-surface hover:bg-surface-2 hover:text-ink",
@@ -191,7 +195,7 @@ export function DateRangePicker({
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-            <span className="text-ink-3 shrink-0">Date</span>
+            {!named && <span className="text-ink-3 shrink-0">Date</span>}
             <span className="text-ink truncate">{label}</span>
           </span>
           <ChevronDown className="w-3 h-3 text-ink-3 shrink-0" />

@@ -43,7 +43,6 @@ export const pollVersionsSchema = z.object({
   known: z.array(z.object({ id: z.string().uuid(), revision: z.number().int().min(0) })).max(500),
 });
 
-export type SaveVersionInput = z.infer<typeof saveVersionSchema>;
 export type CreateVersionInput = z.infer<typeof createVersionSchema>;
 
 // ── Pricing · Actual (2026-11-27) ───────────────────────────────────────────
@@ -53,4 +52,3 @@ export const actualParamsSchema = z.object({
   from: z.string().date().optional().catch(undefined),
   to: z.string().date().optional().catch(undefined),
 });
-

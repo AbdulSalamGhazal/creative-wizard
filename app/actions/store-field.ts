@@ -10,7 +10,7 @@ import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
 import { isCoreKey, isSystemRequiredKey, slugifyKey, uniqueFieldKey } from "@/store/fields";
 import { storeFieldCreationContext } from "@/db/queries/store";
 import { actionError } from "@/lib/action-error";
-import { storeFieldCreateSchema, storeFieldHeadersSchema, storeFieldUpdateSchema } from "@/validators/store";
+import { storeFieldCreateSchema, storeFieldUpdateSchema } from "@/validators/store";
 import { uuidSchema } from "@/validators/shared";
 
 /**

@@ -5,6 +5,9 @@ import {
   sideIsEmpty,
   sideLandingFilter,
 } from "@/validators/compare";
+import { compareHref } from "@/components/compare/compare-link";
+import { joinCsvText } from "@/lib/csv-params";
+import { defaultDateRange } from "@/lib/date-presets";
 
 const LP1 = "66666666-6666-4666-8666-666666666601";
 const LP2 = "66666666-6666-4666-8666-666666666602";
@@ -50,6 +53,25 @@ describe("Compare's side params are checked before the query", () => {
     }).sides;
     expect(a!.creatives).toEqual([LP1]);
     expect(a!.landingPages).toEqual(["own", LP2]);
+  });
+
+  it("keeps a comma (and a %) inside an ad set's name", () => {
+    const names = ["QA ➤ Women 25-44, Riyadh", "50%2C off", "Plain_1"];
+    const [a] = compareFiltersSchema.parse({ aCampaigns: joinCsvText(names) }).sides;
+    expect(a!.campaigns).toEqual(names);
+    // A name with neither is written as itself, so links made before still work.
+    expect(joinCsvText(["Plain_1", "50-off"])).toBe("Plain_1,50-off");
+    expect(compareHref({ campaigns: names[0]! }, { from: "2026-02-01", to: "2026-02-07" })).toContain("25-44%252C");
+  });
+
+  it("a backwards or impossible shared range reads as the last 7 days", () => {
+    const def = defaultDateRange();
+    for (const [from, to] of [["2026-12-10", "2026-11-20"], ["2026-02-30", "2026-03-05"], ["2026-03-05", undefined]]) {
+      const v = compareFiltersSchema.parse({ from, to });
+      expect({ from: v.from, to: v.to }).toEqual(def);
+    }
+    const ok = compareFiltersSchema.parse({ from: "2026-03-01", to: "2026-03-05" });
+    expect({ from: ok.from, to: ok.to }).toEqual({ from: "2026-03-01", to: "2026-03-05" });
   });
 
   it("drops a platform Compare doesn't cover", () => {

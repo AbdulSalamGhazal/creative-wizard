@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  COMMENT_ANCHOR_TYPES,
   COMMENT_MAX,
   COMMENT_REACTION_KEYS,
   LIVE_ANCHOR_TYPES,
@@ -14,8 +13,6 @@ import { MONTH_KEY } from "@/validators/budget";
  * anchor actually belongs to the active brand is re-checked in the action
  * (`anchor_id` carries no foreign key — see the schema comment).
  */
-
-export const anchorTypeSchema = z.enum(COMMENT_ANCHOR_TYPES);
 
 export const bodySchema = z
   .string()
@@ -39,7 +36,7 @@ export const viewQuerySchema = z
 /**
  * The anchors that take comments: an entity with its own page. A `view` (page)
  * anchor is REFUSED — page comments were retired on 2026-11-07 and the old
- * ones are read-only — so the stored vocabulary (`anchorTypeSchema`) and the
+ * ones are read-only — so the stored vocabulary (`COMMENT_ANCHOR_TYPES`) and the
  * writable one differ on purpose.
  */
 export const liveAnchorTypeSchema = z.enum(LIVE_ANCHOR_TYPES);
@@ -114,4 +111,3 @@ export const listCommentsSchema = z
       });
     }
   });
-

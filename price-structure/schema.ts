@@ -105,5 +105,3 @@ export const versionDataSchema = z
 /** Pins the schema's output to the engine's type: a drift fails to compile. */
 const _typeCheck: z.ZodType<VersionData, z.ZodTypeDef, unknown> = versionDataSchema;
 void _typeCheck;
-
-export type VersionDataInput = z.input<typeof versionDataSchema>;

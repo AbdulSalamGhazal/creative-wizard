@@ -713,7 +713,7 @@ export function ReconciliationView({
 
 function DayCell({ day, isLag }: { day: string; isLag: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span className="tabular-nums">{isoDate(day)}</span>
       {isLag && (
         <span

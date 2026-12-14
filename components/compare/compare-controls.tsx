@@ -22,6 +22,7 @@ import { COMPARE_COLORS } from "@/components/charts/compare-chart";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
 import { AD_NETWORK_LABEL } from "@/lib/campaign";
 import { SIDE_LEVELS, pruneBelow, type SideLevel } from "@/lib/compare-side";
+import { joinCsvText } from "@/lib/csv-params";
 import { cn } from "@/lib/utils";
 import type { CompareDimensionRow } from "@/db/queries/performance";
 import { OWN_LANDING_PAGE, type CompareSide, type SideKey } from "@/lib/compare-params";
@@ -72,7 +73,7 @@ export function CompareControls({ dimensions, sides, from, to, range, includeExc
   const setParams = (next: Record<string, string[]>) =>
     update((p) => {
       for (const [key, values] of Object.entries(next)) {
-        if (values.length) p.set(key, values.join(","));
+        if (values.length) p.set(key, joinCsvText(values));
         else p.delete(key);
       }
     });
@@ -143,6 +144,10 @@ export function CompareControls({ dimensions, sides, from, to, range, includeExc
     </div>
   );
 }
+
+/** The level names' column — keyed to the CARD: three sides on a laptop are as
+ *  narrow as a phone, where the wide column pushed the date button out. */
+const LEVEL_LABEL = "text-eyebrow text-ink-3 w-16 @[21rem]:w-24 shrink-0 pt-2";
 
 interface Option {
   value: string;
@@ -267,7 +272,7 @@ function SideCard({
   const hasOwnWindow = Boolean(side.from && side.to);
 
   return (
-    <div className={`${panelClass({ padding: "sm" })} space-y-2.5`}>
+    <div className={`${panelClass({ padding: "sm" })} @container space-y-2.5`}>
       <div className="flex items-center gap-2">
         <span
           className="w-2.5 h-2.5 rounded-sm shrink-0"
@@ -287,14 +292,15 @@ function SideCard({
         )}
       </div>
 
-      {/* Side-specific window — overrides the shared one for this side only. */}
-      <div className="flex items-start gap-2">
-        <span className="text-eyebrow text-ink-3 w-16 sm:w-24 shrink-0 pt-2">
-          Window
-        </span>
+      {/* Side-specific window — overrides the shared one for this side only.
+          In a card too narrow for both, the dates go under the label: a
+          custom range is the widest thing here and must show BOTH ends. */}
+      <div className="space-y-1.5 @[19rem]:flex @[19rem]:items-start @[19rem]:gap-2 @[19rem]:space-y-0">
+        <span className={LEVEL_LABEL}>Window</span>
         <div className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">
           <DateRangePicker
             pageRange={false}
+            named
             from={side.from}
             to={side.to}
             onChange={(f, t) => setSideRange(prefix, f, t)}
@@ -324,6 +330,7 @@ function SideCard({
           dot: PLATFORM_COLOR[p],
         }))}
         selected={side.platforms}
+        allLabel="All except Google"
         onToggle={(v) => pick("platforms", v)}
       />
       <MultiSelect
@@ -371,6 +378,7 @@ function MultiSelect({
   selected,
   onToggle,
   fallbackLabel,
+  allLabel = "All",
 }: {
   label: string;
   options: Option[];
@@ -378,15 +386,17 @@ function MultiSelect({
   onToggle: (v: string) => void;
   /** Shown for a selected value that is no longer an option (default: the value). */
   fallbackLabel?: string;
+  /** What an empty pick means, when it isn't simply everything. */
+  allLabel?: string;
 }) {
   const labelFor = (v: string) =>
     options.find((o) => o.value === v)?.label ?? fallbackLabel ?? v;
   const dotFor = (v: string) => options.find((o) => o.value === v)?.dot;
   const summary =
-    selected.length === 0 ? "All" : selected.map(labelFor).join(", ");
+    selected.length === 0 ? allLabel : selected.map(labelFor).join(", ");
   return (
     <div className="flex items-start gap-2">
-      <span className="text-eyebrow text-ink-3 w-16 sm:w-24 shrink-0 pt-2">
+      <span className={LEVEL_LABEL}>
         {label}
       </span>
       <div className="flex-1 min-w-0 space-y-1.5">

@@ -27,3 +27,19 @@ export function parseCsvEnum<T extends string>(
     .map((v) => v.trim())
     .filter((v): v is T => v !== "" && set.has(v));
 }
+
+/**
+ * A comma-joined param whose values are free TEXT (Compare's ad set names):
+ * a comma inside a name split it into two names that match nothing. Only `,`
+ * and `%` are escaped, so a name without them reads exactly as it always did
+ * and older links keep working.
+ */
+export function joinCsvText(values: readonly string[]): string {
+  return values.map((v) => v.replace(/%/g, "%25").replace(/,/g, "%2C")).join(",");
+}
+
+export function parseCsvText(s: string | null | undefined): string[] {
+  if (!s) return [];
+  const parts = s.split(",").filter(Boolean);
+  return [...new Set(parts.map((p) => p.replace(/%2C/gi, ",").replace(/%25/g, "%")))];
+}

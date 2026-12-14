@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { accounts, auditEvents, psUserState, psVersions, users } from "@/db/schema";
@@ -155,14 +155,6 @@ export async function getVersion(acct: string, id: string, exec: Exec = db): Pro
   return row ? namedRowOf(row) : null;
 }
 
-export async function countVersions(acct: string, exec: Exec = db): Promise<number> {
-  const [row] = await exec
-    .select({ n: sql<number>`count(*)::int` })
-    .from(psVersions)
-    .where(eq(psVersions.accountId, acct));
-  return row?.n ?? 0;
-}
-
 export async function insertVersion(
   exec: Exec,
   acct: string,
@@ -315,16 +307,6 @@ export const versionNameFor = cache(async (id: string | undefined): Promise<stri
     .where(and(eq(psVersions.accountId, acct), eq(psVersions.id, id)));
   return row?.name ?? null;
 });
-
-/** Names of several versions at once (the Versions page's "This tab" check and the picker). */
-export async function versionNames(acct: string, ids: readonly string[]): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
-  const rows = await db
-    .select({ id: psVersions.id, name: psVersions.name })
-    .from(psVersions)
-    .where(and(eq(psVersions.accountId, acct), inArray(psVersions.id, [...ids])));
-  return new Map(rows.map((r) => [r.id, r.name]));
-}
 
 /**
  * The sections one person's edit lines on one version already name since

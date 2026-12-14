@@ -128,9 +128,6 @@ export async function listTeamWithMemberships() {
   return team.map((u) => ({ ...u, accountIds: byUser.get(u.id) ?? [] }));
 }
 
-/** One member of the Team page, with every brand they belong to. */
-export type TeamMemberRow = Awaited<ReturnType<typeof listTeamWithMemberships>>[number];
-
 /**
  * How many ACTIVE admins there are — the "last admin" rule's count. Runs on
  * the caller's transaction and locks the rows `FOR UPDATE`, so two admins

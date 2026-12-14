@@ -85,7 +85,8 @@
   range) wraps — `h-auto max-w-full whitespace-normal` — because the
   primitive is `whitespace-nowrap shrink-0` for one-word chips; a KPI tile's
   header (label + delta + "New") stacks inside a narrow tile through its
-  `@container` (`@max-[12rem]:flex-col`), skeleton too; a responsive
+  `@container` (`@max-[12rem]:flex-col`), skeleton too, and its label drops
+  the icon and wraps there instead of ending in "…" (2026-12-14); a responsive
   `Sparkline`'s "no data" dash is `width: 100%`, not its logical width; the
   date popover is one month below `sm` (`collisionPadding`, viewport-capped
   width). On a phone one overflow widens the layout viewport, so
@@ -284,7 +285,7 @@ and as-you-type name validation.
   amounts (`sarBare`) (R-111).
 - **A riyal amount is "1,234.50 SAR" — the code AFTER the number, everywhere**
   (user decision, 2026-12-06). `sar` / `sar0` / `sarCompact` in `lib/format.ts`
-  and Pricing's `sar2` / `sar0` all print it that way; never
+  all print it that way; never
   `Intl`'s `style: "currency"` for SAR, which puts the code first. Store and
   Budget wrote "SAR 1,234.50" while Pricing wrote "1,234 SAR" until the audit
   caught it. Dollars are unchanged ("$1,234.50").

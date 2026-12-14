@@ -47,7 +47,7 @@ export function TopBar({
           style={{ background: brandColor(active) }}
         />
       )}
-      <div className="flex items-center justify-between px-[var(--gutter)] h-14">
+      <div className="flex items-center justify-between gap-1.5 px-[var(--gutter)] h-14">
         {/* `min-w-0`: this group yields first when the bar is tight, so the
             brand name truncates rather than the row overflowing (at 375px the
             fixed elements leave ~52px for the name). */}
@@ -66,8 +66,9 @@ export function TopBar({
           >
             <MobileNav granted={granted} />
           </Suspense>
-          {/* h-9 on a phone: 7px of logo buys the brand name room (R-060). */}
-          <LogoMark className="h-9 w-auto shrink-0 sm:h-10" />
+          {/* h-8 on a phone: the logo gives the brand name its room (R-060)
+              and, with the comments button in the bar, the gap to Search. */}
+          <LogoMark className="h-8 w-auto shrink-0 sm:h-10" />
           {/* Below sm the logo mark carries the brand on its own — the
               wordmark is the first thing to go when the bar gets tight. */}
           <BrandWordmark className="hidden sm:inline-block text-2xl leading-none" />

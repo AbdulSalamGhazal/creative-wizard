@@ -8,9 +8,6 @@
  */
 export const DASHBOARD_CHART_PREFIX = "ot";
 
-/** The URL param the metric lives in (`useChartView`'s `${prefix}m`). */
-export const DASHBOARD_METRIC_PARAM = `${DASHBOARD_CHART_PREFIX}m`;
-
 export const DASHBOARD_METRICS = [
   "spend",
   "revenue",

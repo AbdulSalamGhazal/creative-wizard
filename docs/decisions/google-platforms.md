@@ -106,7 +106,9 @@ as it stood before the restructure.*
     2026-12-13): `sideFilter` (lib/compare-side) reads "no platform picked" as
     `PLATFORMS_WITH_CREATIVES`, and the validator drops `google` from a side's
     platforms. Only the pickers had left it out, so an "All data" side, a
-    creative-only side and their charts all counted google. An ad set's page
+    creative-only side and their charts all counted google. The page says it
+    (2026-12-14): an unpicked Platform reads "All except Google", an unfiltered
+    side "All data except Google". An ad set's page
     hides Compare for a google ad set, as a campaign's does.
     **The funnel's leading edge (`funnelFirstDay`) takes `whereFor`'s platform
     scope too** — google's earlier records had pulled the live series back to

@@ -555,14 +555,3 @@ export async function brandSkuKeys(acct: string): Promise<Set<string>> {
     .where(and(eq(storeOrderItems.accountId, acct), sql`${lineProductKey} IS NOT NULL`));
   return new Set(rows.map((r) => r.sku));
 }
-
-/** Does the brand have any order line at all? (cheap probe for the empty state) */
-export async function brandHasOrderLines(): Promise<boolean> {
-  const acct = await getActiveAccountId();
-  const [row] = await db
-    .select({ id: storeOrderItems.id })
-    .from(storeOrderItems)
-    .where(eq(storeOrderItems.accountId, acct))
-    .limit(1);
-  return row !== undefined;
-}

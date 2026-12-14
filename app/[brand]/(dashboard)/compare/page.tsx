@@ -73,7 +73,7 @@ function sideSummary(
   if (side.creatives.length) parts.push({ text: `${side.creatives.length} creative(s)` });
   if (side.landingPages.length)
     parts.push({ text: `${side.landingPages.length} landing page(s)` });
-  if (sideIsEmpty(side)) parts.push({ text: "All data" });
+  if (sideIsEmpty(side)) parts.push({ text: "All data except Google" });
   // Surface a side-specific window so the totals row says what it covers.
   if (side.from && side.to) parts.push({ text: `${side.from} → ${side.to}` });
   return parts;
@@ -115,12 +115,13 @@ export default async function ComparePage({
     to: pickFirst(params.to),
   });
 
-  const dimensions = await compareDimensions();
-
   // Effective Excluded state: URL param wins, else the user's saved default.
   const includeExcluded = await resolveIncludeExcluded(
     pickFirst(params.includeExcluded),
   );
+  // The pickers offer what the numbers count: with Excluded shown, an ad set
+  // whose every record is excluded is pickable too.
+  const dimensions = await compareDimensions({ includeExcluded });
 
   // Each side runs over its own window when set, else the shared one — which
   // resolves like every other range page (R-067): URL → the user's saved

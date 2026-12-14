@@ -57,9 +57,3 @@ export function err(
 ): StoreValidationError {
   return { code, severity: storeErrorCodes[code], message, ...extra };
 }
-
-export const SEVERITY_LABEL: Record<StoreSeverity, string> = {
-  FATAL: "Fatal",
-  ERROR: "Error",
-  WARNING: "Warning",
-};

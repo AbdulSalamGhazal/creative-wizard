@@ -184,6 +184,7 @@ export function AdSetRows({
         type="button"
         variant="outline"
         size="sm"
+        // "Another": the dialog's own save button already says "Add ad set".
         onClick={() =>
           // The next row starts on the last one's objective — a campaign's ad
           // sets usually share it, and it stays one click to change.
@@ -191,7 +192,7 @@ export function AdSetRows({
         }
         disabled={disabled || rows.length >= 50}
       >
-        <Plus className="h-3.5 w-3.5" /> Add ad set
+        <Plus className="h-3.5 w-3.5" /> {rows.length > 0 ? "Another ad set" : "Add ad set"}
       </Button>
     </div>
   );

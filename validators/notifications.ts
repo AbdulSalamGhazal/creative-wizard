@@ -1,21 +1,13 @@
 import { z } from "zod";
-import {
-  BELL_UNREAD_CAP,
-  EVENT_TYPE_KEYS,
-  NOTIFICATION_CATEGORIES,
-} from "@/lib/notifications";
+import { BELL_UNREAD_CAP, EVENT_TYPE_KEYS } from "@/lib/notifications";
 
 /**
- * Notification input schemas. Event types and categories derive from the
- * catalog in `lib/notifications.ts` — neither is re-listed here.
+ * Notification input schemas. Event types derive from the catalog in
+ * `lib/notifications.ts`, never re-listed here.
  */
 
 export const eventTypeSchema = z.enum(
   EVENT_TYPE_KEYS as unknown as [string, ...string[]],
-);
-
-export const categorySchema = z.enum(
-  NOTIFICATION_CATEGORIES as unknown as [string, ...string[]],
 );
 
 /** One notification of the caller's own. */

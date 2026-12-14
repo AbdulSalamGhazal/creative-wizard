@@ -89,73 +89,6 @@ export interface Range {
 }
 
 // =====================================================================
-// Index: one row per campaign_name
-// =====================================================================
-
-export interface CampaignFilters extends Range {
-  platforms?: Platform[];
-  productIds?: string[];
-  types?: CreativeType[];
-  angles?: string[];
-  includeExcluded?: boolean;
-}
-
-export interface CampaignListRow {
-  campaign: string;
-  platforms: Platform[];
-  creatives: number;
-  spend: number;
-  impressions: number;
-  conversions: number;
-  ctr: number | null;
-  cvr: number | null;
-  cpa: number | null;
-  roas: number | null;
-  firstDate: string | null;
-  lastDate: string | null;
-}
-
-// =====================================================================
-// Portfolio: blended totals across all campaigns (for the index header)
-// =====================================================================
-
-export interface CampaignPortfolio {
-  campaigns: number;
-  platforms: number;
-  creatives: number;
-  spend: number;
-  impressions: number;
-  clicks: number;
-  conversions: number;
-  conversionValue: number;
-  ctr: number | null;
-  cvr: number | null;
-  cpa: number | null;
-  roas: number | null;
-}
-
-// =====================================================================
-// Per (platform, campaign) grain — powers the comparison graphs + winners
-// =====================================================================
-
-export interface CampaignPlatformGrainRow {
-  platform: Platform;
-  campaign: string;
-  spend: number;
-  impressions: number;
-  clicks: number;
-  landingPageViews: number;
-  conversions: number;
-  conversionValue: number;
-  cpm: number | null;
-  ctr: number | null;
-  voc: number | null;
-  cvr: number | null;
-  cpa: number | null;
-  roas: number | null;
-}
-
-// =====================================================================
 // Detail: meta (all-time) + analytics (range) for one campaign
 // =====================================================================
 
@@ -638,23 +571,6 @@ export async function campaignDaily(
       ratioKeys: ["cpm", "ctr", "voc", "cvr", "roas"],
     },
   );
-}
-
-// =====================================================================
-// Detail: per-platform split
-// =====================================================================
-
-export interface CampaignPlatformRow {
-  platform: Platform;
-  spend: number;
-  impressions: number;
-  clicks: number;
-  conversions: number;
-  ctr: number | null;
-  voc: number | null;
-  cvr: number | null;
-  cpa: number | null;
-  roas: number | null;
 }
 
 // =====================================================================

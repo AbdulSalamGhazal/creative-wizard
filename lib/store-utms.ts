@@ -42,10 +42,6 @@ export function isPlatformBucket(bucket: string): bucket is PlatformKey {
   return (ALL_PLATFORMS as readonly string[]).includes(bucket);
 }
 
-export function isUtmBucket(value: string): value is UtmBucket {
-  return (UTM_BUCKETS as readonly string[]).includes(value);
-}
-
 export function utmBucketLabel(bucket: UtmBucket): string {
   if (isPlatformBucket(bucket)) return PLATFORM_LABEL[bucket];
   if (bucket === OTHER_SOURCE) return "Other sources";
