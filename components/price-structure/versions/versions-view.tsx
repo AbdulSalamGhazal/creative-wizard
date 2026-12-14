@@ -272,7 +272,7 @@ export function VersionsView() {
   return (
     <>
       <PsPageHeader title="Versions" info={INTRO} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="Open in this tab" subtitle={`Opened ${WHEN.format(new Date(open.openedAt))}${manage ? " · saving automatically" : ""}`} contentClassName="space-y-3">
           <fieldset disabled={!manage} className="min-w-0 space-y-3">
             <Field label="Name" htmlFor={ids.name}>
@@ -311,7 +311,10 @@ export function VersionsView() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="copy">
-                  Copy of &ldquo;<span dir="auto">{open.name}</span>&rdquo;
+                  {/* One child: the item puts a gap between its children. */}
+                  <span className="truncate">
+                    Copy of &ldquo;<bdi>{open.name}</bdi>&rdquo;
+                  </span>
                 </SelectItem>
                 <SelectItem value="sample">Sample data</SelectItem>
                 <SelectItem value="blank">Blank</SelectItem>

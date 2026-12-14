@@ -31,6 +31,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { TotalLabel } from "@/components/ui/total-label";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
 import { MetricCard } from "@/components/overview/metric-card";
@@ -300,6 +301,7 @@ export function StoreInsightsView({
         sortable: true,
         sortValue: (r) => sortOf(r, r.label),
         defaultSortDir: "asc",
+        total: () => <TotalLabel />,
         csv: (r) => r.label,
         render: (r) => (
           <span

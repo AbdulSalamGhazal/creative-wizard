@@ -7,6 +7,7 @@ import { PlatformDot } from "@/components/ui/platform-dot";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { TotalLabel } from "@/components/ui/total-label";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { Sparkline } from "@/components/charts/sparkline";
 import { int, pct1, roas as fmtRoas, signedPct } from "@/lib/format";
@@ -526,6 +527,11 @@ function SummaryStrip({
   const chip = "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs";
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {/* The unit, said once: the subtotals below are platforms, and "0 ahead"
+          over two platforms that read ahead looked like a wrong count. */}
+      <span className="text-xs text-ink-2" title="Each platform's objectives, counted one by one">
+        Objectives
+      </span>
       {/* Each chip reads in its direction colour once it counts anything —
           the same tokens the verdicts use, so the strip and the rows agree. */}
       <span className={cn(chip, counts.ahead > 0 ? "border-ahead/50 text-ahead" : "border-line text-ink-2")}>
@@ -765,6 +771,7 @@ function BoardTable({
           ) : (
             <span className="pl-6 text-ink-2">{r.label}</span>
           ),
+        total: () => <TotalLabel />,
       },
       {
         key: "plan",

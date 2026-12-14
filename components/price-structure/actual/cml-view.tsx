@@ -294,6 +294,14 @@ function DailyChart({ r, m, days, planMargin }: { r: ActualResult; m: ActualResu
         </Select>
       }
     >
+      {/* The line's key sits above the plot: drawn on the line, its words landed
+          on the bars. */}
+      {planLine !== null && (
+        <p aria-hidden className="flex items-center justify-end gap-1.5 text-[11px] tabular-nums text-brand">
+          <span className="w-5 border-t border-dashed border-brand" />
+          Plan {pct1(planLine)}
+        </p>
+      )}
       <div
         className="h-56"
         role="img"
@@ -317,7 +325,6 @@ function DailyChart({ r, m, days, planMargin }: { r: ActualResult; m: ActualResu
                 y={planLine}
                 stroke="var(--brand)"
                 strokeDasharray="4 3"
-                label={{ value: `Plan ${pct1(planLine)}`, position: "insideTopRight", fill: "var(--brand)", fontSize: 10 }}
               />
             )}
             <Tooltip

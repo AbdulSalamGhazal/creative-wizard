@@ -945,7 +945,7 @@ export function BudgetPlanEditor({
               onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
               placeholder="What changed? (optional)"
               maxLength={NOTE_MAX}
-              className="h-8 w-52"
+              className="h-8 w-full sm:w-52"
               aria-label="Revision note"
             />
             <Button type="button" variant="ghost" size="sm" onClick={stopEditing} disabled={isPending}>

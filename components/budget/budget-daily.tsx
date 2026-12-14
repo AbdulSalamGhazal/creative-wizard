@@ -291,7 +291,11 @@ function Calendar({
               <span className="text-xs tabular-nums text-ink-2">{Number(c.date.slice(8))}</span>
               <span className="w-full whitespace-nowrap text-xs tracking-tighter tabular-nums sm:tracking-normal">
                 {c.state === "judged" ? (
-                  <span className={toneText(tone, "text-ink-2")}>{signedPct(c.deviation, 0)}</span>
+                  // Three digits step down a size on a phone; four don't fit at
+                  // any size, and the day's own panel has the figure.
+                  <span className={cn(toneText(tone, "text-ink-2"), (c.deviation ?? 0) >= 0.995 && "max-sm:text-[10px]")}>
+                    {(c.deviation ?? 0) >= 9.995 ? ">999%" : signedPct(c.deviation, 0)}
+                  </span>
                 ) : c.state === "no_plan" ? (
                   <span className="text-ink">{compact(c.actual ?? 0)}</span>
                 ) : c.upcoming ? (

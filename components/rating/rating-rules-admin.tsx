@@ -252,10 +252,10 @@ function PlatformOverrideEditor({
   return (
     <div className="rounded-md border border-line bg-surface px-3 py-2.5">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <PlatformDot platform={platform} />
           <span className="text-sm text-ink">{PLATFORM_LABEL[platform]}</span>
-          <span className="text-[11px] text-ink-3 truncate">
+          <span className="text-[11px] tabular-nums text-ink-3">
             {custom ? "Custom" : `Default · ${summarize(def)}`}
           </span>
         </div>

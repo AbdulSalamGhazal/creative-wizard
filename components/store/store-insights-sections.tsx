@@ -7,6 +7,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { panelClass } from "@/components/ui/panel";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { TotalLabel } from "@/components/ui/total-label";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
 import { int, num, pct1, sar0, sarBare } from "@/lib/format";
@@ -494,6 +495,7 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
         sortable: true,
         sortValue: (r) => r.name ?? r.key,
         defaultSortDir: "asc",
+        total: () => <TotalLabel />,
         csv: (r) => r.name ?? r.key,
         render: (r) => (
           <span className="block max-w-[11rem] sm:max-w-[18rem]">

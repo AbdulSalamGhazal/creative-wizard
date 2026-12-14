@@ -30,6 +30,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { TotalLabel } from "@/components/ui/total-label";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import type { DateRangeValue } from "@/lib/date-presets";
 import {
@@ -218,6 +219,7 @@ export function UtmCompareSection({
         sortable: true,
         sortValue: (r) => r.label,
         defaultSortDir: "asc",
+        total: () => <TotalLabel />,
         csv: (r) => r.label,
         render: (r) => (
           <span className="inline-flex max-w-[11rem] items-center gap-2 sm:max-w-none">

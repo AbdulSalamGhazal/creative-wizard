@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PlatformDot } from "@/components/ui/platform-dot";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { TotalLabel } from "@/components/ui/total-label";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
 import type { DateRangeValue } from "@/lib/date-presets";
@@ -137,6 +138,7 @@ export function UtmAccuracySection({
         sortable: true,
         sortValue: (r) => PLATFORM_LABEL[r.platform],
         defaultSortDir: "asc",
+        total: () => <TotalLabel />,
         csv: (r) => PLATFORM_LABEL[r.platform],
         render: (r) => (
           <span className="inline-flex items-center gap-2">

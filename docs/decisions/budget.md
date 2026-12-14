@@ -152,7 +152,9 @@
   STILL TO BE SPENT (`DayCell.upcoming`: nothing reported, today or later)
   shows the PLAN — the day's own planned amount, never a catch-up figure —
   for the day, every platform and every stage, in the panel and in its
-  calendar cell; only a PAST unreported day reads "not reported".
+  calendar cell; only a PAST unreported day reads "not reported". A calendar
+  cell past +999% reads ">999%" (four digits don't fit a phone's cell; the
+  day's panel and the cell's spoken label carry the figure).
 - **Review judges CLOSED months only, against TWO baselines** (user decision;
   `buildMonthReview`, `lib/budget-review.ts`): the FINAL plan (what the month
   ended up planned as) and the FIRST plan on record (`planRevisionStats`: the
@@ -530,7 +532,8 @@ as it stood before the restructure.*
       needed/day (`unplannedMonths`, the reason on hover) — the range card's
       own rule, so a six-month range with one planned month cannot read
       "+456%". The summary strip (N ahead · N on
-      track · N behind, bucket rows; the behind chip applies the off-pace
+      track · N behind, bucket rows — led by the word "Objectives", since the
+      subtotals below are platforms (2026-12-14); the behind chip applies the off-pace
       filter and the counts ignore it) heads the board beside its title —
       no sentence under it. The RESERVE row (the platform-level `reserveUsed`)
       is read when the range sits inside ONE planned month — the range's
