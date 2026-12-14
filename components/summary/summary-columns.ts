@@ -6,7 +6,7 @@ import {
   type IdentityOptInKey,
   type MetricColumnKey,
   type MetricOptInKey,
-} from "@/validators/summary";
+} from "@/lib/ads-params";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 
 /**

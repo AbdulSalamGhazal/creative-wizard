@@ -62,3 +62,37 @@ describe("navigation stays in the tab's brand", () => {
     ).toEqual([]);
   });
 });
+
+/**
+ * A LINK THAT REPEATS PREPARES ITS PAGE ON INTENT (2026-12-14, user-approved).
+ * Next fetches every link's page as it scrolls into view: 93 requests, three
+ * queries each, for one scroll of the Ads table. A link whose href comes from
+ * the row it sits in says `prefetch="intent"` (components/nav/link.tsx).
+ */
+describe("row links don't fetch a page per row scrolled past", () => {
+  /** Bounded by design — a fixed few, never one per row of data. */
+  const BOUNDED = new Map<string, string>([
+    ["components/account/accounts-admin.tsx", "a handful of brands, admins only"],
+    ["components/budget/budget-today.tsx", "Needs attention and one tile per platform"],
+    ["components/layout/page-tabs.tsx", "a page's own tabs"],
+  ]);
+  const ROW_HREF = /href=\{[^>]*?(?:encodeURIComponent\(|\b(?:r|p|t|row)\.\w+)/;
+  const rowLinks = FILES.filter((f) => f.endsWith(".tsx")).flatMap((f) =>
+    [...src(f).matchAll(/<Link\b(?:[^>]|=>)*>/g)]
+      .map((m) => m[0])
+      .filter((tag) => ROW_HREF.test(tag))
+      .map((tag) => ({ f, tag })),
+  );
+
+  it("every one of them says so", () => {
+    const eager = rowLinks.filter(({ f, tag }) => !BOUNDED.has(f) && !tag.includes('prefetch="intent"'));
+    expect(eager.map(({ f, tag }) => `${f}: ${tag.replace(/\s+/g, " ").slice(0, 90)}`)).toEqual([]);
+  });
+
+  it("the scan sees the links it is about", () => {
+    const files = rowLinks.map(({ f }) => f);
+    expect(files).toContain("components/summary/summary-table.tsx");
+    expect(files).toContain("components/creative/creative-card.tsx");
+    for (const f of BOUNDED.keys()) expect(files, "no longer a row link — drop it").toContain(f);
+  });
+});

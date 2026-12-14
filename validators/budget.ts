@@ -4,6 +4,7 @@ import { csvEnum } from "@/validators/shared";
 import {
   BUDGET_OBJECTIVES,
   PLAN_MODES,
+  TARGET_ROAS_MAX,
   WEIGHT_MAX,
   WEIGHT_DECIMALS,
   WEIGHT_MIN,
@@ -58,7 +59,7 @@ export function resolveBudgetRange(
  * and re-exported here, so the wire schema, the writer and the reader agree.
  * There is no grid: the editor stores exactly what was typed.
  */
-export { WEIGHT_MAX, WEIGHT_MIN };
+export { TARGET_ROAS_MAX, WEIGHT_MAX, WEIGHT_MIN };
 
 /** One day-grain cell of a daily-mode plan. */
 export const planDayCellSchema = z.object({
@@ -67,9 +68,6 @@ export const planDayCellSchema = z.object({
   objective: z.enum(BUDGET_OBJECTIVES),
   plannedSpend: z.number().min(0).max(99_999_999),
 });
-
-/** Target ROAS bounds — SAR revenue per SAR of spend; 1000× is a fat finger. */
-export const TARGET_ROAS_MAX = 1000;
 
 /**
  * A month's whole plan — full-replace semantics (see replaceBudgetMonth).

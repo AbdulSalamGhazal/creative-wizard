@@ -23,7 +23,7 @@ import {
   type MetricFilterOp,
   type MetricFilterScope,
   type MetricUnit,
-} from "@/validators/summary";
+} from "@/lib/ads-params";
 import { PLATFORM_LABEL } from "@/lib/palette";
 
 interface Props {

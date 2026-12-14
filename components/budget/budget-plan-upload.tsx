@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { downloadCsv } from "@/lib/csv-export";
 import {
   BUDGET_OBJECTIVES,
+  TARGET_ROAS_MAX,
   monthLabel,
   planSeriesSourceOf,
   revenueFromRoas,
@@ -41,7 +42,6 @@ import {
   type PlanCsvIssue,
   type PlanCsvParsed,
 } from "@/lib/budget-plan-csv";
-import { TARGET_ROAS_MAX } from "@/validators/budget";
 import { saveBudgetMonth } from "@/app/actions/budget";
 import { readSheetRows } from "@/app/actions/sheet";
 import { safeAction } from "@/lib/action-failure";

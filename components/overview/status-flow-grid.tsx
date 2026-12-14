@@ -176,6 +176,7 @@ export function StatusFlowGrid({
               <div key={sc.key} className="min-w-0">
                 {hrefs?.[sc.key] ? (
                   <Link
+                    prefetch="intent"
                     href={hrefs[sc.key]!}
                     className="block truncate text-xs font-semibold text-ink-2 no-underline transition-colors hover:text-ink"
                     title={labelFor(sc.key)}

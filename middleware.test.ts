@@ -27,7 +27,7 @@ describe("middleware matcher", () => {
     const files = readdirSync(path.join(ROOT, "public")).filter((f) =>
       statSync(path.join(ROOT, "public", f)).isFile(),
     );
-    expect(files).toContain("logo.png");
+    expect(files).toContain("logo.webp");
     for (const f of files) expect(isGated(`/${f}`), f).toBe(false);
   });
 
@@ -58,6 +58,7 @@ describe("middleware matcher", () => {
       "/library/some-creative",
       "/admin/export.svg",
       "/dev-uploads/avatars/someone.png",
+      "/library/some-creative.webp",
       "/api/uploads/commit",
       "/oauth/consent",
     ]) {

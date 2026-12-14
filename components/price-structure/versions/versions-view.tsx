@@ -16,7 +16,7 @@ import { dateTimeLabel, isoDate } from "@/lib/format";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import type { VersionRow } from "@/db/queries/price-structure";
 import type { CreateVersionInput } from "@/validators/price-structure";
-import { VERSION_NAME_MAX, VERSION_NOTES_MAX } from "@/validators/price-structure";
+import { VERSION_NAME_MAX, VERSION_NOTES_MAX } from "@/price-structure/limits";
 import { evaluateAll } from "@/price-structure/engine/all-offers";
 import { blend, planLines, roasFor } from "@/price-structure/engine/blend";
 import { exportFileName, IMPORT_ERROR, toExport } from "@/price-structure/engine/export-import";

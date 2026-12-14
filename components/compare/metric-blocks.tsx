@@ -15,7 +15,7 @@ import {
   COMPARE_METRICS,
   COMPARE_METRIC_LABEL,
   MAX_COMPARE_BLOCKS,
-} from "@/validators/compare";
+} from "@/lib/compare-params";
 import { useNavTransition } from "@/lib/nav-progress";
 
 function useMetricsUrl() {

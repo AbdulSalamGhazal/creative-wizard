@@ -10,7 +10,7 @@ import {
   STRIP_FILTER_KEYS,
   STRIP_TIER2_KEYS,
   type StripFilterKey,
-} from "@/validators/filters";
+} from "@/lib/filter-keys";
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,

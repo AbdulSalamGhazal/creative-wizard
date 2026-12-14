@@ -41,6 +41,7 @@ export function CreativeCard({
 
   return (
     <Link
+      prefetch="intent"
       href={`/library/${encodeURIComponent(row.name)}${listCtx ? `?${listCtx}` : ""}`}
       className={cn(
         "group block rounded-lg border bg-surface text-left transition-all duration-200",

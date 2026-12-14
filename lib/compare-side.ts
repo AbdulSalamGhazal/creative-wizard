@@ -1,6 +1,6 @@
 import type { CompareDimensionRow, KpiFilters } from "@/db/queries/performance";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
-import { OWN_LANDING_PAGE, sideLandingFilter, type CompareSide } from "@/validators/compare";
+import { OWN_LANDING_PAGE, sideLandingFilter, type CompareSide } from "@/lib/compare-params";
 
 /** A Compare side's five picks, top to bottom — each narrows the ones below. */
 export const SIDE_LEVELS = [

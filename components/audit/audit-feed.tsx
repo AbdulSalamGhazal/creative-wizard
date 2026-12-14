@@ -214,6 +214,7 @@ export function AuditFeed({ rows, compact = false, filtered = false }: Props) {
                 {row.entityLabel &&
                   (href ? (
                     <Link
+                      prefetch="intent"
                       href={href}
                       className="font-mono text-xs text-ink hover:text-brand transition-colors truncate"
                     >

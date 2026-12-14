@@ -107,6 +107,21 @@
   (2026-11). The active brand also paints a 2 px accent along the top bar's
   top edge — OVERLAID (absolute), so the bar stays h-14 and everything that
   sticks at `top-14` still lines up.
+- **A page ships what it draws (2026-12-14, user-approved).** Three rules,
+  each pinned:
+  - **A link that REPEATS — a table row, a card in a grid, a leaderboard
+    entry — says `prefetch="intent"`** (`components/nav/link.tsx`): its page
+    is prepared when someone points at it, touches it or tabs to it, never
+    because it scrolled into view. A one-off link keeps Next's default.
+    (`app/brand-nav.test.ts`, with the bounded exceptions named.)
+  - **A client module never reaches zod.** A URL vocabulary, a codec or a
+    limit the browser needs lives in `lib/*` (`ads-params`, `compare-params`,
+    `filter-keys`, `creative-sort`, `csv-params`, `budget`) or
+    `price-structure/limits`; its validator imports it and re-exports it for
+    server callers. (`app/client-bundle.test.ts`.)
+  - **A calendar is `LazyCalendar`** (`components/ui/lazy-calendar.tsx`) with
+    `calendarIntent` spread on the button that opens it — never
+    `ui/calendar` directly. (`app/client-bundle.test.ts`.)
 - **ONE render per action (W2-1, 2026-10).** A server action that calls
   `revalidatePath`/`revalidateTag` (or writes a cookie) re-renders the
   CALLER's page and ships the tree in its response — any path, Next 15 does
@@ -759,3 +774,31 @@ as it stood before the restructure.*
   (what the mockup showed); it lapses after 4 s, on Esc, on a click, on a
   navigation or on any key that isn't one of them. A modifier alone (Shift on
   the way to "?") does not end it.
+
+### The page-weight pass (2026-12-14)
+
+- Measured on a local production build with 300 made-up creatives (sizes are
+  compressed): a page's scripts were about 250–465 KB, of which some shipped
+  to everyone and drew nothing. Five fixes, all approved together:
+  1. The umbrella `radix-ui` package kept every part it re-exports on every
+     page — `experimental.optimizePackageImports: ["radix-ui"]`, about 36 KB.
+     Swapping to the `@radix-ui/react-*` packages would do the same with ten
+     edits and ten dependencies.
+  2. The logo was a 108 KB PNG loaded first on every page, drawn 40 px tall.
+     Now a 300 px WebP, 28 KB. A root `.webp` had to join the middleware's
+     public files, or the sign-in page's logo redirects to the sign-in page.
+  3. Scrolling the Ads table sent 93 page requests, three queries each, for
+     pages nobody opened. `prefetch={false}` alone was no answer — Next then
+     skips the hover prefetch too, and every click waits.
+  4. `react-day-picker`, 19 KB on 26 pages, for a popover most visits never
+     open.
+  5. zod, 12 KB on 27 pages, dragged in by column lists and URL codecs that
+     sat in the same file as their schema.
+- Result: every signed-in page 34–78 KB lighter (Dashboard 436 → 369, Ads
+  326 → 251), and the same Ads scroll sends no page requests.
+- `LazyCalendar` is hand-written rather than `next/dynamic`, whose failed
+  load would take the page to its error screen; this one says "The calendar
+  didn't load." in the popover, with Try again.
+- Looked at and left: the Ads table draws every creative at once (about 98
+  elements per row). Showing it in parts is a visible change, so it waits for
+  the user to find Ads slow.

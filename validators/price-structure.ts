@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { versionDataSchema } from "@/price-structure/schema";
+import { VERSION_NAME_MAX, VERSION_NOTES_MAX } from "@/price-structure/limits";
 
 /**
  * Inputs of the Price Structure server actions. The document itself is
@@ -7,9 +8,6 @@ import { versionDataSchema } from "@/price-structure/schema";
  * jsonb read-back and the JSON import — so a save, an import and a stored
  * row can never disagree about what a version looks like.
  */
-export const VERSION_NAME_MAX = 120;
-export const VERSION_NOTES_MAX = 2000;
-
 const versionName = z.string().trim().min(1, "Give the version a name.").max(VERSION_NAME_MAX);
 const versionNotes = z.string().max(VERSION_NOTES_MAX).default("");
 

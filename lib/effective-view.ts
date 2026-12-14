@@ -1,4 +1,4 @@
-import { FILTERS_EXPLICIT_PARAM, VIEW_MARKER_PARAM } from "@/validators/user-prefs";
+import { FILTERS_EXPLICIT_PARAM, VIEW_MARKER_PARAM } from "@/lib/filter-keys";
 import { explicitRange } from "@/lib/date-presets";
 
 /**

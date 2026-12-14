@@ -154,6 +154,7 @@ export function AngleRollupTable({ rows }: { rows: AngleRollupRow[] }) {
       sortValue: (r) => r.angle,
       render: (r) => (
         <Link
+          prefetch="intent"
           href={`/library?angles=${encodeURIComponent(r.angle)}`}
           className="inline-flex max-w-[11rem] items-center gap-1.5 text-ink transition-colors hover:text-brand sm:max-w-none"
           title={r.angle}

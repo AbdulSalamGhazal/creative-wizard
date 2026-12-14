@@ -112,6 +112,7 @@ export function TypeMixBars({
               <div key={r.key} className="space-y-1">
                 {r.href ? (
                   <Link
+                    prefetch="intent"
                     href={r.href}
                     className="block truncate text-xs text-ink-2 no-underline transition-colors hover:text-ink"
                     title={r.label}

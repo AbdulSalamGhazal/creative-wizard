@@ -131,6 +131,7 @@ export function AngleLeaderboard({
                       <span className="w-4 shrink-0 text-right tabular-nums text-ink-3">{i + 1}</span>
                       {linked ? (
                         <Link
+                          prefetch="intent"
                           href={`/library?angles=${encodeURIComponent(r.angle)}`}
                           className="flex min-w-0 text-ink transition-colors hover:text-brand"
                         >

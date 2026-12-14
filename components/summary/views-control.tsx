@@ -20,7 +20,7 @@ import {
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import type { SummaryViewRow } from "@/db/queries/summary-views";
-import { FILTERS_EXPLICIT_PARAM, VIEW_MARKER_PARAM } from "@/validators/user-prefs";
+import { FILTERS_EXPLICIT_PARAM, VIEW_MARKER_PARAM } from "@/lib/filter-keys";
 import { Chip } from "@/components/ui/chip";
 
 interface Props {

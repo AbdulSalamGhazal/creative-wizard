@@ -8,7 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
+import { LazyCalendar, calendarIntent } from "@/components/ui/lazy-calendar";
 import { cn } from "@/lib/utils";
 import {
   activePresetKey,
@@ -177,6 +177,7 @@ export function DateRangePicker({
       <PopoverTrigger asChild>
         <button
           type="button"
+          {...calendarIntent}
           // The exact dates behind a preset ("Last 30 days"), in ONE place —
           // the page headers no longer restate the range (R-049).
           title={`${eff.from} → ${eff.to}`}
@@ -248,7 +249,7 @@ export function DateRangePicker({
 
           {/* Calendar — selecting a full range applies it directly */}
           <div className="p-3">
-            <Calendar
+            <LazyCalendar
               mode="range"
               numberOfMonths={wide ? 2 : 1}
               defaultMonth={pending?.from ?? initial?.from ?? new Date()}

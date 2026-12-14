@@ -83,8 +83,9 @@ import {
   splitTotalByShares,
   validateWeight,
   type BudgetObjective,
+  WEIGHT_MAX,
+  WEIGHT_MIN,
 } from "@/lib/budget";
-import { WEIGHT_MAX, WEIGHT_MIN } from "@/validators/budget";
 import {
   saveBudgetMonth,
   convertPlanToCurve,

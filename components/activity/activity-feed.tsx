@@ -224,7 +224,7 @@ function RunHeader({ row }: { row: ActivityRow }) {
       <Icon className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />
       <span className="sr-only">{ANCHOR_TYPE_LABEL[row.anchorType]} · </span>
       {row.anchorPath ? (
-        <Link href={row.anchorPath} className="min-w-0 truncate font-medium text-brand hover:underline">
+        <Link prefetch="intent" href={row.anchorPath} className="min-w-0 truncate font-medium text-brand hover:underline">
           <bdi>{label}</bdi>
         </Link>
       ) : (

@@ -4,6 +4,11 @@ import path from "node:path";
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   experimental: {
+    // The one `radix-ui` package re-exports every Radix part, and webpack kept
+    // all of them — toast, menubar, slider, OTP field — on every page: 36 KB
+    // gz for parts nothing renders (2026-12-14). This makes `components/ui/*`
+    // resolve to the single part each one names.
+    optimizePackageImports: ["radix-ui"],
     // Three upload surfaces post the FILE through a server action (store
     // orders, bulk creatives, the Budget sheet), and Next caps an action body
     // at 1 MB by default — so files over 1 MB failed while every screen said

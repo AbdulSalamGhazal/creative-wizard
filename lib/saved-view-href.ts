@@ -1,4 +1,4 @@
-import { FILTERS_EXPLICIT_PARAM, VIEW_MARKER_PARAM } from "@/validators/user-prefs";
+import { FILTERS_EXPLICIT_PARAM, VIEW_MARKER_PARAM } from "@/lib/filter-keys";
 
 /**
  * Where a saved view lives and the URL that APPLIES it, for the ⌘K palette

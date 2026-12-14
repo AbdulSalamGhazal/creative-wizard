@@ -316,7 +316,7 @@ as it stood before the restructure.*
   records whose ad name carried no code, the sentinel `OWN_LANDING_PAGE`
   (`"own"`, never a uuid) in the same param. `KpiFilters.ownLandingPage`
   reads it as `landing_page_id IS NULL`, ORed with `landingPageIds` when both
-  are chosen (`sideLandingFilter`, `validators/compare.ts`).
+  are chosen (`sideLandingFilter`, `lib/compare-params.ts`).
 - The landing page detail page gets **Compare** with the page as side A over
   its range: in the rail from `lg` (`RailLinks`), the in-page "Compare…"
   button below it — exactly the creative page's pair. No Canvas link (the

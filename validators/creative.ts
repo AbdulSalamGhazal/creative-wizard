@@ -11,6 +11,9 @@ import {
 import { hasLandingMarker } from "@/lib/landing-code";
 import { isBlobStorageUrl } from "@/lib/url";
 import { csvEnum, csvList } from "@/validators/shared";
+import { creativeSortValues, creativeViewValues } from "@/lib/creative-sort";
+
+export type { CreativeSort, CreativeView } from "@/lib/creative-sort";
 
 // Initial sketch; see docs/prd.md §5.1.
 // The creative attribute set is expected to evolve during development.
@@ -124,34 +127,6 @@ export const creativeTerminationSchema = z.object({
 // `csvEnum` drops only the INVALID tokens, keeping valid siblings — a single
 // stale value (e.g. a legacy `platforms=meta` link) must not silently disable
 // the whole filter. It is the ONE shared helper (validators/shared.ts).
-
-export const creativeSortValues = [
-  "launched-desc",
-  "launched-asc",
-  "name-asc",
-  "name-desc",
-  "product-asc",
-  "product-desc",
-  "type-asc",
-  "type-desc",
-  "status-asc",
-  "status-desc",
-  "angle-asc",
-  "angle-desc",
-  "spend7-desc",
-  "spend7-asc",
-  "spend-desc",
-  "spend-asc",
-  "priority-desc",
-  "priority-asc",
-  "stage-asc",
-  "stage-desc",
-  "created-desc",
-] as const;
-export type CreativeSort = (typeof creativeSortValues)[number];
-
-export const creativeViewValues = ["grid", "table"] as const;
-export type CreativeView = (typeof creativeViewValues)[number];
 
 export const creativeListFiltersSchema = z.object({
   q: z

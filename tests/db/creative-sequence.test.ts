@@ -12,7 +12,7 @@ vi.mock("@/lib/tenant", () => ({
 
 import { db } from "@/lib/db";
 import { creatives } from "@/db/schema";
-import { creativeSortValues } from "@/validators/creative";
+import { creativeSortValues } from "@/lib/creative-sort";
 import { listCreativeSequence, listCreatives, type CreativeListFilters } from "@/db/queries/creatives";
 import { CREATIVE_1, CREATIVE_2, PRODUCT_A, USER, resetAndSeed } from "./fixtures";
 

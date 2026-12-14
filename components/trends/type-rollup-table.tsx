@@ -103,6 +103,7 @@ export function TypeRollupTable({
           `${r.platform ? `${PLATFORM_LABEL[r.platform]} · ` : ""}${TYPE_LABEL[r.type]}`,
         render: (r) => (
           <Link
+            prefetch="intent"
             href={`/library?types=${r.type}${r.platform ? `&platforms=${r.platform}` : ""}`}
             className="inline-flex items-center gap-2 whitespace-nowrap text-ink transition-colors hover:text-brand"
           >

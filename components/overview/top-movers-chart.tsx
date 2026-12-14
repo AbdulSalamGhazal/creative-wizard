@@ -41,6 +41,7 @@ export function TopMoversChart({
               return (
                 <li key={r.creativeId} className="flex items-center gap-2 text-xs">
                   <Link
+                    prefetch="intent"
                     href={withDateRange(
                       `/library/${encodeURIComponent(r.name)}`,
                       from,

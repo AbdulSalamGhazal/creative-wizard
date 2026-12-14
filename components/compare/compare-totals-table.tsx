@@ -131,6 +131,7 @@ export function CompareTotalsTable({ sides }: { sides: CompareSideTotals[] }) {
                 {p.href ? (
                   // ONE campaign or ad set: its name, and the way to its page.
                   <Link
+                    prefetch="intent"
                     href={p.href}
                     title={p.text}
                     dir="auto"

@@ -126,6 +126,7 @@ export function VideoDiagnosticsTable({
       sortValue: (r) => r.name,
       render: (r) => (
         <Link
+          prefetch="intent"
           href={withDateRange(
             `/library/${encodeURIComponent(r.name)}`,
             rangeFrom,

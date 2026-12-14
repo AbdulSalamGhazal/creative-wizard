@@ -132,6 +132,7 @@ export function LandingPagesTable({
                       <td className="px-3 py-2">
                         {/* Its own page: results by platform, campaign and creative. */}
                         <Link
+                          prefetch="intent"
                           href={`/landing-pages/${encodeURIComponent(r.code)}`}
                           className="block max-w-[10rem] truncate text-ink hover:underline underline-offset-2 sm:max-w-[16rem]"
                           title={r.name}

@@ -293,6 +293,7 @@ export function LandingPagesTable({
               {p.code ? (
                 // A registered page opens its own page, in this range.
                 <Link
+                  prefetch="intent"
                   href={withDateRange(
                     `/landing-pages/${encodeURIComponent(p.code)}`,
                     searchParams.get("from"),

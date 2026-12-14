@@ -23,9 +23,9 @@ import {
   pollVersionsSchema,
   saveVersionSchema,
   versionIdSchema,
-  VERSION_NAME_MAX,
 } from "@/validators/price-structure";
 import { versionDataSchema } from "@/price-structure/schema";
+import { VERSION_NAME_MAX } from "@/price-structure/limits";
 import { IMPORT_ERROR, importDocument } from "@/price-structure/engine/export-import";
 import { blankVersionData, sampleVersionData } from "@/price-structure/engine/sample";
 import type { VersionData } from "@/price-structure/engine/types";

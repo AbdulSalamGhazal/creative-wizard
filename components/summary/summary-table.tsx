@@ -27,8 +27,8 @@ import {
   type AdsOptInKey,
   type IdentityColumnKey,
   type MetricColumnKey,
-  type SortDir,
-} from "@/validators/summary";
+} from "@/lib/ads-params";
+import type { SortDir } from "@/lib/csv-params";
 import { AngleChips } from "@/components/creative/angle-chips";
 import { ExternalCell } from "@/components/creative/external-cell";
 import { StatusSquare } from "@/components/creative/status-badge";
@@ -697,6 +697,7 @@ export function SummaryTable({
                             className="shrink-0"
                           />
                           <Link
+                            prefetch="intent"
                             href={withDateRange(
                               `/library/${encodeURIComponent(r.name)}`,
                               rangeFrom,

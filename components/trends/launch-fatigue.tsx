@@ -532,6 +532,7 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
           // off the left edge. Desktop is unchanged.
           <div className="max-w-[12rem] sm:max-w-[20rem]">
             <Link
+              prefetch="intent"
               href={r.href}
               title={r.name}
               className="block truncate font-medium text-ink transition-colors hover:text-brand"

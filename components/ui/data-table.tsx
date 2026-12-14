@@ -489,6 +489,7 @@ export function DataTable<T>({
                 >
                   {c.href ? (
                     <Link
+                      prefetch="intent"
                       href={c.href(r)}
                       onClick={(e) => e.stopPropagation()}
                       className="block text-inherit no-underline hover:text-inherit"

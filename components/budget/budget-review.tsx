@@ -285,6 +285,7 @@ function Scorecard({ rows, fmt }: { rows: MonthReviewRow[]; fmt: (usd: number) =
           <li key={r.month} className={panelClass({ padding: "sm" })}>
             <div className="flex items-baseline justify-between gap-2">
               <Link
+                prefetch="intent"
                 href={`/budget?month=${r.month}`}
                 className="text-sm font-medium text-ink hover:underline"
               >
@@ -619,7 +620,7 @@ function RevisionLog({ log, fmt }: { log: PlanRevisionLogRow[]; fmt: (usd: numbe
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm"
               >
                 <span className="min-w-0">
-                  <Link href={`/budget/plan?month=${r.month}`} className="font-medium text-ink hover:underline">
+                  <Link prefetch="intent" href={`/budget/plan?month=${r.month}`} className="font-medium text-ink hover:underline">
                     {shortMonth(r.month)}
                   </Link>
                   <span className="text-ink-2">

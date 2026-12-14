@@ -216,6 +216,7 @@ function MetricRow({
                     const w = barWidth(t.v, col.min, col.max);
                     return (
                       <Link
+                        prefetch="intent"
                         key={t.angle}
                         href={`/library?angles=${encodeURIComponent(t.angle)}`}
                         className="group block"

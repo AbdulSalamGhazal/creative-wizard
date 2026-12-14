@@ -28,7 +28,7 @@ import {
   creativeViewValues,
   type CreativeSort,
   type CreativeView,
-} from "@/validators/creative";
+} from "@/lib/creative-sort";
 import { CREATIVE_STATUSES, STATUS_LABEL } from "@/lib/creative-status";
 import {
   STAGE_FILTER_VALUES,

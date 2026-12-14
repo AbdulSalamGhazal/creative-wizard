@@ -101,7 +101,8 @@
   and `fx` (this URL states its filters in full).
 - A CLEARED filter DELETES its row; that is what stops a filter resurrecting.
 - **A comma-list param drops only its bad tokens** — ONE helper, `csvEnum`
-  (`validators/shared.ts`), on every page: `platforms=meta,instagram` reads
+  (`validators/shared.ts`, over `parseCsvEnum` in `lib/csv-params.ts`), on
+  every page: `platforms=meta,instagram` reads
   `["instagram"]` everywhere, and a saved Ads view naming a retired column
   keeps its other hidden columns (W3-1, pinned by `validators/shared.test.ts`,
   which also fails if a validator declares its own copy).

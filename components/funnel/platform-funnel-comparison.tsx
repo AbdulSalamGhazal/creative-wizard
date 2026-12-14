@@ -229,6 +229,7 @@ export function PlatformFunnelComparison({
             // Its own page, on this range: a campaign's address is its
             // network + name, an ad set's its stored name.
             <Link
+              prefetch="intent"
               href={withDateRange(
                 r.network ? campaignPath(r.network, r.campaign) : adSetPath(r.campaign),
                 from,

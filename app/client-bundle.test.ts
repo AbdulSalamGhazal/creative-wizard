@@ -5,13 +5,16 @@ import path from "node:path";
 /**
  * WHAT MUST NEVER REACH THE BROWSER (W2-6, 2026-10).
  *
- * Two imports shipped server code to every user:
+ * Three imports shipped server code to every user:
  *  - `db/schema.ts` runs `pgTable(…)` at module scope, so it can't be
  *    tree-shaken: a client component or validator that read ONE enum from it
  *    shipped all 42 tables, every table and column name (`oauth_tokens`,
  *    `api_tokens`, …) and drizzle's SQL builder — 13 KB gz on 11 routes.
  *  - the upload dropzone read the 4 MB limit from `csv/parse`, which imports
  *    SheetJS (47 KB gz) — on three pages that never parse a workbook.
+ *  - a page that needed one column list or URL codec read it from its
+ *    validator, whose schemas can't be tree-shaken either: zod, 12 KB gz on 27
+ *    pages (2026-12-14). Those values live in `lib/*` now.
  *
  * This walks the import graph from every `"use client"` module — static and
  * dynamic imports and re-exports, type-only imports skipped (erased), and
@@ -25,7 +28,10 @@ const FORBIDDEN = new Map<string, string>([
   [path.join(REPO, "db/schema.ts"), "the Drizzle schema"],
   [path.join(REPO, "lib/db.ts"), "the database client"],
 ]);
-const FORBIDDEN_PACKAGES = new Map<string, string>([["xlsx", "SheetJS"]]);
+const FORBIDDEN_PACKAGES = new Map<string, string>([
+  ["xlsx", "SheetJS"],
+  ["zod", "the validation library"],
+]);
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -119,10 +125,17 @@ describe("client bundles", () => {
     expect({ hits, chains }).toEqual({ hits: [], chains: [] });
   });
 
-  it("no client module reaches SheetJS", () => {
+  it("no client module reaches SheetJS or zod", () => {
     const chains = [...FORBIDDEN_PACKAGES.keys()]
       .filter((p) => reach.has(`pkg:${p}`))
       .map((p) => reach.get(`pkg:${p}`)!.join(" → "));
     expect(chains).toEqual([]);
+  });
+
+  it("the calendar is reached only through LazyCalendar's import()", () => {
+    const importers = [...walk(path.join(REPO, "app")), ...walk(path.join(REPO, "components"))].filter((f) =>
+      /import (?!type\b)[^;]*from ["']@\/components\/ui\/calendar["']/.test(readFileSync(f, "utf8")),
+    );
+    expect(importers.map((f) => path.relative(REPO, f))).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { setFilterPrefs } from "@/app/actions/user-prefs";
-import { isPersistableFilterKey, type FilterPrefEntry } from "@/validators/user-prefs";
+import { isPersistableFilterKey, type FilterPrefEntry } from "@/lib/filter-keys";
 
 /** One burst of filter changes is one write — a Clear is not eight. */
 export const FILTER_PREF_DEBOUNCE_MS = 400;

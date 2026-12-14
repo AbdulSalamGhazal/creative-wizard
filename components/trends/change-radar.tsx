@@ -147,6 +147,7 @@ export function ChangeRadar({ rows }: { rows: ChangeRadarRow[] }) {
                 </Chip>
                 {r.href ? (
                   <Link
+                    prefetch="intent"
                     href={r.href}
                     title={r.label}
                     className="text-sm font-medium text-ink hover:text-brand transition-colors truncate"

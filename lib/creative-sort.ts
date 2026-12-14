@@ -1,7 +1,36 @@
-import { creativeSortValues, type CreativeSort } from "@/validators/creative";
 import { STATUS_ORDER, type CreativeStatus } from "@/lib/creative-status";
 import { comparePriority } from "@/lib/priority";
 import { compareStages } from "@/lib/funnel-stages";
+
+/** The Library's `?sort=` and `?view=` values — here, not in the validator,
+ *  because the browser reads them (no zod). */
+export const creativeSortValues = [
+  "launched-desc",
+  "launched-asc",
+  "name-asc",
+  "name-desc",
+  "product-asc",
+  "product-desc",
+  "type-asc",
+  "type-desc",
+  "status-asc",
+  "status-desc",
+  "angle-asc",
+  "angle-desc",
+  "spend7-desc",
+  "spend7-asc",
+  "spend-desc",
+  "spend-asc",
+  "priority-desc",
+  "priority-asc",
+  "stage-asc",
+  "stage-desc",
+  "created-desc",
+] as const;
+export type CreativeSort = (typeof creativeSortValues)[number];
+
+export const creativeViewValues = ["grid", "table"] as const;
+export type CreativeView = (typeof creativeViewValues)[number];
 
 /**
  * THE Library order (2026-10, W2-4 + D12). One pure comparator for every

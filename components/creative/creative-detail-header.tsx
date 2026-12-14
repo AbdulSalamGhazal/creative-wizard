@@ -28,7 +28,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
+import { LazyCalendar, calendarIntent } from "@/components/ui/lazy-calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -374,6 +374,7 @@ export function CreativeDetailHeader({
                 <PopoverTrigger asChild>
                   <button
                     type="button"
+                    {...calendarIntent}
                     disabled={locked}
                     className={cn(
                       "inline-flex items-center gap-2 h-8 px-3 rounded-md border text-xs transition-colors disabled:opacity-60",
@@ -389,7 +390,7 @@ export function CreativeDetailHeader({
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-auto p-0">
-                  <Calendar
+                  <LazyCalendar
                     mode="single"
                     selected={parseISO(launchDate)}
                     defaultMonth={parseISO(launchDate) ?? new Date()}

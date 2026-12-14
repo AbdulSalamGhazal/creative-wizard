@@ -20,7 +20,7 @@ import {
   ExpandButton,
   SmoothToggle, plotClass } from "@/components/charts/chart-shell";
 import { smoothColumns } from "@/lib/chart-smooth";
-import { COMPARE_METRIC_LABEL } from "@/validators/compare";
+import { COMPARE_METRIC_LABEL } from "@/lib/compare-params";
 // Not fillDailyGaps: sides may align by day-INDEX since each one's first data
 // day, so `compareChartRows` fills the empty days on either axis itself.
 import { addDaysIso, compareChartRows, firstDates } from "@/lib/compare-rows";

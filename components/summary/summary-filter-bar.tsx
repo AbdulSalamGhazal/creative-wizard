@@ -19,7 +19,7 @@ import {
   serializeRateFilter,
   serializeStatusFilter,
   type MetricFilterScope,
-} from "@/validators/summary";
+} from "@/lib/ads-params";
 import { RATING_META, RATING_VALUES, type Rating } from "@/lib/rating";
 import {
   CREATIVE_STATUSES,

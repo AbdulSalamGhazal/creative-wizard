@@ -24,7 +24,7 @@ import { AD_NETWORK_LABEL } from "@/lib/campaign";
 import { SIDE_LEVELS, pruneBelow, type SideLevel } from "@/lib/compare-side";
 import { cn } from "@/lib/utils";
 import type { CompareDimensionRow } from "@/db/queries/performance";
-import { OWN_LANDING_PAGE, type CompareSide, type SideKey } from "@/validators/compare";
+import { OWN_LANDING_PAGE, type CompareSide, type SideKey } from "@/lib/compare-params";
 import { ExcludedParamToggle } from "@/components/filters/excluded-param-toggle";
 import { panelClass } from "@/components/ui/panel";
 

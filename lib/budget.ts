@@ -274,6 +274,9 @@ export function spendInDisplayCurrency(
  */
 export const WEIGHT_MIN = 0;
 export const WEIGHT_MAX = 1000;
+
+/** Target ROAS bounds — SAR revenue per SAR of spend; 1000× is a fat finger. */
+export const TARGET_ROAS_MAX = 1000;
 /** Decimals a weight is stored with (`budget_day_weights.weight`, numeric(12,6))
  *  — fine enough that an amount typed in the editor lands to the cent. */
 export const WEIGHT_DECIMALS = 6;
