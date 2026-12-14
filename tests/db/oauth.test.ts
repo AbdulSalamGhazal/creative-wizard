@@ -586,6 +586,26 @@ describe("the HTTP endpoints, end to end", () => {
       expect((await bad.json()).error).toBe("invalid_redirect_uri");
     }
 
+    // The largest registration the schema allows still goes through…
+    const long = `https://claude.ai/${"a".repeat(2000)}`;
+    const largest = Array.from({ length: 10 }, (_, i) => `${long}${i}`);
+    expect((await call({ client_name: "Big", redirect_uris: largest })).status).toBe(201);
+    // …and a body over the cap is refused before anything parses it, with or
+    // without a declared length.
+    const huge = JSON.stringify({ redirect_uris: Array(50_000).fill(1) });
+    const declared: Record<string, string>[] = [{}, { "content-length": String(huge.length) }];
+    for (const length of declared) {
+      const res = await POST(
+        new Request(`${origin}/api/oauth/register`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...length },
+          body: huge,
+        }),
+      );
+      expect(res.status).toBe(413);
+      expect((await res.json()).error).toBe("invalid_client_metadata");
+    }
+
     const noUris = await call({ client_name: "X" });
     expect(noUris.status).toBe(400);
     expect((await noUris.json()).error).toBe("invalid_client_metadata");

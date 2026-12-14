@@ -3,6 +3,7 @@ import {
   registerClient,
   type TokenEndpointAuthMethod,
 } from "@/lib/oauth";
+import { readCappedBody } from "@/lib/capped-body";
 import { CORS_HEADERS, NO_STORE, corsPreflight, readParams } from "@/lib/oauth-http";
 import { oauthRegisterSchema } from "@/validators/oauth";
 
@@ -21,6 +22,14 @@ import { oauthRegisterSchema } from "@/validators/oauth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/**
+ * The most one registration may carry. A real one is under 1 KB, and the
+ * schema's own maximum (ten 2,048-character URLs) is about 20 KB. Anyone can
+ * call this without signing in, and zod 3 keeps an issue per bad element
+ * (GHSA-mrhx-c7xc-m3w5): a 4.4 MB list of numbers cost ~600 MB of memory.
+ */
+const MAX_REGISTER_BODY_BYTES = 64 * 1024;
+
 
 /** RFC 7591 §3.2.2 error shape — a different vocabulary from the token endpoint's. */
 function registrationError(error: string, description: string, status = 400): Response {
@@ -31,7 +40,13 @@ function registrationError(error: string, description: string, status = 400): Re
 }
 
 export async function POST(req: Request): Promise<Response> {
-  const raw = await readJsonOrForm(req);
+  const body = await readCappedBody(req, MAX_REGISTER_BODY_BYTES);
+  if (body === null) {
+    return registrationError("invalid_client_metadata", "The request is too large.", 413);
+  }
+  const raw = await readJsonOrForm(
+    new Request(req.url, { method: "POST", headers: req.headers, body }),
+  );
   const parsed = oauthRegisterSchema.safeParse(raw);
   if (!parsed.success) {
     return registrationError(

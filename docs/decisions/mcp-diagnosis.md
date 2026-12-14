@@ -281,6 +281,14 @@ in the app. `coverage.ts`: `price-structure` and `price-structure-actual` →
   a 413. The SDK's other advisories don't apply here: no experimental tasks,
   its own bearer auth unused (ours is `authenticate`), and it is never a
   client.
+- **Body cap on `/api/oauth/register`** (2026-12-14, user-approved): 64 KB,
+  refused with a 413 before the parse, through the same `readCappedBody`
+  (`lib/capped-body.ts`). The address is public, and zod 3 keeps an issue per
+  bad element (GHSA-mrhx-c7xc-m3w5): `.max(10)` on the list did not stop a
+  4.4 MB body from costing ~600 MB. Checked the same day and not reachable
+  here: drizzle-orm's identifier escaping (GHSA-gpj5-g38j-94v9 — every alias
+  and identifier is a constant; keep it so) and postcss (our own CSS, at
+  build time).
 - **OAuth code replay.** The code claim and the token issue are now one
   transaction: a replay that arrived between them used to revoke a family
   with no tokens yet, leaving the winner's pair alive.

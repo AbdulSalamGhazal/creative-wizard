@@ -2,6 +2,7 @@ import { createMcpHandler } from "mcp-handler";
 import { verifyApiToken } from "@/lib/api-token";
 import { ACCESS_TOKEN_PREFIX, verifyAccessToken, wwwAuthenticateHeader } from "@/lib/oauth";
 import { canonicalOrigin } from "@/lib/oauth-http";
+import { readCappedBody } from "@/lib/capped-body";
 import { registerMcpTools } from "@/lib/mcp/tools";
 import { runWithMcpActor, rateLimitOk } from "@/lib/mcp/runtime";
 import type { SessionUser } from "@/lib/auth";
@@ -106,10 +107,8 @@ function tooLarge(): Response {
 /** The request again with its body read once and checked, or null when it's over a cap. */
 async function capped(req: Request): Promise<Request | null> {
   if (req.method !== "POST") return req;
-  const declared = Number(req.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_MCP_BODY_BYTES) return null;
-  const body = await req.text();
-  if (new TextEncoder().encode(body).byteLength > MAX_MCP_BODY_BYTES) return null;
+  const body = await readCappedBody(req, MAX_MCP_BODY_BYTES);
+  if (body === null) return null;
   try {
     const parsed: unknown = JSON.parse(body);
     if (Array.isArray(parsed) && parsed.length > MAX_MCP_BATCH) return null;
