@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import type { CampaignDayRow, CampaignRecordRow } from "@/db/queries/campaign";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Chip } from "@/components/ui/chip";
+import { ExcludeRowAction } from "@/components/creative/exclude-row-action";
 
 /** Every uploaded metric column. `money` → currency, else integer count. */
 const METRIC_COLS: Array<{ key: MetricKey; label: string; money?: boolean }> = [
@@ -440,6 +441,24 @@ export function CampaignRecordsTable({
           DASH_CELL
         ),
     },
+    {
+      key: "exclude",
+      label: "Exclude",
+      align: "right",
+      // As on the creative page (user decision, 2026-12): a record can be
+      // excluded or re-included from here too. Not hideable — a hidden action
+      // is an action nobody can find.
+      lockedVisible: true,
+      render: (r) => (
+        <ExcludeRowAction
+          recordId={r.id}
+          excluded={r.excludedFromAggregates}
+          excludedSource={r.excludedSource}
+          ruleLabel={r.excludedSource === "rule" ? ruleLabelOf(r) : undefined}
+          context={`${isoDate(r.date)} · ${r.creativeName} · ${PLATFORM_LABEL[r.platform]} · ${usd(r.spend)}`}
+        />
+      ),
+    },
   ];
 
   const dayColumns: DataColumn<CampaignDayRow>[] = [
@@ -525,7 +544,8 @@ export function CampaignRecordsTable({
           columns={rawColumns}
           rows={sortedRecords}
           rowKey={(r) => String(r.id)}
-          rowClassName={(r) => (r.excludedFromAggregates ? "opacity-55" : "")}
+          // Excluded rows always show here, faded, as on the creative page.
+          rowClassName={(r) => (r.excludedFromAggregates ? "opacity-70" : "")}
           // Up to 2,000 rows: render 200 at a time (R-029).
           pageSize={200}
         />

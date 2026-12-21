@@ -221,7 +221,7 @@ export default async function CreativeDetailPage({
           creativeId={creative.id}
           creativeName={creative.name}
           range={range}
-          recordsTitle={from && to ? "Records in range" : "All records"}
+          recordsTitle="Records in these dates"
           canDelete={canDelete}
         />
       </Suspense>

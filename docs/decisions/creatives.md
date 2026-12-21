@@ -70,8 +70,9 @@ as it stood before the restructure.*
   `creative-edit-form.tsx`, and the `updateCreative` action were DELETED — don't
   reintroduce them. Notes stay on their own inline editor (`updateCreativeNotes`
   via NotesPanel); `patchCreative` never touches notes. Angle editing uses
-  `angle-multi-select.tsx` (a Popover dropdown), and the publish date uses a
-  Calendar popover.
+  `angle-multi-select.tsx` (a Popover dropdown), and the launch date uses a
+  Calendar popover. It is called "Launch date" everywhere (2026-12; the
+  creative page said "Publish date").
 
 ### Priority ≠ Rate
 

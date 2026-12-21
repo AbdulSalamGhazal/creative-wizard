@@ -140,6 +140,46 @@ export function cvrComponents(window: SQL): {
 }
 
 /**
+ * The component pair behind every GUARDED ratio (VOC, CvR, hook, hold,
+ * complete), restricted to `window` when given — for code that carries SUMS
+ * and recombines the ratios later, such as a table's Total row (2026-12).
+ * Each pair is exactly its ratio fragment's own numerator and denominator,
+ * poisoning guard included, so Σnum / Σden over several blocks equals the
+ * ratio the database would compute over all their rows.
+ */
+export interface RatioPartsSql {
+  vocNum: SQL<number>;
+  vocDen: SQL<number>;
+  cvrNum: SQL<number>;
+  cvrDen: SQL<number>;
+  hookNum: SQL<number>;
+  hookDen: SQL<number>;
+  holdNum: SQL<number>;
+  holdDen: SQL<number>;
+  completeNum: SQL<number>;
+  completeDen: SQL<number>;
+}
+
+export function ratioParts(window?: SQL): RatioPartsSql {
+  const g = (col: Column, scope: SQL | null, extra?: SQL) => {
+    const s = window === undefined ? scope : scope === null ? window : sql`${window} AND ${scope}`;
+    return scopedSum(col, s, extra);
+  };
+  return {
+    vocNum: g(p.landingPageViews, vocScope),
+    vocDen: g(p.clicks, vocScope),
+    cvrNum: g(p.conversions, cvrScope),
+    cvrDen: g(p.landingPageViews, cvrScope),
+    hookNum: g(p.videoViews2s, hookScope),
+    hookDen: g(p.impressions, hookScope, sql`${p.videoViews2s} IS NOT NULL`),
+    holdNum: g(p.videoViews50, holdScope),
+    holdDen: g(p.videoViews2s, holdScope),
+    completeNum: g(p.videoViews100, completeScope),
+    completeDen: g(p.videoViews2s, completeScope),
+  };
+}
+
+/**
  * Per-platform metric fragments built on Postgres FILTER aggregates. Used by
  * the Summary view to compute every platform's columns side-by-side in a
  * single grouped query — one row per creative, columns per (platform, metric).

@@ -367,8 +367,8 @@ export function CreativeDetailHeader({
             terminated={terminated}
           />
 
-          {/* Publish date */}
-          <Field label="Publish date">
+          {/* Launch date — one name everywhere (2026-12) */}
+          <Field label="Launch date">
             <div className="flex items-center gap-1.5">
               <Popover open={dateOpen} onOpenChange={setDateOpen}>
                 <PopoverTrigger asChild>
@@ -407,7 +407,7 @@ export function CreativeDetailHeader({
                   onClick={() => setLaunchDate(null)}
                   disabled={locked}
                   className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-line text-ink-3 hover:text-neg transition-colors disabled:opacity-60"
-                  aria-label="Clear publish date"
+                  aria-label="Clear launch date"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

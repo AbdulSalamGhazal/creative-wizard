@@ -37,6 +37,12 @@
 - **A totals row is labelled "Total"** — `TotalLabel`
   (components/ui/total-label.tsx), with the weighting rule as its ⓘ (R-098).
   A count with no other home rides as its suffix ("Total · 6 days").
+- **A Total row recombines a guarded ratio from its PARTS, never "—" for
+  want of them (2026-12).** A block that a Total sums carries `parts` —
+  `lib/metrics`' `ratioParts`, the very numerator and denominator of VOC,
+  CvR, hook, hold and complete, poisoning guard included — so Σnum ÷ Σden is
+  what the database computes over the same rows (`tests/db/summary.test.ts`
+  pins parts = ratio, block by block). The Ads table is the first user.
 - **Column widths are ephemeral** (internal to DataTable): double-click a
   resize handle to fit the column to its content again, and the Columns
   control's Reset also clears widths (R-083). Persisting widths needs a
@@ -503,3 +509,19 @@ The downloads that build their own CSV instead of exporting the visible
 columns (Library, both records tables, store Orders, Insights and UTM
 Sources full breakdowns) carry the same new fields; an export is data, so it
 includes them whether or not the column is shown.
+
+### Advertising cleanup, batch 1 (2026-12-21)
+
+From the user-approved Advertising functionality list. Ads: the Blended
+total's ⓘ now says what the query always did — combined across EVERY
+platform, whichever columns are shown (the old "across the selected
+platforms" was false; user chose to keep the behaviour and fix the words);
+the Total row shows hook, hold and complete (and VOC/CvR now through the
+guarded parts — the old footer CvR let google's conversions into the
+numerator); the CSV carries each group's Rate. The ad set page's creatives
+table shows the Rate by the ad set's platform rules (`rateRules`, the shared
+`RateChip`); its records always load every row, excluded ones faded and
+badged whatever the Excluded switch says (the By-day view is an aggregate and
+still follows the switch), and each record can be excluded or re-included
+there, as on the creative page. The creative page's records block is always
+"Records in these dates".

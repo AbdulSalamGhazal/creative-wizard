@@ -17,7 +17,6 @@ import {
   rateBlock,
   rulesForScope,
   type RatingConfig,
-  type RatingRules,
 } from "@/lib/rating";
 import type {
   PlatformMetricBlock,
@@ -57,8 +56,8 @@ import { PriorityStars } from "@/components/creative/priority-stars";
 import { StageChips } from "@/components/creative/stage-chips";
 import type { PlatformStatus } from "@/lib/creative-status";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Chip } from "@/components/ui/chip";
 import { TotalLabel } from "@/components/ui/total-label";
+import { RateChip } from "@/components/rating/rate-chip";
 
 interface Props {
   rows: SummaryRow[];
@@ -83,16 +82,6 @@ interface Props {
 const RESIZABLE_IDENTITY = new Set(["name", "product", "creator"]);
 const MIN_COL_WIDTH = 80;
 
-/** A small colored pill for a creative's rating, centered in the cell. */
-function RateBadge({ block, rules }: { block: PlatformMetricBlock | undefined; rules: RatingRules }) {
-  const rating = rateBlock(block, rules);
-  const meta = RATING_META[rating];
-  return (
-    <Chip tone="solid" className={meta.badgeClass}>
-      {meta.label}
-    </Chip>
-  );
-}
 
 // Metric column definitions: key suffix, label, formatter, alignment.
 // These are reused for every platform block AND for the total/blended
@@ -477,8 +466,9 @@ export function SummaryTable({
   };
 
   // Totals / weighted-average footer over the currently visible (filtered)
-  // rows. Additive metrics sum; ratio metrics recombine via component sums.
-  // Hook/Hold need video-view component sums not carried in the block → "—".
+  // rows. Additive metrics sum; ratio metrics recombine via component sums —
+  // the guarded ones (VOC, CvR, hook, hold, complete) through each block's
+  // ratio parts.
   const footerByPlatform: Partial<Record<string, PlatformMetricBlock>> = {};
   for (const pf of platforms) {
     footerByPlatform[pf] = aggregateBlocks(
@@ -531,7 +521,20 @@ export function SummaryTable({
         g === "total"
           ? "Blended"
           : (PLATFORM_LABEL[g as keyof typeof PLATFORM_LABEL] ?? g);
-      return visibleMetrics.map((m) => ({
+      const blockOf = (r: SummaryRow) =>
+        g === "total" ? r.total : r.perPlatform[g as keyof typeof r.perPlatform];
+      // The Rate leads each group, as on screen (user decision, 2026-12).
+      const rateCol: CsvColumn<SummaryRow>[] = showRate
+        ? [
+            {
+              key: `${g}:rate`,
+              label: `${groupLabel} Rate`,
+              value: (r: SummaryRow) =>
+                RATING_META[rateBlock(blockOf(r), rulesForScope(ratingConfig, g))].label,
+            },
+          ]
+        : [];
+      return [...rateCol, ...visibleMetrics.map((m) => ({
         key: `${g}:${m.key}`,
         label: `${groupLabel} ${m.label}`,
         value: (r: SummaryRow) => {
@@ -541,7 +544,7 @@ export function SummaryTable({
               : r.perPlatform[g as keyof typeof r.perPlatform];
           return block ? pickMetric(block, m.key) : null;
         },
-      }));
+      }))];
     }),
   ];
   const csvContent = rowsToCsv(rows, csvColumns);
@@ -600,7 +603,7 @@ export function SummaryTable({
                     }
                     title={
                       isTotal
-                        ? "Weighted aggregate across the selected platforms."
+                        ? "Combined across every platform, whichever platform columns are shown."
                         : undefined
                     }
                   >
@@ -1127,7 +1130,7 @@ function RateAndMetricsCells({
             {statusSquare}
           </td>
           <td className="px-3 py-2 text-center whitespace-nowrap">
-            <RateBadge block={block} rules={rulesForScope(ratingConfig, scope)} />
+            <RateChip block={block} rules={rulesForScope(ratingConfig, scope)} />
           </td>
         </>
       )}
@@ -1163,8 +1166,9 @@ function RateAndMetricsCells({
 /**
  * Sum component metrics across a set of blocks and recompute the weighted
  * ratios (per the aggregation rules — never an average of per-row ratios).
- * Hook/Hold rates need video-view component sums that the block doesn't carry,
- * so they're returned null (render as "—").
+ * The guarded ratios (VOC, CvR, hook, hold, complete) recombine their scoped
+ * component pairs (`parts`), so the footer equals what the database computes
+ * over the same rows; with no parts on any block they read "—".
  */
 function aggregateBlocks(
   blocks: Array<PlatformMetricBlock | undefined>,
@@ -1177,8 +1181,13 @@ function aggregateBlocks(
   let conversionValue = 0;
   let hasConvVal = false;
   let landingPageViews = 0;
+  let parts: Record<string, number> | null = null;
   for (const b of blocks) {
     if (!b) continue;
+    if (b.parts) {
+      parts ??= {};
+      for (const [k, v] of Object.entries(b.parts)) parts[k] = (parts[k] ?? 0) + v;
+    }
     spend += b.spend ?? 0;
     impressions += b.impressions ?? 0;
     clicks += b.clicks ?? 0;
@@ -1204,13 +1213,25 @@ function aggregateBlocks(
     cpa: hasConv && conversions > 0 ? spend / conversions : null,
     roas: hasConvVal && spend > 0 ? conversionValue / spend : null,
     aov: hasConvVal && hasConv && conversions > 0 ? conversionValue / conversions : null,
-    hookRate: null,
-    holdRate: null,
-    completeRate: null,
+    hookRate: partRatio(parts, "hookNum", "hookDen"),
+    holdRate: partRatio(parts, "holdNum", "holdDen"),
+    completeRate: partRatio(parts, "completeNum", "completeDen"),
     landingPageViews,
-    voc: clicks > 0 ? landingPageViews / clicks : null,
-    cvr: hasConv && landingPageViews > 0 ? conversions / landingPageViews : null,
+    voc: partRatio(parts, "vocNum", "vocDen"),
+    cvr: partRatio(parts, "cvrNum", "cvrDen"),
   };
+}
+
+/** Σnum / Σden over summed ratio parts; null (→ "—") when there are none or
+ *  the denominator is 0 — the `NULLIF(den, 0)` rule. */
+function partRatio(
+  parts: Record<string, number> | null,
+  num: string,
+  den: string,
+): number | null {
+  if (!parts) return null;
+  const d = parts[den] ?? 0;
+  return d > 0 ? (parts[num] ?? 0) / d : null;
 }
 
 /** Footer (totals) cells for one group — mirrors RateAndMetricsCells column-for-column. */

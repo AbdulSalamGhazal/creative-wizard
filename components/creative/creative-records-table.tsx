@@ -169,7 +169,8 @@ export function compareRecords(
 
 interface Props {
   rows: CreativeRecordRow[];
-  /** Heading on the disclosure ("All records" / "Records in range"). */
+  /** Heading on the disclosure — always "Records in these dates" (2026-12):
+   *  the block shows the chosen or default dates, never every record. */
   title?: string;
 }
 
@@ -181,7 +182,7 @@ interface Props {
  * column header to sort. Excluded rows are dimmed, badged in the Date cell,
  * and carry the exclude/re-include action in their last column.
  */
-export function CreativeRecordsTable({ rows, title = "All records" }: Props) {
+export function CreativeRecordsTable({ rows, title = "Records in these dates" }: Props) {
   const [open, setOpen] = useState(false);
   const [sortKey, setSortKey] = useState<string>("date");
   const [dir, setDir] = useState<Dir>("desc");

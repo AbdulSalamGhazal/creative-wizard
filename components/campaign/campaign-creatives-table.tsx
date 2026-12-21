@@ -21,6 +21,8 @@ import { isCreativeStage, stageRank } from "@/lib/funnel-stages";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CreativeThumb } from "@/components/creative/creative-thumb";
 import { ExternalCell } from "@/components/creative/external-cell";
+import { RateChip } from "@/components/rating/rate-chip";
+import { RATING_META, RATING_RANK, rateBlock, type RatingRules } from "@/lib/rating";
 
 /**
  * Per-creative summary for one campaign — the chart's series, tabulated. Each
@@ -60,6 +62,7 @@ export function CampaignCreativesTable({
   seriesDots = true,
   emptyTitle = "No creatives ran in this window.",
   emptyButtons = true,
+  rateRules,
 }: {
   creatives: CampaignCreativeRow[];
   /** Whose remembered columns — the landing page detail page reuses this
@@ -72,6 +75,9 @@ export function CampaignCreativesTable({
    *  when another table on the page already offers them (EmptyState rule). */
   emptyTitle?: string;
   emptyButtons?: boolean;
+  /** The Rate rules for this table's one platform: given, a Rate column
+   *  leads the numbers, as on Ads (the ad set page, 2026-12). */
+  rateRules?: RatingRules;
 }) {
   const router = useRouter();
   const [, startNav] = useNavTransition();
@@ -89,6 +95,7 @@ export function CampaignCreativesTable({
   const sortVal = (r: CampaignCreativeRow, key: string): SortVal => {
     if (key === "name") return r.name;
     if (key === "lastDate") return r.lastDate ?? "";
+    if (key === "rate") return rateRules ? RATING_RANK[rateBlock(r, rateRules)] : null;
     // The identity columns: text sorts as text, and an ABSENCE sorts last in
     // both directions (the house rule for unrated priority / unassigned
     // stages), which `null` already does in the comparator below.
@@ -151,6 +158,17 @@ export function CampaignCreativesTable({
         </span>
       ),
     },
+    ...(rateRules
+      ? [
+          {
+            key: "rate",
+            label: "Rate",
+            sortable: true,
+            render: (r: CampaignCreativeRow) => <RateChip block={r} rules={rateRules} />,
+            csv: (r: CampaignCreativeRow) => RATING_META[rateBlock(r, rateRules)].label,
+          },
+        ]
+      : []),
     { key: "spend", label: "Spend", align: "right", sortable: true, render: (r) => usd(r.spend) },
     { key: "impressions", label: METRIC_LABEL.impressions, align: "right", sortable: true, render: (r) => int(r.impressions) },
     { key: "clicks", label: "Clicks", align: "right", sortable: true, render: (r) => int(r.clicks) },

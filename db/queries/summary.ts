@@ -31,6 +31,7 @@ import {
   hookRate,
   holdRate,
   platformMetrics,
+  ratioParts,
   roas,
   sumClicks,
   sumConversionValue,
@@ -126,7 +127,28 @@ export interface PlatformMetricBlock {
    * OWN component sums (Σ value / Σ conversions) — never an average of ratios.
    */
   aov: number | null;
+  /**
+   * The component sums behind the guarded ratios (VOC, CvR, hook, hold,
+   * complete) — `lib/metrics`' `ratioParts` — so a Total row over several
+   * blocks recombines Σnum / Σden instead of showing "—" (2026-12).
+   * Optional: a block built without them (a test fixture) totals to "—".
+   */
+  parts?: RatioParts;
 }
+
+export const RATIO_PART_KEYS = [
+  "vocNum",
+  "vocDen",
+  "cvrNum",
+  "cvrDen",
+  "hookNum",
+  "hookDen",
+  "holdNum",
+  "holdDen",
+  "completeNum",
+  "completeDen",
+] as const;
+export type RatioParts = Record<(typeof RATIO_PART_KEYS)[number], number>;
 
 export interface SummaryRow {
   creativeId: string;
@@ -183,6 +205,14 @@ function blockAov(value: unknown, conversions: unknown): number | null {
   const v = numOrNull(value);
   const c = numOrNull(conversions);
   return v === null || c === null || c === 0 ? null : v / c;
+}
+
+/** One block's ratio parts, read from its `<scope>_<part>` columns. A NULL
+ *  sum (no rows in that scope) reads 0 — it adds nothing to a Total. */
+function readParts(r: Record<string, unknown>, scope: string): RatioParts {
+  const out = {} as RatioParts;
+  for (const k of RATIO_PART_KEYS) out[k] = num(r[`${scope}_${k}`]);
+  return out;
 }
 
 const toIso = (v: unknown): string =>
@@ -288,7 +318,7 @@ function passesMetricFilters(
 /**
  * The Summary view's single query. Returns one row per creative with every
  * selected platform's metric block pivoted into columns plus a blended
- * total across the selected platforms.
+ * total across EVERY creative platform, whichever ones are shown.
  *
  * Aggregation rules (all enforced by lib/metrics.ts fragments):
  *   - Per-platform sums use `SUM(col) FILTER (WHERE platform = X)`.
@@ -296,8 +326,9 @@ function passesMetricFilters(
  *     of per-row ratios).
  *   - The blended `total` block uses the canonical `lib/metrics.ts`
  *     fragments which apply the same weighted formula across all the rows
- *     that survived the JOIN — and the JOIN restricts to the selected
- *     platforms, so the totals are correctly scoped.
+ *     that survived the JOIN — and the JOIN is scoped to
+ *     PLATFORMS_WITH_CREATIVES, not to the selection, so the Total is the
+ *     combined figure across every platform (user decision, 2026-12).
  *
  * Filtering:
  *   - `from`/`to` date range and platform filter are applied to
@@ -453,6 +484,10 @@ export async function listCreativeSummary(
     totalCvr: cvr,
     totalAov: aov,
   };
+  // Total's ratio parts (2026-12): the same unscoped-by-platform sums the
+  // total ratios above divide, so a Total row can recombine them.
+  const totalParts = ratioParts();
+  for (const k of RATIO_PART_KEYS) select[`total_${k}`] = totalParts[k];
   for (const pf of selectedPlatforms) {
     const m = metricsByPlatform.get(pf)!;
     select[`${pf}_spend`] = m.spend;
@@ -471,6 +506,8 @@ export async function listCreativeSummary(
     select[`${pf}_landingPageViews`] = m.landingPageViews;
     select[`${pf}_voc`] = m.voc;
     select[`${pf}_cvr`] = m.cvr;
+    const parts = ratioParts(sql`${performanceRecords.platform} = ${pf}`);
+    for (const k of RATIO_PART_KEYS) select[`${pf}_${k}`] = parts[k];
   }
 
   const rawRows = await db
@@ -545,6 +582,7 @@ export async function listCreativeSummary(
         voc: numOrNull(r[`${pf}_voc`]),
         cvr: numOrNull(r[`${pf}_cvr`]),
         aov: blockAov(r[`${pf}_conversionValue`], r[`${pf}_conversions`]),
+        parts: readParts(r, pf),
       };
     }
     const dyn = statusFor(sMap, r.creativeId as string);
@@ -584,6 +622,7 @@ export async function listCreativeSummary(
         voc: numOrNull(r.totalVoc),
         cvr: numOrNull(r.totalCvr),
         aov: numOrNull(r.totalAov),
+        parts: readParts(r, "total"),
       },
     };
   });

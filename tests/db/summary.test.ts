@@ -219,3 +219,37 @@ describe("Ads Stage — a per-creative column, sorted and filtered", () => {
     expect(withType.rows).toHaveLength(0);
   });
 });
+
+describe("Ads Total row — each block carries its guarded ratios' parts (2026-12)", () => {
+  // The Total row recombines Σnum / Σden over the rows on screen. That is
+  // only right if every block's parts ARE its ratio's own numerator and
+  // denominator, poisoning guard included — pinned here block by block.
+  const PAIRS = [
+    ["voc", "vocNum", "vocDen"],
+    ["cvr", "cvrNum", "cvrDen"],
+    ["hookRate", "hookNum", "hookDen"],
+    ["holdRate", "holdNum", "holdDen"],
+    ["completeRate", "completeNum", "completeDen"],
+  ] as const;
+
+  it("every block's parts recombine to the block's own ratio", async () => {
+    const res = await listCreativeSummary({ platforms: ["instagram", "facebook", "tiktok"] });
+    expect(res.rows.length).toBeGreaterThan(0);
+    let checked = 0;
+    for (const row of res.rows) {
+      const blocks = [row.total, ...Object.values(row.perPlatform)];
+      for (const b of blocks) {
+        if (!b) continue;
+        expect(b.parts).toBeDefined();
+        for (const [ratio, num, den] of PAIRS) {
+          const d = b.parts![den];
+          const fromParts = d > 0 ? b.parts![num] / d : null;
+          if (b[ratio] === null) expect(fromParts).toBeNull();
+          else expect(fromParts).toBeCloseTo(b[ratio]!, 8);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});

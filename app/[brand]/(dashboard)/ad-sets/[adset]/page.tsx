@@ -46,6 +46,8 @@ import { CanvasLink } from "@/components/canvas/canvas-link";
 import { canvasFocusHref } from "@/lib/canvas";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { getRatingConfig } from "@/db/queries/rating";
+import { rulesForScope } from "@/lib/rating";
 
 export const dynamic = "force-dynamic";
 
@@ -132,11 +134,14 @@ export default async function AdSetDetailPage({
     horizon,
     tablePrefs,
     budgetView,
+    ratingConfig,
   ] = await Promise.all([
     campaignAnalytics(decoded, range, inc),
     campaignCreatives(decoded, range, inc),
     campaignDailyByCreative(decoded, range, inc),
-    campaignRecords(decoded, range, inc),
+    // Every record, excluded ones too (faded and badged), whatever the
+    // Excluded switch says — a detail page shows every record (2026-12).
+    campaignRecords(decoded, range, true),
     campaignRecordsByDay(decoded, range, inc),
     dataHorizon(),
     // Remembered columns for the records table — ONE read, cache()-deduped,
@@ -144,6 +149,9 @@ export default async function AdSetDetailPage({
     resolveTablePrefs([TABLE_KEYS.CAMPAIGN_RECORDS]),
     // Its budget (2026-12) — read off its campaign: under CBO it is shared.
     meta.parent ? campaignBudgetView(meta.parent.id, range, todayIso()) : Promise.resolve(null),
+    // The Rate rules (cached per request) — the creatives table rates each
+    // creative by this ad set's platform rules, as Ads does (2026-12).
+    getRatingConfig(),
   ]);
   const budgetStrip =
     budgetView && campaignHref ? (
@@ -279,7 +287,10 @@ export default async function AdSetDetailPage({
             <h2 className="text-label text-ink-3">
               Creatives
             </h2>
-            <CampaignCreativesTable creatives={creativeRows} />
+            <CampaignCreativesTable
+              creatives={creativeRows}
+              rateRules={rulesForScope(ratingConfig, meta.platform)}
+            />
           </div>
 
           {/* 3 ─── Raw uploaded rows — collapsed by default ─── */}
