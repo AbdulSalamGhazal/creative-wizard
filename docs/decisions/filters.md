@@ -12,7 +12,11 @@
   (2026-12, user rule)** — `defaultDateRange()` as the page default under
   `resolvePreferredRange` (a saved range still wins). Ads opened on Lifetime
   and the Dashboard, Funnel, the Analyzers and Canvas on 30 days; none does
-  now. The MCP tools keep their own 30-day default.
+  now. The MCP tools keep their own 30-day default. **Fatigue is the one
+  exception:** its date is "Launched between" (`FilterStrip dateName`) — it
+  picks rows by LAUNCH, not a performance window — opens on every launch and
+  is never remembered. **Breakdown filters date · platform · product only**
+  (no Type, no Angles — list 18.15).
 - **Never hand-roll a filter bar.** Every filter-bearing page is on
   `FilterShell`; `FilterStrip` (the shared Dashboard/Funnel/Trends strip) is a
   different thing — but it obeys the same Clear and remembered-filter rules
@@ -90,8 +94,8 @@
 - A VIEW SWITCH is not a filter, and the Excluded toggle is a data-scope
   switch, not a filter. Neither is ever a `FilterDef`. **The campaign / ad set
   LEVEL is a view switch too (2026-11-24)** — `LevelSwitch`
-  (`?level=adset` on Funnel and the one-platform Dashboard) and Trends ›
-  Changes' `?dim=` are ONE control, `ParamSwitch` ("By  …"); the Canvas has
+  (`?level=adset` on Funnel and the one-platform Overview), What changed's
+  `?dim=` / `?changeSort=`, Breakdown's `?view=` and Fatigue's `?show=` are ONE control, `ParamSwitch` ("By  …"); the Canvas has
   its own `Show` switch, `?level=campaign`. All of them: URL-backed so
   a shared link and a comment reproduce it, never remembered as a preference,
   never touched by Clear. It changes what the SERVER groups by, so it

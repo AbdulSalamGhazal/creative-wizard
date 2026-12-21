@@ -292,6 +292,7 @@ describe("the registry", () => {
         "store-utm-sources",
         "top-creatives",
         "trends-angles",
+        "trends-products",
         "trends-landing-pages",
         "trends-launches",
         "trends-video",

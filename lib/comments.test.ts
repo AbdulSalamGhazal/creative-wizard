@@ -169,7 +169,7 @@ describe("an entity gets comments only on its own page (2026-11-07)", () => {
       "/ad-sets",
       "/budget/plan",
       "/summary",
-      "/trends/by-angle",
+      "/trends/breakdown",
       "/uploads",
       "/activity",
       "/library/Ad-One/extra",

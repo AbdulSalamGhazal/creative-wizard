@@ -46,6 +46,7 @@ function row(over: {
   const spend = over.spend ?? 0;
   return {
     creativeId: over.name ?? "id",
+    platform: "instagram",
     name: over.name ?? "A",
     productName: "Serum",
     type: "video",
@@ -66,7 +67,11 @@ function row(over: {
       w1: { ...win(over.w1 ?? null), spend },
       w2: win(over.w2 ?? null),
       w3: win(over.w3 ?? null),
+      recent: win(null),
       latestWindow: null,
+      bestRoas: null,
+      recentDrop: null,
+      caughtBy: null,
     },
   };
 }
@@ -78,7 +83,19 @@ const sortBy = (rows: LaunchFatigueViewRow[], key: Parameters<typeof compareRows
 
 describe("first-click direction", () => {
   it("is ascending for the three text-ish columns, descending for the rest", () => {
-    expect([...ASC_FIRST].sort()).toEqual(["creative", "launched", "product", "stages", "status", "type"]);
+    expect([...ASC_FIRST].sort()).toEqual([
+      "creative",
+      "launched",
+      "platform",
+      "product",
+      "recent",
+      "stages",
+      "status",
+      "type",
+      "w1Cpa",
+      "w2Cpa",
+      "w3Cpa",
+    ]);
     for (const key of ["status", "creative", "launched", "product", "type"] as const) {
       expect(firstDir(key)).toBe("asc");
     }

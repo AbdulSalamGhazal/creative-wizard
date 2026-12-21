@@ -54,6 +54,7 @@ export function DateRangePicker({
   hidePresets,
   pageRange = true,
   named = false,
+  name = "Date",
 }: {
   from: string | null;
   to: string | null;
@@ -83,6 +84,9 @@ export function DateRangePicker({
   /** A label beside the picker already names it (Compare's "Window"), so the
    *  trigger drops its own "Date" and the dates get the room. */
   named?: boolean;
+  /** The word in front of the dates (default "Date"). Fatigue says
+   *  "Launched between": there the range picks creatives by launch date. */
+  name?: string;
 }) {
   const [open, setOpen] = useState(false);
   // Two months side by side from `sm` up; one on a phone (W3, 375px).
@@ -195,7 +199,7 @@ export function DateRangePicker({
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-            {!named && <span className="text-ink-3 shrink-0">Date</span>}
+            {!named && <span className="text-ink-3 shrink-0">{name}</span>}
             <span className="text-ink truncate">{label}</span>
           </span>
           <ChevronDown className="w-3 h-3 text-ink-3 shrink-0" />

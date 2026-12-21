@@ -12,9 +12,11 @@ import {
   platformMix,
   campaignMix,
   metricOverTime,
+  launchFatigue,
   type KpiFilters,
   type BreakdownDimension,
 } from "@/db/queries/performance";
+import { assessFatigue, FATIGUE_TIER_ORDER, worstDrop } from "@/lib/launch-fatigue";
 import {
   listCreatives,
   getCreativeByName,
@@ -1535,7 +1537,7 @@ export function registerMcpTools(server: McpServer): void {
   server.registerTool(
     "get_trends",
     {
-      description: `What is working, by CONCEPT: performance rolled up by angle (each with the same metrics for the prior equal-length window, for "vs previous") and by creative type (video / image / slides, optionally per platform), for a range (defaults to the last 30 days). A creative carrying several angles counts under each of them, so angle rows do not sum to the brand total. ${CONVENTIONS}`,
+      description: `What is working, by CONCEPT — the Breakdown page's three views: performance rolled up by angle and by product (each with the same metrics for the prior equal-length window, for "vs previous") and by creative type (video / image / slides, optionally per platform), for a range (defaults to the last 30 days). A creative carrying several angles counts under each of them, so angle rows do not sum to the brand total; product rows do. Plus \`fatigue\` — the Fatigue page: one row per creative per platform (active and paused on that platform; stopped ones left out), judged from its launch on that platform (the typed launch date, or the platform's own first spend day when it is later or none is typed — launch_estimated) in days 1–7, 8–30 and 31–90, and its last 7 days with data on that platform against its best window. verdict: fatigued (ROAS down 30%+ from the launch week to the latest window — caught_by "windows" — or the last 7 days 30%+ below the best window — "recent" — or both), improving (up 15%+), holding, new (launch week only), low (under $150 in the three windows). Worst first. fatigue ignores the range: every launch is in it, under the platforms and products filters. ${CONVENTIONS}`,
       inputSchema: {
         brand: brandField,
         from: fromField,
@@ -1560,10 +1562,29 @@ export function registerMcpTools(server: McpServer): void {
           productIds: args.productIds,
           includeExcluded: args.include_excluded,
         };
-        const [angles, types] = await Promise.all([
+        const [angles, productRows, types, launches, statuses] = await Promise.all([
           angleRollup(f),
+          angleRollup(f, "product"),
           typeRollup(f, { byPlatform: args.types_by_platform }),
+          launchFatigue({
+            platforms: args.platforms?.length ? args.platforms : undefined,
+            productIds: args.productIds?.length ? args.productIds : undefined,
+            includeExcluded: args.include_excluded,
+          }),
+          creativeStatusMap(),
         ]);
+        // The Fatigue page's rows: each judged on its platform, active and
+        // paused there (the page's switch, both ways), worst first.
+        const fatigue = launches
+          .map((r) => ({ r, status: statuses.get(r.creativeId)?.perPlatform[r.platform] }))
+          .filter((x) => x.status === "active" || x.status === "pause")
+          .map(({ r, status }) => ({ r, status, a: assessFatigue(r.w1, r.w2, r.w3, r.recent) }))
+          .sort(
+            (x, y) =>
+              FATIGUE_TIER_ORDER[x.a.tier] - FATIGUE_TIER_ORDER[y.a.tier] ||
+              (worstDrop(y.a) ?? -Infinity) - (worstDrop(x.a) ?? -Infinity),
+          );
+        const fatigueCapped = capRows(fatigue);
         const metrics = (m: {
           creatives: number;
           spend: number;
@@ -1602,6 +1623,30 @@ export function registerMcpTools(server: McpServer): void {
               ...metrics(a),
               landing_page_views: a.landingPageViews,
               prev: a.prev ? metrics(a.prev) : null,
+            })),
+            by_product: productRows.map((a) => ({
+              product: a.angle,
+              ...metrics(a),
+              landing_page_views: a.landingPageViews,
+              prev: a.prev ? metrics(a.prev) : null,
+            })),
+            fatigue_truncated: fatigueCapped.truncated,
+            fatigue: fatigueCapped.rows.map(({ r, status, a }) => ({
+              creative: r.name,
+              platform: r.platform,
+              status,
+              launch_date: r.launchDate,
+              launch_estimated: r.derived,
+              verdict: a.tier,
+              caught_by: a.caughtBy,
+              roas_days_1_7: r2(a.w1.roas),
+              roas_days_8_30: r2(a.w2.roas),
+              roas_days_31_90: r2(a.w3.roas),
+              roas_last_7_days: r2(a.recent.roas),
+              spend_last_7_days: r2(a.recent.spend),
+              best_window_roas: r2(a.bestRoas),
+              drop_from_launch_week: a.drop,
+              last_7_days_below_best: a.recentDrop,
             })),
             by_type: types.map((t) => ({
               type: t.type,

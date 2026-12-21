@@ -9,9 +9,12 @@
 ## Invariants
 
 - **The Advertisements menu (2026-12, the agreed Advertising list):**
-  Dashboard · Library · Ads · Campaigns · Ad sets · Canvas · Funnel ·
-  **Landing pages** · Analyzers (Compare · Changes · Angles · Types ·
-  Launches) · **Ads settings**. **Upload ads is not a nav item** — the Upload
+  **Overview** (`/`; Dashboard + Changes, 2026-12) · Library · Ads ·
+  Campaigns · Ad sets · Canvas · Funnel · **Landing pages** · Analyzers
+  (Compare · **Breakdown** — angles · types · products · **Fatigue**) ·
+  **Ads settings**. The retired pages' URLs redirect with their query
+  (`brandRedirectKeepingQuery`): Changes → `/#what-changed`, Angles / Types →
+  `/trends/breakdown?view=…`, Launches → `/trends/fatigue`. **Upload ads is not a nav item** — the Upload
   button on Ads (the page's own derived gate, `NAV_ROUTE_GATES["/uploads"]`)
   and ⌘K lead there, and the page names its way back. **Ads settings** holds
   Rate rules · Active window · Exclusions · Column names, each behind the
@@ -824,3 +827,18 @@ as it stood before the restructure.*
 - Looked at and left: the Ads table draws every creative at once (about 98
   elements per row). Showing it in parts is a visible change, so it waits for
   the user to find Ads slow.
+
+### Overview, Breakdown, Fatigue (2026-12, Ads list batch 4)
+
+The Dashboard and Changes merged into **Overview** (1.24): What changed
+replaced Top movers and sits after the funnel row — ten worst rows, then an
+inline Show all (1.26), a By switch (platform · campaign · ad set · creative)
+and a Sort switch (worst first · spend moved most); its links carry the
+page's dates. Metric correlations went (1.36). Angles and Types merged into
+**Breakdown** with a By switch (angles · types · products): the angles and
+products views share the bubble chart, ONE ranked list with a platform
+switch that names what we have too much and too little of (12.10–12.13,
+`lib/mix-balance.ts`), and the four-reading table. **Launches became
+Fatigue** (13): one row per creative per platform, active by default with a
+switch for paused, and the counts filter the list. The menu shortcut `gd`
+kept its keys under the new name.

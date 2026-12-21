@@ -29,6 +29,10 @@
   Reconstructing SEVERAL days is still ONE activity scan and ONE freshness
   scan — a `MAX(date) FILTER (WHERE date <= day)` per day over
   `date <= latest day` — never a pair of scans per day (2026-11).
+- **The Overview's status flow follows the page (2026-12, list 1.30–1.31):**
+  its platforms are `PLATFORMS_WITH_CREATIVES` (Google set aside, as above)
+  narrowed by the platform filter, and its activity and freshness scans
+  honour the Excluded switch — `includeExcluded` on `StatusTransitionFilters`.
 - Terminated is manual, sticky, and per creative×platform.
 - **General Terminated sets Google aside (2026-12, user rule).** A creative
   reads Terminated when Instagram, Facebook, TikTok and Snapchat are all

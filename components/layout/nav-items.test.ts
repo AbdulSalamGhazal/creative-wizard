@@ -15,7 +15,7 @@ describe("visibleNavItems", () => {
   it("a viewer (no permissions) sees only the read-only pages", () => {
     const seen = labels([]);
     // The always-visible dashboards have no `perms` gate.
-    expect(seen).toContain("Dashboard");
+    expect(seen).toContain("Overview");
     expect(seen).toContain("Library");
     expect(seen).toContain("Campaigns");
     // Everything gated is hidden.
@@ -67,9 +67,10 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
     ]);
   });
 
-  it("Advertisements reads Dashboard · Library · Ads · Campaigns · Ad sets · Canvas · Funnel · Landing pages · Analyzers · Ads settings", () => {
+  it("Advertisements reads Overview · Library · Ads · Campaigns · Ad sets · Canvas · Funnel · Landing pages · Analyzers · Ads settings", () => {
     expect(NAV_ITEMS.filter((i) => i.group === "ads").map((i) => i.label)).toEqual([
-      "Dashboard",
+      // Dashboard + Changes merged (1.24, 2026-12).
+      "Overview",
       "Library",
       "Ads",
       "Campaigns",
@@ -85,15 +86,9 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
     ]);
   });
 
-  it("Analyzers holds Compare first, then the trend pages, at their old URLs", () => {
+  it("Analyzers holds Compare · Breakdown · Fatigue (2026-12)", () => {
     const hub = NAV_ITEMS.find((i) => i.label === "Analyzers")!;
-    expect(hub.children?.map((c) => c.label)).toEqual([
-      "Compare",
-      "Changes",
-      "Angles",
-      "Types",
-      "Launches",
-    ]);
+    expect(hub.children?.map((c) => c.label)).toEqual(["Compare", "Breakdown", "Fatigue"]);
     expect(hub.href).toBe("/compare");
     for (const c of hub.children!.slice(1)) expect(c.href.startsWith("/trends/")).toBe(true);
   });
@@ -103,7 +98,7 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
     ["/", "ads"],
     ["/library/Hook%2001", "ads"],
     ["/compare", "ads"],
-    ["/trends/by-angle", "ads"],
+    ["/trends/breakdown", "ads"],
     ["/budget", "budget"],
     ["/budget/analysis", "budget"],
     ["/store/uploads/new", "store"],

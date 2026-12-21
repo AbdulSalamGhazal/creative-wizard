@@ -32,9 +32,21 @@ const Y: Record<YMetric, { label: string; fmt: (v: number | null) => string; tic
  * Each dot is an angle: X = spend, Y = the chosen efficiency metric, bubble =
  * number of creatives carrying the angle. Spot the efficient angles vs the
  * big-spend-but-mediocre ones at a glance. Click a dot to open the Library
- * filtered to that angle.
+ * filtered to that angle. Breakdown's Products view (2026-12) draws the same
+ * chart with a dot per product: `noun="product"` and `links` (row label →
+ * its Library address).
  */
-export function AngleScatter({ rows }: { rows: AngleRollupRow[] }) {
+export function AngleScatter({
+  rows,
+  noun = "angle",
+  links,
+}: {
+  rows: AngleRollupRow[];
+  noun?: "angle" | "product";
+  links?: Record<string, string>;
+}) {
+  const hrefFor = (label: string) =>
+    links?.[label] ?? `/library?angles=${encodeURIComponent(label)}`;
   const router = useRouter();
   // A point opens the Library/creative — through the nav transition so the
   // progress bar shows (W3-6).
@@ -64,7 +76,7 @@ export function AngleScatter({ rows }: { rows: AngleRollupRow[] }) {
         <div>
           <h3 className="text-sm font-medium text-ink">Spend vs {y.label}</h3>
           <p className="text-[10px] text-ink-2">
-            Each dot is an angle · bubble = creatives · click to open the Library
+            Each dot is {noun === "angle" ? "an angle" : "a product"} · bubble = creatives · click to open the Library
           </p>
         </div>
         <MetricPicker
@@ -122,7 +134,7 @@ export function AngleScatter({ rows }: { rows: AngleRollupRow[] }) {
                   };
                   return (
                     <ChartTooltip className="max-w-xs">
-                      <div className="text-ink font-medium mb-1 truncate">#{p.angle}</div>
+                      <div className="text-ink font-medium mb-1 truncate">{noun === "angle" ? "#" : ""}{p.angle}</div>
                       <Row label="Spend" value={usd(p.x)} />
                       <Row label="Creatives" value={int(p.creatives)} />
                       <Row label="CPA" value={p.cpa === null ? "—" : usd(p.cpa)} />
@@ -138,8 +150,7 @@ export function AngleScatter({ rows }: { rows: AngleRollupRow[] }) {
                 fillOpacity={0.65}
                 className="cursor-pointer"
                 onClick={(d: { angle?: string }) => {
-                  if (d?.angle)
-                    startNav(() => router.push(`/library?angles=${encodeURIComponent(d.angle!)}`));
+                  if (d?.angle) startNav(() => router.push(hrefFor(d.angle!)));
                 }}
               />
             </ScatterChart>

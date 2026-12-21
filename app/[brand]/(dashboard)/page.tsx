@@ -24,7 +24,12 @@ import {
   OverviewSectionSkeleton,
 } from "@/components/overview/dashboard-skeletons";
 import { FilterStrip } from "@/components/filters/filter-strip";
-import { STRIP_FILTER_KEYS, dashboardFiltersSchema } from "@/validators/filters";
+import {
+  STRIP_FILTER_KEYS,
+  changeDimSchema,
+  changeSortSchema,
+  dashboardFiltersSchema,
+} from "@/validators/filters";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
 import { pickFirst } from "@/lib/url";
 
@@ -32,9 +37,11 @@ const TRAILING_DAYS_DEFAULT = 7; // every Ads page opens on the last 7 days (202
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-export const metadata = { title: "Dashboard" };
+// "Overview" since 2026-12 (user decision): the Dashboard and the Changes
+// page merged — Changes' What changed list lives here now.
+export const metadata = { title: "Overview" };
 
-export default async function DashboardPage({
+export default async function OverviewPage({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
@@ -87,6 +94,8 @@ export default async function DashboardPage({
   // break down by platform, and the level has nothing to say.
   const singlePlatform = parsed.platforms.length === 1 ? parsed.platforms[0] : null;
   const level = parseBreakdownLevel(pickFirst(params.level));
+  const changeDim = changeDimSchema.parse(pickFirst(params.dim));
+  const changeSort = changeSortSchema.parse(pickFirst(params.changeSort));
   const dimension: BreakdownDimension = singlePlatform ? levelDimension(level) : "platform";
 
   // The platforms' NAMES, never the stored keys ("instagram") — copy rule.
@@ -113,7 +122,7 @@ export default async function DashboardPage({
       }
     >
       <PageHeader
-        title="Dashboard"
+        title="Overview"
         rightSlot={
           <div className="flex max-w-full flex-wrap items-center gap-2">
             {/* One platform picked → its breakdowns go one level deeper, and
@@ -148,6 +157,8 @@ export default async function DashboardPage({
           rangeFrom={pickFirst(params.from)}
           rangeTo={pickFirst(params.to)}
           kpis={kpis}
+          changeDim={changeDim}
+          changeSort={changeSort}
         />
       </Suspense>
     </PageShell>

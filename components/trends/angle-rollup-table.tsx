@@ -75,11 +75,26 @@ const MODES: { k: Mode; label: string }[] = [
 
 const ABSENT: Delta = { pct: null, mode: "absent" };
 
-export function AngleRollupTable({ rows }: { rows: AngleRollupRow[] }) {
+/**
+ * The angles table, and since 2026-12 also Breakdown's products table
+ * (`noun="product"`, its own remembered columns): the same metrics, the same
+ * four readings, one row per product — whose link opens the Library on it.
+ */
+export function AngleRollupTable({
+  rows,
+  noun = "angle",
+  links,
+}: {
+  rows: AngleRollupRow[];
+  noun?: "angle" | "product";
+  /** Row label → its Library address (products); angles build their own. */
+  links?: Record<string, string>;
+}) {
+  const isAngle = noun === "angle";
   // Columns are remembered per user per brand now (2026-10) — the per-browser
   // visible-set is gone, and the first-visit tail is `defaultHidden`.
   const cols = useTableColumns({
-    tableKey: TABLE_KEYS.TRENDS_ANGLES,
+    tableKey: isAngle ? TABLE_KEYS.TRENDS_ANGLES : TABLE_KEYS.TRENDS_PRODUCTS,
     hideable: COLUMN_KEYS,
     defaults: COLUMN_KEYS,
     defaultHidden: DEFAULT_HIDDEN,
@@ -146,7 +161,7 @@ export function AngleRollupTable({ rows }: { rows: AngleRollupRow[] }) {
   const columns = useMemo<DataColumn<AngleRollupRow>[]>(() => {
     const angleCol: DataColumn<AngleRollupRow> = {
       key: "angle",
-      label: "Angle",
+      label: isAngle ? "Angle" : "Product",
       align: "left",
       sortable: true,
       pinned: true,
@@ -155,11 +170,11 @@ export function AngleRollupTable({ rows }: { rows: AngleRollupRow[] }) {
       render: (r) => (
         <Link
           prefetch="intent"
-          href={`/library?angles=${encodeURIComponent(r.angle)}`}
+          href={links?.[r.angle] ?? `/library?angles=${encodeURIComponent(r.angle)}`}
           className="inline-flex max-w-[11rem] items-center gap-1.5 text-ink transition-colors hover:text-brand sm:max-w-none"
           title={r.angle}
         >
-          <Hash className="w-3 h-3 shrink-0 text-ink-3" />
+          {isAngle && <Hash className="w-3 h-3 shrink-0 text-ink-3" />}
           {/* An angle is user-created text; the phone cap keeps this pinned
               cell inside the frame, and `truncate` needs it to bite. */}
           <span className="truncate">{r.angle}</span>
@@ -179,11 +194,11 @@ export function AngleRollupTable({ rows }: { rows: AngleRollupRow[] }) {
     return [angleCol, ...metricCols];
     // cell() closes over mode/rankMaps/avgs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, rankMaps, avgs]);
+  }, [mode, rankMaps, avgs, isAngle, links]);
 
   const modeHint =
-    mode === "rank" ? "Each cell is the angle's rank among all angles for that metric."
-    : mode === "avg" ? "Each cell is the delta vs the average angle this period."
+    mode === "rank" ? `Each cell is the ${noun}'s rank among all ${noun}s for that metric.`
+    : mode === "avg" ? `Each cell is the delta vs the average ${noun} this period.`
     : mode === "prev" ? "Each cell is the delta vs the previous period."
     : null;
 
@@ -221,9 +236,14 @@ export function AngleRollupTable({ rows }: { rows: AngleRollupRow[] }) {
           setSortKey(key);
           setDir(d);
         }}
-        csvFileName="by-angle"
+        csvFileName={isAngle ? "by-angle" : "by-product"}
         minWidthClass="min-w-[760px]"
-        empty={<EmptyState title="No creatives carry an angle in this window." kind="filtered" />}
+        empty={
+          <EmptyState
+            title={isAngle ? "No creatives carry an angle in this window." : "No product spent in this window."}
+            kind="filtered"
+          />
+        }
       />
     </div>
   );

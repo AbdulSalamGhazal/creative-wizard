@@ -25,7 +25,7 @@ export type McpCoverage =
 
 export const MCP_COVERAGE: Record<string, McpCoverage> = {
   // ── On the MCP ────────────────────────────────────────────────────────────
-  performance: { mcp: "tools", tools: ["get_kpis", "get_timeseries"] },
+  performance: { mcp: "tools", tools: ["get_kpis", "get_timeseries", "get_trends"] },
   creatives: { mcp: "tools", tools: ["list_creatives", "get_creative"] },
   "creative-status": { mcp: "tools", tools: ["get_creative"] },
   portfolio: { mcp: "tools", tools: ["list_campaigns"] },

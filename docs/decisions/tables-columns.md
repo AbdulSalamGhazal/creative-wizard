@@ -525,3 +525,16 @@ badged whatever the Excluded switch says (the By-day view is an aggregate and
 still follows the switch), and each record can be excluded or re-included
 there, as on the creative page. The creative page's records block is always
 "Records in these dates".
+
+### Fatigue's table and Breakdown's products table (2026-12, Ads list batch 4)
+
+The launch-fatigue table (key `trends-launches`, kept so stored choices
+survive the rename to Fatigue) is one row per creative PER PLATFORM — row key
+`creativeId|platform` — with a visible **Platform** column after Creative and
+a **Last 7 days** column (its ROAS against the best window). Each window cell
+prints its CTR and CPA under the ROAS (13.7), and each window's CTR and CPA
+are also offered as their own sortable columns, `defaultHidden`. CPA and Last
+7 days sort ascending first (`ASC_FIRST`): the cheapest, and the worst
+against its best, lead. Breakdown's Products view reuses the angles table
+under its own key, `trends-products`, so the two remember their columns apart.
+

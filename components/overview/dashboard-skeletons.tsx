@@ -68,13 +68,11 @@ function CardSkeleton({ body, title = "w-32" }: { body: string; title?: string }
 
 /**
  * The overview, section by section: the over-time chart, the three mixes,
- * movers + funnel rates, the status flow, rating mix + correlation, and the
- * top-creatives table — each at the height it renders at. Body heights were
- * measured against the real sections at 1280px (368 · 296 · 425 · 557 · 576 ·
- * 370px) and at 375px, where the cards stack (470 · 288/273/296 · 221/425 ·
- * 665 · 273/417 · 379px); the real ones vary a little with the data, the
- * skeleton doesn't. The tiles above are exact, which is what keeps the page
- * from jumping when the overview lands below them.
+ * funnel rates + spend by rating, What changed, the status flow, and the
+ * top-creatives table — each near the height it renders at (2026-12 order;
+ * the real sections vary a little with the data, the skeleton doesn't). The
+ * tiles above are exact, which is what keeps the page from jumping when the
+ * overview lands below them.
  */
 export function OverviewSectionSkeleton() {
   return (
@@ -87,13 +85,16 @@ export function OverviewSectionSkeleton() {
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <CardSkeleton body="h-[155px] lg:h-[359px]" title="w-28" />
-        <CardSkeleton body="h-[359px]" title="w-28" />
+        <CardSkeleton body="h-[351px] lg:h-[359px]" title="w-36" />
+      </div>
+      <div className="space-y-3">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-8 w-80 max-w-full" />
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-16 w-full" />
+        ))}
       </div>
       <CardSkeleton body="h-[599px] lg:h-[491px]" title="w-24" />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <CardSkeleton body="h-[207px] lg:h-[510px]" title="w-24" />
-        <CardSkeleton body="h-[351px] lg:h-[510px]" title="w-36" />
-      </div>
       <div className={`${panelClass()} space-y-3`}>
         <Skeleton className="h-4 w-40" />
         {Array.from({ length: 8 }).map((_, i) => (

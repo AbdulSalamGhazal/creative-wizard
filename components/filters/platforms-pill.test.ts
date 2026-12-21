@@ -70,10 +70,8 @@ describe("FilterStrip's Clear clears tier-2 only (D19)", () => {
     for (const page of [
       "app/[brand]/(dashboard)/page.tsx",
       "app/[brand]/(dashboard)/funnel/page.tsx",
-      "app/[brand]/(dashboard)/trends/over-time/page.tsx",
-      "app/[brand]/(dashboard)/trends/by-angle/page.tsx",
-      "app/[brand]/(dashboard)/trends/by-type/page.tsx",
-      "app/[brand]/(dashboard)/trends/launches/page.tsx",
+      "app/[brand]/(dashboard)/trends/breakdown/page.tsx",
+      "app/[brand]/(dashboard)/trends/fatigue/page.tsx",
       "app/[brand]/(dashboard)/landing-pages/page.tsx",
     ]) {
       const src = readFileSync(path.join(ROOT, page), "utf8");

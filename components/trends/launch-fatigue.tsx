@@ -14,16 +14,20 @@ import { cn } from "@/lib/utils";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
-import { int, ratio, roas, usd } from "@/lib/format";
+import { int, pct, ratio, roas, usd } from "@/lib/format";
 import {
   FATIGUE_TIER_ORDER,
   FATIGUE_WINDOWS,
   windowState,
+  worstDrop,
   type FatigueAssessment,
   type FatigueTier,
   type FatigueWindowKey,
   type FatigueWindowMetrics,
 } from "@/lib/launch-fatigue";
+import { PLATFORM_LABEL, type PlatformKey } from "@/lib/palette";
+import { PlatformDot } from "@/components/ui/platform-dot";
+import { shallowParams } from "@/lib/shallow-url";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Chip } from "@/components/ui/chip";
 import { panelClass } from "@/components/ui/panel";
@@ -32,6 +36,8 @@ import { StageChips } from "@/components/creative/stage-chips";
 
 export interface LaunchFatigueViewRow {
   creativeId: string;
+  /** Each row is one creative on one platform (2026-12, list 13.19a). */
+  platform: PlatformKey;
   name: string;
   productName: string;
   type: string;
@@ -104,23 +110,64 @@ function totalSpend(a: FatigueAssessment): number {
   return a.w1.spend + a.w2.spend + a.w3.spend;
 }
 
+const CAUGHT_BY_TITLE: Record<NonNullable<FatigueAssessment["caughtBy"]>, string> = {
+  windows: "ROAS fell 30% or more from the launch week to the latest window.",
+  recent: "The last 7 days are 30% or more below its best window.",
+  both: "ROAS fell 30% or more from the launch week, and the last 7 days are 30% or more below its best window.",
+};
+
 /** A launch's fatigue TREND (Fatigued / Improving / Holding / New / Low) — not
  *  a creative's Status (New / Active / Pause / Terminated), so not that name
- *  either (D28). */
+ *  either (D28). A fatigued row says which test caught it, on hover. */
 function TrendBadge({
   tier,
   daysSinceLaunch,
+  caughtBy,
 }: {
   tier: FatigueTier;
   daysSinceLaunch: number;
+  caughtBy?: FatigueAssessment["caughtBy"];
 }) {
   const meta = TIER_META[tier];
   const Icon = meta.icon;
   return (
-    <Chip className={meta.badge}>
+    <Chip className={meta.badge} title={caughtBy ? CAUGHT_BY_TITLE[caughtBy] : undefined}>
       <Icon />
       {tierLabel(tier, daysSinceLaunch)}
     </Chip>
+  );
+}
+
+/**
+ * The Fatigue page's client half (2026-12): the summary and the list share
+ * ONE verdict filter — clicking a count shows only those rows (list 13.11),
+ * clicking it again shows all. The filter is a shallow `?verdict=` write: the
+ * rows are all on the page already, so it costs no render.
+ */
+export function FatigueView({
+  rows,
+  initialVerdict,
+  summary,
+}: {
+  rows: LaunchFatigueViewRow[];
+  initialVerdict: FatigueTier | null;
+  summary: Omit<Parameters<typeof LaunchFatigueSummary>[0], "verdict" | "onVerdict">;
+}) {
+  const [verdict, setVerdict] = useState<FatigueTier | null>(initialVerdict);
+  const pick = (t: FatigueTier) => {
+    const next = verdict === t ? null : t;
+    setVerdict(next);
+    shallowParams((p) => {
+      if (next) p.set("verdict", next);
+      else p.delete("verdict");
+    }, "replace");
+  };
+  const shown = verdict ? rows.filter((r) => r.assessment.tier === verdict) : rows;
+  return (
+    <>
+      {rows.length > 0 && <LaunchFatigueSummary {...summary} verdict={verdict} onVerdict={pick} />}
+      <LaunchFatigueTable rows={shown} />
+    </>
   );
 }
 
@@ -139,6 +186,8 @@ export function LaunchFatigueSummary({
   w2,
   w3,
   drop,
+  verdict,
+  onVerdict,
 }: {
   count: number;
   totalSpend: number;
@@ -148,6 +197,9 @@ export function LaunchFatigueSummary({
   w2: FatigueWindowMetrics;
   w3: FatigueWindowMetrics;
   drop: number | null;
+  /** The verdict the list is filtered to, if any. */
+  verdict: FatigueTier | null;
+  onVerdict: (t: FatigueTier) => void;
 }) {
   const chipOrder: FatigueTier[] = [
     "fatigued",
@@ -203,18 +255,25 @@ export function LaunchFatigueSummary({
               .filter((t) => counts[t] > 0)
               .map((t) => {
                 const Icon = TIER_META[t].icon;
+                const on = verdict === t;
                 return (
-                  <span
+                  <button
                     key={t}
+                    type="button"
+                    onClick={() => onVerdict(t)}
+                    aria-pressed={on}
+                    title={on ? "Show every verdict" : `Show only ${tierLabel(t, 99).toLowerCase()}`}
                     className={cn(
-                      "inline-flex h-6 items-center gap-1.5 px-2 rounded-md border text-[11px]",
+                      "inline-flex h-6 items-center gap-1.5 px-2 rounded-md border text-[11px] transition-opacity",
                       TIER_META[t].badge,
+                      on && "ring-1 ring-current",
+                      verdict !== null && !on && "opacity-50 hover:opacity-100",
                     )}
                   >
                     <Icon className="w-3 h-3" />
                     {tierLabel(t, 99)}
                     <span className="font-semibold tabular-nums">{counts[t]}</span>
-                  </span>
+                  </button>
                 );
               })}
           </div>
@@ -338,9 +397,12 @@ function DecayBar({
 export type SortKey =
   | "status"
   | "creative"
+  | "platform"
   | "launched"
   | "spend"
   | FatigueWindowKey
+  /** The last 7 days against the best window (2026-12, list 13.6). */
+  | "recent"
   /** Per-window spend: `w1Spend` … — the opt-in columns. */
   | `${FatigueWindowKey}Spend`
   | "fatigue"
@@ -352,7 +414,11 @@ export type SortKey =
   | "stages"
   | `${FatigueWindowKey}Conv`
   | `${FatigueWindowKey}Revenue`
-  | `${FatigueWindowKey}Roas`;
+  | `${FatigueWindowKey}Roas`
+  // Each window's CTR and CPA as their own sortable numbers (2026-12, 13.7 —
+  // the window cell prints them under its ROAS).
+  | `${FatigueWindowKey}Ctr`
+  | `${FatigueWindowKey}Cpa`;
 type Dir = "asc" | "desc";
 
 /**
@@ -363,6 +429,10 @@ type Dir = "asc" | "desc";
 export const ASC_FIRST = new Set<SortKey>([
   "status",
   "creative",
+  "platform",
+  // Worst against its best first, and the cheapest CPA first (2026-12).
+  "recent",
+  ...FATIGUE_WINDOWS.map((w) => `${w.key}Cpa` as SortKey),
   "launched",
   "product",
   "type",
@@ -378,10 +448,12 @@ export const firstDir = (key: SortKey): Dir => (ASC_FIRST.has(key) ? "asc" : "de
  * `lib/launch-fatigue.ts`.
  */
 const COLUMN_KEYS: SortKey[] = [
+  "platform",
   "status",
   "launched",
   "spend",
   ...FATIGUE_WINDOWS.map((w) => w.key as SortKey),
+  "recent",
   "fatigue",
   ...FATIGUE_WINDOWS.map((w) => spendKey(w.key)),
   "product",
@@ -393,6 +465,8 @@ const COLUMN_KEYS: SortKey[] = [
     `${w.key}Conv` as SortKey,
     `${w.key}Revenue` as SortKey,
     `${w.key}Roas` as SortKey,
+    `${w.key}Ctr` as SortKey,
+    `${w.key}Cpa` as SortKey,
   ]),
 ];
 
@@ -425,6 +499,8 @@ const DEFAULT_HIDDEN: SortKey[] = [
     `${w.key}Conv` as SortKey,
     `${w.key}Revenue` as SortKey,
     `${w.key}Roas` as SortKey,
+    `${w.key}Ctr` as SortKey,
+    `${w.key}Cpa` as SortKey,
   ]),
 ];
 
@@ -512,6 +588,28 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
         ),
         csv: (r: LaunchFatigueViewRow) => r.assessment[w.key].roas,
       },
+      {
+        key: `${w.key}Ctr`,
+        label: `${w.short} CTR`,
+        align: "right" as const,
+        sortable: true,
+        defaultSortDir: "desc" as const,
+        render: (r: LaunchFatigueViewRow) => (
+          <span className="text-ink-2">{pct(r.assessment[w.key].ctr)}</span>
+        ),
+        csv: (r: LaunchFatigueViewRow) => r.assessment[w.key].ctr,
+      },
+      {
+        key: `${w.key}Cpa`,
+        label: `${w.short} CPA`,
+        align: "right" as const,
+        sortable: true,
+        defaultSortDir: firstDir(`${w.key}Cpa` as SortKey),
+        render: (r: LaunchFatigueViewRow) => (
+          <span className="text-ink-2">{usd(r.assessment[w.key].cpa)}</span>
+        ),
+        csv: (r: LaunchFatigueViewRow) => r.assessment[w.key].cpa,
+      },
     ]);
 
     return [
@@ -547,6 +645,22 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
         csv: (r) => r.name,
       },
       {
+        // Which platform this row judges (list 13.19a) — a creative on three
+        // platforms is three rows, each with its own verdict.
+        key: "platform",
+        label: "Platform",
+        align: "left",
+        sortable: true,
+        defaultSortDir: firstDir("platform"),
+        render: (r) => (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-ink-2">
+            <PlatformDot platform={r.platform} />
+            {PLATFORM_LABEL[r.platform]}
+          </span>
+        ),
+        csv: (r) => PLATFORM_LABEL[r.platform],
+      },
+      {
         // The KEY stays "status": it is stored in remembered column prefs
         // (trends-launches), and renaming it would orphan them. The LABEL is
         // "Trend" (D28) — "Status" is the creative's New/Active/Pause/
@@ -557,7 +671,11 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
         sortable: true,
         defaultSortDir: firstDir("status"),
         render: (r) => (
-          <TrendBadge tier={r.assessment.tier} daysSinceLaunch={r.daysSinceLaunch} />
+          <TrendBadge
+            tier={r.assessment.tier}
+            daysSinceLaunch={r.daysSinceLaunch}
+            caughtBy={r.assessment.caughtBy}
+          />
         ),
         csv: (r) => r.assessment.tier,
       },
@@ -581,7 +699,7 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
                 <Chip
                   size="sm"
                   tone="warn"
-                  title="Estimated from the first day with spend — no manual launch date is set on this creative."
+                  title="Estimated from the first day with spend on this platform — no launch date is typed on the creative, or this platform started later."
                 >
                   est.
                 </Chip>
@@ -602,6 +720,18 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
         csv: (r) => totalSpend(r.assessment),
       },
       ...windowCols,
+      {
+        // The last 7 days with data on the row's platform, against its best
+        // window (2026-12, list 13.6): an old winner that dies after day 90
+        // shows here.
+        key: "recent",
+        label: "Last 7 days",
+        align: "right",
+        sortable: true,
+        defaultSortDir: firstDir("recent"),
+        render: (r) => <RecentCell a={r.assessment} />,
+        csv: (r) => r.assessment.recent.roas,
+      },
       {
         key: "fatigue",
         label: "Fatigue",
@@ -694,7 +824,7 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
       <DataTable
         columns={columns}
         rows={sorted}
-        rowKey={(r) => r.creativeId}
+        rowKey={(r) => `${r.creativeId}|${r.platform}`}
         sort={sortKey}
         dir={dir}
         onSort={(key, d) => {
@@ -760,6 +890,7 @@ function WindowCell({
 
   const delta = deltaVs(metrics.roas, w1Roas);
   return (
+    <span className="inline-flex flex-col items-end">
     <span className="inline-flex items-center justify-end gap-1 text-ink">
       {state === "in_progress" && (
         <span
@@ -782,6 +913,42 @@ function WindowCell({
           </span>
         )}
       </span>
+    </span>
+    {/* CTR and CPA of the same window (list 13.7) — small, under the ROAS. */}
+    <span className="text-[11px] text-ink-3 whitespace-nowrap">
+      CTR {pct(metrics.ctr)} · CPA {usd(metrics.cpa)}
+    </span>
+    </span>
+  );
+}
+
+/** The last 7 days' ROAS, and how far it sits from the best window. */
+function RecentCell({ a }: { a: FatigueAssessment }) {
+  if (!a.recent.hasData) {
+    return (
+      <span title="No spend in the last 7 days with data on this platform.">
+        <Circle className="inline h-3 w-3 text-ink-3/70" aria-hidden />
+      </span>
+    );
+  }
+  const vsBest = a.recentDrop === null ? null : -a.recentDrop;
+  return (
+    <span className="inline-flex flex-col items-end">
+      <span className="text-ink">
+        {roas(a.recent.roas)}
+        {vsBest !== null && (
+          <span
+            className={cn(
+              "ml-1 text-[11px]",
+              vsBest < -0.001 ? "text-neg" : vsBest > 0.001 ? "text-pos" : "text-ink-3",
+            )}
+            title={`Against its best window, ${roas(a.bestRoas)}.`}
+          >
+            {fmtPct(vsBest)}
+          </span>
+        )}
+      </span>
+      <span className="text-[11px] text-ink-3 whitespace-nowrap">{usd(a.recent.spend)} spent</span>
     </span>
   );
 }
@@ -823,7 +990,15 @@ export function compareRows(
   const bb = b.assessment;
   switch (key) {
     case "creative":
-      return a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name) || a.platform.localeCompare(b.platform);
+    case "platform":
+      return (
+        PLATFORM_LABEL[a.platform].localeCompare(PLATFORM_LABEL[b.platform]) ||
+        a.name.localeCompare(b.name)
+      );
+    case "recent":
+      // Worst against its best first: the biggest recent drop sorts lowest.
+      return (bb.recentDrop ?? -Infinity) - (aa.recentDrop ?? -Infinity);
     case "launched":
       return a.launchDate.localeCompare(b.launchDate);
     case "spend":
@@ -864,6 +1039,19 @@ export function compareRows(
       const w = key.slice(0, 2) as FatigueWindowKey;
       return a.outcomes[w].revenue - b.outcomes[w].revenue;
     }
+    case "w1Ctr":
+    case "w2Ctr":
+    case "w3Ctr": {
+      const w = key.slice(0, 2) as FatigueWindowKey;
+      return (aa[w].ctr ?? 0) - (bb[w].ctr ?? 0);
+    }
+    case "w1Cpa":
+    case "w2Cpa":
+    case "w3Cpa": {
+      // No CPA (nothing converted) sorts as the most expensive.
+      const w = key.slice(0, 2) as FatigueWindowKey;
+      return (aa[w].cpa ?? Infinity) - (bb[w].cpa ?? Infinity);
+    }
     case "w1Roas":
     case "w2Roas":
     case "w3Roas": {
@@ -874,9 +1062,10 @@ export function compareRows(
     case "status": {
       const r = FATIGUE_TIER_ORDER[aa.tier] - FATIGUE_TIER_ORDER[bb.tier];
       if (r !== 0) return r;
-      // Within a tier: biggest drop first (nulls last), then newest launch.
-      const av = aa.drop ?? -Infinity;
-      const bv = bb.drop ?? -Infinity;
+      // Within a tier: biggest drop first — the worse of the two tests (list
+      // 13.12) — nulls last, then newest launch.
+      const av = worstDrop(aa) ?? -Infinity;
+      const bv = worstDrop(bb) ?? -Infinity;
       if (av !== bv) return bv - av;
       return b.launchDate.localeCompare(a.launchDate);
     }

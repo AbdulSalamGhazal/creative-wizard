@@ -93,8 +93,9 @@ as it stood before the restructure.*
   - **Where google's DATA belongs — `PLATFORMS_WITH_CREATIVES`** (lib/palette =
     `ALL_PLATFORMS` minus google). The surfaces that compare platforms on
     metrics google doesn't report scope their platform set to it: **Ads**
-    (`/summary` — no Google column group), **Compare**, **Trends by-angle /
-    by-type / Video / Launches / LPs** (LPs by a user decision, 2026-10-25 —
+    (`/summary` — no Google column group), **Compare**, **Breakdown (angles ·
+    types · products) / Fatigue / LPs**, the Overview's **status flow**
+    (2026-12) (LPs by a user decision, 2026-10-25 —
     its metrics are all google-reported, but it compares platforms like its
     siblings). This is a PLATFORM rule, not a creative one:
     a creative whose only spend is google's still appears on those surfaces,
@@ -116,7 +117,7 @@ as it stood before the restructure.*
     **The funnel's leading edge (`funnelFirstDay`) takes `whereFor`'s platform
     scope too** — google's earlier records had pulled the live series back to
     their first day, padding it with empty days (audit, 2026-12-06).
-    **Brand/campaign granularity keeps google:** Dashboard, Trends over-time,
+    **Brand/campaign granularity keeps google:** the Overview (its What changed included),
     Campaigns, Budget, Reconciliation. **Library shows everything**, google
     totals included.
   - **The FUNNEL surfaces exclude google WHOLESALE (a user decision).** Not

@@ -47,7 +47,7 @@
   per-ad-set ratios, and a creative in three ad sets counts once. It is active
   when ANY ad set is, from the one cached `campaignStatusMap()`.
 - **THE CAMPAIGN LEVEL IS ONE GROUP, EVERYWHERE (delivery 2, 2026-11-24).**
-  Canvas, Compare, Funnel, Trends › Changes, the one-platform Dashboard and
+  Canvas, Compare, Funnel, the Overview's What changed, the one-platform Overview and
   the MCP read a campaign as ONE group over the records of its ad sets —
   `campaigns.parent_id`, joined or sub-selected in the query layer — so its
   figures are component sums at every surface. Three shapes, never a fourth:
@@ -58,12 +58,12 @@
   surface.
 - **Which level a screen opens on is the user's decision, per screen:** the
   Canvas opens on AD SETS (`?level=campaign` switches; old links keep their
-  meaning); Funnel, Trends › Changes and the one-platform Dashboard open on
+  meaning); Funnel, What changed and the one-platform Overview open on
   CAMPAIGNS (`?level=adset` / `?dim=campaign` switch back). `lib/breakdown-level.ts`
   is the one parser for Funnel and the Dashboard.
 - **The switch's WORD is "By" — except on the Canvas (user decision,
-  2026-11-24).** Funnel, the one-platform Dashboard and Trends › Changes say
-  "By  Campaign · Ad set" (Changes: "By  Platform · Campaign · Ad set ·
+  2026-11-24).** Funnel, the one-platform Overview and What changed say
+  "By  Campaign · Ad set" (What changed: "By  Platform · Campaign · Ad set ·
   Creative") through ONE control, `ParamSwitch`. The Canvas keeps "Show
   Campaigns · Ad sets": "By" there already names its layout switch ("By ad
   set · By creative · By angle"), and the same word on two switches side by

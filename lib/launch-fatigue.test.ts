@@ -4,6 +4,7 @@ import {
   deriveWindowMetrics,
   FATIGUE_WINDOWS,
   windowState,
+  worstDrop,
   type FatigueWindowSums,
 } from "@/lib/launch-fatigue";
 
@@ -113,5 +114,45 @@ describe("windowState", () => {
 
   it("is complete once the whole window is in the past", () => {
     expect(windowState(90, w3.startDay, w3.endDay)).toBe("complete");
+  });
+});
+
+describe("assessFatigue — the last 7 days against the best window (2026-12, list 13.6)", () => {
+  it("catches an old winner the windows call holding", () => {
+    // Windows: 3.0 → 3.0 → 3.0 (holding). Last 7 days: 1.5, 50% below best.
+    const a = assessFatigue(w(500, 3), w(500, 3), w(500, 3), w(100, 1.5));
+    expect(a.tier).toBe("fatigued");
+    expect(a.caughtBy).toBe("recent");
+    expect(a.bestRoas).toBeCloseTo(3);
+    expect(a.recentDrop).toBeCloseTo(0.5);
+    expect(a.drop).toBeCloseTo(0);
+    expect(worstDrop(a)).toBeCloseTo(0.5);
+  });
+
+  it("measures against the BEST window, not the launch week", () => {
+    // Best is day 8–30 at 4.0; the last 7 days at 3.0 are 25% below it — not fatigued.
+    const a = assessFatigue(w(500, 3), w(500, 4), w(500, 3.2), w(100, 3));
+    expect(a.bestRoas).toBeCloseTo(4);
+    expect(a.recentDrop).toBeCloseTo(0.25);
+    expect(a.tier).toBe("holding");
+    expect(a.caughtBy).toBeNull();
+  });
+
+  it("needs spend in the last 7 days", () => {
+    const a = assessFatigue(w(500, 3), w(500, 3), w(500, 3));
+    expect(a.recentDrop).toBeNull();
+    expect(a.tier).toBe("holding");
+  });
+
+  it("says when both tests caught it, and ranks by the worse drop", () => {
+    // Windows: 4.0 → 2.0 (−50%). Last 7 days 1.0 vs best 4.0 (−75%).
+    const a = assessFatigue(w(500, 4), w(500, 3), w(500, 2), w(100, 1));
+    expect(a.caughtBy).toBe("both");
+    expect(worstDrop(a)).toBeCloseTo(0.75);
+  });
+
+  it("never runs on a launch too new or too small to judge", () => {
+    expect(assessFatigue(w(500, 3), win({}), win({}), w(100, 0.5)).tier).toBe("new");
+    expect(assessFatigue(w(50, 3), w(40, 3), win({}), w(10, 0.5)).tier).toBe("low");
   });
 });

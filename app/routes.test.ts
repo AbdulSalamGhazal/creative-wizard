@@ -40,7 +40,7 @@ const pages = walk(path.join(ROOT, "app")).sort();
 /** A page that exists only to send you somewhere else: it redirects and
  *  renders nothing (no JSX element anywhere in the file). */
 export function isRedirectStub(src: string): boolean {
-  const redirects = /\b(?:permanentRedirect|redirect|brandRedirect|brandPermanentRedirect)\(/.test(src);
+  const redirects = /\b(?:permanentRedirect|redirect|brandRedirect|brandRedirectKeepingQuery|brandPermanentRedirect)\(/.test(src);
   const rendersJsx = /<[A-Za-z][\w.]*[\s/>]/.test(
     // Generic type arguments (`Promise<Record<…>>`) are not JSX.
     src.replace(/\b[A-Z]\w*<[^>()]*>+/g, ""),

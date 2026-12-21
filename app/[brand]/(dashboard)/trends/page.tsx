@@ -4,5 +4,5 @@ import { brandRedirect } from "@/lib/brand-redirect";
 // sub-views. Any direct hit on /trends (bookmark, back-link, old link) lands on
 // the first sub-view.
 export default async function TrendsIndex() {
-  return brandRedirect("/trends/over-time");
+  return brandRedirect("/compare");
 }

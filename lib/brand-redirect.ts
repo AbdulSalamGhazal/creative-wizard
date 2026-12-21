@@ -21,3 +21,24 @@ export async function brandPermanentRedirect(href: string): Promise<never> {
   const slug = (await requestedBrandSlug()) ?? (await getActiveAccount()).slug;
   permanentRedirect(withBrand(slug, href));
 }
+
+/**
+ * A moved page's old address, sent on with its query string (dates, filters)
+ * and any params the new page needs added — e.g. `/trends/by-type` →
+ * `/trends/breakdown?view=types&from=…`. Added params win over the old ones.
+ */
+export async function brandRedirectKeepingQuery(
+  path: string,
+  params: Record<string, string | string[] | undefined>,
+  add: Record<string, string> = {},
+  hash = "",
+): Promise<never> {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (k in add) continue;
+    for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v]) qs.append(k, one);
+  }
+  for (const [k, v] of Object.entries(add)) qs.set(k, v);
+  const q = qs.toString();
+  return brandRedirect(`${path}${q ? `?${q}` : ""}${hash}`);
+}

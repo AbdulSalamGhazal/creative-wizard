@@ -996,78 +996,6 @@ export async function dailyFunnelRates(
   );
 }
 
-export interface CreativeMetricRow {
-  spend: number;
-  impressions: number;
-  cpm: number | null;
-  ctr: number | null;
-  hookRate: number | null;
-  holdRate: number | null;
-  voc: number | null;
-  cvr: number | null;
-  cpa: number | null;
-  roas: number | null;
-}
-
-/**
- * One row per creative with its blended funnel + outcome metrics, for the
- * per-creative correlation matrix. Each rate is the weighted ratio of that
- * creative's component sums (canonical fragments from `lib/metrics.ts`), so a
- * creative that never converted yields NULL CvR/ROAS rather than 0 — and is
- * dropped pairwise when correlating. Only creatives with spend are returned.
- */
-export async function creativeMetricRows(
-  filters: KpiFilters,
-): Promise<CreativeMetricRow[]> {
-  const { conditions, needsCreativeJoin, needsAngleJoin } =
-    await buildBaseConditions(filters);
-
-  let q = db
-    .select({
-      spend: sumSpend,
-      impressions: sumImpressions,
-      cpm,
-      ctr,
-      hookRate,
-      holdRate,
-      voc,
-      cvr,
-      cpa,
-      roas,
-    })
-    .from(performanceRecords)
-    .$dynamic();
-
-  if (needsCreativeJoin || needsAngleJoin) {
-    q = q.innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId));
-  }
-  if (needsAngleJoin) {
-    q = q.innerJoin(
-      creativeAngles,
-      eq(creativeAngles.creativeId, performanceRecords.creativeId),
-    );
-  }
-
-  const rows = await q
-    .where(and(...conditions))
-    .groupBy(performanceRecords.creativeId);
-
-  return rows
-    .map((r) => ({
-      spend: Number(r.spend ?? 0),
-      impressions: Number(r.impressions ?? 0),
-      cpm: num(r.cpm),
-      ctr: num(r.ctr),
-      hookRate: num(r.hookRate),
-      holdRate: num(r.holdRate),
-      voc: num(r.voc),
-      cvr: num(r.cvr),
-      cpa: num(r.cpa),
-      roas: num(r.roas),
-    }))
-    .filter((r) => r.spend > 0);
-}
-
 export interface CreativeDimensionSpend {
   creativeId: string;
   key: string; // platform value or campaign name
@@ -1658,158 +1586,6 @@ export async function kpisWithDelta(
 }
 
 
-export interface TopMoverRow {
-  creativeId: string;
-  name: string;
-  productName: string;
-  type: CreativeType;
-  status: CreativeStatus;
-  currentSpend: number;
-  previousSpend: number;
-  delta: Delta;
-}
-
-/**
- * Creatives sorted by absolute spend movement between the current and prior
- * windows. Used by the Over-time top-movers table — the question "what's
- * the biggest change?", not "what's biggest in absolute terms?".
- */
-export async function topMovers(
-  filters: KpiFilters & { from: string; to: string },
-  limit = 10,
-): Promise<TopMoverRow[]> {
-  const prev = prevPeriod(filters.from, filters.to);
-
-  const [currRows, prevRows] = await Promise.all([
-    spendPerCreative(filters),
-    spendPerCreative({ ...filters, from: prev.from, to: prev.to }),
-  ]);
-
-  const prevMap = new Map(prevRows.map((r) => [r.creativeId, r.spend]));
-  const allIds = new Set<string>([
-    ...currRows.map((r) => r.creativeId),
-    ...prevRows.map((r) => r.creativeId),
-  ]);
-  const currMap = new Map(
-    currRows.map((r) => [
-      r.creativeId,
-      { spend: r.spend, name: r.name, productName: r.productName, type: r.type },
-    ]),
-  );
-
-  // For prior-only IDs we need the name/product too. Pull them in one batch.
-  const priorOnlyIds = prevRows
-    .filter((r) => !currMap.has(r.creativeId))
-    .map((r) => r.creativeId);
-  const priorOnlyMeta = new Map<
-    string,
-    { name: string; productName: string; type: CreativeType }
-  >();
-  if (priorOnlyIds.length > 0) {
-    const metaRows = await db
-      .select({
-        id: creatives.id,
-        name: creatives.name,
-        productName: products.name,
-        type: creatives.type,
-      })
-      .from(creatives)
-      .innerJoin(products, eq(products.id, creatives.productId))
-      .where(inArray(creatives.id, priorOnlyIds));
-    for (const r of metaRows) {
-      priorOnlyMeta.set(r.id, {
-        name: r.name,
-        productName: r.productName,
-        type: r.type as CreativeType,
-      });
-    }
-  }
-
-  // Derive the dynamic general status once for the union of current + prior ids.
-  const sMap = await creativeStatusMap();
-
-  const rows: TopMoverRow[] = [];
-  for (const id of allIds) {
-    const cur = currMap.get(id);
-    const previousSpend = prevMap.get(id) ?? 0;
-    const currentSpend = cur?.spend ?? 0;
-    if (currentSpend === 0 && previousSpend === 0) continue;
-    const meta = cur ?? priorOnlyMeta.get(id);
-    if (!meta) continue;
-    rows.push({
-      creativeId: id,
-      name: meta.name,
-      productName: meta.productName,
-      type: meta.type,
-      status: statusFor(sMap, id).general,
-      currentSpend,
-      previousSpend,
-      delta: computeDelta(currentSpend, previousSpend),
-    });
-  }
-
-  // Sort by absolute spend delta (USD), descending. We use the dollar swing
-  // rather than the percentage so a $5k → $10k move ranks above a $20 → $80
-  // move (which would otherwise dominate by percent).
-  rows.sort((a, b) => {
-    const aMove = Math.abs(a.currentSpend - a.previousSpend);
-    const bMove = Math.abs(b.currentSpend - b.previousSpend);
-    return bMove - aMove;
-  });
-
-  return rows.slice(0, limit);
-}
-
-interface SpendPerCreativeRow {
-  creativeId: string;
-  name: string;
-  productName: string;
-  type: CreativeType;
-  spend: number;
-}
-
-async function spendPerCreative(
-  filters: KpiFilters,
-): Promise<SpendPerCreativeRow[]> {
-  const { conditions, needsAngleJoin } = await buildBaseConditions(filters);
-
-  let q = db
-    .select({
-      creativeId: creatives.id,
-      name: creatives.name,
-      productName: products.name,
-      type: creatives.type,
-      spend: sumSpend,
-    })
-    .from(performanceRecords)
-    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-    .innerJoin(products, eq(products.id, creatives.productId))
-    .$dynamic();
-
-  if (needsAngleJoin) {
-    q = q.innerJoin(
-      creativeAngles,
-      eq(creativeAngles.creativeId, performanceRecords.creativeId),
-    );
-  }
-
-  const rows = await q
-    .where(and(...conditions))
-    .groupBy(creatives.id, creatives.name, products.name, creatives.type);
-
-  return rows.map((r) => ({
-    creativeId: r.creativeId,
-    name: r.name,
-    productName: r.productName,
-    type: r.type as CreativeType,
-    spend: Number(r.spend ?? 0),
-  }));
-}
-
-// =====================================================================
-// Compare (two-sided A vs B)
-// =====================================================================
-
 export interface CompareDimensionRow {
   platform: Platform;
   /** The AD SET's stored name. */
@@ -2133,12 +1909,16 @@ export interface LaunchFatigueFilters {
 
 export interface LaunchFatigueRow {
   creativeId: string;
+  /** The row's platform — each row is one creative on one platform (2026-12,
+   *  list 13.19a). */
+  platform: Platform;
   name: string;
   productName: string;
   type: CreativeType;
-  /** Effective launch day (manual launch_date, else the first day with spend). */
+  /** The launch ON THIS PLATFORM: the typed launch date, or this platform's
+   *  first day with spend when there is none or it started later. */
   launchDate: string;
-  /** True when launchDate fell back to the first-spend day. */
+  /** True when launchDate is not the typed launch date (estimated). */
   derived: boolean;
   daysSinceLaunch: number;
   /** Manual priority (1..3), null = unrated — 1:1 per creative (eff CTE). */
@@ -2148,16 +1928,21 @@ export interface LaunchFatigueRow {
   w1: FatigueWindowSums; // days 1–7
   w2: FatigueWindowSums; // days 8–30
   w3: FatigueWindowSums; // days 31–90
+  /** The last 7 days up to the platform's latest day with spend (list 13.6). */
+  recent: FatigueWindowSums;
 }
 
 /**
- * Per-creative component sums over three SEPARATE windows anchored to each
- * creative's own launch day (0 = launch): days 1–7, 8–30, 31–90. Launch =
- * `launch_date`, falling back to the creative's first spend day so creatives
- * without a manual date still appear. Ratios + the fatigue verdict are derived
- * from these sums in lib/launch-fatigue.ts. Filters scope which creatives and
- * which performance rows count; `launchedFrom`/`launchedTo` filter by launch
- * date (cohort). Creatives with no spend in the selected scope are dropped.
+ * Per-(creative, platform) component sums over three SEPARATE windows anchored
+ * to the launch on that platform (0 = launch): days 1–7, 8–30, 31–90 — plus
+ * the last 7 days up to that platform's latest spend day (2026-12, list 13.6).
+ * The launch on a platform is the typed `launch_date`, or the platform's own
+ * first spend day when there is no typed date or the platform started later
+ * (then it is estimated): a creative that reached TikTok three weeks after
+ * Instagram is judged from its first TikTok day, not from a launch week it
+ * never had there. Ratios + the verdict are derived in lib/launch-fatigue.ts.
+ * `launchedFrom`/`launchedTo` pick rows by that launch (the cohort). Rows with
+ * no spend in the windows are dropped.
  */
 export async function launchFatigue(
   f: LaunchFatigueFilters,
@@ -2182,14 +1967,11 @@ export async function launchFatigue(
     ? sql` AND ${sql.join(creativeConds, sql` AND `)}`
     : sql``;
 
-  // Perf-row scoping on the join (platform / excluded) so a creative still
-  // appears even if a filter zeroes it out — those are dropped below. No pick
-  // means the page's own platform set, PLATFORMS_WITH_CREATIVES — never every
-  // platform: google's spend and conversions, with no LP views behind them,
-  // moved the windows' ROAS, CvR and the fatigue verdict (2026-10-31).
-  const platformJoin = sql` AND pr.platform IN (${inList(
-    f.platforms?.length ? f.platforms : [...PLATFORMS_WITH_CREATIVES],
-  )})`;
+  // No platform pick means the page's own platform set,
+  // PLATFORMS_WITH_CREATIVES — never every platform: google's spend and
+  // conversions, with no LP views behind them, moved the windows' ROAS, CvR
+  // and the fatigue verdict (2026-10-31). Since 2026-12 the set decides which
+  // (creative, platform) rows exist, in `fd` below.
   const excludedJoin = f.includeExcluded
     ? sql``
     : sql` AND pr.excluded_from_aggregates = false`;
@@ -2236,35 +2018,70 @@ export async function launchFatigue(
   // its cost estimate (116k) crossed Postgres's JIT threshold, adding 35–200 ms
   // of compilation. Grouped: 3,496 buffers, 123–150 ms → ~50 ms, the same rows
   // byte for byte.
+  const platformList = f.platforms?.length ? f.platforms : [...PLATFORMS_WITH_CREATIVES];
+  const recentSelects = cols.map(
+    ([alias]) => sql`COALESCE(MAX(rec.${sql.raw(alias)}), 0) AS ${sql.raw(`r_${alias}`)}`,
+  );
+  const recentSums = cols.map(
+    ([alias, col]) => sql`SUM(pr1.${sql.raw(col)}) AS ${sql.raw(alias)}`,
+  );
+  const excludedRec = f.includeExcluded ? sql`` : sql` AND pr1.excluded_from_aggregates = false`;
+
+  // ONE row per (creative, platform) since 2026-12 (list 13.19a). `fd` is the
+  // grouped first-day scan (one pass, see the 2026-11 note below), now per
+  // platform; `fresh` each platform's latest spend day and `rec` the last 7
+  // days up to it — both grouped once, never per row.
   const rows = (await db.execute(sql`
-    WITH eff AS MATERIALIZED (
-      SELECT c.id, c.name, c.type, p.name AS product_name,
+    WITH fd AS MATERIALIZED (
+      SELECT pr0.creative_id, pr0.platform, MIN(pr0.date) AS first_day
+        FROM performance_records pr0
+       WHERE pr0.account_id = ${acct} AND pr0.excluded_from_aggregates = false
+         AND pr0.platform IN (${inList(platformList)})
+       GROUP BY pr0.creative_id, pr0.platform
+    ),
+    eff AS MATERIALIZED (
+      SELECT c.id, fd.platform, c.name, c.type, p.name AS product_name,
              c.priority, c.stages,
-             (c.launch_date IS NULL) AS derived,
-             COALESCE(c.launch_date, fd.first_day) AS eff_launch
+             (c.launch_date IS NULL OR fd.first_day > c.launch_date) AS derived,
+             CASE WHEN c.launch_date IS NULL OR fd.first_day > c.launch_date
+                  THEN fd.first_day ELSE c.launch_date END AS eff_launch
       FROM creatives c
       JOIN products p ON p.id = c.product_id
-      LEFT JOIN (
-        SELECT pr0.creative_id, MIN(pr0.date) AS first_day
-          FROM performance_records pr0
-         WHERE pr0.account_id = ${acct} AND pr0.excluded_from_aggregates = false
-         GROUP BY pr0.creative_id
-      ) fd ON fd.creative_id = c.id
+      JOIN fd ON fd.creative_id = c.id
       WHERE c.account_id = ${acct}${creativeWhere}
+    ),
+    fresh AS (
+      SELECT pr2.platform, MAX(pr2.date) AS last_day
+        FROM performance_records pr2
+       WHERE pr2.account_id = ${acct} AND pr2.excluded_from_aggregates = false
+         AND pr2.spend > 0
+       GROUP BY pr2.platform
+    ),
+    rec AS (
+      SELECT pr1.creative_id, pr1.platform, ${sql.join(recentSums, sql`, `)}
+        FROM performance_records pr1
+        JOIN fresh ON fresh.platform = pr1.platform
+       WHERE pr1.account_id = ${acct}
+         AND pr1.date > fresh.last_day - 7 AND pr1.date <= fresh.last_day
+         AND pr1.platform IN (${inList(platformList)})${excludedRec}
+       GROUP BY pr1.creative_id, pr1.platform
     )
-    SELECT eff.id, eff.name, eff.type, eff.product_name, eff.derived,
+    SELECT eff.id, eff.platform, eff.name, eff.type, eff.product_name, eff.derived,
            eff.priority, eff.stages,
            eff.eff_launch::text AS eff_launch,
            (CURRENT_DATE - eff.eff_launch)::int AS days_since,
-           ${sql.join(sumSelects, sql`, `)}
+           ${sql.join(sumSelects, sql`, `)},
+           ${sql.join(recentSelects, sql`, `)}
     FROM eff
     LEFT JOIN performance_records pr
       ON pr.creative_id = eff.id
+      AND pr.platform = eff.platform
       AND pr.date >= eff.eff_launch
-      AND pr.date <= eff.eff_launch + ${maxDay}::int${platformJoin}${excludedJoin}
+      AND pr.date <= eff.eff_launch + ${maxDay}::int${excludedJoin}
+    LEFT JOIN rec ON rec.creative_id = eff.id AND rec.platform = eff.platform
     WHERE eff.eff_launch IS NOT NULL${cohortWhere}
-    GROUP BY eff.id, eff.name, eff.type, eff.product_name, eff.derived, eff.eff_launch,
-             eff.priority, eff.stages
+    GROUP BY eff.id, eff.platform, eff.name, eff.type, eff.product_name, eff.derived,
+             eff.eff_launch, eff.priority, eff.stages
     ORDER BY eff.eff_launch DESC
   `)) as unknown as Array<Record<string, unknown>>;
 
@@ -2284,6 +2101,7 @@ export async function launchFatigue(
       const w3 = winFor(r, "w3");
       return {
         creativeId: String(r.id),
+        platform: String(r.platform) as Platform,
         name: String(r.name),
         productName: String(r.product_name),
         type: String(r.type) as CreativeType,
@@ -2295,6 +2113,7 @@ export async function launchFatigue(
         w1,
         w2,
         w3,
+        recent: winFor(r, "r"),
       };
     })
     .filter((r) => r.w1.spend + r.w2.spend + r.w3.spend > 0);

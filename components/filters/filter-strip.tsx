@@ -52,6 +52,9 @@ interface FilterStripProps {
   /** Persist the picked range as the user's global default. Off for pages where
    *  the date means something page-specific (e.g. Launches = launch cohort). */
   rememberDate?: boolean;
+  /** The date control's own word (default "Date") — Fatigue's is
+   *  "Launched between" (list 13.18). */
+  dateName?: string;
   /** The user's saved Excluded-toggle default (URL param overrides it). */
   includeExcludedDefault?: boolean;
   /**
@@ -82,6 +85,7 @@ export function FilterStrip({
   defaultFrom,
   defaultTo,
   rememberDate = true,
+  dateName,
   applies,
   resolvedFilters,
 }: FilterStripProps = {}) {
@@ -207,6 +211,7 @@ export function FilterStrip({
         to={to}
         onChange={applyRange}
         remember={rememberDate}
+        name={dateName}
         fullWidth={fullWidth}
         fallback={
           defaultFrom && defaultTo

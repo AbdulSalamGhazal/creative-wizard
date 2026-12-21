@@ -5,9 +5,12 @@ import Link from "@/components/nav/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MetricPicker } from "@/components/charts/metric-picker";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Chip } from "@/components/ui/chip";
 import { METRIC_LABEL } from "@/lib/metric-labels";
-import { swatchColor } from "@/lib/palette";
+import { PLATFORM_LABEL, swatchColor, type PlatformKey } from "@/lib/palette";
 import { int, pct, roas, usd } from "@/lib/format";
+import { mixVerdicts, type MixVerdict } from "@/lib/mix-balance";
 
 /** The metrics a leaderboard can rank by. The Dashboard ranks by spend only. */
 export type AngleLeaderboardMetric =
@@ -55,27 +58,74 @@ const METRICS: Array<{
  * angle opens the filtered Library). Bars wear the angle's own swatch colour.
  */
 export function AngleLeaderboard({
-  rows,
+  rows: allRows,
   title = "Angle mix",
   limit = 8,
   picker = false,
   linked = false,
+  platformRows,
+  balance = false,
+  noun = "angle",
+  links,
 }: {
   rows: AngleLeaderboardRow[];
   title?: string;
   limit?: number;
   picker?: boolean;
   linked?: boolean;
+  /** The same rows per platform (Breakdown, 2026-12, list 12.13): a platform
+   *  switch — All, then each platform with spend — picks which set ranks. */
+  platformRows?: Array<AngleLeaderboardRow & { platform: PlatformKey }>;
+  /** Show each row's share of spend and ROAS, and say which rows we have
+   *  too much or too little of (list 12.10–12.12). */
+  balance?: boolean;
+  noun?: "angle" | "product";
+  /** Row label → its Library address (products); angles build their own. */
+  links?: Record<string, string>;
 }) {
   const [metricKey, setMetricKey] = useState<AngleLeaderboardMetric>("spend");
   const metric = METRICS.find((m) => m.key === metricKey)!;
+  const [platform, setPlatform] = useState<PlatformKey | "all">("all");
+
+  const platformOptions = useMemo(() => {
+    if (!platformRows) return [];
+    const spent = new Set(platformRows.filter((r) => r.spend > 0).map((r) => r.platform));
+    return (Object.keys(PLATFORM_LABEL) as PlatformKey[]).filter((p) => spent.has(p));
+  }, [platformRows]);
+  const rows = useMemo(
+    () =>
+      platform === "all" || !platformRows
+        ? allRows
+        : platformRows.filter((r) => r.platform === platform),
+    [allRows, platformRows, platform],
+  );
+  const verdicts = useMemo(
+    () => (balance ? mixVerdicts(rows) : new Map<string, MixVerdict>()),
+    [balance, rows],
+  );
+  const share = useMemo(() => {
+    const total = rows.reduce((t, r) => t + r.spend, 0);
+    return (r: { spend: number }) => (total > 0 ? r.spend / total : null);
+  }, [rows]);
+  const hrefFor = (label: string) =>
+    links?.[label] ?? `/library?angles=${encodeURIComponent(label)}`;
+  const tagged = (v: MixVerdict) =>
+    [...verdicts.entries()].filter(([, x]) => x === v).map(([k]) => k);
 
   const ranked = useMemo(() => {
     // A zero spend has nothing to rank, and a cost of 0 is no data, not a win.
     const keep = (v: number) => (metricKey === "spend" || metric.lower ? v > 0 : v >= 0);
     const top = rows
-      .map((r) => ({ angle: r.angle, value: (r[metricKey] ?? null) as number | null }))
-      .filter((r): r is { angle: string; value: number } => r.value !== null && keep(r.value))
+      .map((r) => ({
+        angle: r.angle,
+        spend: r.spend,
+        roas: r.roas ?? null,
+        value: (r[metricKey] ?? null) as number | null,
+      }))
+      .filter(
+        (r): r is { angle: string; spend: number; roas: number | null; value: number } =>
+          r.value !== null && keep(r.value),
+      )
       .sort((a, b) => (metric.lower ? a.value - b.value : b.value - a.value))
       .slice(0, limit);
     const max = top.reduce((m, r) => Math.max(m, Math.abs(r.value)), 0);
@@ -88,29 +138,59 @@ export function AngleLeaderboard({
         <CardTitle className="text-sm">
           {picker ? (
             <>
-              Top angles by {metric.label}
+              Top {noun}s by {metric.label}
               {metric.lower && <span className="font-normal text-ink-3"> · lower is better</span>}
             </>
           ) : (
             title
           )}
         </CardTitle>
-        {picker && (
-          <MetricPicker
-            options={METRICS.map((m) => ({ value: m.key, label: m.label }))}
-            value={metricKey}
-            onChange={setMetricKey}
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {platformRows && platformOptions.length > 1 && (
+            <SegmentedControl
+              ariaLabel={`Rank the ${noun}s on all platforms or on one`}
+              options={[
+                { value: "all", label: "All" },
+                ...platformOptions.map((p) => ({ value: p, label: PLATFORM_LABEL[p] })),
+              ]}
+              value={platform}
+              onChange={(v) => setPlatform(v as PlatformKey | "all")}
+            />
+          )}
+          {picker && (
+            <MetricPicker
+              options={METRICS.map((m) => ({ value: m.key, label: m.label }))}
+              value={metricKey}
+              onChange={setMetricKey}
+            />
+          )}
+        </div>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col">
+      <CardContent className="flex flex-1 flex-col gap-3">
+        {/* Too little / too much (list 12.10–12.12) — named in full here,
+            because an angle we have too little of rarely makes a top 10 by
+            spend. */}
+        {balance && (tagged("little").length > 0 || tagged("much").length > 0) && (
+          <div className="space-y-1 text-[11px] leading-relaxed">
+            {tagged("little").length > 0 && (
+              <p className="text-ink-2">
+                <span className="text-pos">Too little</span> · {tagged("little").join(", ")}
+              </p>
+            )}
+            {tagged("much").length > 0 && (
+              <p className="text-ink-2">
+                <span className="text-warn">Too much</span> · {tagged("much").join(", ")}
+              </p>
+            )}
+          </div>
+        )}
         {ranked.top.length === 0 ? (
           <EmptyState
             className="flex flex-1 flex-col items-center justify-center py-8"
             title={
               metricKey === "spend"
-                ? "No spend on any angle in this window."
-                : `No angles with ${metric.label} in this window.`
+                ? `No spend on any ${noun} in this window.`
+                : `No ${noun}s with ${metric.label} in this window.`
             }
             kind="filtered"
             buttons={false}
@@ -132,7 +212,7 @@ export function AngleLeaderboard({
                       {linked ? (
                         <Link
                           prefetch="intent"
-                          href={`/library?angles=${encodeURIComponent(r.angle)}`}
+                          href={hrefFor(r.angle)}
                           className="flex min-w-0 text-ink transition-colors hover:text-brand"
                         >
                           {name}
@@ -140,9 +220,25 @@ export function AngleLeaderboard({
                       ) : (
                         name
                       )}
+                      {verdicts.get(r.angle) === "little" && (
+                        <Chip size="sm" tone="pos" title="ROAS above average, share of spend below average">
+                          Too little
+                        </Chip>
+                      )}
+                      {verdicts.get(r.angle) === "much" && (
+                        <Chip size="sm" tone="warn" title="ROAS below average, share of spend above average">
+                          Too much
+                        </Chip>
+                      )}
                     </span>
                     <span className="tabular-nums shrink-0 text-ink">{metric.fmt(r.value)}</span>
                   </div>
+                  {balance && (
+                    <div className="ml-6 flex gap-3 text-[11px] tabular-nums text-ink-3">
+                      <span>{pct(share(r))} of spend</span>
+                      <span>ROAS {roas(r.roas)}</span>
+                    </div>
+                  )}
                   <div className="ml-6 h-2 overflow-hidden rounded-full bg-surface-2">
                     <div
                       className="h-full rounded-full"

@@ -8,10 +8,10 @@ import {
   creativeAngles,
   parentCampaigns,
   performanceRecords,
-  platformEnum,
 } from "@/db/schema";
 import { getActiveAccountId, getActiveStatusWindowHours } from "@/lib/tenant";
 import { shiftIso } from "@/lib/date-presets";
+import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import {
   deriveCreativeStatus,
   hoursToWindowDays,
@@ -249,6 +249,9 @@ const latestIso = (days: readonly string[]): string =>
 async function creativeStatusMapsAsOf(
   creativeIds: string[] | undefined,
   days: readonly string[],
+  /** Count excluded records too — only the Overview's status flow passes it,
+   *  because it follows the page's Excluded switch (2026-12, list 1.31). */
+  includeExcluded = false,
 ): Promise<Map<string, CreativeStatusResult>[]> {
   if ((creativeIds && creativeIds.length === 0) || days.length === 0) {
     return days.map(() => new Map());
@@ -271,7 +274,7 @@ async function creativeStatusMapsAsOf(
     .where(
       and(
         eq(performanceRecords.accountId, acct),
-        eq(performanceRecords.excludedFromAggregates, false),
+        ...(includeExcluded ? [] : [eq(performanceRecords.excludedFromAggregates, false)]),
         sql`${performanceRecords.spend} > 0`,
         sql`${performanceRecords.date} <= ${until}`,
         ...(restrict ? [inArray(performanceRecords.creativeId, creativeIds!)] : []),
@@ -288,7 +291,7 @@ async function creativeStatusMapsAsOf(
     .where(
       and(
         eq(performanceRecords.accountId, acct),
-        eq(performanceRecords.excludedFromAggregates, false),
+        ...(includeExcluded ? [] : [eq(performanceRecords.excludedFromAggregates, false)]),
         sql`${performanceRecords.spend} > 0`,
         sql`${performanceRecords.date} <= ${until}`,
       ),
@@ -367,12 +370,17 @@ function isoMinusOneDay(iso: string): string {
 export interface StatusTransitionFilters {
   from: string;
   to: string;
-  /** Creative-attribute filters that scope the flow (NOT platform — status is a
-   *  per-platform concept, so the platform filter is intentionally not applied
-   *  here). */
+  /** Creative-attribute filters that scope the flow. */
   productIds?: string[];
   types?: Array<"video" | "image" | "slides">;
   angles?: string[];
+  /** Which platforms get a diagram (2026-12, list 1.31: the flow follows the
+   *  platform filter like the rest of the page). Absent = all of
+   *  {@link FLOW_PLATFORMS}. A platform outside that set is ignored. */
+  platforms?: Platform[];
+  /** Count excluded records in the reconstruction (the page's Excluded
+   *  switch, list 1.31). Default false, like every status read. */
+  includeExcluded?: boolean;
 }
 
 /** Creative IDs matching the product/type/angle filters (account-scoped), or
@@ -415,8 +423,9 @@ async function statusRestrictIds(
 // Both keep the same start-of-window → now transition shape as the single flow.
 // ---------------------------------------------------------------------------
 
-/** Platforms shown in the status-flow grid — the canonical list, derived. */
-export const FLOW_PLATFORMS: Platform[] = [...platformEnum];
+/** Platforms shown in the status-flow grid — derived, Google left out
+ *  (2026-12, list 1.30: Google has no creatives to move between states). */
+export const FLOW_PLATFORMS: Platform[] = [...PLATFORMS_WITH_CREATIVES];
 
 export interface StatusFlowScope {
   /** Platform value or campaign name. */
@@ -485,10 +494,11 @@ export async function statusFlowBreakdown(
   // --- Per-platform breakdown (default) -----------------------------------
   if (dimension === "platform" || !platform) {
     // Both days in one reconstruction pass (two scans, not four).
-    const [startMap, endMap] = (await creativeStatusMapsAsOf(restrictIds, [
-      isoMinusOneDay(filters.from),
-      filters.to,
-    ])) as [Map<string, CreativeStatusResult>, Map<string, CreativeStatusResult>];
+    const [startMap, endMap] = (await creativeStatusMapsAsOf(
+      restrictIds,
+      [isoMinusOneDay(filters.from), filters.to],
+      Boolean(filters.includeExcluded),
+    )) as [Map<string, CreativeStatusResult>, Map<string, CreativeStatusResult>];
     let totalInScope: number;
     if (restrictIds) {
       totalInScope = restrictIds.length;
@@ -500,7 +510,8 @@ export async function statusFlowBreakdown(
       totalInScope = Number(c?.total ?? 0);
     }
     const ids = new Set<string>([...startMap.keys(), ...endMap.keys()]);
-    return FLOW_PLATFORMS.map((p) => ({
+    const picked = filters.platforms?.length ? new Set(filters.platforms) : null;
+    return FLOW_PLATFORMS.filter((p) => !picked || picked.has(p)).map((p) => ({
       key: p,
       data: buildTransitions(
         ids,
@@ -524,7 +535,7 @@ export async function statusFlowBreakdown(
     const c: SQL[] = [
       eq(performanceRecords.accountId, acct),
       eq(performanceRecords.platform, P),
-      eq(performanceRecords.excludedFromAggregates, false),
+      ...(filters.includeExcluded ? [] : [eq(performanceRecords.excludedFromAggregates, false)]),
       ...extra,
     ];
     if (restrictIds) c.push(inArray(performanceRecords.creativeId, restrictIds));
@@ -587,7 +598,7 @@ export async function statusFlowBreakdown(
       and(
         eq(performanceRecords.accountId, acct),
         eq(performanceRecords.platform, P),
-        eq(performanceRecords.excludedFromAggregates, false),
+        ...(filters.includeExcluded ? [] : [eq(performanceRecords.excludedFromAggregates, false)]),
         sql`${performanceRecords.spend} > 0`,
         sql`${performanceRecords.date} <= ${until}`,
       ),

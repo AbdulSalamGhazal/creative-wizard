@@ -105,26 +105,27 @@ export interface NavItem {
 }
 
 /**
- * The Analyzers hub (was "Trends", 2026-11-08): Compare first, then the trend
- * pages. URLs did NOT move — `/compare` and `/trends/*` are what saved links
- * and comment anchors point at. Video went (17, 2026-12: its rates and viewer
- * curve live on each video's own page); LPs became the main-menu Landing
- * pages (10.1).
+ * The Analyzers hub (was "Trends", 2026-11-08): Compare · Breakdown · Fatigue
+ * since 2026-12 (the Advertising list). Changes became the Overview's What
+ * changed; Angles and Types merged into Breakdown; Launches became Fatigue;
+ * Video went (its rates live on each video's page); LPs became the main-menu
+ * Landing pages. Every old `/trends/*` address redirects with its query.
  */
 export const ANALYZERS_CHILDREN: NavChild[] = [
   { href: "/compare", label: "Compare", keys: "tc" },
-  { href: "/trends/over-time", label: "Changes", keys: "th" },
-  { href: "/trends/by-angle", label: "Angles", keys: "ta" },
-  { href: "/trends/by-type", label: "Types", keys: "ty" },
-  { href: "/trends/launches", label: "Launches", keys: "tl" },
+  { href: "/trends/breakdown", label: "Breakdown", keys: "tb" },
+  { href: "/trends/fatigue", label: "Fatigue", keys: "tf" },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
   // ── Advertisements ───────────────────────────────────────────────────────
-  // Order (user, 2026-11-08; 2026-12 list): Dashboard · Library · Ads ·
+  // Order (user, 2026-11-08; 2026-12 list): Overview · Library · Ads ·
   // Campaigns · Ad sets · Canvas · Funnel · Landing pages · Analyzers · Ads
   // settings. Upload ads left the menu for a button on Ads (15.1).
-  { href: "/", label: "Dashboard", icon: LayoutDashboard, group: "ads", keys: "gd" },
+  // "Overview" since 2026-12 (user decision): the Dashboard with Changes'
+  // What changed merged in. "d" stays its key — muscle memory, and "o" is free
+  // of meaning here anyway.
+  { href: "/", label: "Overview", icon: LayoutDashboard, group: "ads", keys: "gd" },
   { href: "/library", label: "Library", icon: Images, group: "ads", keys: "gl" },
   { href: "/summary", label: "Ads", icon: Table2, group: "ads", keys: "ga" },
   { href: "/campaigns", label: "Campaigns", icon: Megaphone, group: "ads", keys: "gc" },

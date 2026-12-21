@@ -5,16 +5,13 @@ import {
   TableSkeleton,
 } from "@/components/layout/page-skeletons";
 
-export default function TrendsChangesLoading() {
+export default function FatigueLoading() {
   return (
     <div className="space-y-6">
       <FilterStripSkeleton />
       <HeaderSkeleton eyebrow right />
-      {/* Account-overall context strip */}
-      <Skeleton className="h-12 w-full rounded-lg" />
-      {/* Breakdown selector */}
-      <Skeleton className="h-8 w-56 rounded-md" />
-      {/* Change radar rows */}
+      {/* Fatigue summary strip */}
+      <Skeleton className="h-24 w-full rounded-lg" />
       <TableSkeleton rows={8} wide />
     </div>
   );

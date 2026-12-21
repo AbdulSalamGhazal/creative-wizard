@@ -210,7 +210,10 @@ level, each defaulting to what it has always returned:
 
 Not extended, on purpose: `get_funnel` (it returns totals, not per-campaign
 rows, at either level) and `get_trends` (angles and types — the Changes
-page's per-entity deltas have never been on the MCP). Exclusion rules stay an
+page's per-entity deltas have never been on the MCP). **2026-12:** `get_trends`
+grew `by_product` (Breakdown's Products view) and `fatigue` (the Fatigue
+page's rows — per creative per platform, active and paused, worst first,
+with which test caught each); What changed stays off it, as before. Exclusion rules stay an
 admin surface. `tests/db/mcp.test.ts` pins all three.
 
 ### Two levels: campaigns above ad sets (2026-11-23)

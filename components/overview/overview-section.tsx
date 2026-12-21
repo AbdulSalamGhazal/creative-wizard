@@ -1,16 +1,17 @@
+import { Suspense } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   creativeDimensionSpend,
   creativeLeaderboard,
-  creativeMetricRows,
   dailyFunnelRates,
   filteredPlatformFirstDays,
   metricOverTime,
   productMix,
   angleMix,
-  topMovers,
   typeDimensionSpend,
   type BreakdownDimension,
+  type ChangeDim,
   type CreativeDimensionSpend,
   type KpiFilters,
   type Kpis,
@@ -42,10 +43,9 @@ import { TopCreativesTable } from "@/components/charts/top-creatives";
 import { ProductMixDonut } from "@/components/charts/product-mix";
 import { TypeMixBars } from "@/components/charts/type-mix-bars";
 import { AngleLeaderboard } from "@/components/charts/angle-leaderboard";
-import { TopMoversChart } from "@/components/overview/top-movers-chart";
 import { StatusFlowGrid } from "@/components/overview/status-flow-grid";
 import { FunnelRates } from "@/components/overview/funnel-rates";
-import { CorrelationMatrix } from "@/components/charts/correlation-matrix";
+import { WhatChanged } from "@/components/overview/what-changed";
 import {
   RatingMixBars,
   type RatingRow,
@@ -73,14 +73,19 @@ interface Props {
   rangeTo?: string;
   /** The page's ONE KPI fetch (`dashboardKpis`), shared with the tiles. */
   kpis: Promise<{ k: Kpis; kd: KpisWithDelta | null }>;
+  /** What changed: its list level (`?dim=`) and order (`?changeSort=`). */
+  changeDim: ChangeDim;
+  changeSort: "worst" | "moved";
 }
 
 
 /**
- * The lower Dashboard block: a metric-over-time line chart (metric picker in
+ * The lower Overview block: a metric-over-time line chart (metric picker in
  * its header, broken down by platform — or campaign when pinned to one), a row
  * of three mix graphs (Product donut · Type composition · Angle leaderboard),
- * and the top-creatives table.
+ * funnel rates beside spend by rating, What changed (2026-12: it replaced Top
+ * movers and the Changes page), the status flow, and the top-creatives table.
+ * Metric correlations left in 2026-12 (list 1.36).
  */
 export async function OverviewSection({
   filters,
@@ -89,6 +94,8 @@ export async function OverviewSection({
   rangeFrom,
   rangeTo,
   kpis: kpisPromise,
+  changeDim,
+  changeSort,
 }: Props) {
   const hasRange = Boolean(filters.from && filters.to);
   // A pinned platform breaks out one level deeper — by CAMPAIGN (the default)
@@ -135,23 +142,18 @@ export async function OverviewSection({
     productMixRows,
     typeRows,
     angleMixRows,
-    moverRows,
     statusScopes,
     { k, kd },
     ratingConfig,
     ratingDimRows,
     fairTests,
     dailyRates,
-    metricRows,
   ] = await Promise.all([
     metricOverTime(filters, dimension, platformEdges),
     creativeLeaderboard(filters),
     productMix(filters),
     typeDimensionSpend(filters, dimension),
     angleMix(filters),
-    hasRange
-      ? topMovers(filters as KpiFilters & { from: string; to: string }, 12)
-      : Promise.resolve([]),
     hasRange
       ? statusFlowBreakdown(
           {
@@ -160,6 +162,10 @@ export async function OverviewSection({
             productIds: filters.productIds,
             types: filters.types,
             angles: filters.angles,
+            // It follows the platform filter and the Excluded switch like the
+            // rest of the page (2026-12, list 1.31).
+            platforms: filters.platforms,
+            includeExcluded: filters.includeExcluded,
           },
           dimension,
           breakout && filters.platforms?.length === 1
@@ -175,7 +181,6 @@ export async function OverviewSection({
     creativeDimensionSpend(filters, dimension),
     getFairTests(filters.from, filters.to, Boolean(filters.includeExcluded)),
     dailyFunnelRates(filters),
-    creativeMetricRows(filters),
   ]);
 
   // Grouped-total edge bounds: trail to the account data horizon, lead from the
@@ -311,33 +316,40 @@ export async function OverviewSection({
         <AngleLeaderboard rows={angleMixRows} />
       </div>
 
-      {/* Top movers + funnel rates (full row, half each) */}
+      {/* Funnel rates + spend by rating (full row, half each) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <TopMoversChart rows={moverRows} from={rangeFrom} to={rangeTo} />
         <FunnelRates k={k} kd={kd} daily={dailyRates} />
+        <RatingMixBars
+          rows={ratingRows}
+          series={ratingSeries}
+          overallLabel={typeOverallLabel}
+          dimension={chartDimension}
+          breakoutNoun={breakoutNoun}
+          dimensionLabel={dimensionLabel}
+        />
       </div>
 
-      {/* Status flow — four diagrams (per platform, or per top campaign when a
-          single platform is filtered) */}
+      {/* What changed — against the window just before (list 1.16–1.26) */}
+      {hasRange && (
+        <Suspense fallback={<WhatChangedSkeleton />}>
+          <WhatChanged
+            filters={filters as KpiFilters & { from: string; to: string }}
+            dim={changeDim}
+            sort={changeSort}
+            rangeFrom={rangeFrom}
+            rangeTo={rangeTo}
+          />
+        </Suspense>
+      )}
+
+      {/* Status flow — one diagram per platform (Google aside), or per top
+          campaign when a single platform is filtered */}
       <StatusFlowGrid
         scopes={statusScopes}
         dimension={chartDimension}
         breakoutNoun={breakoutNoun}
         hrefs={statusHrefs}
       />
-
-      {/* Rating mix + per-creative correlation matrix (full row, half each) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <RatingMixBars
-          rows={ratingRows}
-          series={ratingSeries}
-          overallLabel={typeOverallLabel}
-          dimension={chartDimension}
-        breakoutNoun={breakoutNoun}
-          dimensionLabel={dimensionLabel}
-        />
-        <CorrelationMatrix rows={metricRows} />
-      </div>
 
       {/* Top creatives (title + ranking metric live in its own toolbar; the
           COLUMNS control is in the table's header row, like every table).
@@ -347,5 +359,17 @@ export async function OverviewSection({
         <TopCreativesTable rows={topRows} from={rangeFrom} to={rangeTo} />
       </AdDataGate>
     </section>
+  );
+}
+
+function WhatChangedSkeleton() {
+  return (
+    <div className="space-y-3" aria-hidden>
+      <Skeleton className="h-5 w-40" />
+      <Skeleton className="h-8 w-80 max-w-full" />
+      {Array.from({ length: 4 }, (_, i) => (
+        <Skeleton key={i} className="h-16 w-full" />
+      ))}
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   creativeAngles,
   performanceRecords,
   platformEnum,
+  products,
 } from "@/db/schema";
 import {
   aov,
@@ -125,9 +126,20 @@ interface AngleAgg {
   creatives: number;
 }
 
-/** Raw per-angle aggregates for one window. Fan-out by angle is intentional —
- *  a creative's spend counts toward each angle it carries. */
-async function angleAggregates(f: TrendsFilters): Promise<Map<string, AngleAgg>> {
+/**
+ * What a Breakdown row groups by (2026-12, list 12.3): the creative's ANGLE —
+ * fanned out, a creative's spend counting toward each angle it carries — or
+ * its PRODUCT (one per creative, so product rows DO sum to the total). Both
+ * come back keyed by the row's label (an angle, or a product's name — unique
+ * per brand), so one set of components draws either.
+ */
+export type BreakdownDim = "angle" | "product";
+
+/** Raw per-row aggregates for one window, by angle or by product. */
+async function angleAggregates(
+  f: TrendsFilters,
+  dim: BreakdownDim = "angle",
+): Promise<Map<string, AngleAgg>> {
   const acct = await getActiveAccountId();
   const conds: SQL[] = [eq(performanceRecords.accountId, acct)];
   if (f.from && f.to) conds.push(between(performanceRecords.date, f.from, f.to));
@@ -140,9 +152,10 @@ async function angleAggregates(f: TrendsFilters): Promise<Map<string, AngleAgg>>
     conds.push(inArray(creatives.productId, f.productIds));
   }
 
-  const rows = await db
+  const label = dim === "angle" ? creativeAngles.angle : products.name;
+  const base = db
     .select({
-      angle: creativeAngles.angle,
+      angle: label,
       creatives: sql<number>`COUNT(DISTINCT ${creatives.id})`,
       spend: sumSpend,
       impressions: sumImpressions,
@@ -165,10 +178,13 @@ async function angleAggregates(f: TrendsFilters): Promise<Map<string, AngleAgg>>
       aov,
     })
     .from(performanceRecords)
-    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-    .innerJoin(creativeAngles, eq(creativeAngles.creativeId, creatives.id))
+    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId));
+  const rows = await (dim === "angle"
+    ? base.innerJoin(creativeAngles, eq(creativeAngles.creativeId, creatives.id))
+    : base.innerJoin(products, eq(products.id, creatives.productId))
+  )
     .where(conds.length > 0 ? and(...conds) : undefined)
-    .groupBy(creativeAngles.angle);
+    .groupBy(label);
 
   const map = new Map<string, AngleAgg>();
   for (const r of rows) {
@@ -229,14 +245,17 @@ function toAngleMetrics(a: AngleAgg): AngleMetrics {
  * metrics for the immediately-prior equal-length window (when a date range is
  * set) so the table can render its rank / vs-average / vs-previous views.
  */
-export async function angleRollup(f: TrendsFilters): Promise<AngleRollupRow[]> {
+export async function angleRollup(
+  f: TrendsFilters,
+  dim: BreakdownDim = "angle",
+): Promise<AngleRollupRow[]> {
   const bounded = Boolean(f.from && f.to);
-  const current = await angleAggregates(f);
+  const current = await angleAggregates(f, dim);
 
   let prevMap = new Map<string, AngleAgg>();
   if (bounded) {
     const prev = prevPeriod(f.from!, f.to!);
-    prevMap = await angleAggregates({ ...f, from: prev.from, to: prev.to });
+    prevMap = await angleAggregates({ ...f, from: prev.from, to: prev.to }, dim);
   }
 
   const rows: AngleRollupRow[] = [];
@@ -266,7 +285,10 @@ export interface AnglePlatformRow extends AngleMetrics {
  * as the blended rollup — a creative's spend counts toward each angle it carries
  * — but kept per platform so the UI can rank the top angles within each channel.
  */
-export async function angleByPlatform(f: TrendsFilters): Promise<AnglePlatformRow[]> {
+export async function angleByPlatform(
+  f: TrendsFilters,
+  dim: BreakdownDim = "angle",
+): Promise<AnglePlatformRow[]> {
   const acct = await getActiveAccountId();
   const conds: SQL[] = [eq(performanceRecords.accountId, acct)];
   if (f.from && f.to) conds.push(between(performanceRecords.date, f.from, f.to));
@@ -279,10 +301,11 @@ export async function angleByPlatform(f: TrendsFilters): Promise<AnglePlatformRo
     conds.push(inArray(creatives.productId, f.productIds));
   }
 
-  const rows = await db
+  const label = dim === "angle" ? creativeAngles.angle : products.name;
+  const base = db
     .select({
       platform: performanceRecords.platform,
-      angle: creativeAngles.angle,
+      angle: label,
       creatives: sql<number>`COUNT(DISTINCT ${creatives.id})`,
       spend: sumSpend,
       impressions: sumImpressions,
@@ -305,10 +328,13 @@ export async function angleByPlatform(f: TrendsFilters): Promise<AnglePlatformRo
       aov,
     })
     .from(performanceRecords)
-    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-    .innerJoin(creativeAngles, eq(creativeAngles.creativeId, creatives.id))
+    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId));
+  const rows = await (dim === "angle"
+    ? base.innerJoin(creativeAngles, eq(creativeAngles.creativeId, creatives.id))
+    : base.innerJoin(products, eq(products.id, creatives.productId))
+  )
     .where(conds.length > 0 ? and(...conds) : undefined)
-    .groupBy(performanceRecords.platform, creativeAngles.angle);
+    .groupBy(performanceRecords.platform, label);
 
   return rows.map((r) => ({
     platform: r.platform as Platform,

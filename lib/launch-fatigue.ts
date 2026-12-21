@@ -1,5 +1,7 @@
 /**
- * Pure launch-fatigue logic for Trends → Launches.
+ * Pure launch-fatigue logic for Analyzers → Fatigue (ex-Launches, 2026-12).
+ * Since 2026-12 every row is ONE creative on ONE platform (list 13.19a): a
+ * creative can tire on TikTok and hold on Instagram.
  *
  * Each creative is measured over three SEPARATE windows anchored to its own
  * launch day (day 0 = launch): days 1–7 (launch week), 8–30, 31–90. Ratios are
@@ -29,16 +31,30 @@ export interface FatigueWindowMetrics {
 
 export type FatigueTier = "fatigued" | "improving" | "holding" | "new" | "low";
 
+/** Which test called a row fatigued: the launch-week → latest-window drop,
+ *  the last 7 days against its best window (list 13.6), or both. */
+export type FatigueCaughtBy = "windows" | "recent" | "both";
+
 export interface FatigueAssessment {
   w1: FatigueWindowMetrics;
   w2: FatigueWindowMetrics;
   w3: FatigueWindowMetrics;
+  /** The last 7 days with data on the row's platform (2026-12, list 13.6). */
+  recent: FatigueWindowMetrics;
   tier: FatigueTier;
   /** ROAS deterioration, launch week → latest window with spend (>0 = worse).
    *  Null when it can't be computed (too new / no later window / no launch-week ROAS). */
   drop: number | null;
   /** Index (1|2|3) of the latest window with spend — the decay endpoint. */
   latestWindow: 1 | 2 | 3 | null;
+  /** The best window's ROAS (the highest of the three with spend) — what the
+   *  last 7 days are held against. Null when no window has a ROAS above 0. */
+  bestRoas: number | null;
+  /** ROAS deterioration, best window → last 7 days (>0 = worse). Null when
+   *  the row is too new, under the spend floor, or spent nothing lately. */
+  recentDrop: number | null;
+  /** Set only on a fatigued row: which test caught it. */
+  caughtBy: FatigueCaughtBy | null;
 }
 
 /** Fatigued if ROAS fell ≥30% by the latest window; improving if it rose ≥15%. */
@@ -104,15 +120,36 @@ export function deriveWindowMetrics(s: FatigueWindowSums): FatigueWindowMetrics 
   };
 }
 
+export const ZERO_SUMS: FatigueWindowSums = {
+  spend: 0,
+  conversionValue: 0,
+  clicks: 0,
+  impressions: 0,
+  conversions: 0,
+  landingPageViews: 0,
+};
+
+/** The worse of the two drops — how far a fatigued row has fallen, for
+ *  ordering worst-first (list 13.12). Null when neither could be measured. */
+export function worstDrop(a: FatigueAssessment): number | null {
+  if (a.drop === null) return a.recentDrop;
+  if (a.recentDrop === null) return a.drop;
+  return Math.max(a.drop, a.recentDrop);
+}
+
 export function assessFatigue(
   w1s: FatigueWindowSums,
   w2s: FatigueWindowSums,
   w3s: FatigueWindowSums,
+  /** The last 7 days with data (2026-12, list 13.6). Absent = not judged on it
+   *  (the portfolio summary, which blends launches of every age). */
+  recentSums: FatigueWindowSums = ZERO_SUMS,
 ): FatigueAssessment {
   const w1 = deriveWindowMetrics(w1s);
   const w2 = deriveWindowMetrics(w2s);
   const w3 = deriveWindowMetrics(w3s);
-  const base = { w1, w2, w3 };
+  const recent = deriveWindowMetrics(recentSums);
+  const base = { w1, w2, w3, recent, bestRoas: null, recentDrop: null, caughtBy: null };
 
   const totalSpend = w1s.spend + w2s.spend + w3s.spend;
   if (totalSpend < FATIGUE_SPEND_FLOOR) {
@@ -140,8 +177,30 @@ export function assessFatigue(
   }
 
   const drop = (w1.roas - latestRoas) / w1.roas;
-  const tier: FatigueTier =
+  const windowsTier: FatigueTier =
     drop >= FATIGUE_DROP ? "fatigued" : drop <= -FATIGUE_IMPROVE ? "improving" : "holding";
 
-  return { ...base, tier, drop, latestWindow };
+  // The second test (list 13.6): the last 7 days against the creative's own
+  // best window, so an old winner that dies after day 90 — past the last
+  // window — is still caught. Same 30% line; it needs spend in those 7 days.
+  const roasList = [w1.roas, w2.roas, w3.roas].filter((r): r is number => r !== null && r > 0);
+  const bestRoas = roasList.length > 0 ? Math.max(...roasList) : null;
+  const recentDrop =
+    bestRoas !== null && recent.hasData && recent.roas !== null
+      ? (bestRoas - recent.roas) / bestRoas
+      : null;
+  const recentFatigued = recentDrop !== null && recentDrop >= FATIGUE_DROP;
+  const windowsFatigued = windowsTier === "fatigued";
+
+  const tier: FatigueTier = recentFatigued ? "fatigued" : windowsTier;
+  const caughtBy: FatigueCaughtBy | null =
+    windowsFatigued && recentFatigued
+      ? "both"
+      : windowsFatigued
+        ? "windows"
+        : recentFatigued
+          ? "recent"
+          : null;
+
+  return { ...base, tier, drop, latestWindow, bestRoas, recentDrop, caughtBy };
 }

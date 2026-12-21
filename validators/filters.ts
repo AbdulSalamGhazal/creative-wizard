@@ -44,7 +44,7 @@ export const dashboardFiltersSchema = z.object({
 });
 
 /**
- * Breakdown dimension for Trends → Changes. `campaign` is the AD SET (the
+ * Breakdown dimension for the Overview's What changed (ex-Changes page). `campaign` is the AD SET (the
  * stored word — lib/campaign.ts "TWO LEVELS"); `parent_campaign` is the
  * CAMPAIGN, the default since 2026-11 (user decision) and so the clean URL.
  * Unknown values → the default.
@@ -53,3 +53,32 @@ export const CHANGE_DIM_DEFAULT = "parent_campaign" as const;
 export const changeDimSchema = z
   .enum(["platform", "parent_campaign", "campaign", "creative"])
   .catch(CHANGE_DIM_DEFAULT);
+
+/**
+ * How the Overview's What changed list is ordered (2026-12, list 1.25):
+ * `worst` — the loudest warning first (the clean URL); `moved` — the biggest
+ * spend move either way first, which is what Top movers used to show.
+ */
+export const CHANGE_SORT_DEFAULT = "worst" as const;
+export const changeSortSchema = z.enum(["worst", "moved"]).catch(CHANGE_SORT_DEFAULT);
+
+/**
+ * Fatigue (2026-12). `verdict` — the count the user clicked (list 13.11);
+ * anything else is no filter. `show` — only ACTIVE rows (the clean URL) or
+ * paused ones too (list 13.19); a stopped (terminated) row never shows.
+ */
+export const fatigueVerdictSchema = z
+  .enum(["fatigued", "holding", "improving", "new", "low"])
+  .nullable()
+  .catch(null);
+export const FATIGUE_SHOW_DEFAULT = "active" as const;
+export const fatigueShowSchema = z.enum(["active", "all"]).catch(FATIGUE_SHOW_DEFAULT);
+
+/**
+ * Breakdown (2026-12, list 12.3): which view the page shows — angles (the
+ * clean URL), creative types, or products. Anything else is the default.
+ */
+export const BREAKDOWN_VIEW_DEFAULT = "angles" as const;
+export const breakdownViewSchema = z
+  .enum(["angles", "types", "products"])
+  .catch(BREAKDOWN_VIEW_DEFAULT);

@@ -24,6 +24,7 @@ vi.mock("@/lib/tenant", () => ({
   getActiveStatusWindowHours: vi.fn(async () => 24),
 }));
 
+import { and, eq } from "drizzle-orm";
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { performanceRecords } from "@/db/schema";
@@ -83,6 +84,36 @@ describe("statusFlowBreakdown — both days from one reconstruction pass", () =>
     // two-scans-per-day version made seven.
     expect(spy).toHaveBeenCalledTimes(4);
     spy.mockRestore();
+  });
+
+  it("per platform: Google stays out, and the platform filter and Excluded switch apply (2026-12)", async () => {
+    const all = await statusFlowBreakdown(RANGE, "platform");
+    expect(all.map((x) => x.key)).not.toContain("google");
+    // The platform filter keeps only the picked platforms' flows.
+    const picked = await statusFlowBreakdown({ ...RANGE, platforms: ["tiktok"] }, "platform");
+    expect(picked.map((x) => x.key)).toEqual(["tiktok"]);
+    // An EXCLUDED tiktok day for CREATIVE_2: off by default, counted when the
+    // Excluded switch is on.
+    await db.insert(performanceRecords).values({
+      accountId: ACCOUNT_A, impressions: 100, clicks: 10, conversions: 1, rawPayload: {},
+      uploadBatchId: BATCH_A, creativeId: CREATIVE_2, platform: "tiktok", campaignId: CAMPAIGN_1,
+      date: "2026-01-05", spend: "30", excludedFromAggregates: true,
+    });
+    try {
+      expect(flowOf(await statusFlowBreakdown(RANGE, "platform"), "tiktok")).toEqual({ "new→active": 1 });
+      expect(
+        flowOf(await statusFlowBreakdown({ ...RANGE, includeExcluded: true }, "platform"), "tiktok"),
+      ).toEqual({ "new→active": 2 });
+    } finally {
+      await db
+        .delete(performanceRecords)
+        .where(
+          and(
+            eq(performanceRecords.creativeId, CREATIVE_2),
+            eq(performanceRecords.platform, "tiktok"),
+          ),
+        );
+    }
   });
 
   it("per campaign (one platform pinned): same reconstruction, two reads for the two days", async () => {
