@@ -18,7 +18,7 @@ import { actionError } from "@/lib/action-error";
 function revalidateRating() {
   try {
     revalidatePath("/summary");
-    revalidatePath("/admin/catalog");
+    revalidatePath("/ads-settings");
   } catch (err) {
     console.warn("revalidatePath after rating update failed:", err);
   }
@@ -74,7 +74,7 @@ export async function updateRatingRules(
 
     try {
       revalidatePath("/summary");
-      revalidatePath("/admin/catalog");
+      revalidatePath("/ads-settings");
     } catch (err) {
       console.warn("revalidatePath after rating-rules update failed:", err);
     }

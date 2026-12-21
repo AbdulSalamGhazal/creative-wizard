@@ -29,7 +29,11 @@ import {
 } from "@/components/summary/summary-columns";
 import { defaultDateRange } from "@/lib/date-presets";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
-import { requireAuth } from "@/lib/auth";
+import { can, requireAuth } from "@/lib/auth";
+import { NAV_ROUTE_GATES } from "@/lib/page-gates";
+import Link from "@/components/nav/link";
+import { Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { SummaryFilterBar } from "@/components/summary/summary-filter-bar";
 import { SummaryTable } from "@/components/summary/summary-table";
 import { PageShell } from "@/components/layout/page-shell";
@@ -201,6 +205,18 @@ export default async function SummaryPage({
           <>
             {int(rows.length)} creative{rows.length === 1 ? "" : "s"}
           </>
+        }
+        // Upload lives here now (15.1): the same people who had "Upload ads"
+        // in the sidebar get the button — the page's own gate, derived.
+        rightSlot={
+          NAV_ROUTE_GATES["/uploads"].some((p) => can(user, p)) ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/uploads">
+                <Upload className="w-4 h-4" />
+                Upload
+              </Link>
+            </Button>
+          ) : undefined
         }
       />
 

@@ -108,7 +108,7 @@ describe("where switching brand lands", () => {
       moved: { what: "ad set" },
     });
     expect(switchTarget("mesbah", "/landing-pages/ramadan", "?from=2026-01-01")).toEqual({
-      href: "/mesbah/library?tab=landing-pages",
+      href: "/mesbah/landing-pages?tab=pages",
       moved: { what: "landing page", section: "Landing pages" },
     });
     expect(switchTarget("mesbah", "/price-structure/products/p1/o1", "?v=x").href).toBe(

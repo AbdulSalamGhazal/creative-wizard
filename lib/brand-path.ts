@@ -25,6 +25,7 @@ export const BRANDED_SEGMENTS: ReadonlySet<string> = new Set([
   "activity",
   "ad-sets",
   "admin",
+  "ads-settings",
   "budget",
   "campaigns",
   "canvas",
@@ -156,7 +157,7 @@ const DETAIL_ROUTES: { re: RegExp; list: string; what: string; section: string }
   // A landing page's own page (2026-11-12) → the registry it is listed in.
   {
     re: /^\/landing-pages\/[^/]+$/,
-    list: "/library?tab=landing-pages",
+    list: "/landing-pages?tab=pages",
     what: "landing page",
     section: "Landing pages",
   },

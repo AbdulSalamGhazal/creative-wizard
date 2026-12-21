@@ -1027,7 +1027,7 @@ function RateAndMetricsHead({
           )}
           <th
             className="font-medium px-3 py-2 whitespace-nowrap text-center"
-            title={`ROAS in these dates, once the creative spent the minimum in Configuration → Rate rules on at least ${MIN_SPEND_DAYS} days.`}
+            title={`ROAS in these dates, once the creative spent the minimum in Ads settings → Rate rules on at least ${MIN_SPEND_DAYS} days.`}
             aria-sort={ariaSort(sort.key === `${scope}.rate`, sort.dir)}
           >
             <SortLink

@@ -57,7 +57,8 @@ describe("the keyboard shortcut map (user-approved 2026-11-22)", () => {
       pp: "/price-structure/plan",
       am: "/admin/users",
       tc: "/compare",
-      tp: "/trends/landing-pages",
+      gp: "/landing-pages",
+      ge: "/ads-settings",
     });
   });
 
@@ -66,7 +67,7 @@ describe("the keyboard shortcut map (user-approved 2026-11-22)", () => {
     const keys = viewer.flatMap((g) => g.entries.map((e) => `${g.leader}${e.key}`));
     expect(keys).toContain("bp");
     expect(keys).not.toContain("am");
-    expect(keys).not.toContain("gu");
+    expect(keys).not.toContain("ge");
     expect(viewer.some((g) => g.leader === "a")).toBe(false);
   });
 

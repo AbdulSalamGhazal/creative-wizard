@@ -80,7 +80,7 @@ export default async function LandingPageDetailPage({
       <CommentAnchor type="landing_page" id={page.id} />
 
       <PageHeader
-        backLink={{ href: "/library?tab=landing-pages", label: "Back to Landing pages" }}
+        backLink={{ href: "/landing-pages", label: "Back to Landing pages" }}
         eyebrow={page.productName ?? "Landing page"}
         title={page.name}
         clampTitle

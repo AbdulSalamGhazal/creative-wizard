@@ -4,8 +4,9 @@ import {
   Images,
     LineChart,
   Table2,
-  Upload,
   FileUp,
+  Link2,
+  Settings2,
   ShoppingBag,
   SlidersHorizontal,
   Filter,
@@ -104,9 +105,11 @@ export interface NavItem {
 }
 
 /**
- * The Analyzers hub (was "Trends", 2026-11-08): Compare first, then the six
- * trend pages. URLs did NOT move — `/compare` and `/trends/*` are what saved
- * links and comment anchors point at.
+ * The Analyzers hub (was "Trends", 2026-11-08): Compare first, then the trend
+ * pages. URLs did NOT move — `/compare` and `/trends/*` are what saved links
+ * and comment anchors point at. Video went (17, 2026-12: its rates and viewer
+ * curve live on each video's own page); LPs became the main-menu Landing
+ * pages (10.1).
  */
 export const ANALYZERS_CHILDREN: NavChild[] = [
   { href: "/compare", label: "Compare", keys: "tc" },
@@ -114,15 +117,13 @@ export const ANALYZERS_CHILDREN: NavChild[] = [
   { href: "/trends/by-angle", label: "Angles", keys: "ta" },
   { href: "/trends/by-type", label: "Types", keys: "ty" },
   { href: "/trends/launches", label: "Launches", keys: "tl" },
-  { href: "/trends/video", label: "Video", keys: "tv" },
-  // Performance by the landing page an ad sent traffic to (its ` @code`).
-  { href: "/trends/landing-pages", label: "LPs", keys: "tp" },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
   // ── Advertisements ───────────────────────────────────────────────────────
-  // Order (user, 2026-11-08): Dashboard · Library · Ads · Campaigns · Canvas ·
-  // Funnel · Analyzers · Upload ads.
+  // Order (user, 2026-11-08; 2026-12 list): Dashboard · Library · Ads ·
+  // Campaigns · Ad sets · Canvas · Funnel · Landing pages · Analyzers · Ads
+  // settings. Upload ads left the menu for a button on Ads (15.1).
   { href: "/", label: "Dashboard", icon: LayoutDashboard, group: "ads", keys: "gd" },
   { href: "/library", label: "Library", icon: Images, group: "ads", keys: "gl" },
   { href: "/summary", label: "Ads", icon: Table2, group: "ads", keys: "ga" },
@@ -133,6 +134,9 @@ export const NAV_ITEMS: NavItem[] = [
   // The campaign↔creative graph — read-only, sits with the two things it joins.
   { href: "/canvas", label: "Canvas", icon: Workflow, group: "ads", keys: "gn" },
   { href: "/funnel", label: "Funnel", icon: Filter, group: "ads", keys: "gf" },
+  // Performance by the landing page an ad sent traffic to (its ` @code`), and
+  // the registry of pages — one place for everything about them (10.1, 2.33).
+  { href: "/landing-pages", label: "Landing pages", icon: Link2, group: "ads", keys: "gp" },
   // Analyzers is a hub, not a page: the href is its first child (used when the
   // desktop rail is collapsed to icons).
   {
@@ -143,13 +147,15 @@ export const NAV_ITEMS: NavItem[] = [
     children: ANALYZERS_CHILDREN,
     hubShortcut: "t",
   },
+  // The rules that decide how ads are judged (16.12) — last, like a settings
+  // page; shown to whoever can open one of its tabs.
   {
-    href: "/uploads",
-    keys: "gu",
-    label: "Upload ads",
-    icon: Upload,
+    href: "/ads-settings",
+    keys: "ge",
+    label: "Ads settings",
+    icon: Settings2,
     group: "ads",
-    perms: [...NAV_ROUTE_GATES["/uploads"]],
+    perms: [...NAV_ROUTE_GATES["/ads-settings"]],
   },
 
   // ── Budget ───────────────────────────────────────────────────────────────
@@ -217,9 +223,8 @@ export const NAV_ITEMS: NavItem[] = [
     group: "store",
   },
   {
-    // The upload surface (history + new). LAST in the section, like "Upload
-    // ads" in Ads — read pages first, the ingest tool last (R-094,
-    // 2026-11-07). Prefix-matches /store/uploads/new so the item stays
+    // The upload surface (history + new). LAST in the section — read pages
+    // first, the ingest tool last (R-094, 2026-11-07). Prefix-matches /store/uploads/new so the item stays
     // highlighted on the new-upload page.
     href: "/store/uploads",
     keys: "su",

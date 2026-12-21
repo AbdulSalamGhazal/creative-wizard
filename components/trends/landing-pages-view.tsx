@@ -61,10 +61,10 @@ export function LandingPagesView({
             firstUse ? (
               <EmptyState
                 title="No landing pages yet."
-                hint="Register a landing page on the Library's Landing pages tab, then end an ad's name with its @code. Its performance lands here beside the product page."
+                hint="Register a landing page under All pages, then end an ad's name with its @code. Its performance lands here beside the product page."
                 action={
                   <Button asChild size="sm" variant="outline">
-                    <Link href="/library?tab=landing-pages">Landing pages</Link>
+                    <Link href="/landing-pages?tab=pages">All pages</Link>
                   </Button>
                 }
               />
@@ -76,7 +76,7 @@ export function LandingPagesView({
         {firstUse && rows.length > 0 && (
           <p className="text-[11px] text-ink-3">
             Only the product page so far —{" "}
-            <Link href="/library?tab=landing-pages" className="text-ink-2 underline-offset-2 hover:underline">
+            <Link href="/landing-pages?tab=pages" className="text-ink-2 underline-offset-2 hover:underline">
               register a landing page
             </Link>{" "}
             and end an ad&apos;s name with its @code to split it out.

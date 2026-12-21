@@ -37,7 +37,7 @@ export type ProductOption = { id: string; name: string };
 
 /**
  * The landing-page add / edit dialog — ONE form, shared by the Library's
- * Landing pages tab and a landing page's own detail page (2026-11-12).
+ * All pages tab (Landing pages) and a landing page's own detail page (2026-11-12).
  */
 /** Add or edit one landing page. A failed save keeps every typed value. */
 export function LandingPageDialog({

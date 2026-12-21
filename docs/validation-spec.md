@@ -183,7 +183,7 @@ or `_` (≤ 64). The rules live in `lib/landing-code.ts`:
 - A registered page belongs to ONE product. The creative before the marker
   must be that product's, or the row is **E024** — sending another product's
   ad to the page is a naming mistake, and importing it would file the row in
-  the wrong product's comparison on Trends → LPs. A page with no product yet
+  the wrong product's comparison on Landing pages. A page with no product yet
   (pre-2026-10-29, unsettled by the backfill) skips the check.
 - No marker = the product's own page; the record stores `landing_page_id`
   NULL.

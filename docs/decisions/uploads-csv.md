@@ -83,7 +83,7 @@
   Raise it only by uploading to file storage first, never by editing the
   number.
 - **An ad name may end in ` @code`** — one space, `@`, the code of a landing
-  page registered on the Library's Landing pages tab. `lib/landing-code.ts`
+  page registered on Landing pages → All pages (the Library's Landing pages tab until 2026-12). `lib/landing-code.ts`
   splits the trimmed cell at the FIRST ` @`; the creative matches on the part
   before it (trim-then-exact, unchanged), the code matches the registry
   exactly and case-sensitively. Malformed → E022, unregistered → E023. No
@@ -228,7 +228,8 @@ as it stood before the restructure.*
   strict (one space, `@`, letters/digits/`-`/`_`; anything else E022, case
   matters); creative names may not contain ` @`; all platforms; and — added
   by the user — a **landing-page registry** (name, code, link, optional short
-  description) on the Library's Landing pages tab beside Products, with
+  description) on the Library's Landing pages tab beside Products (since
+  2026-12 the All pages tab of Landing pages), with
   uploads rejecting an unregistered code (E023, wording approved).
 - **Why E052 needs the "file does not also carry it" clause:** checking only
   "stored under a different page" would refuse a legitimate upsert re-upload of
@@ -243,7 +244,8 @@ as it stood before the restructure.*
 - **Visibility:** the upload summary card lists the codes in the file with
   their row counts (main-page rows aren't listed), and the creative's records
   table offers a `defaultHidden` "Landing page" column. **Trends → LPs
-  (`/trends/landing-pages`, 2026-10-25)** is the breakdown: one row per
+  (`/trends/landing-pages`, 2026-10-25; since 2026-12 the main-menu Landing
+  pages, `/landing-pages`)** is the breakdown: one row per
   landing page over the resolved range, with the NULL bucket as its own row
   named **"Product page"** (the user's wording — an ad with no ` @code` goes
   to the product's own page; `PRODUCT_PAGE_LABEL` in `lib/landing-code.ts` is

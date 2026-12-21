@@ -83,7 +83,7 @@ export function ErrorReport({ errors, warnings }: Props) {
       );
     }
     if (g.code === "E023" && canLandingPages) {
-      return <FixLink href="/library?tab=landing-pages">Add landing page</FixLink>;
+      return <FixLink href="/landing-pages?tab=pages">Add landing page</FixLink>;
     }
     return null;
   };

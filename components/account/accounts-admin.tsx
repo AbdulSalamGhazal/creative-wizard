@@ -13,10 +13,6 @@ import { Chip } from "@/components/ui/chip";
 import { panelClass } from "@/components/ui/panel";
 import { InfoTip } from "@/components/ui/info-tip";
 import { BrandStyleControl } from "@/components/account/brand-style-control";
-import {
-  STATUS_WINDOW_INFO,
-  StatusWindowControl,
-} from "@/components/creative/status-config-admin";
 import { UsdSarRateControl } from "@/components/account/usd-sar-rate-control";
 import { DeliveryRateControl } from "@/components/account/delivery-rate-control";
 
@@ -31,8 +27,6 @@ interface AccountRow {
   slug: string;
   color: string | null;
   logoUrl: string | null;
-  /** The brand's Active window — its own column (R-068; the Status tab folded in). */
-  statusWindowHours: number;
   /** The brand's ONE USD→SAR rate (2026-12-05) — every module reads it. */
   usdToSar: number;
   /** The brand's ONE delivery rate (2026-12-05) — Pricing reads it. */
@@ -145,12 +139,6 @@ export function AccountsAdmin({
               <th className="font-medium px-3 py-2.5">Brand</th>
               <th className="font-medium px-3 py-2.5">Slug</th>
               <th className="font-medium px-3 py-2.5">
-                <span className="inline-flex items-center gap-1.5">
-                  Active window
-                  <InfoTip label="About the active window">{STATUS_WINDOW_INFO}</InfoTip>
-                </span>
-              </th>
-              <th className="font-medium px-3 py-2.5">
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   USD → SAR
                   <InfoTip label="About the USD to SAR rate">{USD_SAR_INFO}</InfoTip>
@@ -201,9 +189,6 @@ export function AccountsAdmin({
                     </span>
                   </td>
                   <td className="px-3 py-2 text-ink-3">{r.slug}</td>
-                  <td className="px-3 py-2">
-                    <StatusWindowControl brandId={r.id} hours={r.statusWindowHours} />
-                  </td>
                   <td className="px-3 py-2">
                     <UsdSarRateControl brandId={r.id} rate={r.usdToSar} />
                   </td>

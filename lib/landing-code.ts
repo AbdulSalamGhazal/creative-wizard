@@ -3,7 +3,7 @@
  *
  * An ad that sends traffic somewhere OTHER than the product's own page is
  * named `<creative name> @<code>` on the platform — one space, an `@`, then
- * the code of a landing page registered on the Library's Landing pages tab.
+ * the code of a landing page registered on Landing pages → All pages.
  * The upload pipeline splits the cell here, matches the creative on the part
  * before the marker (trim-then-exact, unchanged) and the landing page on the
  * code (exact, case-sensitive), and stores the landing page on the record.

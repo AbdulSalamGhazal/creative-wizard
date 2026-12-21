@@ -68,7 +68,7 @@ import { storeConnectionStatus } from "@/db/queries/store-connector";
 import { reconciliationByPlatform, reconciliationOverview } from "@/db/queries/reconciliation";
 import { landingPageRollup } from "@/db/queries/landing-page-performance";
 import { getLandingPageByCode, landingPageCreatives } from "@/db/queries/landing-pages";
-import { angleRollup, typeRollup } from "@/db/queries/trends";
+import { angleRollup, creativeVideoFunnel, typeRollup } from "@/db/queries/trends";
 import { canvasGraph } from "@/db/queries/canvas";
 import {
   canvasInsights,
@@ -366,7 +366,7 @@ export function registerMcpTools(server: McpServer): void {
   server.registerTool(
     "get_creative",
     {
-      description: `One creative in depth: fields, manual funnel stage(s), angles, per-platform status, and its performance breakdown per AD SET it ran in (all-time unless a range is given). ${TWO_LEVELS} So each \`byCampaign\` row is ONE AD SET: \`campaign\` is its full stored name, \`ad_set\` its own name, \`parent_campaign\` + \`network\` the CAMPAIGN it sits under (sum the rows sharing those two for a campaign's figure — sums, never an average of ratios), with the ad set's objective. ${CONVENTIONS} ${ANGLES_RENAME}`,
+      description: `One creative in depth: fields, manual funnel stage(s), angles, per-platform status, and its performance breakdown per AD SET it ran in (all-time unless a range is given). ${TWO_LEVELS} So each \`byCampaign\` row is ONE AD SET: \`campaign\` is its full stored name, \`ad_set\` its own name, \`parent_campaign\` + \`network\` the CAMPAIGN it sits under (sum the rows sharing those two for a campaign's figure — sums, never an average of ratios), with the ad set's objective. A VIDEO also carries \`video\` — the creative page's Viewers block: \`hook_rate\` (2-second plays ÷ the impressions that reported video), \`hold_rate\` (50% views ÷ 2-second plays), \`complete_rate\` (100% ÷ 2-second plays) and the counts behind them (\`plays_2s\`, \`views_25\` … \`views_100\`; each ÷ \`plays_2s\` is the viewer curve), Google left out (it reports no video views); null for any other type. ${CONVENTIONS} ${ANGLES_RENAME}`,
       inputSchema: {
         brand: brandField,
         name: z.string().describe("Exact creative name."),
@@ -379,7 +379,7 @@ export function registerMcpTools(server: McpServer): void {
       withBrand(args.brand, async (brand) => {
         const creative = await getCreativeByName(args.name);
         if (!creative) throw new McpToolError(`No creative named "${args.name}".`);
-        const [mix, statusMap] = await Promise.all([
+        const [mix, statusMap, video] = await Promise.all([
           campaignMix({
             creativeIds: [creative.id],
             from: args.from,
@@ -387,6 +387,13 @@ export function registerMcpTools(server: McpServer): void {
             includeExcluded: args.include_excluded,
           }),
           creativeStatusMap([creative.id]),
+          creative.type === "video"
+            ? creativeVideoFunnel(creative.id, {
+                from: args.from,
+                to: args.to,
+                includeExcluded: args.include_excluded,
+              })
+            : Promise.resolve(null),
         ]);
         const status = statusFor(statusMap, creative.id);
         return ok(brand, rangeEcho(args.from, args.to), {
@@ -417,6 +424,19 @@ export function registerMcpTools(server: McpServer): void {
             roas: r2(m.roas),
             ctr: m.ctr,
           })),
+          video: video
+            ? {
+                hook_rate: video.hookRate,
+                hold_rate: video.holdRate,
+                complete_rate: video.completeRate,
+                impressions: video.impressions,
+                plays_2s: video.v2s,
+                views_25: video.v25,
+                views_50: video.v50,
+                views_75: video.v75,
+                views_100: video.v100,
+              }
+            : null,
         }, excludedEcho(args.include_excluded));
       }),
   );

@@ -308,7 +308,7 @@ export function CampaignRecordsTable({
               tone="warn"
               title={
                 r.excludedSource === "rule"
-                  ? `Excluded by rule «${ruleLabelOf(r)}» — manage it in Configuration → Exclusions.`
+                  ? `Excluded by rule «${ruleLabelOf(r)}» — manage it in Ads settings → Exclusions.`
                   : undefined
               }
             >

@@ -111,11 +111,12 @@ async function recordsUsing(ex: Executor, acct: string, id: string): Promise<num
   return Number(row?.n ?? 0);
 }
 
-/** The registry, plus the landing page's own detail page when one is named
- *  (an edit made there re-renders it in the action's response). */
+/** The registry (Landing pages → All pages since 2026-12), plus the landing
+ *  page's own detail page when one is named (an edit made there re-renders it
+ *  in the action's response). */
 function refresh(code?: string) {
   try {
-    revalidatePath("/library");
+    revalidatePath("/landing-pages");
     if (code) revalidatePath(`/landing-pages/${encodeURIComponent(code)}`);
   } catch (err) {
     console.warn("revalidatePath after landing page change failed:", err);

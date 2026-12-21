@@ -64,7 +64,7 @@ type PendingAction =
   | { mode: "activate" | "deactivate" | "delete"; rule: ExclusionRuleRow; preview: RuleImpactPreview };
 
 /**
- * Configuration → Exclusions. Account-global rules that exclude every matching
+ * Ads settings → Exclusions. Account-global rules that exclude every matching
  * record from aggregates (materialized by the engine). Every mutation is
  * preview-then-confirm with an acknowledgement checkbox — no one-click sweeps.
  */

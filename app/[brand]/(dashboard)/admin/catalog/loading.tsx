@@ -8,7 +8,7 @@ export default function CatalogLoading() {
       <HeaderSkeleton eyebrow />
       {/* Tab nav */}
       <div className="flex items-center gap-1 border-b border-line pb-2">
-        {Array.from({ length: 7 }).map((_, i) => (
+        {Array.from({ length: 2 }).map((_, i) => (
           <Skeleton key={i} className="h-7 w-20 rounded-md" />
         ))}
       </div>

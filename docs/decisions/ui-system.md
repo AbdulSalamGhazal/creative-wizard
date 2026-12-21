@@ -8,6 +8,20 @@
 
 ## Invariants
 
+- **The Advertisements menu (2026-12, the agreed Advertising list):**
+  Dashboard · Library · Ads · Campaigns · Ad sets · Canvas · Funnel ·
+  **Landing pages** · Analyzers (Compare · Changes · Angles · Types ·
+  Launches) · **Ads settings**. **Upload ads is not a nav item** — the Upload
+  button on Ads (the page's own derived gate, `NAV_ROUTE_GATES["/uploads"]`)
+  and ⌘K lead there, and the page names its way back. **Ads settings** holds
+  Rate rules · Active window · Exclusions · Column names, each behind the
+  permission it had; **Configuration** keeps only the brand-wide Brands
+  (USD→SAR, delivery rate — Budget and Pricing read them too) and
+  Notification routing. Products and Angles open from small links under the
+  Library's title, never tabs equal to the creatives. Every old address
+  redirects (`/admin/catalog?tab=rating|exclusions|status|mapping|platforms`,
+  `/uploads?tab=mapping`, `/library?tab=landing-pages`, `/trends/landing-pages`
+  with its query, `/trends/video` → Ads `?types=video`).
 - **A timestamp's date is its BUSINESS day (2026-11-01).** `isoDate`
   (lib/format) shows a timestamp's day in `BUSINESS_TZ` (KSA) — the UTC day
   put a batch uploaded at 00:47 KSA under the previous date — and returns a
@@ -593,7 +607,14 @@ as it stood before the restructure.*
   tab (`catalog.products`, `catalog.angles`, `config.mappings`, `config.store`).
   Every retired `?tab=` value redirects to its new home (including `tab=tags`,
   for bookmarks predating the tag→angle rename), and `/admin/products` /
-  `/admin/platforms` re-point. Two things deliberately did NOT follow the
+  `/admin/platforms` re-point. **Superseded 2026-12 (the Advertising list,
+  batch 3):** Upload ads left the sidebar for a button on Ads; its CSV-mapping
+  tab, Rate rules, Exclusions and the Active window (a Brands column since
+  R-068) became **Ads settings** (`/ads-settings`, last in Advertisements);
+  the landing-page registry left the Library for **Landing pages**
+  (`/landing-pages`, ex-`/trends/landing-pages`) as its **All pages** tab;
+  Products and Angles stayed on the Library as small links; the Video page
+  went, its rates and viewer curve moving to each video's own page. Two things deliberately did NOT follow the
   Library rename: saved views' internal `page` key stays `"creatives"`
   (invisible plumbing — changing it would orphan every saved Library view), and
   the MCP tools stay `list_creatives`/`get_creative` (the ENTITY is still a

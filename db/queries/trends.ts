@@ -1,4 +1,4 @@
-import { and, between, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, between, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import {
@@ -6,7 +6,6 @@ import {
   creativeAngles,
   performanceRecords,
   platformEnum,
-  products,
 } from "@/db/schema";
 import {
   aov,
@@ -36,10 +35,7 @@ import {
 } from "@/lib/metrics";
 import { prevPeriod } from "@/lib/period";
 import { getActiveAccountId } from "@/lib/tenant";
-import { creativeStatusMap, statusFor } from "@/db/queries/creative-status";
-import type { CreativeStatus } from "@/lib/creative-status";
 import { numOrNull } from "@/db/queries/values";
-import { sortStages } from "@/lib/funnel-stages";
 
 type Platform = (typeof platformEnum)[number];
 
@@ -463,10 +459,10 @@ export async function typeRollup(
 }
 
 // =====================================================================
-// Video diagnostics
+// One video's viewers (the creative page, 17.7 — the Video page went)
 // =====================================================================
 
-/** Raw retention funnel counts for one video (or the portfolio aggregate). */
+/** Raw retention funnel counts for one video. */
 export interface VideoFunnel {
   impressions: number;
   v2s: number; // 2-second "hook" plays
@@ -476,173 +472,60 @@ export interface VideoFunnel {
   v100: number; // completions
 }
 
-export interface VideoDiagnosticRow extends VideoFunnel {
-  creativeId: string;
-  name: string;
-  productName: string;
-  status: CreativeStatus;
-  spend: number;
-  clicks: number;
-  conversions: number;
-  revenue: number;
-  // Funnel rates (null when the denominator is zero)
-  hookRate: number | null; // 2s ÷ impressions — does the open stop the scroll
-  ret25: number | null; // 25% ÷ 2s
-  holdRate: number | null; // 50% ÷ 2s — does it hold past the midpoint
-  ret75: number | null; // 75% ÷ 2s
-  completeRate: number | null; // 100% ÷ 2s — do they finish
-  // Outcome + efficiency
-  ctr: number | null;
-  cvr: number | null;
-  cpa: number | null;
-  roas: number | null;
-  costPerHook: number | null; // spend ÷ 2s plays
-  costPerCompletion: number | null; // spend ÷ completions
-  // ── Offered, hidden by default (2026-11): the LP views the query already
-  //    sums, three more ratios of sums it carries, and creative columns read
-  //    off the row's own PK (grouped by creatives.id) ──
-  landingPageViews: number;
-  voc: number | null; // LP views ÷ clicks
-  cpm: number | null; // spend ÷ impressions × 1000
-  cpc: number | null; // spend ÷ clicks
-  launchDate: string | null;
-  priority: number | null;
-  stages: string[];
-  thumbnailUrl: string | null;
-}
-
-export interface VideoDiagnosticsResult {
-  rows: VideoDiagnosticRow[];
-  /** Portfolio funnel — sum across all matched videos (disjoint, so exact). */
-  aggregate: VideoFunnel;
-  videoCount: number;
-  medianHookRate: number | null;
-  medianHoldRate: number | null;
-  medianCompleteRate: number | null;
-}
-
-function median(values: number[]): number | null {
-  const xs = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
-  if (xs.length === 0) return null;
-  const mid = Math.floor(xs.length / 2);
-  return xs.length % 2 === 0 ? (xs[mid - 1]! + xs[mid]!) / 2 : xs[mid]!;
+/** One video's funnel in a range, with the three rates Ads shows for it. */
+export interface CreativeVideoFunnel extends VideoFunnel {
+  /** 2s ÷ impressions — does the open stop the scroll (`lib/metrics`). */
+  hookRate: number | null;
+  /** 50% ÷ 2s — does it hold past the midpoint. */
+  holdRate: number | null;
+  /** 100% ÷ 2s — do they finish. */
+  completeRate: number | null;
 }
 
 /**
- * Per-video retention funnel (impressions → 2s → 25/50/75/100%) with derived
- * hook/hold/complete rates, conversion outcome, and cost-per-attention, plus
- * the portfolio aggregate funnel and medians. Restricted to video creatives.
+ * A video creative's viewer funnel (impressions → 2s → 25/50/75/100%) in the
+ * dates shown (all-time with none), on the platforms that report video (Google is out, like every
+ * creative breakdown). The rates are the SAME fragments as the Ads table, so
+ * the creative page and its Ads row agree; the curve is the raw counts.
  */
-export async function videoDiagnostics(
-  f: TrendsFilters,
-): Promise<VideoDiagnosticsResult> {
+export async function creativeVideoFunnel(
+  creativeId: string,
+  f: { from?: string; to?: string; includeExcluded?: boolean },
+): Promise<CreativeVideoFunnel> {
   const acct = await getActiveAccountId();
   const conds: SQL[] = [
     eq(performanceRecords.accountId, acct),
-    eq(creatives.type, "video"),
+    eq(performanceRecords.creativeId, creativeId),
+    ...CREATIVE_SCOPE,
   ];
+  // All-time without a range (the MCP's get_creative); the page always has one.
   if (f.from && f.to) conds.push(between(performanceRecords.date, f.from, f.to));
   if (!f.includeExcluded) conds.push(eq(performanceRecords.excludedFromAggregates, false));
-  conds.push(...CREATIVE_SCOPE);
-  if (f.platforms && f.platforms.length > 0) {
-    conds.push(inArray(performanceRecords.platform, f.platforms));
-  }
-  if (f.productIds && f.productIds.length > 0) {
-    conds.push(inArray(creatives.productId, f.productIds));
-  }
 
-  const rows = await db
+  const [r] = await db
     .select({
-      creativeId: creatives.id,
-      name: creatives.name,
-      productName: products.name,
-      launchDate: creatives.launchDate,
-      priority: creatives.priority,
-      stages: creatives.stages,
-      thumbnailUrl: creatives.thumbnailUrl,
-      spend: sumSpend,
       impressions: sumImpressions,
-      clicks: sumClicks,
-      conversions: sumConversions,
-      revenue: sumConversionValue,
-      lpv: sumLandingPageViews,
       v2s: sumVideoViews2s,
       v25: sumVideoViews25,
       v50: sumVideoViews50,
       v75: sumVideoViews75,
       v100: sumVideoViews100,
+      hookRate,
+      holdRate,
+      completeRate,
     })
     .from(performanceRecords)
-    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-    .innerJoin(products, eq(products.id, creatives.productId))
-    .where(and(...conds))
-    .groupBy(creatives.id, creatives.name, products.name)
-    .orderBy(desc(sumSpend));
-
-  // Attach the dynamic general status for each video creative.
-  const sMap = await creativeStatusMap(rows.map((r) => r.creativeId));
-
-  const rate = (a: number, b: number): number | null => (b > 0 ? a / b : null);
-
-  const out: VideoDiagnosticRow[] = rows.map((r) => {
-    const impressions = num(r.impressions);
-    const v2s = num(r.v2s);
-    const v25 = num(r.v25);
-    const v50 = num(r.v50);
-    const v75 = num(r.v75);
-    const v100 = num(r.v100);
-    const spend = num(r.spend);
-    const clicks = num(r.clicks);
-    const conversions = num(r.conversions);
-    const revenue = num(r.revenue);
-    const lpv = num(r.lpv);
-    return {
-      creativeId: r.creativeId,
-      name: r.name,
-      productName: r.productName,
-      status: statusFor(sMap, r.creativeId).general,
-      impressions, v2s, v25, v50, v75, v100,
-      spend, clicks, conversions, revenue,
-      hookRate: rate(v2s, impressions),
-      ret25: rate(v25, v2s),
-      holdRate: rate(v50, v2s),
-      ret75: rate(v75, v2s),
-      completeRate: rate(v100, v2s),
-      ctr: rate(clicks, impressions),
-      cvr: rate(conversions, lpv),
-      cpa: rate(spend, conversions),
-      roas: rate(revenue, spend),
-      costPerHook: rate(spend, v2s),
-      costPerCompletion: rate(spend, v100),
-      landingPageViews: lpv,
-      voc: rate(lpv, clicks),
-      cpm: impressions > 0 ? (spend / impressions) * 1000 : null,
-      cpc: rate(spend, clicks),
-      launchDate: r.launchDate ?? null,
-      priority: r.priority ?? null,
-      stages: sortStages(r.stages ?? []),
-      thumbnailUrl: r.thumbnailUrl ?? null,
-    };
-  });
-
-  const aggregate: VideoFunnel = out.reduce(
-    (a, r) => ({
-      impressions: a.impressions + r.impressions,
-      v2s: a.v2s + r.v2s,
-      v25: a.v25 + r.v25,
-      v50: a.v50 + r.v50,
-      v75: a.v75 + r.v75,
-      v100: a.v100 + r.v100,
-    }),
-    { impressions: 0, v2s: 0, v25: 0, v50: 0, v75: 0, v100: 0 },
-  );
+    .where(and(...conds));
 
   return {
-    rows: out,
-    aggregate,
-    videoCount: out.length,
-    medianHookRate: median(out.map((r) => r.hookRate ?? NaN)),
-    medianHoldRate: median(out.map((r) => r.holdRate ?? NaN)),
-    medianCompleteRate: median(out.map((r) => r.completeRate ?? NaN)),
+    impressions: num(r?.impressions),
+    v2s: num(r?.v2s),
+    v25: num(r?.v25),
+    v50: num(r?.v50),
+    v75: num(r?.v75),
+    v100: num(r?.v100),
+    hookRate: numOrNull(r?.hookRate),
+    holdRate: numOrNull(r?.holdRate),
+    completeRate: numOrNull(r?.completeRate),
   };
 }

@@ -5,6 +5,8 @@ import { useRouter } from "@/lib/brand-nav";
 import {
   Bell,
   Bookmark,
+  Clock,
+  EyeOff,
   Hash,
   History,
   Link2,
@@ -36,10 +38,11 @@ import { navSections, qualifiedNavLabel } from "@/components/layout/nav-items";
 import { useNavTransition } from "@/lib/nav-progress";
 import type { Permission } from "@/lib/permissions";
 import {
-  CONFIGURATION_TABS,
+  ADS_SETTINGS_TABS,
+  LANDING_PAGES_TABS,
   LIBRARY_TABS,
   PRICE_STRUCTURE_GATE,
-  UPLOAD_ADS_TABS,
+  UPLOAD_ADS_ACTIONS,
   UPLOAD_ORDERS_TABS,
   type Gate,
   type GatedTab,
@@ -82,12 +85,20 @@ const EXTRA_PAGES: Array<{
   // The in-page tabs read their gates from lib/page-gates — the same table
   // the page filters its tab row with (D18), so a tab and its palette entry
   // can't disagree. (Uploaders see Landing pages read-only; E023 sends them.)
-  ...tabEntries("/library", "Library", LIBRARY_TABS, { products: Package, "landing-pages": Link2, angles: Hash }),
+  ...tabEntries("/library", "Library", LIBRARY_TABS, { products: Package, angles: Hash }),
+  ...tabEntries("/landing-pages", "Landing pages", LANDING_PAGES_TABS, { pages: Link2 }),
+  // Upload ads left the sidebar for a button on Ads (15.1): the palette still
+  // finds it, for the same people the sidebar used to show it to.
+  { href: "/uploads", label: "Upload ads", icon: Upload, perm: UPLOAD_ADS_ACTIONS },
   { href: "/uploads/new", label: "New ad upload", icon: Upload, perm: "upload.import" },
-  ...tabEntries("/uploads", "Upload ads", UPLOAD_ADS_TABS, { mapping: Settings }),
   { href: "/store/uploads/new", label: "New order upload", icon: Upload, perm: "store.upload" },
   ...tabEntries("/store/uploads", "Upload orders", UPLOAD_ORDERS_TABS, { fields: Settings }),
-  ...tabEntries("/admin/catalog", "Configuration", CONFIGURATION_TABS, { rating: Star }),
+  ...tabEntries("/ads-settings", "Ads settings", ADS_SETTINGS_TABS, {
+    rating: Star,
+    window: Clock,
+    exclusions: EyeOff,
+    columns: Settings,
+  }),
   // Versions has no sidebar entry (the page header's picker leads there).
   { href: "/price-structure/versions", label: "Pricing · Versions", icon: History, perm: PRICE_STRUCTURE_GATE },
   // The user-level pages the bell footer and the avatar menu lead to — open to

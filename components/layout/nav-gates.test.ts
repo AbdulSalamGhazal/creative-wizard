@@ -9,14 +9,14 @@ import {
   type Permission,
 } from "@/lib/permissions";
 import {
+  ADS_SETTINGS_TABS,
   AUDIT_GATE,
   CONFIGURATION_TABS,
+  LANDING_PAGES_TABS,
   NAV_ROUTE_GATES,
   PRICE_STRUCTURE_PERMS,
   PRICE_STRUCTURE_ROUTES,
   TEAM_GATE,
-  UPLOAD_ADS_ACTIONS,
-  UPLOAD_ADS_TABS,
   UPLOAD_ORDERS_ACTIONS,
   UPLOAD_ORDERS_TABS,
   passes,
@@ -43,7 +43,7 @@ function pageAccess(perms: readonly string[]): Record<string, boolean> {
     tabs.some((t) => t.perm !== null && passes(t.perm, has));
   return {
     "/admin/catalog": CONFIGURATION_TABS.some((t) => passes(t.perm, has)),
-    "/uploads": UPLOAD_ADS_ACTIONS.some(has) || anyGated(UPLOAD_ADS_TABS),
+    "/ads-settings": ADS_SETTINGS_TABS.some((t) => passes(t.perm, has)),
     "/store/uploads": UPLOAD_ORDERS_ACTIONS.some(has) || anyGated(UPLOAD_ORDERS_TABS),
     "/admin/users": has(TEAM_GATE),
     "/admin/audit": has(AUDIT_GATE),
@@ -74,7 +74,8 @@ describe("every gated nav item reads its page's gates", () => {
   it("each page filters with the same table the nav derives from", () => {
     expect(src("app/[brand]/(dashboard)/admin/catalog/page.tsx")).toContain("CONFIGURATION_TABS");
     expect(src("app/[brand]/(dashboard)/library/page.tsx")).toContain("LIBRARY_TABS");
-    expect(src("app/[brand]/(dashboard)/uploads/page.tsx")).toContain("UPLOAD_ADS_TABS");
+    expect(src("app/[brand]/(dashboard)/ads-settings/page.tsx")).toContain("ADS_SETTINGS_TABS");
+    expect(src("app/[brand]/(dashboard)/landing-pages/page.tsx")).toContain("LANDING_PAGES_TABS");
     expect(src("app/[brand]/(dashboard)/store/uploads/page.tsx")).toContain("UPLOAD_ORDERS_TABS");
     expect(src("app/[brand]/(dashboard)/admin/users/page.tsx")).toContain("requirePermission(TEAM_GATE)");
     expect(src("app/[brand]/(dashboard)/admin/audit/page.tsx")).toContain("requirePermission(AUDIT_GATE)");
@@ -96,6 +97,19 @@ describe("every gated nav item reads its page's gates", () => {
   });
 });
 
+describe("Upload ads left the sidebar for a button on Ads (15.1)", () => {
+  it("is in no nav section, and the button reads the page's own gate", () => {
+    expect(NAV_ITEMS.some((i) => i.href === "/uploads")).toBe(false);
+    expect(src("app/[brand]/(dashboard)/summary/page.tsx")).toContain('NAV_ROUTE_GATES["/uploads"]');
+  });
+  it("the Landing pages registry tab keeps the Library tab's gate", () => {
+    expect(LANDING_PAGES_TABS.find((t) => t.key === "pages")!.perm).toEqual([
+      "catalog.landing_pages",
+      "upload.import",
+    ]);
+  });
+});
+
 describe("the sidebar shows a gated page exactly to whoever can use it", () => {
   const people: Array<[string, readonly string[]]> = [
     ["viewer", VIEWER_PRESET],
@@ -114,10 +128,10 @@ describe("the sidebar shows a gated page exactly to whoever can use it", () => {
 });
 
 describe("the five people the brief names", () => {
-  it("only record.exclude: Configuration (its Exclusions tab), nothing else gated", () => {
+  it("only record.exclude: Ads settings (its Exclusions tab), nothing else gated", () => {
     const nav = navFor(["record.exclude"]);
-    expect(nav.has("/admin/catalog")).toBe(true);
-    expect(nav.has("/uploads")).toBe(false);
+    expect(nav.has("/ads-settings")).toBe(true);
+    expect(nav.has("/admin/catalog")).toBe(false);
     expect(nav.has("/admin/users")).toBe(false);
   });
   it("only catalog.products: NO Configuration (its tab lives on the Library now)", () => {
@@ -125,10 +139,10 @@ describe("the five people the brief names", () => {
     expect(nav.has("/admin/catalog")).toBe(false);
     expect(nav.has("/library")).toBe(true);
   });
-  it("editor: Configuration (Exclusions) and Upload ads", () => {
+  it("editor: Ads settings (Exclusions); Configuration holds nothing of theirs", () => {
     const nav = navFor(EDITOR_PRESET);
-    expect(nav.has("/admin/catalog")).toBe(true);
-    expect(nav.has("/uploads")).toBe(true);
+    expect(nav.has("/ads-settings")).toBe(true);
+    expect(nav.has("/admin/catalog")).toBe(false);
   });
   it("viewer: no gated item", () => {
     const nav = navFor(VIEWER_PRESET);

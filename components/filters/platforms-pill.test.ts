@@ -74,8 +74,7 @@ describe("FilterStrip's Clear clears tier-2 only (D19)", () => {
       "app/[brand]/(dashboard)/trends/by-angle/page.tsx",
       "app/[brand]/(dashboard)/trends/by-type/page.tsx",
       "app/[brand]/(dashboard)/trends/launches/page.tsx",
-      "app/[brand]/(dashboard)/trends/video/page.tsx",
-      "app/[brand]/(dashboard)/trends/landing-pages/page.tsx",
+      "app/[brand]/(dashboard)/landing-pages/page.tsx",
     ]) {
       const src = readFileSync(path.join(ROOT, page), "utf8");
       expect(src, page).toContain("resolveStripFilters(");

@@ -61,9 +61,9 @@ as it stood before the restructure.*
   **manual un-exclude REFUSES rule-excluded rows** (the action returns
   "Excluded by rule «…»"; the row shows no Re-include at all but "By rule
   «Objective awareness»" — the rule named by kind and target, linking to
-  Configuration → Exclusions — and its badge reads "Excluded · rule" (R-007,
+  Ads settings → Exclusions (Configuration until 2026-12) — and its badge reads "Excluded · rule" (R-007,
   2026-11; rules have no name, `lib/exclusion-rule-label.ts` words them)) — restore
-  them by deactivating the rule in Configuration → Exclusions (still there).
+  them by deactivating the rule in Ads settings → Exclusions.
   **A MANUAL row an active rule also covers is handed to that rule on
   Re-include** (audit, 2026-12-05, user decision): `includeRecord` clears the
   manual stamp and runs `stampAgainstActiveRules` on that row in the same

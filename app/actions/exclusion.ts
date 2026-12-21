@@ -130,7 +130,7 @@ export async function includeRecord(recordId: number): Promise<ActionResult> {
       );
       return {
         ok: false,
-        error: `Excluded by rule «${label}» — deactivate the rule in Configuration → Exclusions.`,
+        error: `Excluded by rule «${label}» — deactivate the rule in Ads settings → Exclusions.`,
       };
     }
 

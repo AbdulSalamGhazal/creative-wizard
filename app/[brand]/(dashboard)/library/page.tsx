@@ -3,9 +3,7 @@ import { brandHasCreatives, listCreatives, listAllAngles } from "@/db/queries/cr
 import { listAngles } from "@/db/queries/angles";
 import { ProductsAdmin } from "@/components/product/products-admin";
 import { AnglesTable } from "@/components/angle/angles-table";
-import { LandingPagesTable } from "@/components/landing-page/landing-pages-table";
-import { listLandingPages } from "@/db/queries/landing-pages";
-import { PageTabs, type PageTab } from "@/components/layout/page-tabs";
+import { PageHeader } from "@/components/layout/page-header";
 import { LIBRARY_TABS, passes } from "@/lib/page-gates";
 import { listProducts } from "@/db/queries/products";
 import {
@@ -32,16 +30,12 @@ type SearchParams = Record<string, string | string[] | undefined>;
 export const metadata = { title: "Library" };
 
 /**
- * The page's tab row. Products and Angles are the vocabulary-management
- * surfaces relocated from Configuration in the 2026-09 IA pass: they describe
- * creatives, so they now live with them instead of in a separate admin page.
- * Landing pages (2026-10) joined them beside Products: the registry behind an
- * ad name's ` @code` suffix (lib/landing-code.ts).
- * Each is gated by the same permission it always was, so the tab is invisible
- * (and its content unreachable) without it. Creatives is always present. A
- * list of permissions means ANY of them: Landing pages is also shown,
- * READ-ONLY, to anyone who can upload ads — E023 sends uploaders there, and a
- * hidden registry was a dead end. Writes stay gated by `catalog.landing_pages`.
+ * The Library's views. Creatives IS the page; Products and Angles — the
+ * vocabulary-management surfaces relocated from Configuration in the 2026-09
+ * IA pass — open from small links under the title, not tabs equal to it
+ * (2.36, 2026-12), each behind the permission it always had. The landing-page
+ * registry moved to the Landing pages page (2.33); `?tab=landing-pages`
+ * follows it there.
  */
 const TABS = LIBRARY_TABS; // lib/page-gates — the palette reads the same gates
 type TabKey = (typeof TABS)[number]["key"];
@@ -54,39 +48,22 @@ export default async function CreativesPage({
   const params = await searchParams;
   const user = await requireAuth();
 
-  // The Creatives tab links to the BARE route on purpose: `?tab=creatives`
-  // would count as a param and suppress the default-view redirect below.
-  const tabs: PageTab[] = TABS.filter((t) => passes(t.perm, (p) => can(user, p))).map(
-    (t) => ({
-      key: t.key,
-      label: t.label,
-      href: t.key === "creatives" ? "/library" : `/library?tab=${t.key}`,
-    }),
-  );
+  const tabs = TABS.filter((t) => passes(t.perm, (p) => can(user, p)));
   const requestedTab = pickFirst(params.tab);
+  if (requestedTab === "landing-pages") return brandRedirect("/landing-pages?tab=pages");
   const activeTab: TabKey = tabs.some((t) => t.key === requestedTab)
     ? (requestedTab as TabKey)
     : "creatives";
 
-  // Products / Landing pages / Angles are self-contained admin surfaces —
-  // return before the listing's queries so switching tabs doesn't pay for the
-  // creative list.
+  // Products / Angles are self-contained admin surfaces — return before the
+  // listing's queries so opening one doesn't pay for the creative list. Each
+  // offers its own create (R-074) and names the way back to the creatives.
   if (activeTab !== "creatives") {
+    const label = TABS.find((t) => t.key === activeTab)!.label;
     return (
       <PageShell>
-        {/* The header's actions create CREATIVES — they belong to the
-            Creatives tab only; each other tab offers its own create (R-074). */}
-        <LibraryHeader canCreate={false} />
-        <PageTabs tabs={tabs} active={activeTab} />
+        <PageHeader backLink={{ href: "/library", label: "Back to Library" }} title={label} />
         {activeTab === "products" && <ProductsAdmin />}
-        {activeTab === "landing-pages" && (
-          <LandingPagesTable
-            rows={await listLandingPages()}
-            // Every page sells one product: the dialog's picker.
-            products={await listProducts()}
-            canManage={can(user, "catalog.landing_pages")}
-          />
-        )}
         {activeTab === "angles" && <AnglesTable rows={await listAngles()} />}
       </PageShell>
     );
@@ -189,8 +166,12 @@ export default async function CreativesPage({
 
   return (
     <PageShell>
-      <LibraryHeader canCreate={can(user, "creative.create")} />
-      <PageTabs tabs={tabs} active={activeTab} />
+      <LibraryHeader
+        canCreate={can(user, "creative.create")}
+        links={tabs
+          .filter((t) => t.key !== "creatives")
+          .map((t) => ({ href: `/library?tab=${t.key}`, label: t.label }))}
+      />
       <LibraryFilterBar
         resolvedFilters={pref}
         products={products}

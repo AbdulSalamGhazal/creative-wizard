@@ -160,6 +160,22 @@ describe("MCP tools — brand scoping for a restricted user", () => {
     }
   });
 
+  it("get_creative gives a video its viewers, and only a video (17.7, 2026-12)", async () => {
+    const tools = loadTools();
+    const call = async (name: string) =>
+      parse(
+        await runWithMcpActor({ user: restricted, tokenId: "t" }, () =>
+          tools.get("get_creative")!({ name }, {}),
+        ),
+      );
+    // A-Creative-1 is a video with no video counts in the fixtures: the block
+    // is there, with zero plays and no rates (never 0%).
+    const video = await call("A-Creative-1");
+    expect(video.video).toMatchObject({ plays_2s: 0, hook_rate: null, hold_rate: null });
+    const image = await call("A-Creative-2");
+    expect(image.video).toBeNull();
+  });
+
   it("list_campaigns keeps its ad-set grain, and rolls up per campaign on request (2026-11)", async () => {
     const tools = loadTools();
     const call = async (args: Record<string, unknown>) =>

@@ -1,3 +1,4 @@
+import { brandRedirect } from "@/lib/brand-redirect";
 import Link from "@/components/nav/link";
 import { Plus, Upload as UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,12 +18,9 @@ import { ROLLBACK_WINDOW_HOURS, withinRollbackWindow } from "@/lib/upload-batche
 import { BatchHistoryTable } from "@/components/upload/batch-history-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TABLE_KEYS } from "@/lib/table-columns";
-import { UPLOAD_ADS_TABS, passes } from "@/lib/page-gates";
 import { batchRowsUpdatedSince } from "@/db/queries/performance";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
-import { PageTabs, type PageTab } from "@/components/layout/page-tabs";
-import { MappingsAdmin } from "@/components/platform/mappings-admin";
 
 // Always fetch fresh — this page reflects newly-committed batches.
 export const dynamic = "force-dynamic";
@@ -30,15 +28,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Upload ads" };
 
 /**
- * CSV mapping (with the platform-readiness cards merged into it) moved here
- * from Configuration in the 2026-09 IA pass: header mapping is upload
- * configuration, so it belongs with the uploads it governs. `config.mappings`
- * gates the tab exactly as it gated the old Configuration tab.
+ * Upload ads (15.2, 2026-12): the history, undo and clean-up, reached from the
+ * Upload button on Ads — it left the sidebar. Its old CSV-mapping tab is
+ * Ads settings → Column names now; `?tab=mapping` links land there.
  */
-const [TAB_HISTORY_DEF, TAB_MAPPING_DEF] = UPLOAD_ADS_TABS; // lib/page-gates
-const TAB_HISTORY = TAB_HISTORY_DEF.key;
-const TAB_MAPPING = TAB_MAPPING_DEF.key;
-
 export default async function UploadsPage({
   searchParams,
 }: {
@@ -48,34 +41,10 @@ export default async function UploadsPage({
   const canImport = currentUser ? can(currentUser, "upload.import") : false;
   const canRollback = currentUser ? can(currentUser, "upload.rollback") : false;
   const canCleanup = currentUser ? can(currentUser, "upload.cleanup") : false;
-  const canMap = currentUser
-    ? passes(TAB_MAPPING_DEF.perm, (p) => can(currentUser, p))
-    : false;
 
-  const tabs: PageTab[] = [
-    { key: TAB_HISTORY, label: TAB_HISTORY_DEF.label, href: "/uploads" },
-    ...(canMap
-      ? [{ key: TAB_MAPPING, label: TAB_MAPPING_DEF.label, href: `/uploads?tab=${TAB_MAPPING}` }]
-      : []),
-  ];
+  // The mapping tab moved to Ads settings (15.29): old links follow it.
   const { tab } = await searchParams;
-  const activeTab = canMap && tab === TAB_MAPPING ? TAB_MAPPING : TAB_HISTORY;
-
-  if (activeTab === TAB_MAPPING) {
-    return (
-      <PageShell>
-        <PageHeader
-          eyebrow="Ads"
-          title="Upload ads"
-          info="Header matching is case-insensitive and whitespace-trimmed."
-        />
-        <PageTabs tabs={tabs} active={activeTab} />
-        <div className="max-w-4xl">
-          <MappingsAdmin />
-        </div>
-      </PageShell>
-    );
-  }
+  if (tab === "mapping") return brandRedirect("/ads-settings?tab=columns");
 
   const acct = await getActiveAccountId();
   const { rows, capped } = await listUploadBatches(50);
@@ -113,7 +82,9 @@ export default async function UploadsPage({
   return (
     <PageShell>
       <PageHeader
-        eyebrow="Ads"
+        // Reached from the Upload button on Ads (15.1) — it is not in the
+        // sidebar, so the way back is named.
+        backLink={{ href: "/summary", label: "Back to Ads" }}
         title="Upload ads"
         // A count is a fact, not helper text — and it says "latest" when the
         // list is capped, rather than passing the cap off as the total (C-21).
@@ -129,8 +100,6 @@ export default async function UploadsPage({
           ) : undefined
         }
       />
-
-      <PageTabs tabs={tabs} active={activeTab} />
 
       <BatchHistoryTable
         tableKey={TABLE_KEYS.UPLOAD_HISTORY_ADS}

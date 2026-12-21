@@ -215,7 +215,7 @@ describe("the catalog offers the data the page already has", () => {
     ],
     // Trends → Types: the clicks behind CTR/CPC (D22).
     "components/trends/type-rollup-table.tsx": ["clicks"],
-    // Trends → LPs: the registered link, the creative count and the ratios
+    // Landing pages: the registered link, the creative count and the ratios
     // the user did not ask to see (2026-10-25).
     "components/trends/landing-pages-table.tsx": [
       "url",
@@ -233,17 +233,6 @@ describe("the catalog offers the data the page already has", () => {
       "addToCart",
       "addPayment",
     ],
-    // Trends → Video: the raw plays a retention rate is a fraction of.
-    "components/trends/video-diagnostics-table.tsx": [
-      "v2s",
-      "v25",
-      "v50",
-      "v75",
-      "v100",
-      "clicks",
-      "conversions",
-      "revenue",
-    ],
   };
 
   it("each table declares its added columns", () => {
@@ -260,7 +249,6 @@ describe("the catalog offers the data the page already has", () => {
     for (const file of [
       "components/campaign/campaign-creatives-table.tsx",
       "components/creative/creative-campaigns-table.tsx",
-      "components/trends/video-diagnostics-table.tsx",
       "components/trends/launch-fatigue.tsx",
       "components/trends/type-rollup-table.tsx",
       "components/funnel/platform-funnel-comparison.tsx",

@@ -25,7 +25,10 @@ import { CreativePerfLineChart } from "@/components/charts/creative-perf-line";
 import { CreativeCampaignsTable } from "@/components/creative/creative-campaigns-table";
 import { CreativeRecordsTable } from "@/components/creative/creative-records-table";
 import { MetricCard } from "@/components/overview/metric-card";
-import { int, roas, usd, usd0 } from "@/lib/format";
+import { int, pct, roas, usd, usd0 } from "@/lib/format";
+import { creativeVideoFunnel } from "@/db/queries/trends";
+import { CreativeVideoCurve } from "@/components/creative/creative-video-curve";
+import { EmptyState } from "@/components/ui/empty-state";
 import { computeDelta, deltaVsLabel } from "@/lib/period";
 import { DangerZone } from "@/components/ui/callout";
 
@@ -79,10 +82,13 @@ export async function CreativeAnalyticsBody({
   creativeId,
   range,
   includeExcluded,
+  isVideo = false,
 }: {
   creativeId: string;
   range: Range;
   includeExcluded: boolean;
+  /** A video also shows its viewers: hook/hold/complete + the curve (17.7). */
+  isVideo?: boolean;
 }) {
   // Edge-fill bounds. Per-platform lines trail to each platform's own horizon
   // (a paused channel shows its pause); the grouped total trails to the
@@ -106,11 +112,12 @@ export async function CreativeAnalyticsBody({
   });
 
   const scope = { creativeIds: [creativeId], ...range, includeExcluded };
-  const [kd, byPlatform, byCampaign, dailyRows] = await Promise.all([
+  const [kd, byPlatform, byCampaign, dailyRows, video] = await Promise.all([
     kpisWithDelta(scope),
     platformMix(scope),
     campaignMix(scope),
     creativeDailyMetrics(scope, platformEdges),
+    isVideo ? creativeVideoFunnel(creativeId, { ...range, includeExcluded }) : Promise.resolve(null),
   ]);
 
   // Revenue's delta isn't in the delta bundle, so derive it like the Dashboard does.
@@ -139,11 +146,39 @@ export async function CreativeAnalyticsBody({
         fillTo={groupBounds.fillTo}
       />
 
+      {video && <CreativeViewers funnel={video} />}
+
       <div>
         <h3 className="text-sm font-medium text-ink mb-3">Ad sets</h3>
         <CreativeCampaignsTable campaigns={byCampaign} platforms={byPlatform} />
       </div>
     </>
+  );
+}
+
+/**
+ * A video's viewers in the dates shown (17.7, 2026-12 — from the Video page,
+ * which went): the hook, hold and complete rates Ads shows for it, and where
+ * viewers leave. A video with no views in the dates says so instead of a flat
+ * curve at zero.
+ */
+function CreativeViewers({ funnel }: { funnel: Awaited<ReturnType<typeof creativeVideoFunnel>> }) {
+  return (
+    <section className="space-y-3">
+      <h3 className="text-sm font-medium text-ink">Viewers</h3>
+      {funnel.v2s > 0 ? (
+        <div className="grid grid-cols-1 @3xl/main:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-3">
+          <div className="grid grid-cols-3 @3xl/main:grid-cols-1 gap-3">
+            <MetricCard label="Hook rate" value={pct(funnel.hookRate)} hideBreakdown />
+            <MetricCard label="Hold rate" value={pct(funnel.holdRate)} hideBreakdown />
+            <MetricCard label="Complete rate" value={pct(funnel.completeRate)} hideBreakdown />
+          </div>
+          <CreativeVideoCurve funnel={funnel} />
+        </div>
+      ) : (
+        <EmptyState title="No video views in these dates." hint="Try a wider date range." />
+      )}
+    </section>
   );
 }
 

@@ -211,7 +211,12 @@ export default async function CreativeDetailPage({
         </div>
 
         <Suspense fallback={<AnalyticsBodySkeleton />}>
-          <CreativeAnalyticsBody creativeId={creative.id} range={range} includeExcluded={inc} />
+          <CreativeAnalyticsBody
+            creativeId={creative.id}
+            range={range}
+            includeExcluded={inc}
+            isVideo={creative.type === "video"}
+          />
         </Suspense>
       </section>
 

@@ -218,7 +218,7 @@ export function CreativeRecordsTable({ rows, title = "Records in these dates" }:
                 tone="warn"
                 title={
                   r.excludedSource === "rule"
-                    ? `Excluded by rule «${ruleLabel(r)}» — manage it in Configuration → Exclusions.`
+                    ? `Excluded by rule «${ruleLabel(r)}» — manage it in Ads settings → Exclusions.`
                     : (r.excludedReason ?? undefined)
                 }
               >

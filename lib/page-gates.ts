@@ -5,7 +5,7 @@ import type { Permission } from "@/lib/permissions";
  * plain module that the pages, the sidebar and the ⌘K palette all read
  * (D18, 2026-10). The sidebar's permission lists used to be hand-copied and
  * had drifted from the pages: every editor holds `record.exclude` but had no
- * route to Configuration → Exclusions (the page "Excluded by rule" sends them
+ * route to Configuration → Exclusions (now Ads settings → Exclusions; the page "Excluded by rule" sends them
  * to), while a user holding only `catalog.products` saw "Configuration" and
  * landed on a 404 — that tab had moved to the Library. Now a nav item's
  * permissions are DERIVED from its page's gates, so the two cannot disagree;
@@ -38,34 +38,44 @@ export function gatePermissions(gates: readonly Gate[]): Permission[] {
   return out;
 }
 
-// ── Library (/library) — open to every member; three tabs are gated. ────────
-// Landing pages is also shown READ-ONLY to anyone who can upload ads — E023
-// sends uploaders there, and a hidden registry was a dead end.
+// ── Library (/library) — open to every member; Products and Angles are
+// gated, and open from small links under the title, not tabs (2.36, 2026-12).
 export const LIBRARY_TABS = [
   { key: "creatives", label: "Creatives", perm: null },
   { key: "products", label: "Products", perm: "catalog.products" },
-  {
-    key: "landing-pages",
-    label: "Landing pages",
-    perm: ["catalog.landing_pages", "upload.import"],
-  },
   { key: "angles", label: "Angles", perm: "catalog.angles" },
 ] as const satisfies readonly GatedTab[];
 
-// ── Configuration (/admin/catalog) — nothing but its tabs: with none, 404. ──
+// ── Landing pages (/landing-pages) — the results are open to every member;
+// the registry (add, edit, delete) moved here from the Library (2.33,
+// 2026-12). It is also shown READ-ONLY to anyone who can upload ads — E023
+// sends uploaders there, and a hidden registry was a dead end. ─────────────
+export const LANDING_PAGES_TABS = [
+  { key: "results", label: "Results", perm: null },
+  { key: "pages", label: "All pages", perm: ["catalog.landing_pages", "upload.import"] },
+] as const satisfies readonly GatedTab[];
+
+// ── Configuration (/admin/catalog) — nothing but its tabs: with none, 404.
+// The ads rules left for Ads settings (16.12, 2026-12); the brand-wide
+// settings stay (the USD→SAR rate serves Budget and Pricing too). ──────────
 export const CONFIGURATION_TABS = [
-  { key: "rating", label: "Rate rules", perm: "config.rating" },
   { key: "brands", label: "Brands", perm: "config.brands" },
-  { key: "exclusions", label: "Exclusions", perm: "record.exclude" },
   { key: "notifications", label: "Notification routing", perm: "notify.manage" },
 ] as const satisfies readonly GatedTab[];
 
-// ── Upload ads (/uploads) — the history is readable by every member; what
-// the page OFFERS beyond it is gated: the mapping tab and three actions. ─────
-export const UPLOAD_ADS_TABS = [
-  { key: "history", label: "History", perm: null },
-  { key: "mapping", label: "CSV mapping", perm: "config.mappings" },
+// ── Ads settings (/ads-settings) — the rules that decide how ads are judged
+// and read, in ONE place (16.12, 2026-12): nothing but its tabs, with none a
+// refusal. Each tab keeps the permission it had where it lived before. ──────
+export const ADS_SETTINGS_TABS = [
+  { key: "rating", label: "Rate rules", perm: "config.rating" },
+  { key: "window", label: "Active window", perm: "config.brands" },
+  { key: "exclusions", label: "Exclusions", perm: "record.exclude" },
+  { key: "columns", label: "Column names", perm: "config.mappings" },
 ] as const satisfies readonly GatedTab[];
+
+// ── Upload ads (/uploads) — the history is readable by every member; what
+// the page OFFERS beyond it is gated: three actions. (Its column-names tab
+// moved to Ads settings, 15.29.) ────────────────────────────────────────────
 export const UPLOAD_ADS_ACTIONS = [
   "upload.import",
   "upload.rollback",
@@ -116,15 +126,13 @@ export const PRICE_STRUCTURE_ROUTES = [
  * a viewer's sidebar (unchanged; see the W3 report).
  */
 export const NAV_ROUTE_GATES = {
-  "/uploads": gatePermissions([
-    ...UPLOAD_ADS_ACTIONS,
-    ...UPLOAD_ADS_TABS.map((t) => t.perm),
-  ]),
+  "/uploads": gatePermissions([...UPLOAD_ADS_ACTIONS]),
   "/store/uploads": gatePermissions([
     ...UPLOAD_ORDERS_ACTIONS,
     ...UPLOAD_ORDERS_TABS.map((t) => t.perm),
   ]),
   "/admin/catalog": gatePermissions(CONFIGURATION_TABS.map((t) => t.perm)),
+  "/ads-settings": gatePermissions(ADS_SETTINGS_TABS.map((t) => t.perm)),
   "/admin/users": [TEAM_GATE],
   "/admin/audit": [AUDIT_GATE],
   "/price-structure/overview": [...PRICE_STRUCTURE_PERMS],
@@ -147,6 +155,8 @@ export const NAV_ROUTE_GATES = {
 export const PAGE_REFUSAL_GATES = {
   // ANY tab opens Configuration; with none it is a 404.
   "/admin/catalog": CONFIGURATION_TABS.map((t) => t.perm),
+  // ANY tab opens Ads settings; with none it refuses in the shell.
+  "/ads-settings": ADS_SETTINGS_TABS.map((t) => t.perm),
   "/admin/users": [TEAM_GATE],
   "/admin/audit": [AUDIT_GATE],
   // Every Price Structure page refuses a member holding none of its three grants.

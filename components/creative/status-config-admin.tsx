@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoTip } from "@/components/ui/info-tip";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,9 +24,24 @@ export const STATUS_WINDOW_INFO =
   "A creative is Active on a platform when it has spent within this window of that platform's latest data day. Uploads are daily-grain, so the window rounds to whole days — 24 h is the latest day only. Each brand has its own window; a change applies on the next page load.";
 
 /**
- * One brand's ACTIVE WINDOW, as a cell of the Brands table (R-068 — a single
- * per-brand number no longer takes a tab of its own): the three presets and a
- * custom hours field. The highlighted preset IS the current value (no
+ * The Ads settings → Active window row (16.12, 2026-12): its label, the ⓘ
+ * rule and the control, for the brand in the URL.
+ */
+export function ActiveWindowSetting({ brandId, hours }: { brandId: string; hours: number }) {
+  return (
+    <div className="flex items-center justify-between gap-3 flex-wrap">
+      <span className="inline-flex items-center gap-1.5 text-sm text-ink">
+        Active window
+        <InfoTip label="About the active window">{STATUS_WINDOW_INFO}</InfoTip>
+      </span>
+      <StatusWindowControl brandId={brandId} hours={hours} />
+    </div>
+  );
+}
+
+/**
+ * One brand's ACTIVE WINDOW (it was a cell of the Brands table, R-068; Ads
+ * settings since 2026-12): the three presets and a custom hours field. The highlighted preset IS the current value (no
  * "{n}h window" pill beside it); a custom value shows in the field's
  * placeholder.
  */
@@ -99,7 +115,8 @@ export function StatusWindowControl({
           }
         }}
         className={cn(
-          "h-7 w-20 text-xs",
+          // Wide enough for its own "Custom" placeholder (it showed "Custo").
+          "h-7 w-24 text-xs",
           !isPreset && !customRaw && "border-brand placeholder:text-brand",
         )}
       />

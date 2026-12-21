@@ -25,12 +25,14 @@ describe("visibleNavItems", () => {
     expect(seen).not.toContain("Audit log");
   });
 
-  it("the editor preset unlocks Upload ads and Configuration (Exclusions), not Team or Audit", () => {
+  it("the editor preset unlocks Ads settings (Exclusions), not Configuration, Team or Audit", () => {
     const seen = labels(EDITOR_PRESET);
-    expect(seen).toContain("Upload ads"); // has upload.import
-    // D18: editors hold record.exclude, so Configuration → Exclusions is
-    // theirs — the page "Excluded by rule" sends them to.
-    expect(seen).toContain("Configuration");
+    // Upload ads is a button on Ads now (15.1), in no sidebar.
+    expect(seen).not.toContain("Upload ads");
+    // D18: editors hold record.exclude, so Ads settings → Exclusions is
+    // theirs — the page "Excluded by rule" sends them to (16.12, 2026-12).
+    expect(seen).toContain("Ads settings");
+    expect(seen).not.toContain("Configuration");
     expect(seen).not.toContain("Team"); // users.manage not in preset
     expect(seen).not.toContain("Audit log");
   });
@@ -65,7 +67,7 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
     ]);
   });
 
-  it("Advertisements reads Dashboard · Library · Ads · Campaigns · Canvas · Funnel · Analyzers · Upload ads", () => {
+  it("Advertisements reads Dashboard · Library · Ads · Campaigns · Ad sets · Canvas · Funnel · Landing pages · Analyzers · Ads settings", () => {
     expect(NAV_ITEMS.filter((i) => i.group === "ads").map((i) => i.label)).toEqual([
       "Dashboard",
       "Library",
@@ -75,8 +77,11 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
       "Ad sets",
       "Canvas",
       "Funnel",
+      // Out of Analyzers, under Funnel (10.1, 2026-12).
+      "Landing pages",
       "Analyzers",
-      "Upload ads",
+      // Upload ads left for a button on Ads (15.1); the settings sit last.
+      "Ads settings",
     ]);
   });
 
@@ -88,8 +93,6 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
       "Angles",
       "Types",
       "Launches",
-      "Video",
-      "LPs",
     ]);
     expect(hub.href).toBe("/compare");
     for (const c of hub.children!.slice(1)) expect(c.href.startsWith("/trends/")).toBe(true);

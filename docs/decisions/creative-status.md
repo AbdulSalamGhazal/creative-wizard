@@ -65,9 +65,9 @@ as it stood before the restructure.*
   platform ▸ else `pause` ▸ else `new` (a social platform untouched) ▸
   else `terminated` (the Google-aside rule in the invariants). The window is per-brand `accounts.status_window_hours` (default 24;
   daily-grain data rounds up to whole days, so 24h = the latest day only),
-  editable in the Brands admin via `setStatusWindow` — an "Active window"
-  column of Configuration → Brands since R-068 (2026-11); the old Status tab
-  redirects there. Terminate/reactivate =
+  editable via `setStatusWindow` on **Ads settings → Active window** (for the
+  brand in the URL, 2026-12; it was a column of Configuration → Brands from
+  R-068, 2026-11); the old Status tab redirects there. Terminate/reactivate =
   `setCreativeTermination` (per creative×platform; since 2026-10 ONE call
   carries every platform the dialog changed — one transaction, one render,
   one audit row per platform). Render with

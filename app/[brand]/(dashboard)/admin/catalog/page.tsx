@@ -2,23 +2,14 @@ import { brandRedirect } from "@/lib/brand-redirect";
 import { auth, can } from "@/lib/auth";
 import { CONFIGURATION_TABS, passes } from "@/lib/page-gates";
 import { PageTabs } from "@/components/layout/page-tabs";
-import { getRatingConfig } from "@/db/queries/rating";
 import { brandUsdToSarRates, DEFAULT_USD_TO_SAR } from "@/db/queries/fx";
 import { brandDeliveryRates, DEFAULT_DELIVERY_RATE } from "@/db/queries/delivery-rate";
 import { getActiveAccountId, listAccounts } from "@/lib/tenant";
-import { RatingRulesAdmin } from "@/components/rating/rating-rules-admin";
 import { AccountsAdmin } from "@/components/account/accounts-admin";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
-import { ExclusionRulesAdmin } from "@/components/exclusions/exclusion-rules-admin";
 import { NotificationRoutesAdmin } from "@/components/notifications/notification-routes-admin";
 import { brandMembers, routeRecipients } from "@/db/queries/notifications";
-import { listExclusionRules } from "@/db/queries/exclusion-rules";
-import { listCampaignOptions } from "@/db/queries/campaign";
-import { listParentCampaignOptions } from "@/db/queries/parent-campaign";
-import { AD_NETWORK_LABEL } from "@/lib/campaign";
-import { plural } from "@/lib/format";
-import { listCreativeOptions } from "@/db/queries/creatives";
 import { AccessRefused } from "@/components/layout/access-refused";
 
 export const dynamic = "force-dynamic";
@@ -32,15 +23,17 @@ interface Props {
 export const metadata = { title: "Configuration" };
 
 /**
- * Configuration admin — the settings with no more natural home: Rate rules,
- * Status, Brands, Exclusions and Notifications, switched via the `?tab=` query
- * param so each section stays server-rendered. The tabs and their gates are
+ * Configuration admin — the brand-wide settings: Brands (name, look, the
+ * USD→SAR rate, the delivery rate) and Notification routing, switched via the
+ * `?tab=` query param so each section stays server-rendered. The tabs and their gates are
  * `CONFIGURATION_TABS` (lib/page-gates), which the sidebar derives from too
  * (D18): it shows Configuration exactly to whoever can open one of them.
  *
  * The 2026-09 IA pass moved the rest out to the surfaces they describe:
  * Products/Angles → the Library, CSV mapping (with Platforms merged in) → the
- * ads Uploads page, Store fields → Store uploads. MOVED_TABS keeps every old
+ * ads Uploads page, Store fields → Store uploads; in 2026-12 Rate rules,
+ * Exclusions, the Active window and Column names → Ads settings (16.12).
+ * MOVED_TABS keeps every old
  * `?tab=` URL working — those links are in people's bookmarks and in older
  * audit-log context.
  */
@@ -48,10 +41,13 @@ const MOVED_TABS: Record<string, string> = {
   products: "/library?tab=products",
   angles: "/library?tab=angles",
   tags: "/library?tab=angles", // pre-rename bookmarks (tag → angle, 2026-09)
-  platforms: "/uploads?tab=mapping", // merged into CSV mapping
-  mapping: "/uploads?tab=mapping",
+  // The ads rules moved to Ads settings (16.12, 2026-12).
+  rating: "/ads-settings?tab=rating",
+  exclusions: "/ads-settings?tab=exclusions",
+  platforms: "/ads-settings?tab=columns",
+  mapping: "/ads-settings?tab=columns",
   store_fields: "/store/uploads?tab=fields",
-  status: "/admin/catalog?tab=brands", // the Active window is a Brands column (R-068)
+  status: "/ads-settings?tab=window",
 };
 export default async function CatalogAdminPage({ searchParams }: Props) {
   const user = await auth();
@@ -87,40 +83,11 @@ export default async function CatalogAdminPage({ searchParams }: Props) {
         active={active}
       />
 
-      {active === "rating" && <RatingRulesAdmin config={await getRatingConfig()} />}
       {active === "brands" && (
         <BrandsTab />
       )}
-      {active === "exclusions" && <ExclusionsTab />}
       {active === "notifications" && <NotificationsTab />}
     </PageShell>
-  );
-}
-
-/**
- * The Exclusions tab: rule-based exclusions (record.exclude). Loads the rules
- * with live counts plus the campaign/creative pickers for the add-rule flow.
- */
-async function ExclusionsTab() {
-  const [rules, ruleParents, ruleCampaigns, ruleCreatives] = await Promise.all([
-    listExclusionRules(),
-    listParentCampaignOptions(),
-    listCampaignOptions(),
-    listCreativeOptions(),
-  ]);
-  return (
-    <ExclusionRulesAdmin
-      rules={rules}
-      // A campaign name is unique only per network, so the hint names it —
-      // with the ad-set count, which is what the rule will cover.
-      parentCampaigns={ruleParents.map((p) => ({
-        id: p.id,
-        name: p.name,
-        hint: `${AD_NETWORK_LABEL[p.network]} · ${plural(p.adSets, "ad set")}`,
-      }))}
-      campaigns={ruleCampaigns}
-      creatives={ruleCreatives.map((c) => ({ id: c.id, name: c.name, hint: c.productName }))}
-    />
   );
 }
 

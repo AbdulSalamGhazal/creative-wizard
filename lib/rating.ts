@@ -16,7 +16,7 @@
  *   otherwise (has spend, low ROAS)  → "bad"
  *
  * The rules live in the rating_rules singleton (admin-editable at
- * /admin/catalog?tab=rating). DEFAULT_RATING_RULES is the fallback when the
+ * /ads-settings?tab=rating). DEFAULT_RATING_RULES is the fallback when the
  * row hasn't been seeded yet.
  */
 

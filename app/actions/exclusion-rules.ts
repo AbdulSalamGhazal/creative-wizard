@@ -132,7 +132,7 @@ export async function createExclusionRule(input: unknown): Promise<RuleMutationR
       await notifyRoutes(tx, acct, "exclusion.rule_created", {
         title: `Exclusion rule added: ${ruleTitleDescriptor(target, resolved.label)}`,
         body: `${flipped} ${flipped === 1 ? "record" : "records"} excluded from aggregates.`,
-        href: "/admin/catalog?tab=exclusions",
+        href: "/ads-settings?tab=exclusions",
         actorUserId: user.id,
         entity: { type: "exclusion", id: rule!.id },
       });
@@ -196,7 +196,7 @@ export async function toggleExclusionRule(input: unknown): Promise<RuleMutationR
           resolved.ok ? resolved.label : null,
         )}`,
         body: `${released} ${released === 1 ? "record is" : "records are"} back in aggregates.`,
-        href: "/admin/catalog?tab=exclusions",
+        href: "/ads-settings?tab=exclusions",
         actorUserId: user.id,
         entity: { type: "exclusion", id },
       });

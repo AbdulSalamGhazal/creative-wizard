@@ -62,6 +62,13 @@
   explicit collator (`compareText`, "en"), never the runtime locale or the
   database collation. The pager reads `listCreativeSequence` (same WHERE as the
   listing, only the columns the sort needs) — never the full listing.
+- **A video's page shows its VIEWERS (17.7, 2026-12 — the Video page went):**
+  hook, hold and complete rates through the SAME `lib/metrics` fragments as
+  its Ads row (`creativeVideoFunnel`, so the two agree), and one viewer curve
+  from the 2-second view (25/50/75/100% of 2s plays — no portfolio, no top 8,
+  no "% of impressions" mode), in the dates shown, Google left out. A video
+  with no views in the dates says so instead of a flat zero curve. The MCP's
+  `get_creative` returns the same block as `video`.
 
 ## History and rationale
 

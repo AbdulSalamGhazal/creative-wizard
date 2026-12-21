@@ -145,7 +145,7 @@ as it stood before the restructure.*
     consumer owns sort/order/hidden state and backs it with the URL (for saved
     views — see the campaigns table) **or** local state (detail tables). On it:
     the **Campaigns** table (`portfolio-table.tsx`, URL-backed + views),
-    **By-angle** (`angle-rollup-table.tsx`), **Video** (`video-diagnostics-table.tsx`),
+    **By-angle** (`angle-rollup-table.tsx`), **Video** (`video-diagnostics-table.tsx`, removed with its page 2026-12),
     the **campaign row-data** table (`campaign-records-table.tsx`), and the
     creative-detail **campaigns/platform** table (`creative-campaigns-table.tsx`,
     local sort + a By campaign / By platform mode toggle; totals derived from

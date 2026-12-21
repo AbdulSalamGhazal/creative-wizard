@@ -76,13 +76,15 @@ describe("refusedRoutes — the pages whose PAGE refuses, not the sidebar's gate
   it("users.manage opens Team only", () => {
     expect(refusedRoutes((p) => p === "users.manage")).toEqual([
       "/admin/catalog",
+      "/ads-settings",
       "/admin/audit",
       ...PRICE_STRUCTURE_ROUTES,
     ]);
   });
 
-  it("ANY Configuration tab opens Configuration", () => {
+  it("ANY Ads settings tab opens Ads settings (Exclusions left Configuration)", () => {
     expect(refusedRoutes((p) => p === "record.exclude")).toEqual([
+      "/admin/catalog",
       "/admin/users",
       "/admin/audit",
       ...PRICE_STRUCTURE_ROUTES,

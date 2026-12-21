@@ -5,12 +5,12 @@ import {
   TableSkeleton,
 } from "@/components/layout/page-skeletons";
 
-/** Mirrors the page: strip, header with its range badge, the table, then the chart. */
-export default function TrendsLandingPagesLoading() {
+/** Mirrors the Results tab: strip, header with its range badge, the table, then the chart. */
+export default function LandingPagesLoading() {
   return (
     <div className="space-y-6">
       <FilterStripSkeleton />
-      <HeaderSkeleton eyebrow right />
+      <HeaderSkeleton right />
       <TableSkeleton rows={5} wide />
       <ChartCardSkeleton height="h-64" />
     </div>

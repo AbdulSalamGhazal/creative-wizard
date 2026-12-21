@@ -62,7 +62,7 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   // and get_actual_cml groups by the products list (store_products, 2026-12-02).
   "store-costs": { mcp: "tools", tools: ["get_store", "get_actual_cml"] },
   "landing-page-performance": { mcp: "tools", tools: ["get_landing_pages"] },
-  trends: { mcp: "tools", tools: ["get_trends"] },
+  trends: { mcp: "tools", tools: ["get_trends", "get_creative"] },
   // Pricing · Actual (user decision 2026-11-27, reopening 2026-11-11): the real
   // CML, against the version's active plan. get_actual_cml reads a version's
   // document only to run the page's computation; the versions themselves

@@ -70,13 +70,13 @@ function entityHref(row: AuditFeedRow): string | null {
     case "product":
       return "/library?tab=products";
     case "landing_page":
-      return "/library?tab=landing-pages";
+      return "/landing-pages?tab=pages";
     case "angle":
       return "/library?tab=angles";
     case "user":
       return "/admin/users";
     case "mapping":
-      return "/uploads?tab=mapping";
+      return "/ads-settings?tab=columns";
     default:
       return null;
   }

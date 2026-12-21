@@ -75,7 +75,7 @@ export async function addHeaderMapping(input: unknown): Promise<MutationResult> 
       .returning({ id: platformFieldMappings.id });
 
     try {
-      revalidatePath("/uploads"); // CSV mapping lives on /uploads?tab=mapping
+      revalidatePath("/ads-settings"); // Column names live on Ads settings (15.29)
     } catch (err) {
       console.warn("revalidatePath failed:", err);
     }

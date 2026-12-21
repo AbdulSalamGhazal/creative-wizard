@@ -33,8 +33,9 @@ const shortUrl = (url: string) => url.replace(/^https?:\/\//i, "").replace(/\/$/
 
 
 /**
- * The landing-page registry behind an ad name's ` @code` suffix (the Library's
- * Landing pages tab). Add or edit in one dialog; delete only while no record
+ * The landing-page registry behind an ad name's ` @code` suffix (Landing pages
+ * → All pages since 2026-12; it was a Library tab). Add or edit in one dialog;
+ * delete only while no record
  * uses the page — once one does, the code is locked too, because the ads on
  * the platforms carry it. Every page sells ONE product (2026-10-29): the
  * dialog requires one, uploads refuse another product's ad (E024), and a page

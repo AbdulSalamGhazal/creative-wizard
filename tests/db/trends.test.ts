@@ -10,13 +10,14 @@ vi.mock("@/lib/tenant", () => ({
 }));
 
 import { getActiveAccountId } from "@/lib/tenant";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { creativeAngles, performanceRecords } from "@/db/schema";
 import {
   angleRollup,
   angleByPlatform,
   typeRollup,
-  videoDiagnostics,
+  creativeVideoFunnel,
 } from "@/db/queries/trends";
 import {
   resetAndSeed,
@@ -163,13 +164,43 @@ describe("trends — type rollup", () => {
   });
 });
 
-describe("trends — video diagnostics", () => {
-  it("covers only video creatives and stays account-scoped", async () => {
-    const res = await videoDiagnostics({});
-    // CREATIVE_1 is the only video with non-excluded spend in account A.
-    expect(res.rows.every((r) => r.name !== "A-Creative-2")).toBe(true);
+describe("one video's viewers (the creative page, 17.7)", () => {
+  // Give CREATIVE_1's 2026-01-01 rows video counts; its IG 2026-01-02 row has
+  // none, so its impressions stay out of the hook rate's denominator.
+  const giveViews = async () => {
+    await db
+      .update(performanceRecords)
+      .set({ videoViews2s: 400, videoViews25: 300, videoViews50: 200, videoViews75: 100, videoViews100: 50 })
+      .where(and(eq(performanceRecords.creativeId, CREATIVE_1), eq(performanceRecords.platform, "instagram"), eq(performanceRecords.date, "2026-01-01")));
+    await db
+      .update(performanceRecords)
+      .set({ videoViews2s: 600, videoViews25: 400, videoViews50: 300, videoViews75: 200, videoViews100: 100 })
+      .where(and(eq(performanceRecords.creativeId, CREATIVE_1), eq(performanceRecords.platform, "facebook"), eq(performanceRecords.date, "2026-01-01")));
+  };
+  const RANGE = { from: "2026-01-01", to: "2026-01-02" };
+
+  it("sums the funnel and states Ads' rates from the same sums", async () => {
+    await giveViews();
+    const f = await creativeVideoFunnel(CREATIVE_1, RANGE);
+    expect(f).toMatchObject({ v2s: 1000, v25: 700, v50: 500, v75: 300, v100: 150 });
+    // Hook: 1000 2s plays over the 3000 impressions that reported video.
+    expect(f.hookRate).toBeCloseTo(1000 / 3000, 6);
+    expect(f.holdRate).toBeCloseTo(0.5, 6);
+    expect(f.completeRate).toBeCloseTo(0.15, 6);
+  });
+
+  it("reads only the dates shown", async () => {
+    await giveViews();
+    const f = await creativeVideoFunnel(CREATIVE_1, { from: "2026-01-02", to: "2026-01-02" });
+    expect(f.v2s).toBe(0);
+    expect(f.hookRate).toBeNull();
+  });
+
+  it("stays inside the active brand", async () => {
+    await giveViews();
     setAccount(ACCOUNT_B);
-    const b = await videoDiagnostics({});
-    expect(b.rows.every((r) => r.name !== "A-Creative-1")).toBe(true);
+    const f = await creativeVideoFunnel(CREATIVE_1, RANGE);
+    expect(f.v2s).toBe(0);
+    expect(f.impressions).toBe(0);
   });
 });
