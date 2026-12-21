@@ -11,8 +11,9 @@ export type Platform = (typeof platformEnum)[number];
  *  - new:        the creative has never spent anywhere.
  *  - active:     spending within the configured window on ≥1 platform.
  *  - pause:      has spent before, but not within the window on any platform.
- *  - terminated: (general) Terminated only when ALL platforms are terminated;
- *                any never-spent/untouched platform yields New.
+ *  - terminated: (general) Terminated only when Instagram, Facebook, TikTok
+ *                and Snapchat are all terminated — and Google too if the
+ *                creative ran there; any other untouched platform yields New.
  *
  * Per-platform we only surface active/pause/terminated — "new" is a
  * whole-creative "hasn't started" concept.
@@ -157,12 +158,17 @@ export function deriveCreativeStatus(
     }
   }
 
-  // "Terminated" as general ONLY when every one of the 4 platforms has been
-  // explicitly terminated. If any platform is "New" (never spent, never
+  // "Terminated" as general ONLY when every platform that counts has been
+  // explicitly terminated. If any of them is "New" (never spent, never
   // terminated), the creative still has unused potential → general = New.
+  // Google counts only once the creative has run there (2026-12, user rule):
+  // Instagram, Facebook, TikTok and Snapchat all terminated = Terminated, and
+  // Google too when it spent there. A Google it never ran on is not "unused
+  // potential" — the brand doesn't launch most creatives on Google.
   // Precedence: Active > Pause > New > Terminated.
   const hasAnyNew = platformEnum.some(
     (p) =>
+      p !== "google" &&
       !input.lastSpendByPlatform[p as Platform] &&
       !terminated.has(p as Platform),
   );
@@ -171,7 +177,7 @@ export function deriveCreativeStatus(
   if (anyActive) general = "active";
   else if (anyPause) general = "pause";
   else if (hasAnyNew) general = "new";
-  else general = "terminated"; // only when all 4 platforms are explicitly terminated
+  else general = "terminated"; // every platform that counts is explicitly terminated
 
   return { general, perPlatform };
 }

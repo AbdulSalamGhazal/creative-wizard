@@ -473,7 +473,7 @@ async function main() {
     .insert(ratingRules)
     .values({
       accountId: DEFAULT_ACCOUNT_ID,
-      minSpend: "500",
+      minSpend: "300",
       goodRoas: "9",
       decentRoas: "7",
     })

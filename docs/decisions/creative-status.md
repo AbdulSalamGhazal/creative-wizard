@@ -30,6 +30,10 @@
   scan — a `MAX(date) FILTER (WHERE date <= day)` per day over
   `date <= latest day` — never a pair of scans per day (2026-11).
 - Terminated is manual, sticky, and per creative×platform.
+- **General Terminated sets Google aside (2026-12, user rule).** A creative
+  reads Terminated when Instagram, Facebook, TikTok and Snapchat are all
+  terminated — and Google too ONLY if it ran there. A Google it never spent
+  on is not unused potential; any other untouched platform keeps it New.
 - The Library's status STRIP is a FACET of the listing: counted after every
   other filter and BEFORE the status filter, so selecting one chip can never
   zero the others.
@@ -58,8 +62,8 @@ as it stood before the restructure.*
   query's `spend > 0` so a trailing $0 day can't mislabel a recent spender as
   Pause — uploads are per-platform, so freshness differs per channel) — never a
   single global "today"/max-date. General status is a roll-up: `active` if active on any
-  platform ▸ else `pause` ▸ else `terminated` (terminated everywhere it ran) ▸
-  else `new`. The window is per-brand `accounts.status_window_hours` (default 24;
+  platform ▸ else `pause` ▸ else `new` (a social platform untouched) ▸
+  else `terminated` (the Google-aside rule in the invariants). The window is per-brand `accounts.status_window_hours` (default 24;
   daily-grain data rounds up to whole days, so 24h = the latest day only),
   editable in the Brands admin via `setStatusWindow` — an "Active window"
   column of Configuration → Brands since R-068 (2026-11); the old Status tab

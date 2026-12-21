@@ -31,7 +31,7 @@ import { LevelSwitch } from "@/components/filters/level-switch";
 
 export const dynamic = "force-dynamic";
 
-const TRAILING_DAYS_DEFAULT = 30;
+const TRAILING_DAYS_DEFAULT = 7; // every Ads page opens on the last 7 days (2026-12)
 
 type SearchParams = Record<string, string | string[] | undefined>;
 export const metadata = { title: "Funnel" };
@@ -44,7 +44,8 @@ export default async function FunnelPage({
   const params = await searchParams;
   const [products, angles] = await Promise.all([listProducts(), listAllAngles()]);
   // Remembered filters (D20): only the ones this page's queries apply.
-  const applies = ["platforms", "productIds"] as const;
+  // Type and Angles apply here too (2026-12).
+  const applies = ["platforms", "productIds", "types", "angles"] as const;
   const resolved = await resolveStripFilters(params, {
     keys: applies,
     platforms: PLATFORMS_WITH_CREATIVES,
@@ -56,6 +57,8 @@ export default async function FunnelPage({
     to: pickFirst(params.to),
     productIds: resolved.productIds,
     platforms: resolved.platforms,
+    types: resolved.types,
+    angles: resolved.angles,
     includeExcluded: pickFirst(params.includeExcluded),
   });
 
@@ -76,6 +79,8 @@ export default async function FunnelPage({
     to,
     platforms: parsed.platforms.length > 0 ? parsed.platforms : undefined,
     productIds: parsed.productIds.length > 0 ? parsed.productIds : undefined,
+    types: parsed.types.length > 0 ? parsed.types : undefined,
+    angles: parsed.angles.length > 0 ? parsed.angles : undefined,
     includeExcluded,
   };
 

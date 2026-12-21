@@ -25,7 +25,9 @@
   restore the `fitView` prop.
 - **THE LENS RECOLOURS, IT NEVER RESTATES.** `?lens=rate` colours each pairing
   by its RATE — `pairRate` = the system's one rule (`rateBlock`) over the
-  pair's own RANGE sums (Σrevenue ÷ Σspend), judged by the AD SET's platform
+  pair's FAIR TEST (its first 5 days of spend in that ad set — or campaign,
+  folded — `db/queries/fair-test.ts`, 2026-12; the ROAS SHOWN stays the
+  range's Σrevenue ÷ Σspend), judged by the AD SET's platform
   rules (`rulesForScope`: override, else the brand default; a folded campaign
   pairing per platform — `pairVerdict`, below), same min spend as
   Summary. No new scale, no CPA lens (no CPA thresholds exist). Width, dash
@@ -78,8 +80,8 @@
 - **BY ANGLE: clusters are angles, chips are WHOLE creatives** (`?view=angle`).
   A creative with several angles is a chip in each, so angle headers overlap
   and never add up to the brand total (the header's tooltip and the legend
-  say so). A chip's spend / ROAS / Rate are the creative's own over all its
-  campaigns (`creativeRate`: Summary's scope — one platform filtered → its
+  say so). A chip's spend / ROAS are the creative's own over all its
+  campaigns, its Rate its fair test (`creativeRate`: Summary's scope — one platform filtered → its
   rules, else the brand default); `live` = spending in ANY campaign now. An
   angle header (`a:<name>`, `a:` = "No angle") is not an entity: a click
   lights its cluster and opens nothing, and it never enters `?focus=`.

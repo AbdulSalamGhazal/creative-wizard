@@ -23,7 +23,7 @@ import { AdDataGate } from "@/components/ui/no-ad-data-state";
 
 export const dynamic = "force-dynamic";
 
-const TRAILING_DAYS_DEFAULT = 30;
+const TRAILING_DAYS_DEFAULT = 7; // every Ads page opens on the last 7 days (2026-12)
 
 type SearchParams = Record<string, string | string[] | undefined>;
 export const metadata = { title: "Analyzers · Video" };

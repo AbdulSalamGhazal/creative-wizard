@@ -28,7 +28,7 @@ import { STRIP_FILTER_KEYS, dashboardFiltersSchema } from "@/validators/filters"
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
 import { pickFirst } from "@/lib/url";
 
-const TRAILING_DAYS_DEFAULT = 30;
+const TRAILING_DAYS_DEFAULT = 7; // every Ads page opens on the last 7 days (2026-12)
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

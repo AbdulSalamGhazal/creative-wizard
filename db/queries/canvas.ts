@@ -27,6 +27,7 @@ import {
 } from "@/lib/creative-status";
 import { sortStages, splitStageFilter } from "@/lib/funnel-stages";
 import { getRatingConfig } from "@/db/queries/rating";
+import { fairTestFor, getFairTests } from "@/db/queries/fair-test";
 import {
   CANVAS_MAX_NODES,
   campaignHealth,
@@ -181,7 +182,7 @@ export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
     before.push(inArray(performanceRecords.platform, f.platforms));
   }
 
-  const [rows, creativeStatuses, campaignStatuses, freshness, windowHours, ratingConfig, registry] = await Promise.all([
+  const [rows, creativeStatuses, campaignStatuses, freshness, windowHours, ratingConfig, registry, fairTests] = await Promise.all([
     db
       .select({
         campaignId: campaigns.id,
@@ -231,6 +232,8 @@ export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
           .from(campaigns)
           .where(eq(campaigns.accountId, acct))
       : Promise.resolve([] as Array<{ id: string; parentId: string | null }>),
+    // The Rate's block: every pairing's and creative's fair test (2026-12).
+    getFairTests(Boolean(f.includeExcluded)),
   ]);
   // Who spent before the range — asked only of what the scan DREW, one
   // EXISTS probe each (it stops at the first earlier spend), never a DISTINCT
@@ -331,7 +334,16 @@ export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
   /** A campaign-side node's spend per platform — picks the one it is marked by. */
   const platformSpend = new Map<string, Map<string, number>>();
   const objectivesOf = new Map<string, string[]>();
-  const verdictCtx = { freshness, windowDays, ratingConfig };
+  // The Rate is the pairing's FAIR TEST — the creative's first days of spend
+  // in that ad set (or campaign, folded), never the range sums (2026-12).
+  const byRow = level === "campaign" ? fairTests.byCampaign : fairTests.byAdSet;
+  const verdictCtx = {
+    freshness,
+    windowDays,
+    ratingConfig,
+    fairTest: (p: { creativeId?: string; rowId?: string }) =>
+      byRow.get(`${p.creativeId}|${p.rowId}`) ?? null,
+  };
 
   for (const pair of canvasPairs(scan, level)) {
     const { spend, conversions, revenue, firstSpendDay: first } = pair;
@@ -431,7 +443,12 @@ export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
 
   // The CREATIVE's own Rate (By angle's chip colour), over its summed totals.
   for (const n of creativeNodes.values()) {
-    Object.assign(n, creativeRate(n, f.platforms, ratingConfig));
+    Object.assign(
+      n,
+      creativeRate(n, f.platforms, ratingConfig, (scope) =>
+        fairTestFor(fairTests, n.creativeId, scope) ?? null,
+      ),
+    );
   }
 
   // A first in-range day is a LAUNCH only if nothing spent before the range.

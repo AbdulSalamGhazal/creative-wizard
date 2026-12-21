@@ -2,6 +2,7 @@ import { and, asc, between, desc, eq, gt, inArray, sql, type SQL } from "drizzle
 import { db } from "@/lib/db";
 import {
   campaigns,
+  creativeAngles,
   creatives,
   parentCampaigns,
   performanceRecords,
@@ -53,7 +54,29 @@ export interface FunnelFilters {
   to: string;
   platforms?: Platform[];
   productIds?: string[];
+  /** Creative types (2026-12: Type works on Funnel). */
+  types?: string[];
+  /** Angles — a row counts when its creative has ANY of them (EXISTS, so a
+   *  creative with two chosen angles is never counted twice). */
+  angles?: string[];
   includeExcluded?: boolean;
+}
+
+/** The creative-side filters every Funnel query applies (each joins creatives). */
+function creativeConds(f: FunnelFilters): SQL[] {
+  const c: SQL[] = [];
+  if (f.productIds && f.productIds.length > 0) {
+    c.push(inArray(creatives.productId, f.productIds));
+  }
+  if (f.types && f.types.length > 0) {
+    c.push(inArray(creatives.type, f.types as (typeof creatives.type.enumValues)[number][]));
+  }
+  if (f.angles && f.angles.length > 0) {
+    c.push(
+      sql`EXISTS (SELECT 1 FROM ${creativeAngles} WHERE ${creativeAngles.creativeId} = ${performanceRecords.creativeId} AND ${inArray(creativeAngles.angle, f.angles)})`,
+    );
+  }
+  return c;
 }
 
 const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
@@ -81,9 +104,7 @@ function whereFor(f: FunnelFilters, acct: string): SQL {
   if (f.platforms && f.platforms.length > 0) {
     c.push(inArray(performanceRecords.platform, f.platforms));
   }
-  if (f.productIds && f.productIds.length > 0) {
-    c.push(inArray(creatives.productId, f.productIds));
-  }
+  c.push(...creativeConds(f));
   return and(...c)!;
 }
 
@@ -773,9 +794,7 @@ async function funnelFirstDay(
   if (f.platforms && f.platforms.length > 0) {
     c.push(inArray(performanceRecords.platform, f.platforms));
   }
-  if (f.productIds && f.productIds.length > 0) {
-    c.push(inArray(creatives.productId, f.productIds));
-  }
+  c.push(...creativeConds(f));
   const [row] = await db
     .select({ min: sql<string | null>`MIN(${performanceRecords.date})` })
     .from(performanceRecords)

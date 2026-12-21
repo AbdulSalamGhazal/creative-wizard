@@ -756,7 +756,7 @@ export const ratingRules = pgTable(
   {
     // One default-rating row per brand (was a global id=1 singleton).
     accountId: accountId(),
-    minSpend: numeric("min_spend", { precision: 14, scale: 2 }).notNull().default("500"),
+    minSpend: numeric("min_spend", { precision: 14, scale: 2 }).notNull().default("300"),
     goodRoas: numeric("good_roas", { precision: 10, scale: 2 }).notNull().default("4"),
     decentRoas: numeric("decent_roas", { precision: 10, scale: 2 }).notNull().default("2"),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -780,7 +780,7 @@ export const platformRatingRules = pgTable(
   {
     accountId: accountId(),
     platform: varchar("platform", { length: 16, enum: platformEnum }).notNull(),
-    minSpend: numeric("min_spend", { precision: 14, scale: 2 }).notNull().default("500"),
+    minSpend: numeric("min_spend", { precision: 14, scale: 2 }).notNull().default("300"),
     goodRoas: numeric("good_roas", { precision: 10, scale: 2 }).notNull().default("4"),
     decentRoas: numeric("decent_roas", { precision: 10, scale: 2 }).notNull().default("2"),
     updatedAt: timestamp("updated_at", { withTimezone: true })

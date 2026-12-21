@@ -1,13 +1,14 @@
 /**
  * Creative rating shown on /summary.
  *
- * A rating is derived live from a metric block's ROAS, gated by a minimum
- * spend so low-spend (barely-tested) creatives read as N/A rather than being
- * judged on noise. The same global cutoffs apply to each platform's own
- * values and to the blended total.
+ * A rating is derived live from the ROAS of a creative's FAIR TEST — its
+ * first FAIR_TEST_DAYS days of spend — gated by a minimum spend in those days
+ * so a barely-tested creative reads N/A rather than being judged on noise.
+ * The same global cutoffs apply to each platform's own values and to the
+ * blended total.
  *
  *   no data / block missing          → "na"
- *   spend < minSpend                 → "na"   (not enough spend to judge)
+ *   spend < minSpend                 → "na"   (no fair test yet)
  *   ROAS unknown (null)              → "na"
  *   ROAS >= goodRoas                 → "good"
  *   ROAS >= decentRoas               → "decent"
@@ -41,7 +42,7 @@ export interface RatingRules {
 }
 
 export const DEFAULT_RATING_RULES: RatingRules = {
-  minSpend: 500,
+  minSpend: 300,
   goodRoas: 4,
   decentRoas: 2,
 };
@@ -70,6 +71,16 @@ export function rulesForScope(config: RatingConfig, scope: string): RatingRules 
   return config.byPlatform[scope] ?? config.default;
 }
 
+/**
+ * THE FAIR TEST (2026-12, user rule): a creative is judged on its FIRST
+ * `FAIR_TEST_DAYS` days of spend — from the first day it spent, in that scope
+ * (a platform, the combined total, an ad set, a campaign) — and only once it
+ * spent at least `minSpend` there. The verdict is therefore the same whatever
+ * dates a page shows; the block a Rate is computed from comes from
+ * `db/queries/fair-test.ts`, never from the page's range sums.
+ */
+export const FAIR_TEST_DAYS = 5;
+
 /** The minimal shape needed to rate a block. */
 export interface RatableBlock {
   spend: number;
@@ -87,27 +98,6 @@ export function rateBlock(
   if (block.roas >= rules.decentRoas) return "decent";
   return "bad";
 }
-
-/**
- * Rating lookback window (Dashboard "Spend by rating"). The bars always show
- * the SELECTED-range spend, but each creative's rating can be judged over a
- * WIDER window so a tight range doesn't leave everything N/A (too little spend
- * to clear `minSpend`). The window extends backward from the range start to
- * its end: e.g. range 14–15 with "7d" rates over days 7–15.
- *
- *   7d / 30d  → selected range + N days before its start
- *   life      → all history up to the range end (no lower bound)
- *   none      → the selected range only (rating == displayed spend window)
- */
-export const RATING_WINDOWS = ["7d", "30d", "life", "none"] as const;
-export type RatingWindow = (typeof RATING_WINDOWS)[number];
-
-export const RATING_WINDOW_LABEL: Record<RatingWindow, string> = {
-  "7d": "7d",
-  "30d": "30d",
-  life: "Lifetime",
-  none: "None",
-};
 
 /** Display label + Tailwind classes per rating. SOLID-filled (vs the outlined
  *  status chips) so Rate is instantly distinguishable: green = Good ▸ amber =

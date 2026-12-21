@@ -52,9 +52,11 @@ import {
   DEFAULT_RATING_CONFIG,
   rateBlock,
   rulesForScope,
+  type RatableBlock,
   type RatingConfig,
 } from "@/lib/rating";
 import { getActiveAccountId } from "@/lib/tenant";
+import { fairTestFor, getFairTests } from "@/db/queries/fair-test";
 import { resolveSummarySort, sortSummaryRows } from "@/lib/summary-sort";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { splitPriorityFilter } from "@/lib/priority";
@@ -179,10 +181,17 @@ export interface SummaryRow {
   perPlatform: Partial<Record<Platform, PlatformMetricBlock>>;
   /**
    * Cross-platform blended total. Same shape as a platform block but each
-   * value is the weighted aggregate across all SELECTED platforms (not
-   * across all platforms in the database).
+   * value is the weighted aggregate across EVERY creative platform
+   * (`PLATFORMS_WITH_CREATIVES`), whichever platform columns are shown.
    */
   total: PlatformMetricBlock;
+  /**
+   * The FAIR-TEST blocks the Rate is judged on (2026-12): per shown platform
+   * and "total", the creative's first days of spend there
+   * (`db/queries/fair-test.ts`) — never the range sums above. Absent = it
+   * never spent there.
+   */
+  fairTest: Partial<Record<Platform | "total", RatableBlock>>;
 }
 
 export interface SummaryResult {
@@ -557,7 +566,10 @@ export async function listCreativeSummary(
   // internally, from the request's shared status inputs. The map covers the
   // whole brand and every read is a keyed lookup, so it needs no id list.
   // A creative absent from the map = "new" (see statusFor).
-  const sMap = await creativeStatusMap();
+  const [sMap, fairTests] = await Promise.all([
+    creativeStatusMap(),
+    getFairTests(Boolean(filters.includeExcluded)),
+  ]);
 
   // Reshape — pull each row's per-platform fields into a nested block.
   const rows: SummaryRow[] = rawRows.map((row) => {
@@ -586,6 +598,11 @@ export async function listCreativeSummary(
       };
     }
     const dyn = statusFor(sMap, r.creativeId as string);
+    const fairTest: SummaryRow["fairTest"] = {};
+    for (const scope of [...selectedPlatforms, "total" as const]) {
+      const b = fairTestFor(fairTests, r.creativeId as string, scope);
+      if (b) fairTest[scope] = b;
+    }
     return {
       creativeId: r.creativeId as string,
       name: r.name as string,
@@ -604,6 +621,7 @@ export async function listCreativeSummary(
       createdAt: toIso(r.createdAt),
       angles: anglesByCreative.get(r.creativeId as string) ?? [],
       perPlatform,
+      fairTest,
       total: {
         spend: num(r.totalSpend),
         impressions: num(r.totalImpressions),
@@ -652,14 +670,13 @@ export async function listCreativeSummary(
   // Rating-based filter + sort (both derived from spend/ROAS in JS). Each
   // scope resolves to its own rules — a platform's override, else the default.
   const config = filters.ratingConfig ?? DEFAULT_RATING_CONFIG;
-  const blockFor = (row: SummaryRow, scope: string) =>
-    scope === "total" ? row.total : row.perPlatform[scope as Platform];
-
   const rate = filters.rateFilter;
   if (rate && rate.ratings.length > 0 && scopeOk(rate.scope)) {
     const want = new Set(rate.ratings);
     filteredRows = filteredRows.filter((r) =>
-      want.has(rateBlock(blockFor(r, rate.scope), rulesForScope(config, rate.scope))),
+      want.has(
+        rateBlock(r.fairTest[rate.scope as Platform | "total"], rulesForScope(config, rate.scope)),
+      ),
     );
   }
 

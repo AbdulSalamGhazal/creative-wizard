@@ -6,6 +6,7 @@ import {
   deriveCreativeStatus,
   hoursToWindowDays,
   isoMinusDays,
+  type Platform,
 } from "@/lib/creative-status";
 
 describe("hoursToWindowDays", () => {
@@ -147,6 +148,39 @@ describe("deriveCreativeStatus — general roll-up (active ▸ pause ▸ new ▸
       ctx,
     );
     expect(r.general).toBe("terminated");
+  });
+
+  it("Google aside (2026-12): the four social platforms terminated and Google never run → general terminated", () => {
+    const r = deriveCreativeStatus(
+      {
+        lastSpendByPlatform: {},
+        terminatedPlatforms: ["instagram", "facebook", "tiktok", "snapchat"],
+      },
+      ctx,
+    );
+    expect(r.general).toBe("terminated");
+  });
+
+  it("Google aside: a creative that RAN on Google still needs Google terminated", () => {
+    const input = {
+      lastSpendByPlatform: { google: "2026-05-01" },
+      terminatedPlatforms: ["instagram", "facebook", "tiktok", "snapchat"] as Platform[],
+    };
+    expect(deriveCreativeStatus(input, ctx).general).toBe("pause");
+    expect(
+      deriveCreativeStatus(
+        { ...input, terminatedPlatforms: [...input.terminatedPlatforms, "google"] },
+        ctx,
+      ).general,
+    ).toBe("terminated");
+  });
+
+  it("Google aside: one social platform still untouched → general new", () => {
+    const r = deriveCreativeStatus(
+      { lastSpendByPlatform: {}, terminatedPlatforms: ["instagram", "facebook", "tiktok"] },
+      ctx,
+    );
+    expect(r.general).toBe("new");
   });
 
   it("STATUS_ORDER ranks most-relevant first: active ▸ pause ▸ new ▸ terminated", () => {

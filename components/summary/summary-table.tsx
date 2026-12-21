@@ -15,7 +15,9 @@ import { METRIC_LABEL } from "@/lib/metric-labels";
 import {
   RATING_META,
   rateBlock,
+  FAIR_TEST_DAYS,
   rulesForScope,
+  type RatableBlock,
   type RatingConfig,
 } from "@/lib/rating";
 import type {
@@ -521,8 +523,6 @@ export function SummaryTable({
         g === "total"
           ? "Blended"
           : (PLATFORM_LABEL[g as keyof typeof PLATFORM_LABEL] ?? g);
-      const blockOf = (r: SummaryRow) =>
-        g === "total" ? r.total : r.perPlatform[g as keyof typeof r.perPlatform];
       // The Rate leads each group, as on screen (user decision, 2026-12).
       const rateCol: CsvColumn<SummaryRow>[] = showRate
         ? [
@@ -530,7 +530,9 @@ export function SummaryTable({
               key: `${g}:rate`,
               label: `${groupLabel} Rate`,
               value: (r: SummaryRow) =>
-                RATING_META[rateBlock(blockOf(r), rulesForScope(ratingConfig, g))].label,
+                RATING_META[
+                  rateBlock(r.fairTest[g as keyof SummaryRow["fairTest"]], rulesForScope(ratingConfig, g))
+                ].label,
             },
           ]
         : [];
@@ -835,6 +837,7 @@ export function SummaryTable({
                       ? r.total
                       : r.perPlatform[g as keyof typeof r.perPlatform]
                   }
+                  fairTest={r.fairTest[g as keyof SummaryRow["fairTest"]]}
                   // Per-platform status. Undefined for "total" (blended) → no dot.
                   // Undefined for a selected platform → creative never ran there → New.
                   platformStatus={
@@ -1024,7 +1027,7 @@ function RateAndMetricsHead({
           )}
           <th
             className="font-medium px-3 py-2 whitespace-nowrap text-center"
-            title="Derived from ROAS and the spend gate in Configuration → Rate rules."
+            title={`Judged on the creative's first ${FAIR_TEST_DAYS} days of spend: their ROAS, once they reach the minimum spend in Configuration → Rate rules.`}
             aria-sort={ariaSort(sort.key === `${scope}.rate`, sort.dir)}
           >
             <SortLink
@@ -1100,6 +1103,7 @@ function SortableTh({
 function RateAndMetricsCells({
   scope,
   block,
+  fairTest,
   platformStatus,
   showRate,
   ratingConfig,
@@ -1108,6 +1112,8 @@ function RateAndMetricsCells({
 }: {
   scope: string;
   block: PlatformMetricBlock | undefined;
+  /** The fair-test block the Rate is judged on (never the range block). */
+  fairTest: RatableBlock | undefined;
   /** This creative's status on this platform.
    *  undefined → "total" group (no dot); "new" → never ran on this platform. */
   platformStatus?: PlatformStatus | "new";
@@ -1130,7 +1136,7 @@ function RateAndMetricsCells({
             {statusSquare}
           </td>
           <td className="px-3 py-2 text-center whitespace-nowrap">
-            <RateChip block={block} rules={rulesForScope(ratingConfig, scope)} />
+            <RateChip block={fairTest} rules={rulesForScope(ratingConfig, scope)} />
           </td>
         </>
       )}

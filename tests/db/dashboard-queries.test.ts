@@ -16,7 +16,7 @@ import { db } from "@/lib/db";
 import { creativePlatformOverrides, creatives, performanceRecords } from "@/db/schema";
 import { and, sql } from "drizzle-orm";
 import {
-  creativeDimensionWindows,
+  creativeDimensionSpend,
   dashboardKpis,
   filteredPlatformFirstDays,
 } from "@/db/queries/performance";
@@ -27,7 +27,7 @@ import {
   platformHorizons,
 } from "@/db/queries/series-bounds";
 import { creativeStatusMap } from "@/db/queries/creative-status";
-import { CREATIVE_1, CREATIVE_2, CREATIVE_B, USER, resetAndSeed } from "./fixtures";
+import { CAMPAIGN_2, CREATIVE_1, CREATIVE_2, CREATIVE_B, USER, resetAndSeed } from "./fixtures";
 
 /**
  * W2-3 (2026-10): the Dashboard's rating windows went from FOUR scans to one
@@ -43,63 +43,41 @@ import { CREATIVE_1, CREATIVE_2, CREATIVE_B, USER, resetAndSeed } from "./fixtur
  */
 
 const setAccount = (id: string) => vi.mocked(getActiveAccountId).mockResolvedValue(id);
-const byBlock = (rows: Array<{ creativeId: string; key: string; spend: number; roas: number | null }>) =>
-  Object.fromEntries(rows.map((r) => [`${r.creativeId}|${r.key}`, [r.spend, r.roas]]));
 
 beforeAll(async () => {
   await resetAndSeed();
 });
 beforeEach(() => setAccount(ACCOUNT_A));
 
-describe("creativeDimensionWindows — the rating windows in one scan", () => {
+describe("creativeDimensionSpend — the range's spend per (creative, entity) for Spend by rating", () => {
   const filters = { from: "2026-01-02", to: "2026-01-02" };
+  const bySpend = (rows: Array<{ creativeId: string; key: string; entityId: string; spend: number }>) =>
+    Object.fromEntries(rows.map((r) => [`${r.creativeId}|${r.key}|${r.entityId}`, r.spend]));
 
-  it("the selected range is a component-sum block per (creative, platform)", async () => {
-    const { selected } = await creativeDimensionWindows(filters, "platform", [1, 30, null]);
-    expect(byBlock(selected)).toEqual({ [`${CREATIVE_1}|instagram`]: [100, 5] });
-  });
-
-  it("a lookback widens the START only (BETWEEN from − n AND to)", async () => {
-    const { windows } = await creativeDimensionWindows(filters, "platform", [1, 30, null]);
-    const widened = {
-      [`${CREATIVE_1}|instagram`]: [200, 5],
-      [`${CREATIVE_1}|facebook`]: [200, 5],
-    };
-    expect(byBlock(windows.get(1)!)).toEqual(widened);
-    expect(byBlock(windows.get(30)!)).toEqual(widened);
-  });
-
-  it("lifetime has NO date bound — not even the range end — like the query it replaced", async () => {
-    const { selected, windows } = await creativeDimensionWindows(
-      { ...filters, includeExcluded: true },
-      "platform",
-      [null],
-    );
-    // C2's only row is 2026-01-03, after `to`: lifetime sees it, the range doesn't.
-    const life = byBlock(windows.get(null)!);
-    expect(life[`${CREATIVE_2}|instagram`]?.[0]).toBeCloseTo(1000, 4);
-    expect(life[`${CREATIVE_2}|instagram`]?.[1]).toBeCloseTo(9.999, 4);
-    expect(byBlock(selected)[`${CREATIVE_2}|instagram`]).toBeUndefined();
+  it("the selected range only — the Rate no longer widens it (fair test, 2026-12)", async () => {
+    expect(bySpend(await creativeDimensionSpend(filters, "platform"))).toEqual({
+      [`${CREATIVE_1}|instagram|instagram`]: 100,
+    });
   });
 
   it("keeps the excluded rows out by default, and stays inside the active brand", async () => {
-    const { windows } = await creativeDimensionWindows(filters, "platform", [null]);
-    const ids = new Set(windows.get(null)!.map((r) => r.creativeId));
+    const all = { from: "2026-01-01", to: "2026-01-31" };
+    const ids = new Set((await creativeDimensionSpend(all, "platform")).map((r) => r.creativeId));
     expect(ids.has(CREATIVE_2)).toBe(false);
     expect(ids.has(CREATIVE_B)).toBe(false);
     setAccount(ACCOUNT_B);
-    const b = await creativeDimensionWindows(filters, "platform", [null]);
-    expect(byBlock(b.windows.get(null)!)).toEqual({ [`${CREATIVE_B}|instagram`]: [777, 700 / 777] });
+    expect(bySpend(await creativeDimensionSpend(all, "platform"))).toEqual({
+      [`${CREATIVE_B}|instagram|instagram`]: 777,
+    });
   });
 
-  it("groups by campaign NAME when a platform is pinned", async () => {
-    const { windows } = await creativeDimensionWindows(
-      { ...filters, platforms: ["facebook"] },
+  it("an ad set row carries the ad set's id — the fair-test key", async () => {
+    const rows = await creativeDimensionSpend(
+      { from: "2026-01-01", to: "2026-01-31", platforms: ["facebook"] },
       "campaign",
-      [30],
     );
-    expect(byBlock(windows.get(30)!)).toEqual({
-      [`${CREATIVE_1}|Camp Two ➤ Broad (FB)`]: [200, 5],
+    expect(bySpend(rows)).toEqual({
+      [`${CREATIVE_1}|Camp Two ➤ Broad (FB)|${CAMPAIGN_2}`]: 200,
     });
   });
 });

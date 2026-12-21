@@ -36,6 +36,9 @@ interface FilterStripProps {
   angles?: string[];
   /** Hide the Type filter — e.g. on the video-only diagnostics page. */
   hideType?: boolean;
+  /** Hide the Angles filter — the Angles and Types pages compare angles and
+   *  types themselves, so neither filters them (2026-12). */
+  hideAngles?: boolean;
   /**
    * Which platforms the Platform filter offers. `"creative"` narrows it to
    * `PLATFORMS_WITH_CREATIVES` — for the creative-granularity pages (by-angle,
@@ -74,6 +77,7 @@ export function FilterStrip({
   angles = [],
   includeExcludedDefault,
   hideType = false,
+  hideAngles = false,
   platformScope = "all",
   defaultFrom,
   defaultTo,
@@ -85,7 +89,11 @@ export function FilterStrip({
   // shows, and every change to a remembered key is written through — the
   // same mechanism every FilterShell page uses, sharing keys with them.
   const { searchParams, update, get } = useFilterParams(resolvedFilters);
-  const remembered = applies ?? STRIP_FILTER_KEYS.filter((k) => !(hideType && k === "types"));
+  const remembered =
+    applies ??
+    STRIP_FILTER_KEYS.filter(
+      (k) => !(hideType && k === "types") && !(hideAngles && k === "angles"),
+    );
   setPersistedKeys(remembered);
 
   const from = searchParams.get("from");
@@ -99,8 +107,8 @@ export function FilterStrip({
       ? rawIncludeExcluded === "1"
       : (includeExcludedDefault ?? false);
   const productIds = csv(get("productIds"));
-  const types = csv(get("types"));
-  const selectedAngles = csv(get("angles"));
+  const types = hideType ? [] : csv(get("types"));
+  const selectedAngles = hideAngles ? [] : csv(get("angles"));
 
   const selectedPlatforms = useMemo(
     () => (platformsParam ? platformsParam.split(",").filter(Boolean) : []),
@@ -269,6 +277,7 @@ export function FilterStrip({
         </FilterPill>
       )}
 
+      {!hideAngles && (
       <FilterPill
         icon={Tag}
         label="Angles"
@@ -296,6 +305,7 @@ export function FilterStrip({
           </DropdownMenuContent>
         )}
       </FilterPill>
+      )}
     </>
   );
 

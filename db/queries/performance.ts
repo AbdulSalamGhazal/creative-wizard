@@ -1068,71 +1068,39 @@ export async function creativeMetricRows(
     .filter((r) => r.spend > 0);
 }
 
-export interface CreativeDimensionPoint {
+export interface CreativeDimensionSpend {
   creativeId: string;
   key: string; // platform value or campaign name
+  /** What the row is judged IN: the platform, the ad set's id or the
+   *  campaign's id — the fair-test lookup key (db/queries/fair-test.ts). */
+  entityId: string;
   spend: number;
-  roas: number | null;
 }
 
-/** One rating lookback: `null` = lifetime (no lower bound — and no upper). */
-export type DimensionWindow = number | null;
-
 /**
- * `creativeDimensionPoints` for the selected range AND every rating lookback
- * window, in ONE scan (W2-3, 2026-10 — the Dashboard ran it four times).
- *
- * Each window is a FILTER over the same grouped rows, built with
- * `scopedMetrics` from lib/metrics.ts, so every number is still a component
- * sum (`SUM(conversion_value) FILTER … / NULLIF(SUM(spend) FILTER …, 0)`) —
- * exactly what the four separate queries computed. The windows reproduce
- * `buildBaseConditions` precisely: a window with a lower bound is
- * `date BETWEEN from − n AND to`; the lifetime window (`null`) has NO date
- * bound at all, as `{ ...filters, from: undefined }` had before.
+ * Each creative's spend per breakdown key over the SELECTED range — the
+ * Dashboard's "Spend by rating" buckets it by the creative's Rate there. The
+ * Rate comes from the fair test (its first days of spend, 2026-12), so the
+ * old lookback windows this query once carried are gone: the range decides
+ * the spend shown, never the verdict.
  */
-export async function creativeDimensionWindows(
+export async function creativeDimensionSpend(
   filters: KpiFilters,
   dimension: BreakdownDimension,
-  lookbacks: readonly DimensionWindow[],
-): Promise<{
-  selected: CreativeDimensionPoint[];
-  windows: Map<DimensionWindow, CreativeDimensionPoint[]>;
-}> {
-  const { conditions, needsCreativeJoin, needsAngleJoin, acct } = await buildBaseConditions({
-    ...filters,
-    from: undefined,
-    to: undefined,
-  });
-  const bounded = Boolean(filters.from && filters.to);
-  const minusDays = (iso: string, days: number) => {
-    const d = new Date(`${iso}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - days);
-    return d.toISOString().slice(0, 10);
-  };
-  /** The block for one window — null bounds = every row (no FILTER). */
-  const block = (from: string | null) => {
-    if (!bounded || from === null) return { spend: sumSpend, roas };
-    const m = scopedMetrics(between(performanceRecords.date, from, filters.to!));
-    return { spend: m.spend, roas: m.roas };
-  };
-  const specs: Array<{ id: string; w: DimensionWindow | "selected"; sql: ReturnType<typeof block> }> = [
-    { id: "s", w: "selected", sql: block(filters.from ?? null) },
-    ...lookbacks.map((w, i) => ({
-      id: `w${i}`,
-      w,
-      sql: block(w === null || !filters.from ? null : minusDays(filters.from, w)),
-    })),
-  ];
-
+): Promise<CreativeDimensionSpend[]> {
+  const { conditions, needsCreativeJoin, needsAngleJoin, acct } = await buildBaseConditions(filters);
   const dim = breakdownDim(dimension, acct, filters.platforms);
   const columns: Record<string, SQL | AnyPgColumn> = {
     creativeId: performanceRecords.creativeId,
     key: dim.key,
+    entityId:
+      dimension === "platform"
+        ? performanceRecords.platform
+        : dimension === "campaign"
+          ? campaigns.id
+          : parentCampaigns.id,
+    spend: sumSpend,
   };
-  for (const s of specs) {
-    columns[`${s.id}_spend`] = s.sql.spend;
-    columns[`${s.id}_roas`] = s.sql.roas;
-  }
 
   let q = db.select(columns).from(performanceRecords).$dynamic();
   if (needsCreativeJoin || needsAngleJoin) {
@@ -1150,23 +1118,18 @@ export async function creativeDimensionWindows(
       eq(creativeAngles.creativeId, performanceRecords.creativeId),
     );
   }
+  const groupBy = dimension === "campaign" ? [...dim.groupBy, campaigns.id] : dim.groupBy;
   const rows = (await q
     .where(and(...conditions))
-    .groupBy(performanceRecords.creativeId, ...dim.groupBy)) as Array<Record<string, unknown>>;
-
-  const pointsFor = (id: string): CreativeDimensionPoint[] =>
-    rows
-      .map((r) => ({
-        creativeId: String(r.creativeId),
-        key: String(r.key),
-        spend: Number(r[`${id}_spend`] ?? 0),
-        roas: num(r[`${id}_roas`]),
-      }))
-      .filter((r) => r.spend > 0);
-
-  const windows = new Map<DimensionWindow, CreativeDimensionPoint[]>();
-  for (const s of specs) if (s.w !== "selected") windows.set(s.w, pointsFor(s.id));
-  return { selected: pointsFor("s"), windows };
+    .groupBy(performanceRecords.creativeId, ...groupBy)) as Array<Record<string, unknown>>;
+  return rows
+    .map((r) => ({
+      creativeId: String(r.creativeId),
+      key: String(r.key),
+      entityId: String(r.entityId),
+      spend: Number(r.spend ?? 0),
+    }))
+    .filter((r) => r.spend > 0);
 }
 
 /**

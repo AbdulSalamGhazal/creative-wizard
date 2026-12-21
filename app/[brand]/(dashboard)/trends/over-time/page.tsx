@@ -37,7 +37,7 @@ import { AdDataGate } from "@/components/ui/no-ad-data-state";
 
 export const dynamic = "force-dynamic";
 
-const TRAILING_DAYS_DEFAULT = 30;
+const TRAILING_DAYS_DEFAULT = 7; // every Ads page opens on the last 7 days (2026-12)
 
 // `campaign` is the AD SET (the stored word), `parent_campaign` the CAMPAIGN —
 // the default since 2026-11, and so the clean URL.

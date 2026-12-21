@@ -40,6 +40,8 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   "campaign-budget": { mcp: "tools", tools: ["get_campaign"] },
   summary: { mcp: "tools", tools: ["get_summary"] },
   rating: { mcp: "tools", tools: ["get_summary"] },
+  // The Rate's block (2026-12): get_summary's `rate`, the canvas pairings'.
+  "fair-test": { mcp: "tools", tools: ["get_summary", "get_canvas_patterns"] },
   funnel: { mcp: "tools", tools: ["get_funnel"] },
   "series-bounds": { mcp: "tools", tools: ["get_data_freshness", "get_budget", "get_store"] },
   diagnosis: { mcp: "tools", tools: ["diagnose_campaign"] },

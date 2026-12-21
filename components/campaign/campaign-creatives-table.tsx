@@ -22,7 +22,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CreativeThumb } from "@/components/creative/creative-thumb";
 import { ExternalCell } from "@/components/creative/external-cell";
 import { RateChip } from "@/components/rating/rate-chip";
-import { RATING_META, RATING_RANK, rateBlock, type RatingRules } from "@/lib/rating";
+import {
+  RATING_META,
+  RATING_RANK,
+  rateBlock,
+  type RatableBlock,
+  type RatingRules,
+} from "@/lib/rating";
 
 /**
  * Per-creative summary for one campaign — the chart's series, tabulated. Each
@@ -62,7 +68,7 @@ export function CampaignCreativesTable({
   seriesDots = true,
   emptyTitle = "No creatives ran in this window.",
   emptyButtons = true,
-  rateRules,
+  rate,
 }: {
   creatives: CampaignCreativeRow[];
   /** Whose remembered columns — the landing page detail page reuses this
@@ -75,9 +81,11 @@ export function CampaignCreativesTable({
    *  when another table on the page already offers them (EmptyState rule). */
   emptyTitle?: string;
   emptyButtons?: boolean;
-  /** The Rate rules for this table's one platform: given, a Rate column
-   *  leads the numbers, as on Ads (the ad set page, 2026-12). */
-  rateRules?: RatingRules;
+  /** The Rate for this table's one ad set: its platform's rules and each
+   *  creative's FAIR-TEST block there (its first days of spend in the ad set,
+   *  never the range sums). Given, a Rate column leads the numbers, as on Ads
+   *  (the ad set page, 2026-12). */
+  rate?: { rules: RatingRules; blocks: Record<string, RatableBlock> };
 }) {
   const router = useRouter();
   const [, startNav] = useNavTransition();
@@ -95,7 +103,8 @@ export function CampaignCreativesTable({
   const sortVal = (r: CampaignCreativeRow, key: string): SortVal => {
     if (key === "name") return r.name;
     if (key === "lastDate") return r.lastDate ?? "";
-    if (key === "rate") return rateRules ? RATING_RANK[rateBlock(r, rateRules)] : null;
+    if (key === "rate")
+      return rate ? RATING_RANK[rateBlock(rate.blocks[r.creativeId], rate.rules)] : null;
     // The identity columns: text sorts as text, and an ABSENCE sorts last in
     // both directions (the house rule for unrated priority / unassigned
     // stages), which `null` already does in the comparator below.
@@ -158,14 +167,17 @@ export function CampaignCreativesTable({
         </span>
       ),
     },
-    ...(rateRules
+    ...(rate
       ? [
           {
             key: "rate",
             label: "Rate",
             sortable: true,
-            render: (r: CampaignCreativeRow) => <RateChip block={r} rules={rateRules} />,
-            csv: (r: CampaignCreativeRow) => RATING_META[rateBlock(r, rateRules)].label,
+            render: (r: CampaignCreativeRow) => (
+              <RateChip block={rate.blocks[r.creativeId]} rules={rate.rules} />
+            ),
+            csv: (r: CampaignCreativeRow) =>
+              RATING_META[rateBlock(rate.blocks[r.creativeId], rate.rules)].label,
           },
         ]
       : []),

@@ -24,7 +24,7 @@ const row = (name: string, over: Partial<SummaryRow> = {}): SummaryRow => ({
   generalStatus: "active", perPlatformStatus: {}, creatorName: null, creatorEmail: null,
   priority: null, stages: [], launchDate: null, angles: [],
   thumbnailUrl: null, notes: null, createdAt: "2026-01-01T00:00:00.000Z",
-  perPlatform: {}, total: block(), ...over,
+  perPlatform: {}, total: block(), fairTest: {}, ...over,
 });
 const names = (rows: SummaryRow[]) => rows.map((r) => r.name);
 const sort = (rows: SummaryRow[], key: string, dir: "asc" | "desc") =>
@@ -51,6 +51,21 @@ describe("sortSummaryRows — every rule the query used to encode", () => {
     ];
     expect(sort(rows, "total.cpa", "desc")).toEqual(["a", "b", "c"]); // null & 0 tie → name
     expect(sort(rows, "total.cpa", "asc")).toEqual(["b", "c", "a"]);
+  });
+
+  it("the Rate sorts by the FAIR-TEST block, never the range block (2026-12)", () => {
+    const rows = [
+      // Great in the range, but its first days were bad → Bad.
+      row("a", {
+        total: block({ spend: 5000, roas: 9 }),
+        fairTest: { total: { spend: 400, roas: 1 } },
+      }),
+      // Nothing in the range, but a good fair test → Good.
+      row("b", { total: block(), fairTest: { total: { spend: 400, roas: 5 } } }),
+      // Never tested → N/A.
+      row("c", { total: block({ spend: 9000, roas: 5 }) }),
+    ];
+    expect(sort(rows, "total.rate", "desc")).toEqual(["b", "a", "c"]);
   });
 
   it("per-platform metrics read that platform's block (missing block = 0)", () => {

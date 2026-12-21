@@ -72,9 +72,9 @@ export default async function CanvasPage({
       : parsed.level;
 
   // The range is resolved HERE and the one value feeds both the query and the
-  // picker's label — a fresh URL runs the last 30 days, and says so.
+  // picker's label — a fresh URL runs the last 7 days, and says so.
   const [range, includeExcluded] = await Promise.all([
-    resolvePreferredRange(parsed.from, parsed.to, defaultDateRange(30)),
+    resolvePreferredRange(parsed.from, parsed.to, defaultDateRange()),
     resolveIncludeExcluded(pickFirst(params.includeExcluded)),
   ]);
 

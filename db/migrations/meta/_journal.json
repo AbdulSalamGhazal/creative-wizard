@@ -722,6 +722,20 @@
       "when": 1796504940492,
       "tag": "0102_drop_perf_platform_date_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797881129364,
+      "tag": "0103_rating_min_300",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797881130382,
+      "tag": "0104_rating_min_300_brands",
+      "breakpoints": true
     }
   ]
 }

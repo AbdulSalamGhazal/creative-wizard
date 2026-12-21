@@ -21,13 +21,15 @@ import { MetricCard } from "@/components/overview/metric-card";
 import { int, roas, usd, usd0 } from "@/lib/format";
 import { computeDelta, deltaVsLabel } from "@/lib/period";
 import { TABLE_KEYS } from "@/lib/table-columns";
+import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 
 /**
  * A landing page's STREAMED analytics (2026-11-12) — the creative page's body
  * (`CreativeAnalyticsBody`) scoped to the records whose ad name carried this
  * page's ` @code` (`KpiFilters.landingPageIds`), plus the creatives that sent
  * the traffic. Every figure is a component sum through the shared queries;
- * all platforms, like the creative page; the Excluded toggle applies.
+ * the creative platforms only — Google left out, as on the Landing pages list,
+ * so the two always agree (2026-12); the Excluded toggle applies.
  */
 export async function LandingPageAnalyticsBody({
   landingPageId,
@@ -38,13 +40,14 @@ export async function LandingPageAnalyticsBody({
   range: { from: string; to: string };
   includeExcluded: boolean;
 }) {
-  const scope = { landingPageIds: [landingPageId], ...range, includeExcluded };
+  const platforms = [...PLATFORMS_WITH_CREATIVES];
+  const scope = { landingPageIds: [landingPageId], platforms, ...range, includeExcluded };
 
   // Edge-fill bounds, as on the creative page: each platform's line trails to
   // its own horizon; the total leads from the page's first-ever day.
   const [pHorizons, pFirstDays] = await Promise.all([
     platformHorizons(),
-    filteredPlatformFirstDays({ landingPageIds: [landingPageId], includeExcluded }),
+    filteredPlatformFirstDays({ landingPageIds: [landingPageId], platforms, includeExcluded }),
   ]);
   const platformEdges = resolvePlatformBounds({
     from: range.from,

@@ -48,6 +48,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { getRatingConfig } from "@/db/queries/rating";
 import { rulesForScope } from "@/lib/rating";
+import { getFairTests } from "@/db/queries/fair-test";
 
 export const dynamic = "force-dynamic";
 
@@ -135,6 +136,7 @@ export default async function AdSetDetailPage({
     tablePrefs,
     budgetView,
     ratingConfig,
+    fairTests,
   ] = await Promise.all([
     campaignAnalytics(decoded, range, inc),
     campaignCreatives(decoded, range, inc),
@@ -152,6 +154,7 @@ export default async function AdSetDetailPage({
     // The Rate rules (cached per request) — the creatives table rates each
     // creative by this ad set's platform rules, as Ads does (2026-12).
     getRatingConfig(),
+    getFairTests(inc),
   ]);
   const budgetStrip =
     budgetView && campaignHref ? (
@@ -289,7 +292,15 @@ export default async function AdSetDetailPage({
             </h2>
             <CampaignCreativesTable
               creatives={creativeRows}
-              rateRules={rulesForScope(ratingConfig, meta.platform)}
+              rate={{
+                rules: rulesForScope(ratingConfig, meta.platform),
+                blocks: Object.fromEntries(
+                  creativeRows.flatMap((c) => {
+                    const b = fairTests.byAdSet.get(`${c.creativeId}|${meta.id}`);
+                    return b ? [[c.creativeId, b]] : [];
+                  }),
+                ),
+              }}
             />
           </div>
 

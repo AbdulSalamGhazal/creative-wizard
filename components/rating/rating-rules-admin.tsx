@@ -15,7 +15,7 @@ import {
 } from "@/app/actions/rating";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
-import { RATING_META, type RatingConfig, type RatingRules } from "@/lib/rating";
+import { FAIR_TEST_DAYS, RATING_META, type RatingConfig, type RatingRules } from "@/lib/rating";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
 import { PlatformDot } from "@/components/ui/platform-dot";
 import { usd } from "@/lib/format";
@@ -95,7 +95,7 @@ function ThresholdInputs({
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <div className="space-y-1">
         <Label htmlFor={`${idPrefix}-minSpend`} className="text-[11px]">
-          Min spend to rate
+          Min spend in first {FAIR_TEST_DAYS} days
         </Label>
         <div className="relative">
           <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3 text-xs">$</span>

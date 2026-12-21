@@ -27,7 +27,7 @@ import {
   joinAdsHidden,
   splitAdsHidden,
 } from "@/components/summary/summary-columns";
-import { LIFETIME_FLOOR, todayIso } from "@/lib/date-presets";
+import { defaultDateRange } from "@/lib/date-presets";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { requireAuth } from "@/lib/auth";
 import { SummaryFilterBar } from "@/components/summary/summary-filter-bar";
@@ -115,16 +115,14 @@ export default async function SummaryPage({
   // round-trips, and `getRatingConfig` is now cached per request.)
   //   · Excluded state: URL param wins, else the user's saved default.
   //   · Range: an explicit valid URL range wins; else the saved default; else
-  //     all-time (Lifetime). RAW params (not the validator-defaulted
+  //     the last 7 days. RAW params (not the validator-defaulted
   //     parsed.from/to) so the saved preference isn't masked.
   //   · Rating config: feeds the Rate column and the rate sort/filter, so it
   //     has to be resolved before the summary query that consumes it.
   const [includeExcluded, range, ratingConfig] = await Promise.all([
     resolveIncludeExcluded(pickFirst(params.includeExcluded)),
-    resolvePreferredRange(pickFirst(params.from), pickFirst(params.to), {
-      from: LIFETIME_FLOOR,
-      to: todayIso(),
-    }),
+    // Opens on the last 7 days like every Ads page (2026-12; was lifetime).
+    resolvePreferredRange(pickFirst(params.from), pickFirst(params.to), defaultDateRange()),
     getRatingConfig(),
   ]);
 

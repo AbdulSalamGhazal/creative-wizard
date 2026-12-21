@@ -149,7 +149,9 @@ export function summaryComparator(sort: SummarySort, ratingConfig: RatingConfig)
   const [scope, metric] = sort.key.split(".") as [string, string];
   if (metric === "rate") {
     const rules = rulesForScope(ratingConfig, scope);
-    const rank = (r: SummaryRow) => RATING_RANK[rateBlock(blockOf(r, scope), rules)];
+    // The fair-test block, as the cell shows — never the range block.
+    const rank = (r: SummaryRow) =>
+      RATING_RANK[rateBlock(r.fairTest[scope as keyof SummaryRow["fairTest"]], rules)];
     return then((a, b) => (rank(a) - rank(b)) * sign);
   }
   if (metric === "status") {

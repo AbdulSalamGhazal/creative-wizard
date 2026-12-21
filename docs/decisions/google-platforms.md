@@ -19,6 +19,9 @@
 - `PLATFORMS_WITH_CREATIVES` scopes the surfaces that compare platforms on
   metrics google doesn't report; the FUNNEL surfaces exclude google WHOLESALE,
   rows and all, so the page tells one story.
+- **Landing pages leave google out on BOTH sides (2026-12, user rule)** — the
+  list and a landing page's own page (KPIs, chart, ad sets, creatives, and
+  `get_landing_pages` with a code), so the two always agree.
 - `lib/funnel-totals.ts` is the JS mirror of that guard, and mid-funnel sums
   stay NULLABLE all the way to the UI.
 

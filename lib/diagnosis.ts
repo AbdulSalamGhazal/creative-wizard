@@ -1,4 +1,5 @@
 import { isFieldUnavailableOn, type InternalField } from "@/csv/platforms/types";
+import { FAIR_TEST_DAYS } from "@/lib/rating";
 import type { platformEnum } from "@/db/schema";
 
 type Platform = (typeof platformEnum)[number];
@@ -372,7 +373,7 @@ export function diagnosisConventions(i: ConventionsInput): string {
     "· A daily row with `records: 0` is a day with NO uploaded rows — a gap, not a measured zero. Spend of 0 on a day that HAS records is a real zero.",
     `· Records marked excluded-from-aggregates are ${i.excludedRecords} in these numbers.`,
     `· COVERAGE — the latest uploaded day per platform: ${coverageLines || "none"}. Nothing after a platform's coverage date is missing data rather than zero; never read the gap between coverage and today as a drop. Budget pacing in this bundle is measured THROUGH the coverage day, not through today.`,
-    `· JUDGING A CREATIVE: the brand's configured minimum spend to rate a creative is $${i.minSpendToJudge}. Below it, say "too small to judge" — do not call it a winner or a loser. The brand's rating thresholds are ${i.goodRoas}× (good) and ${i.decentRoas}× (decent).`,
+    `· JUDGING A CREATIVE: the brand judges a creative on its FAIR TEST — its first ${FAIR_TEST_DAYS} days of spend in a scope (a platform, an ad set), counted from the first day it spent there — and only once it spent at least $${i.minSpendToJudge} in those days. Below that, say "too small to judge" — do not call it a winner or a loser. The verdict is that fair test's ROAS against the brand's thresholds: ${i.goodRoas}× (good) and ${i.decentRoas}× (decent).`,
     "· Funnel definitions: VOC = landing-page views ÷ clicks; CvR = conversions ÷ landing-page views; ATC rate = add-to-cart ÷ landing-page views; AP rate = add-payment ÷ add-to-cart; purchase rate = conversions ÷ add-payment. Hook = 2s views ÷ impressions; hold = 50% ÷ 2s; complete = 100% ÷ 2s.",
     "· Status vocabulary: new · active · pause · terminated. It is DERIVED from recent spend, never typed by a person.",
     "",

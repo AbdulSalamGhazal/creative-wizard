@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { and, asc, between, count, countDistinct, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, count, countDistinct, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { db } from "@/lib/db";
 import { creatives, landingPages, performanceRecords, products } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
@@ -135,8 +136,9 @@ export const getLandingPageByCode = cache(
  * The creatives that sent traffic to one landing page in a range — one row
  * per creative, every rate a weighted ratio of that creative's component sums
  * (`lib/metrics.ts`). Same shape as the campaign page's creatives, so the
- * detail page reuses that table. All platforms, like the creative page; the
- * Excluded toggle applies (aggregates hide excluded rows unless it opts in).
+ * detail page reuses that table. The creative platforms only — Google left
+ * out, as on the Landing pages list (2026-12); the Excluded toggle applies
+ * (aggregates hide excluded rows unless it opts in).
  */
 export async function landingPageCreatives(
   landingPageId: string,
@@ -147,6 +149,7 @@ export async function landingPageCreatives(
   const conds: SQL[] = [
     eq(performanceRecords.accountId, acct),
     eq(performanceRecords.landingPageId, landingPageId),
+    inArray(performanceRecords.platform, [...PLATFORMS_WITH_CREATIVES]),
     between(performanceRecords.date, range.from, range.to),
   ];
   if (!includeExcluded) conds.push(eq(performanceRecords.excludedFromAggregates, false));

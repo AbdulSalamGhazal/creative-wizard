@@ -26,6 +26,7 @@ import {
   PRODUCT_B,
   USER,
   resetAndSeed,
+  seedAdSet,
 } from "./fixtures";
 
 const LP_A = "66666666-6666-6666-6666-6666666661a2";
@@ -149,5 +150,19 @@ describe("Compare's Landing page level (2026-11-22)", () => {
     expect(lp[0]).toMatchObject({ landingPageName: "Ramadan offer", landingPageCode: "ramadan" });
     expect(dims.some((d) => d.landingPageId === null && d.landingPageName === null)).toBe(true);
     expect(dims.some((d) => d.landingPageId === LP_B)).toBe(false);
+  });
+});
+
+describe("Google is left out of a landing page's own page (2026-12)", () => {
+  it("a google row to the page never reaches its creatives", async () => {
+    const GOOGLE_ADSET = "44444444-4444-4444-4444-4444444440a9";
+    await seedAdSet({ id: GOOGLE_ADSET, accountId: ACCOUNT_A, campaign: "Search", adset: "Brand", platform: "google" });
+    await db.insert(performanceRecords).values({
+      accountId: ACCOUNT_A, creativeId: CREATIVE_1, platform: "google", campaignId: GOOGLE_ADSET,
+      date: "2026-01-02", landingPageId: LP_A, spend: "999", impressions: 10, clicks: 1, conversions: 1,
+      conversionValue: "1", rawPayload: {}, uploadBatchId: BATCH,
+    });
+    const rows = await landingPageCreatives(LP_A, RANGE, false);
+    expect(rows.find((r) => r.creativeId === CREATIVE_1)?.spend).toBe(50);
   });
 });

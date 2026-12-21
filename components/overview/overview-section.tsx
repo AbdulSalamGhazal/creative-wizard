@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  creativeDimensionWindows,
+  creativeDimensionSpend,
   creativeLeaderboard,
   creativeMetricRows,
   dailyFunnelRates,
@@ -11,7 +11,7 @@ import {
   topMovers,
   typeDimensionSpend,
   type BreakdownDimension,
-  type CreativeDimensionPoint,
+  type CreativeDimensionSpend,
   type KpiFilters,
   type Kpis,
   type KpisWithDelta,
@@ -28,11 +28,11 @@ import {
   type StatusFlowScope,
 } from "@/db/queries/creative-status";
 import { getRatingConfig } from "@/db/queries/rating";
+import { getFairTests } from "@/db/queries/fair-test";
 import {
   rateBlock,
   rulesForScope,
   type Rating,
-  type RatingWindow,
 } from "@/lib/rating";
 import {
   MetricOverTimeChart,
@@ -75,8 +75,6 @@ interface Props {
   kpis: Promise<{ k: Kpis; kd: KpisWithDelta | null }>;
 }
 
-/** The rating lookbacks the in-card picker offers (7d · 30d · lifetime). */
-const RATING_LOOKBACKS = [7, 30, null] as const;
 
 /**
  * The lower Dashboard block: a metric-over-time line chart (metric picker in
@@ -141,7 +139,8 @@ export async function OverviewSection({
     statusScopes,
     { k, kd },
     ratingConfig,
-    ratingBlocks,
+    ratingDimRows,
+    fairTests,
     dailyRates,
     metricRows,
   ] = await Promise.all([
@@ -170,19 +169,14 @@ export async function OverviewSection({
       : Promise.resolve([] as StatusFlowScope[]),
     kpisPromise,
     getRatingConfig(),
-    // Rating lookback: judge each creative over a wider window than the
-    // displayed range so a tight range doesn't read all-N/A. ALL windows come
-    // up front so the in-card switch is instant — in ONE FILTER scan
-    // (selected range + 7d + 30d + lifetime). A window widens the range START
-    // only; lifetime has no bound; `none` reuses the selected-range blocks.
-    creativeDimensionWindows(filters, dimension, RATING_LOOKBACKS),
+    // Spend by rating: the range's spend per (creative, platform / ad set /
+    // campaign), bucketed by the creative's FAIR-TEST Rate there (its first
+    // days of spend — the range never decides the verdict, 2026-12).
+    creativeDimensionSpend(filters, dimension),
+    getFairTests(Boolean(filters.includeExcluded)),
     dailyFunnelRates(filters),
     creativeMetricRows(filters),
   ]);
-  const ratingDimRows = ratingBlocks.selected;
-  const rows7d = ratingBlocks.windows.get(7) ?? [];
-  const rows30d = ratingBlocks.windows.get(30) ?? [];
-  const rowsLife = ratingBlocks.windows.get(null) ?? [];
 
   // Grouped-total edge bounds: trail to the account data horizon, lead from the
   // filter set's first-ever day (both clamped to the window).
@@ -234,47 +228,37 @@ export async function OverviewSection({
   const typeOverallLabel =
     breakout ? dimensionLabel ?? `All ${breakoutNoun}s` : "Overall";
 
-  // Rating-mix rows: bucket each (creative, dimension) block's SELECTED-range
-  // spend by its rating — where the rating is judged over the chosen lookback
-  // window so a tight range doesn't read all-N/A. Platform blocks use that
-  // platform's rules; campaign blocks use the default rules. Computed for every
-  // window so the in-card picker switches client-side with no reload.
-  const ratingRowsFor = (windowRows: CreativeDimensionPoint[]): RatingRow[] => {
-    const byBlock = new Map<string, { spend: number; roas: number | null }>();
-    for (const r of windowRows) {
-      byBlock.set(`${r.creativeId}|${r.key}`, { spend: r.spend, roas: r.roas });
-    }
-    const agg = new Map<string, number>();
-    for (const row of ratingDimRows) {
-      const rules =
-        dimension === "platform"
-          ? rulesForScope(ratingConfig, row.key)
+  // Rating-mix rows: bucket each (creative, dimension) row's range spend by
+  // the creative's fair-test Rate IN that platform / ad set / campaign. A
+  // platform row uses that platform's rules; an ad set or campaign row the
+  // pinned platform's when one is pinned (as the ad set page judges it), else
+  // the brand default.
+  const fairBlockFor = (row: CreativeDimensionSpend) =>
+    dimension === "platform"
+      ? fairTests.byPlatform.get(`${row.creativeId}|${row.entityId}`)
+      : dimension === "campaign"
+        ? fairTests.byAdSet.get(`${row.creativeId}|${row.entityId}`)
+        : fairTests.byCampaign.get(`${row.creativeId}|${row.entityId}`);
+  const pinnedPlatform =
+    filters.platforms?.length === 1 ? filters.platforms[0]! : null;
+  const ratingAgg = new Map<string, number>();
+  for (const row of ratingDimRows) {
+    const rules =
+      dimension === "platform"
+        ? rulesForScope(ratingConfig, row.key)
+        : pinnedPlatform
+          ? rulesForScope(ratingConfig, pinnedPlatform)
           : ratingConfig.default;
-      const judged =
-        byBlock.get(`${row.creativeId}|${row.key}`) ??
-        { spend: row.spend, roas: row.roas };
-      const rating = rateBlock(judged, rules);
-      const aggKey = `${rating}|${row.key}`;
-      agg.set(aggKey, (agg.get(aggKey) ?? 0) + row.spend);
-    }
-    return [...agg.entries()].map(([aggKey, spend]) => {
-      const sep = aggKey.indexOf("|");
-      return {
-        rating: aggKey.slice(0, sep) as Rating,
-        key: aggKey.slice(sep + 1),
-        spend,
-      };
-    });
-  };
-  const ratingRowsByWindow: Record<RatingWindow, RatingRow[]> = {
-    "7d": ratingRowsFor(rows7d),
-    "30d": ratingRowsFor(rows30d),
-    life: ratingRowsFor(rowsLife),
-    none: ratingRowsFor(ratingDimRows),
-  };
+    const rating = rateBlock(fairBlockFor(row), rules);
+    const aggKey = `${rating}|${row.key}`;
+    ratingAgg.set(aggKey, (ratingAgg.get(aggKey) ?? 0) + row.spend);
+  }
+  const ratingRows: RatingRow[] = [...ratingAgg.entries()].map(([aggKey, spend]) => {
+    const sep = aggKey.indexOf("|");
+    return { rating: aggKey.slice(0, sep) as Rating, key: aggKey.slice(sep + 1), spend };
+  });
 
-  // Key order is window-independent (the displayed per-key spend is the
-  // selected-range spend regardless of which window rated it).
+  // Keys in order of range spend.
   const ratingTotals = new Map<string, number>();
   for (const r of ratingDimRows) ratingTotals.set(r.key, (ratingTotals.get(r.key) ?? 0) + r.spend);
   let ratingKeyOrder = [...ratingTotals.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
@@ -345,7 +329,7 @@ export async function OverviewSection({
       {/* Rating mix + per-creative correlation matrix (full row, half each) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <RatingMixBars
-          rowsByWindow={ratingRowsByWindow}
+          rows={ratingRows}
           series={ratingSeries}
           overallLabel={typeOverallLabel}
           dimension={chartDimension}

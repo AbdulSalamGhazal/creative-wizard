@@ -23,7 +23,8 @@ vi.mock("@/lib/tenant", () => ({
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { funnelDaily, funnelDailyWithPrevious, funnelOverview } from "@/db/queries/funnel";
-import { resetAndSeed } from "./fixtures";
+import { CREATIVE_1, resetAndSeed } from "./fixtures";
+import { creativeAngles } from "@/db/schema";
 
 const RANGE = { from: "2026-01-02", to: "2026-01-03" };
 const setAccount = (id: string) => vi.mocked(getActiveAccountId).mockResolvedValue(id);
@@ -88,5 +89,24 @@ describe("funnelDailyWithPrevious — both windows' daily series in one scan", (
     // single-window calls made four.
     expect(spy).toHaveBeenCalledTimes(3);
     spy.mockRestore();
+  });
+});
+
+describe("Type and Angles apply on the Funnel (2026-12)", () => {
+  const ALL = { from: "2026-01-01", to: "2026-01-03", includeExcluded: true };
+
+  it("a type keeps only its creatives' rows", async () => {
+    expect((await funnelOverview({ ...ALL, types: ["video"] })).current.spend).toBe(400); // C1
+    expect((await funnelOverview({ ...ALL, types: ["image"] })).current.spend).toBe(1000); // C2
+  });
+
+  it("angles match by EXISTS: a creative with two chosen angles counts ONCE", async () => {
+    await db.insert(creativeAngles).values([
+      { creativeId: CREATIVE_1, angle: "Fit-A" },
+      { creativeId: CREATIVE_1, angle: "Fit-B" },
+    ]);
+    const o = await funnelOverview({ ...ALL, angles: ["Fit-A", "Fit-B"] });
+    expect(o.current.spend).toBe(400);
+    expect((await funnelOverview({ ...ALL, angles: ["Nobody"] })).current.spend).toBe(0);
   });
 });

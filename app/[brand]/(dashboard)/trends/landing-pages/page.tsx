@@ -23,7 +23,7 @@ import { pickFirst } from "@/lib/url";
 
 export const dynamic = "force-dynamic";
 
-const TRAILING_DAYS_DEFAULT = 30;
+const TRAILING_DAYS_DEFAULT = 7; // every Ads page opens on the last 7 days (2026-12)
 
 type SearchParams = Record<string, string | string[] | undefined>;
 export const metadata = { title: "Analyzers · LPs" };
@@ -47,7 +47,8 @@ export default async function TrendsLandingPagesPage({
     listLandingPages(),
   ]);
   // Remembered filters (D20): only the ones this page's queries apply.
-  const applies = ["platforms", "productIds"] as const;
+  // Type and Angles apply here too (2026-12).
+  const applies = ["platforms", "productIds", "types", "angles"] as const;
   const resolved = await resolveStripFilters(params, {
     keys: applies,
     platforms: PLATFORMS_WITH_CREATIVES,
@@ -59,13 +60,15 @@ export default async function TrendsLandingPagesPage({
     to: pickFirst(params.to),
     productIds: resolved.productIds,
     platforms: resolved.platforms,
+    types: resolved.types,
+    angles: resolved.angles,
     includeExcluded: pickFirst(params.includeExcluded),
   });
 
   // Effective Excluded state: URL param wins, else the user's saved default.
   const includeExcluded = await resolveIncludeExcluded(pickFirst(params.includeExcluded));
 
-  // URL → the user's saved range (shared across the app) → the last 30 days.
+  // URL → the user's saved range (shared across the app) → the last 7 days.
   const range = await resolvePreferredRange(
     pickFirst(params.from),
     pickFirst(params.to),
@@ -76,6 +79,8 @@ export default async function TrendsLandingPagesPage({
     to: range.to,
     platforms: parsed.platforms.length > 0 ? parsed.platforms : undefined,
     productIds: parsed.productIds.length > 0 ? parsed.productIds : undefined,
+    types: parsed.types.length > 0 ? parsed.types : undefined,
+    angles: parsed.angles.length > 0 ? parsed.angles : undefined,
     includeExcluded,
   };
 

@@ -2,6 +2,7 @@ import { and, asc, between, eq, inArray, isNotNull, or, sql, type SQL } from "dr
 import { db } from "@/lib/db";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import {
+  creativeAngles,
   creatives,
   landingPages,
   performanceRecords,
@@ -65,6 +66,10 @@ export interface LandingPageFilters {
   to?: string;
   platforms?: Platform[];
   productIds?: string[];
+  /** Creative types (2026-12: Type works on Landing pages). */
+  types?: string[];
+  /** Angles — EXISTS, so a creative with two chosen angles counts once. */
+  angles?: string[];
   includeExcluded?: boolean;
 }
 
@@ -153,6 +158,14 @@ async function conditions(f: LandingPageFilters, acct: string): Promise<SQL[]> {
     // The product the row COUNTS under, so a filtered product's group arrives
     // whole: its own page and every page registered under it.
     conds.push(inArray(productOf, f.productIds));
+  }
+  if (f.types && f.types.length > 0) {
+    conds.push(inArray(creatives.type, f.types as (typeof creatives.type.enumValues)[number][]));
+  }
+  if (f.angles && f.angles.length > 0) {
+    conds.push(
+      sql`EXISTS (SELECT 1 FROM ${creativeAngles} WHERE ${creativeAngles.creativeId} = ${performanceRecords.creativeId} AND ${inArray(creativeAngles.angle, f.angles)})`,
+    );
   }
   return conds;
 }

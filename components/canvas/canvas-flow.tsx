@@ -22,7 +22,13 @@ import { CircleHelp, Film, Image as ImageIcon, Layers, Search, X } from "lucide-
 import { PlatformDot } from "@/components/ui/platform-dot";
 import { PriorityStars } from "@/components/creative/priority-stars";
 import { PLATFORM_COLOR, PLATFORM_LABEL, RATE_COLOR } from "@/lib/palette";
-import { RATING_META, RATING_VALUES, type Rating, type RatingRules } from "@/lib/rating";
+import {
+  FAIR_TEST_DAYS,
+  RATING_META,
+  RATING_VALUES,
+  type Rating,
+  type RatingRules,
+} from "@/lib/rating";
 import {
   CREATIVE_STATUSES,
   STATUS_DOT,
@@ -329,7 +335,7 @@ function RateLine({ value, rate }: { value: number | null; rate: Rating }) {
         aria-hidden
       />
       <span className="text-ink-2">
-        {rate === "na" ? "N/A — not enough spend to judge" : RATING_META[rate].label}
+        {rate === "na" ? "N/A — no fair test yet" : RATING_META[rate].label}
       </span>
     </p>
   );
@@ -1128,8 +1134,9 @@ function Legend({
             ))}
           </ul>
           <p className="mt-1 text-[10px] text-ink-2">
-            ROAS over the range; N/A = under the min spend. Brand defaults — a
-            platform can override them (Configuration › Rate rules).
+            ROAS of the pairing&rsquo;s first {FAIR_TEST_DAYS} days of spend; N/A =
+            under the min spend in them. Brand defaults — a platform can override
+            them (Configuration › Rate rules).
           </p>
         </>
       )}

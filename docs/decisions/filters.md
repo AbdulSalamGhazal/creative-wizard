@@ -8,6 +8,11 @@
 
 ## Invariants
 
+- **Every Ads page opens on the LAST 7 DAYS until the user picks a range
+  (2026-12, user rule)** — `defaultDateRange()` as the page default under
+  `resolvePreferredRange` (a saved range still wins). Ads opened on Lifetime
+  and the Dashboard, Funnel, the Analyzers and Canvas on 30 days; none does
+  now. The MCP tools keep their own 30-day default.
 - **Never hand-roll a filter bar.** Every filter-bearing page is on
   `FilterShell`; `FilterStrip` (the shared Dashboard/Funnel/Trends strip) is a
   different thing — but it obeys the same Clear and remembered-filter rules
@@ -39,6 +44,11 @@
   the four keys its queries APPLY (`applies`); only those are resolved and
   remembered, so a remembered Type never shows as active on a page that
   ignores it.
+- **A strip filter a page shows is a filter its queries apply (2026-12, user
+  rule).** Type and Angles APPLY on Funnel and Landing pages (`creativeConds`
+  in `db/queries/funnel.ts`; angles by EXISTS, never a fan-out join) and are
+  HIDDEN on the Angles and Types pages (`hideType` + `hideAngles`), which
+  compare angles and types themselves. A hidden filter never counts as on.
 - **ONE phone treatment of a FilterShell bar (user-approved 2026-11-07,
   audit R-004).** Below `sm` (640px): the bar is NOT sticky (wrapped to three
   or four rows it covered a third of an 812px screen and hid the table's own

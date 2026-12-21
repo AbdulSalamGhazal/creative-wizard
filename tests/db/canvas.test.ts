@@ -412,6 +412,8 @@ describe("canvasGraph — angles and the creative's own Rate (C8)", () => {
     const c1 = g.creatives.find((c) => c.creativeId === CREATIVE_1)!;
     // 100+100 IG + 200 FB = 400 spend; 500+500+1000 = 2000 revenue.
     expect(c1.roas).toBe(5);
-    expect(c1.rate).toBe("na"); // $400 is under the default $500 minimum
+    // Its fair test (first 5 days, all of them here): $400 over the $300
+    // minimum at 5x ROAS, over the 4x good line.
+    expect(c1.rate).toBe("good");
   });
 });
