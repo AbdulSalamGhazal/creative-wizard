@@ -53,17 +53,14 @@ describe("sortSummaryRows — every rule the query used to encode", () => {
     expect(sort(rows, "total.cpa", "asc")).toEqual(["b", "c", "a"]);
   });
 
-  it("the Rate sorts by the FAIR-TEST block, never the range block (2026-12)", () => {
+  it("the Rate sorts by the fair-test block — spend on 5+ days (2026-12)", () => {
     const rows = [
-      // Great in the range, but its first days were bad → Bad.
-      row("a", {
-        total: block({ spend: 5000, roas: 9 }),
-        fairTest: { total: { spend: 400, roas: 1 } },
-      }),
-      // Nothing in the range, but a good fair test → Good.
-      row("b", { total: block(), fairTest: { total: { spend: 400, roas: 5 } } }),
-      // Never tested → N/A.
-      row("c", { total: block({ spend: 9000, roas: 5 }) }),
+      // $400 on 5 days at 1× → Bad.
+      row("a", { fairTest: { total: { spend: 400, roas: 1, spendDays: 5 } } }),
+      // $400 on 6 days at 5× → Good.
+      row("b", { fairTest: { total: { spend: 400, roas: 5, spendDays: 6 } } }),
+      // $9,000 at 5×, but on 3 days → N/A.
+      row("c", { fairTest: { total: { spend: 9000, roas: 5, spendDays: 3 } } }),
     ];
     expect(sort(rows, "total.rate", "desc")).toEqual(["b", "a", "c"]);
   });

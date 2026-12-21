@@ -23,7 +23,7 @@ import { PlatformDot } from "@/components/ui/platform-dot";
 import { PriorityStars } from "@/components/creative/priority-stars";
 import { PLATFORM_COLOR, PLATFORM_LABEL, RATE_COLOR } from "@/lib/palette";
 import {
-  FAIR_TEST_DAYS,
+  MIN_SPEND_DAYS,
   RATING_META,
   RATING_VALUES,
   type Rating,
@@ -1134,9 +1134,9 @@ function Legend({
             ))}
           </ul>
           <p className="mt-1 text-[10px] text-ink-2">
-            ROAS of the pairing&rsquo;s first {FAIR_TEST_DAYS} days of spend; N/A =
-            under the min spend in them. Brand defaults — a platform can override
-            them (Configuration › Rate rules).
+            ROAS of the pairing in these dates; N/A = under the min spend, or
+            spend on fewer than {MIN_SPEND_DAYS} days. Brand defaults — a platform
+            can override them (Configuration › Rate rules).
           </p>
         </>
       )}

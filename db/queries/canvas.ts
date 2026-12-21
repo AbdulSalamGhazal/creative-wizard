@@ -232,8 +232,9 @@ export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
           .from(campaigns)
           .where(eq(campaigns.accountId, acct))
       : Promise.resolve([] as Array<{ id: string; parentId: string | null }>),
-    // The Rate's block: every pairing's and creative's fair test (2026-12).
-    getFairTests(Boolean(f.includeExcluded)),
+    // The Rate's block: every pairing's and creative's range sums with their
+    // days of spend — the fair test (2026-12).
+    getFairTests(f.from, f.to, Boolean(f.includeExcluded)),
   ]);
   // Who spent before the range — asked only of what the scan DREW, one
   // EXISTS probe each (it stops at the first earlier spend), never a DISTINCT
@@ -334,8 +335,8 @@ export async function canvasGraph(f: CanvasFilters): Promise<CanvasGraph> {
   /** A campaign-side node's spend per platform — picks the one it is marked by. */
   const platformSpend = new Map<string, Map<string, number>>();
   const objectivesOf = new Map<string, string[]>();
-  // The Rate is the pairing's FAIR TEST — the creative's first days of spend
-  // in that ad set (or campaign, folded), never the range sums (2026-12).
+  // The Rate's block: the pairing's range sums in that ad set (or campaign,
+  // folded) with its days of spend — the fair test (2026-12).
   const byRow = level === "campaign" ? fairTests.byCampaign : fairTests.byAdSet;
   const verdictCtx = {
     freshness,

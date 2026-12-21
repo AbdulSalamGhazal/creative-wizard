@@ -154,7 +154,7 @@ export default async function AdSetDetailPage({
     // The Rate rules (cached per request) — the creatives table rates each
     // creative by this ad set's platform rules, as Ads does (2026-12).
     getRatingConfig(),
-    getFairTests(inc),
+    getFairTests(range.from, range.to, inc),
   ]);
   const budgetStrip =
     budgetView && campaignHref ? (

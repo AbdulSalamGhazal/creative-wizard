@@ -189,11 +189,21 @@ describe("pairVerdict — both clocks and the Rate, per platform", () => {
     expect(v.live).toBe(true);
   });
 
+  // The Rate's block: the pair's own sums, on 5 days with spend (the fair test).
+  const rated = {
+    ...ctx,
+    fairTest: (p: { spend: number; revenue: number }) => ({
+      spend: p.spend,
+      roas: p.spend > 0 ? p.revenue / p.spend : null,
+      spendDays: 5,
+    }),
+  };
+
   it("Rate: one platform → its rules; two → the brand default", () => {
     // $300 at 3× on Facebook alone: Good by Facebook's rules.
     const one = pairVerdict(
       { spend: 300, revenue: 900, byPlatform: [{ platform: "facebook", spend: 300, revenue: 900, lastSpendDay: null }] },
-      ctx,
+      rated,
     );
     expect(one).toMatchObject({ roas: 3, rate: "good" });
     // The same money split over two platforms: the default rules, whose min
@@ -207,7 +217,7 @@ describe("pairVerdict — both clocks and the Rate, per platform", () => {
           { platform: "instagram", spend: 100, revenue: 300, lastSpendDay: null },
         ],
       },
-      ctx,
+      rated,
     );
     expect(two).toMatchObject({ roas: 3, rate: "na" });
   });
@@ -222,7 +232,7 @@ describe("pairVerdict — both clocks and the Rate, per platform", () => {
           { platform: "instagram", spend: 100, revenue: 700, lastSpendDay: null }, // 7×
         ],
       },
-      ctx,
+      rated,
     );
     expect(v.roas).toBe(2.5);
     expect(v.rate).toBe("decent");

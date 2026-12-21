@@ -180,18 +180,19 @@ export function parseCanvasLens(value: string | null | undefined): CanvasLens {
  * rules of the campaign's platform (its override, else the brand default) —
  * the same Good / Decent / Bad / N/A, the same min spend, the Summary's Rate
  * column uses. The ROAS shown is the pair's own in-range Σrevenue ÷ Σspend;
- * the RATE is judged on `judged`, the pairing's FAIR TEST (its first days of
- * spend, `db/queries/fair-test.ts`, 2026-12) — the query always passes it
- * (`null` = no spend there = N/A). Omitted, the range sums are judged: the
- * pure tests pin the rule that way.
+ * the RATE is judged on `judged`, the pairing's range block with its days of
+ * spend (the fair test, `db/queries/fair-test.ts`, 2026-12) — the query
+ * always passes it (`null` = no spend there = N/A). Omitted, the input's own
+ * sums and `spendDays` are judged: the pure tests pin the rule that way.
  */
 export function pairRate(
-  input: { spend: number; revenue: number; platform: string },
+  input: { spend: number; revenue: number; platform: string; spendDays?: number },
   config: RatingConfig,
   judged?: RatableBlock | null,
 ): { roas: number | null; rate: Rating } {
   const roas = input.spend > 0 ? input.revenue / input.spend : null;
-  const block = judged === undefined ? { spend: input.spend, roas } : judged;
+  const block =
+    judged === undefined ? { spend: input.spend, roas, spendDays: input.spendDays ?? 0 } : judged;
   return { roas, rate: rateBlock(block, rulesForScope(config, input.platform)) };
 }
 
@@ -200,15 +201,17 @@ export function pairRate(
  * platform filtered → that platform's rules, else the brand default.
  */
 export function creativeRate(
-  input: { spend: number; revenue: number },
+  input: { spend: number; revenue: number; spendDays?: number },
   platforms: readonly string[] | undefined,
   config: RatingConfig,
-  /** The creative's fair test in that scope — see {@link pairRate}. */
+  /** The creative's Rate block in that scope — see {@link pairRate}. */
   judged?: (scope: string) => RatableBlock | null,
 ): { roas: number | null; rate: Rating } {
   const roas = input.spend > 0 ? input.revenue / input.spend : null;
   const scope = platforms && platforms.length === 1 ? platforms[0]! : "total";
-  const block = judged ? judged(scope) : { spend: input.spend, roas };
+  const block = judged
+    ? judged(scope)
+    : { spend: input.spend, roas, spendDays: input.spendDays ?? 0 };
   return { roas, rate: rateBlock(block, rulesForScope(config, scope)) };
 }
 
@@ -404,8 +407,11 @@ export function pairVerdict(
     freshness: Partial<Record<string, string | null>>;
     windowDays: number;
     ratingConfig: RatingConfig;
-    /** The pairing's fair test — see {@link pairRate}. */
-    fairTest?: (pair: Partial<Pick<CanvasPair, "creativeId" | "rowId">>) => RatableBlock | null;
+    /** The pairing's Rate block — see {@link pairRate}. */
+    fairTest?: (
+      pair: Pick<CanvasPair, "spend" | "revenue" | "byPlatform"> &
+        Partial<Pick<CanvasPair, "creativeId" | "rowId">>,
+    ) => RatableBlock | null;
   },
 ): Pick<CanvasEdge, "platform" | "platforms" | "lastSpendDay" | "live" | "roas" | "rate"> {
   const platforms = pair.byPlatform.map((p) => p.platform);

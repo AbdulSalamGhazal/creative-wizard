@@ -170,10 +170,10 @@ export async function OverviewSection({
     kpisPromise,
     getRatingConfig(),
     // Spend by rating: the range's spend per (creative, platform / ad set /
-    // campaign), bucketed by the creative's FAIR-TEST Rate there (its first
-    // days of spend — the range never decides the verdict, 2026-12).
+    // campaign), bucketed by the creative's Rate there over the same dates
+    // (its fair test: the minimum spend on 5+ days with spend, 2026-12).
     creativeDimensionSpend(filters, dimension),
-    getFairTests(Boolean(filters.includeExcluded)),
+    getFairTests(filters.from, filters.to, Boolean(filters.includeExcluded)),
     dailyFunnelRates(filters),
     creativeMetricRows(filters),
   ]);

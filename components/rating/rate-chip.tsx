@@ -1,8 +1,9 @@
 import { Chip } from "@/components/ui/chip";
 import { roas as fmtRoas, usd } from "@/lib/format";
 import {
-  FAIR_TEST_DAYS,
+  MIN_SPEND_DAYS,
   RATING_META,
+  hasFairTest,
   rateBlock,
   type RatableBlock,
   type RatingRules,
@@ -11,9 +12,9 @@ import {
 /**
  * The Rate verdict as a small solid pill — ONE look wherever a creative's
  * Rate is shown (Ads, the ad set page's creatives). The verdict itself is
- * `rateBlock` over the FAIR-TEST block (the creative's first days of spend,
- * `db/queries/fair-test.ts`); this only draws it, with those days' figures as
- * its title.
+ * `rateBlock` over the range block with its days of spend (the fair test,
+ * `db/queries/fair-test.ts`); this only draws it, with those figures as its
+ * title.
  */
 export function RateChip({
   block,
@@ -24,11 +25,12 @@ export function RateChip({
 }) {
   const rating = rateBlock(block, rules);
   const meta = RATING_META[rating];
+  const days = (n: number) => `${n} ${n === 1 ? "day" : "days"} with spend`;
   const title = !block
-    ? "Never spent here"
-    : block.spend < rules.minSpend
-      ? `First ${FAIR_TEST_DAYS} days: ${usd(block.spend)}, under the ${usd(rules.minSpend)} minimum`
-      : `First ${FAIR_TEST_DAYS} days: ${usd(block.spend)} at ${fmtRoas(block.roas)} ROAS`;
+    ? "No spend here in these dates"
+    : hasFairTest(block, rules)
+      ? `${usd(block.spend)} over ${days(block.spendDays)}, at ${fmtRoas(block.roas)} ROAS`
+      : `${usd(block.spend)} over ${days(block.spendDays)}: needs ${usd(rules.minSpend)} and ${MIN_SPEND_DAYS} days with spend`;
   return (
     <Chip tone="solid" className={meta.badgeClass} title={title}>
       {meta.label}

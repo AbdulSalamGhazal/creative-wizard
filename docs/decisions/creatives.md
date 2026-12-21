@@ -21,16 +21,18 @@
   `patchCreative` never touches notes.
 - **Priority = manual judgment; Rate = computed performance.** Never conflate
   the words. UNRATED sorts LAST in both directions.
-- **The Rate is judged on the FAIR TEST, never the page's range (2026-12,
-  user rule).** A creative's first `FAIR_TEST_DAYS` (5) days of spend in the
-  scope rated — a platform, the total (any creative platform), an ad set, a
-  campaign — counted from its first spend day there; rated once it spent the
-  minimum in them (default $300, every brand moved to it), by their ROAS.
-  ONE source, `db/queries/fair-test.ts` (one scan, cached per request); every
-  Rate surface — Ads (cell, sort, filter, CSV), the ad set page, Spend by
-  rating, Canvas, the MCP — reads it. Excluded records follow the switch. So
-  the Dashboard's rating-lookback picker is gone: the range sets the spend
-  shown, never a verdict.
+- **The Rate needs a FAIR TEST in the dates shown (2026-12, user rule).** In
+  the page's range and the scope rated — a platform, the total (any creative
+  platform), an ad set, a campaign — a creative is rated only once it spent
+  the minimum (default $300, every brand moved to it) AND spent on at least
+  `MIN_SPEND_DAYS` (5) separate days; then its Rate is its ROAS over those
+  dates. NOT "the first 5 days" — the user corrected that reading. ONE gate,
+  `hasFairTest` in `rateBlock`; ONE source of the blocks,
+  `db/queries/fair-test.ts` (one grouped scan per range, cached per request)
+  — Ads (cell, sort, filter, CSV), the ad set page, Spend by rating, Canvas
+  and the MCP read it. Excluded records follow the switch. The Dashboard's
+  separate rating-lookback picker is gone: Spend by rating rates over the
+  page's own dates.
 - **Stage has THREE states** — unassigned `[]`, the declaration `["N/A"]`, or
   real stages — and an absence must never look like a declaration. N/A is
   EXCLUSIVE and creative-side only; **never widen `FUNNEL_STAGES`**.

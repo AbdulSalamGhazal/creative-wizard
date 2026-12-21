@@ -82,8 +82,8 @@ export function CampaignCreativesTable({
   emptyTitle?: string;
   emptyButtons?: boolean;
   /** The Rate for this table's one ad set: its platform's rules and each
-   *  creative's FAIR-TEST block there (its first days of spend in the ad set,
-   *  never the range sums). Given, a Rate column leads the numbers, as on Ads
+   *  creative's range block there with its days of spend (the fair test).
+   *  Given, a Rate column leads the numbers, as on Ads
    *  (the ad set page, 2026-12). */
   rate?: { rules: RatingRules; blocks: Record<string, RatableBlock> };
 }) {

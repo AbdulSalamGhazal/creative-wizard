@@ -15,7 +15,7 @@ import { METRIC_LABEL } from "@/lib/metric-labels";
 import {
   RATING_META,
   rateBlock,
-  FAIR_TEST_DAYS,
+  MIN_SPEND_DAYS,
   rulesForScope,
   type RatableBlock,
   type RatingConfig,
@@ -1027,7 +1027,7 @@ function RateAndMetricsHead({
           )}
           <th
             className="font-medium px-3 py-2 whitespace-nowrap text-center"
-            title={`Judged on the creative's first ${FAIR_TEST_DAYS} days of spend: their ROAS, once they reach the minimum spend in Configuration → Rate rules.`}
+            title={`ROAS in these dates, once the creative spent the minimum in Configuration → Rate rules on at least ${MIN_SPEND_DAYS} days.`}
             aria-sort={ariaSort(sort.key === `${scope}.rate`, sort.dir)}
           >
             <SortLink

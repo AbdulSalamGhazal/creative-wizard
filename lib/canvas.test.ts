@@ -700,33 +700,33 @@ describe("performance lens — pairRate (the system's ONE rating rule, per pairi
     byPlatform: { tiktok: { minSpend: 100, goodRoas: 3, decentRoas: 1.5 } },
   };
   it("ROAS is revenue ÷ spend of the pair's sums", () => {
-    expect(pairRate({ spend: 1000, revenue: 4500, platform: "instagram" }, config)).toEqual({
+    expect(pairRate({ spend: 1000, revenue: 4500, platform: "instagram", spendDays: 5 }, config)).toEqual({
       roas: 4.5,
       rate: "good",
     });
   });
   it("decent and bad by the thresholds (inclusive lower bounds)", () => {
-    expect(pairRate({ spend: 1000, revenue: 2000, platform: "instagram" }, config).rate).toBe("decent");
-    expect(pairRate({ spend: 1000, revenue: 4000, platform: "instagram" }, config).rate).toBe("good");
-    expect(pairRate({ spend: 1000, revenue: 1999, platform: "instagram" }, config).rate).toBe("bad");
+    expect(pairRate({ spend: 1000, revenue: 2000, platform: "instagram", spendDays: 5 }, config).rate).toBe("decent");
+    expect(pairRate({ spend: 1000, revenue: 4000, platform: "instagram", spendDays: 5 }, config).rate).toBe("good");
+    expect(pairRate({ spend: 1000, revenue: 1999, platform: "instagram", spendDays: 5 }, config).rate).toBe("bad");
   });
   it("zero revenue on enough spend is BAD, not N/A", () => {
-    expect(pairRate({ spend: 800, revenue: 0, platform: "instagram" }, config)).toEqual({
+    expect(pairRate({ spend: 800, revenue: 0, platform: "instagram", spendDays: 5 }, config)).toEqual({
       roas: 0,
       rate: "bad",
     });
   });
   it("below the min spend is N/A — the pair's spend, not the campaign's", () => {
-    const r = pairRate({ spend: 499, revenue: 5000, platform: "instagram" }, config);
+    const r = pairRate({ spend: 499, revenue: 5000, platform: "instagram", spendDays: 5 }, config);
     expect(r.rate).toBe("na");
     expect(r.roas).toBeCloseTo(10.02, 2); // the ratio is still reported
   });
   it("the campaign platform's override wins over the default", () => {
     // $200 is under the default min ($500) but over TikTok's ($100); 2.5× is
     // "decent" by default but … still decent by TikTok's (≥1.5, <3).
-    expect(pairRate({ spend: 200, revenue: 500, platform: "instagram" }, config).rate).toBe("na");
-    expect(pairRate({ spend: 200, revenue: 500, platform: "tiktok" }, config).rate).toBe("decent");
-    expect(pairRate({ spend: 200, revenue: 640, platform: "tiktok" }, config).rate).toBe("good");
+    expect(pairRate({ spend: 200, revenue: 500, platform: "instagram", spendDays: 5 }, config).rate).toBe("na");
+    expect(pairRate({ spend: 200, revenue: 500, platform: "tiktok", spendDays: 5 }, config).rate).toBe("decent");
+    expect(pairRate({ spend: 200, revenue: 640, platform: "tiktok", spendDays: 5 }, config).rate).toBe("good");
   });
 });
 
@@ -1048,9 +1048,12 @@ describe("BY ANGLE — clusters per angle, whole-creative chips (C8)", () => {
       default: { minSpend: 500, goodRoas: 4, decentRoas: 2 },
       byPlatform: { tiktok: { minSpend: 100, goodRoas: 3, decentRoas: 1.5 } },
     };
-    expect(creativeRate({ spend: 200, revenue: 700 }, undefined, config)).toEqual({ roas: 3.5, rate: "na" });
-    expect(creativeRate({ spend: 200, revenue: 700 }, ["tiktok"], config)).toEqual({ roas: 3.5, rate: "good" });
-    expect(creativeRate({ spend: 200, revenue: 700 }, ["tiktok", "facebook"], config).rate).toBe("na");
-    expect(creativeRate({ spend: 0, revenue: 0 }, undefined, config)).toEqual({ roas: null, rate: "na" });
+    expect(creativeRate({ spend: 200, revenue: 700, spendDays: 5 }, undefined, config)).toEqual({ roas: 3.5, rate: "na" });
+    expect(creativeRate({ spend: 200, revenue: 700, spendDays: 5 }, ["tiktok"], config)).toEqual({ roas: 3.5, rate: "good" });
+    expect(creativeRate({ spend: 200, revenue: 700, spendDays: 5 }, ["tiktok", "facebook"], config).rate).toBe("na");
+    expect(creativeRate({ spend: 0, revenue: 0, spendDays: 5 }, undefined, config)).toEqual({ roas: null, rate: "na" });
+    // Short of 5 days with spend: N/A, whatever it spent (2026-12).
+    expect(creativeRate({ spend: 200, revenue: 700, spendDays: 4 }, ["tiktok"], config).rate).toBe("na");
+    expect(pairRate({ spend: 5000, revenue: 50000, platform: "instagram", spendDays: 4 }, config).rate).toBe("na");
   });
 });

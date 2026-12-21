@@ -279,27 +279,34 @@ describe("canvasGraph — the performance lens rates each PAIRING", () => {
 
   beforeAll(async () => {
     await resetAndSeed();
-    // A third day on camp1 × creative1 at a very different ROAS (1×), so a
-    // mean of daily ratios ((5 + 5 + 1) / 3 = 3.67) and the weighted ROAS
-    // ((500 + 500 + 600) / (100 + 100 + 600) = 2.0) disagree.
-    await db.insert(performanceRecords).values(
-      perf({ accountId: ACCOUNT_A, batchId: BATCH_A, creativeId: CREATIVE_1, platform: "instagram", campaignId: CAMPAIGN_1, date: "2026-01-04", spend: 600, impressions: 1000, clicks: 10, conversions: 1, conversionValue: 600, landingPageViews: 10 }),
-    );
+    // More days on camp1 × creative1 at very different ROAS (1×, 2×, 2×), so
+    // a mean of daily ratios ((5 + 5 + 1 + 2 + 2) / 5 = 3) and the weighted
+    // ROAS (2000 / 1000 = 2.0) disagree — and the pairing has spend on 5 days,
+    // the fair test's day count (2026-12). camp2 × creative1 gets four small
+    // days at its own 5×, so it too spends on 5 days ($240 in all).
+    const e1 = { accountId: ACCOUNT_A, batchId: BATCH_A, creativeId: CREATIVE_1, platform: "instagram" as const, campaignId: CAMPAIGN_1, impressions: 1000, clicks: 10, conversions: 1, landingPageViews: 10 };
+    const e2 = { accountId: ACCOUNT_A, batchId: BATCH_A, creativeId: CREATIVE_1, platform: "facebook" as const, campaignId: CAMPAIGN_2, impressions: 100, clicks: 1, conversions: 1, landingPageViews: 1, spend: 10, conversionValue: 50 };
+    await db.insert(performanceRecords).values([
+      perf({ ...e1, date: "2026-01-04", spend: 600, conversionValue: 600 }),
+      perf({ ...e1, date: "2026-01-05", spend: 100, conversionValue: 200 }),
+      perf({ ...e1, date: "2026-01-06", spend: 100, conversionValue: 200 }),
+      ...["2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05"].map((date) => perf({ ...e2, date })),
+    ]);
   });
   afterAll(async () => {
     await resetAndSeed();
   });
 
-  const RANGE = { from: "2026-01-01", to: "2026-01-04", statuses: ALL };
+  const RANGE = { from: "2026-01-01", to: "2026-01-06", statuses: ALL };
 
   it("ROAS is Σrevenue ÷ Σspend over the range — never a mean of daily ratios", async () => {
     const g = await canvasGraph(RANGE);
     const e1 = g.edges.find((e) => e.id === E1)!;
-    expect(e1.spend).toBe(800);
+    expect(e1.spend).toBe(1000);
     expect(e1.roas).toBeCloseTo(2.0, 10);
-    // Defaults (no rules row): min $500, decent ≥ 2× → DECENT, not "good".
+    // Defaults (no rules row): min $300, decent ≥ 2× → DECENT, not "good".
     expect(e1.rate).toBe("decent");
-    // camp2 × creative1: $200 spent — under the default min spend → N/A.
+    // camp2 × creative1: $240 spent — under the default min spend → N/A.
     const e2 = g.edges.find((e) => e.id === E2)!;
     expect(e2.roas).toBeCloseTo(5.0, 10);
     expect(e2.rate).toBe("na");
@@ -327,7 +334,15 @@ describe("canvasGraph — the performance lens rates each PAIRING", () => {
     const shown = await canvasGraph({ ...RANGE, includeExcluded: true });
     const e = shown.edges.find((x) => x.target === creativeNodeId(CREATIVE_2))!;
     expect(e.roas).toBeCloseTo(9.999, 10);
-    expect(e.rate).toBe("good");
+    // One day of spend: no fair test yet, however good (2026-12).
+    expect(e.rate).toBe("na");
+  });
+
+  it("a pairing short of 5 days with spend is N/A, whatever it spent (2026-12)", async () => {
+    const g = await canvasGraph({ ...RANGE, to: "2026-01-05" }); // camp1 × creative1: 4 days
+    const e1 = g.edges.find((e) => e.id === E1)!;
+    expect(e1.spend).toBe(900);
+    expect(e1.rate).toBe("na");
   });
 
   it("the rules are the active brand's — B's rules never rate A's pairings", async () => {
@@ -412,8 +427,7 @@ describe("canvasGraph — angles and the creative's own Rate (C8)", () => {
     const c1 = g.creatives.find((c) => c.creativeId === CREATIVE_1)!;
     // 100+100 IG + 200 FB = 400 spend; 500+500+1000 = 2000 revenue.
     expect(c1.roas).toBe(5);
-    // Its fair test (first 5 days, all of them here): $400 over the $300
-    // minimum at 5x ROAS, over the 4x good line.
-    expect(c1.rate).toBe("good");
+    // $400 is over the $300 minimum, but on 2 days with spend: no fair test.
+    expect(c1.rate).toBe("na");
   });
 });

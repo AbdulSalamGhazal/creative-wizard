@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FAIR_TEST_DAYS, RATING_VALUES, type Rating } from "@/lib/rating";
+import { MIN_SPEND_DAYS, RATING_VALUES, type Rating } from "@/lib/rating";
 import { InfoTip } from "@/components/ui/info-tip";
 import Link from "@/components/nav/link";
 
@@ -65,8 +65,8 @@ export function RatingMixBars({
   dimensionLabel,
   breakoutNoun = "ad set",
 }: {
-  /** The range's spend per (Rate, key) — each creative's Rate is its fair
-   *  test, so the range never changes a verdict. */
+  /** The range's spend per (Rate, key) — each creative's Rate over the same
+   *  dates, once it had its fair test there. */
   rows: RatingRow[];
   series: SeriesItem[];
   overallLabel: string;
@@ -162,7 +162,7 @@ export function RatingMixBars({
           )}
         </div>
         <InfoTip label="How creatives are rated" className="shrink-0">
-          {`Spend in these dates, by each creative's Rate. A creative is rated on its first ${FAIR_TEST_DAYS} days of spend, so the dates never change its Rate.`}
+          {`Spend in these dates, by each creative's Rate in the same dates. A creative is rated once it spent the minimum there, on at least ${MIN_SPEND_DAYS} days.`}
         </InfoTip>
       </CardHeader>
       <CardContent className="flex-1 flex flex-col gap-3">

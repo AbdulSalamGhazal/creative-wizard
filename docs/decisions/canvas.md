@@ -25,9 +25,9 @@
   restore the `fitView` prop.
 - **THE LENS RECOLOURS, IT NEVER RESTATES.** `?lens=rate` colours each pairing
   by its RATE — `pairRate` = the system's one rule (`rateBlock`) over the
-  pair's FAIR TEST (its first 5 days of spend in that ad set — or campaign,
-  folded — `db/queries/fair-test.ts`, 2026-12; the ROAS SHOWN stays the
-  range's Σrevenue ÷ Σspend), judged by the AD SET's platform
+  pair's range block in that ad set — or campaign, folded — with its days of
+  spend (`db/queries/fair-test.ts`, 2026-12: N/A short of the min spend or of
+  5 days with spend), judged by the AD SET's platform
   rules (`rulesForScope`: override, else the brand default; a folded campaign
   pairing per platform — `pairVerdict`, below), same min spend as
   Summary. No new scale, no CPA lens (no CPA thresholds exist). Width, dash

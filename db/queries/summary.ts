@@ -186,10 +186,9 @@ export interface SummaryRow {
    */
   total: PlatformMetricBlock;
   /**
-   * The FAIR-TEST blocks the Rate is judged on (2026-12): per shown platform
-   * and "total", the creative's first days of spend there
-   * (`db/queries/fair-test.ts`) — never the range sums above. Absent = it
-   * never spent there.
+   * The blocks the Rate is judged on (2026-12): per shown platform and
+   * "total", the same range sums as above plus the days with spend — the fair
+   * test (`db/queries/fair-test.ts`). Absent = no spend there in the range.
    */
   fairTest: Partial<Record<Platform | "total", RatableBlock>>;
 }
@@ -568,7 +567,7 @@ export async function listCreativeSummary(
   // A creative absent from the map = "new" (see statusFor).
   const [sMap, fairTests] = await Promise.all([
     creativeStatusMap(),
-    getFairTests(Boolean(filters.includeExcluded)),
+    getFairTests(filters.from, filters.to, Boolean(filters.includeExcluded)),
   ]);
 
   // Reshape — pull each row's per-platform fields into a nested block.

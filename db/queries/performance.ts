@@ -1079,10 +1079,9 @@ export interface CreativeDimensionSpend {
 
 /**
  * Each creative's spend per breakdown key over the SELECTED range — the
- * Dashboard's "Spend by rating" buckets it by the creative's Rate there. The
- * Rate comes from the fair test (its first days of spend, 2026-12), so the
- * old lookback windows this query once carried are gone: the range decides
- * the spend shown, never the verdict.
+ * Dashboard's "Spend by rating" buckets it by the creative's Rate there over
+ * the same dates (`db/queries/fair-test.ts`, 2026-12), so the old lookback
+ * windows this query once carried are gone.
  */
 export async function creativeDimensionSpend(
   filters: KpiFilters,
