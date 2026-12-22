@@ -120,7 +120,8 @@ export default async function UploadsPage({
           rolledBackAt: r.rolledBackAt?.toISOString() ?? null,
           rolledBackBy: r.rolledBackByName,
           rows: r.rowsImported,
-          updated: r.rowsUpdated,
+          // null on a batch from before 2026-12: not recorded, so not shown.
+          updated: r.rowsUpdated ?? undefined,
           status: r.status,
           rollbackRefused: updateOnly(r),
           rollback:

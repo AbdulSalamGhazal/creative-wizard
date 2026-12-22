@@ -26,8 +26,8 @@ export function withinRollbackWindow(
  * An upload that only UPDATED rows already there (Ads list 15.20): it has a
  * history line but no rows of its own, so there is nothing to roll back.
  */
-export function updateOnly(b: { rowsImported: number; rowsUpdated: number }): boolean {
-  return b.rowsImported === 0 && b.rowsUpdated > 0;
+export function updateOnly(b: { rowsImported: number; rowsUpdated: number | null }): boolean {
+  return b.rowsImported === 0 && (b.rowsUpdated ?? 0) > 0;
 }
 
 export function batchStatusLabel(status: string): string {

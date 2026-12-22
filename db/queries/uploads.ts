@@ -11,8 +11,8 @@ export interface UploadBatchRow {
   fileName: string;
   uploadedAt: Date;
   rowsImported: number;
-  /** Rows the upload updated in place (an upsert); 0 for a file of new rows. */
-  rowsUpdated: number;
+  /** Rows the upload updated in place (an upsert); null = not recorded (before 2026-12). */
+  rowsUpdated: number | null;
   status: string;
   uploaderName: string;
   rolledBackAt: Date | null;

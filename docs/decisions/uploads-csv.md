@@ -427,5 +427,11 @@ could not tell it had been saved. The user decided: every upload gets its
 line, the history keeps its columns, the Rows cell says new and updated, and
 an update-only line has no Undo (updated rows are not returned to their old
 values, 15.22) with a hover note saying why. Migration
-`0106_upload_rows_updated` adds `upload_batches.rows_updated` (default 0, so
-every older batch reads as all-new — which it was).
+`0106_upload_rows_updated` added `upload_batches.rows_updated` with a
+default of 0, which shipped; `0107_upload_rows_updated_nullable` made it
+NULLABLE with no default, and `0108_upload_rows_updated_blank_old` (custom,
+data) set it NULL on every batch from before the feature — by a fixed
+`uploaded_at` cutoff, never by "= 0". An older batch's updates were never
+recorded, so it reads blank (a plain count on screen, an empty "Updated
+rows" cell in the CSV), never a 0 that looks like a fact. Every commit since
+writes it.

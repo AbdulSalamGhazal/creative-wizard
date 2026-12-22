@@ -810,9 +810,10 @@ export const uploadBatches = pgTable(
      * there). Since 2026-12 (Ads list 15.20) every upload opens a batch, so an
      * update-only file leaves a line in the history too; its rows stay owned
      * by the batches that inserted them, and it has nothing of its own to
-     * roll back.
+     * roll back. NULL on a batch from before then: its updates were never
+     * recorded, and a 0 would read as a fact.
      */
-    rowsUpdated: integer("rows_updated").notNull().default(0),
+    rowsUpdated: integer("rows_updated"),
     status: varchar("status", { length: 16 }).notNull().default("active"),
     rolledBackAt: timestamp("rolled_back_at", { withTimezone: true }),
     rolledBackByUserId: uuid("rolled_back_by_user_id").references(() => users.id),

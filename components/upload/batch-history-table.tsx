@@ -173,7 +173,7 @@ export function BatchHistoryTable({
           : {
               csvColumns: [
                 { label: "New rows", value: (r: BatchHistoryRow) => r.rows },
-                { label: "Updated rows", value: (r: BatchHistoryRow) => r.updated ?? 0 },
+                { label: "Updated rows", value: (r: BatchHistoryRow) => r.updated ?? null },
               ],
             }),
         render: (r) =>
