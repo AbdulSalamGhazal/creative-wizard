@@ -213,7 +213,10 @@ rows, at either level) and `get_trends` (angles and types — the Changes
 page's per-entity deltas have never been on the MCP). **2026-12:** `get_trends`
 grew `by_product` (Breakdown's Products view) and `fatigue` (the Fatigue
 page's rows — per creative per platform, active and paused, worst first,
-with which test caught each); What changed stays off it, as before. Exclusion rules stay an
+with which test caught each); What changed stays off it, as before. The
+same month `get_creative` grew `rate` (total + per platform, the verdict with
+the spend, days and ROAS behind it) and `fatigue` (per platform + all
+platforms added up) — the creative page's two new blocks. Exclusion rules stay an
 admin surface. `tests/db/mcp.test.ts` pins all three.
 
 ### Two levels: campaigns above ad sets (2026-11-23)

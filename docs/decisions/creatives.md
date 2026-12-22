@@ -49,9 +49,10 @@
   rename or delete there reaches every creative. Un-assigning keeps the word:
   the vocabulary is curated on that tab, never derived. Pinned by
   `tests/db/angle-vocabulary.test.ts`.
-- **"Add" in the detail dropdown edits the DRAFT.** Nothing is stored until
-  "Save changes"; the dropdown's copy says so, and leaving with an unsaved
-  draft asks first (`UnsavedChangesGuard`, ui-system.md).
+- **"Add" in the detail dropdown saves like every other pick** (2026-12,
+  Ads list 4.8): the angle is on the creative a moment later, through
+  `patchCreative` → `addToVocabulary`. Leaving before a change reached the
+  server asks first (`UnsavedChangesGuard`, ui-system.md).
 - **`createCreative` revalidates `/library/new`** although its caller
   navigates away — the documented exception to one-render-per-action
   (ui-system.md): Back returns to the form from the router cache, which only a
@@ -69,6 +70,21 @@
   no "% of impressions" mode), in the dates shown, Google left out. A video
   with no views in the dates says so instead of a flat zero curve. The MCP's
   `get_creative` returns the same block as `video`.
+- **The creative page (2026-12, Ads list 4.7–4.16a).** The details are ONE
+  compact block (a 160 px thumbnail beside the name and a grid of fields) so
+  the results get the room, and every field saves on its own (see the detail
+  page note in History). Under the five headline tiles, **each platform it
+  spent on in the dates shown is a card, side by side** — its five numbers,
+  its **Rate** (`fairTests.byPlatform`, the platform's rules) and its
+  **fatigue verdict** — heaviest spend first; the creative's overall Rate
+  (`fairTests.total`, default rules — the Ads Total's scope) sits on the
+  Platforms heading. **Fatigue** is its own table: one row per platform,
+  judged exactly as the Fatigue page judges that row
+  (`launchFatigue({ creativeIds })`), and the footer row for ALL platforms =
+  each platform's windows ADDED UP (`combinePlatformFatigue`, user decision),
+  never a fresh set of windows from one launch date. It ignores the dates
+  picked and follows Excluded; Google is left out, as on the Fatigue page.
+  `get_creative` returns the same `rate` and `fatigue`.
 
 ## History and rationale
 
@@ -82,10 +98,15 @@ as it stood before the restructure.*
 - **Creative detail page edits EVERYTHING inline; there is no `/edit` route.**
   The detail header (`components/creative/creative-detail-header.tsx`, a client
   component) is a full editor for name / product / type / status / thumbnail /
-  publish-date / **priority** / angles, with draft state + a dirty check + an
-  explicit **Save changes** button (not auto-save). Save calls `patchCreative`
-  (partial — only changed fields; renaming is uniqueness-checked and the client
-  follows the new URL). The old `/library/[name]/edit` page,
+  launch-date / **priority** / stage / angles. **Every field saves on its own
+  when the user finishes it (2026-12, Ads list 4.8) — there is no Save
+  button:** a pick saves ~400 ms after the last change (a run of chip clicks
+  is one save), the name on Enter or blur; one save at a time, each calling
+  `patchCreative` with only what changed (renaming is uniqueness-checked and
+  the client follows the new URL). A small line beside the status says
+  Saving… / Saved; a failed save keeps the edit on screen with Retry. Notes
+  and the source link save when their box loses focus (Done / Enter too;
+  Escape throws the edit away). The old `/library/[name]/edit` page,
   `creative-edit-form.tsx`, and the `updateCreative` action were DELETED — don't
   reintroduce them. Notes stay on their own inline editor (`updateCreativeNotes`
   via NotesPanel); `patchCreative` never touches notes. Angle editing uses

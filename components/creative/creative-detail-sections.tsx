@@ -3,8 +3,23 @@ import {
   campaignMix,
   creativeDailyMetrics,
   kpisWithDelta,
+  launchFatigue,
   platformMix,
 } from "@/db/queries/performance";
+import { getFairTests } from "@/db/queries/fair-test";
+import { getRatingConfig } from "@/db/queries/rating";
+import { rulesForScope } from "@/lib/rating";
+import { assessFatigue, combinePlatformFatigue } from "@/lib/launch-fatigue";
+import { RateChip } from "@/components/rating/rate-chip";
+import { InfoTip } from "@/components/ui/info-tip";
+import {
+  CreativePlatformCards,
+  type CreativePlatformCard,
+} from "@/components/creative/creative-platform-cards";
+import {
+  CreativeFatigue,
+  type CreativeFatigueRow,
+} from "@/components/creative/creative-fatigue";
 import {
   creativeDeletionSummary,
   creativeRecords,
@@ -112,13 +127,59 @@ export async function CreativeAnalyticsBody({
   });
 
   const scope = { creativeIds: [creativeId], ...range, includeExcluded };
-  const [kd, byPlatform, byCampaign, dailyRows, video] = await Promise.all([
-    kpisWithDelta(scope),
-    platformMix(scope),
-    campaignMix(scope),
-    creativeDailyMetrics(scope, platformEdges),
-    isVideo ? creativeVideoFunnel(creativeId, { ...range, includeExcluded }) : Promise.resolve(null),
-  ]);
+  const [kd, byPlatform, byCampaign, dailyRows, video, fairTests, ratingConfig, fatigueRows] =
+    await Promise.all([
+      kpisWithDelta(scope),
+      platformMix(scope),
+      campaignMix(scope),
+      creativeDailyMetrics(scope, platformEdges),
+      isVideo ? creativeVideoFunnel(creativeId, { ...range, includeExcluded }) : Promise.resolve(null),
+      getFairTests(range.from, range.to, includeExcluded),
+      getRatingConfig(),
+      // Fatigue counts from the launch on each platform, never the dates
+      // picked; the Excluded switch applies (2026-12, list 4.16).
+      launchFatigue({ creativeIds: [creativeId], includeExcluded }),
+    ]);
+
+  // Fatigue per platform (4.16a) and all together (4.16): the platforms'
+  // windows added up, so the overall line is the sum of the rows below it.
+  const fatigue: CreativeFatigueRow[] = fatigueRows
+    .map((r) => ({
+      platform: r.platform,
+      launchDate: r.launchDate,
+      derived: r.derived,
+      daysSinceLaunch: r.daysSinceLaunch,
+      assessment: assessFatigue(r.w1, r.w2, r.w3, r.recent),
+    }))
+    .sort((a, b) => {
+      const sa = a.assessment.w1.spend + a.assessment.w2.spend + a.assessment.w3.spend;
+      const sb = b.assessment.w1.spend + b.assessment.w2.spend + b.assessment.w3.spend;
+      return sb - sa;
+    });
+  const fatigueTotal = combinePlatformFatigue(fatigueRows);
+  const fatigueByPlatform = new Map(fatigue.map((f) => [f.platform, f]));
+
+  // Each platform side by side (4.14) with its Rate (4.15): heaviest spend
+  // first, a platform that spent nothing in these dates left out.
+  const cards: CreativePlatformCard[] = byPlatform
+    .filter((p) => p.spend > 0)
+    .sort((a, b) => b.spend - a.spend)
+    .map((p) => {
+      const f = fatigueByPlatform.get(p.platform);
+      return {
+        platform: p.platform,
+        spend: p.spend,
+        conversions: p.conversions,
+        conversionValue: p.conversionValue,
+        cpa: p.cpa,
+        roas: p.roas,
+        rate: {
+          block: fairTests.byPlatform.get(`${creativeId}|${p.platform}`),
+          rules: rulesForScope(ratingConfig, p.platform),
+        },
+        fatigue: f ? { assessment: f.assessment, daysSinceLaunch: f.daysSinceLaunch } : undefined,
+      };
+    });
 
   // Revenue's delta isn't in the delta bundle, so derive it like the Dashboard does.
   const k = kd.current;
@@ -139,12 +200,54 @@ export async function CreativeAnalyticsBody({
         <MetricCard label="ROAS" value={roas(k.roas)} icon={TrendingUp} delta={d.roas} deltaVs={vs(roas(p.roas))} hideBreakdown />
       </div>
 
+      {cards.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-medium text-ink">Platforms</h3>
+            {/* The creative's overall Rate, on the Ads Total's scope and the
+                default rules (4.15). */}
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-2">
+              All platforms
+              <RateChip
+                block={fairTests.total.get(creativeId)}
+                rules={rulesForScope(ratingConfig, "total")}
+              />
+            </span>
+          </div>
+          <CreativePlatformCards cards={cards} />
+        </div>
+      )}
+
       <CreativePerfLineChart
         title="Performance over time"
         rows={dailyRows}
         fillFrom={groupBounds.fillFrom}
         fillTo={groupBounds.fillTo}
       />
+
+      <div className="space-y-3">
+        <h3 className="inline-flex items-center gap-1 text-sm font-medium text-ink">
+          Fatigue
+          <InfoTip label="How fatigue is read">
+            ROAS in days 1–7, 8–30 and 31–90 after the launch on each platform,
+            and the last 7 days against its best window. The dates picked above
+            don&apos;t change it.
+          </InfoTip>
+        </h3>
+        <CreativeFatigue
+          rows={fatigue}
+          total={
+            fatigueTotal
+              ? {
+                  launchDate: fatigueTotal.launchDate,
+                  derived: fatigueTotal.derived,
+                  daysSinceLaunch: fatigueTotal.daysSinceLaunch,
+                  assessment: fatigueTotal.assessment,
+                }
+              : null
+          }
+        />
+      </div>
 
       {video && <CreativeViewers funnel={video} />}
 

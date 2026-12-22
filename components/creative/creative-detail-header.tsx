@@ -7,9 +7,9 @@ import {
   Film,
   Image as ImageIcon,
   Layers,
+  Check,
   Loader2,
   RotateCcw,
-  Save,
   Star,
   X,
 } from "lucide-react";
@@ -97,6 +97,43 @@ function sameSet(a: string[], b: string[]): boolean {
   return a.every((x) => sb.has(x));
 }
 
+type Draft = {
+  name: string;
+  productId: string;
+  type: Type;
+  thumbnailUrl: string | null;
+  launchDate: string | null;
+  priority: number | null;
+  stages: string[];
+  angles: string[];
+};
+
+/** What changed between the saved creative and the drafts — the next save. */
+function diffDraft(draft: Draft, saved: Draft): Partial<Draft> {
+  const out: Partial<Draft> = {};
+  if (draft.name !== saved.name) out.name = draft.name;
+  if (draft.productId !== saved.productId) out.productId = draft.productId;
+  if (draft.type !== saved.type) out.type = draft.type;
+  if (draft.thumbnailUrl !== saved.thumbnailUrl) out.thumbnailUrl = draft.thumbnailUrl;
+  if (draft.launchDate !== saved.launchDate) out.launchDate = draft.launchDate;
+  if (draft.priority !== saved.priority) out.priority = draft.priority;
+  if (!sameSet(draft.stages, saved.stages)) out.stages = draft.stages;
+  if (!sameSet(draft.angles, saved.angles)) out.angles = draft.angles;
+  return out;
+}
+
+/** A pick saves this long after the last change, so a run of chip clicks is one save. */
+const SAVE_DELAY_MS = 400;
+
+/**
+ * The creative's details (2026-12, Ads list 4.7–4.8): one compact block — a
+ * small thumbnail beside the name and a grid of fields — so the results get
+ * the room. EVERY FIELD SAVES ON ITS OWN when the user finishes it: a pick
+ * (product, type, date, priority, stage, angle, thumbnail) a moment after the
+ * last change, the name on Enter or when it loses focus. There is no Save
+ * button; a small line says Saving… / Saved, and a failed save keeps the
+ * edit on screen with a Retry (the house rule: an editor keeps its input).
+ */
 export function CreativeDetailHeader({
   creative,
   status,
@@ -119,15 +156,13 @@ export function CreativeDetailHeader({
   const [, startNav] = useNavTransition();
   const [dateOpen, setDateOpen] = useState(false);
 
-  // Read-only viewers see the same layout with every control disabled and no
-  // Save bar (the server rejects a patch regardless — this is just UX).
-  const locked = isPending || !canEdit;
+  // Read-only viewers see the same layout with every control disabled (the
+  // server rejects a patch regardless — this is just UX). An editor keeps
+  // editing while a save is in flight: the next change rides the next save.
+  const locked = !canEdit;
   const fid = useId();
 
-  // Saved baseline (updated on successful save) + live drafts. Status is NOT
-  // part of this editor — it's derived, with per-platform termination as the
-  // only manual lever (handled separately below, not via patchCreative).
-  const [saved, setSaved] = useState({
+  const initial: Draft = {
     name: creative.name,
     productId: creative.productId,
     type: creative.type,
@@ -136,148 +171,121 @@ export function CreativeDetailHeader({
     priority: creative.priority,
     stages: creative.stages,
     angles: creative.angles,
-  });
+  };
+  // The saved creative, and the drafts. `draft.name` is the COMMITTED name;
+  // the input's text is `nameInput` until Enter or blur commits it.
+  const [saved, setSaved] = useState<Draft>(initial);
+  const [draft, setDraft] = useState<Draft>(initial);
+  const [nameInput, setNameInput] = useState(creative.name);
+  const [failed, setFailed] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [savedOnce, setSavedOnce] = useState(false);
 
-  const [name, setName] = useState(creative.name);
-  const [productId, setProductId] = useState(creative.productId);
-  const [type, setType] = useState<Type>(creative.type);
-  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(
-    creative.thumbnailUrl,
-  );
-  const [launchDate, setLaunchDate] = useState<string | null>(
-    creative.launchDate,
-  );
-  const [priority, setPriority] = useState<number | null>(creative.priority);
-  const [stages, setStages] = useState<string[]>(creative.stages);
-  const [angles, setAngles] = useState<string[]>(creative.angles);
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
+    setFailed(false);
+    setDraft((d) => ({ ...d, [key]: value }));
+  };
 
-  const nameTrimmed = name.trim();
-  const dirty =
-    nameTrimmed !== saved.name ||
-    productId !== saved.productId ||
-    type !== saved.type ||
-    thumbnailUrl !== saved.thumbnailUrl ||
-    launchDate !== saved.launchDate ||
-    priority !== saved.priority ||
-    !sameSet(stages, saved.stages) ||
-    !sameSet(angles, saved.angles);
+  const nameTrimmed = nameInput.trim();
+  const commitName = () => {
+    if (nameTrimmed === "") return; // the field says why; nothing saves
+    setNameInput(nameTrimmed);
+    if (nameTrimmed !== draft.name) {
+      setNameError(null);
+      set("name", nameTrimmed);
+    }
+  };
 
-  const canSave = dirty && nameTrimmed !== "" && !isPending;
+  const patch = useMemo(() => diffDraft(draft, saved), [draft, saved]);
+  const waiting = Object.keys(patch).length > 0;
+  const dirty = waiting || nameTrimmed !== draft.name;
+
+  // Save what changed, a moment after the last change — one save at a time.
+  useEffect(() => {
+    if (!canEdit || isPending || failed || !waiting) return;
+    const timer = setTimeout(() => {
+      const sent = patch;
+      startTransition(async () => {
+        const res = await safeAction(() => patchCreative({ id: creative.id, ...sent }));
+        if (!res.ok) {
+          // The edit stays on screen; Retry (or the next change) sends it again.
+          setFailed(true);
+          const fieldError = "fieldErrors" in res ? res.fieldErrors?.name : undefined;
+          if (fieldError) setNameError(fieldError);
+          toastActionFailure(fieldError ? { ...res, error: fieldError } : res, "Couldn't save");
+          return;
+        }
+        const newName = res.name ?? sent.name ?? saved.name;
+        setSaved((s) => ({ ...s, ...sent, name: sent.name !== undefined ? newName : s.name }));
+        setSavedOnce(true);
+        // The detail URL is keyed on the name — a rename follows it, once the
+        // router is done with the action (the action skips its revalidation
+        // for a rename; lib/router-queue.ts).
+        if (sent.name !== undefined && newName !== saved.name) {
+          await actionSettled();
+          startNav(() => router.replace(`/library/${encodeURIComponent(newName)}`));
+        }
+      });
+    }, SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+    // `saved` and `patch` move together; the effect re-runs when either does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patch, isPending, failed, canEdit]);
 
   const discard = () => {
-    setName(saved.name);
-    setProductId(saved.productId);
-    setType(saved.type);
-    setThumbnailUrl(saved.thumbnailUrl);
-    setLaunchDate(saved.launchDate);
-    setPriority(saved.priority);
-    setStages(saved.stages);
-    setAngles(saved.angles);
+    setDraft(saved);
+    setNameInput(saved.name);
+    setFailed(false);
+    setNameError(null);
   };
 
-  const onSave = () => {
-    if (!canSave) return;
-    const patch: Record<string, unknown> = { id: creative.id };
-    if (nameTrimmed !== saved.name) patch.name = nameTrimmed;
-    if (productId !== saved.productId) patch.productId = productId;
-    if (type !== saved.type) patch.type = type;
-    if (thumbnailUrl !== saved.thumbnailUrl) patch.thumbnailUrl = thumbnailUrl;
-    if (launchDate !== saved.launchDate) patch.launchDate = launchDate;
-    if (priority !== saved.priority) patch.priority = priority;
-    if (!sameSet(stages, saved.stages)) patch.stages = stages;
-    if (!sameSet(angles, saved.angles)) patch.angles = angles;
-
-    startTransition(async () => {
-      const res = await safeAction(() => patchCreative(patch));
-      if (!res.ok) {
-        // The drafts stay: a failed save (a network blink, a tab from before
-        // the last deploy) keeps every edited field on screen (W2-2).
-        const nameError = "fieldErrors" in res ? res.fieldErrors?.name : undefined;
-        toastActionFailure(nameError ? { ...res, error: nameError } : res, "Couldn't save changes");
-        return;
-      }
-      const newName = res.name ?? nameTrimmed;
-      toast.success("Changes saved");
-      // ONE render per save (W2-1). A rename follows the new URL (the action
-      // skips its revalidation, which would re-render the old, now-404
-      // address); otherwise the action's re-render arrived in its response.
-      if (newName !== saved.name) {
-        // The detail URL is keyed on the name — follow the rename, once the
-        // router is done with the action (lib/router-queue.ts).
-        await actionSettled();
-        startNav(() => router.replace(`/library/${encodeURIComponent(newName)}`));
-      } else {
-        setSaved({
-          name: nameTrimmed,
-          productId,
-          type,
-          thumbnailUrl,
-          launchDate,
-          priority,
-          stages,
-          angles,
-        });
-      }
-    });
-  };
+  const saveState = !canEdit ? null : failed ? (
+    <span className="inline-flex items-center gap-1.5 text-[11px] text-neg">
+      Not saved
+      <button
+        type="button"
+        onClick={() => setFailed(false)}
+        className="inline-flex items-center gap-1 text-ink-2 hover:text-ink underline-offset-2 hover:underline"
+      >
+        <RotateCcw className="w-3 h-3" />
+        Retry
+      </button>
+    </span>
+  ) : isPending || waiting ? (
+    <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-3">
+      <Loader2 className="w-3 h-3 animate-spin" />
+      Saving…
+    </span>
+  ) : savedOnce ? (
+    <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-3" role="status">
+      <Check className="w-3 h-3" />
+      Saved
+    </span>
+  ) : null;
 
   return (
     <div className="@container space-y-4">
-      {/* Leaving with an unsaved draft asks first (the house guard). */}
+      {/* Leaving before a change reached the server asks first (the house guard). */}
       <UnsavedChangesGuard
         dirty={canEdit && dirty}
         onDiscard={discard}
-        description="Your edits to this creative have not been saved."
+        description="Your last edit to this creative has not been saved yet."
       />
 
-      {/* Save bar — hidden for read-only viewers */}
-      {canEdit && (
-        <div className="flex items-center justify-end gap-2">
-          {dirty ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-warn">
-              <span className="w-1.5 h-1.5 rounded-full bg-warn" />
-              Unsaved changes
-            </span>
-          ) : (
-            <span className="text-[11px] text-ink-3">All changes saved</span>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={discard}
-            disabled={!dirty || isPending}
-            className="text-ink-3 hover:text-ink"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Discard
-          </Button>
-          <Button type="button" size="sm" onClick={onSave} disabled={!canSave}>
-            {isPending ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Save className="w-3.5 h-3.5" />
-            )}
-            Save changes
-          </Button>
-        </div>
-      )}
-
-      {/* Two columns by the HEADER's width, not the viewport's: with the
-          comment panel docked at 1024px the page is ~400px, and the 260px
-          thumbnail column left the meta column ~120px ("Ros", a clipped
-          name, a blank type). 45rem is where `md` split it with no panel. */}
-      <div className="grid grid-cols-1 @[45rem]:grid-cols-[260px_1fr] gap-6">
-        {/* Thumbnail */}
-        <div className="space-y-1.5">
+      {/* Two columns by the BLOCK's width, not the viewport's: with the
+          comment panel docked the page is narrow. A small thumbnail column so
+          the fields get the width, and the block stays short (4.7). */}
+      <div className="grid grid-cols-1 @[40rem]:grid-cols-[160px_1fr] gap-5">
+        {/* Thumbnail + source link */}
+        <div className="space-y-1.5 max-w-[260px]">
           <ThumbnailUpload
-            value={thumbnailUrl}
-            onChange={setThumbnailUrl}
+            value={draft.thumbnailUrl}
+            onChange={(v) => set("thumbnailUrl", v)}
             disabled={locked}
           />
           {canEdit && (
             <p className="text-[10px] text-ink-2 px-0.5">
-              Click or drag to {thumbnailUrl ? "replace" : "add"} a thumbnail.
+              Click or drag to {draft.thumbnailUrl ? "replace" : "add"}.
             </p>
           )}
           <div className="pt-1">
@@ -288,39 +296,34 @@ export function CreativeDetailHeader({
           </div>
         </div>
 
-        {/* Editable meta */}
         <div className="space-y-4 min-w-0">
-          {/* Product */}
-          <Field label="Product" htmlFor={`${fid}-product`}>
-            <Select
-              value={productId}
-              onValueChange={setProductId}
-              disabled={locked}
-            >
-              <SelectTrigger id={`${fid}-product`} className="h-8 text-xs w-full max-w-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {products.map((p) => (
-                  <SelectItem key={p.id} value={p.id} className="text-xs">
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-
-          {/* Name + read-only dynamic status */}
+          {/* Name + read-only dynamic status + the save line */}
           <Field
             label="Creative name"
             htmlFor={`${fid}-name`}
-            aside={<StatusBadge status={status.general} />}
-            error={nameTrimmed === "" ? "Name can\u2019t be empty." : null}
+            aside={
+              <span className="inline-flex items-center gap-3">
+                {saveState}
+                <StatusBadge status={status.general} />
+              </span>
+            }
+            error={nameTrimmed === "" ? "Name can\u2019t be empty." : nameError}
           >
             <input
               id={`${fid}-name`}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={nameInput}
+              onChange={(e) => {
+                setNameInput(e.target.value);
+                setNameError(null);
+              }}
+              onBlur={commitName}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") {
+                  setNameInput(draft.name);
+                  e.currentTarget.blur();
+                }
+              }}
               disabled={locked}
               placeholder="Creative name"
               dir="auto"
@@ -332,15 +335,34 @@ export function CreativeDetailHeader({
             />
           </Field>
 
-          {/* Type */}
-          <div className="max-w-xl">
-            <Field label="Type" htmlFor={`${fid}-type`}>
+          {/* Product · Type · Launch date · Priority */}
+          <div className="grid grid-cols-1 @[28rem]:grid-cols-2 @[56rem]:grid-cols-4 gap-x-6 gap-y-4">
+            <Field label="Product" htmlFor={`${fid}-product`}>
               <Select
-                value={type}
-                onValueChange={(v) => setType(v as Type)}
+                value={draft.productId}
+                onValueChange={(v) => set("productId", v)}
                 disabled={locked}
               >
-                <SelectTrigger id={`${fid}-type`} className="h-8 text-xs w-full sm:w-1/2">
+                <SelectTrigger id={`${fid}-product`} className="h-8 text-xs w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {products.map((p) => (
+                    <SelectItem key={p.id} value={p.id} className="text-xs">
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field label="Type" htmlFor={`${fid}-type`}>
+              <Select
+                value={draft.type}
+                onValueChange={(v) => set("type", v as Type)}
+                disabled={locked}
+              >
+                <SelectTrigger id={`${fid}-type`} className="h-8 text-xs w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -358,6 +380,88 @@ export function CreativeDetailHeader({
                 </SelectContent>
               </Select>
             </Field>
+
+            {/* Launch date — one name everywhere (2026-12) */}
+            <Field label="Launch date">
+              <div className="flex items-center gap-1.5">
+                <Popover open={dateOpen} onOpenChange={setDateOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      {...calendarIntent}
+                      disabled={locked}
+                      className={cn(
+                        "inline-flex items-center gap-2 h-8 px-3 rounded-md border text-xs transition-colors disabled:opacity-60",
+                        draft.launchDate
+                          ? "border-brand/50 text-ink bg-brand-soft"
+                          : "border-line text-ink-2 bg-surface hover:bg-surface-2 hover:text-ink",
+                      )}
+                    >
+                      <CalendarDays className="w-3.5 h-3.5" />
+                      <span className="tabular-nums">
+                        {draft.launchDate ? isoDate(draft.launchDate) : "Set a date"}
+                      </span>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-auto p-0">
+                    <LazyCalendar
+                      mode="single"
+                      selected={parseISO(draft.launchDate)}
+                      defaultMonth={parseISO(draft.launchDate) ?? new Date()}
+                      onSelect={(d) => {
+                        set("launchDate", d ? fmtISO(d) : null);
+                        setDateOpen(false);
+                      }}
+                    />
+                  </PopoverContent>
+                </Popover>
+                {draft.launchDate && (
+                  <button
+                    type="button"
+                    onClick={() => set("launchDate", null)}
+                    disabled={locked}
+                    className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-line text-ink-3 hover:text-neg transition-colors disabled:opacity-60"
+                    aria-label="Clear launch date"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </Field>
+
+            {/* Priority — the team's manual importance judgment (1–3, 3 =
+             *  highest). NULL = unrated. Distinct from the computed "Rate". */}
+            <Field label="Priority">
+              <PriorityControl
+                value={draft.priority}
+                onChange={(v) => set("priority", v)}
+                disabled={locked}
+                readOnly={!canEdit}
+              />
+            </Field>
+          </div>
+
+          {/* Stage · Angles */}
+          <div className="grid grid-cols-1 @[56rem]:grid-cols-2 gap-x-6 gap-y-4">
+            {/* Stage — the team's MANUAL declaration of where this creative
+             *  sits in the funnel. Never derived from the campaign objective
+             *  it runs under or from where it spends. */}
+            <Field label="Stage">
+              <StagePicker
+                value={draft.stages}
+                onChange={(v) => set("stages", v)}
+                disabled={locked}
+              />
+            </Field>
+
+            <Field label="Angles">
+              <AngleMultiSelect
+                value={draft.angles}
+                onChange={(v) => set("angles", v)}
+                allAngles={allAngles}
+                disabled={locked}
+              />
+            </Field>
           </div>
 
           {/* Per-platform status + termination lever */}
@@ -366,86 +470,6 @@ export function CreativeDetailHeader({
             perPlatform={status.perPlatform}
             terminated={terminated}
           />
-
-          {/* Launch date — one name everywhere (2026-12) */}
-          <Field label="Launch date">
-            <div className="flex items-center gap-1.5">
-              <Popover open={dateOpen} onOpenChange={setDateOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    {...calendarIntent}
-                    disabled={locked}
-                    className={cn(
-                      "inline-flex items-center gap-2 h-8 px-3 rounded-md border text-xs transition-colors disabled:opacity-60",
-                      launchDate
-                        ? "border-brand/50 text-ink bg-brand-soft"
-                        : "border-line text-ink-2 bg-surface hover:bg-surface-2 hover:text-ink",
-                    )}
-                  >
-                    <CalendarDays className="w-3.5 h-3.5" />
-                    <span className="tabular-nums">
-                      {launchDate ? isoDate(launchDate) : "Set a date"}
-                    </span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-auto p-0">
-                  <LazyCalendar
-                    mode="single"
-                    selected={parseISO(launchDate)}
-                    defaultMonth={parseISO(launchDate) ?? new Date()}
-                    onSelect={(d) => {
-                      setLaunchDate(d ? fmtISO(d) : null);
-                      setDateOpen(false);
-                    }}
-                  />
-                </PopoverContent>
-              </Popover>
-              {launchDate && (
-                <button
-                  type="button"
-                  onClick={() => setLaunchDate(null)}
-                  disabled={locked}
-                  className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-line text-ink-3 hover:text-neg transition-colors disabled:opacity-60"
-                  aria-label="Clear launch date"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </Field>
-
-          {/* Priority — the team's manual importance judgment (1–3, 3 =
-           *  highest). NULL = unrated. Distinct from the computed "Rate". */}
-          <Field label="Priority">
-            <PriorityControl
-              value={priority}
-              onChange={setPriority}
-              disabled={locked}
-              readOnly={!canEdit}
-            />
-          </Field>
-
-          {/* Stage — the team's MANUAL declaration of where this creative
-           *  sits in the funnel. Never derived from the campaign objective it
-           *  runs under or from where it spends; a mismatch is information. */}
-          <Field label="Stage">
-            <StagePicker
-              value={stages}
-              onChange={setStages}
-              disabled={locked}
-            />
-          </Field>
-
-          {/* Angles */}
-          <Field label="Angles">
-            <AngleMultiSelect
-              value={angles}
-              onChange={setAngles}
-              allAngles={allAngles}
-              disabled={locked}
-            />
-          </Field>
         </div>
       </div>
     </div>
@@ -457,8 +481,7 @@ export function CreativeDetailHeader({
  * judgment of importance, independent of performance (never conflate with the
  * computed "Rate"). Click an icon to set that priority; click the currently-set
  * one again to clear back to NULL (unrated — all three empty). A `radiogroup`;
- * the value participates in the header's draft/dirty/Save flow (not
- * save-on-click). Read-only viewers see the icons statically (disabled, no
+ * the value saves on its own like every other field (2026-12, 4.8). Read-only viewers see the icons statically (disabled, no
  * hover/pointer).
  */
 function PriorityControl({

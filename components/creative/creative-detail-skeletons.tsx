@@ -58,9 +58,43 @@ export function AnalyticsBodySkeleton() {
           <TileSkeleton key={i} />
         ))}
       </div>
+      {/* Platforms: one card per platform (2026-12) */}
+      <div className="space-y-3">
+        <Skeleton className="h-4 w-24" />
+        <div className="grid grid-cols-1 @xl/main:grid-cols-2 @5xl/main:grid-cols-4 gap-3">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div key={i} className={`${panelClass({ padding: "sm" })} space-y-3`}>
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-5 w-14 rounded-full" />
+              </div>
+              <div className="grid grid-cols-3 gap-x-3 gap-y-2">
+                {Array.from({ length: 5 }).map((__, j) => (
+                  <div key={j} className="space-y-1">
+                    <Skeleton className="h-3 w-12" />
+                    <Skeleton className="h-4 w-14" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
       <div className={`${panelClass()} space-y-3`}>
         <Skeleton className="h-4 w-44" />
         <Skeleton className="h-[434px] lg:h-[302px] w-full" />
+      </div>
+      {/* Fatigue: per platform + all platforms */}
+      <div>
+        <Skeleton className="h-4 w-20 mb-3" />
+        <div className="rounded-lg border border-line bg-surface overflow-hidden">
+          <div className="h-9 border-b border-line bg-surface-2/40" />
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="px-3 py-3 border-b border-line last:border-b-0">
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ))}
+        </div>
       </div>
       <div>
         <Skeleton className="h-4 w-24 mb-3" />

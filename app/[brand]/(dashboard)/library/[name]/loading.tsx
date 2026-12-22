@@ -14,11 +14,21 @@ export default function CreativeDetailLoading() {
 
       {/* Information: thumbnail + editable header — the header's own
           container rule (creative-detail-header), so the two match. */}
-      <div className="grid grid-cols-1 @[45rem]:grid-cols-[260px_1fr] gap-6">
-        <Skeleton className="aspect-[4/3] w-full rounded-lg" />
-        <div className="space-y-3">
-          <Skeleton className="h-3 w-32" />
-          <Skeleton className="h-10 w-2/3" />
+      <div className="grid grid-cols-1 @[40rem]:grid-cols-[160px_1fr] gap-5">
+        <Skeleton className="aspect-[4/3] w-full max-w-[260px] rounded-lg" />
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-10 w-2/3" />
+          </div>
+          <div className="grid grid-cols-1 @[28rem]:grid-cols-2 @[56rem]:grid-cols-4 gap-x-6 gap-y-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-8 w-full rounded-md" />
+              </div>
+            ))}
+          </div>
           <div className="flex gap-2">
             <Skeleton className="h-6 w-16 rounded-md" />
             <Skeleton className="h-6 w-20 rounded-md" />

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assessFatigue,
+  combinePlatformFatigue,
   deriveWindowMetrics,
   FATIGUE_WINDOWS,
   windowState,
@@ -154,5 +155,42 @@ describe("assessFatigue — the last 7 days against the best window (2026-12, li
   it("never runs on a launch too new or too small to judge", () => {
     expect(assessFatigue(w(500, 3), win({}), win({}), w(100, 0.5)).tier).toBe("new");
     expect(assessFatigue(w(50, 3), w(40, 3), win({}), w(10, 0.5)).tier).toBe("low");
+  });
+});
+
+describe("combinePlatformFatigue (the creative page's all-platforms line, list 4.16)", () => {
+  const row = (
+    launchDate: string,
+    days: number,
+    sums: [FatigueWindowSums, FatigueWindowSums, FatigueWindowSums, FatigueWindowSums],
+    derived = false,
+  ) => ({ w1: sums[0], w2: sums[1], w3: sums[2], recent: sums[3], launchDate, derived, daysSinceLaunch: days });
+
+  it("is null for no platforms", () => {
+    expect(combinePlatformFatigue([])).toBeNull();
+  });
+
+  it("ADDS each platform's windows, then judges the sum", () => {
+    // Instagram holds at 4x; Facebook falls 4x → 1x. Summed: w1 ROAS 4,
+    // w3 (400 + 100) / 200 = 2.5 → a 37.5% drop: fatigued on the windows.
+    const ig = row("2026-10-01", 100, [w(100, 4), w(100, 4), w(100, 4), w(50, 4)]);
+    const fb = row("2026-10-10", 91, [w(100, 4), w(100, 2), w(100, 1), w(50, 1)]);
+    const all = combinePlatformFatigue([ig, fb])!;
+    expect(all.w1.spend).toBe(200);
+    expect(all.w3.conversionValue).toBe(500);
+    expect(all.recent.spend).toBe(100);
+    expect(all.assessment.w3.roas).toBe(2.5);
+    expect(all.assessment.tier).toBe("fatigued");
+    // The per-platform verdicts it is made of differ — the point of 4.16a.
+    expect(assessFatigue(ig.w1, ig.w2, ig.w3, ig.recent).tier).toBe("holding");
+  });
+
+  it("takes the earliest platform's launch, and the oldest age", () => {
+    const a = row("2026-11-05", 40, [w(100, 3), w(0, 0), w(0, 0), w(0, 0)], true);
+    const b = row("2026-10-20", 56, [w(100, 3), w(0, 0), w(0, 0), w(0, 0)]);
+    const all = combinePlatformFatigue([a, b])!;
+    expect(all.launchDate).toBe("2026-10-20");
+    expect(all.derived).toBe(false);
+    expect(all.daysSinceLaunch).toBe(56);
   });
 });

@@ -119,7 +119,7 @@ const CAUGHT_BY_TITLE: Record<NonNullable<FatigueAssessment["caughtBy"]>, string
 /** A launch's fatigue TREND (Fatigued / Improving / Holding / New / Low) — not
  *  a creative's Status (New / Active / Pause / Terminated), so not that name
  *  either (D28). A fatigued row says which test caught it, on hover. */
-function TrendBadge({
+export function TrendBadge({
   tier,
   daysSinceLaunch,
   caughtBy,
@@ -851,7 +851,7 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
  * but spent nothing here" from "window still in progress" — see point 2. The
  * `<td>` is DataTable's now; the three states and their wording are unchanged.
  */
-function WindowCell({
+export function WindowCell({
   label,
   metrics,
   state,
@@ -923,7 +923,7 @@ function WindowCell({
 }
 
 /** The last 7 days' ROAS, and how far it sits from the best window. */
-function RecentCell({ a }: { a: FatigueAssessment }) {
+export function RecentCell({ a }: { a: FatigueAssessment }) {
   if (!a.recent.hasData) {
     return (
       <span title="No spend in the last 7 days with data on this platform.">
@@ -953,7 +953,7 @@ function RecentCell({ a }: { a: FatigueAssessment }) {
   );
 }
 
-function FatigueLegend() {
+export function FatigueLegend() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-ink-3">
       <span className="inline-flex items-center gap-1.5">

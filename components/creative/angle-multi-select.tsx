@@ -113,7 +113,7 @@ export function AngleMultiSelect({
             {options.length === 0 ? (
               <div className="px-2 py-3 text-center text-[11px] text-ink-3">
                 {draft.trim()
-                  ? "No matches — Add puts it on this creative; Save changes keeps it."
+                  ? "No matches — Add puts it on this creative."
                   : "No angles yet. Type one above."}
               </div>
             ) : (

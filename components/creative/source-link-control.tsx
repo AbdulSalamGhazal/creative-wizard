@@ -30,6 +30,12 @@ export function SourceLinkControl({
   const [isPending, startTransition] = useTransition();
 
   const save = () => {
+    // Nothing changed: finishing just closes the editor.
+    if (value.trim() === saved) {
+      setValue(saved);
+      setEditing(false);
+      return;
+    }
     startTransition(async () => {
       const res = await safeAction(() => updateCreativeSourceLink(creativeId, value));
       if (!res.ok) {
@@ -78,6 +84,11 @@ export function SourceLinkControl({
             if (e.key === "Enter") save();
             if (e.key === "Escape") cancel();
           }}
+          // Saves on its own when the user leaves it (2026-12, 4.8); Save and
+          // Cancel keep its focus on press, so a click on either does what it says.
+          onBlur={() => {
+            if (!isPending) save();
+          }}
           placeholder="https://…"
           maxLength={2048}
           autoFocus
@@ -88,6 +99,7 @@ export function SourceLinkControl({
           type="button"
           onClick={save}
           disabled={isPending}
+          onMouseDown={(e) => e.preventDefault()}
           aria-label="Save source link"
           className="inline-flex items-center justify-center h-8 w-8 shrink-0 rounded-md border border-line text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors disabled:opacity-60"
         >
@@ -101,6 +113,7 @@ export function SourceLinkControl({
           type="button"
           onClick={cancel}
           disabled={isPending}
+          onMouseDown={(e) => e.preventDefault()}
           aria-label="Cancel"
           className="inline-flex items-center justify-center h-8 w-8 shrink-0 rounded-md border border-line text-ink-3 hover:text-neg transition-colors disabled:opacity-60"
         >

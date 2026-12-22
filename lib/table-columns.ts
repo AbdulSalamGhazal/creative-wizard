@@ -46,6 +46,8 @@ export const TABLE_KEYS = {
   CAMPAIGN_CREATIVES: "campaign-creatives",
   /** Creative detail → its campaigns/platforms table (both modes). */
   CREATIVE_CAMPAIGNS: "creative-campaigns",
+  /** Creative detail → its fatigue, per platform + all together (2026-12). */
+  CREATIVE_FATIGUE: "creative-fatigue",
   /** Trends → By angle (Breakdown's Angles view since 2026-12). */
   TRENDS_ANGLES: "trends-angles",
   /** Breakdown → the Products view's table (2026-12, list 12.4). */

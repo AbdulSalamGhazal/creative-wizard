@@ -176,6 +176,27 @@ describe("MCP tools — brand scoping for a restricted user", () => {
     expect(image.video).toBeNull();
   });
 
+  it("get_creative carries the creative page's Rate and fatigue (list 4.15–4.16a, 2026-12)", async () => {
+    const tools = loadTools();
+    const out = parse(
+      await runWithMcpActor({ user: restricted, tokenId: "t" }, () =>
+        tools.get("get_creative")!({ name: "A-Creative-1" }, {}),
+      ),
+    );
+    // Fixture spend is far under the fair test ($300 on 5 days): N/A, with
+    // the spend and days behind it.
+    expect(out.rate.total.verdict).toBe("na");
+    expect(out.rate.total.spend).toBeGreaterThan(0);
+    const platforms = (out.rate.by_platform as Array<{ platform: string }>).map((r) => r.platform);
+    expect(platforms.length).toBeGreaterThan(0);
+    // Fatigue: one row per platform, and the all-platforms line adds them up.
+    const rows = out.fatigue.by_platform as Array<{ platform: string; verdict: string }>;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.platform !== "google")).toBe(true);
+    expect(out.fatigue.all_platforms).not.toBeNull();
+    expect(typeof out.fatigue.all_platforms.verdict).toBe("string");
+  });
+
   it("list_campaigns keeps its ad-set grain, and rolls up per campaign on request (2026-11)", async () => {
     const tools = loadTools();
     const call = async (args: Record<string, unknown>) =>

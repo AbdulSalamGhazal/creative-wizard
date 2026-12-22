@@ -537,4 +537,7 @@ are also offered as their own sortable columns, `defaultHidden`. CPA and Last
 7 days sort ascending first (`ASC_FIRST`): the cheapest, and the worst
 against its best, lead. Breakdown's Products view reuses the angles table
 under its own key, `trends-products`, so the two remember their columns apart.
+The creative page's Fatigue table (2026-12) has its own key,
+`creative-fatigue`: Platform pinned, then Verdict, Launched, the three
+windows and Last 7 days, with the all-platforms line as its totals row.
 

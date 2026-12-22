@@ -204,3 +204,58 @@ export function assessFatigue(
 
   return { ...base, tier, drop, latestWindow, bestRoas, recentDrop, caughtBy };
 }
+
+/** One platform's fatigue input: its window sums and its launch there. */
+export interface PlatformFatigueInput {
+  w1: FatigueWindowSums;
+  w2: FatigueWindowSums;
+  w3: FatigueWindowSums;
+  recent: FatigueWindowSums;
+  launchDate: string;
+  derived: boolean;
+  daysSinceLaunch: number;
+}
+
+function addSums(a: FatigueWindowSums, b: FatigueWindowSums): FatigueWindowSums {
+  return {
+    spend: a.spend + b.spend,
+    conversionValue: a.conversionValue + b.conversionValue,
+    clicks: a.clicks + b.clicks,
+    impressions: a.impressions + b.impressions,
+    conversions: a.conversions + b.conversions,
+    landingPageViews: a.landingPageViews + b.landingPageViews,
+  };
+}
+
+/**
+ * A creative's fatigue on ALL its platforms together (2026-12, Ads list 4.16,
+ * user decision): each platform's windows — counted from its own launch there
+ * — ADDED UP, window by window, the last 7 days too; then judged like any row.
+ * So the overall verdict is the sum of the rows the Fatigue page shows, never
+ * a fresh set of windows from one launch date. The launch is the earliest
+ * platform's (estimated if that one is). Null for no platforms.
+ */
+export function combinePlatformFatigue(
+  rows: PlatformFatigueInput[],
+): (PlatformFatigueInput & { assessment: FatigueAssessment }) | null {
+  const first = rows.reduce<PlatformFatigueInput | null>(
+    (best, r) => (best === null || r.launchDate < best.launchDate ? r : best),
+    null,
+  );
+  if (first === null) return null;
+  const sum = (k: "w1" | "w2" | "w3" | "recent") =>
+    rows.reduce((acc, r) => addSums(acc, r[k]), ZERO_SUMS);
+  const combined = {
+    w1: sum("w1"),
+    w2: sum("w2"),
+    w3: sum("w3"),
+    recent: sum("recent"),
+    launchDate: first.launchDate,
+    derived: first.derived,
+    daysSinceLaunch: Math.max(...rows.map((r) => r.daysSinceLaunch)),
+  };
+  return {
+    ...combined,
+    assessment: assessFatigue(combined.w1, combined.w2, combined.w3, combined.recent),
+  };
+}

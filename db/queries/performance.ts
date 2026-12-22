@@ -1897,6 +1897,8 @@ export async function changeBreakdown(
 // =====================================================================
 
 export interface LaunchFatigueFilters {
+  /** Only these creatives (the creative page, 2026-12, list 4.16). */
+  creativeIds?: string[];
   /** Cohort filter — keep creatives whose effective launch falls in [from, to]. */
   launchedFrom?: string;
   launchedTo?: string;
@@ -1956,6 +1958,7 @@ export async function launchFatigue(
 
   // Creative-side filters live in the eff CTE so they bound the cohort.
   const creativeConds: SQL[] = [];
+  if (f.creativeIds?.length) creativeConds.push(sql`c.id IN (${inList(f.creativeIds)})`);
   if (f.types?.length) creativeConds.push(sql`c.type IN (${inList(f.types)})`);
   if (f.productIds?.length)
     creativeConds.push(sql`c.product_id IN (${inList(f.productIds)})`);

@@ -16,7 +16,14 @@ import {
   type KpiFilters,
   type BreakdownDimension,
 } from "@/db/queries/performance";
-import { assessFatigue, FATIGUE_TIER_ORDER, worstDrop } from "@/lib/launch-fatigue";
+import {
+  assessFatigue,
+  combinePlatformFatigue,
+  FATIGUE_TIER_ORDER,
+  worstDrop,
+  type FatigueAssessment,
+} from "@/lib/launch-fatigue";
+import { getFairTests } from "@/db/queries/fair-test";
 import {
   listCreatives,
   getCreativeByName,
@@ -368,7 +375,7 @@ export function registerMcpTools(server: McpServer): void {
   server.registerTool(
     "get_creative",
     {
-      description: `One creative in depth: fields, manual funnel stage(s), angles, per-platform status, and its performance breakdown per AD SET it ran in (all-time unless a range is given). ${TWO_LEVELS} So each \`byCampaign\` row is ONE AD SET: \`campaign\` is its full stored name, \`ad_set\` its own name, \`parent_campaign\` + \`network\` the CAMPAIGN it sits under (sum the rows sharing those two for a campaign's figure — sums, never an average of ratios), with the ad set's objective. A VIDEO also carries \`video\` — the creative page's Viewers block: \`hook_rate\` (2-second plays ÷ the impressions that reported video), \`hold_rate\` (50% views ÷ 2-second plays), \`complete_rate\` (100% ÷ 2-second plays) and the counts behind them (\`plays_2s\`, \`views_25\` … \`views_100\`; each ÷ \`plays_2s\` is the viewer curve), Google left out (it reports no video views); null for any other type. ${CONVENTIONS} ${ANGLES_RENAME}`,
+      description: `One creative in depth: fields, manual funnel stage(s), angles, per-platform status, and its performance breakdown per AD SET it ran in (all-time unless a range is given). ${TWO_LEVELS} So each \`byCampaign\` row is ONE AD SET: \`campaign\` is its full stored name, \`ad_set\` its own name, \`parent_campaign\` + \`network\` the CAMPAIGN it sits under (sum the rows sharing those two for a campaign's figure — sums, never an average of ratios), with the ad set's objective. A VIDEO also carries \`video\` — the creative page's Viewers block: \`hook_rate\` (2-second plays ÷ the impressions that reported video), \`hold_rate\` (50% views ÷ 2-second plays), \`complete_rate\` (100% ÷ 2-second plays) and the counts behind them (\`plays_2s\`, \`views_25\` … \`views_100\`; each ÷ \`plays_2s\` is the viewer curve), Google left out (it reports no video views); null for any other type. \`rate\` — the creative page's Rate (Ads' verdict): \`total\` on every creative platform with the default rules, and \`by_platform\` with each platform's rules — good / decent / bad by ROAS, or na until, in the dates asked, it spent the rule's minimum on at least ${MIN_SPEND_DAYS} days with spend (spend, days and ROAS beside each verdict). \`fatigue\` — the creative page's Fatigue block: \`by_platform\` judged from the launch on each platform (the Fatigue page's rows), and \`all_platforms\` those platforms' windows ADDED UP and judged the same way (get_trends describes the verdicts); it ignores the range, follows include_excluded, Google left out. ${CONVENTIONS} ${ANGLES_RENAME}`,
       inputSchema: {
         brand: brandField,
         name: z.string().describe("Exact creative name."),
@@ -381,7 +388,7 @@ export function registerMcpTools(server: McpServer): void {
       withBrand(args.brand, async (brand) => {
         const creative = await getCreativeByName(args.name);
         if (!creative) throw new McpToolError(`No creative named "${args.name}".`);
-        const [mix, statusMap, video] = await Promise.all([
+        const [mix, statusMap, video, fairTests, ratingConfig, launches] = await Promise.all([
           campaignMix({
             creativeIds: [creative.id],
             from: args.from,
@@ -396,8 +403,31 @@ export function registerMcpTools(server: McpServer): void {
                 includeExcluded: args.include_excluded,
               })
             : Promise.resolve(null),
+          getFairTests(args.from, args.to, args.include_excluded ?? false),
+          getRatingConfig(),
+          launchFatigue({ creativeIds: [creative.id], includeExcluded: args.include_excluded }),
         ]);
         const status = statusFor(statusMap, creative.id);
+        const rateOut = (block: ReturnType<typeof fairTests.total.get>, scope: string) => ({
+          verdict: rateBlock(block, rulesForScope(ratingConfig, scope)),
+          spend: r2(block?.spend ?? 0),
+          days_with_spend: block?.spendDays ?? 0,
+          roas: r2(block?.roas ?? null),
+        });
+        const ratePlatforms = Array.from(fairTests.byPlatform.keys())
+          .filter((k) => k.startsWith(`${creative.id}|`))
+          .map((k) => k.slice(creative.id.length + 1));
+        const fatigueOut = (a: FatigueAssessment) => ({
+          verdict: a.tier,
+          caught_by: a.caughtBy,
+          roas_days_1_7: r2(a.w1.roas),
+          roas_days_8_30: r2(a.w2.roas),
+          roas_days_31_90: r2(a.w3.roas),
+          roas_last_7_days: r2(a.recent.roas),
+          spend_last_7_days: r2(a.recent.spend),
+          best_window_roas: r2(a.bestRoas),
+        });
+        const fatigueAll = combinePlatformFatigue(launches);
         return ok(brand, rangeEcho(args.from, args.to), {
           creative: {
             id: creative.id,
@@ -439,6 +469,28 @@ export function registerMcpTools(server: McpServer): void {
                 views_100: video.v100,
               }
             : null,
+          rate: {
+            total: rateOut(fairTests.total.get(creative.id), "total"),
+            by_platform: ratePlatforms.map((pf) => ({
+              platform: pf,
+              ...rateOut(fairTests.byPlatform.get(`${creative.id}|${pf}`), pf),
+            })),
+          },
+          fatigue: {
+            all_platforms: fatigueAll
+              ? {
+                  launch_date: fatigueAll.launchDate,
+                  launch_estimated: fatigueAll.derived,
+                  ...fatigueOut(fatigueAll.assessment),
+                }
+              : null,
+            by_platform: launches.map((r) => ({
+              platform: r.platform,
+              launch_date: r.launchDate,
+              launch_estimated: r.derived,
+              ...fatigueOut(assessFatigue(r.w1, r.w2, r.w3, r.recent)),
+            })),
+          },
         }, excludedEcho(args.include_excluded));
       }),
   );

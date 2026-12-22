@@ -37,6 +37,14 @@ describe("launchFatigue", () => {
     expect(c1.daysSinceLaunch).toBeGreaterThan(0);
   });
 
+  it("creativeIds keeps only that creative's rows (the creative page, list 4.16)", async () => {
+    const rows = await launchFatigue({ creativeIds: [CREATIVE_1] });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.creativeId === CREATIVE_1)).toBe(true);
+    const all = (await launchFatigue({})).filter((r) => r.creativeId === CREATIVE_1);
+    expect(rows).toEqual(all);
+  });
+
   it("is one row per platform, each with that platform's own sums", async () => {
     const c1 = (await launchFatigue({})).filter((r) => r.creativeId === CREATIVE_1);
     expect(c1.map((r) => r.platform).sort()).toEqual(["facebook", "instagram"]);

@@ -280,6 +280,7 @@ describe("the registry", () => {
         "funnel-campaigns",
         "landing-page-creatives",
         "creative-campaigns",
+        "creative-fatigue",
         "creative-records-detail",
         "library",
         "recon-channels",

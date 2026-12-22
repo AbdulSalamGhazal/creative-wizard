@@ -30,6 +30,12 @@ export function NotesPanel({
 
   const save = () => {
     setError(null);
+    // Nothing changed: finishing just closes the editor.
+    if (value === saved) {
+      setEditing(false);
+      return;
+    }
+    if (value.length > MAX) return;
     startTransition(async () => {
       const res = await safeAction(() => updateCreativeNotes(creativeId, value));
       if (!res.ok) {
@@ -93,9 +99,19 @@ export function NotesPanel({
           {value.length} / {MAX}
         </span>
       </div>
+      {/* Notes save on their own when the user finishes — clicking away or
+          Done (2026-12, Ads list 4.8); Escape or Cancel throws the edit away. */}
       <Textarea
         value={value}
         onChange={(e) => setValue(e.target.value)}
+        // Leaving the box saves; Cancel and Done keep its focus on press
+        // (their onMouseDown), so a click on either does what it says.
+        onBlur={() => {
+          if (!isPending) save();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") cancel();
+        }}
         className="min-h-[160px]"
         autoFocus
         aria-label="Notes"
@@ -104,7 +120,7 @@ export function NotesPanel({
       />
       <FormError id="notes-error" className="text-[11px]">{error}</FormError>
       <div className="flex items-center justify-end gap-2">
-        <Button variant="ghost" type="button" onClick={cancel} disabled={isPending}>
+        <Button variant="ghost" type="button" onClick={cancel} disabled={isPending} onMouseDown={(e) => e.preventDefault()}>
           <X className="w-3 h-3" />
           Cancel
         </Button>
@@ -112,9 +128,10 @@ export function NotesPanel({
           type="button"
           onClick={save}
           disabled={isPending || value.length > MAX}
+          onMouseDown={(e) => e.preventDefault()}
         >
           <Check className="w-3 h-3" />
-          {isPending ? "Saving…" : "Save notes"}
+          {isPending ? "Saving…" : "Done"}
         </Button>
       </div>
     </div>
