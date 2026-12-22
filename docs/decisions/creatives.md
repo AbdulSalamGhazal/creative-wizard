@@ -70,6 +70,21 @@
   no "% of impressions" mode), in the dates shown, Google left out. A video
   with no views in the dates says so instead of a flat zero curve. The MCP's
   `get_creative` returns the same block as `video`.
+- **The Library (2026-12, Ads list 2.4–2.29).** The platform filter never
+  narrows the list; it scopes the status and BOTH spend columns. The spend
+  columns are **Spend, last 7 days** (the 7 KSA days before today) and
+  **Lifetime spend** (every record — the 30-day column went, 2.14); the
+  stored sort tokens `spend-desc`/`spend-asc` now mean lifetime, so saved
+  views keep working. Under the status counts, the **coverage strip**
+  (`libraryCoverage`, pure) counts the LISTED creatives — the filters apply,
+  like the status counts — per type, per stage (plus None) and per angle of
+  the whole vocabulary, fewest first; a zero is amber (the gap). Types and
+  Angles open Breakdown in that view. The add form takes a **priority**; the
+  bulk template carries `stages` and `notes`. **A product can be renamed**
+  (its slug follows), and **deleted only while nothing uses it** — no
+  creative and no landing page registered under it (user decision: refuse and
+  say why, never orphan the pages); the check and the delete share one
+  transaction (`productUsage`), audited `product.rename` / `product.delete`.
 - **The creative page (2026-12, Ads list 4.7–4.16a).** The details are ONE
   compact block (a 160 px thumbnail beside the name and a grid of fields) so
   the results get the room, and every field saves on its own (see the detail

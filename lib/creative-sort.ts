@@ -61,7 +61,7 @@ export interface CreativeSortRow {
   /** Angle names; the FIRST in text order is the angle sort key. */
   angles: readonly string[];
   spend7d: number;
-  spend30d: number;
+  spendLifetime: number;
   priority: number | null;
   stages: readonly string[];
   createdAt: Date | string;
@@ -122,9 +122,9 @@ export function creativeComparator(sort: CreativeSort): (a: CreativeSortRow, b: 
     case "spend7-asc":
       return then((a, b) => a.spend7d - b.spend7d);
     case "spend-desc":
-      return then((a, b) => b.spend30d - a.spend30d);
+      return then((a, b) => b.spendLifetime - a.spendLifetime);
     case "spend-asc":
-      return then((a, b) => a.spend30d - b.spend30d);
+      return then((a, b) => a.spendLifetime - b.spendLifetime);
     // Unrated / unassigned sort LAST in both directions (lib/priority, lib/funnel-stages).
     case "priority-desc":
       return then((a, b) => comparePriority(a.priority, b.priority, -1));

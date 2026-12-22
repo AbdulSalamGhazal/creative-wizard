@@ -51,8 +51,8 @@ export const CSV_COLUMNS: CsvColumn<CreativeListRow>[] = [
   { key: "angles", label: "Angles", value: (r) => r.angles.join(", ") },
   { key: "sourceLink", label: "Source link", value: (r) => r.sourceLink ?? "" },
   { key: "notes", label: "Notes", value: (r) => r.notes ?? "" },
-  { key: "spend7d", label: "7d spend (USD)", value: (r) => r.spend7d },
-  { key: "spend30d", label: "30d spend (USD)", value: (r) => r.spend30d },
+  { key: "spend7d", label: "Spend last 7 days (USD)", value: (r) => r.spend7d },
+  { key: "spendLifetime", label: "Lifetime spend (USD)", value: (r) => r.spendLifetime },
   { key: "createdBy", label: "Created by", value: (r) => r.createdByName ?? "" },
   { key: "createdAt", label: "Created at", value: (r) => isoDate(r.createdAt) },
   { key: "updatedAt", label: "Last edited", value: (r) => isoDate(r.updatedAt) },
@@ -84,10 +84,10 @@ const SORTS = {
   launchDate: { asc: "launched-asc", desc: "launched-desc" },
   priority: { asc: "priority-asc", desc: "priority-desc" },
   stages: { asc: "stage-asc", desc: "stage-desc" },
-  // `spend7-desc`, not `spend-desc` (30d): the 7d header used to sort by the
-  // 30-day column on its first click (fixed with D12).
+  // `spend7-desc`, not `spend-desc` (lifetime, ex-30d): the 7d header used to
+  // sort by the other spend column on its first click (fixed with D12).
   spend7d: { asc: "spend7-asc", desc: "spend7-desc" },
-  spend30d: { asc: "spend-asc", desc: "spend-desc" },
+  spendLifetime: { asc: "spend-asc", desc: "spend-desc" },
 } satisfies Record<string, { asc: CreativeSort; desc: CreativeSort }>;
 type SortKey = keyof typeof SORTS;
 
@@ -226,7 +226,7 @@ export function CreativeTable({
       },
       {
         key: "spend7d",
-        label: "7d spend",
+        label: "Spend, last 7 days",
         align: "right",
         sortable: true,
         render: (r) => (
@@ -236,13 +236,13 @@ export function CreativeTable({
         ),
       },
       {
-        key: "spend30d",
-        label: "30d spend",
+        key: "spendLifetime",
+        label: "Lifetime spend",
         align: "right",
         sortable: true,
         render: (r) => (
           <span className="tabular-nums text-ink">
-            {r.spend30d > 0 ? usd(r.spend30d) : "—"}
+            {r.spendLifetime > 0 ? usd(r.spendLifetime) : "—"}
           </span>
         ),
       },

@@ -14,6 +14,8 @@ import { can, requireAuth } from "@/lib/auth";
 import { creativeListFiltersSchema } from "@/validators/creative";
 import { LibraryHeader } from "@/components/creative/library-header";
 import { LibraryFilterBar } from "@/components/creative/library-filter-bar";
+import { LibraryCoverageStrip } from "@/components/creative/library-coverage-strip";
+import { libraryCoverage } from "@/lib/library-coverage";
 import { PageShell } from "@/components/layout/page-shell";
 import { CreativeGrid } from "@/components/creative/creative-grid";
 import { CreativeTable } from "@/components/creative/creative-table";
@@ -114,7 +116,7 @@ export default async function CreativesPage({
   });
 
   // Effective Excluded state: URL param wins, else the user's saved default.
-  // Governs the 7d/30d spend columns only (the list itself isn't an aggregate).
+  // Governs the 7-day / lifetime spend columns only (the list itself isn't an aggregate).
   const includeExcluded = await resolveIncludeExcluded(
     pickFirst(params.includeExcluded),
   );
@@ -186,6 +188,14 @@ export default async function CreativesPage({
           both views — and follows every filter change because its counts come
           from the listing's own rows. */}
       <CreativeStatusSummary breakdown={listResult.breakdown} shown={listResult.totalMatching} />
+      {/* Coverage (2026-12, list 2.6/2.7): types, stages and angles across the
+          creatives listed — the gaps, at a glance. */}
+      {listResult.rows.length > 0 && (
+        <LibraryCoverageStrip
+          coverage={libraryCoverage(listResult.rows, allAngles)}
+          productIds={parsed.productIds}
+        />
+      )}
 
       {parsed.view === "table" ? (
         <CreativeTable

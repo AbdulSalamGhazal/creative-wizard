@@ -60,6 +60,8 @@ export const AUDIT_ACTIONS = {
   PRODUCT_CREATE: "product.create",
   PRODUCT_ARCHIVE: "product.archive",
   PRODUCT_RESTORE: "product.restore",
+  PRODUCT_RENAME: "product.rename",
+  PRODUCT_DELETE: "product.delete",
 
   // Landing pages (the ` @code` registry)
   LANDING_PAGE_CREATE: "landing_page.create",
@@ -331,6 +333,8 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "product.create": "Created product",
   "product.archive": "Archived product",
   "product.restore": "Restored product",
+  "product.rename": "Renamed product",
+  "product.delete": "Deleted product",
   "landing_page.create": "Created landing page",
   "landing_page.update": "Edited landing page",
   "landing_page.delete": "Deleted landing page",

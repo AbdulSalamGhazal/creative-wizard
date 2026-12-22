@@ -18,7 +18,7 @@ const row = (over: Partial<CreativeSortRow> & { name: string }): CreativeSortRow
   launchDate: null,
   angles: [],
   spend7d: 0,
-  spend30d: 0,
+  spendLifetime: 0,
   priority: null,
   stages: [],
   createdAt: "2026-01-01T00:00:00Z",
@@ -77,9 +77,9 @@ describe("sortCreativeRows — every ?sort= value", () => {
 
   it("spend windows and created, ties by name", () => {
     const rows = [
-      row({ name: "b", spend7d: 5, spend30d: 50, createdAt: "2026-01-02T00:00:00Z" }),
-      row({ name: "a", spend7d: 5, spend30d: 10, createdAt: "2026-01-03T00:00:00Z" }),
-      row({ name: "c", spend7d: 0, spend30d: 0, createdAt: new Date("2026-01-01T00:00:00Z") }),
+      row({ name: "b", spend7d: 5, spendLifetime: 50, createdAt: "2026-01-02T00:00:00Z" }),
+      row({ name: "a", spend7d: 5, spendLifetime: 10, createdAt: "2026-01-03T00:00:00Z" }),
+      row({ name: "c", spend7d: 0, spendLifetime: 0, createdAt: new Date("2026-01-01T00:00:00Z") }),
     ];
     expect(names(sortCreativeRows(rows, "spend7-desc"))).toEqual(["a", "b", "c"]);
     expect(names(sortCreativeRows(rows, "spend7-asc"))).toEqual(["c", "a", "b"]);

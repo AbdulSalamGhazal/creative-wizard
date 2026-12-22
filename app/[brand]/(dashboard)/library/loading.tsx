@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   HeaderSkeleton,
   FilterBarSkeleton,
@@ -13,6 +14,13 @@ export default function CreativesLoading() {
     <div className="space-y-6">
       <HeaderSkeleton subtitle right />
       <FilterBarSkeleton />
+      {/* The status counts and the coverage strip (2026-12) */}
+      <div className="space-y-2">
+        <Skeleton className="h-7 w-80 max-w-full" />
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-4 w-96 max-w-full" />
+        ))}
+      </div>
       <TableSkeleton rows={8} wide />
     </div>
   );

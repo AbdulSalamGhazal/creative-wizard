@@ -2,6 +2,7 @@ import { ProductCreateForm } from "@/components/product/product-create-form";
 import { ProductRowActions } from "@/components/product/product-row-actions";
 import {
   countCreativesPerProduct,
+  countLandingPagesPerProduct,
   listProductsForAdmin,
   type ProductAdminRow,
 } from "@/db/queries/products";
@@ -12,12 +13,14 @@ import { panelClass } from "@/components/ui/panel";
 /**
  * Products management section — the body of the former /admin/products page,
  * now hosted inside the merged Catalog tab. Every creative attaches to one
- * product; products with creatives can be archived but not deleted.
+ * product. A product can be renamed; one nothing uses (no creative, no
+ * landing page) can be deleted, the rest archived (2026-12, list 2.29).
  */
 export async function ProductsAdmin() {
-  const [list, creativeCounts] = await Promise.all([
+  const [list, creativeCounts, pageCounts] = await Promise.all([
     listProductsForAdmin(),
     countCreativesPerProduct(),
+    countLandingPagesPerProduct(),
   ]);
 
   const active = list.filter((p) => p.status === "active");
@@ -26,17 +29,17 @@ export async function ProductsAdmin() {
   return (
     <div className="space-y-6">
       <p className="text-ink-2 text-sm">
-        {active.length} active · {archived.length} archived. Products with
-        creatives can be archived but not deleted.
+        {active.length} active · {archived.length} archived. A product in use
+        can be archived; one with no creatives or landing pages can be deleted.
       </p>
 
       <div className={panelClass()}>
         <ProductCreateForm />
       </div>
 
-      <ProductTable title="Active" rows={active} counts={creativeCounts} />
+      <ProductTable title="Active" rows={active} counts={creativeCounts} pages={pageCounts} />
       {archived.length > 0 && (
-        <ProductTable title="Archived" rows={archived} counts={creativeCounts} />
+        <ProductTable title="Archived" rows={archived} counts={creativeCounts} pages={pageCounts} />
       )}
     </div>
   );
@@ -46,10 +49,12 @@ function ProductTable({
   title,
   rows,
   counts,
+  pages,
 }: {
   title: string;
   rows: ProductAdminRow[];
   counts: Map<string, number>;
+  pages: Map<string, number>;
 }) {
   if (rows.length === 0) {
     return (
@@ -92,7 +97,13 @@ function ProductTable({
                 </td>
                 <td className="px-3 py-2.5 text-ink-3">{isoDate(r.createdAt)}</td>
                 <td className="px-3 py-2.5 text-right">
-                  <ProductRowActions productId={r.id} status={r.status} />
+                  <ProductRowActions
+                    productId={r.id}
+                    name={r.name}
+                    status={r.status}
+                    creatives={counts.get(r.id) ?? 0}
+                    landingPages={pages.get(r.id) ?? 0}
+                  />
                 </td>
               </tr>
             ))}

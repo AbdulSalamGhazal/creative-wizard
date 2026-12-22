@@ -20,6 +20,7 @@ import { DownloadCsvButton } from "@/components/ui/download-csv-button";
 import { matrixToCsv, rowsToCsv, todayStamp } from "@/lib/csv-export";
 import { cn } from "@/lib/utils";
 import { panelClass } from "@/components/ui/panel";
+import { FUNNEL_STAGES, STAGE_SHORT } from "@/lib/funnel-stages";
 
 interface Props {
   /** Existing product names — shown as a hint and used in the CSV template. */
@@ -93,10 +94,11 @@ export function BulkCreativeImport({ products }: Props) {
     // Through the shared writer: a product name with a comma stays one cell,
     // and one starting with = + - @ is written as text.
     const csv = matrixToCsv(
-      ["name", "product", "type", "launch_date", "angles"],
+      // Stage and notes are optional too (2026-12, Ads list 2.26).
+      ["name", "product", "type", "launch_date", "angles", "stages", "notes"],
       [
-        ["URJ_VID_100", sampleProduct, "video", "2026-05-01", "launch;ugc"],
-        ["URJ_IMG_101", sampleProduct, "image", "", "evergreen"],
+        ["URJ_VID_100", sampleProduct, "video", "2026-05-01", "launch;ugc", "Awareness", "Hook: before/after"],
+        ["URJ_IMG_101", sampleProduct, "image", "", "evergreen", "", ""],
       ],
     );
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -128,6 +130,8 @@ export function BulkCreativeImport({ products }: Props) {
           <li><span className="font-mono text-ink">type</span> — video / image / slides (default video)</li>
           <li><span className="font-mono text-ink">launch_date</span> — optional (YYYY-MM-DD or DD/MM/YYYY)</li>
           <li><span className="font-mono text-ink">angles</span> — optional, <code>;</code> or <code>,</code> separated</li>
+          <li><span className="font-mono text-ink">stages</span> — optional: {FUNNEL_STAGES.map((st) => STAGE_SHORT[st]).join(" / ")} or N/A, <code>;</code> separated</li>
+          <li><span className="font-mono text-ink">notes</span> — optional, free text</li>
         </ul>
         {products.length > 0 && (
           <p className="text-[11px] text-ink-3">

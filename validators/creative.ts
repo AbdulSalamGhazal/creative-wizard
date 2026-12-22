@@ -99,6 +99,8 @@ export const creativeCreateSchema = z.object({
   sourceLink: sourceLinkSchema,
   angles: z.array(z.string().min(1).max(64)).default([]),
   stages: stagesSchema.default([]),
+  // Manual Priority at creation (2026-12, Ads list 2.22); absent = unrated.
+  priority: prioritySchema.optional(),
 });
 
 /**

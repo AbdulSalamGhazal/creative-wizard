@@ -25,9 +25,15 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { auditEvents, creatives, products } from "@/db/schema";
+import { auditEvents, creatives, landingPages, products } from "@/db/schema";
 import { createCreative, patchCreative } from "@/app/actions/creative";
-import { archiveProduct, restoreProduct } from "@/app/actions/product";
+import { productUsage } from "@/db/queries/products";
+import {
+  archiveProduct,
+  deleteProduct,
+  renameProduct,
+  restoreProduct,
+} from "@/app/actions/product";
 import { CREATIVE_1, PRODUCT_A, PRODUCT_B, resetAndSeed } from "./fixtures";
 
 const productOf = async (creativeId: string) =>
@@ -81,3 +87,79 @@ describe("archive / restore stay inside the active brand", () => {
     expect(await db.select().from(auditEvents).where(eq(auditEvents.action, "product.restore"))).toEqual([]);
   });
 });
+
+describe("priority at creation (2026-12, Ads list 2.22)", () => {
+  it("stores the priority picked on the add form; none = unrated", async () => {
+    const a = await createCreative({ name: "zz-p3", productId: PRODUCT_A, type: "image", priority: 3 });
+    const b = await createCreative({ name: "zz-p0", productId: PRODUCT_A, type: "image" });
+    expect(a.ok && b.ok).toBe(true);
+    const pr = async (n: string) =>
+      (await db.select({ p: creatives.priority }).from(creatives).where(eq(creatives.name, n)))[0]!.p;
+    expect(await pr("zz-p3")).toBe(3);
+    expect(await pr("zz-p0")).toBeNull();
+  });
+});
+
+describe("rename and delete (2026-12, Ads list 2.29)", () => {
+  const nameOf = async (id: string) =>
+    (await db.select({ n: products.name, s: products.slug }).from(products).where(eq(products.id, id)))[0];
+
+  it("renames a product, its slug following, its creatives untouched", async () => {
+    expect(await renameProduct(PRODUCT_A, "  Argan Oil  ")).toEqual({ ok: true });
+    expect(await nameOf(PRODUCT_A)).toEqual({ n: "Argan Oil", s: "argan-oil" });
+    expect(await productOf(CREATIVE_1)).toBe(PRODUCT_A);
+  });
+
+  it("refuses a name another product of the brand has, and another brand's product", async () => {
+    await createProductRow("Taken");
+    expect(await renameProduct(PRODUCT_A, "Taken")).toMatchObject({
+      ok: false,
+      fieldErrors: { name: "Already in use" },
+    });
+    expect(await renameProduct(PRODUCT_B, "Mine now")).toEqual({ ok: false, error: "Product not found." });
+    expect((await nameOf(PRODUCT_B))!.n).toBe("Product B");
+  });
+
+  it("refuses to delete a product a creative uses", async () => {
+    const res = await deleteProduct(PRODUCT_A);
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/creatives? uses?/);
+    expect(await nameOf(PRODUCT_A)).toBeDefined();
+  });
+
+  it("refuses to delete a product a landing page is registered under", async () => {
+    const id = await createProductRow("Pages only");
+    await db.insert(landingPages).values({
+      accountId: ACCOUNT_A,
+      name: "LP",
+      code: "lp1",
+      url: "https://example.com/lp",
+      productId: id,
+      createdByUserId: USER,
+    });
+    expect(await productUsage(db, ACCOUNT_A, id)).toEqual({ creatives: 0, landingPages: 1 });
+    const res = await deleteProduct(id);
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/landing page/);
+  });
+
+  it("deletes an unused product and audits it", async () => {
+    const id = await createProductRow("Unused");
+    expect(await deleteProduct(id)).toEqual({ ok: true });
+    expect(await nameOf(id)).toBeUndefined();
+    const audit = await db.select().from(auditEvents).where(eq(auditEvents.entityId, id));
+    expect(audit.map((a) => a.action)).toContain("product.delete");
+  });
+
+  it("can't delete another brand's product", async () => {
+    expect(await deleteProduct(PRODUCT_B)).toEqual({ ok: false, error: "Product not found." });
+  });
+});
+
+async function createProductRow(name: string): Promise<string> {
+  const [row] = await db
+    .insert(products)
+    .values({ accountId: ACCOUNT_A, name, slug: name.toLowerCase().replace(/\s+/g, "-"), createdByUserId: USER })
+    .returning({ id: products.id });
+  return row!.id;
+}

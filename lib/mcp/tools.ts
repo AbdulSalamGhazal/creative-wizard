@@ -319,7 +319,7 @@ export function registerMcpTools(server: McpServer): void {
   server.registerTool(
     "list_creatives",
     {
-      description: `List creatives (the Library) with derived status, priority (1-3, null = unrated), manual funnel stage(s), angles, and 7d/30d spend. Filterable by status, type, product, angles, stage, and search. Capped at 500 rows (\`truncated\` flag). ${CONVENTIONS} ${ANGLES_RENAME}`,
+      description: `List creatives (the Library) with derived status, priority (1-3, null = unrated), manual funnel stage(s), angles, and spend: \`spend7d\` (the last 7 days) and \`spendLifetime\` (every record), both on the chosen platforms. Filterable by status, type, product, angles, stage, and search. Capped at 500 rows (\`truncated\` flag). ${CONVENTIONS} ${ANGLES_RENAME}`,
       inputSchema: {
         brand: brandField,
         status: z
@@ -346,7 +346,7 @@ export function registerMcpTools(server: McpServer): void {
           q: args.q,
           platforms: args.platforms,
           sort: "spend-desc",
-          // Drives the 7d/30d spend windows on every row.
+          // Drives the 7-day / lifetime spend on every row.
           includeExcluded: args.include_excluded,
         };
         const result = await listCreatives(filters);
@@ -364,7 +364,7 @@ export function registerMcpTools(server: McpServer): void {
             stages: c.stages,
             angles: c.angles,
             spend7d: r2(c.spend7d),
-            spend30d: r2(c.spend30d),
+            spendLifetime: r2(c.spendLifetime),
             launchDate: c.launchDate,
           })),
         }, excludedEcho(args.include_excluded));

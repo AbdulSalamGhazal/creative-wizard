@@ -106,6 +106,7 @@ export async function createCreative(
           notes: data.notes,
           sourceLink: data.sourceLink ?? null,
           stages: data.stages,
+          priority: data.priority ?? null,
           createdByUserId: user.id,
         })
         .returning({ id: creatives.id, name: creatives.name });

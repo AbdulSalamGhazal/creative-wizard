@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { products } from "@/db/schema";
-import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
+import { AUDIT_ACTIONS, logAudit, writeAudit } from "@/lib/audit";
+import { productUsage } from "@/db/queries/products";
 import { getActiveAccountId } from "@/lib/tenant";
 import { actionError } from "@/lib/action-error";
 import { slugify } from "@/lib/url";
@@ -160,6 +161,140 @@ export async function restoreProduct(productId: string): Promise<ProductMutation
       entityLabel: existing?.name ?? null,
       actorUserId: me.id,
     });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "product") };
+  }
+}
+
+/**
+ * Rename a product (2026-12, Ads list 2.29). The name is unique per brand;
+ * the slug follows the new name (still unique). Creatives keep pointing at
+ * the same product row, so nothing else changes.
+ */
+export async function renameProduct(
+  productId: string,
+  rawName: unknown,
+): Promise<ProductMutationResult> {
+  try {
+    const me = await requirePermission("catalog.products");
+    const parsed = productNameSchema.safeParse(rawName);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: "Invalid name",
+        fieldErrors: { name: parsed.error.issues[0]?.message ?? "Invalid" },
+      };
+    }
+    const name = parsed.data;
+    const acct = await getActiveAccountId();
+    const [existing] = await db
+      .select({ name: products.name })
+      .from(products)
+      .where(and(eq(products.accountId, acct), eq(products.id, productId)))
+      .limit(1);
+    if (!existing) return { ok: false, error: "Product not found." };
+    if (existing.name === name) return { ok: true };
+
+    const [clash] = await db
+      .select({ id: products.id })
+      .from(products)
+      .where(and(eq(products.accountId, acct), eq(products.name, name), ne(products.id, productId)))
+      .limit(1);
+    if (clash) {
+      return {
+        ok: false,
+        error: "A product with that name already exists.",
+        fieldErrors: { name: "Already in use" },
+      };
+    }
+
+    const baseSlug = productSlug(name);
+    let slug = baseSlug;
+    for (let i = 2; ; i++) {
+      const [taken] = await db
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.accountId, acct), eq(products.slug, slug), ne(products.id, productId)))
+        .limit(1);
+      if (!taken) break;
+      slug = `${baseSlug}-${i}`;
+      if (i > 50) return { ok: false, error: "Couldn't derive a unique slug." };
+    }
+
+    await db
+      .update(products)
+      .set({ name, slug, updatedAt: new Date() })
+      .where(and(eq(products.accountId, acct), eq(products.id, productId)));
+    try {
+      revalidatePath("/library");
+    } catch (err) {
+      console.warn("revalidatePath after product rename failed:", err);
+    }
+    await logAudit({
+      action: AUDIT_ACTIONS.PRODUCT_RENAME,
+      entityType: "product",
+      entityId: productId,
+      entityLabel: name,
+      actorUserId: me.id,
+      meta: { from: existing.name, to: name, slug },
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "product") };
+  }
+}
+
+/**
+ * Delete a product (2026-12, Ads list 2.29) — only while NOTHING uses it: no
+ * creative (every creative needs its product) and no landing page registered
+ * under it (user decision: refuse and say why, rather than orphan the pages).
+ * The check and the delete share one transaction, so a creative added in
+ * between can't be orphaned.
+ */
+export async function deleteProduct(productId: string): Promise<ProductMutationResult> {
+  try {
+    const me = await requirePermission("catalog.products");
+    const acct = await getActiveAccountId();
+    const outcome = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ name: products.name })
+        .from(products)
+        .where(and(eq(products.accountId, acct), eq(products.id, productId)))
+        .limit(1);
+      if (!existing) return { ok: false as const, error: "Product not found." };
+      const used = await productUsage(tx, acct, productId);
+      if (used.creatives > 0) {
+        return {
+          ok: false as const,
+          error: `${used.creatives} ${used.creatives === 1 ? "creative uses" : "creatives use"} this product. Archive it instead.`,
+        };
+      }
+      if (used.landingPages > 0) {
+        return {
+          ok: false as const,
+          error: `${used.landingPages} landing ${used.landingPages === 1 ? "page is" : "pages are"} registered under this product. Move or delete ${used.landingPages === 1 ? "it" : "them"} on Landing pages first.`,
+        };
+      }
+      await tx
+        .delete(products)
+        .where(and(eq(products.accountId, acct), eq(products.id, productId)));
+      await writeAudit(tx, {
+        accountId: acct,
+        action: AUDIT_ACTIONS.PRODUCT_DELETE,
+        entityType: "product",
+        entityId: productId,
+        entityLabel: existing.name,
+        actorUserId: me.id,
+      });
+      return { ok: true as const };
+    });
+    if (!outcome.ok) return outcome;
+    try {
+      revalidatePath("/library");
+    } catch (err) {
+      console.warn("revalidatePath after product delete failed:", err);
+    }
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "product") };

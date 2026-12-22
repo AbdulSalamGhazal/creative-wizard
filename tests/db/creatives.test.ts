@@ -247,8 +247,9 @@ describe("Library status facet (listCreatives().breakdown)", () => {
   });
 });
 
-describe("the Library's 7d / 30d spend is the house's 'Last N days' (2026-10-31)", () => {
-  it("sums the N days before today in KSA — not today, not N+1 days", async () => {
+describe("the Library's 7-day spend is the house's 'Last N days' (2026-10-31); the other is lifetime (2026-12)", () => {
+  it("7 days = the 7 before today in KSA; lifetime = every record", async () => {
+    const before = (await listCreatives({ sort: "name-asc" })).rows.find((r) => r.id === CREATIVE_2)!;
     const today = todayIso();
     const day = (offset: number, spend: number) => ({
       accountId: ACCOUNT_A, creativeId: CREATIVE_2, platform: "facebook" as const,
@@ -261,6 +262,7 @@ describe("the Library's 7d / 30d spend is the house's 'Last N days' (2026-10-31)
     const row = (await listCreatives({ sort: "name-asc" })).rows.find((r) => r.id === CREATIVE_2)!;
     // Was CURRENT_DATE − 7 with no upper bound: 1,000 + 10 + 100 = 1,110.
     expect(row.spend7d).toBe(10);
-    expect(row.spend30d).toBe(110);
+    // Lifetime (Ads list 2.14) takes every record — today's too.
+    expect(row.spendLifetime).toBe(before.spendLifetime + 1110);
   });
 });

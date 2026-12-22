@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createCreative } from "@/app/actions/creative";
+import { PriorityControl } from "@/components/creative/priority-control";
 import { safeAction } from "@/lib/action-failure";
 import { actionSettled } from "@/lib/router-queue";
 import { toastActionFailure } from "@/lib/action-toast";
@@ -47,6 +48,7 @@ export function CreativeCreateForm({ products, allAngles }: Props) {
   const [launchDate, setLaunchDate] = useState("");
   const [anglesInput, setAnglesInput] = useState("");
   const [stages, setStages] = useState<string[]>([]);
+  const [priority, setPriority] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
   const [sourceLink, setSourceLink] = useState("");
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
@@ -83,6 +85,7 @@ export function CreativeCreateForm({ products, allAngles }: Props) {
           sourceLink: sourceLink.trim() || undefined,
           angles,
           stages,
+          priority: priority ?? undefined,
         }),
       );
       if (!res.ok) {
@@ -186,6 +189,16 @@ export function CreativeCreateForm({ products, allAngles }: Props) {
           value={thumbnailUrl}
           onChange={setThumbnailUrl}
           disabled={isPending}
+        />
+      </Field>
+
+      {/* Priority — the team's manual importance (2026-12, list 2.22). */}
+      <Field label="Priority" hint="Optional." error={fieldErrors.priority}>
+        <PriorityControl
+          value={priority}
+          onChange={setPriority}
+          disabled={isPending}
+          readOnly={false}
         />
       </Field>
 

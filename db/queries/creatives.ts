@@ -62,7 +62,7 @@ export interface CreativeListFilters {
   stages?: string[];
   sort: CreativeSort;
   limit?: number;
-  /** Count excluded records into the 7d/30d spend windows (default: hidden). */
+  /** Count excluded records into the 7-day / lifetime spend (default: hidden). */
   includeExcluded?: boolean;
 }
 
@@ -77,7 +77,7 @@ export interface CreativeListRow {
   launchDate: string | null;
   angles: string[];
   spend7d: number;
-  spend30d: number;
+  spendLifetime: number;
   /** Manual Priority (1..3, 3 = highest); null = unrated. */
   priority: number | null;
   /** Manual funnel stage(s), in funnel order; empty = unassigned. */
@@ -165,7 +165,7 @@ function creativeListConditions(filters: CreativeListFilters, acct: string): SQL
     if (wanted.length > 0) conditions.push(wanted.length === 1 ? wanted[0]! : or(...wanted)!);
   }
   // The platform filter NEVER narrows the list (one platform or several). It
-  // only scopes the status (and the 7d/30d spend columns) to the selected
+  // only scopes the status (and the 7-day / lifetime spend) to the selected
   // platform(s): every creative still shows, and its status becomes the roll-up
   // over just those platforms — New where it never ran on any of them. See
   // `effectiveStatusOf` below.
@@ -173,9 +173,10 @@ function creativeListConditions(filters: CreativeListFilters, acct: string): SQL
 }
 
 /**
- * Recent-spend window CTE. Built via the query builder (not a raw subquery) so
+ * Spend CTE — the last N days, or LIFETIME when `days` is null (2026-12, Ads
+ * list 2.14: the 30-day column became lifetime spend). Built via the query builder (not a raw subquery) so
  * the platform predicate binds safely through `inArray`. It respects the
- * platform filter so the 7d/30d columns reflect what's actually filtered
+ * platform filter so the spend columns reflect what's actually filtered
  * (without it they summed every platform).
  *
  * The window is the house's "Last N days" (lib/date-presets): the N days
@@ -183,16 +184,25 @@ function creativeListConditions(filters: CreativeListFilters, acct: string): SQL
  * date and no upper bound, so "7d" summed EIGHT days (today included), and a
  * day behind for the first three hours of every KSA morning (2026-10-31).
  */
-function spendWindowCte(filters: CreativeListFilters, alias: string, days: number, acct: string) {
+function spendWindowCte(
+  filters: CreativeListFilters,
+  alias: string,
+  days: number | null,
+  acct: string,
+) {
   const today = todayIso();
   const conds: SQL[] = [
     // Account is already enforced by the creative_id join to the
     // account-scoped `creatives`; stating it HERE too lets the CTE use the
     // (account_id, …) index instead of scanning every brand's rows first.
     eq(performanceRecords.accountId, acct),
-    gte(performanceRecords.date, shiftIso(today, -days)),
-    lte(performanceRecords.date, shiftIso(today, -1)),
   ];
+  if (days !== null) {
+    conds.push(
+      gte(performanceRecords.date, shiftIso(today, -days)),
+      lte(performanceRecords.date, shiftIso(today, -1)),
+    );
+  }
   if (!filters.includeExcluded) {
     conds.push(eq(performanceRecords.excludedFromAggregates, false));
   }
@@ -241,7 +251,7 @@ function effectiveStatusOf(
   };
 }
 
-/** Does this sort read the 7d / 30d spend windows? */
+/** Does this sort read the 7-day / lifetime spend? */
 const isSpendSort = (sort: CreativeSort) => sort.startsWith("spend");
 
 /**
@@ -261,7 +271,7 @@ export async function listCreatives(
   filters: CreativeListFilters,
 ): Promise<CreativeListResult> {
   const acct = await getActiveAccountId();
-  const spend30d = spendWindowCte(filters, "spend_30d", 30, acct);
+  const spendLifetime = spendWindowCte(filters, "spend_life", null, acct);
   const spend7d = spendWindowCte(filters, "spend_7d", 7, acct);
 
   // Scoped to the brand (W2-4): it used to aggregate EVERY brand's angles and
@@ -284,7 +294,7 @@ export async function listCreatives(
 
   // Qualify CTE columns explicitly — both spend CTEs expose `creative_id` and
   // `spend`, so unqualified refs are ambiguous once both are joined.
-  const spendAlias = sql<string | null>`spend_30d.spend`.as("spend_30d");
+  const spendAlias = sql<string | null>`spend_life.spend`.as("spend_life");
   const spend7Alias = sql<string | null>`spend_7d.spend`.as("spend_7d");
   const anglesAlias = sql<string[] | null>`${angleAgg.angles}`.as("angle_list");
 
@@ -292,7 +302,7 @@ export async function listCreatives(
   // vertical scroll, like Summary): no SQL LIMIT, because the order is
   // decided in JS below and the status filter runs in JS too.
   const rows = await db
-    .with(spend30d, spend7d, angleAgg)
+    .with(spendLifetime, spend7d, angleAgg)
     .select({
       id: creatives.id,
       name: creatives.name,
@@ -303,7 +313,7 @@ export async function listCreatives(
       launchDate: creatives.launchDate,
       angles: anglesAlias,
       spend7d: spend7Alias,
-      spend30d: spendAlias,
+      spendLifetime: spendAlias,
       // Export-only fields (the on-screen table renders the same columns as
       // before) — the Library CSV exports the creative's full data.
       priority: creatives.priority,
@@ -320,7 +330,7 @@ export async function listCreatives(
     // LEFT join (not inner) so a creative can never drop out of the Library if
     // its creator row is ever unresolvable. users.id is unique → no fan-out.
     .leftJoin(users, eq(users.id, creatives.createdByUserId))
-    .leftJoin(spend30d, sql`spend_30d.creative_id = ${creatives.id}`)
+    .leftJoin(spendLifetime, sql`spend_life.creative_id = ${creatives.id}`)
     .leftJoin(spend7d, sql`spend_7d.creative_id = ${creatives.id}`)
     .leftJoin(angleAgg, eq(angleAgg.creativeId, creatives.id))
     .where(and(...conditions));
@@ -342,7 +352,7 @@ export async function listCreatives(
     launchDate: r.launchDate,
     angles: r.angles ?? [],
     spend7d: r.spend7d === null ? 0 : Number(r.spend7d),
-    spend30d: r.spend30d === null ? 0 : Number(r.spend30d),
+    spendLifetime: r.spendLifetime === null ? 0 : Number(r.spendLifetime),
     priority: r.priority,
     // Stored unordered; presented in funnel order so every surface agrees.
     stages: sortStages(r.stages ?? []),
@@ -417,21 +427,21 @@ export async function listCreativeSequence(filters: CreativeListFilters): Promis
     createdAt: Date;
     angles: string[];
     spend7d?: string | null;
-    spend30d?: string | null;
+    spendLifetime?: string | null;
   }>;
   if (wantsSpend) {
-    const spend30d = spendWindowCte(filters, "spend_30d", 30, acct);
+    const spendLifetime = spendWindowCte(filters, "spend_life", null, acct);
     const spend7d = spendWindowCte(filters, "spend_7d", 7, acct);
     rows = await db
-      .with(spend30d, spend7d)
+      .with(spendLifetime, spend7d)
       .select({
         ...columns,
         spend7d: sql<string | null>`spend_7d.spend`.as("spend_7d"),
-        spend30d: sql<string | null>`spend_30d.spend`.as("spend_30d"),
+        spendLifetime: sql<string | null>`spend_life.spend`.as("spend_life"),
       })
       .from(creatives)
       .innerJoin(products, eq(products.id, creatives.productId))
-      .leftJoin(spend30d, sql`spend_30d.creative_id = ${creatives.id}`)
+      .leftJoin(spendLifetime, sql`spend_life.creative_id = ${creatives.id}`)
       .leftJoin(spend7d, sql`spend_7d.creative_id = ${creatives.id}`)
       .where(and(...conditions));
   } else {
@@ -454,7 +464,7 @@ export async function listCreativeSequence(filters: CreativeListFilters): Promis
     launchDate: r.launchDate,
     angles: r.angles ?? [],
     spend7d: r.spend7d == null ? 0 : Number(r.spend7d),
-    spend30d: r.spend30d == null ? 0 : Number(r.spend30d),
+    spendLifetime: r.spendLifetime == null ? 0 : Number(r.spendLifetime),
     priority: r.priority,
     stages: r.stages ?? [],
     createdAt: r.createdAt,

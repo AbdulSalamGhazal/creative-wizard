@@ -1,6 +1,6 @@
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { creatives, products } from "@/db/schema";
+import { creatives, landingPages, products } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
 
 /** Minimal product list for filter dropdowns. Full CRUD is a separate slice. */
@@ -46,6 +46,39 @@ export async function countCreativesPerProduct(): Promise<Map<string, number>> {
     .where(eq(creatives.accountId, acct))
     .groupBy(creatives.productId);
   return new Map(rows.map((r) => [r.productId, Number(r.c)]));
+}
+
+/** Landing pages registered under each product (2026-12, list 2.29: a
+ *  product can't be deleted while any are). */
+export async function countLandingPagesPerProduct(): Promise<Map<string, number>> {
+  const acct = await getActiveAccountId();
+  const rows = await db
+    .select({ productId: landingPages.productId, c: count() })
+    .from(landingPages)
+    .where(and(eq(landingPages.accountId, acct), isNotNull(landingPages.productId)))
+    .groupBy(landingPages.productId);
+  return new Map(rows.map((r) => [String(r.productId), Number(r.c)]));
+}
+
+/**
+ * What still uses a product — the delete guard (2026-12, list 2.29): a
+ * product is deleted only when no creative and no landing page names it.
+ * Takes the executor so the delete can ask inside its own transaction.
+ */
+export async function productUsage(
+  exec: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0],
+  accountId: string,
+  productId: string,
+): Promise<{ creatives: number; landingPages: number }> {
+  const [c] = await exec
+    .select({ n: count() })
+    .from(creatives)
+    .where(and(eq(creatives.accountId, accountId), eq(creatives.productId, productId)));
+  const [l] = await exec
+    .select({ n: count() })
+    .from(landingPages)
+    .where(and(eq(landingPages.accountId, accountId), eq(landingPages.productId, productId)));
+  return { creatives: Number(c?.n ?? 0), landingPages: Number(l?.n ?? 0) };
 }
 
 /** One row of the Catalog admin's product table. */

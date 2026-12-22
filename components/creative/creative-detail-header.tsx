@@ -10,7 +10,6 @@ import {
   Check,
   Loader2,
   RotateCcw,
-  Star,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -56,6 +55,7 @@ import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
 import { isoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { StagePicker } from "@/components/creative/stage-picker";
+import { PriorityControl } from "@/components/creative/priority-control";
 import type { CreativeDetail } from "@/db/queries/creatives";
 import type {
   CreativeStatusResult,
@@ -472,62 +472,6 @@ export function CreativeDetailHeader({
           />
         </div>
       </div>
-    </div>
-  );
-}
-
-/**
- * Manual PRIORITY control — three `Star` icons (3 = highest), the team's own
- * judgment of importance, independent of performance (never conflate with the
- * computed "Rate"). Click an icon to set that priority; click the currently-set
- * one again to clear back to NULL (unrated — all three empty). A `radiogroup`;
- * the value saves on its own like every other field (2026-12, 4.8). Read-only viewers see the icons statically (disabled, no
- * hover/pointer).
- */
-function PriorityControl({
-  value,
-  onChange,
-  disabled,
-  readOnly,
-}: {
-  value: number | null;
-  onChange: (v: number | null) => void;
-  /** Disabled while a save is in flight OR for read-only viewers. */
-  disabled: boolean;
-  /** True when the user lacks creative.edit — static, no hover/pointer. */
-  readOnly: boolean;
-}) {
-  return (
-    <div role="radiogroup" aria-label="Priority" className="flex items-center gap-1">
-      {[1, 2, 3].map((n) => {
-        const filled = value != null && n <= value;
-        return (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={value === n}
-            aria-label={`Priority ${n} of 3`}
-            disabled={disabled}
-            onClick={() => onChange(value === n ? null : n)}
-            className={cn(
-              "rounded-sm p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand",
-              readOnly ? "cursor-default" : "cursor-pointer hover:opacity-80",
-            )}
-          >
-            <Star
-              className={cn(
-                "w-4 h-4",
-                filled ? "text-warn fill-current" : "text-ink-3",
-              )}
-            />
-          </button>
-        );
-      })}
-      {/* Announce the current value (and the cleared "Unrated" state) to SRs. */}
-      <span className="sr-only" aria-live="polite">
-        {value == null ? "Unrated" : `Priority ${value} of 3`}
-      </span>
     </div>
   );
 }

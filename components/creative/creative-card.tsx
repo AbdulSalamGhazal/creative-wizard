@@ -126,7 +126,11 @@ export function CreativeCard({
           {row.launchDate ? isoDate(row.launchDate) : "Not launched"}
         </span>
         <span className="text-ink-2">
-          {row.spend30d > 0 ? `${usd(row.spend30d)} / 30d` : "—"}
+          {row.spendLifetime > 0 ? (
+            <span title="Lifetime spend">{usd(row.spendLifetime)}</span>
+          ) : (
+            "—"
+          )}
         </span>
       </div>
     </Link>
