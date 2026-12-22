@@ -4,6 +4,7 @@ import { PRIORITY_FILTER_VALUES } from "@/lib/priority";
 import { STAGE_FILTER_VALUES } from "@/lib/funnel-stages";
 import { defaultDateRange } from "@/lib/date-presets";
 import { SORT_DIRS, csvEnum, csvList as csv } from "@/validators/shared";
+import { ROW_BREAKDOWNS } from "@/lib/row-breakdown";
 import {
   IDENTITY_COLUMN_KEYS,
   IDENTITY_OPT_IN_KEYS,
@@ -127,4 +128,8 @@ export const summaryFiltersSchema = z.object({
     .string()
     .optional()
     .transform((s) => parseStatusFilter(s)),
+  // "Break down by" (2026-12, list 3.19/3.20): the split, and the ONE
+  // creative opened to show it. Off when absent.
+  by: z.enum(ROW_BREAKDOWNS).optional().catch(undefined),
+  open: z.string().uuid().optional().catch(undefined),
 });

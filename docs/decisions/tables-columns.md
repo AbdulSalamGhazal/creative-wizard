@@ -112,6 +112,18 @@
   `hideMetrics=!revenue`). A URL or saved view that never names a new column
   keeps it hidden, so every stored query string renders exactly as before;
   `resolveColumnPrefs` takes the table's `defaultHidden` for this.
+- **Break down by (2026-12, Ads list 3.19/3.20, 18.16).** A results table's
+  row opens in place to show its split — Campaigns and Ad sets: Day · Week ·
+  Month; Ads also Ad set. `?by=` is the split (off by default; a saved view
+  keeps it, nothing else remembers it), `?open=` the ONE open row (never part
+  of a saved view — `TRANSIENT_VIEW_PARAMS`). The server reads the split for
+  that one row only (`portfolioRowBreakdown`, `creativeRowBreakdown`) from the
+  same records, filters and projection as the row, so the periods add up to
+  it; weeks start on Sunday (`periodStart` in lib/metrics.ts), periods run
+  oldest first, ad sets by spend. Split rows are muted, link nowhere, carry no
+  Status or Rate (a verdict judges the whole range) and no budget. DataTable
+  takes them as `expansion`, and nested rows (Campaigns "With ad sets") as
+  `subRows`, sorted like the rows above them.
 - **Presentation-only params are SHALLOW (D12, 2026-10).** A sort (Ads,
   Library, Campaigns, Ad sets) and the Ads column toggles rewrite the URL with the
   native history API (`lib/shallow-url.ts`) — no server render — and the

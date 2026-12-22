@@ -1,6 +1,18 @@
 import { Suspense } from "react";
 import { int } from "@/lib/format";
-import { portfolioParentCampaignList, type PortfolioFilters } from "@/db/queries/portfolio";
+import {
+  portfolioAdSetsUnder,
+  portfolioParentCampaignList,
+  portfolioRowBreakdown,
+  type PortfolioCampaignRow,
+  type PortfolioFilters,
+} from "@/db/queries/portfolio";
+import { periodRows } from "@/components/portfolio/portfolio-breakdown";
+import { CampaignViewSwitch } from "@/components/campaign/campaign-view-switch";
+import { AddAdSetDialog } from "@/components/campaign/add-ad-set-dialog";
+import { listParentCampaignOptions } from "@/db/queries/parent-campaign";
+import { ParamSwitch } from "@/components/filters/param-switch";
+import { PERIOD_BREAKDOWNS, breakdownOptions } from "@/lib/row-breakdown";
 import { portfolioFiltersSchema } from "@/validators/portfolio";
 import {
   resolvePreferredRange,
@@ -109,6 +121,9 @@ export default async function CampaignsPage({
     dir: pickFirst(params.dir),
     hide: pickFirst(params.hide),
     order: pickFirst(params.order),
+    show: pickFirst(params.show),
+    by: pickFirst(params.by),
+    open: pickFirst(params.open),
   });
 
   // Effective Excluded state: URL param wins, else the user's saved default.
@@ -129,15 +144,54 @@ export default async function CampaignsPage({
     budget: parsed.budget,
   };
 
-  const [{ rows: listed, creativesTotal }, views, needingBudget] = await Promise.all([
+  const canCreate = can(user, "campaign.create");
+  const [{ rows: listed, creativesTotal }, views, needingBudget, campaignChoices] = await Promise.all([
     portfolioParentCampaignList(filters),
     listSummaryViews(user.id, PARENT_CAMPAIGNS_VIEW_PAGE),
     campaignsNeedingBudgetSetup(),
+    // The registry, for "New ad set" — only read for someone who can register.
+    canCreate ? listParentCampaignOptions() : Promise.resolve([]),
   ]);
   // The Budget / Used columns (2026-12) are read only while one is shown.
   const campaigns = BUDGET_COLUMN_KEYS.some((k) => !columns.hidden.includes(k))
     ? await attachBudgets(listed, "campaign", { from, to }, todayIso())
     : listed;
+
+  // "With ad sets" (2026-12, list 5.4–5.6, 5.13): every ad set of every listed
+  // campaign, under it — read only in that view.
+  const grouped = parsed.show === "grouped";
+  const showBudget = BUDGET_COLUMN_KEYS.some((k) => !columns.hidden.includes(k));
+  let childrenOf: Record<string, PortfolioCampaignRow[]> | undefined;
+  if (grouped) {
+    const listedAdSets = await portfolioAdSetsUnder(
+      filters,
+      campaigns.map((c) => c.campaignId),
+    );
+    const adSets = showBudget
+      ? await attachBudgets(listedAdSets, "adset", { from, to }, todayIso())
+      : listedAdSets;
+    childrenOf = {};
+    for (const a of adSets) (childrenOf[a.parentId] ??= []).push(a);
+  }
+  // "Break down by" (2026-12, list 18.16): the ONE open row's periods — a
+  // campaign's, or (with ad sets shown) an ad set's.
+  let breakdownRows: PortfolioCampaignRow[] = [];
+  if (parsed.by && parsed.open) {
+    const openCampaign = campaigns.find((c) => c.campaignId === parsed.open);
+    const openAdSet = openCampaign
+      ? undefined
+      : Object.values(childrenOf ?? {}).flat().find((a) => a.campaignId === parsed.open);
+    const openRow = openCampaign ?? openAdSet;
+    if (openRow) {
+      const periods = await portfolioRowBreakdown(
+        filters,
+        { level: openCampaign ? "campaign" : "adset", id: openRow.campaignId },
+        parsed.by,
+      );
+      breakdownRows = periodRows(openRow, periods, parsed.by);
+    }
+  }
+
   // "Budget setup needed" (2026-12): the bulk setup, one dialog per network —
   // Google allows campaign budgets only, so it never shares a choice with Meta.
   const showingNeeded = parsed.budget === "needed";
@@ -155,6 +209,12 @@ export default async function CampaignsPage({
       dir={parsed.dir}
       hidden={columns.hidden}
       order={columns.order}
+      childrenOf={childrenOf}
+      breakdown={
+        parsed.by
+          ? { open: parsed.open ?? null, rows: breakdownRows, noun: `${parsed.by}s` }
+          : undefined
+      }
     />
   );
 
@@ -169,12 +229,16 @@ export default async function CampaignsPage({
           </span>
         }
         rightSlot={
-          can(user, "campaign.create") ? (
-            <Button asChild>
-              <Link href="/campaigns/new">
-                <Plus className="w-4 h-4" /> New campaign
-              </Link>
-            </Button>
+          canCreate ? (
+            // The same two actions in every view of the page (2026-12).
+            <div className="flex flex-wrap items-center gap-2">
+              <AddAdSetDialog campaigns={campaignChoices} />
+              <Button asChild variant={campaignChoices.length > 0 ? "outline" : "default"}>
+                <Link href="/campaigns/new">
+                  <Plus className="w-4 h-4" /> New campaign
+                </Link>
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -224,6 +288,18 @@ export default async function CampaignsPage({
           </span>
         </Callout>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CampaignViewSwitch value={grouped ? "grouped" : "campaigns"} />
+        <ParamSwitch
+          param="by"
+          label="Break down by"
+          options={breakdownOptions(PERIOD_BREAKDOWNS)}
+          value={parsed.by ?? "off"}
+          defaultValue="off"
+          ariaLabel="Break a row down by day, week or month"
+        />
+      </div>
 
       {/* A brand with no ad data yet still LISTS its registered campaigns —
           they are registered before the first upload, and must be findable.

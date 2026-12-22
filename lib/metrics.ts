@@ -274,3 +274,16 @@ export function scopedMetrics(predicate: SQL): MetricBlockSql {
 export function platformMetrics(platform: Platform): MetricBlockSql {
   return scopedMetrics(sql`${p.platform} = ${platform}`);
 }
+
+/**
+ * The first day of the period a record's date falls in, as ISO text — the
+ * group key of "Break down by" (2026-12): the day itself, its SUNDAY-start
+ * week (the house week), or its month.
+ */
+export function periodStart(by: "day" | "week" | "month"): SQL<string> {
+  if (by === "day") return sql<string>`to_char(${p.date}, 'YYYY-MM-DD')`;
+  if (by === "week") {
+    return sql<string>`to_char(${p.date} - EXTRACT(DOW FROM ${p.date})::int, 'YYYY-MM-DD')`;
+  }
+  return sql<string>`to_char(date_trunc('month', ${p.date}), 'YYYY-MM-DD')`;
+}

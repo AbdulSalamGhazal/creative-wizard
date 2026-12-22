@@ -2,7 +2,9 @@ import { brandRedirect } from "@/lib/brand-redirect";
 import { int } from "@/lib/format";
 import { listAllAngles } from "@/db/queries/creatives";
 import { listProducts } from "@/db/queries/products";
-import { listCreativeSummary } from "@/db/queries/summary";
+import { creativeRowBreakdown, listCreativeSummary } from "@/db/queries/summary";
+import { ParamSwitch } from "@/components/filters/param-switch";
+import { ROW_BREAKDOWNS, breakdownOptions } from "@/lib/row-breakdown";
 import { getRatingConfig } from "@/db/queries/rating";
 import {
   getDefaultSummaryView,
@@ -111,6 +113,8 @@ export default async function SummaryPage({
     metricFilters: pickFirst(params.metricFilters),
     rate: pref.rate,
     status: pref.status,
+    by: pickFirst(params.by),
+    open: pickFirst(params.open),
   });
 
   // Three independent preference reads that used to await one after another,
@@ -164,6 +168,21 @@ export default async function SummaryPage({
     }),
     listSummaryViews(user.id, "summary"),
   ]);
+
+  // "Break down by" (2026-12, list 3.19/3.20): the ONE open creative's split,
+  // read only while it is listed.
+  const openId = parsed.by && rows.some((r) => r.creativeId === parsed.open) ? parsed.open : undefined;
+  const splitRows =
+    parsed.by && openId
+      ? await creativeRowBreakdown({
+          creativeId: openId,
+          by: parsed.by,
+          from: range.from,
+          to: range.to,
+          includeExcluded,
+          platforms: selectedPlatforms,
+        })
+      : [];
 
 
   // COLUMNS: URL → applied saved view → this user's preference → the config.
@@ -235,9 +254,23 @@ export default async function SummaryPage({
         defaultTo={range.to}
       />
 
+      <div className="flex justify-end">
+        <ParamSwitch
+          param="by"
+          label="Break down by"
+          options={breakdownOptions(ROW_BREAKDOWNS)}
+          value={parsed.by ?? "off"}
+          defaultValue="off"
+          ariaLabel="Break a creative down by day, week, month or ad set"
+        />
+      </div>
+
       {/* A brand with no records at all gets the first-use state (R-003). */}
       <AdDataGate>
         <SummaryTable
+          breakdown={
+            parsed.by ? { by: parsed.by, open: openId ?? null, rows: splitRows } : undefined
+          }
           rows={rows}
           platforms={selectedPlatforms}
           hiddenIdentity={new Set(columns.identity)}

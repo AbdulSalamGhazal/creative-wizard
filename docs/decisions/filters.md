@@ -129,6 +129,10 @@
   — without that, Clear's one-write-per-filter loses all but the last.
 - A saved view with an empty config applies via `?view=none`, never a bare URL,
   or the default-view redirect bounces it back.
+- **A view switch and a split are not filters (2026-12).** The Campaigns
+  page's view switch and "Break down by" (`?by=`) sit in a row under the bar,
+  not in it; Clear leaves them alone. `?open=` (the one open row) is transient
+  — never stored in a saved view.
 - **The date range and the Excluded toggle are WRITE-THROUGH** (W2-1,
   2026-10), like the remembered filters: the control's URL write is the one
   render, `setPreferredRange` / `setIncludeExcludedPref` revalidate nothing, and

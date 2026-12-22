@@ -66,6 +66,8 @@ export function PortfolioTable({
   dir: serverDir = "desc",
   hidden = [],
   order = [],
+  childrenOf,
+  breakdown,
 }: {
   rows: PortfolioCampaignRow[];
   /**
@@ -79,6 +81,16 @@ export function PortfolioTable({
   dir?: "asc" | "desc";
   hidden?: string[];
   order?: string[];
+  /**
+   * "With ad sets" (2026-12, list 5.4–5.6): each campaign's ad sets, keyed by
+   * the campaign's id — drawn under it, sorted like the campaigns.
+   */
+  childrenOf?: Record<string, PortfolioCampaignRow[]>;
+  /**
+   * "Break down by" (2026-12, list 18.16): on when set. `open` is the row
+   * showing its split, `rows` that split (built server-side).
+   */
+  breakdown?: { open: string | null; rows: PortfolioCampaignRow[]; noun: string };
 }) {
   const meta = PORTFOLIO_LEVELS[level];
   const router = useRouter();
@@ -157,13 +169,33 @@ export function PortfolioTable({
 
   const columns = useMemo<DataColumn<PortfolioCampaignRow>[]>(() => {
     const renderCell = (r: PortfolioCampaignRow, key: string): React.ReactNode => {
-      // A campaign that has never run has no numbers to show — "—", never 0.
-      const noData = isParentRow(r) && !r.hasData;
+      // A campaign that has never run, or an ad set listed under its campaign
+      // with nothing in the range, has no numbers to show — "—", never 0.
+      const noData = r.hasData === false;
       if (noData && meta.numericKeys.has(key)) return DASH;
+      // A period row (Break down by) is its row's numbers in that period: the
+      // row's identity is the line above it, and a budget is never a period's.
+      if (r.breakdownOf && key !== "campaign" && !meta.numericKeys.has(key)) return null;
+      if (r.breakdownOf && (key === "budget" || key === "budgetUsed")) return null;
+      if (r.breakdownOf && key === "campaign") {
+        return <span className="text-ink-2 tabular-nums">{r.campaign}</span>;
+      }
       switch (key) {
         case "campaign":
           // No width cap — the (resizable) column governs how much shows, so the
           // full name is visible by default and widening reveals the rest.
+          // Under its campaign ("With ad sets"), an ad set drops the
+          // campaign's name the row above already shows: "Broad (FB)".
+          if (childrenOf && !isParentRow(r)) {
+            const prefix = `${r.parentCampaign} ➤ `;
+            if (r.campaign.startsWith(prefix)) {
+              return (
+                <span className="text-ink" title={r.campaign}>
+                  {r.campaign.slice(prefix.length)}
+                </span>
+              );
+            }
+          }
           return <span className="text-ink">{r.campaign}</span>;
         case "parentCampaign":
           return (
@@ -356,7 +388,7 @@ export function PortfolioTable({
             ? (r: PortfolioCampaignRow) => CAMPAIGN_STATUS_LABEL[r.status]
             : undefined,
     }));
-  }, [totals, budgetTotals, creativesTotal, rangeFrom, rangeTo, meta]);
+  }, [totals, budgetTotals, creativesTotal, rangeFrom, rangeTo, meta, childrenOf]);
 
   return (
     <DataTable
@@ -377,6 +409,17 @@ export function PortfolioTable({
         startNav(() => router.push(
           withDateRange(rowPath(r), searchParams.get("from"), searchParams.get("to")),
         ))
+      }
+      subRows={childrenOf ? (r) => (isParentRow(r) ? childrenOf[r.campaignId] : undefined) : undefined}
+      expansion={
+        breakdown
+          ? {
+              canOpen: (r) => !r.breakdownOf,
+              openKey: breakdown.open,
+              noun: breakdown.noun,
+              rows: (r) => (r.campaignId === breakdown.open ? breakdown.rows : undefined),
+            }
+          : undefined
       }
       showTotals
       csvFileName={meta.csvFileName}

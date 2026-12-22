@@ -34,7 +34,9 @@ interface Props {
 }
 
 /** Non-filter params that shouldn't be saved into or compared against a view. */
-const TRANSIENT_PARAMS = new Set(["view", VIEW_MARKER_PARAM, FILTERS_EXPLICIT_PARAM]);
+// `open` (the row showing its split) is never part of a view — the same list
+// as `TRANSIENT_VIEW_PARAMS`.
+const TRANSIENT_PARAMS = new Set(["view", VIEW_MARKER_PARAM, FILTERS_EXPLICIT_PARAM, "open"]);
 
 /** Order-independent comparison of two query strings, ignoring transient params. */
 function sameQuery(a: string, b: string): boolean {

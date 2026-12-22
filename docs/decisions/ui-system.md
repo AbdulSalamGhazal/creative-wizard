@@ -10,7 +10,8 @@
 
 - **The Advertisements menu (2026-12, the agreed Advertising list):**
   **Overview** (`/`; Dashboard + Changes, 2026-12) · Library · Ads ·
-  Campaigns · Ad sets · Canvas · Funnel · **Landing pages** · Analyzers
+  Campaigns (its "Ad sets only" view is `/ad-sets`, which lights Campaigns)
+  · Canvas · Funnel · **Landing pages** · Analyzers
   (Compare · **Breakdown** — angles · types · products · **Fatigue**) ·
   **Ads settings**. The retired pages' URLs redirect with their query
   (`brandRedirectKeepingQuery`): Changes → `/#what-changed`, Angles / Types →

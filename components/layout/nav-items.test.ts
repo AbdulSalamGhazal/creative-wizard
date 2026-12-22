@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   NAV_ITEMS,
+  isActive,
   NAV_SECTIONS,
   navSections,
   sectionForPath,
@@ -67,7 +68,7 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
     ]);
   });
 
-  it("Advertisements reads Overview · Library · Ads · Campaigns · Ad sets · Canvas · Funnel · Landing pages · Analyzers · Ads settings", () => {
+  it("Advertisements reads Overview · Library · Ads · Campaigns · Canvas · Funnel · Landing pages · Analyzers · Ads settings", () => {
     expect(NAV_ITEMS.filter((i) => i.group === "ads").map((i) => i.label)).toEqual([
       // Dashboard + Changes merged (1.24, 2026-12).
       "Overview",
@@ -75,7 +76,6 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
       "Ads",
       "Campaigns",
       // The level under a campaign — its own item (user decision, 2026-11).
-      "Ad sets",
       "Canvas",
       "Funnel",
       // Out of Analyzers, under Funnel (10.1, 2026-12).
@@ -116,5 +116,13 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
   it("a section the viewer can't see is never the answer", () => {
     // A viewer has no Admin section; /admin/users finds nothing to open.
     expect(sectionForPath(navSections([]), "/admin/users")).toBeNull();
+  });
+});
+
+describe("Campaigns owns the ad-set routes (2026-12, Ads list 5.6)", () => {
+  it("lights Campaigns on the Ad sets only view and on an ad set's page", () => {
+    expect(isActive("/ad-sets", "/campaigns")).toBe(true);
+    expect(isActive("/ad-sets/Some%20ad%20set", "/campaigns")).toBe(true);
+    expect(isActive("/ad-setsx", "/campaigns")).toBe(false);
   });
 });

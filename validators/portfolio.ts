@@ -3,6 +3,7 @@ import { campaignObjectiveEnum, platformEnum } from "@/lib/enums";
 import { CAMPAIGN_STATUSES } from "@/lib/campaign-status";
 import { defaultDateRange } from "@/lib/date-presets";
 import { SORT_DIRS, csvEnum } from "@/validators/shared";
+import { PERIOD_BREAKDOWNS } from "@/lib/row-breakdown";
 
 /**
  * URL-state filters for the "All Campaigns" portfolio page.
@@ -51,5 +52,12 @@ export const portfolioFiltersSchema = z.object({
     .optional()
     .transform((s) => (s ? s.split(",").filter(Boolean) : []))
     .catch([]),
+  // Campaigns list only (2026-12, list 5.4–5.6): `grouped` puts every ad set
+  // under its campaign. The flat ad-set ranking is the /ad-sets route.
+  show: z.enum(["grouped"]).optional().catch(undefined),
+  // "Break down by" (2026-12, list 18.16): a period split, and the ONE row
+  // (a campaign's or an ad set's id) opened to show it. Off when absent.
+  by: z.enum(PERIOD_BREAKDOWNS).optional().catch(undefined),
+  open: z.string().uuid().optional().catch(undefined),
 });
 

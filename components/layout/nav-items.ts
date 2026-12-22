@@ -10,7 +10,6 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Filter,
-  Layers,
   Megaphone,
   Scale,
   Wallet,
@@ -120,8 +119,10 @@ export const ANALYZERS_CHILDREN: NavChild[] = [
 export const NAV_ITEMS: NavItem[] = [
   // ── Advertisements ───────────────────────────────────────────────────────
   // Order (user, 2026-11-08; 2026-12 list): Overview · Library · Ads ·
-  // Campaigns · Ad sets · Canvas · Funnel · Landing pages · Analyzers · Ads
-  // settings. Upload ads left the menu for a button on Ads (15.1).
+  // Campaigns · Canvas · Funnel · Landing pages · Analyzers · Ads settings.
+  // Upload ads left the menu for a button on Ads (15.1); Ad sets left it for
+  // the Campaigns page's "Ad sets only" view (5.6) — `/ad-sets` lights
+  // Campaigns (`ACTIVE_ALIASES`).
   // "Overview" since 2026-12 (user decision): the Dashboard with Changes'
   // What changed merged in. "d" stays its key — muscle memory, and "o" is free
   // of meaning here anyway.
@@ -129,9 +130,6 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/library", label: "Library", icon: Images, group: "ads", keys: "gl" },
   { href: "/summary", label: "Ads", icon: Table2, group: "ads", keys: "ga" },
   { href: "/campaigns", label: "Campaigns", icon: Megaphone, group: "ads", keys: "gc" },
-  // The level under a campaign (2026-11, user decision: its own sidebar item).
-  // "s" for sets — "a" is Ads.
-  { href: "/ad-sets", label: "Ad sets", icon: Layers, group: "ads", keys: "gs" },
   // The campaign↔creative graph — read-only, sits with the two things it joins.
   { href: "/canvas", label: "Canvas", icon: Workflow, group: "ads", keys: "gn" },
   { href: "/funnel", label: "Funnel", icon: Filter, group: "ads", keys: "gf" },
@@ -382,10 +380,20 @@ export function sectionForPath(
   return null;
 }
 
+/**
+ * Routes that belong to an item without sitting under its href: the
+ * Campaigns page's "Ad sets only" view and every ad set's page live at
+ * `/ad-sets…` (2026-12, Ads list 5.6).
+ */
+const ACTIVE_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  "/campaigns": ["/ad-sets"],
+};
+
 /** Whether a nav href matches the current pathname (exact for "/", prefix else). */
 export function isActive(pathname: string, href: string, exact?: boolean): boolean {
   if (href === "/" || exact) return pathname === href;
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const under = (h: string) => pathname === h || pathname.startsWith(`${h}/`);
+  return under(href) || (ACTIVE_ALIASES[href] ?? []).some(under);
 }
 
 const MONTH_PARAM = /^\d{4}-\d{2}$/;

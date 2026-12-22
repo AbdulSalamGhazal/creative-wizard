@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { int } from "@/lib/format";
 import {
   portfolioCampaignList,
+  portfolioRowBreakdown,
   type PortfolioFilters,
 } from "@/db/queries/portfolio";
 import { listParentCampaignOptions } from "@/db/queries/parent-campaign";
@@ -30,6 +31,10 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortfolioFilterBar } from "@/components/portfolio/portfolio-filter-bar";
 import { PortfolioTable } from "@/components/portfolio/portfolio-table";
+import { periodRows } from "@/components/portfolio/portfolio-breakdown";
+import { CampaignViewSwitch } from "@/components/campaign/campaign-view-switch";
+import { ParamSwitch } from "@/components/filters/param-switch";
+import { PERIOD_BREAKDOWNS, breakdownOptions } from "@/lib/row-breakdown";
 // Column META comes from the NON-client module: a server component may import
 // a client COMPONENT, never a VALUE out of a `"use client"` file (it would be
 // a client-reference proxy here, and reading it throws at request time —
@@ -47,10 +52,12 @@ import { AdDataGate } from "@/components/ui/no-ad-data-state";
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
-export const metadata = { title: "Ad sets" };
+export const metadata = { title: "Campaigns" };
 
 /**
- * Ad sets — a single rich table, one row per AD SET (a `campaigns` row; the
+ * The Campaigns page's "Ad sets only" view (2026-12, Ads list 5.6: the Ad
+ * sets menu item went, this route stayed — its saved views and columns keep
+ * their stored keys). Ad sets — a single rich table, one row per AD SET (a `campaigns` row; the
  * level under a Campaign — lib/campaign.ts, "TWO LEVELS"), with the same
  * toolkit as Summary: saved/custom views, URL-driven sort, column visibility,
  * and the date/platform/search filters. Until 2026-11 this page WAS
@@ -116,6 +123,8 @@ export default async function AdSetsPage({
     dir: pickFirst(params.dir),
     hide: pickFirst(params.hide),
     order: pickFirst(params.order),
+    by: pickFirst(params.by),
+    open: pickFirst(params.open),
   });
 
   // Effective Excluded state: URL param wins, else the user's saved default.
@@ -150,10 +159,23 @@ export default async function AdSetsPage({
     ? await attachBudgets(listed, "adset", { from, to }, todayIso())
     : listed;
 
+  // "Break down by" (2026-12, list 18.16): the ONE open ad set's periods.
+  const openRow = parsed.by && parsed.open
+    ? campaigns.find((c) => c.campaignId === parsed.open)
+    : undefined;
+  const breakdownRows =
+    openRow && parsed.by
+      ? periodRows(
+          openRow,
+          await portfolioRowBreakdown(filters, { level: "adset", id: openRow.campaignId }, parsed.by),
+          parsed.by,
+        )
+      : [];
+
   return (
     <PageShell>
       <PageHeader
-        title="Ad sets"
+        title="Campaigns"
         subtitle={
           <span className="tabular-nums">
             {int(campaigns.length)} ad set
@@ -189,6 +211,18 @@ export default async function AdSetsPage({
         />
       </Suspense>
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CampaignViewSwitch value="adsets" />
+        <ParamSwitch
+          param="by"
+          label="Break down by"
+          options={breakdownOptions(PERIOD_BREAKDOWNS)}
+          value={parsed.by ?? "off"}
+          defaultValue="off"
+          ariaLabel="Break a row down by day, week or month"
+        />
+      </div>
+
       <AdDataGate>
         <PortfolioTable
           rows={campaigns}
@@ -197,6 +231,11 @@ export default async function AdSetsPage({
           dir={parsed.dir}
           hidden={columns.hidden}
           order={columns.order}
+          breakdown={
+            parsed.by
+              ? { open: parsed.open ?? null, rows: breakdownRows, noun: `${parsed.by}s` }
+              : undefined
+          }
         />
       </AdDataGate>
     </PageShell>

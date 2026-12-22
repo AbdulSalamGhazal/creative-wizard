@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import Link from "@/components/nav/link";
 import { useSearchParams } from "next/navigation";
 import { isPlainClick, shallowHref, shallowParams } from "@/lib/shallow-url";
 import { resolveSummarySort, sortSummaryRows } from "@/lib/summary-sort";
 import { useRefreshWhenBehind } from "@/lib/pref-sync";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { RowSplitToggle } from "@/components/ui/row-split-toggle";
+import { periodLabel, type RowBreakdown } from "@/lib/row-breakdown";
 import { cn } from "@/lib/utils";
 import { withDateRange } from "@/lib/url";
 import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
@@ -21,6 +23,7 @@ import {
   type RatingConfig,
 } from "@/lib/rating";
 import type {
+  CreativeBreakdownRow,
   PlatformMetricBlock,
   SummaryRow,
 } from "@/db/queries/summary";
@@ -62,6 +65,11 @@ import { TotalLabel } from "@/components/ui/total-label";
 import { RateChip } from "@/components/rating/rate-chip";
 
 interface Props {
+  /**
+   * "Break down by" (2026-12, Ads list 3.19/3.20): on when set. `open` is
+   * the creative showing its split, `rows` that split (built server-side).
+   */
+  breakdown?: { by: RowBreakdown; open: string | null; rows: CreativeBreakdownRow[] };
   rows: SummaryRow[];
   platforms: string[];
   /** Identity columns to suppress (Creative name is always shown). */
@@ -195,8 +203,13 @@ export function SummaryTable({
   ratingConfig,
   showRate: serverShowRate = true,
   showBlended: serverShowBlended,
+  breakdown,
 }: Props) {
   const searchParams = useSearchParams();
+  const by = breakdown?.by;
+  const splitLabel = (d: CreativeBreakdownRow): string =>
+    by === undefined || by === "adset" ? (d.name ?? "") : periodLabel(by, d.key);
+  const splitNoun = by === undefined ? "" : by === "adset" ? "ad sets" : `${by}s`;
   // Carry the active date range (when explicit in the URL) into each creative
   // link so the detail page opens on the same window instead of its default.
   const rangeFrom = searchParams.get("from");
@@ -672,10 +685,8 @@ export function SummaryTable({
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((r) => (
-            <tr
-              key={r.creativeId}
-              className="group hover:bg-surface-3 transition-colors"
-            >
+            <Fragment key={r.creativeId}>
+            <tr className="group hover:bg-surface-3 transition-colors">
               {/* Identity — render only the visible columns */}
               {identityCols.map((c) => {
                 const w = RESIZABLE_IDENTITY.has(c.key) ? widths[c.key] : undefined;
@@ -693,6 +704,7 @@ export function SummaryTable({
                         )}
                       >
                         <span className="inline-flex items-center gap-2 max-w-full">
+                          {breakdown && <RowSplitToggle id={r.creativeId} noun={splitNoun} />}
                           {/* Dynamic general status — a square letter chip
                               (label in its title); sits before the name and
                               pins with it so the live state stays visible while
@@ -852,6 +864,41 @@ export function SummaryTable({
                 />
               ))}
             </tr>
+            {/* Its split, right under it: the same blocks per period or ad
+                set, muted, with no verdict (a Rate judges the whole range). */}
+            {breakdown?.open === r.creativeId &&
+              breakdown.rows.map((d) => (
+                <tr key={`${r.creativeId}:${d.key}`} className="bg-surface-2/30">
+                  {identityCols.map((c) =>
+                    c.key === "name" ? (
+                      <td
+                        key="name"
+                        className="px-3 py-2 pl-9 sticky left-0 z-10 bg-surface-2 whitespace-nowrap text-ink-2 tabular-nums"
+                      >
+                        <span className="block max-w-[9rem] truncate sm:max-w-none" dir="auto" title={splitLabel(d)}>
+                          {splitLabel(d)}
+                        </span>
+                      </td>
+                    ) : (
+                      <td key={c.key} className="px-3 py-2" />
+                    ),
+                  )}
+                  {orderedGroups.map((g) => (
+                    <RateAndMetricsCells
+                      key={`${r.creativeId}:${d.key}.${g}`}
+                      scope={g}
+                      block={g === "total" ? d.total : d.perPlatform[g as keyof typeof d.perPlatform]}
+                      fairTest={undefined}
+                      showRate={showRate}
+                      noVerdict
+                      ratingConfig={ratingConfig}
+                      visibleMetrics={visibleMetrics}
+                      muted
+                    />
+                  ))}
+                </tr>
+              ))}
+            </Fragment>
           ))}
         </tbody>
         {rows.length > 0 && (
@@ -1109,6 +1156,7 @@ function RateAndMetricsCells({
   ratingConfig,
   visibleMetrics,
   muted = false,
+  noVerdict = false,
 }: {
   scope: string;
   block: PlatformMetricBlock | undefined;
@@ -1121,6 +1169,8 @@ function RateAndMetricsCells({
   ratingConfig: RatingConfig;
   visibleMetrics: MetricColumn[];
   muted?: boolean;
+  /** A split row (Break down by): its Status and Rate cells stay empty. */
+  noVerdict?: boolean;
 }) {
   // The per-platform status square: a letter chip (state in its title),
   // including "new" (grey "N"). Undefined for the blended "total" group.
@@ -1136,7 +1186,9 @@ function RateAndMetricsCells({
             {statusSquare}
           </td>
           <td className="px-3 py-2 text-center whitespace-nowrap">
-            <RateChip block={fairTest} rules={rulesForScope(ratingConfig, scope)} />
+            {noVerdict ? null : (
+              <RateChip block={fairTest} rules={rulesForScope(ratingConfig, scope)} />
+            )}
           </td>
         </>
       )}

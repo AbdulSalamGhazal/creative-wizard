@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import Link from "@/components/nav/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical } from "lucide-react";
+import { RowSplitToggle } from "@/components/ui/row-split-toggle";
 import { cn } from "@/lib/utils";
 import { int } from "@/lib/format";
 import { DownloadCsvButton } from "@/components/ui/download-csv-button";
@@ -120,6 +121,20 @@ export function toCsvColumns<T>(cols: ReadonlyArray<DataColumn<T>>): CsvColumn<T
   );
 }
 
+/**
+ * "Break down by" (2026-12): which rows can open, the ONE open (`?open=` =
+ * its `rowKey`, written by `RowSplitToggle`), and the rows it opens to — drawn right under it in their own order (periods oldest
+ * first), muted, with no link: they are a split of their row, not entities.
+ */
+export interface RowExpansion<T> {
+  canOpen: (row: T) => boolean;
+  /** The open row's `rowKey` (`?open=`), or null. */
+  openKey: string | null;
+  rows: (row: T) => readonly T[] | undefined;
+  /** What a row opens to, for the toggle's label ("days", "ad sets"). */
+  noun: string;
+}
+
 export function DataTable<T>({
   columns,
   rows,
@@ -144,6 +159,8 @@ export function DataTable<T>({
   csvFileName,
   pageSize,
   empty,
+  subRows,
+  expansion,
 }: {
   columns: DataColumn<T>[];
   rows: T[];
@@ -191,6 +208,14 @@ export function DataTable<T>({
    */
   pageSize?: number;
   empty?: React.ReactNode;
+  /**
+   * Rows nested under a row (2026-12, Campaigns "With ad sets"): drawn right
+   * under it, indented, sorted by the table's sort like the rows above them.
+   * Totals and the CSV cover the top-level rows only.
+   */
+  subRows?: (row: T) => readonly T[] | undefined;
+  /** Rows that open in place to show their split — see `RowExpansion`. */
+  expansion?: RowExpansion<T>;
 }) {
   const pinnedCol = columns.find((c) => c.pinned);
   const firstSortable = columns.find((c) => c.sortable);
@@ -226,6 +251,16 @@ export function DataTable<T>({
     const sv = col.sortValue;
     return [...rows].sort((a, b) => compareSortValues(sv(a), sv(b), dir));
   }, [rows, sortKey, dir, columns]);
+
+  const sortRows = useCallback(
+    (list: readonly T[]): readonly T[] => {
+      const col = columns.find((c) => c.key === sortKey);
+      if (!col?.sortValue) return list;
+      const sv = col.sortValue;
+      return [...list].sort((a, b) => compareSortValues(sv(a), sv(b), dir));
+    },
+    [columns, sortKey, dir],
+  );
 
   // ── Progressive reveal (opt-in `pageSize`) ──
   const [revealed, setRevealed] = useState(pageSize ?? 0);
@@ -364,6 +399,89 @@ export function DataTable<T>({
   const pinnedCls = (col: DataColumn<T>, extra: string) =>
     col.pinned ? `sticky left-0 ${extra}` : "";
 
+  /**
+   * One row, then what sits under it: its split when it is the open row
+   * (`expansion`), then its nested rows (`subRows`), each one level deeper.
+   * A split row (`detail`) has no link and opens nothing.
+   */
+  const renderRow = (r: T, depth: number, detail: boolean): React.ReactNode => {
+    const key = rowKey(r);
+    const canOpen = !detail && Boolean(expansion?.canOpen(r));
+    const open = canOpen && expansion?.openKey === key;
+    const split = open ? (expansion?.rows(r) ?? []) : [];
+    const nested = detail ? undefined : subRows?.(r);
+    const clickable = !detail && Boolean(onRowClick);
+    return (
+      <Fragment key={key}>
+        <tr
+          id={detail ? undefined : rowId?.(r)}
+          onClick={clickable && onRowClick ? () => onRowClick(r) : undefined}
+          className={cn(
+            "group hover:bg-surface-2/60 transition-colors",
+            clickable && "cursor-pointer",
+            detail && "bg-surface-2/30",
+            !detail && rowClassName?.(r),
+          )}
+        >
+          {cols.map((c, i) => {
+            const content =
+              c.href && !detail ? (
+                <Link
+                  prefetch="intent"
+                  href={c.href(r)}
+                  onClick={(e) => e.stopPropagation()}
+                  className={cn(
+                    "block text-inherit no-underline hover:text-inherit",
+                    i === 0 && (expansion || depth > 0) && "min-w-0 flex-1 truncate",
+                  )}
+                >
+                  {c.render(r)}
+                </Link>
+              ) : (
+                c.render(r)
+              );
+            return (
+              <td
+                key={c.key}
+                style={styleFor(c.key)}
+                className={cn(
+                  "px-3 py-2 whitespace-nowrap text-ink-2 overflow-hidden text-ellipsis",
+                  c.align === "right" ? "text-right tabular-nums" : "text-left",
+                  border(i),
+                  pinnedCls(
+                    c,
+                    detail
+                      ? "z-10 bg-surface-2 group-hover:bg-surface-2"
+                      : "z-10 bg-surface group-hover:bg-surface-2/60",
+                  ),
+                )}
+              >
+                {i === 0 && (expansion || depth > 0) ? (
+                  <span
+                    className="flex items-center gap-1"
+                    style={{ paddingLeft: `${depth * 1.25}rem` }}
+                  >
+                    {expansion &&
+                      (canOpen ? (
+                        <RowSplitToggle id={key} noun={expansion.noun} />
+                      ) : (
+                        <span className="-ml-1 size-5 shrink-0" aria-hidden />
+                      ))}
+                    {content}
+                  </span>
+                ) : (
+                  content
+                )}
+              </td>
+            );
+          })}
+        </tr>
+        {split.map((d) => renderRow(d, depth + 1, true))}
+        {nested && sortRows(nested).map((n) => renderRow(n, depth + 1, false))}
+      </Fragment>
+    );
+  };
+
   return (
     <div className="space-y-2">
       {/* The corner control floats in the table's own header row — see
@@ -467,44 +585,7 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {shown.map((r) => (
-            <tr
-              key={rowKey(r)}
-              id={rowId?.(r)}
-              onClick={onRowClick ? () => onRowClick(r) : undefined}
-              className={cn(
-                "group hover:bg-surface-2/60 transition-colors",
-                onRowClick && "cursor-pointer",
-                rowClassName?.(r),
-              )}
-            >
-              {cols.map((c, i) => (
-                <td
-                  key={c.key}
-                  style={styleFor(c.key)}
-                  className={cn(
-                    "px-3 py-2 whitespace-nowrap text-ink-2 overflow-hidden text-ellipsis",
-                    c.align === "right" ? "text-right tabular-nums" : "text-left",
-                    border(i),
-                    pinnedCls(c, "z-10 bg-surface group-hover:bg-surface-2/60"),
-                  )}
-                >
-                  {c.href ? (
-                    <Link
-                      prefetch="intent"
-                      href={c.href(r)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="block text-inherit no-underline hover:text-inherit"
-                    >
-                      {c.render(r)}
-                    </Link>
-                  ) : (
-                    c.render(r)
-                  )}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {shown.map((r) => renderRow(r, 0, false))}
         </tbody>
         {showTotals && (
           <tfoot className="sticky bottom-0 z-10 bg-surface">

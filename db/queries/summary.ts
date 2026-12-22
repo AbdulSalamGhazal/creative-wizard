@@ -14,6 +14,7 @@ import { db } from "@/lib/db";
 import {
   creatives,
   creativeAngles,
+  campaigns,
   creativeTypeEnum,
   performanceRecords,
   platformEnum,
@@ -30,6 +31,7 @@ import {
   cvr,
   hookRate,
   holdRate,
+  periodStart,
   platformMetrics,
   ratioParts,
   roas,
@@ -353,6 +355,119 @@ function passesMetricFilters(
  * row-explosion from joining `creative_angles` (which would multiply rows
  * by the number of angles per creative and inflate every SUM).
  */
+/**
+ * The metric projection every Ads-table row carries (2026-12, shared with
+ * "Break down by"): the blended Total over every CREATIVE platform, then one
+ * FILTERed block per shown platform, each with its ratio parts. Spread into a
+ * select whose join holds the records to sum.
+ */
+export function metricBlockSelect(
+  selectedPlatforms: readonly Platform[],
+): Record<string, SQL<unknown>> {
+  const select: Record<string, SQL<unknown>> = {
+    // Blended totals — canonical lib/metrics fragments over every CREATIVE
+    // platform (the JOIN is scoped to PLATFORMS_WITH_CREATIVES, not to the
+    // selection), so the Total is the combined figure regardless of which
+    // per-platform columns are shown.
+    totalSpend: sumSpend,
+    totalImpressions: sumImpressions,
+    totalClicks: sumClicks,
+    totalConversions: sumConversions,
+    totalConversionValue: sumConversionValue,
+    totalCtr: ctr,
+    totalCpm: cpm,
+    totalCpc: cpc,
+    totalCpa: cpa,
+    totalRoas: roas,
+    totalHookRate: hookRate,
+    totalHoldRate: holdRate,
+    totalCompleteRate: completeRate,
+    totalLandingPageViews: sumLandingPageViews,
+    totalVoc: voc,
+    totalCvr: cvr,
+    totalAov: aov,
+  };
+  // Total's ratio parts (2026-12): the same unscoped-by-platform sums the
+  // total ratios above divide, so a Total row can recombine them.
+  const totalParts = ratioParts();
+  for (const k of RATIO_PART_KEYS) select[`total_${k}`] = totalParts[k];
+  for (const pf of selectedPlatforms) {
+    const m = platformMetrics(pf);
+    select[`${pf}_spend`] = m.spend;
+    select[`${pf}_impressions`] = m.impressions;
+    select[`${pf}_clicks`] = m.clicks;
+    select[`${pf}_conversions`] = m.conversions;
+    select[`${pf}_conversionValue`] = m.conversionValue;
+    select[`${pf}_ctr`] = m.ctr;
+    select[`${pf}_cpm`] = m.cpm;
+    select[`${pf}_cpc`] = m.cpc;
+    select[`${pf}_cpa`] = m.cpa;
+    select[`${pf}_roas`] = m.roas;
+    select[`${pf}_hookRate`] = m.hookRate;
+    select[`${pf}_holdRate`] = m.holdRate;
+    select[`${pf}_completeRate`] = m.completeRate;
+    select[`${pf}_landingPageViews`] = m.landingPageViews;
+    select[`${pf}_voc`] = m.voc;
+    select[`${pf}_cvr`] = m.cvr;
+    const parts = ratioParts(sql`${performanceRecords.platform} = ${pf}`);
+    for (const k of RATIO_PART_KEYS) select[`${pf}_${k}`] = parts[k];
+  }
+  return select;
+}
+
+/** `metricBlockSelect`'s columns read back into the row's blocks. */
+export function readMetricBlocks(
+  r: Record<string, unknown>,
+  selectedPlatforms: readonly Platform[],
+): { perPlatform: Partial<Record<Platform, PlatformMetricBlock>>; total: PlatformMetricBlock } {
+  const perPlatform: Partial<Record<Platform, PlatformMetricBlock>> = {};
+  for (const pf of selectedPlatforms) {
+    perPlatform[pf] = {
+      spend: num(r[`${pf}_spend`]),
+      impressions: num(r[`${pf}_impressions`]),
+      clicks: num(r[`${pf}_clicks`]),
+      conversions: numOrNull(r[`${pf}_conversions`]),
+      conversionValue: numOrNull(r[`${pf}_conversionValue`]),
+      ctr: numOrNull(r[`${pf}_ctr`]),
+      cpm: numOrNull(r[`${pf}_cpm`]),
+      cpc: numOrNull(r[`${pf}_cpc`]),
+      cpa: numOrNull(r[`${pf}_cpa`]),
+      roas: numOrNull(r[`${pf}_roas`]),
+      hookRate: numOrNull(r[`${pf}_hookRate`]),
+      holdRate: numOrNull(r[`${pf}_holdRate`]),
+      completeRate: numOrNull(r[`${pf}_completeRate`]),
+      landingPageViews: num(r[`${pf}_landingPageViews`]),
+      voc: numOrNull(r[`${pf}_voc`]),
+      cvr: numOrNull(r[`${pf}_cvr`]),
+      aov: blockAov(r[`${pf}_conversionValue`], r[`${pf}_conversions`]),
+      parts: readParts(r, pf),
+    };
+  }
+  return {
+    perPlatform,
+    total: {
+      spend: num(r.totalSpend),
+      impressions: num(r.totalImpressions),
+      clicks: num(r.totalClicks),
+      conversions: numOrNull(r.totalConversions),
+      conversionValue: numOrNull(r.totalConversionValue),
+      ctr: numOrNull(r.totalCtr),
+      cpm: numOrNull(r.totalCpm),
+      cpc: numOrNull(r.totalCpc),
+      cpa: numOrNull(r.totalCpa),
+      roas: numOrNull(r.totalRoas),
+      hookRate: numOrNull(r.totalHookRate),
+      holdRate: numOrNull(r.totalHoldRate),
+      completeRate: numOrNull(r.totalCompleteRate),
+      landingPageViews: num(r.totalLandingPageViews),
+      voc: numOrNull(r.totalVoc),
+      cvr: numOrNull(r.totalCvr),
+      aov: numOrNull(r.totalAov),
+      parts: readParts(r, "total"),
+    },
+  };
+}
+
 export async function listCreativeSummary(
   filters: SummaryFilterInput,
 ): Promise<SummaryResult> {
@@ -367,13 +482,6 @@ export async function listCreativeSummary(
       : [];
 
   const resolved = resolveSummarySort(filters.sort, filters.dir, selectedPlatforms);
-
-  // Pre-build per-platform metric fragments once so the SELECT and the
-  // ORDER BY share the same expressions.
-  const metricsByPlatform = new Map<Platform, ReturnType<typeof platformMetrics>>();
-  for (const pf of selectedPlatforms) {
-    metricsByPlatform.set(pf, platformMetrics(pf));
-  }
 
   // -------- JOIN clauses on performance_records --------
   // NB: NOT filtered by the user's platform SELECTION. The blended Total is
@@ -470,53 +578,8 @@ export async function listCreativeSummary(
     createdAt: creatives.createdAt,
     creatorName: users.name,
     creatorEmail: users.email,
-    // Blended totals — canonical lib/metrics fragments over every CREATIVE
-    // platform (the JOIN is scoped to PLATFORMS_WITH_CREATIVES, not to the
-    // selection), so the Total is the combined figure regardless of which
-    // per-platform columns are shown.
-    totalSpend: sumSpend,
-    totalImpressions: sumImpressions,
-    totalClicks: sumClicks,
-    totalConversions: sumConversions,
-    totalConversionValue: sumConversionValue,
-    totalCtr: ctr,
-    totalCpm: cpm,
-    totalCpc: cpc,
-    totalCpa: cpa,
-    totalRoas: roas,
-    totalHookRate: hookRate,
-    totalHoldRate: holdRate,
-    totalCompleteRate: completeRate,
-    totalLandingPageViews: sumLandingPageViews,
-    totalVoc: voc,
-    totalCvr: cvr,
-    totalAov: aov,
+    ...metricBlockSelect(selectedPlatforms),
   };
-  // Total's ratio parts (2026-12): the same unscoped-by-platform sums the
-  // total ratios above divide, so a Total row can recombine them.
-  const totalParts = ratioParts();
-  for (const k of RATIO_PART_KEYS) select[`total_${k}`] = totalParts[k];
-  for (const pf of selectedPlatforms) {
-    const m = metricsByPlatform.get(pf)!;
-    select[`${pf}_spend`] = m.spend;
-    select[`${pf}_impressions`] = m.impressions;
-    select[`${pf}_clicks`] = m.clicks;
-    select[`${pf}_conversions`] = m.conversions;
-    select[`${pf}_conversionValue`] = m.conversionValue;
-    select[`${pf}_ctr`] = m.ctr;
-    select[`${pf}_cpm`] = m.cpm;
-    select[`${pf}_cpc`] = m.cpc;
-    select[`${pf}_cpa`] = m.cpa;
-    select[`${pf}_roas`] = m.roas;
-    select[`${pf}_hookRate`] = m.hookRate;
-    select[`${pf}_holdRate`] = m.holdRate;
-    select[`${pf}_completeRate`] = m.completeRate;
-    select[`${pf}_landingPageViews`] = m.landingPageViews;
-    select[`${pf}_voc`] = m.voc;
-    select[`${pf}_cvr`] = m.cvr;
-    const parts = ratioParts(sql`${performanceRecords.platform} = ${pf}`);
-    for (const k of RATIO_PART_KEYS) select[`${pf}_${k}`] = parts[k];
-  }
 
   const rawRows = await db
     .select(select)
@@ -573,29 +636,7 @@ export async function listCreativeSummary(
   // Reshape — pull each row's per-platform fields into a nested block.
   const rows: SummaryRow[] = rawRows.map((row) => {
     const r = row as unknown as Record<string, unknown>;
-    const perPlatform: Partial<Record<Platform, PlatformMetricBlock>> = {};
-    for (const pf of selectedPlatforms) {
-      perPlatform[pf] = {
-        spend: num(r[`${pf}_spend`]),
-        impressions: num(r[`${pf}_impressions`]),
-        clicks: num(r[`${pf}_clicks`]),
-        conversions: numOrNull(r[`${pf}_conversions`]),
-        conversionValue: numOrNull(r[`${pf}_conversionValue`]),
-        ctr: numOrNull(r[`${pf}_ctr`]),
-        cpm: numOrNull(r[`${pf}_cpm`]),
-        cpc: numOrNull(r[`${pf}_cpc`]),
-        cpa: numOrNull(r[`${pf}_cpa`]),
-        roas: numOrNull(r[`${pf}_roas`]),
-        hookRate: numOrNull(r[`${pf}_hookRate`]),
-        holdRate: numOrNull(r[`${pf}_holdRate`]),
-        completeRate: numOrNull(r[`${pf}_completeRate`]),
-        landingPageViews: num(r[`${pf}_landingPageViews`]),
-        voc: numOrNull(r[`${pf}_voc`]),
-        cvr: numOrNull(r[`${pf}_cvr`]),
-        aov: blockAov(r[`${pf}_conversionValue`], r[`${pf}_conversions`]),
-        parts: readParts(r, pf),
-      };
-    }
+    const { perPlatform, total } = readMetricBlocks(r, selectedPlatforms);
     const dyn = statusFor(sMap, r.creativeId as string);
     const fairTest: SummaryRow["fairTest"] = {};
     for (const scope of [...selectedPlatforms, "total" as const]) {
@@ -621,26 +662,7 @@ export async function listCreativeSummary(
       angles: anglesByCreative.get(r.creativeId as string) ?? [],
       perPlatform,
       fairTest,
-      total: {
-        spend: num(r.totalSpend),
-        impressions: num(r.totalImpressions),
-        clicks: num(r.totalClicks),
-        conversions: numOrNull(r.totalConversions),
-        conversionValue: numOrNull(r.totalConversionValue),
-        ctr: numOrNull(r.totalCtr),
-        cpm: numOrNull(r.totalCpm),
-        cpc: numOrNull(r.totalCpc),
-        cpa: numOrNull(r.totalCpa),
-        roas: numOrNull(r.totalRoas),
-        hookRate: numOrNull(r.totalHookRate),
-        holdRate: numOrNull(r.totalHoldRate),
-        completeRate: numOrNull(r.totalCompleteRate),
-        landingPageViews: num(r.totalLandingPageViews),
-        voc: numOrNull(r.totalVoc),
-        cvr: numOrNull(r.totalCvr),
-        aov: numOrNull(r.totalAov),
-        parts: readParts(r, "total"),
-      },
+      total,
     };
   });
 
@@ -705,4 +727,72 @@ export async function listCreativeSummary(
     platforms: selectedPlatforms,
     effectiveSort: resolved,
   };
+}
+
+// =====================================================================
+// "Break down by" (2026-12, Ads list 3.19/3.20) — ONE creative's row split
+// by day, week, month or ad set, from the same records and the same blocks.
+// =====================================================================
+
+export interface CreativeBreakdownRow {
+  /** A period's first day (ISO), or the ad set's id. */
+  key: string;
+  /** The ad set's name (a period's label is made from its key). */
+  name: string | null;
+  perPlatform: Partial<Record<Platform, PlatformMetricBlock>>;
+  total: PlatformMetricBlock;
+}
+
+/**
+ * The opened creative's numbers per period (oldest first) or per ad set (by
+ * spend, then name). Same scope as its row: every CREATIVE platform in the Total, a
+ * block per shown platform, the range, the Excluded switch — so the split
+ * adds up to the row. A period or ad set with no record is left out.
+ */
+export async function creativeRowBreakdown(input: {
+  creativeId: string;
+  by: "day" | "week" | "month" | "adset";
+  from?: string;
+  to?: string;
+  includeExcluded?: boolean;
+  platforms: readonly Platform[];
+}): Promise<CreativeBreakdownRow[]> {
+  const acct = await getActiveAccountId();
+  const conds: SQL[] = [
+    eq(performanceRecords.accountId, acct),
+    eq(performanceRecords.creativeId, input.creativeId),
+    inArray(performanceRecords.platform, [...PLATFORMS_WITH_CREATIVES]),
+  ];
+  if (input.from && input.to) {
+    conds.push(between(performanceRecords.date, input.from, input.to));
+  }
+  if (!input.includeExcluded) conds.push(eq(performanceRecords.excludedFromAggregates, false));
+  const blocks = metricBlockSelect(input.platforms);
+
+  if (input.by === "adset") {
+    const rows = await db
+      .select({ key: campaigns.id, name: campaigns.name, ...blocks })
+      .from(performanceRecords)
+      .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
+      .where(and(...conds))
+      .groupBy(campaigns.id, campaigns.name);
+    return rows
+      .map((row) => {
+        const r = row as unknown as Record<string, unknown>;
+        return { key: String(r.key), name: String(r.name), ...readMetricBlocks(r, input.platforms) };
+      })
+      .sort((a, b) => b.total.spend - a.total.spend || (a.name ?? "").localeCompare(b.name ?? ""));
+  }
+
+  const key = periodStart(input.by);
+  const rows = await db
+    .select({ key, ...blocks })
+    .from(performanceRecords)
+    .where(and(...conds))
+    .groupBy(key)
+    .orderBy(asc(key));
+  return rows.map((row) => {
+    const r = row as unknown as Record<string, unknown>;
+    return { key: String(r.key), name: null, ...readMetricBlocks(r, input.platforms) };
+  });
 }

@@ -10,7 +10,7 @@
  * source of truth — there is no GA4 blended feed).
  */
 
-import { and, between, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   campaignObjectiveEnum,
@@ -37,6 +37,7 @@ import {
   sumImpressions,
   sumLandingPageViews,
   sumSpend,
+  periodStart,
 } from "@/lib/metrics";
 import { getActiveAccountId } from "@/lib/tenant";
 import { campaignStatusFor, campaignStatusMap } from "@/db/queries/campaign-status";
@@ -140,6 +141,94 @@ function baseConds(
 }
 
 /**
+ * The metric columns every Campaigns-table row carries — one projection for
+ * the ad-set list, the campaign list and a row's period split (2026-12), so
+ * the three can never disagree on a formula.
+ */
+const metricSelect = {
+  creativeIds: sql<string[] | null>`array_agg(DISTINCT ${performanceRecords.creativeId})`,
+  platforms: sql<Platform[]>`array_agg(DISTINCT ${performanceRecords.platform})`,
+  creatives: sql<number>`COUNT(DISTINCT ${performanceRecords.creativeId})::int`,
+  spend: sumSpend,
+  impressions: sumImpressions,
+  clicks: sumClicks,
+  lpv: sumLandingPageViews,
+  orders: sumConversions,
+  revenue: sumConversionValue,
+  cpa: cpaSql,
+  roas: roasSql,
+  aov: aovSql,
+  ctr: ctrSql,
+  cpm: cpmSql,
+  cvr: cvrSql,
+  lastDate: sql<string | null>`MAX(${performanceRecords.date})`,
+  voc: vocSql,
+  cpc: cpcSql,
+  addToCart: sumAddToCart,
+  addPayment: sumAddPayment,
+  firstDate: sql<string | null>`MIN(${performanceRecords.date})`,
+};
+
+type MetricRaw = { [K in keyof typeof metricSelect]: unknown };
+
+/** The metric half of a row, read back from `metricSelect`'s columns. */
+export type PortfolioMetrics = Pick<
+  PortfolioCampaignRow,
+  | "platforms" | "creatives" | "spend" | "impressions" | "clicks" | "lpv" | "orders"
+  | "revenue" | "cpa" | "roas" | "aov" | "ctr" | "cpm" | "cvr" | "lastDate" | "voc"
+  | "cpc" | "addToCart" | "addPayment" | "firstDate"
+>;
+
+function readMetrics(row: MetricRaw): PortfolioMetrics {
+  return {
+    platforms: (row.platforms as Platform[] | null) ?? [],
+    creatives: num(row.creatives),
+    spend: num(row.spend),
+    impressions: num(row.impressions),
+    clicks: num(row.clicks),
+    lpv: numOrNull(row.lpv),
+    orders: num(row.orders),
+    revenue: num(row.revenue),
+    cpa: numOrNull(row.cpa),
+    roas: numOrNull(row.roas),
+    aov: numOrNull(row.aov),
+    ctr: numOrNull(row.ctr),
+    cpm: numOrNull(row.cpm),
+    cvr: numOrNull(row.cvr),
+    lastDate: (row.lastDate as string | null) ?? null,
+    voc: numOrNull(row.voc),
+    cpc: numOrNull(row.cpc),
+    addToCart: numOrNull(row.addToCart),
+    addPayment: numOrNull(row.addPayment),
+    firstDate: (row.firstDate as string | null) ?? null,
+  };
+}
+
+/** A row with no record in the range: nothing to show but "—" (NULL ≠ 0). */
+const EMPTY_METRICS: PortfolioMetrics = {
+  platforms: [],
+  creatives: 0,
+  spend: 0,
+  impressions: 0,
+  clicks: 0,
+  lpv: null,
+  orders: 0,
+  revenue: 0,
+  cpa: null,
+  roas: null,
+  aov: null,
+  ctr: null,
+  cpm: null,
+  cvr: null,
+  lastDate: null,
+  voc: null,
+  cpc: null,
+  addToCart: null,
+  addPayment: null,
+  firstDate: null,
+};
+
+/**
  * A list's rows plus the ONE figure its total row cannot add up from them:
  * the creatives that ran, each counted ONCE. A creative in three ad sets (or
  * three campaigns) is three rows' worth of `creatives`, so summing the column
@@ -210,6 +299,17 @@ export interface PortfolioCampaignRow {
   budgetSpend?: number;
   budgetBase?: number;
   budgetShared?: boolean;
+  /**
+   * False for an ad set listed with no record in the range — under its
+   * campaign in the "With ad sets" view (2026-12, list 5.13): "—", never 0.
+   * Absent = it has data (the ad-set list only lists rows that ran).
+   */
+  hasData?: boolean;
+  /**
+   * Set on a "Break down by" row (2026-12): the id of the row it splits.
+   * Its `campaign` is the period's label and its numbers are that period's.
+   */
+  breakdownOf?: string;
 }
 
 export async function portfolioCampaigns(
@@ -232,28 +332,8 @@ export async function portfolioCampaignList(
       campaign: campaigns.name,
       parentCampaign: parentCampaigns.name,
       network: parentCampaigns.network,
-      creativeIds: sql<string[] | null>`array_agg(DISTINCT ${performanceRecords.creativeId})`,
       objective: campaigns.objective,
-      platforms: sql<Platform[]>`array_agg(DISTINCT ${performanceRecords.platform})`,
-      creatives: sql<number>`COUNT(DISTINCT ${performanceRecords.creativeId})::int`,
-      spend: sumSpend,
-      impressions: sumImpressions,
-      clicks: sumClicks,
-      lpv: sumLandingPageViews,
-      orders: sumConversions,
-      revenue: sumConversionValue,
-      cpa: cpaSql,
-      roas: roasSql,
-      aov: aovSql,
-      ctr: ctrSql,
-      cpm: cpmSql,
-      cvr: cvrSql,
-      lastDate: sql<string | null>`MAX(${performanceRecords.date})`,
-      voc: vocSql,
-      cpc: cpcSql,
-      addToCart: sumAddToCart,
-      addPayment: sumAddPayment,
-      firstDate: sql<string | null>`MIN(${performanceRecords.date})`,
+      ...metricSelect,
       createdAt: campaigns.createdAt,
       parentId: parentCampaigns.id,
       adsetName: campaigns.adsetName,
@@ -273,26 +353,7 @@ export async function portfolioCampaignList(
     parentCampaign: row.parentCampaign,
     network: row.network,
     objective: row.objective,
-    platforms: row.platforms ?? [],
-    creatives: num(row.creatives),
-    spend: num(row.spend),
-    impressions: num(row.impressions),
-    clicks: num(row.clicks),
-    lpv: numOrNull(row.lpv),
-    orders: num(row.orders),
-    revenue: num(row.revenue),
-    cpa: numOrNull(row.cpa),
-    roas: numOrNull(row.roas),
-    aov: numOrNull(row.aov),
-    ctr: numOrNull(row.ctr),
-    cpm: numOrNull(row.cpm),
-    cvr: numOrNull(row.cvr),
-    lastDate: row.lastDate,
-    voc: numOrNull(row.voc),
-    cpc: numOrNull(row.cpc),
-    addToCart: numOrNull(row.addToCart),
-    addPayment: numOrNull(row.addPayment),
-    firstDate: row.firstDate,
+    ...readMetrics(row),
     createdAt: row.createdAt.toISOString(),
     parentId: row.parentId,
     adsetName: row.adsetName,
@@ -361,27 +422,7 @@ export async function portfolioParentCampaignList(
     db
       .select({
         parentId: campaigns.parentId,
-        creativeIds: sql<string[] | null>`array_agg(DISTINCT ${performanceRecords.creativeId})`,
-        platforms: sql<Platform[]>`array_agg(DISTINCT ${performanceRecords.platform})`,
-        creatives: sql<number>`COUNT(DISTINCT ${performanceRecords.creativeId})::int`,
-        spend: sumSpend,
-        impressions: sumImpressions,
-        clicks: sumClicks,
-        lpv: sumLandingPageViews,
-        orders: sumConversions,
-        revenue: sumConversionValue,
-        cpa: cpaSql,
-        roas: roasSql,
-        aov: aovSql,
-        ctr: ctrSql,
-        cpm: cpmSql,
-        cvr: cvrSql,
-        lastDate: sql<string | null>`MAX(${performanceRecords.date})`,
-        voc: vocSql,
-        cpc: cpcSql,
-        addToCart: sumAddToCart,
-        addPayment: sumAddPayment,
-        firstDate: sql<string | null>`MIN(${performanceRecords.date})`,
+        ...metricSelect,
       })
       .from(performanceRecords)
       .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
@@ -492,26 +533,7 @@ export async function portfolioParentCampaignList(
     out.push({
       ...facts(row.parentId, entry),
       hasData: true,
-      platforms: row.platforms ?? [],
-      creatives: num(row.creatives),
-      spend: num(row.spend),
-      impressions: num(row.impressions),
-      clicks: num(row.clicks),
-      lpv: numOrNull(row.lpv),
-      orders: num(row.orders),
-      revenue: num(row.revenue),
-      cpa: numOrNull(row.cpa),
-      roas: numOrNull(row.roas),
-      aov: numOrNull(row.aov),
-      ctr: numOrNull(row.ctr),
-      cpm: numOrNull(row.cpm),
-      cvr: numOrNull(row.cvr),
-      lastDate: row.lastDate,
-      voc: numOrNull(row.voc),
-      cpc: numOrNull(row.cpc),
-      addToCart: numOrNull(row.addToCart),
-      addPayment: numOrNull(row.addPayment),
-      firstDate: row.firstDate,
+      ...readMetrics(row),
     });
   }
   out.sort((a, b) => b.spend - a.spend);
@@ -545,26 +567,8 @@ export async function portfolioParentCampaignList(
     never.push({
       ...facts(parentId, entry),
       hasData: false,
+      ...EMPTY_METRICS,
       platforms,
-      creatives: 0,
-      spend: 0,
-      impressions: 0,
-      clicks: 0,
-      lpv: null,
-      orders: 0,
-      revenue: 0,
-      cpa: null,
-      roas: null,
-      aov: null,
-      ctr: null,
-      cpm: null,
-      cvr: null,
-      lastDate: null,
-      voc: null,
-      cpc: null,
-      addToCart: null,
-      addPayment: null,
-      firstDate: null,
     });
   }
   never.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -580,4 +584,104 @@ export async function portfolioParentCampaignList(
     rows,
     creativesTotal: unionSize(rows.map((row) => creativeIdsOf.get(row.campaignId) ?? null)),
   };
+}
+
+// =====================================================================
+// "With ad sets" (2026-12, Ads list 5.4–5.6, 5.13) — every registered ad set
+// of the listed campaigns, under its campaign. One with no record in the
+// range is listed too, with no numbers.
+// =====================================================================
+
+/**
+ * The ad sets under `parentIds`, each campaign's ad sets in full. The same
+ * record filters as the campaign rows above them (dates, platform, objective,
+ * Excluded) narrow the NUMBERS; the search and the status filter chose the
+ * campaigns, so they never drop one of a listed campaign's ad sets.
+ */
+export async function portfolioAdSetsUnder(
+  f: PortfolioFilters,
+  parentIds: readonly string[],
+): Promise<PortfolioCampaignRow[]> {
+  if (parentIds.length === 0) return [];
+  const acct = await getActiveAccountId();
+  const wanted = new Set(parentIds);
+  const [{ rows: ran }, registry, statusMap] = await Promise.all([
+    portfolioCampaignList({ ...f, q: undefined, statuses: undefined, budget: undefined }),
+    db
+      .select({
+        campaignId: campaigns.id,
+        campaign: campaigns.name,
+        parentCampaign: parentCampaigns.name,
+        network: parentCampaigns.network,
+        objective: campaigns.objective,
+        platform: campaigns.platform,
+        createdAt: campaigns.createdAt,
+        parentId: parentCampaigns.id,
+        adsetName: campaigns.adsetName,
+      })
+      .from(campaigns)
+      .innerJoin(parentCampaigns, eq(parentCampaigns.id, campaigns.parentId))
+      .where(and(eq(campaigns.accountId, acct), inArray(campaigns.parentId, [...parentIds]))),
+    campaignStatusMap(),
+  ]);
+  const out = ran.filter((r) => wanted.has(r.parentId));
+  const seen = new Set(out.map((r) => r.campaignId));
+  for (const a of registry) {
+    if (seen.has(a.campaignId)) continue;
+    out.push({
+      campaignId: a.campaignId,
+      campaign: a.campaign,
+      parentCampaign: a.parentCampaign,
+      network: a.network,
+      objective: a.objective,
+      status: campaignStatusFor(statusMap, a.campaignId),
+      ...EMPTY_METRICS,
+      platforms: [a.platform],
+      createdAt: a.createdAt.toISOString(),
+      parentId: a.parentId,
+      adsetName: a.adsetName,
+      hasData: false,
+    });
+  }
+  return out;
+}
+
+// =====================================================================
+// "Break down by" (2026-12, Ads list 18.16) — ONE row's numbers per day,
+// week or month, from the same records and the same projection as the row.
+// =====================================================================
+
+export interface PortfolioPeriod extends PortfolioMetrics {
+  /** The period's first day (ISO) — the day, its Sunday, or the 1st. */
+  key: string;
+}
+
+/**
+ * A campaign's (every ad set's records) or an ad set's numbers per period,
+ * oldest first. The row's own filters narrow the records — dates, platform,
+ * objective, Excluded — so the periods add up to the row (the search chose
+ * the row and narrows nothing here). A period with no record is left out.
+ */
+export async function portfolioRowBreakdown(
+  f: PortfolioFilters,
+  target: { level: "campaign" | "adset"; id: string },
+  by: "day" | "week" | "month",
+): Promise<PortfolioPeriod[]> {
+  const acct = await getActiveAccountId();
+  const key = periodStart(by);
+  const rows = await db
+    .select({ key, ...metricSelect })
+    .from(performanceRecords)
+    .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
+    .where(
+      and(
+        ...baseConds({ ...f, q: undefined }, { from: f.from, to: f.to }, acct),
+        target.level === "campaign"
+          ? eq(campaigns.parentId, target.id)
+          : eq(campaigns.id, target.id),
+      ),
+    )
+    .groupBy(key)
+    .orderBy(asc(key));
+  return rows.map((row) => ({ key: row.key, ...readMetrics(row) }));
 }

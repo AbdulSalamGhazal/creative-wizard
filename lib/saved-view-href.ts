@@ -37,11 +37,16 @@ export const SAVED_VIEW_PAGE_LABEL: Record<string, string> = {
   [PARENT_CAMPAIGNS_VIEW_PAGE]: "Campaigns",
 };
 
-/** Params that are never part of a view's stored state. */
+/**
+ * Params that are never part of a view's stored state. `open` is the ONE row
+ * showing its "Break down by" split (2026-12): a view keeps the split
+ * (`by`), never which row happened to be open when it was saved.
+ */
 export const TRANSIENT_VIEW_PARAMS: ReadonlySet<string> = new Set([
   "view",
   VIEW_MARKER_PARAM,
   FILTERS_EXPLICIT_PARAM,
+  "open",
 ]);
 
 /** Strip transient params (e.g. the `view=none` escape) from a query string. */

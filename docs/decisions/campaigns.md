@@ -22,12 +22,23 @@
   campaign and a TikTok one. Its name never contains ` ➤ `.
 - **Both levels are registered by hand.** "New campaign" registers the
   campaign and its first ad sets in ONE transaction (`createParentCampaign`);
-  later ones come from "Add ad set" on its page, or "New ad set" on the Ad
-  sets list, which asks WHICH campaign first — one dialog (`AddAdSetDialog`),
+  later ones come from "Add ad set" on its page, or "New ad set" in the
+  Campaigns page's header (every view), which asks WHICH campaign first — one dialog (`AddAdSetDialog`),
   one action (`addAdSets`). A Meta ad set ticked for Instagram and Facebook is
-  TWO rows, as an upload reports it. The Ad sets list shows ad sets WITH
-  records, so a new one is not in it yet: the success toast carries "Open
-  campaign".
+  TWO rows, as an upload reports it. The "Ad sets only" view shows ad sets
+  WITH records, so a new one is not in it yet (the "With ad sets" view lists
+  it under its campaign): the success toast carries "Open campaign".
+- **ONE Campaigns page, three views (2026-12, Ads list 5.4–5.6).** Campaigns
+  · With ad sets · Ad sets only (`CampaignViewSwitch`). "With ad sets" is
+  `/campaigns?show=grouped`: every REGISTERED ad set of every listed campaign
+  under it (`portfolioAdSetsUnder`), one with nothing in the range listed with
+  "—"; the record filters narrow its numbers, the search and the status
+  filter chose the campaigns and never drop one of their ad sets; totals and
+  the CSV cover the campaign rows. "Ad sets only" is the flat ranking, still
+  at `/ad-sets` with its own saved views and column prefs (stored keys
+  untouched); the sidebar has no Ad sets item and Campaigns is lit on every
+  `/ad-sets…` route (`ACTIVE_ALIASES`). A switch keeps the dates, filters,
+  Excluded and the split, and leaves sort, columns and the open row behind.
 - **An ad set's stored name is ALWAYS `buildCampaignName(campaign, ad set,
   platform)`** and stays the upload-matching key, unique per BRAND — so the
   same `Campaign ➤ Ad set` cannot exist under two networks (the action names
@@ -402,3 +413,13 @@ for all of them.
   objective-bucket entry). A campaign-objective rename touches
   `toBudgetObjective` in lib/budget.ts and nothing else in Budget; saved views
   still need the sweep.
+
+### One Campaigns page, and Break down by (2026-12, Ads list batch 7)
+
+The user's choices: "One page, 3 views" — the Ad sets menu item goes and its
+old link opens the flat view, ad set pages stay; "Menu + open one row" for the
+split; Campaigns and Ads now, the creative page, ad set page and Landing pages
+in batch 8; the ad-set split "Not offered there" (Campaigns splits by Day ·
+Week · Month only). The views and the split are in the invariants above and in
+`docs/decisions/tables-columns.md` ("Break down by"). The `gs` shortcut went
+with the menu item (`gc` reaches the page).
