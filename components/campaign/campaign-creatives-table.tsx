@@ -172,6 +172,7 @@ export function CampaignCreativesTable({
       sortable: true,
       pinned: true,
       defaultSortDir: "asc",
+      csv: (r) => r.name,
       href: (r) =>
         withDateRange(
           `/library/${encodeURIComponent(r.name)}`,
@@ -210,21 +211,22 @@ export function CampaignCreativesTable({
           },
         ]
       : []),
-    { key: "spend", label: "Spend", align: "right", sortable: true, render: (r) => usd(r.spend) },
-    { key: "impressions", label: METRIC_LABEL.impressions, align: "right", sortable: true, render: (r) => int(r.impressions) },
-    { key: "clicks", label: "Clicks", align: "right", sortable: true, render: (r) => int(r.clicks) },
-    { key: "conversions", label: METRIC_LABEL.conversions, align: "right", sortable: true, render: (r) => int(r.conversions) },
-    { key: "conversionValue", label: METRIC_LABEL.revenue, align: "right", sortable: true, render: (r) => usd(r.conversionValue) },
-    { key: "ctr", label: "CTR", align: "right", sortable: true, render: (r) => fPct(r.ctr) },
-    { key: "cvr", label: "CvR", align: "right", sortable: true, render: (r) => fPct(r.cvr) },
-    { key: "cpa", label: "CPA", align: "right", sortable: true, render: (r) => usd(r.cpa) },
-    { key: "roas", label: "ROAS", align: "right", sortable: true, render: (r) => fRatio(r.roas) },
+    { key: "spend", label: "Spend", align: "right", sortable: true, csv: (r) => r.spend, render: (r) => usd(r.spend) },
+    { key: "impressions", label: METRIC_LABEL.impressions, align: "right", sortable: true, csv: (r) => r.impressions, render: (r) => int(r.impressions) },
+    { key: "clicks", label: "Clicks", align: "right", sortable: true, csv: (r) => r.clicks, render: (r) => int(r.clicks) },
+    { key: "conversions", label: METRIC_LABEL.conversions, align: "right", sortable: true, csv: (r) => r.conversions, render: (r) => int(r.conversions) },
+    { key: "conversionValue", label: METRIC_LABEL.revenue, align: "right", sortable: true, csv: (r) => r.conversionValue, render: (r) => usd(r.conversionValue) },
+    { key: "ctr", label: "CTR", align: "right", sortable: true, csv: (r) => r.ctr, render: (r) => fPct(r.ctr) },
+    { key: "cvr", label: "CvR", align: "right", sortable: true, csv: (r) => r.cvr, render: (r) => fPct(r.cvr) },
+    { key: "cpa", label: "CPA", align: "right", sortable: true, csv: (r) => r.cpa, render: (r) => usd(r.cpa) },
+    { key: "roas", label: "ROAS", align: "right", sortable: true, csv: (r) => r.roas, render: (r) => fRatio(r.roas) },
     {
       key: "lastDate",
       label: "Last",
       align: "right",
       sortable: true,
       render: (r) => (r.lastDate ? <span className="tabular-nums">{r.lastDate}</span> : DASH),
+      csv: (r) => r.lastDate,
     },
     // ── Offered, hidden by default: the creative's own identity ──
     {
@@ -414,6 +416,7 @@ export function CampaignCreativesTable({
         ))
       }
       minWidthClass="min-w-[920px]"
+      csvFileName="ad-set-creatives"
     />
   );
 }

@@ -1,4 +1,4 @@
-import type { platformEnum } from "@/lib/enums";
+import type { creativeTypeEnum, platformEnum } from "@/lib/enums";
 import type { CompareMetric } from "@/db/queries/performance";
 
 /**
@@ -8,6 +8,7 @@ import type { CompareMetric } from "@/db/queries/performance";
  */
 
 type Platform = (typeof platformEnum)[number];
+type CreativeType = (typeof creativeTypeEnum)[number];
 
 /** Metrics offered in the Compare view. Order drives the picker menus. */
 export const COMPARE_METRICS = [
@@ -67,6 +68,14 @@ export interface CompareSide {
   creatives: string[];
   /** Registered landing page ids, and/or `OWN_LANDING_PAGE`. */
   landingPages: string[];
+  /**
+   * The folded picks (Ads list 14.9): a side can also be a product, a
+   * creative type or an angle. They narrow the creatives the five levels
+   * offer and AND with them. Product ids; type keys; angle names.
+   */
+  products: string[];
+  types: CreativeType[];
+  angles: string[];
   /** Side-specific window — null means "follow the shared range". */
   from: string | null;
   to: string | null;
@@ -74,9 +83,15 @@ export interface CompareSide {
 
 /** True when a side has no selection at any level (i.e. "all data"). */
 export function sideIsEmpty(
-  s: Pick<CompareSide, "platforms" | "parents" | "campaigns" | "creatives" | "landingPages">,
+  s: Pick<
+    CompareSide,
+    "platforms" | "parents" | "campaigns" | "creatives" | "landingPages" | "products" | "types" | "angles"
+  >,
 ): boolean {
   return (
+    s.products.length === 0 &&
+    s.types.length === 0 &&
+    s.angles.length === 0 &&
     s.platforms.length === 0 &&
     s.parents.length === 0 &&
     s.campaigns.length === 0 &&

@@ -177,6 +177,22 @@ export function metaSummary(row: AuditSummaryInput): string | null {
         n !== undefined ? plural(n, "record") : null,
       ]);
     }
+    case "exclusion.rule_update": {
+      const kind = m.kind as string | undefined;
+      const note = m.note as string | null | undefined;
+      const n = m.excluded as number | undefined;
+      return join([
+        m.targetChanged
+          ? `now covers ${
+              kind && kind in EXCLUSION_RULE_KIND_LABEL
+                ? EXCLUSION_RULE_KIND_LABEL[kind as keyof typeof EXCLUSION_RULE_KIND_LABEL].toLowerCase()
+                : kind
+            }`
+          : "note changed",
+        n !== undefined && m.targetChanged ? `excludes ${plural(n, "record")}` : null,
+        note ? `note: ${note}` : null,
+      ]);
+    }
     case "exclusion.rule_delete": {
       const n = m.restored as number | undefined;
       return n !== undefined ? `re-included ${plural(n, "record")}` : null;

@@ -26,6 +26,7 @@ import {
   type CompareSide,
 } from "@/validators/compare";
 import { sideFilter } from "@/lib/compare-side";
+import { TYPE_LABEL } from "@/lib/palette";
 import { pickFirst } from "@/lib/url";
 import { AdDataGate } from "@/components/ui/no-ad-data-state";
 
@@ -73,6 +74,14 @@ function sideSummary(
   if (side.creatives.length) parts.push({ text: `${side.creatives.length} creative(s)` });
   if (side.landingPages.length)
     parts.push({ text: `${side.landingPages.length} landing page(s)` });
+  // The folded picks (14.9): one names itself, more are a count.
+  if (side.products.length === 1) {
+    const d = dimensions.find((x) => x.productId === side.products[0]);
+    parts.push({ text: d?.productName ?? "1 product(s)" });
+  } else if (side.products.length) parts.push({ text: `${side.products.length} product(s)` });
+  if (side.types.length) parts.push({ text: side.types.map((t) => TYPE_LABEL[t]).join(", ") });
+  if (side.angles.length === 1) parts.push({ text: side.angles[0]! });
+  else if (side.angles.length) parts.push({ text: `${side.angles.length} angle(s)` });
   if (sideIsEmpty(side)) parts.push({ text: "All data except Google" });
   // Surface a side-specific window so the totals row says what it covers.
   if (side.from && side.to) parts.push({ text: `${side.from} → ${side.to}` });
@@ -93,6 +102,9 @@ export default async function ComparePage({
     aCampaigns: pickFirst(params.aCampaigns),
     aCreatives: pickFirst(params.aCreatives),
     aLandingPages: pickFirst(params.aLandingPages),
+    aProducts: pickFirst(params.aProducts),
+    aTypes: pickFirst(params.aTypes),
+    aAngles: pickFirst(params.aAngles),
     aFrom: pickFirst(params.aFrom),
     aTo: pickFirst(params.aTo),
     bPlatforms: pickFirst(params.bPlatforms),
@@ -100,6 +112,9 @@ export default async function ComparePage({
     bCampaigns: pickFirst(params.bCampaigns),
     bCreatives: pickFirst(params.bCreatives),
     bLandingPages: pickFirst(params.bLandingPages),
+    bProducts: pickFirst(params.bProducts),
+    bTypes: pickFirst(params.bTypes),
+    bAngles: pickFirst(params.bAngles),
     bFrom: pickFirst(params.bFrom),
     bTo: pickFirst(params.bTo),
     cPlatforms: pickFirst(params.cPlatforms),
@@ -107,6 +122,9 @@ export default async function ComparePage({
     cCampaigns: pickFirst(params.cCampaigns),
     cCreatives: pickFirst(params.cCreatives),
     cLandingPages: pickFirst(params.cLandingPages),
+    cProducts: pickFirst(params.cProducts),
+    cTypes: pickFirst(params.cTypes),
+    cAngles: pickFirst(params.cAngles),
     cFrom: pickFirst(params.cFrom),
     cTo: pickFirst(params.cTo),
     sides: pickFirst(params.sides),

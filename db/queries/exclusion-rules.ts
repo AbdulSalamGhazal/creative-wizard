@@ -36,6 +36,8 @@ export interface ExclusionRuleRow extends ExclusionRuleTarget {
   targetNetwork: AdNetwork | null;
   /** Records currently excluded by this rule. */
   excludedCount: number;
+  /** The spend those records carry — what the rule hides (16.11), USD. */
+  excludedSpend: number;
 }
 
 export interface RuleImpactPreview {
@@ -114,6 +116,17 @@ export async function applyRule(
     });
   collect?.add(flipped);
   return flipped.length;
+}
+
+/** Records a rule excludes right now (through `exec`, so inside its tx). */
+export async function ruleExcludedCount(exec: Exec, ruleId: string, acct: string): Promise<number> {
+  const [row] = await exec
+    .select({ n: sql<number>`count(*)::int` })
+    .from(performanceRecords)
+    .where(
+      and(eq(performanceRecords.accountId, acct), eq(performanceRecords.excludedRuleId, ruleId)),
+    );
+  return Number(row?.n ?? 0);
 }
 
 /**
@@ -245,6 +258,10 @@ export async function listExclusionRules(): Promise<ExclusionRuleRow[]> {
         SELECT count(*)::int FROM ${performanceRecords}
         WHERE ${performanceRecords.excludedRuleId} = ${exclusionRules.id}
       )`,
+      excludedSpend: sql<string>`(
+        SELECT coalesce(sum(${performanceRecords.spend}), 0) FROM ${performanceRecords}
+        WHERE ${performanceRecords.excludedRuleId} = ${exclusionRules.id}
+      )`,
     })
     .from(exclusionRules)
     .leftJoin(users, eq(users.id, exclusionRules.createdByUserId))
@@ -268,6 +285,7 @@ export async function listExclusionRules(): Promise<ExclusionRuleRow[]> {
     targetLabel: r.parentCampaignName ?? r.campaignName ?? r.creativeName ?? null,
     targetNetwork: r.parentCampaignNetwork ?? null,
     excludedCount: Number(r.excludedCount ?? 0),
+    excludedSpend: Number(r.excludedSpend ?? 0),
   }));
 }
 

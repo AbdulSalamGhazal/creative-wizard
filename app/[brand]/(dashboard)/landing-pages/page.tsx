@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import { can, requireAuth } from "@/lib/auth";
 import { LANDING_PAGES_TABS, passes } from "@/lib/page-gates";
 import { PageTabs, type PageTab } from "@/components/layout/page-tabs";
@@ -138,32 +137,23 @@ export default async function LandingPagesPage({
   ]);
 
   return (
-    <PageShell
-      filterStrip={
-        <FilterStrip
-          includeExcludedDefault={includeExcluded}
-          products={products}
-          angles={angles}
-          defaultFrom={range.from}
-          defaultTo={range.to}
-          applies={applies}
-          resolvedFilters={resolved}
-          platformScope="creative"
-        />
-      }
-    >
+    <PageShell>
       <PageHeader
         title="Landing pages"
         info={`Each product's own page (${PRODUCT_PAGE_LABEL}: its ads with no @code) beside the landing pages registered under it. A product with no landing page isn't listed. A page registered before pages had a product shows under "No product" until it gets one. Google is not included.`}
-        rightSlot={
-          // Phone only (R-049): the strip shows the range on desktop.
-          <Badge variant="outline" className="text-ink-3 lg:hidden">
-            {range.from} → {range.to}
-          </Badge>
-        }
       />
 
       {showTabs && <PageTabs tabs={tabs} active="results" />}
+      <FilterStrip
+        includeExcludedDefault={includeExcluded}
+        products={products}
+        angles={angles}
+        defaultFrom={range.from}
+        defaultTo={range.to}
+        applies={applies}
+        resolvedFilters={resolved}
+        platformScope="creative"
+      />
 
       <LandingPagesView
         byPage={byPage}

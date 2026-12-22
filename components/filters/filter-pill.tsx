@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Eye, EyeOff, GitCompareArrows, Search, X } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, GitCompareArrows, Search } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -15,8 +15,8 @@ import { useRegisterResolvedView } from "@/lib/filter-scope";
  * anatomy is `[icon] Label Value ⌄` — an icon, a muted label prefix, the current
  * value, and a chevron — active pills tint with the brand-soft background.
  *
- * `fullWidth` switches a control to a stacked, full-width layout for the mobile
- * filter Sheet (see `filter-sheet.tsx`); the desktop bar leaves it off.
+ * `fullWidth` switches a control to a stacked, full-width layout; the shell's
+ * bar leaves it off.
  */
 
 const pillBase =
@@ -74,33 +74,6 @@ export function FilterPill({
       </DropdownMenuTrigger>
       {children()}
     </DropdownMenu>
-  );
-}
-
-/** Clear-all button — X + "Clear". Render only when filters are active. */
-export function ClearButton({
-  onClick,
-  fullWidth,
-}: {
-  onClick: () => void;
-  fullWidth?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        pillBase,
-        pillIdle,
-        // A label never wraps inside a 32px pill — the ROW wraps instead
-        // (W3: "Excluded / hidden" broke onto two lines at 1280px).
-        "shrink-0 whitespace-nowrap text-ink-3",
-        fullWidth && "w-full justify-center",
-      )}
-    >
-      <X className="w-3 h-3" />
-      Clear
-    </button>
   );
 }
 

@@ -1,0 +1,1 @@
+ALTER TABLE "upload_batches" ADD COLUMN "rows_updated" integer DEFAULT 0 NOT NULL;

@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  FilterStripSkeleton,
+  FilterBarSkeleton,
   HeaderSkeleton,
   TableSkeleton,
 } from "@/components/layout/page-skeletons";
@@ -8,8 +8,8 @@ import {
 export default function FatigueLoading() {
   return (
     <div className="space-y-6">
-      <FilterStripSkeleton />
       <HeaderSkeleton eyebrow right />
+      <FilterBarSkeleton />
       {/* Fatigue summary strip */}
       <Skeleton className="h-24 w-full rounded-lg" />
       <TableSkeleton rows={8} wide />

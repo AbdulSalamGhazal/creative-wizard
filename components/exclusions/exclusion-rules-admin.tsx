@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, ShieldOff, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Pencil, Plus, ShieldOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { int, isoDate, plural } from "@/lib/format";
+import { int, isoDate, plural, usd0 } from "@/lib/format";
 import { useNavTransition } from "@/lib/nav-progress";
 import { AD_NETWORK_LABEL, CAMPAIGN_OBJECTIVES } from "@/lib/campaign";
 import type { ExclusionRuleKind } from "@/lib/exclusion-rules";
@@ -33,6 +33,7 @@ import {
   previewExclusionRule,
   previewExclusionRuleRemoval,
   createExclusionRule,
+  updateExclusionRule,
   toggleExclusionRule,
   deleteExclusionRule,
 } from "@/app/actions/exclusion-rules";
@@ -61,6 +62,8 @@ type PickerOption = SearchSelectOption;
 /** What the confirm dialog is about to do. */
 type PendingAction =
   | { mode: "create"; preview: RuleImpactPreview }
+  /** A new target on an ACTIVE rule: what goes back, what is hidden instead. */
+  | { mode: "edit"; rule: ExclusionRuleRow; back: RuleImpactPreview; preview: RuleImpactPreview }
   | { mode: "activate" | "deactivate" | "delete"; rule: ExclusionRuleRow; preview: RuleImpactPreview };
 
 /**
@@ -90,6 +93,8 @@ export function ExclusionRulesAdmin({
   const [creativeId, setCreativeId] = useState<string | null>(null);
   const [parentCampaignId, setParentCampaignId] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  /** The rule the form is editing (16.11) — null while it adds a new one. */
+  const [editing, setEditing] = useState<ExclusionRuleRow | null>(null);
 
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [acked, setAcked] = useState(false);
@@ -115,6 +120,66 @@ export function ExclusionRulesAdmin({
     setNote("");
   };
 
+  /** Load a rule into the form (16.11) — the same form edits it. */
+  const startEdit = (r: ExclusionRuleRow) => {
+    setEditing(r);
+    setKind(r.kind);
+    setObjective(r.objective ?? "");
+    setCampaignId(r.campaignId ?? null);
+    setCreativeId(r.creativeId ?? null);
+    setParentCampaignId(r.parentCampaignId ?? null);
+    setNote(r.note ?? "");
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const stopEdit = () => {
+    setEditing(null);
+    resetForm();
+  };
+  const formRef = useRef<HTMLDivElement>(null);
+  /** The form's target differs from the rule being edited. */
+  const targetChanged =
+    editing !== null &&
+    (editing.kind !== target.kind ||
+      (editing.objective ?? null) !== target.objective ||
+      (editing.campaignId ?? null) !== target.campaignId ||
+      (editing.creativeId ?? null) !== target.creativeId ||
+      (editing.parentCampaignId ?? null) !== target.parentCampaignId);
+
+  /** Save an edit: straight through when no number moves, else preview first. */
+  const saveEdit = () => {
+    if (!editing) return;
+    const rule = editing;
+    if (!targetChanged || !rule.active) {
+      startTransition(async () => {
+        const res = await safeAction(() =>
+          updateExclusionRule({ id: rule.id, target, note: note.trim() || undefined }),
+        );
+        if (!res.ok) {
+          toastActionFailure(res, "Couldn't save the rule");
+          return;
+        }
+        toast.success("Rule saved");
+        stopEdit();
+      });
+      return;
+    }
+    startTransition(async () => {
+      const [back, hide] = await Promise.all([
+        safeAction(() => previewExclusionRuleRemoval(rule.id)),
+        safeAction(() => previewExclusionRule(target)),
+      ]);
+      if (!back.ok || !("preview" in back) || !back.preview) {
+        toastActionFailure(back, "Couldn't preview");
+        return;
+      }
+      if (!hide.ok || !("preview" in hide) || !hide.preview) {
+        toastActionFailure(hide, "Couldn't preview");
+        return;
+      }
+      openDialog({ mode: "edit", rule, back: back.preview, preview: hide.preview });
+    });
+  };
+
   /** The search picker of the kinds that have one — its options and its value. */
   const picker =
     kind === "parent_campaign"
@@ -123,7 +188,11 @@ export function ExclusionRulesAdmin({
         ? { options: campaigns, value: campaignId, onChange: setCampaignId }
         : { options: creatives, value: creativeId, onChange: setCreativeId };
   /** A whole-campaign rule's reach is the one thing the preview can't show. */
-  const pendingKind = pending ? (pending.mode === "create" ? kind : pending.rule.kind) : null;
+  const pendingKind = pending
+    ? pending.mode === "create" || pending.mode === "edit"
+      ? kind
+      : pending.rule.kind
+    : null;
 
   const openDialog = (action: PendingAction) => {
     setAcked(false);
@@ -166,6 +235,11 @@ export function ExclusionRulesAdmin({
         res = await safeAction(() =>
           createExclusionRule({ target, note: note.trim() || undefined }),
         );
+      } else if (pending.mode === "edit") {
+        const id = pending.rule.id;
+        res = await safeAction(() =>
+          updateExclusionRule({ id, target, note: note.trim() || undefined }),
+        );
       } else if (pending.mode === "delete") {
         const ruleId = pending.rule.id;
         res = await safeAction(() => deleteExclusionRule(ruleId));
@@ -182,9 +256,12 @@ export function ExclusionRulesAdmin({
       toast.success(
         pending.mode === "create" || pending.mode === "activate"
           ? `Rule applied — ${int(n)} record${n === 1 ? "" : "s"} excluded`
-          : `${int(n)} record${n === 1 ? "" : "s"} back in totals`,
+          : pending.mode === "edit"
+            ? `Rule saved — ${int(n)} record${n === 1 ? "" : "s"} excluded`
+            : `${int(n)} record${n === 1 ? "" : "s"} back in totals`,
       );
       if (pending.mode === "create") resetForm();
+      if (pending.mode === "edit") stopEdit();
       setPending(null);
       // The action revalidated: the rules and their counts arrived in its
       // response (W2-1).
@@ -193,9 +270,9 @@ export function ExclusionRulesAdmin({
 
   return (
     <div className="max-w-3xl space-y-4">
-      {/* Add-rule card */}
-      <div className={`${panelClass()} space-y-3`}>
-        <div className="text-sm font-medium text-ink">Add a rule</div>
+      {/* Add-rule card — the same form edits a rule (16.11). */}
+      <div ref={formRef} className={`${panelClass()} scroll-mt-24 space-y-3`}>
+        <div className="text-sm font-medium text-ink">{editing ? "Edit rule" : "Add a rule"}</div>
         <p className="text-xs text-ink-3">
           Everything the rule matches is excluded from aggregates everywhere,
           for everyone — now and for future uploads. Records people excluded
@@ -208,7 +285,11 @@ export function ExclusionRulesAdmin({
               value={kind}
               onValueChange={(v) => {
                 setKind(v as ExclusionRuleKind);
-                resetForm();
+                // A new type needs a new target; the note stays.
+                setObjective("");
+                setCampaignId(null);
+                setCreativeId(null);
+                setParentCampaignId(null);
               }}
             >
               <SelectTrigger id="exclusion-rule-kind">
@@ -263,15 +344,31 @@ export function ExclusionRulesAdmin({
             maxLength={200}
           />
         </div>
-        <Button
-          type="button"
-          size="sm"
-          onClick={previewCreate}
-          disabled={!targetChosen || isPending}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Preview &amp; create
-        </Button>
+        {editing ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={saveEdit}
+              disabled={!targetChosen || isPending}
+            >
+              {targetChanged && editing.active ? "Preview & save" : "Save"}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={stopEdit} disabled={isPending}>
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            onClick={previewCreate}
+            disabled={!targetChosen || isPending}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Preview &amp; create
+          </Button>
+        )}
       </div>
 
       {/* Rules list */}
@@ -300,14 +397,32 @@ export function ExclusionRulesAdmin({
                   )}
                 </div>
                 <p className="mt-0.5 text-[11px] text-ink-3">
-                  {r.active
-                    ? `${int(r.excludedCount)} record${r.excludedCount === 1 ? "" : "s"} excluded`
-                    : "not applied"}
+                  {r.active ? (
+                    <>
+                      <span className="tabular-nums">{plural(r.excludedCount, "record")}</span>
+                      {" · "}
+                      <span className="tabular-nums text-ink-2">{usd0(r.excludedSpend)}</span> hidden
+                    </>
+                  ) : (
+                    "not applied"
+                  )}
                   {r.note ? ` · “${r.note}”` : ""}
                   {r.createdByName ? ` · ${r.createdByName}` : ""} ·{" "}
                   <span className="tabular-nums">{isoDate(r.createdAt)}</span>
                 </p>
               </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={isPending}
+                onClick={() => startEdit(r)}
+                aria-pressed={editing?.id === r.id}
+                className={cn(editing?.id === r.id && "text-brand")}
+              >
+                <Pencil className="h-3 w-3" />
+                Edit
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -347,12 +462,24 @@ export function ExclusionRulesAdmin({
               <DialogHeader>
                 <DialogTitle>
                   {pending.mode === "create" && "Create exclusion rule"}
+                  {pending.mode === "edit" && "Change what this rule covers"}
                   {pending.mode === "activate" && "Activate rule"}
                   {pending.mode === "deactivate" && "Deactivate rule"}
                   {pending.mode === "delete" && "Delete rule"}
                 </DialogTitle>
                 <DialogDescription>
-                  {pending.mode === "create" || pending.mode === "activate" ? (
+                  {pending.mode === "edit" ? (
+                    <>
+                      <b>{plural(pending.back.records, "record")}</b> go back into the
+                      totals and <b>{plural(pending.preview.records, "record")}</b> are
+                      hidden instead, from every aggregate, for everyone — and future
+                      uploads that match the new target will arrive excluded
+                      {pendingKind === "parent_campaign" &&
+                        ", including ad sets added to this campaign later"}
+                      . Rows another active rule also covers stay excluded, and
+                      manually-excluded records are not touched.
+                    </>
+                  ) : pending.mode === "create" || pending.mode === "activate" ? (
                     <>
                       This will exclude{" "}
                       <b>{plural(pending.preview.records, "record")}</b> across{" "}
@@ -411,6 +538,7 @@ export function ExclusionRulesAdmin({
                   disabled={!acked || isPending}
                 >
                   {pending.mode === "create" && "Create rule"}
+                  {pending.mode === "edit" && "Save rule"}
                   {pending.mode === "activate" && "Activate"}
                   {pending.mode === "deactivate" && "Deactivate"}
                   {pending.mode === "delete" && "Delete rule"}

@@ -11,6 +11,8 @@ export interface UploadBatchRow {
   fileName: string;
   uploadedAt: Date;
   rowsImported: number;
+  /** Rows the upload updated in place (an upsert); 0 for a file of new rows. */
+  rowsUpdated: number;
   status: string;
   uploaderName: string;
   rolledBackAt: Date | null;
@@ -36,6 +38,7 @@ export async function listUploadBatches(
       fileName: uploadBatches.fileName,
       uploadedAt: uploadBatches.uploadedAt,
       rowsImported: uploadBatches.rowsImported,
+      rowsUpdated: uploadBatches.rowsUpdated,
       status: uploadBatches.status,
       uploaderName: users.name,
       rolledBackAt: uploadBatches.rolledBackAt,

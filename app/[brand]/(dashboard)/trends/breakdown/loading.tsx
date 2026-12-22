@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  FilterStripSkeleton,
+  FilterBarSkeleton,
   HeaderSkeleton,
   ChartCardSkeleton,
   TableSkeleton,
@@ -9,8 +9,8 @@ import {
 export default function BreakdownLoading() {
   return (
     <div className="space-y-6">
-      <FilterStripSkeleton />
-      <HeaderSkeleton eyebrow right />
+      <HeaderSkeleton eyebrow />
+      <FilterBarSkeleton />
       {/* The By switch (angles / types / products) */}
       <Skeleton className="h-8 w-72 rounded-md" />
       {/* Bubble chart + ranked list */}

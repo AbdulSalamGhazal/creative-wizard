@@ -32,7 +32,7 @@ export interface BatchHistoryRow {
   uploadedBy: string | null;
   /** Rows the batch inserted. */
   rows: number;
-  /** Rows an upsert batch updated (Store); omitted for ads. */
+  /** Rows the batch updated in place (an upsert). */
   updated?: number;
   /** Store only: the batch ran as an upsert. */
   upsert?: boolean;
@@ -42,6 +42,11 @@ export interface BatchHistoryRow {
   rolledBackBy: string | null;
   /** The row's rollback control while it is eligible, else null. */
   rollback: ReactNode;
+  /**
+   * The control in `rollback` is a refusal that explains itself (an
+   * update-only upload has nothing of its own to remove) — no hours left.
+   */
+  rollbackRefused?: boolean;
 }
 
 /**
@@ -158,10 +163,29 @@ export function BatchHistoryTable({
         label: "Rows",
         align: "right",
         sortable: true,
-        sortValue: (r) => r.rows,
+        sortValue: (r) => r.rows + (r.updated ?? 0),
         csv: (r) => r.rows,
+        // Ads (Ads list 15.20): new and updated in one cell — "120 updated",
+        // "80 new · 40 updated", or a plain count when every row was new. The
+        // Store keeps its own shape (a separate Updated column).
+        ...(storeShape
+          ? {}
+          : {
+              csvColumns: [
+                { label: "New rows", value: (r: BatchHistoryRow) => r.rows },
+                { label: "Updated rows", value: (r: BatchHistoryRow) => r.updated ?? 0 },
+              ],
+            }),
         render: (r) =>
-          r.updated === undefined ? (
+          !storeShape ? (
+            <span className="whitespace-nowrap text-ink">
+              {(r.updated ?? 0) === 0
+                ? int(r.rows)
+                : r.rows === 0
+                  ? `${int(r.updated ?? 0)} updated`
+                  : `${int(r.rows)} new · ${int(r.updated ?? 0)} updated`}
+            </span>
+          ) : r.updated === undefined ? (
             <span className="text-ink">{int(r.rows)}</span>
           ) : (
             <span className="whitespace-nowrap text-ink-2">
@@ -191,9 +215,11 @@ export function BatchHistoryTable({
             {r.rollback && (
               <>
                 {r.rollback}
-                <span className="text-[10px] tabular-nums text-ink-2" suppressHydrationWarning>
-                  {rollbackHoursLeft(r.uploadedAt)} h left
-                </span>
+                {!r.rollbackRefused && (
+                  <span className="text-[10px] tabular-nums text-ink-2" suppressHydrationWarning>
+                    {rollbackHoursLeft(r.uploadedAt)} h left
+                  </span>
+                )}
               </>
             )}
           </span>
@@ -260,6 +286,7 @@ export function BatchHistoryTable({
         setDir(d);
       }}
       minWidthClass="min-w-[720px]"
+      csvFileName="upload-history"
       empty={empty}
     />
   );

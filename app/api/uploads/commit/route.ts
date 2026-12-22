@@ -74,8 +74,8 @@ class RecordsChangedError extends Error {}
  * the session, commits. Returns { batchId, rowsImported, rowsUpdated, upsert }.
  *
  * In upsert mode (the session carries `existingIds`) rows that already exist
- * are UPDATEd in place and only the new rows are inserted under a fresh batch
- * — a pure-update upsert creates no batch (batchId null).
+ * are UPDATEd in place and only the new rows are inserted under the batch.
+ * Every commit opens a batch, an update-only one too (2026-12, Ads list 15.20).
  *
  * Status codes:
  *   200 — committed
@@ -355,26 +355,25 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Only open a batch when there are new rows to insert. A pure-update
-    // upsert (every row already exists) creates no batch.
-    let batchId: string | null = null;
+    // EVERY upload opens a batch (2026-12, Ads list 15.20) — an update-only
+    // file too, so the history has a line for every file that was saved. Its
+    // updated rows stay owned by the batches that inserted them.
+    const [batch] = await tx
+      .insert(uploadBatches)
+      .values({
+        accountId: acct,
+        platform,
+        fileName: session.fileName,
+        uploadedByUserId: user.id,
+        rowsImported: insertRows.length,
+        rowsUpdated: updateRows.length,
+      })
+      .returning({ id: uploadBatches.id });
+    if (!batch) throw new Error("Failed to create upload batch");
+    const batchId = batch.id;
     let inserted = 0;
 
     if (insertRows.length > 0) {
-      const [batch] = await tx
-        .insert(uploadBatches)
-        .values({
-          accountId: acct,
-          platform,
-          fileName: session.fileName,
-          uploadedByUserId: user.id,
-          rowsImported: insertRows.length,
-        })
-        .returning({ id: uploadBatches.id });
-
-      if (!batch) throw new Error("Failed to create upload batch");
-      batchId = batch.id;
-
       const inserts = insertRows.map((r) => ({
         accountId: acct,
         creativeId: idByName.get(r.creativeName)!,
@@ -439,8 +438,7 @@ export async function POST(request: NextRequest) {
     }
 
     // The file's budgets (2026-12) — in this transaction, through `tx`, tied
-    // to the batch so a rollback removes them. A pure-update upsert opens no
-    // batch: its budgets are recorded without one. A session validated before
+    // to the batch so a rollback removes them. A session validated before
     // budgets existed carries none.
     const budgetsRecorded = await insertBudgetObservations(
       tx,
@@ -452,17 +450,15 @@ export async function POST(request: NextRequest) {
 
     // Tell whoever is routed for this event — inside the SAME transaction, so
     // a notification can never describe an import that rolled back.
-    if (batchId) {
-      await notifyRoutes(tx, acct, "upload.committed", {
-        title: `Ads upload: ${int(inserted + updated)} ${
-          inserted + updated === 1 ? "row" : "rows"
-        } for ${PLATFORM_LABEL[platform]}`,
-        body: session.fileName,
-        href: "/uploads",
-        actorUserId: user.id,
-        entity: { type: "upload", id: batchId },
-      });
-    }
+    await notifyRoutes(tx, acct, "upload.committed", {
+      title: `Ads upload: ${int(inserted + updated)} ${
+        inserted + updated === 1 ? "row" : "rows"
+      } for ${PLATFORM_LABEL[platform]}`,
+      body: session.fileName,
+      href: "/uploads",
+      actorUserId: user.id,
+      entity: { type: "upload", id: batchId },
+    });
 
     return { batchId, rowsImported: inserted, rowsUpdated: updated, upsert, budgetsRecorded };
   });

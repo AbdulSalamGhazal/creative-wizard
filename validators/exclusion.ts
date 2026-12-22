@@ -46,3 +46,14 @@ export const exclusionRuleToggleSchema = z.object({
   id: z.string().uuid(),
   active: z.boolean(),
 });
+
+/**
+ * Edit a rule (Ads list 16.11, 2026-12): its note, and what it covers. The
+ * target is checked exactly as a new rule's (`validateRuleTarget` + the FKs
+ * against the active brand).
+ */
+export const exclusionRuleUpdateSchema = z.object({
+  id: z.string().uuid(),
+  target: exclusionRuleTargetSchema,
+  note: z.string().trim().max(200).optional(),
+});

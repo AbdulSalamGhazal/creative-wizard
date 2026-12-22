@@ -743,6 +743,13 @@
       "when": 1797937594661,
       "tag": "0105_user_canvas_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797939790068,
+      "tag": "0106_upload_rows_updated",
+      "breakpoints": true
     }
   ]
 }

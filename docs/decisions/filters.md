@@ -17,15 +17,19 @@
   picks rows by LAUNCH, not a performance window — opens on every launch and
   is never remembered. **Breakdown filters date · platform · product only**
   (no Type, no Angles — list 18.15).
-- **Never hand-roll a filter bar.** Every filter-bearing page is on
-  `FilterShell`; `FilterStrip` (the shared Dashboard/Funnel/Trends strip) is a
-  different thing — but it obeys the same Clear and remembered-filter rules
-  (D19/D20, below).
+- **Never hand-roll a filter bar — ONE design everywhere (Ads list 18.14,
+  2026-12, user decision).** Every filter-bearing page is on `FilterShell`:
+  the dates and the platform stay outside, always visible; everything else
+  is behind the Filters button. `FilterStrip` (Overview, Funnel, Landing
+  pages, Breakdown, Fatigue) is now a thin `FilterShell` wrapper — same
+  props, tier 1 = dates + Platforms, tier 2 = Products · Type · Angles, the
+  Excluded toggle in the toolbar — sitting under the header like every other
+  bar. Its pills and its phone "Filters · N" Sheet are gone.
 - **Adding a filter to a page is adding ONE `FilterDef` — zero shell edits.**
   The shell derives the panel row, the chip, the badge and the presentation.
 - **Clear clears tier-2 filters and nothing else** — never sort, columns, the
   saved view, the date range or any tier-1 control. FilterStrip included
-  (D19, 2026-10): its Clear clears products, types and angles
+  (D19, 2026-10): its Clear (the shell's) clears products, types and angles
   (`STRIP_TIER2_KEYS`) and leaves the date, the Excluded toggle and the
   tier-1 Platforms alone.
 - **ONE Platforms pill** (`components/filters/platforms-pill.tsx`, D21): the
@@ -36,11 +40,9 @@
   hand-rolled Platforms pill anywhere. A surface that gates something on a
   platform FILTER asks `coversAllPlatforms` (lib/palette) — every option
   ticked is "All", not a filter.
-- **A crowded strip WRAPS its row** (W3): beside the sidebar at 1280px the
-  seven strip controls overflow by ~50px; the desktop row is `flex-wrap`, so
-  Excluded + Clear drop to a second line, right-aligned, instead of a label
-  breaking inside its 32px pill or Clear scrolling out of sight (the Excluded
-  toggle and Clear are `whitespace-nowrap shrink-0` everywhere).
+- **A crowded bar WRAPS its row** (W3): the shell's row is `flex-wrap`, so a
+  control drops to a second line instead of a label breaking inside its 32px
+  pill (the Excluded toggle is `whitespace-nowrap shrink-0` everywhere).
 - **Remembered filters reach the FilterStrip pages** (D20): Dashboard,
   Funnel and Trends resolve the strip's keys server-side
   (`resolveStripFilters`) and the strip writes through `useFilterParams`, so
@@ -472,3 +474,35 @@ as it stood before the restructure.*
   remembered through `useRememberedViews` rather than `persistKeys`. Daily's
   Platforms control is the shared pill, remembered under the shared
   `platforms` key. Where the history above says Pacing, read Analysis.
+
+### One Filters button everywhere (2026-12, Ads list 18.14)
+
+The user decided one design for every page: the dates and the platform stay
+outside, always visible, and everything else sits behind the Filters button.
+The five FilterStrip pages were the last with pills of their own (Products,
+Type, Angles) and a phone-only "Filters · N" Sheet. `FilterStrip` kept its
+props and became a `FilterShell` wrapper; the bar moved out of PageShell's
+full-bleed `filterStrip` slot to sit under the header like every other bar
+(the slot, `FilterStripSkeleton`, `FilterSheet` and `ClearButton` were
+deleted). The phone-only range badges in those headers (R-049's phone half)
+went too — the bar is on screen at every width now, so the badge restated it.
+
+### Compare: a side can be a product, a type or an angle; the difference row (2026-12, Ads list 14.9 / 14.16)
+
+- **Folded picks (14.9).** Each side card gains "Product · Type · Angle",
+  folded away by default so the list stays short (open when the side already
+  uses one). They sit ABOVE the five levels: they narrow every level's
+  options (`fitsExtras`, lib/compare-side), a change there prunes every level
+  pick that no longer fits (`pruneBelow(side, "extras", …)`), and
+  `sideFilter` hands them to the server as `productIds` / `types` / `angles`
+  — the same `KpiFilters` fields the rest of Ads filters by (angles through
+  the EXISTS, never a join). URL: `xProducts` (ids), `xTypes`, `xAngles`
+  (names, `joinCsvText`). The dimension rows carry the creative's product,
+  type and angles; the angles come from a second small read, not a join.
+- **The difference (14.16, user decision "Row vs Side A").** Under the sides
+  the totals table adds one row per later side, "B vs A", the % change in
+  every column (`relativeChange`, null from 0). In the side rows the better
+  value in each column carries a small check — judged only where better has
+  a direction (`BETTER_DIRECTION`, lib/compare-diff: CTR, VOC, CvR, ROAS,
+  hook, hold, complete rate, AOV up; CPM, CPC, CPA down). Volumes get no
+  mark; a tie gets none. The sides still never sort.

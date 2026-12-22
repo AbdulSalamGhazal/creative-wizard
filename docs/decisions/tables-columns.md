@@ -26,6 +26,9 @@
   cell that shows two different things by row (Funnel's platform table nests
   campaigns under a platform: it exports "Platform" AND "Campaign" / "Ad
   set", never names under "Platform"). `toCsvColumns` is the one mapping.
+  **Every Advertising table can be downloaded (Ads list 18.31, 2026-12)** —
+  a new `DataTable` there passes a `csvFileName`; a column whose cell is a
+  component says what it exports (`csv`, or `csvColumns` for two figures).
 - **Table accessibility and drill-down (2026-11-07 audit):** every sortable
   `<th>` carries `aria-sort` (DataTable and the Ads table, R-026); a table
   that navigates on row click ALSO gives its identity column an `href`, so

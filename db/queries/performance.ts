@@ -1602,6 +1602,10 @@ export interface CompareDimensionRow {
   creativeId: string;
   creativeName: string;
   productName: string;
+  /** The creative's product, type and angles — a side's folded picks (14.9). */
+  productId: string;
+  creativeType: CreativeType;
+  creativeAngles: string[];
   /** The registered landing page the ads named (` @code`); null = the
    *  product's own page (no code). */
   landingPageId: string | null;
@@ -1628,6 +1632,8 @@ export async function compareDimensions({
       creativeId: creatives.id,
       creativeName: creatives.name,
       productName: products.name,
+      productId: creatives.productId,
+      creativeType: creatives.type,
       landingPageId: performanceRecords.landingPageId,
       landingPageName: landingPages.name,
       landingPageCode: landingPages.code,
@@ -1655,6 +1661,20 @@ export async function compareDimensions({
       asc(campaigns.name),
       asc(creatives.name),
     );
+  // The angles in a second, small read — a join would fan the rows out.
+  const ids = [...new Set(rows.map((r) => r.creativeId))];
+  const angleRows = ids.length
+    ? await db
+        .select({ creativeId: creativeAngles.creativeId, angle: creativeAngles.angle })
+        .from(creativeAngles)
+        .where(inArray(creativeAngles.creativeId, ids))
+    : [];
+  const anglesOf = new Map<string, string[]>();
+  for (const a of angleRows) {
+    const list = anglesOf.get(a.creativeId) ?? [];
+    list.push(a.angle);
+    anglesOf.set(a.creativeId, list);
+  }
   return rows.map((r) => ({
     platform: r.platform as Platform,
     campaign: r.campaign,
@@ -1664,6 +1684,9 @@ export async function compareDimensions({
     creativeId: r.creativeId,
     creativeName: r.creativeName,
     productName: r.productName,
+    productId: r.productId,
+    creativeType: r.creativeType as CreativeType,
+    creativeAngles: anglesOf.get(r.creativeId) ?? [],
     landingPageId: r.landingPageId,
     landingPageName: r.landingPageName,
     landingPageCode: r.landingPageCode,

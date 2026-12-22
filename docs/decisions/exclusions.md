@@ -21,6 +21,13 @@
 - Any edit path that can change an AD SET's OBJECTIVE must release stale
   stamps and re-sweep, in the same transaction as the write.
 - Rules are account-GLOBAL; the Excluded toggle is per-user.
+- **A rule can be EDITED — its note, or what it covers (Ads list 16.11,
+  2026-12)** — `updateExclusionRule`: a new target on an active rule is the
+  old one un-applied, the row updated, and every active rule re-swept, ONE
+  transaction, so a manual row is never touched and a row another rule
+  covers goes to that rule. A new target is previewed first ("N records go
+  back · M hidden instead"); a note-only edit or an inactive rule saves
+  straight. The rules list shows the spend each rule hides.
 - **FOUR KINDS, one target each (the schema CHECKs it):** `campaign_objective`,
   `parent_campaign` (a whole CAMPAIGN), `campaign` (ONE ad set — the stored
   word), `creative`. The vocabulary is `exclusionRuleKindEnum` (lib/enums);
@@ -130,3 +137,14 @@ per ad set, and the next ad set added to it came back into totals unnoticed.
 - Tests: `lib/exclusion-rules.test.ts`, `lib/exclusion-rule-label.test.ts`,
   and `tests/db/campaign-level.test.ts` — the sweep, the later ad set, the
   re-sweep, tenancy, delete-campaign, and the CHECK itself.
+
+### Editing a rule, and the spend it hides (2026-12, Ads list 16.11)
+
+Before, a rule's target could only be changed by deleting it and adding a new
+one — two sweeps, and a moment where the records were back in every total.
+The user decided Edit opens the rule in the same form as Add, the note or
+the target can change, and a changed target shows its preview before
+saving. Each rule now reads "412 records · $4,210 hidden", the spend summed
+from the records it stamped (`excludedSpend`, the same subquery shape as the
+count). Audit: `exclusion.rule_update` with the new target, `targetChanged`
+and the records it excludes afterwards.

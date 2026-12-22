@@ -49,6 +49,7 @@ export const AUDIT_ACTIONS = {
   EXCLUSION_INCLUDE: "exclusion.include",
   EXCLUSION_RULE_CREATE: "exclusion.rule_create",
   EXCLUSION_RULE_TOGGLE: "exclusion.rule_toggle",
+  EXCLUSION_RULE_UPDATE: "exclusion.rule_update",
   EXCLUSION_RULE_DELETE: "exclusion.rule_delete",
 
   // Uploads
@@ -326,6 +327,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "exclusion.include": "Re-included record",
   "exclusion.rule_create": "Created exclusion rule",
   "exclusion.rule_toggle": "Toggled exclusion rule",
+  "exclusion.rule_update": "Edited exclusion rule",
   "exclusion.rule_delete": "Deleted exclusion rule",
   "upload.commit": "Committed upload",
   "upload.rollback": "Rolled back upload",

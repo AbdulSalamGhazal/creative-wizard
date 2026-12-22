@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { platformEnum } from "@/lib/enums";
+import { creativeTypeEnum, type platformEnum } from "@/lib/enums";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import type { CompareMetric } from "@/db/queries/performance";
 import { defaultDateRange, explicitRange } from "@/lib/date-presets";
@@ -57,6 +57,9 @@ export const compareFiltersSchema = z
     aCampaigns: z.string().optional(),
     aCreatives: z.string().optional(),
     aLandingPages: z.string().optional(),
+    aProducts: z.string().optional(),
+    aTypes: z.string().optional(),
+    aAngles: z.string().optional(),
     aFrom: z.string().optional(),
     aTo: z.string().optional(),
     bPlatforms: z.string().optional(),
@@ -64,6 +67,9 @@ export const compareFiltersSchema = z
     bCampaigns: z.string().optional(),
     bCreatives: z.string().optional(),
     bLandingPages: z.string().optional(),
+    bProducts: z.string().optional(),
+    bTypes: z.string().optional(),
+    bAngles: z.string().optional(),
     bFrom: z.string().optional(),
     bTo: z.string().optional(),
     cPlatforms: z.string().optional(),
@@ -71,6 +77,9 @@ export const compareFiltersSchema = z
     cCampaigns: z.string().optional(),
     cCreatives: z.string().optional(),
     cLandingPages: z.string().optional(),
+    cProducts: z.string().optional(),
+    cTypes: z.string().optional(),
+    cAngles: z.string().optional(),
     cFrom: z.string().optional(),
     cTo: z.string().optional(),
     sides: z.string().optional(),
@@ -96,6 +105,7 @@ export const compareFiltersSchema = z
       campaigns: string | undefined,
       creatives: string | undefined,
       landingPages: string | undefined,
+      extras: { products?: string; types?: string; angles?: string },
       from: string | undefined,
       to: string | undefined,
     ): CompareSide => {
@@ -109,15 +119,22 @@ export const compareFiltersSchema = z
         campaigns: parseCsvText(campaigns),
         creatives: csvUuids(creatives),
         landingPages: csvList(landingPages).filter((v) => v === OWN_LANDING_PAGE || UUID.test(v)),
+        products: csvUuids(extras.products),
+        types: uniq(parseCsvEnum(extras.types, creativeTypeEnum)),
+        // Angle NAMES — written by `joinCsvText`, so a name keeps its comma.
+        angles: parseCsvText(extras.angles),
         from: r?.from ?? null,
         to: r?.to ?? null,
       };
     };
     const sides: CompareSide[] = [
-      mk("a", v.aPlatforms, v.aParents, v.aCampaigns, v.aCreatives, v.aLandingPages, v.aFrom, v.aTo),
-      mk("b", v.bPlatforms, v.bParents, v.bCampaigns, v.bCreatives, v.bLandingPages, v.bFrom, v.bTo),
+      mk("a", v.aPlatforms, v.aParents, v.aCampaigns, v.aCreatives, v.aLandingPages,
+        { products: v.aProducts, types: v.aTypes, angles: v.aAngles }, v.aFrom, v.aTo),
+      mk("b", v.bPlatforms, v.bParents, v.bCampaigns, v.bCreatives, v.bLandingPages,
+        { products: v.bProducts, types: v.bTypes, angles: v.bAngles }, v.bFrom, v.bTo),
     ];
-    const c = mk("c", v.cPlatforms, v.cParents, v.cCampaigns, v.cCreatives, v.cLandingPages, v.cFrom, v.cTo);
+    const c = mk("c", v.cPlatforms, v.cParents, v.cCampaigns, v.cCreatives, v.cLandingPages,
+        { products: v.cProducts, types: v.cTypes, angles: v.cAngles }, v.cFrom, v.cTo);
     if (v.sides === "3" || !sideIsEmpty(c) || c.from !== null) sides.push(c);
     // Both ends real dates in order, else the last 7 days (2026-12-14: each end
     // was checked alone, so a backwards range came through and matched nothing).

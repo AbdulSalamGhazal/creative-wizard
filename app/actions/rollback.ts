@@ -12,7 +12,7 @@ import { notifyRoutes } from "@/db/queries/notifications";
 import { deleteBudgetObservationsForBatch } from "@/db/queries/campaign-budget";
 import { plural } from "@/lib/format";
 import { touchesFromRecords } from "@/lib/audit-touches";
-import { ROLLBACK_WINDOW_HOURS, withinRollbackWindow } from "@/lib/upload-batches";
+import { ROLLBACK_WINDOW_HOURS, updateOnly, withinRollbackWindow } from "@/lib/upload-batches";
 
 
 export interface RollbackResult {
@@ -43,6 +43,7 @@ export async function rollbackBatch(batchId: string): Promise<RollbackResult> {
         platform: uploadBatches.platform,
         fileName: uploadBatches.fileName,
         rowsImported: uploadBatches.rowsImported,
+        rowsUpdated: uploadBatches.rowsUpdated,
       })
       .from(uploadBatches)
       .where(and(eq(uploadBatches.accountId, acct), eq(uploadBatches.id, batchId)))
@@ -51,6 +52,14 @@ export async function rollbackBatch(batchId: string): Promise<RollbackResult> {
     if (!batch) return { ok: false, error: "Batch not found." };
     if (batch.status !== "active") {
       return { ok: false, error: "Batch is not active." };
+    }
+    // An update-only upload has no rows of its own (15.20/15.22) — the
+    // history shows its Roll back off, and the server says the same.
+    if (updateOnly(batch)) {
+      return {
+        ok: false,
+        error: "Nothing to roll back: this file only updated rows already here.",
+      };
     }
     if (!withinRollbackWindow(batch.uploadedAt)) {
       return {

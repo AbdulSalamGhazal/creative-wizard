@@ -17,6 +17,7 @@ import { rollbackBatch } from "@/app/actions/rollback";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import { plural } from "@/lib/format";
+import { DisabledReason } from "@/components/ui/disabled-reason";
 import { batchStatusLabel } from "@/lib/upload-batches";
 import { Callout } from "@/components/ui/callout";
 
@@ -132,5 +133,24 @@ export function RollbackButton({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * An update-only upload's place for Roll back (Ads list 15.20): it has no
+ * rows of its own to remove — updated rows keep their new numbers (15.22) —
+ * so the control is off and says why, instead of being missing without a word.
+ */
+export function RollbackRefused() {
+  return (
+    <DisabledReason
+      disabled
+      reason="Nothing to roll back: this file only updated rows already here, and updated rows keep their new numbers."
+    >
+      <Button type="button" variant="ghost" size="xs" disabled className="text-ink-3">
+        <RotateCcw className="w-3 h-3" />
+        Roll back
+      </Button>
+    </DisabledReason>
   );
 }

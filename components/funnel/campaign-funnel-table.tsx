@@ -352,6 +352,7 @@ export function CampaignFunnelTable({
       {...cols.tableProps}
       showTotals
       minWidthClass="min-w-max"
+      csvFileName={byCampaign ? "funnel-campaigns" : "funnel-ad-sets"}
       empty={
         <EmptyState
           title={`No ${byCampaign ? "campaign" : "ad set"} activity in this window.`}

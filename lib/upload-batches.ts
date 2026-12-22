@@ -22,6 +22,14 @@ export function withinRollbackWindow(
 
 /** A batch status in the product's words — never the stored identifier
  *  (the ads history printed `rolled_back`; the Store history's wording won). */
+/**
+ * An upload that only UPDATED rows already there (Ads list 15.20): it has a
+ * history line but no rows of its own, so there is nothing to roll back.
+ */
+export function updateOnly(b: { rowsImported: number; rowsUpdated: number }): boolean {
+  return b.rowsImported === 0 && b.rowsUpdated > 0;
+}
+
 export function batchStatusLabel(status: string): string {
   const words = status.replace(/_/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);

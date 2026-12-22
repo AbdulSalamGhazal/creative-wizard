@@ -9,11 +9,6 @@ import { panelClass } from "@/components/ui/panel";
  * hand-rolled copy that drifts from the real page.
  */
 
-/** Full-bleed sticky FilterStrip placeholder (dashboard / funnel / trends). */
-export function FilterStripSkeleton() {
-  return <div className="mx-[calc(var(--gutter)*-1)] -mt-6 mb-2 h-12 border-b border-line" />;
-}
-
 /** In-flow sticky filter-bar placeholder (summary / campaigns / library). */
 export function FilterBarSkeleton() {
   return (

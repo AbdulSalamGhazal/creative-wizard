@@ -13,9 +13,23 @@ export const SIDE_LEVELS = [
 export type SideLevel = (typeof SIDE_LEVELS)[number];
 export type SidePicks = Pick<CompareSide, SideLevel>;
 
+/** The folded picks (14.9) — they narrow the creatives every level offers. */
+export const SIDE_EXTRAS = ["products", "types", "angles"] as const;
+export type SideExtra = (typeof SIDE_EXTRAS)[number];
+export type SideExtras = Pick<CompareSide, SideExtra>;
+
+/** A dimension row fits a side's folded picks (each empty = all; they AND). */
+export function fitsExtras(d: CompareDimensionRow, x: SideExtras): boolean {
+  return (
+    (x.products.length === 0 || x.products.includes(d.productId)) &&
+    (x.types.length === 0 || (x.types as readonly string[]).includes(d.creativeType)) &&
+    (x.angles.length === 0 || d.creativeAngles.some((a) => x.angles.includes(a)))
+  );
+}
+
 /** Map a Compare side's selections onto the shared KpiFilters shape. */
 export function sideFilter(
-  side: SidePicks,
+  side: SidePicks & Partial<SideExtras>,
   range: { from: string; to: string },
   includeExcluded: boolean,
 ): KpiFilters {
@@ -27,6 +41,9 @@ export function sideFilter(
     campaignNames: side.campaigns.length ? side.campaigns : undefined,
     creativeIds: side.creatives.length ? side.creatives : undefined,
     ...sideLandingFilter(side.landingPages),
+    productIds: side.products?.length ? side.products : undefined,
+    types: side.types?.length ? side.types : undefined,
+    angles: side.angles?.length ? side.angles : undefined,
     includeExcluded,
     ...range,
   };
@@ -56,13 +73,19 @@ function valueAt(d: CompareDimensionRow, level: SideLevel): string | null {
  */
 export function pruneBelow<T extends SidePicks>(
   side: T,
-  level: SideLevel,
+  level: SideLevel | "extras",
   dimensions: readonly CompareDimensionRow[],
 ): T {
   const next = { ...side };
-  let pool = dimensions;
+  // The folded picks sit above every level: a change there prunes them all.
+  const extras = side as Partial<SideExtras>;
+  let pool =
+    extras.products && extras.types && extras.angles
+      ? dimensions.filter((d) => fitsExtras(d, extras as SideExtras))
+      : dimensions;
+  const from = level === "extras" ? -1 : SIDE_LEVELS.indexOf(level);
   SIDE_LEVELS.forEach((l, i) => {
-    if (i > SIDE_LEVELS.indexOf(level) && next[l].length > 0) {
+    if (i > from && next[l].length > 0) {
       const fits = new Set(pool.map((d) => valueAt(d, l)));
       Object.assign(next, { [l]: (next[l] as readonly string[]).filter((v) => fits.has(v)) });
     }

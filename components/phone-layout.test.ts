@@ -17,7 +17,9 @@ describe("phone layout (375px)", () => {
   });
 
   it("a Badge carrying a sentence wraps instead of running past the frame", () => {
-    for (const page of ["app/[brand]/(dashboard)/page.tsx", "app/[brand]/(dashboard)/trends/fatigue/page.tsx"]) {
+    // Overview's range badge left with the strip (2026-12, 18.14): the bar
+    // under the header now shows the range at every width.
+    for (const page of ["app/[brand]/(dashboard)/trends/fatigue/page.tsx"]) {
       expect(read(page), page).toMatch(/<Badge[\s\S]{0,80}h-auto max-w-full whitespace-normal/);
     }
   });
@@ -31,11 +33,13 @@ describe("phone layout (375px)", () => {
 
 describe("crowded rows (W3 walk)", () => {
   it("the strip's desktop row wraps, and its trailing pills never break a label", () => {
-    expect(read("components/filters/filter-strip.tsx")).toContain(
-      "hidden lg:flex flex-wrap items-center gap-2 px-6 py-2 min-h-12",
+    // The strip is a FilterShell since 2026-12 (18.14): the shell's row wraps.
+    expect(read("components/filters/filter-strip.tsx")).toContain("<FilterShell");
+    expect(read("components/filters/filter-shell.tsx")).toContain(
+      '<div className="flex flex-wrap items-center gap-2">',
     );
     const pill = read("components/filters/filter-pill.tsx");
-    expect(pill.match(/shrink-0 whitespace-nowrap/g)?.length).toBe(3); // Clear + Excluded + Compare
+    expect(pill.match(/shrink-0 whitespace-nowrap/g)?.length).toBe(2); // Excluded + Compare
   });
 
   it("the audit chip stays on one line; the upload file name caps at 16rem", () => {

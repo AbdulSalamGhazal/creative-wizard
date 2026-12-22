@@ -22,11 +22,17 @@ import {
   previewRuleApply,
   previewRuleUnapply,
   getRule,
+  ruleExcludedCount,
   type RuleImpactPreview,
 } from "@/db/queries/exclusion-rules";
 import { actionError, isUniqueViolation } from "@/lib/action-error";
 import { TouchCollector, mergeTouches, type AuditTouches } from "@/lib/audit-touches";
-import { exclusionRuleCreateSchema, exclusionRuleTargetSchema, exclusionRuleToggleSchema } from "@/validators/exclusion";
+import {
+  exclusionRuleCreateSchema,
+  exclusionRuleTargetSchema,
+  exclusionRuleToggleSchema,
+  exclusionRuleUpdateSchema,
+} from "@/validators/exclusion";
 import { uuidSchema } from "@/validators/shared";
 
 /**
@@ -262,6 +268,81 @@ export async function deleteExclusionRule(input: unknown): Promise<RuleMutationR
     });
     return { ok: true, affected };
   } catch (err) {
+    return { ok: false, error: errMsg(err) };
+  }
+}
+
+/** True when two targets cover the same thing. */
+function sameTarget(a: ExclusionRuleTarget, b: ExclusionRuleTarget): boolean {
+  return (
+    a.kind === b.kind &&
+    (a.objective ?? null) === (b.objective ?? null) &&
+    (a.campaignId ?? null) === (b.campaignId ?? null) &&
+    (a.creativeId ?? null) === (b.creativeId ?? null) &&
+    (a.parentCampaignId ?? null) === (b.parentCampaignId ?? null)
+  );
+}
+
+/**
+ * Edit a rule (Ads list 16.11): its note, or what it covers. A new target is
+ * the old one un-applied and the new one swept, in ONE transaction — through
+ * the same engine as create, deactivate and delete, so a manual exclusion is
+ * never touched and a row another rule covers is re-stamped, not released.
+ * An inactive rule just takes the new target; it applies when switched on.
+ * Returns `affected` = the records the rule excludes afterwards.
+ */
+export async function updateExclusionRule(input: unknown): Promise<RuleMutationResult> {
+  try {
+    const user = await requirePermission("record.exclude");
+    const parsed = exclusionRuleUpdateSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "Invalid rule." };
+    const { id, target, note } = parsed.data;
+    const targetErr = validateRuleTarget(target);
+    if (targetErr) return { ok: false, error: targetErr };
+    const acct = await getActiveAccountId();
+    const rule = await getRule(id);
+    if (!rule) return { ok: false, error: "Rule not found." };
+
+    const resolved = await resolveTargetLabel(target, acct);
+    if (!resolved.ok) return { ok: false, error: resolved.error };
+    const targetChanged = !sameTarget(rule, target);
+
+    const touched = new TouchCollector();
+    const affected = await db.transaction(async (tx) => {
+      if (targetChanged && rule.active) await unapplyRule(tx, id, acct, touched);
+      await tx
+        .update(exclusionRules)
+        .set({
+          kind: target.kind,
+          objective: target.objective as (typeof CAMPAIGN_OBJECTIVES)[number] | null,
+          campaignId: target.campaignId,
+          creativeId: target.creativeId,
+          parentCampaignId: target.parentCampaignId ?? null,
+          note: note || null,
+        })
+        .where(and(eq(exclusionRules.accountId, acct), eq(exclusionRules.id, id)));
+      // Every active rule, this one with its new target, sweeps what it
+      // covers: the new target's rows land here, and the old target's rows
+      // another rule still covers go back to that rule.
+      if (targetChanged && rule.active) await resweepActiveRules(tx, acct, touched);
+      return ruleExcludedCount(tx, id, acct);
+    });
+
+    revalidateEverything();
+    await logAudit({
+      action: AUDIT_ACTIONS.EXCLUSION_RULE_UPDATE,
+      entityType: "exclusion",
+      entityId: id,
+      entityLabel: ruleDescriptor(target, resolved.label),
+      actorUserId: user.id,
+      meta: { ...target, note: note || null, targetChanged, excluded: affected },
+      touches: mergeTouches(targetTouches(rule), targetTouches(target), touched.touches()),
+    });
+    return { ok: true, affected };
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      return { ok: false, error: "A rule for that target already exists." };
+    }
     return { ok: false, error: errMsg(err) };
   }
 }

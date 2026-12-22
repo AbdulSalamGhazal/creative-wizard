@@ -173,22 +173,7 @@ export default async function FatiguePage({
     : "all launches";
 
   return (
-    <PageShell
-      filterStrip={
-        <FilterStrip
-          includeExcludedDefault={includeExcluded}
-          products={products}
-          angles={angles}
-          defaultFrom={LIFETIME_FLOOR}
-          defaultTo={todayIso()}
-          rememberDate={false}
-          dateName="Launched between"
-          platformScope="creative"
-          applies={applies}
-          resolvedFilters={resolved}
-        />
-      }
-    >
+    <PageShell>
       <PageHeader
         eyebrow="Analyzers"
         title="Fatigue"
@@ -209,6 +194,18 @@ export default async function FatiguePage({
             {rows.length} launch{rows.length === 1 ? "" : "es"} · {cohortLabel}
           </Badge>
         }
+      />
+      <FilterStrip
+        includeExcludedDefault={includeExcluded}
+        products={products}
+        angles={angles}
+        defaultFrom={LIFETIME_FLOOR}
+        defaultTo={todayIso()}
+        rememberDate={false}
+        dateName="Launched between"
+        platformScope="creative"
+        applies={applies}
+        resolvedFilters={resolved}
       />
 
       <ParamSwitch

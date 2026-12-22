@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { ParamSwitch } from "@/components/filters/param-switch";
@@ -91,22 +90,7 @@ export default async function BreakdownPage({
   };
 
   return (
-    <PageShell
-      filterStrip={
-        <FilterStrip
-          includeExcludedDefault={includeExcluded}
-          products={products}
-          angles={angles}
-          defaultFrom={from}
-          defaultTo={to}
-          applies={applies}
-          hideType
-          hideAngles
-          resolvedFilters={resolved}
-          platformScope="creative"
-        />
-      }
-    >
+    <PageShell>
       <PageHeader
         eyebrow="Analyzers"
         title="Breakdown"
@@ -125,12 +109,18 @@ export default async function BreakdownPage({
             </>
           ) : undefined
         }
-        rightSlot={
-          // Phone only (R-049): the strip shows the range on desktop.
-          <Badge variant="outline" className="text-ink-3 lg:hidden">
-            {from} → {to}
-          </Badge>
-        }
+      />
+      <FilterStrip
+        includeExcludedDefault={includeExcluded}
+        products={products}
+        angles={angles}
+        defaultFrom={from}
+        defaultTo={to}
+        applies={applies}
+        hideType
+        hideAngles
+        resolvedFilters={resolved}
+        platformScope="creative"
       />
 
       <ParamSwitch

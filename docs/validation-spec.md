@@ -320,7 +320,10 @@ late-attributed conversions, the newest day is inserted):
 - Because it reuses the import validation, the file must carry **all mapped
   columns** (a full export) — partial files don't validate.
 - In-place updates are **not rollback-able**: batch rollback only removes the
-  rows the batch inserted. A pure-update upsert creates no batch at all.
+  rows the batch inserted. Every commit opens a batch (2026-12, Ads list
+  15.20) carrying `rows_imported` and `rows_updated`, so an update-only file
+  still leaves a history line ("120 updated"); with no rows of its own it is
+  refused a rollback, in the UI and by the action.
 - Audit: `upload.commit` with `{rowsImported, rowsUpdated, upsert: true}`.
 
 ---

@@ -50,7 +50,7 @@ type Stage =
   | { kind: "committing"; token: string; platform: Platform }
   | {
       kind: "committed";
-      batchId: string | null;
+      batchId: string;
       rowsImported: number;
       rowsUpdated: number;
       upsert: boolean;
@@ -180,7 +180,7 @@ export function UploadForm() {
     }
 
     const ok = data as {
-      batchId: string | null;
+      batchId: string;
       rowsImported: number;
       rowsUpdated?: number;
       upsert?: boolean;

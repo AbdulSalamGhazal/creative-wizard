@@ -37,7 +37,9 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { and, eq, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { landingPages, performanceRecords, products, uploadValidationSessions } from "@/db/schema";
+import { landingPages, performanceRecords, products, uploadBatches, uploadValidationSessions } from "@/db/schema";
+import { listUploadBatches } from "@/db/queries/uploads";
+import { rollbackBatch } from "@/app/actions/rollback";
 import { POST as commitRoute } from "@/app/api/uploads/commit/route";
 import { CAMPAIGN_1, CREATIVE_1, PRODUCT_A, USER, resetAndSeed } from "./fixtures";
 
@@ -89,6 +91,24 @@ describe("upsert commit", () => {
     const res = await commit(await upsertSession(rec.id, 123));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ rowsUpdated: 1, rowsImported: 0, upsert: true });
+    expect(Number((await theRecord())!.spend)).toBe(123);
+  });
+
+  it("leaves a history line even when every row was an update (15.20), and refuses its rollback", async () => {
+    const rec = (await theRecord())!;
+    const res = await commit(await upsertSession(rec.id, 123));
+    const { batchId } = (await res.json()) as { batchId: string };
+    const [b] = await db
+      .select({ rowsImported: uploadBatches.rowsImported, rowsUpdated: uploadBatches.rowsUpdated })
+      .from(uploadBatches)
+      .where(eq(uploadBatches.id, batchId));
+    expect(b).toEqual({ rowsImported: 0, rowsUpdated: 1 });
+    // It lists in the history like any upload…
+    const { rows } = await listUploadBatches();
+    expect(rows.find((r) => r.id === batchId)).toMatchObject({ rowsImported: 0, rowsUpdated: 1 });
+    // …but has no rows of its own: rollback is refused, the update stays.
+    const rb = await rollbackBatch(batchId);
+    expect(rb.ok).toBe(false);
     expect(Number((await theRecord())!.spend)).toBe(123);
   });
 

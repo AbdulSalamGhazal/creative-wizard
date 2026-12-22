@@ -108,6 +108,13 @@
   `FIELD_LIST`/`FIELD_META` — never re-list fields in a component.
 - Upsert reuses the import validation (so the file must carry all mapped
   columns) and its UPDATES are not rollback-able.
+- **Every saved file leaves a line in the history (Ads list 15.20, 2026-12,
+  user decision)** — the commit ALWAYS opens a batch, carrying
+  `rows_imported` and `rows_updated`; the Rows cell reads "120 updated",
+  "80 new · 40 updated" or a plain "80". An update-only batch has no rows of
+  its own, so its Roll back is off and says why (`RollbackRefused`) and
+  `rollbackBatch` refuses it too (`updateOnly`, lib/upload-batches); the
+  budgets that file recorded stay with it.
 - **All-or-nothing holds in upsert too (W1-8, 2026-10-23):** the commit
   updates EVERY record matched at validate time or rolls back — a matched
   record removed in between (rollback, cleanup) is a 409 "Some records
@@ -411,3 +418,14 @@ value and number format reads identically in both versions, and `parseFile`
 gives the same rows. The one difference is in `sheet_to_json`, which in
 0.20 hands date-formatted cells back as `Date`s — `parseXlsx` already turns
 those cells into ISO strings before calling it, which is why nothing moved.
+
+### An update-only upload leaves a line (2026-12, Ads list 15.20)
+
+A pure-update upsert used to create no batch, so a daily TikTok re-upload
+that only back-filled conversions left no trace in the history — the user
+could not tell it had been saved. The user decided: every upload gets its
+line, the history keeps its columns, the Rows cell says new and updated, and
+an update-only line has no Undo (updated rows are not returned to their old
+values, 15.22) with a hover note saying why. Migration
+`0106_upload_rows_updated` adds `upload_batches.rows_updated` (default 0, so
+every older batch reads as all-new — which it was).

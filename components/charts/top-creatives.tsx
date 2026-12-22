@@ -241,6 +241,7 @@ export function TopCreativesTable({
         rowKey={(r) => r.creativeId}
         {...cols.tableProps}
         minWidthClass="min-w-max"
+        csvFileName="top-creatives"
         empty={
           <EmptyState
             className="h-48 flex flex-col items-center justify-center py-0"

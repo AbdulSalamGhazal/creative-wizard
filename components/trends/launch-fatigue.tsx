@@ -542,6 +542,7 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
           w1Roas={w.key === "w1" ? null : r.assessment.w1.roas}
         />
       ),
+      csvColumns: [{ label: `${w.label} ROAS`, value: (r) => r.assessment[w.key].roas }],
     }));
 
     const spendCols: DataColumn<LaunchFatigueViewRow>[] = FATIGUE_WINDOWS.map((w) => ({
@@ -836,6 +837,7 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
           cn(TIER_META[r.assessment.tier].row, r.assessment.tier === "low" && "opacity-60")
         }
         minWidthClass="min-w-max"
+        csvFileName="launch-fatigue"
         empty={
           <EmptyState size="lg" title="No launched creatives match these filters." kind="filtered" />
         }

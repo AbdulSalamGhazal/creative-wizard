@@ -1,5 +1,5 @@
 import {
-  FilterStripSkeleton,
+  FilterBarSkeleton,
   HeaderSkeleton,
   KpiRowSkeleton,
   ChartCardSkeleton,
@@ -9,8 +9,8 @@ import {
 export default function FunnelLoading() {
   return (
     <div className="space-y-6">
-      <FilterStripSkeleton />
-      <HeaderSkeleton eyebrow right />
+      <HeaderSkeleton eyebrow />
+      <FilterBarSkeleton />
 
       {/* CPM · CTR · CvR large, the four steps smaller under them (9.5) */}
       <div className="space-y-3">

@@ -10,6 +10,14 @@ import type { Kpis } from "@/db/queries/performance";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/nav/link";
+import { Check } from "lucide-react";
+import {
+  BETTER_DIRECTION,
+  betterSide,
+  formatChange,
+  isDirected,
+  relativeChange,
+} from "@/lib/compare-diff";
 
 type MetricKey = Exclude<keyof Kpis, "funnelCpm" | "funnelCtr">;
 
@@ -97,8 +105,43 @@ export const selectionText = (parts: readonly CompareSelectionPart[]): string =>
  * retired and its values were NOT migrated, as the Library's and Store orders'
  * were not.
  */
+/**
+ * A row of the table: a side, or (Ads list 14.16) a later side's difference
+ * against Side A — "B vs A", the % change in every column.
+ */
+type TotalsRow = CompareSideTotals & {
+  /** Set on a difference row: the side it is measured against (Side A). */
+  vs?: CompareSideTotals;
+  /** The side's position, for its colour (a difference row: its own side's). */
+  index: number;
+};
+
 export function CompareTotalsTable({ sides }: { sides: CompareSideTotals[] }) {
-  const columns = useMemo<DataColumn<CompareSideTotals>[]>(
+  // The sides, then one "B vs A" row per later side — under them, so the
+  // pairing the colours and the chart rely on is untouched.
+  const rows = useMemo<TotalsRow[]>(() => {
+    const own = sides.map((s, index) => ({ ...s, index }));
+    const base = sides[0];
+    if (!base || sides.length < 2) return own;
+    const diffs = sides.slice(1).map((s, i) => ({
+      ...s,
+      label: `${shortLabel(s.label)} vs ${shortLabel(base.label)}`,
+      vs: base,
+      index: i + 1,
+    }));
+    return [...own, ...diffs];
+  }, [sides]);
+  // The better side per judged metric (rates up, costs down; volumes none).
+  const best = useMemo(() => {
+    const m = new Map<MetricKey, number | null>();
+    for (const c of COLUMNS) {
+      if (!isDirected(c.key)) continue;
+      m.set(c.key, betterSide(sides.map((s) => s.totals[c.key]), BETTER_DIRECTION[c.key]));
+    }
+    return m;
+  }, [sides]);
+
+  const columns = useMemo<DataColumn<TotalsRow>[]>(
     () => [
       {
         key: "label",
@@ -108,13 +151,12 @@ export function CompareTotalsTable({ sides }: { sides: CompareSideTotals[] }) {
         render: (s) => (
           <span className="inline-flex items-center gap-2 whitespace-nowrap font-medium text-ink">
             <span
-              className="h-2 w-2 shrink-0 rounded-sm"
+              className={s.vs ? "h-2 w-2 shrink-0 rounded-sm opacity-40" : "h-2 w-2 shrink-0 rounded-sm"}
               style={{
-                background:
-                  COMPARE_COLORS[sides.indexOf(s) % COMPARE_COLORS.length],
+                background: COMPARE_COLORS[s.index % COMPARE_COLORS.length],
               }}
             />
-            {s.label}
+            <span className={s.vs ? "font-normal text-ink-2" : undefined}>{s.label}</span>
           </span>
         ),
         csv: (s) => s.label,
@@ -123,7 +165,8 @@ export function CompareTotalsTable({ sides }: { sides: CompareSideTotals[] }) {
         key: "selection",
         label: "Selection",
         align: "left",
-        render: (s) => (
+        render: (s) =>
+          s.vs ? null : (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-ink-3">
             {s.selection.map((p, i) => (
               <span key={i} className="inline-flex items-center gap-1.5">
@@ -146,21 +189,44 @@ export function CompareTotalsTable({ sides }: { sides: CompareSideTotals[] }) {
             ))}
           </span>
         ),
-        csv: (s) => selectionText(s.selection),
+        csv: (s) => (s.vs ? "" : selectionText(s.selection)),
       },
-      ...COLUMNS.map<DataColumn<CompareSideTotals>>((c) => ({
+      ...COLUMNS.map<DataColumn<TotalsRow>>((c) => ({
         key: c.key,
         label: c.label,
         align: "right",
-        render: (s) => (
-          <span className={c.strong ? "text-ink" : "text-ink-2"}>
-            {c.fmt(s.totals[c.key])}
-          </span>
-        ),
-        csv: (s) => s.totals[c.key],
+        render: (s) => {
+          if (s.vs) {
+            const change = relativeChange(s.vs.totals[c.key], s.totals[c.key]);
+            return (
+              <span className="text-ink-2" title={`${s.label}: ${c.fmt(s.totals[c.key])} vs ${c.fmt(s.vs.totals[c.key])}`}>
+                {formatChange(change)}
+              </span>
+            );
+          }
+          const isBest = best.get(c.key) === s.index;
+          return (
+            <span
+              className={
+                "inline-flex items-center justify-end gap-1 " +
+                (isBest ? "font-medium text-ink" : c.strong ? "text-ink" : "text-ink-2")
+              }
+            >
+              {isBest && (
+                <Check className="h-3 w-3 shrink-0 text-brand" aria-hidden />
+              )}
+              {c.fmt(s.totals[c.key])}
+              {isBest && <span className="sr-only"> (the better of the sides)</span>}
+            </span>
+          );
+        },
+        csv: (s) =>
+          // A difference row's cell reads as on screen ("+25.0%"), not a bare
+          // fraction under a money header.
+          s.vs ? formatChange(relativeChange(s.vs.totals[c.key], s.totals[c.key])) : s.totals[c.key],
       })),
     ],
-    [sides],
+    [best],
   );
 
   const columnKeys = columns.filter((c) => !c.pinned).map((c) => c.key);
@@ -174,13 +240,19 @@ export function CompareTotalsTable({ sides }: { sides: CompareSideTotals[] }) {
   return (
     <DataTable
       columns={columns}
-      rows={sides}
+      rows={rows}
       rowKey={(s) => s.label}
       {...cols.tableProps}
       minWidthClass="min-w-max"
+      csvFileName="compare"
       empty={
         <EmptyState size="sm" title="Pick a side to compare." />
       }
     />
   );
+}
+
+/** "Side B" → "B": the difference row says "B vs A". */
+function shortLabel(label: string): string {
+  return label.replace(/^Side\s+/, "");
 }

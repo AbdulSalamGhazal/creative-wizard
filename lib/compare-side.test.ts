@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CompareDimensionRow } from "@/db/queries/performance";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
-import { pruneBelow, sideFilter, type SidePicks } from "@/lib/compare-side";
+import { fitsExtras, pruneBelow, sideFilter, type SideExtras, type SidePicks } from "@/lib/compare-side";
 import { OWN_LANDING_PAGE } from "@/validators/compare";
 
 const RANGE = { from: "2026-03-01", to: "2026-03-31" };
@@ -30,6 +30,10 @@ const dim = (
   creativeId,
   creativeName: creativeId,
   productName: "Watch",
+  // c2 is the other product's image, with the "gift" angle.
+  productId: creativeId === "c2" ? "prod-2" : "prod-1",
+  creativeType: creativeId === "c2" ? "image" : "video",
+  creativeAngles: creativeId === "c2" ? ["gift"] : ["price"],
   landingPageId,
   landingPageName: landingPageId,
   landingPageCode: landingPageId,
@@ -91,5 +95,34 @@ describe("pruneBelow", () => {
   it("widening a level keeps every pick that still fits", () => {
     const s = side({ campaigns: ["TT ➤ One"], creatives: ["c1"], landingPages: ["lp1"] });
     expect(pruneBelow(s, "platforms", DIMS)).toEqual(s);
+  });
+});
+
+describe("the folded picks (14.9)", () => {
+  const none: SideExtras = { products: [], types: [], angles: [] };
+
+  it("empty picks fit every row; each narrows, and they AND", () => {
+    expect(DIMS.every((d) => fitsExtras(d, none))).toBe(true);
+    expect(DIMS.filter((d) => fitsExtras(d, { ...none, types: ["image"] })).map((d) => d.creativeId)).toEqual(["c2"]);
+    expect(DIMS.filter((d) => fitsExtras(d, { ...none, angles: ["price"] })).map((d) => d.creativeId)).toEqual(["c1", "c1"]);
+    expect(DIMS.filter((d) => fitsExtras(d, { products: ["prod-1"], types: ["image"], angles: [] }))).toEqual([]);
+  });
+
+  it("reach the server filter", () => {
+    expect(
+      sideFilter({ ...side(), products: ["prod-1"], types: ["video"], angles: ["price"] }, RANGE, false),
+    ).toMatchObject({ productIds: ["prod-1"], types: ["video"], angles: ["price"] });
+    expect(sideFilter({ ...side(), ...none }, RANGE, false)).toMatchObject({
+      productIds: undefined,
+      types: undefined,
+      angles: undefined,
+    });
+  });
+
+  it("a change there drops every level pick that no longer fits", () => {
+    const s = { ...side({ campaigns: ["Meta ➤ One (IG)", "Meta ➤ Two (IG)"], creatives: ["c1", "c2"] }), ...none, types: ["image" as const] };
+    const next = pruneBelow(s, "extras", DIMS);
+    expect(next.campaigns).toEqual(["Meta ➤ Two (IG)"]);
+    expect(next.creatives).toEqual(["c2"]);
   });
 });

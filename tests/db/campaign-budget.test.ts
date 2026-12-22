@@ -144,7 +144,7 @@ describe("recording and reading a budget", () => {
 describe("leaving with a batch or an ad set", () => {
   it("rollback removes the batch's budgets", async () => {
     await record([draft()]);
-    await record([draft({ date: "2026-01-02", amount: 175 })], null); // an upsert: no batch
+    await record([draft({ date: "2026-01-02", amount: 175 })], null); // a budget with no batch
     expect((await rollbackBatch(BATCH_A)).ok).toBe(true);
     const left = await observationsOf(PARENT_1);
     expect(left.map((o) => Number(o.amount))).toEqual([175]);

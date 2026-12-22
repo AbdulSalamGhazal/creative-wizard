@@ -54,16 +54,20 @@ describe("FilterStrip's Clear clears tier-2 only (D19)", () => {
       expect(STRIP_TIER2_KEYS as readonly string[]).not.toContain(k);
     expect(STRIP_FILTER_KEYS).toContain("platforms");
   });
-  it("the strip's clearAll deletes exactly STRIP_TIER2_KEYS", () => {
+  it("the strip's tier-2 defs are exactly STRIP_TIER2_KEYS — the shell's Clear clears those", () => {
+    // On FilterShell since 2026-12 (Ads list 18.14): Clear is the shell's, and
+    // it clears the defs and nothing else — so the defs ARE the tier-2 set.
     const src = readFileSync(path.join(ROOT, "components/filters/filter-strip.tsx"), "utf8");
-    const body = src.slice(src.indexOf("const clearAll"), src.indexOf("};", src.indexOf("const clearAll")));
-    expect(body).toContain("STRIP_TIER2_KEYS");
-    expect(body).not.toMatch(/delete\("(from|to|includeExcluded|platforms)"\)/);
+    expect(src).toContain("<FilterShell");
+    const defs = src.slice(src.indexOf("const filters: FilterDef[]"), src.indexOf("return (", src.indexOf("const filters: FilterDef[]")));
+    const keys = [...defs.matchAll(/key: "(\w+)"/g)].map((m) => m[1]);
+    expect(keys).toEqual([...STRIP_TIER2_KEYS]);
   });
   it("the strip writes through useFilterParams (remembered filters, D20)", () => {
     const src = readFileSync(path.join(ROOT, "components/filters/filter-strip.tsx"), "utf8");
     expect(src).toContain("useFilterParams(resolvedFilters)");
-    expect(src).toContain("setPersistedKeys(");
+    // Only the filters this page's queries apply are remembered.
+    expect(src.match(/persist: remembered\.includes\(/g)?.length).toBe(STRIP_TIER2_KEYS.length);
     expect(src).not.toContain("router.replace");
   });
   it("every FilterStrip page resolves its remembered filters on the server", () => {

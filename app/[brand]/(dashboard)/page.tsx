@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { Badge } from "@/components/ui/badge";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import {
@@ -98,47 +97,27 @@ export default async function OverviewPage({
   const changeSort = changeSortSchema.parse(pickFirst(params.changeSort));
   const dimension: BreakdownDimension = singlePlatform ? levelDimension(level) : "platform";
 
-  // The platforms' NAMES, never the stored keys ("instagram") — copy rule.
-  const platformsBadge =
-    parsed.platforms.length > 0
-      ? parsed.platforms.map((p) => PLATFORM_LABEL[p]).join(", ")
-      : "all platforms";
-
   // ONE KPI fetch for the tiles AND the funnel card (W2-3) — started here,
   // awaited by both sections.
   const kpis = dashboardKpis(filters);
 
   return (
-    <PageShell
-      filterStrip={
-        <FilterStrip
-          includeExcludedDefault={includeExcluded}
-          products={products}
-          angles={angles}
-          defaultFrom={from}
-          defaultTo={to}
-          resolvedFilters={resolved}
-        />
-      }
-    >
+    <PageShell>
       <PageHeader
         title="Overview"
         rightSlot={
-          <div className="flex max-w-full flex-wrap items-center gap-2">
-            {/* One platform picked → its breakdowns go one level deeper, and
-                this says (and switches) which level. */}
-            {singlePlatform && <LevelSwitch level={level} />}
-            {/* Wraps on a phone: on one line it ran ~11px past a 375px frame.
-                Phone only (R-049): on desktop the strip right above shows the
-                range and platforms, and the Excluded toggle states itself. */}
-            <Badge
-              variant="outline"
-              className="h-auto max-w-full whitespace-normal rounded-md text-left text-ink-3 lg:hidden"
-            >
-              {from} → {to} · {platformsBadge}
-            </Badge>
-          </div>
+          // One platform picked → its breakdowns go one level deeper, and
+          // this says (and switches) which level.
+          singlePlatform ? <LevelSwitch level={level} /> : undefined
         }
+      />
+      <FilterStrip
+        includeExcludedDefault={includeExcluded}
+        products={products}
+        angles={angles}
+        defaultFrom={from}
+        defaultTo={to}
+        resolvedFilters={resolved}
       />
 
       {/* STREAMED (D11, 2026-10): the tiles need ~7 of the page's queries and

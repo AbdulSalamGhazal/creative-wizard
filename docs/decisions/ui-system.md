@@ -292,8 +292,8 @@ and as-you-type name validation.
 
 **Page anatomy and copy**
 - **A tabbed page keeps its own name as the h1** (R-113). **Header first,
-  then the FilterShell bar**; FilterStrip pages keep PageShell's
-  `filterStrip` slot (R-043).
+  then the FilterShell bar** — the FilterStrip pages too, since 18.14
+  (2026-12); PageShell has no `filterStrip` slot any more (R-043).
 - **A header never restates a control's state on desktop:** no range,
   platform, Excluded or sort recap beside the bar that shows it (R-049,
   R-044, R-063).
@@ -529,12 +529,11 @@ as it stood before the restructure.*
     tables-columns.md).
   - **Page shell = `PageShell` + `PageHeader`** (`components/layout/`). Every
     route renders `<PageShell>` (space-y-6 + a width lane: `full`/`admin`=4xl/
-    `form`=2xl/`import`=3xl + an optional full-bleed `filterStrip` slot that owns
-    the old `-mx-6 -mt-6` hack) wrapping `<PageHeader eyebrow? backLink? title
-    subtitle? rightSlot?>`. Don't hand-roll a page header or the filter-strip
-    full-bleed again.
+    `form`=2xl/`import`=3xl; its full-bleed `filterStrip` slot was removed in
+    2026-12, 18.14) wrapping `<PageHeader eyebrow? backLink? title
+    subtitle? rightSlot?>`. Don't hand-roll a page header.
   - **Every route ships a tailored `loading.tsx`** composed from
-    `components/layout/page-skeletons.tsx` (FilterStrip/FilterBar/Header/KpiRow/
+    `components/layout/page-skeletons.tsx` (FilterBar/Header/KpiRow/
     ChartCard/Table skeletons) — mirror the real page's shape, not a generic box.
   - **`ChartTooltip`** (`components/charts/chart-tooltip.tsx`) is the one Recharts
     tooltip surface (frosted popover); pass `className` for a width cap. Its

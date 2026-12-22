@@ -431,6 +431,7 @@ export function CreativeCampaignsTable({ campaigns, platforms, subject = "creati
           onSort={onSort}
           {...cols.tableProps}
           showTotals
+          csvFileName="creative-platforms"
           empty={empty}
         />
       )}

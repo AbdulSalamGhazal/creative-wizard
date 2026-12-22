@@ -1,5 +1,5 @@
 import {
-  FilterStripSkeleton,
+  FilterBarSkeleton,
   HeaderSkeleton,
 } from "@/components/layout/page-skeletons";
 import {
@@ -12,8 +12,8 @@ import {
 export default function DashboardLoading() {
   return (
     <div className="space-y-6">
-      <FilterStripSkeleton />
-      <HeaderSkeleton right />
+      <HeaderSkeleton />
+      <FilterBarSkeleton />
       <DashboardMetricsSkeleton />
       <OverviewSectionSkeleton />
     </div>

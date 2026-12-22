@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/format";
 import { auth, can } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
-import { RollbackButton } from "@/components/upload/rollback-button";
+import { RollbackButton, RollbackRefused } from "@/components/upload/rollback-button";
 import { CleanupTool } from "@/components/cleanup/cleanup-tool";
 import {
   listAccountCampaigns,
@@ -14,7 +14,7 @@ import {
 import { listCreativeOptions } from "@/db/queries/creatives";
 import { listAllProductOptions } from "@/db/queries/products";
 import { listUploadBatches } from "@/db/queries/uploads";
-import { ROLLBACK_WINDOW_HOURS, withinRollbackWindow } from "@/lib/upload-batches";
+import { ROLLBACK_WINDOW_HOURS, updateOnly, withinRollbackWindow } from "@/lib/upload-batches";
 import { BatchHistoryTable } from "@/components/upload/batch-history-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -120,15 +120,21 @@ export default async function UploadsPage({
           rolledBackAt: r.rolledBackAt?.toISOString() ?? null,
           rolledBackBy: r.rolledBackByName,
           rows: r.rowsImported,
+          updated: r.rowsUpdated,
           status: r.status,
+          rollbackRefused: updateOnly(r),
           rollback:
             canRollback && r.status === "active" && withinRollbackWindow(r.uploadedAt) ? (
+              updateOnly(r) ? (
+                <RollbackRefused />
+              ) : (
               <RollbackButton
                 batchId={r.id}
                 fileName={r.fileName}
                 rowCount={r.rowsImported}
                 updatedSince={updatedSinceByBatch.get(r.id) ?? 0}
               />
+              )
             ) : null,
         }))}
         empty={

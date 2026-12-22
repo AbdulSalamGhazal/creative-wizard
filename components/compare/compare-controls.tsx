@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/lib/brand-nav";
 import { useNavTransition } from "@/lib/nav-progress";
@@ -19,9 +20,16 @@ import {
 } from "@/components/ui/command";
 import { DateRangePicker } from "@/components/filters/date-range-picker";
 import { COMPARE_COLORS } from "@/components/charts/compare-chart";
-import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
+import { PLATFORM_COLOR, PLATFORM_LABEL, TYPE_OPTIONS } from "@/lib/palette";
 import { AD_NETWORK_LABEL } from "@/lib/campaign";
-import { SIDE_LEVELS, pruneBelow, type SideLevel } from "@/lib/compare-side";
+import {
+  SIDE_EXTRAS,
+  SIDE_LEVELS,
+  fitsExtras,
+  pruneBelow,
+  type SideExtra,
+  type SideLevel,
+} from "@/lib/compare-side";
 import { joinCsvText } from "@/lib/csv-params";
 import { cn } from "@/lib/utils";
 import type { CompareDimensionRow } from "@/db/queries/performance";
@@ -94,7 +102,19 @@ export function CompareControls({ dimensions, sides, from, to, range, includeExc
   const addSideC = () => update((p) => p.set("sides", "3"));
   const removeSideC = () =>
     update((p) => {
-      ["sides", "cPlatforms", "cParents", "cCampaigns", "cCreatives", "cLandingPages", "cFrom", "cTo"].forEach(
+      [
+        "sides",
+        "cPlatforms",
+        "cParents",
+        "cCampaigns",
+        "cCreatives",
+        "cLandingPages",
+        "cProducts",
+        "cTypes",
+        "cAngles",
+        "cFrom",
+        "cTo",
+      ].forEach(
         (k) => p.delete(k),
       );
     });
@@ -175,22 +195,54 @@ function SideCard({
   onRemove?: () => void;
 }) {
   const prefix = side.key;
-  const platformOpts = uniq(dimensions.map((d) => d.platform)) as Platform[];
-  // A pick that changes one level drops the picks below it that no longer
-  // fit, in the same navigation (`pruneBelow`).
-  const pick = (level: SideLevel, v: string) => {
-    const next = pruneBelow({ ...side, [level]: toggle(side[level], v) }, level, dimensions);
+  const paramOf = (l: string) => `${prefix}${l[0]!.toUpperCase()}${l.slice(1)}`;
+  /** One navigation: every level and folded pick of the side. */
+  const writeSide = (next: CompareSide) =>
     setParams(
       Object.fromEntries(
-        SIDE_LEVELS.map((l) => [`${prefix}${l[0]!.toUpperCase()}${l.slice(1)}`, next[l]]),
+        [...SIDE_LEVELS, ...SIDE_EXTRAS].map((l) => [paramOf(l), next[l] as string[]]),
       ),
     );
-  };
+  // A pick that changes one level drops the picks below it that no longer
+  // fit, in the same navigation (`pruneBelow`).
+  const pick = (level: SideLevel, v: string) =>
+    writeSide(pruneBelow({ ...side, [level]: toggle(side[level], v) }, level, dimensions));
+  /** A folded pick (14.9) sits above every level, so it may prune them all. */
+  const pickExtra = (extra: SideExtra, v: string) =>
+    writeSide(
+      pruneBelow(
+        { ...side, [extra]: toggle(side[extra] as string[], v) } as CompareSide,
+        "extras",
+        dimensions,
+      ),
+    );
+
+  // The folded picks' options, from every row Compare covers.
+  const productOpts: Option[] = [];
+  const productSeen = new Set<string>();
+  const angleSet = new Set<string>();
+  for (const d of dimensions) {
+    if (!productSeen.has(d.productId)) {
+      productSeen.add(d.productId);
+      productOpts.push({ value: d.productId, label: d.productName });
+    }
+    for (const a of d.creativeAngles) angleSet.add(a);
+  }
+  productOpts.sort((x, y) => x.label.localeCompare(y.label));
+  const angleOpts: Option[] = [...angleSet]
+    .sort((x, y) => x.localeCompare(y))
+    .map((a) => ({ value: a, label: a }));
+  const extrasSet = side.products.length + side.types.length + side.angles.length;
+  // Folded by default (14.9), so the list stays short; a side that already
+  // uses one opens with it showing.
+  const [moreOpen, setMoreOpen] = useState(extrasSet > 0);
+  const scoped = extrasSet > 0 ? dimensions.filter((d) => fitsExtras(d, side)) : dimensions;
+  const platformOpts = uniq(scoped.map((d) => d.platform)) as Platform[];
 
   // Cascading, top to bottom: Platform → Campaign → Ad set → Creative →
   // Landing page. Each level's options reflect what is picked above it; an
   // empty level = "all".
-  const platformPool = dimensions.filter(
+  const platformPool = scoped.filter(
     (d) => side.platforms.length === 0 || side.platforms.includes(d.platform),
   );
   // CAMPAIGNS (2026-11): one option per campaign, named with its network — a
@@ -368,6 +420,45 @@ function SideCard({
         selected={side.landingPages}
         onToggle={(v) => pick("landingPages", v)}
       />
+
+      {/* Product · Type · Angle — folded away by default (14.9). */}
+      <button
+        type="button"
+        onClick={() => setMoreOpen((o) => !o)}
+        aria-expanded={moreOpen}
+        className="inline-flex items-center gap-1 text-[11px] text-ink-2 hover:text-ink transition-colors"
+      >
+        <ChevronDown
+          className={cn("w-3 h-3 transition-transform", !moreOpen && "-rotate-90")}
+        />
+        Product · Type · Angle
+        {!moreOpen && extrasSet > 0 && (
+          <span className="tabular-nums text-ink">({extrasSet})</span>
+        )}
+      </button>
+      {moreOpen && (
+        <div className="space-y-2.5">
+          <MultiSelect
+            label="Product"
+            options={productOpts}
+            selected={side.products}
+            onToggle={(v) => pickExtra("products", v)}
+            fallbackLabel="Unavailable product"
+          />
+          <MultiSelect
+            label="Type"
+            options={TYPE_OPTIONS}
+            selected={side.types}
+            onToggle={(v) => pickExtra("types", v)}
+          />
+          <MultiSelect
+            label="Angle"
+            options={angleOpts}
+            selected={side.angles}
+            onToggle={(v) => pickExtra("angles", v)}
+          />
+        </div>
+      )}
     </div>
   );
 }

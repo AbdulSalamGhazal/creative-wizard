@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { defaultDateRange } from "@/lib/date-presets";
@@ -111,29 +110,20 @@ export default async function FunnelPage({
   ]);
 
   return (
-    <PageShell
-      filterStrip={
-        <FilterStrip
-          includeExcludedDefault={includeExcluded}
-          products={products}
-          angles={angles}
-          defaultFrom={from}
-          defaultTo={to}
-          applies={applies}
-          resolvedFilters={resolved}
-          platformScope="creative"
-        />
-      }
-    >
+    <PageShell>
       <PageHeader
         eyebrow="Main metrics"
         title="Funnel"
-        rightSlot={
-          // Phone only (R-049): the strip shows the range on desktop.
-          <Badge variant="outline" className="text-ink-3 lg:hidden">
-            {from} → {to}
-          </Badge>
-        }
+      />
+      <FilterStrip
+        includeExcludedDefault={includeExcluded}
+        products={products}
+        angles={angles}
+        defaultFrom={from}
+        defaultTo={to}
+        applies={applies}
+        resolvedFilters={resolved}
+        platformScope="creative"
       />
 
       {/* One quiet line, stated once for the whole page: every query here
