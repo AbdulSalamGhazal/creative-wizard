@@ -937,6 +937,35 @@ export const userFilterPrefs = pgTable(
  * Deliberately NOT audited: preference churn, like filters and notification
  * reads. Tenant table (§4.1).
  */
+/**
+ * A person's own Canvas (2026-12, Ads list 8.18–8.21): where they moved the
+ * network layout's boxes — one map per level, node id → [x, y] — and which
+ * numbers a box shows. One row per (person, brand). Personal arrangement, not
+ * data: the graph itself stays facts, never edited.
+ */
+export const userCanvasPrefs = pgTable(
+  "user_canvas_prefs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: accountId(),
+    /** Ad sets level (`c:` and `k:` node ids). */
+    adsetPositions: jsonb("adset_positions").notNull().default(sql`'{}'::jsonb`),
+    /** Campaigns level (`p:` and `k:` node ids). */
+    campaignPositions: jsonb("campaign_positions").notNull().default(sql`'{}'::jsonb`),
+    /** The ticked box numbers; NULL = never chosen (the default). */
+    boxFields: text("box_fields").array(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    // Also the read's index: the page reads one row per (person, brand).
+    userAccountUnique: uniqueIndex("user_canvas_prefs_user_account_idx").on(t.userId, t.accountId),
+  }),
+);
+
 export const userTablePrefs = pgTable(
   "user_table_prefs",
   {

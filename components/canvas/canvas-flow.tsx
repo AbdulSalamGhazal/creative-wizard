@@ -13,13 +13,13 @@ import {
   useReactFlow,
   useStore,
   type Edge,
+  type NodeChange,
   type Node,
   type NodeProps,
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { CircleHelp, Film, Image as ImageIcon, Layers, Search, X } from "lucide-react";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { CircleHelp, Film, Image as ImageIcon, Layers, RotateCcw, Search, X } from "lucide-react";
 import { PriorityStars } from "@/components/creative/priority-stars";
 import { PLATFORM_COLOR, PLATFORM_LABEL, RATE_COLOR } from "@/lib/palette";
 import {
@@ -40,6 +40,9 @@ import {
 } from "@/lib/campaign-status";
 import { int, longDate, pct1, roas, usd, usd0, usdCompact } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { safeAction } from "@/lib/action-failure";
+import { toastActionFailure } from "@/lib/action-toast";
+import { resetCanvasPositions, saveCanvasPositions } from "@/app/actions/canvas";
 import {
   AngleHeaderView,
   ChipNodeView,
@@ -49,9 +52,13 @@ import {
 import {
   ANGLE_HEADER_HEIGHT,
   ANGLE_HEADER_WIDTH,
-  CANVAS_NODE_HEIGHT,
   CANVAS_NODE_WIDTH,
+  canvasBoxHeight,
   canvasLevelNoun,
+  hasNumbersRow,
+  withSavedPositions,
+  type CanvasBoxField,
+  type CanvasPositions,
   canvasNodeSizes,
   isAngleHeaderId,
   clusterBoxes,
@@ -63,6 +70,7 @@ import {
   edgeWidth,
   focusFor,
   tripartiteBoxes,
+  type CanvasBox,
   type CanvasCluster,
   type CanvasLevel,
   type CanvasSide,
@@ -80,8 +88,8 @@ import { AD_NETWORK_LABEL, isAdNetwork } from "@/lib/campaign";
 /**
  * The Network view: campaigns left, creatives right, an edge wherever a
  * creative SPENT inside a campaign in the range. Every tool here is a VIEWING
- * tool — nodes aren't draggable (these are facts, not a whiteboard), nothing
- * connects, nothing is saved.
+ * tool — nothing connects and no fact is edited; the network's boxes drag,
+ * and a drop saves only that person's own arrangement (8.18/8.19).
  *
  * This module is the ONLY importer of @xyflow/react, and the page loads it
  * with `next/dynamic` — so the library ships on /canvas and nowhere else.
@@ -117,7 +125,13 @@ const networkLabel = (network: string | null) =>
 const TYPE_ICON = { video: Film, image: ImageIcon, slides: Layers } as const;
 
 /** `scale` is the box's size factor (spend); `side` is a creative's flank. */
-type FlowNode = Node<{ node: CanvasNode; scale: number; side: CanvasSide | null }>;
+type FlowNode = Node<{
+  node: CanvasNode;
+  scale: number;
+  side: CanvasSide | null;
+  /** The numbers this person's boxes show (8.21). */
+  fields: readonly CanvasBoxField[];
+}>;
 /**
  * Any node on the canvas. `entityId` is the campaign/creative a node STANDS
  * FOR — itself in the network view, the header's or chip's entity in a cluster
@@ -135,19 +149,22 @@ const HANDLE = "!h-1 !w-1 !min-w-0 !border-0 !bg-transparent !opacity-0";
 // STATUS BORDER is the headline signal: 2px in the status color. The status
 // WORD rides inside as well — a second color-coded dot would tell a
 // colorblind reader nothing the border hadn't already failed to.
-const SHELL = "rounded-lg border-2 bg-surface px-3 py-2 shadow-sm";
+const SHELL = "rounded-lg border-2 bg-surface shadow-sm";
 
 /**
  * The node body is laid out ONCE at the base size and scaled as a whole, so
  * size-by-spend grows the box and its type together and reads as one signal.
+ * Its base height follows what the box shows (`canvasBoxHeight`).
  */
 function Body({
   scale,
+  height,
   borderColor,
   className,
   children,
 }: {
   scale: number;
+  height: number;
   borderColor: string;
   className?: string;
   children: React.ReactNode;
@@ -157,7 +174,7 @@ function Body({
       className={cn(SHELL, className)}
       style={{
         width: CANVAS_NODE_WIDTH,
-        height: CANVAS_NODE_HEIGHT,
+        height,
         transform: `scale(${scale})`,
         transformOrigin: "top left",
         borderColor,
@@ -168,58 +185,119 @@ function Body({
   );
 }
 
+/**
+ * The numbers row (8.21): ROAS, CPA, conversions — whichever are ticked —
+ * from the node's own range sums, the inspector's arithmetic (no new number).
+ */
+function NumbersRow({
+  fields,
+  spend,
+  conversions,
+  revenue,
+}: {
+  fields: readonly CanvasBoxField[];
+  spend: number;
+  conversions: number;
+  revenue: number;
+}) {
+  if (!hasNumbersRow(fields)) return null;
+  return (
+    <div className="mt-1 flex items-center gap-2.5 text-[10px] tabular-nums text-ink-2">
+      {fields.includes("roas") && (
+        <span>
+          <span className="text-ink-3">ROAS </span>
+          {roas(spend > 0 ? revenue / spend : null)}
+        </span>
+      )}
+      {fields.includes("cpa") && (
+        <span>
+          <span className="text-ink-3">CPA </span>
+          {usd(conversions > 0 ? spend / conversions : null)}
+        </span>
+      )}
+      {fields.includes("conversions") && (
+        <span>
+          <span className="text-ink-3">Conv. </span>
+          {int(conversions)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * An AD SET or CAMPAIGN box (8.17): a header band in its platform's colour
+ * carries the name — what tells it from a creative's plain, picture-led card
+ * at a glance. The border stays the status colour (8.14).
+ */
 const CampaignNodeView = memo(function CampaignNodeView({
   data,
 }: NodeProps<FlowNode>) {
   const n = data.node as CanvasCampaignNode;
+  const f = data.fields;
+  const height = canvasBoxHeight(f);
   return (
     <>
       {/* Left flank feeds IN; the right flank is fed from OUT. */}
       <Handle id="in" type="target" position={Position.Left} className={HANDLE} isConnectable={false} />
-      <Body scale={data.scale} borderColor={CAMPAIGN_STATUS_DOT[n.status]}>
-        <div className="flex items-center gap-1.5">
-          <PlatformDot platform={n.platform as PlatformKey} size="sm" />
-          <span className="truncate text-xs font-medium text-ink" title={n.name}>
+      <Body
+        scale={data.scale}
+        height={height}
+        borderColor={CAMPAIGN_STATUS_DOT[n.status]}
+        className="overflow-hidden"
+      >
+        <div
+          className="flex h-[22px] items-center gap-1.5 px-2.5 text-on-fill"
+          style={{ background: platformColor(n.platform) }}
+        >
+          <span className="truncate text-xs font-medium" title={n.name}>
             {n.name}
           </span>
           <LaunchedTag on={n.launchedOn} />
         </div>
-        <div className="mt-1.5 flex items-center gap-1.5">
-          {/* An ad set carries ONE objective; a campaign's ad sets may carry
-              several, so its chip says WHERE it runs and how many it has —
-              the network is also what tells two same-named campaigns apart. */}
-          <Chip
-            className="min-w-0 shrink"
-            // The count is the REGISTRY's (every ad set under the campaign,
-            // spending or not); the objectives are theirs.
-            title={
-              n.level === "campaign"
-                ? `${int(n.adSets)} ad set${n.adSets === 1 ? "" : "s"} registered under this campaign · ${n.objective}`
-                : undefined
-            }
-          >
-            <span className="truncate tabular-nums">
-              {n.level === "campaign"
-                ? `${networkLabel(n.network)}${int(n.adSets)} ad set${n.adSets === 1 ? "" : "s"}`
-                : n.objective}
-            </span>
-          </Chip>
-          <span className="shrink-0 text-[10px] text-ink-2">
-            {CAMPAIGN_STATUS_LABEL[n.status]}
-          </span>
-          <span
-            className={cn(
-              "shrink-0 text-[10px] tabular-nums",
-              n.liveChildren === 0 ? "text-warn" : "text-ink-2",
+        <div className="px-2.5 pt-1">
+          <div className="flex items-center gap-1.5">
+            {/* An ad set carries ONE objective; a campaign's ad sets may carry
+                several, so its chip says WHERE it runs and how many it has —
+                the network is also what tells two same-named campaigns apart. */}
+            <Chip
+              className="min-w-0 shrink"
+              // The count is the REGISTRY's (every ad set under the campaign,
+              // spending or not); the objectives are theirs.
+              title={
+                n.level === "campaign"
+                  ? `${int(n.adSets)} ad set${n.adSets === 1 ? "" : "s"} registered under this campaign · ${n.objective}`
+                  : undefined
+              }
+            >
+              <span className="truncate tabular-nums">
+                {n.level === "campaign"
+                  ? `${networkLabel(n.network)}${int(n.adSets)} ad set${n.adSets === 1 ? "" : "s"}`
+                  : n.objective}
+              </span>
+            </Chip>
+            {f.includes("status") && (
+              <span className="shrink-0 text-[10px] text-ink-2">
+                {CAMPAIGN_STATUS_LABEL[n.status]}
+              </span>
             )}
-            title={`${n.liveChildren} of ${n.totalChildren} creatives currently spending here`}
-            aria-label={`${n.liveChildren} of ${n.totalChildren} creatives currently spending here`}
-          >
-            {n.liveChildren}/{n.totalChildren}
-          </span>
-          <span className="ml-auto shrink-0 text-xs tabular-nums text-ink">
-            {usdCompact(n.spend)}
-          </span>
+            <span
+              className={cn(
+                "shrink-0 text-[10px] tabular-nums",
+                n.liveChildren === 0 ? "text-warn" : "text-ink-2",
+              )}
+              title={`${n.liveChildren} of ${n.totalChildren} creatives currently spending here`}
+              aria-label={`${n.liveChildren} of ${n.totalChildren} creatives currently spending here`}
+            >
+              {n.liveChildren}/{n.totalChildren}
+            </span>
+            {f.includes("spend") && (
+              <span className="ml-auto shrink-0 text-xs tabular-nums text-ink">
+                {usdCompact(n.spend)}
+              </span>
+            )}
+          </div>
+          <NumbersRow fields={f} spend={n.spend} conversions={n.conversions} revenue={n.revenue} />
         </div>
       </Body>
       <Handle id="out" type="source" position={Position.Right} className={HANDLE} isConnectable={false} />
@@ -231,6 +309,7 @@ const CreativeNodeView = memo(function CreativeNodeView({
   data,
 }: NodeProps<FlowNode>) {
   const n = data.node as CanvasCreativeNode;
+  const f = data.fields;
   const TypeIcon = TYPE_ICON[n.type];
   // The one handle faces the center: a LEFT-flank creative is an edge's
   // source (its right side), a RIGHT-flank one its target (its left side).
@@ -242,8 +321,9 @@ const CreativeNodeView = memo(function CreativeNodeView({
       )}
       <Body
         scale={data.scale}
+        height={canvasBoxHeight(f)}
         borderColor={STATUS_DOT[n.status]}
-        className="flex items-center gap-2"
+        className="flex items-center gap-2 px-3 py-2"
       >
         {n.thumbnailUrl && (
           // A background, not an <img>: a broken or slow thumbnail can't reflow
@@ -263,12 +343,18 @@ const CreativeNodeView = memo(function CreativeNodeView({
             <LaunchedTag on={n.launchedOn} />
           </div>
           <div className="mt-1.5 flex items-center gap-1.5">
-            <span className="shrink-0 text-[10px] text-ink-2">{STATUS_LABEL[n.status]}</span>
+            {f.includes("status") && (
+              <span className="shrink-0 text-[10px] text-ink-2">{STATUS_LABEL[n.status]}</span>
+            )}
             <PriorityStars value={n.priority} className="origin-left scale-90" />
-            <span className="ml-auto shrink-0 text-xs tabular-nums text-ink">
-              {n.spend > 0 ? usdCompact(n.spend) : "idle"}
-            </span>
+            {/* "idle" is the box's state (8.11), shown whatever is ticked. */}
+            {(f.includes("spend") || n.spend === 0) && (
+              <span className="ml-auto shrink-0 text-xs tabular-nums text-ink">
+                {n.spend > 0 ? usdCompact(n.spend) : "idle"}
+              </span>
+            )}
           </div>
+          <NumbersRow fields={f} spend={n.spend} conversions={n.conversions} revenue={n.revenue} />
         </div>
       </Body>
       {onLeft && (
@@ -349,6 +435,8 @@ interface Tip {
 
 function Flow({
   graph,
+  savedPositions,
+  boxFields,
   view,
   lens,
   rateRules,
@@ -360,6 +448,10 @@ function Flow({
   coveredBottom = 0,
 }: {
   graph: CanvasGraph;
+  /** This person's arrangement of the network layout at this level (8.19). */
+  savedPositions: CanvasPositions;
+  /** The numbers every box shows (8.21). */
+  boxFields: readonly CanvasBoxField[];
   view: CanvasViewMode;
   /** What a line (network) or a chip's stripe (clusters) is coloured by. */
   lens: CanvasLens;
@@ -395,7 +487,38 @@ function Flow({
     return m;
   }, [graph]);
 
-  const boxes = useMemo(() => tripartiteBoxes(graph), [graph]);
+  // The computed network layout (a box's size follows what it shows)…
+  const baseHeight = canvasBoxHeight(boxFields);
+  const computed = useMemo(() => tripartiteBoxes(graph, baseHeight), [graph, baseHeight]);
+  // …with this person's moves laid over it (8.18/8.19). `moved` starts as the
+  // saved map and takes every drag of this visit; a drop saves what moved.
+  const [moved, setMoved] = useState<CanvasPositions>(savedPositions);
+  const boxes = useMemo(() => withSavedPositions(computed, moved), [computed, moved]);
+  const onNodesChange = useCallback((changes: NodeChange[]) => {
+    const next: Record<string, readonly [number, number]> = {};
+    for (const c of changes) {
+      if (c.type === "position" && c.position) next[c.id] = [c.position.x, c.position.y];
+    }
+    if (Object.keys(next).length > 0) setMoved((prev) => ({ ...prev, ...next }));
+  }, []);
+  const saveMoved = useCallback(
+    (dropped: readonly Node[]) => {
+      const positions: Record<string, [number, number]> = {};
+      for (const n of dropped) positions[n.id] = [n.position.x, n.position.y];
+      if (Object.keys(positions).length === 0) return;
+      void safeAction(() => saveCanvasPositions({ level: graph.level, positions })).then((res) => {
+        if (!res.ok) toastActionFailure(res, "Couldn't save where that box sits.");
+      });
+    },
+    [graph.level],
+  );
+  const resetMoved = useCallback(() => {
+    setMoved({});
+    void safeAction(() => resetCanvasPositions({ level: graph.level })).then((res) => {
+      if (!res.ok) toastActionFailure(res, "Couldn't reset the arrangement.");
+    });
+  }, [graph.level]);
+  const hasMoves = Object.keys(moved).length > 0;
   // HOVER PRE-FOCUS: a lighter preview of click-focus. It never fights a real
   // focus — while one is active the hover id is simply ignored.
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -429,12 +552,12 @@ function Flow({
   const clusterLayout = useMemo(
     () => {
       if (view === "network") return null;
-      const entitySize = canvasNodeSizes(graph);
+      const entitySize = canvasNodeSizes(graph, baseHeight);
       return clusterBoxes(clusters, columns, (id) =>
         isAngleHeaderId(id) ? { width: ANGLE_HEADER_WIDTH, height: ANGLE_HEADER_HEIGHT } : entitySize(id),
       );
     },
-    [view, clusters, columns, graph],
+    [view, clusters, columns, graph, baseHeight],
   );
 
   const dim = useCallback(
@@ -494,6 +617,7 @@ function Flow({
             node: header,
             scale: headerBox.width / CANVAS_NODE_WIDTH,
             side: null,
+            fields: boxFields,
           },
           style: { opacity: dim(id), transition: "opacity 120ms" },
         });
@@ -513,18 +637,18 @@ function Flow({
       }
     }
     return out;
-  }, [clusterLayout, clusters, byId, dim, lens]);
+  }, [clusterLayout, clusters, byId, dim, lens, boxFields]);
 
   const networkNodes: AnyNode[] = useMemo(
     () =>
       view !== "network"
         ? []
         : [...graph.campaigns, ...graph.creatives].map((n) => {
-        const box = boxes.get(n.id) ?? {
+        const box: CanvasBox = boxes.get(n.id) ?? {
           x: 0,
           y: 0,
           width: CANVAS_NODE_WIDTH,
-          height: CANVAS_NODE_HEIGHT,
+          height: baseHeight,
         };
         return {
           id: n.id,
@@ -543,11 +667,12 @@ function Flow({
             node: n,
             scale: box.width / CANVAS_NODE_WIDTH,
             side: n.kind === "creative" ? creativeSide(n.type) : null,
+            fields: boxFields,
           },
           style: { opacity: dim(n.id), transition: "opacity 120ms" },
         };
       }),
-    [view, graph, boxes, dim],
+    [view, graph, boxes, dim, baseHeight, boxFields],
   );
   const nodes = view === "network" ? networkNodes : clusterNodes;
 
@@ -851,8 +976,14 @@ function Flow({
         fitViewOptions={{ padding: 0.15 }}
         minZoom={0.05}
         maxZoom={2}
-        // Facts, not a whiteboard: nothing drags, connects or selects.
-        nodesDraggable={false}
+        // The FACTS stay read-only — nothing connects or selects. The network's
+        // boxes move (8.18): a person's own arrangement, saved on drop. The
+        // grouped layouts arrange themselves (their columns follow the pane).
+        nodesDraggable={view === "network"}
+        onNodesChange={view === "network" ? onNodesChange : undefined}
+        onNodeDragStop={(_, __, dropped) => saveMoved(dropped)}
+        // A click that wobbles a pixel is still a click, not a move.
+        nodeDragThreshold={4}
         nodesConnectable={false}
         elementsSelectable={false}
         edgesFocusable={false}
@@ -904,7 +1035,11 @@ function Flow({
           nodeBorderRadius={4}
         />
 
-        <Panel position="top-left">
+        <Panel
+          position="top-left"
+          // Clear of the zoom controls: on a phone, Reset wraps under the search.
+          className="flex max-w-[calc(100%-4.5rem)] flex-wrap items-start gap-2"
+        >
           <div className="relative w-56 max-w-[60vw]">
             <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
             <input
@@ -945,6 +1080,20 @@ function Flow({
               </ul>
             )}
           </div>
+          {/* Beside the search, so a narrowed pane (the inspector open) never
+              covers it. Only once something moved — nothing to reset before. */}
+          {view === "network" && hasMoves && (
+            <button
+              type="button"
+              onClick={resetMoved}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs text-ink-2 shadow-sm hover:bg-surface-2 hover:text-ink"
+              title="Put every box back where the canvas places it"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              <span className="sm:hidden">Reset</span>
+              <span className="hidden sm:inline">Reset arrangement</span>
+            </button>
+          )}
         </Panel>
       </ReactFlow>
 

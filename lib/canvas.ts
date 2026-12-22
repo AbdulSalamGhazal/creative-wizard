@@ -4,8 +4,9 @@
  * unit-tested rather than eyeballed on a canvas.
  *
  * READ-ONLY FACTS: an edge exists because a creative SPENT inside a campaign
- * in the selected range. Nothing on the Canvas page is editable — nodes aren't
- * a whiteboard, and no position is ever saved.
+ * in the selected range. No fact on the Canvas page is editable; a person's
+ * own arrangement of the network's boxes and their box numbers are the only
+ * things saved (2026-12, 8.18–8.21).
  */
 import type { CreativeStatus } from "@/lib/creative-status";
 import { deriveCampaignStatus, type CampaignStatus } from "@/lib/campaign-status";
@@ -591,6 +592,63 @@ export const CANVAS_NODE_HEIGHT = 56;
 export const NODE_MIN_SCALE = 0.85;
 export const NODE_MAX_SCALE = 1.45;
 export const CANVAS_ROW_GAP = 20;
+
+// ── What a box shows, and where it sits (2026-12, Ads list 8.17–8.21) ────────
+
+/**
+ * The numbers a box can show (8.21, the user's list). Name, picture,
+ * platform, objective, stars and "n of m spending" are the box's identity and
+ * always show; the BORDER is the status colour whatever is ticked (8.14) —
+ * "status" ticks the WORD. Every number is the node's own range sums, the
+ * inspector's arithmetic: no new number.
+ */
+export const CANVAS_BOX_FIELDS = ["spend", "roas", "cpa", "conversions", "status"] as const;
+export type CanvasBoxField = (typeof CANVAS_BOX_FIELDS)[number];
+export const CANVAS_BOX_FIELD_LABEL: Record<CanvasBoxField, string> = {
+  spend: "Spend",
+  roas: "ROAS",
+  cpa: "CPA",
+  conversions: "Conversions",
+  status: "Status",
+};
+/** What a box showed before 8.21 — the default, and what Reset of nothing restores. */
+export const DEFAULT_CANVAS_BOX_FIELDS: readonly CanvasBoxField[] = ["spend", "status"];
+
+/** The stored choice, cleaned: known fields only, in the menu's order; NULL
+ *  (never chosen) is the default. An empty list is a real choice. */
+export function parseCanvasBoxFields(raw: readonly string[] | null | undefined): CanvasBoxField[] {
+  if (raw == null) return [...DEFAULT_CANVAS_BOX_FIELDS];
+  return CANVAS_BOX_FIELDS.filter((f) => raw.includes(f));
+}
+
+/** The row of ROAS / CPA / conversions a box adds under its second line. */
+export const CANVAS_NUMBERS_ROW = 18;
+const ROW_FIELDS: readonly CanvasBoxField[] = ["roas", "cpa", "conversions"];
+export const hasNumbersRow = (fields: readonly CanvasBoxField[]) =>
+  fields.some((f) => ROW_FIELDS.includes(f));
+/** The unscaled box height for these fields. */
+export const canvasBoxHeight = (fields: readonly CanvasBoxField[]) =>
+  CANVAS_NODE_HEIGHT + (hasNumbersRow(fields) ? CANVAS_NUMBERS_ROW : 0);
+
+/**
+ * A person's own arrangement of the NETWORK layout (8.18/8.19): node id →
+ * its top-left, in canvas coordinates. Saved per person, per brand, per level
+ * (`user_canvas_prefs`); a node never moved keeps its computed spot.
+ */
+export type CanvasPositions = Record<string, readonly [number, number]>;
+
+/** The computed boxes with the saved spots laid over them — size never moves. */
+export function withSavedPositions(
+  boxes: ReadonlyMap<string, CanvasBox>,
+  saved: CanvasPositions,
+): Map<string, CanvasBox> {
+  const out = new Map<string, CanvasBox>();
+  for (const [id, box] of boxes) {
+    const at = saved[id];
+    out.set(id, at ? { ...box, x: at[0], y: at[1] } : box);
+  }
+  return out;
+}
 export const CANVAS_COLUMN_GAP = 380;
 
 /**
@@ -668,6 +726,9 @@ export function tripartiteOrder(graph: Pick<CanvasGraph, "campaigns" | "creative
  */
 export function canvasNodeSizes(
   graph: Pick<CanvasGraph, "campaigns" | "creatives">,
+  /** The unscaled box height — taller when the box shows a numbers row
+   *  (`canvasBoxHeight`, 8.21). */
+  baseHeight: number = CANVAS_NODE_HEIGHT,
 ): (id: string) => { width: number; height: number } {
   const maxCampaign = graph.campaigns.reduce((m, c) => Math.max(m, c.spend), 0);
   const maxCreative = graph.creatives.reduce((m, c) => Math.max(m, c.spend), 0);
@@ -676,7 +737,7 @@ export function canvasNodeSizes(
   for (const c of graph.creatives) scale.set(c.id, nodeScale(c.spend, maxCreative));
   return (id) => {
     const k = scale.get(id) ?? NODE_MIN_SCALE;
-    return { width: CANVAS_NODE_WIDTH * k, height: CANVAS_NODE_HEIGHT * k };
+    return { width: CANVAS_NODE_WIDTH * k, height: baseHeight * k };
   };
 }
 
@@ -696,9 +757,10 @@ export interface CanvasBox {
  */
 export function tripartiteBoxes(
   graph: Pick<CanvasGraph, "campaigns" | "creatives" | "edges">,
+  baseHeight: number = CANVAS_NODE_HEIGHT,
 ): Map<string, CanvasBox> {
   const order = tripartiteOrder(graph);
-  const size = canvasNodeSizes(graph);
+  const size = canvasNodeSizes(graph, baseHeight);
   const columnHeight = (ids: string[]) =>
     ids.reduce((h, id) => h + size(id).height, 0) +
     Math.max(0, ids.length - 1) * CANVAS_ROW_GAP;

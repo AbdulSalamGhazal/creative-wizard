@@ -736,6 +736,13 @@
       "when": 1797881130382,
       "tag": "0104_rating_min_300_brands",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797937594661,
+      "tag": "0105_user_canvas_prefs",
+      "breakpoints": true
     }
   ]
 }

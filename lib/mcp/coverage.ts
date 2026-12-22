@@ -88,6 +88,7 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   // The Canvas's PATTERNS (2026-11-20): the insight strip as data. The node
   // graph itself stays a picture; the patterns are what a user asks about.
   canvas: { mcp: "tools", tools: ["get_canvas_patterns"] },
+  "canvas-prefs": { mcp: "no", why: "A person's own Canvas arrangement and box choices — UI state, not data." },
   platforms: { mcp: "no", why: "Admin overview of record counts per platform; get_data_freshness answers the useful question." },
   "exclusion-rules": { mcp: "no", why: "Admin rule engine and its writers; every tool reports excluded records via include_excluded." },
   uploads: { mcp: "no", why: "Upload batches and the pipeline's writers — plumbing, not analytics." },

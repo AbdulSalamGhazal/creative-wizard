@@ -8,8 +8,19 @@
 
 ## Invariants
 
-- The canvas is READ-ONLY FACTS: nothing is edited, nodes are not draggable or
-  selectable, and no position is ever saved.
+- The canvas is READ-ONLY FACTS: no number, edge or entity is ever edited;
+  nodes are not connectable or selectable. What a person may change is their
+  OWN VIEW (2026-12, Ads list 8.18–8.21, user decisions): the NETWORK layout's
+  boxes drag, and each drop saves the moved boxes' spots for that person,
+  brand and level (`user_canvas_prefs`, merged with jsonb `||`; Reset empties
+  the level; a box never moved keeps its computed spot). The grouped layouts
+  never move — their columns follow the pane. "Box shows" ticks the numbers on
+  every box (spend · ROAS · CPA · conversions · status; default spend +
+  status, remembered per person and brand); the border stays the status
+  colour and "idle" shows whatever is ticked. A box's numbers are its own
+  range sums — the inspector's arithmetic, never a new number. An ad set or
+  campaign box carries a header band in its platform colour (8.17); a creative
+  box stays the picture-led card.
 - **TWO CLOCKS, LOCKED.** The RANGE decides whether an edge EXISTS; the STATUS
   WINDOW decides whether it is LIVE. Never merge them.
 - ONE aggregation scan builds every edge and both node sets; statuses derive
@@ -479,3 +490,28 @@ as it stood before the restructure.*
   - Tests: `lib/canvas-level.test.ts` (the fold, the verdicts, the words) and
     `tests/db/campaign-level.test.ts` (true totals, liveness on a real Meta
     campaign, launched, tenancy).
+
+### A person's own Canvas (2026-12, Ads list batch 9 — 8.17–8.21)
+
+The user asked to move boxes and arrange them (8.18), saved per person with a
+Reset (8.19), and to choose what a box shows (8.20/8.21: spend, ROAS, CPA,
+conversions, status). That replaced the 2026-09 rule "no position is ever
+saved" — the FACTS stay read-only; the view became the person's. Decided with
+the user, each the recommended option:
+- **Network layout only.** The grouped layouts arrange themselves; their
+  column count follows the pane, so a saved frame spot would collide.
+- **Saved on drop**, per person, per brand, per level (Ad sets and Campaigns
+  are different maps). Reset ("Reset arrangement", top of the map, shown once
+  anything moved) empties that level. A box never moved — new in these
+  dates — takes its computed spot; a moved box keeps its spot when the data
+  changes its size.
+- **"Box shows" menu**, remembered: five ticks, default spend + status (what
+  a box showed before). ROAS / CPA / conversions add a numbers row, which
+  makes every box taller (`canvasBoxHeight`), so the layout spaces for it.
+- **An ad set or campaign box carries a header band in its platform colour**
+  (`text-on-fill` on it); the creative box stays the picture-led card (8.17).
+  The band replaced the platform dot.
+Storage: `user_canvas_prefs` (`db/queries/canvas-prefs.ts`, actions in
+`app/actions/canvas.ts`, schemas in `validators/canvas.ts`) — self-only, not
+audited, no `revalidatePath` (what is on screen is already right). MCP: not
+read — a person's arrangement is UI state (`lib/mcp/coverage.ts`).

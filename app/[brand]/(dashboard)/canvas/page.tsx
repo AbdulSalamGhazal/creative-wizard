@@ -7,6 +7,7 @@ import {
   resolvePreferredRange,
 } from "@/db/queries/user-prefs";
 import { canvasFocusName, canvasGraph } from "@/db/queries/canvas";
+import { canvasPrefs } from "@/db/queries/canvas-prefs";
 import { getRatingConfig } from "@/db/queries/rating";
 import { listProducts } from "@/db/queries/products";
 import {
@@ -27,9 +28,10 @@ const pickFirst = (v: string | string[] | undefined) =>
   Array.isArray(v) ? v[0] : v;
 
 /**
- * Canvas — the campaign↔creative graph. READ-ONLY FACTS: an edge exists
- * because a creative spent inside a campaign in the range; nothing here is
- * ever edited, and every control is a viewing tool.
+ * Canvas — the campaign↔creative graph. The FACTS are read-only: an edge
+ * exists because a creative spent inside a campaign in the range, and no
+ * number here is ever edited. What a person may change is their own VIEW of
+ * it (2026-12, 8.18–8.21): where the network's boxes sit and what a box shows.
  */
 export default async function CanvasPage({
   searchParams,
@@ -85,7 +87,7 @@ export default async function CanvasPage({
 
   // The Rate config is cached per request: canvasGraph rates every pairing
   // with it, and the legend prints its default thresholds.
-  const [graph, ratingConfig] = await Promise.all([canvasGraph({
+  const [graph, ratingConfig, prefs] = await Promise.all([canvasGraph({
     from: range.from,
     to: range.to,
     platforms: parsed.platforms.length > 0 ? parsed.platforms : undefined,
@@ -94,7 +96,7 @@ export default async function CanvasPage({
     stages: parsed.stages.length > 0 ? parsed.stages : undefined,
     includeExcluded,
     level,
-  }), getRatingConfig()]);
+  }), getRatingConfig(), canvasPrefs(level)]);
 
   // `?focus=` — a shared link's inspected node. Drawn → the canvas opens on it
   // with its inspector. Not drawn (no spend in the range, hidden by a filter,
@@ -133,6 +135,8 @@ export default async function CanvasPage({
           rangeLabel={presetLabel(range.from, range.to)}
           rateRules={ratingConfig.default}
           linkedFocus={linkedFocus}
+          savedPositions={prefs.positions}
+          boxFields={prefs.boxFields}
         />
       </AdDataGate>
     </PageShell>

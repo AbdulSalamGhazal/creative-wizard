@@ -378,7 +378,7 @@ this map is still a rule you broke.
 
 ### Canvas
 
-- Read-only facts: nothing is edited, no position is saved.
+- Read-only facts: no number is edited; only a person's own box spots and box numbers are saved (8.18–8.21).
 - TWO CLOCKS: the range decides existence, the status window decides liveness. `?level=campaign` folds the SAME scan (`canvasPairs`) before totals and the cap; a folded pairing's clocks and Rate are judged per platform (`pairVerdict`).
 - `@xyflow/react` has exactly one importer, lazily loaded.
 - The Rate lens recolours, never restates: a pairing's Rate is `rateBlock`

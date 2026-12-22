@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/lib/brand-nav";
 import { shallowHref, shallowParams } from "@/lib/shallow-url";
-import { Sparkles, X } from "lucide-react";
+import { SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -38,11 +38,26 @@ import {
   type CanvasLinkedFocus,
   type CanvasNode,
   type CanvasViewMode,
+  CANVAS_BOX_FIELDS,
+  CANVAS_BOX_FIELD_LABEL,
+  type CanvasBoxField,
+  type CanvasPositions,
 } from "@/lib/canvas";
 import type { CanvasFocusRequest } from "@/components/canvas/canvas-flow";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CanvasInspector } from "@/components/canvas/canvas-inspector";
 import type { RatingRules } from "@/lib/rating";
+import { safeAction } from "@/lib/action-failure";
+import { toastActionFailure } from "@/lib/action-toast";
+import { saveCanvasBoxFields } from "@/app/actions/canvas";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
 
 /**
  * React Flow loads HERE, lazily, and nowhere else — `ssr: false` because the
@@ -128,6 +143,8 @@ export function CanvasView({
   rangeLabel,
   rateRules,
   linkedFocus,
+  savedPositions,
+  boxFields: savedBoxFields,
 }: {
   graph: CanvasGraph;
   rangeLabel: string;
@@ -135,7 +152,27 @@ export function CanvasView({
   rateRules: RatingRules;
   /** The URL's `?focus=`, resolved by the page against this graph. */
   linkedFocus: CanvasLinkedFocus | null;
+  /** This person's arrangement of the network layout at this level (8.19). */
+  savedPositions: CanvasPositions;
+  /** The numbers this person's boxes show (8.21). */
+  boxFields: CanvasBoxField[];
 }) {
+  // What a box shows: changed here, saved behind (remembered per person).
+  const [boxFields, setBoxFields] = useState<CanvasBoxField[]>(savedBoxFields);
+  const toggleBoxField = useCallback(
+    (field: CanvasBoxField) => {
+      const next = CANVAS_BOX_FIELDS.filter((f) =>
+        f === field ? !boxFields.includes(f) : boxFields.includes(f),
+      );
+      setBoxFields(next);
+      // Saved from the event, never from inside a state updater (an action
+      // call there updates the Router mid-render).
+      void safeAction(() => saveCanvasBoxFields({ fields: next })).then((res) => {
+        if (!res.ok) toastActionFailure(res, "Couldn't remember what boxes show.");
+      });
+    },
+    [boxFields],
+  );
   // The canvas frame's distance from the top of the document, so it can fill
   // exactly the viewport below the header and the (wrapping) filter bars.
   const frameRef = useRef<HTMLDivElement>(null);
@@ -385,6 +422,7 @@ export function CanvasView({
           onChange={setLens}
         />
       </div>
+      <BoxFieldsMenu fields={boxFields} onToggle={toggleBoxField} />
       {insights.length > 0 && (
         <div className="-mx-1 flex min-w-0 flex-1 basis-64 items-center gap-2 overflow-x-auto px-1 pb-1">
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />
@@ -484,7 +522,11 @@ export function CanvasView({
       >
         <div className="h-full min-w-0 flex-1">
         <CanvasFlow
+          // A level is a different map: its own saved arrangement.
+          key={level}
           graph={graph}
+          savedPositions={savedPositions}
+          boxFields={boxFields}
           view={view}
           lens={lens}
           rateRules={rateRules}
@@ -524,5 +566,42 @@ export function CanvasView({
         click for details, double-click to open, Esc to clear.
       </p>
     </div>
+  );
+}
+
+/**
+ * "Box shows" (2026-12, Ads list 8.20/8.21): the numbers on every box, ticked
+ * here and remembered for the person. The menu stays open while ticking.
+ */
+function BoxFieldsMenu({
+  fields,
+  onToggle,
+}: {
+  fields: readonly CanvasBoxField[];
+  onToggle: (field: CanvasBoxField) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs">
+          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+          Box shows
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-44">
+        <DropdownMenuLabel className="text-xs text-ink-3">Numbers on each box</DropdownMenuLabel>
+        {CANVAS_BOX_FIELDS.map((f) => (
+          <DropdownMenuCheckboxItem
+            key={f}
+            checked={fields.includes(f)}
+            onCheckedChange={() => onToggle(f)}
+            onSelect={(e) => e.preventDefault()}
+            className="text-xs"
+          >
+            {CANVAS_BOX_FIELD_LABEL[f]}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

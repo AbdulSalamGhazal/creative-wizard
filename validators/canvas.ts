@@ -2,7 +2,14 @@ import { z } from "zod";
 import { platformEnum } from "@/lib/enums";
 import { CREATIVE_STATUSES } from "@/lib/creative-status";
 import { STAGE_FILTER_VALUES } from "@/lib/funnel-stages";
-import { parseCanvasFocus, parseCanvasLevel, parseCanvasView } from "@/lib/canvas";
+import {
+  CANVAS_BOX_FIELDS,
+  CANVAS_LEVELS,
+  CANVAS_MAX_NODES,
+  parseCanvasFocus,
+  parseCanvasLevel,
+  parseCanvasView,
+} from "@/lib/canvas";
 import { csvEnum } from "@/validators/shared";
 
 /**
@@ -63,4 +70,27 @@ export const canvasFiltersSchema = z.object({
     .optional()
     .catch(undefined)
     .transform((v) => parseCanvasFocus(v)),
+});
+
+// ── A person's own Canvas (2026-12, Ads list 8.18–8.21) ─────────────────────
+
+/** A network node id: `c:` ad set, `p:` campaign, `k:` creative + a uuid. */
+const NODE_ID = /^[ckp]:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Far beyond any drawn canvas, near enough to refuse garbage. */
+const COORD = z.number().finite().min(-1_000_000).max(1_000_000);
+
+/** Boxes moved in one drop (a drag moves one; the cap is the map's own). */
+export const canvasPositionsSchema = z.object({
+  level: z.enum(CANVAS_LEVELS),
+  positions: z
+    .record(z.string().regex(NODE_ID), z.tuple([COORD, COORD]))
+    .refine((m) => Object.keys(m).length > 0 && Object.keys(m).length <= CANVAS_MAX_NODES, {
+      message: "Between one and the map's limit of boxes.",
+    }),
+});
+
+export const canvasResetSchema = z.object({ level: z.enum(CANVAS_LEVELS) });
+
+export const canvasBoxFieldsSchema = z.object({
+  fields: z.array(z.enum(CANVAS_BOX_FIELDS)).max(CANVAS_BOX_FIELDS.length),
 });

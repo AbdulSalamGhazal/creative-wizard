@@ -44,6 +44,10 @@ import {
   type CanvasCampaignNode,
   type CanvasCreativeNode,
   type CanvasEdge,
+  CANVAS_NUMBERS_ROW,
+  canvasBoxHeight,
+  parseCanvasBoxFields,
+  withSavedPositions,
 } from "@/lib/canvas";
 
 const camp = (id: string, spend: number, over: Partial<CanvasCampaignNode> = {}): CanvasCampaignNode => ({
@@ -1055,5 +1059,29 @@ describe("BY ANGLE — clusters per angle, whole-creative chips (C8)", () => {
     // Short of 5 days with spend: N/A, whatever it spent (2026-12).
     expect(creativeRate({ spend: 200, revenue: 700, spendDays: 4 }, ["tiktok"], config).rate).toBe("na");
     expect(pairRate({ spend: 5000, revenue: 50000, platform: "instagram", spendDays: 4 }, config).rate).toBe("na");
+  });
+});
+
+describe("a person's own Canvas (8.18–8.21)", () => {
+  it("reads the box numbers: NULL is the default, unknowns dropped, menu order kept", () => {
+    expect(parseCanvasBoxFields(null)).toEqual(["spend", "status"]);
+    expect(parseCanvasBoxFields([])).toEqual([]);
+    expect(parseCanvasBoxFields(["status", "junk", "roas"])).toEqual(["roas", "status"]);
+  });
+
+  it("adds a numbers row only for ROAS, CPA or conversions", () => {
+    expect(canvasBoxHeight(["spend", "status"])).toBe(CANVAS_NODE_HEIGHT);
+    expect(canvasBoxHeight(["cpa"])).toBe(CANVAS_NODE_HEIGHT + CANVAS_NUMBERS_ROW);
+  });
+
+  it("lays saved spots over the computed boxes, sizes untouched", () => {
+    const boxes = new Map([
+      ["a", { x: 0, y: 0, width: 10, height: 5 }],
+      ["b", { x: 1, y: 1, width: 20, height: 6 }],
+    ]);
+    const out = withSavedPositions(boxes, { b: [50, 60], gone: [9, 9] });
+    expect(out.get("a")).toEqual({ x: 0, y: 0, width: 10, height: 5 });
+    expect(out.get("b")).toEqual({ x: 50, y: 60, width: 20, height: 6 });
+    expect(out.has("gone")).toBe(false);
   });
 });
