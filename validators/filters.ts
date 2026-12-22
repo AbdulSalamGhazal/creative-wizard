@@ -2,6 +2,7 @@ import { z } from "zod";
 import { platformEnum, creativeTypeEnum } from "@/lib/enums";
 import { defaultDateRange } from "@/lib/date-presets";
 import { csvEnum } from "@/validators/shared";
+import { PERIOD_BREAKDOWNS } from "@/lib/row-breakdown";
 
 // The strip's key lists — a CLIENT module imports them from `lib/filter-keys`.
 export { STRIP_FILTER_KEYS, STRIP_TIER2_KEYS, type StripFilterKey } from "@/lib/filter-keys";
@@ -41,6 +42,23 @@ export const dashboardFiltersSchema = z.object({
     .string()
     .optional()
     .transform((s) => s === "1" || s === "true"),
+});
+
+/**
+ * "Break down by" on a results table that splits by period only (2026-12,
+ * Ads list 18.16/18.17): the creative page's ad sets, the ad set page's
+ * creatives, the Landing pages table. `open` is the ONE open row's key — an
+ * id or a composite of ids and words (`lib/landing-row-key.ts`), never free
+ * text. Anything else reads as off / nothing open.
+ */
+export const rowSplitSchema = z.object({
+  by: z.enum(PERIOD_BREAKDOWNS).optional().catch(undefined),
+  open: z
+    .string()
+    .max(160)
+    .regex(/^[A-Za-z0-9:_-]+$/)
+    .optional()
+    .catch(undefined),
 });
 
 /**

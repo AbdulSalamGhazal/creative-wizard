@@ -6,7 +6,8 @@ import { AnalyticsBodySkeleton } from "@/components/creative/creative-detail-ske
 export function LandingPageBodySkeleton() {
   return (
     <>
-      <AnalyticsBodySkeleton />
+      {/* Seven tiles: the five plus CPM and CvR (11.9) */}
+      <AnalyticsBodySkeleton tiles={7} />
       <div>
         <Skeleton className="h-4 w-24 mb-3" />
         <Skeleton className="h-[185px] w-full rounded-lg" />

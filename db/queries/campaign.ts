@@ -35,6 +35,7 @@ import {
   cvr,
   hookRate,
   holdRate,
+  periodStart,
   roas,
   sumAddToCart,
   sumAddPayment,
@@ -1042,4 +1043,100 @@ export async function campaignDailyByCreative(
       ratioKeys: ["cpm", "cpc", "cpa", "ctr", "voc", "cvr", "roas"],
     },
   );
+}
+
+// =====================================================================
+// "Break down by" (2026-12, Ads list 18.17) — one creative's row of an ad
+// set's (or a campaign's) creatives table, per day, week or month.
+// =====================================================================
+
+export type CampaignCreativePeriod = Pick<
+  CampaignCreativeRow,
+  | "spend"
+  | "impressions"
+  | "clicks"
+  | "conversions"
+  | "conversionValue"
+  | "ctr"
+  | "cvr"
+  | "cpa"
+  | "roas"
+  | "landingPageViews"
+  | "addToCart"
+  | "addPayment"
+  | "voc"
+  | "cpm"
+  | "cpc"
+  | "hookRate"
+  | "holdRate"
+> & {
+  /** The period's first day (ISO). */
+  key: string;
+};
+
+/**
+ * The creative's records in this scope per period, oldest first — the same
+ * WHERE as `campaignCreatives`, narrowed to the one creative, so the periods
+ * add up to its row. A period with no record is left out.
+ */
+export async function campaignCreativePeriods(
+  scope: CampaignScope,
+  range: Range,
+  includeExcluded: boolean | undefined,
+  creativeId: string,
+  by: "day" | "week" | "month",
+): Promise<CampaignCreativePeriod[]> {
+  const acct = await getActiveAccountId();
+  const key = periodStart(by);
+  const rows = await db
+    .select({
+      key,
+      spend: sumSpend,
+      impressions: sumImpressions,
+      clicks: sumClicks,
+      conversions: sumConversions,
+      conversionValue: sumConversionValue,
+      ctr,
+      cvr,
+      cpa,
+      roas,
+      landingPageViews: sumLandingPageViews,
+      addToCart: sumAddToCart,
+      addPayment: sumAddPayment,
+      voc,
+      cpm,
+      cpc,
+      hookRate,
+      holdRate,
+    })
+    .from(performanceRecords)
+    .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
+    .where(
+      and(
+        detailCond(scope, range, acct, includeExcluded),
+        eq(performanceRecords.creativeId, creativeId),
+      ),
+    )
+    .groupBy(key)
+    .orderBy(asc(key));
+  return rows.map((r) => ({
+    key: String(r.key),
+    spend: num(r.spend),
+    impressions: num(r.impressions),
+    clicks: num(r.clicks),
+    conversions: num(r.conversions),
+    conversionValue: num(r.conversionValue),
+    ctr: numOrNull(r.ctr),
+    cvr: numOrNull(r.cvr),
+    cpa: numOrNull(r.cpa),
+    roas: numOrNull(r.roas),
+    landingPageViews: numOrNull(r.landingPageViews),
+    addToCart: numOrNull(r.addToCart),
+    addPayment: numOrNull(r.addPayment),
+    voc: numOrNull(r.voc),
+    cpm: numOrNull(r.cpm),
+    cpc: numOrNull(r.cpc),
+    hookRate: numOrNull(r.hookRate),
+    holdRate: numOrNull(r.holdRate),
+  }));
 }

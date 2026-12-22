@@ -133,6 +133,16 @@ export interface RowExpansion<T> {
   rows: (row: T) => readonly T[] | undefined;
   /** What a row opens to, for the toggle's label ("days", "ad sets"). */
   noun: string;
+  /**
+   * Given, a split row draws ONLY its label (in the first column) and the
+   * number columns (`align: "right"`) — every other cell is the open row's
+   * identity, already on the line above. Without it the columns' own
+   * renderers draw split rows (they tell them apart themselves).
+   */
+  labelOf?: (row: T) => string;
+  /** With `labelOf`: the columns a split row draws, when not every
+   *  right-aligned column is a number of the period (a date, a priority). */
+  cellKeys?: ReadonlySet<string>;
 }
 
 export function DataTable<T>({
@@ -424,8 +434,14 @@ export function DataTable<T>({
           )}
         >
           {cols.map((c, i) => {
-            const content =
-              c.href && !detail ? (
+            const labelOnly = detail && expansion?.labelOf;
+            const content = labelOnly ? (
+              i === 0 ? (
+                <span className="text-xs text-ink-2 tabular-nums">{expansion.labelOf!(r)}</span>
+              ) : (expansion.cellKeys ? expansion.cellKeys.has(c.key) : c.align === "right") ? (
+                c.render(r)
+              ) : null
+            ) : c.href && !detail ? (
                 <Link
                   prefetch="intent"
                   href={c.href(r)}

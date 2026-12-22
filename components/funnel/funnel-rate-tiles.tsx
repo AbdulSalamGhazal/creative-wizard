@@ -30,7 +30,8 @@ const RATES: Array<{
 ];
 
 /**
- * The seven headline funnel rates as one row of colorful stat tiles — same
+ * The seven headline funnel rates as colorful stat tiles — CPM, CTR and
+ * CvR (LP) large on top, the four steps between them smaller below; same
  * language as the dashboard's "Funnel rates" card: a colored marker + label, a
  * big value with a delta, and a sparkline of the rate's daily trend. CPM is
  * lower-is-better (inverted). CvR (AP) = conversions / add-payment;
@@ -64,37 +65,44 @@ export function FunnelRateTiles({
     });
   };
 
+  const tile = (r: (typeof RATES)[number], size: "md" | "sm") => (
+    <MetricCard
+      key={r.key}
+      label={r.label}
+      value={r.key === "cpm" ? usd(c.cpm) : pct(c[r.key])}
+      dot={r.color}
+      delta={overview.deltas[r.key]}
+      deltaInverted={r.inverted}
+      hideBreakdown
+      size={size}
+    >
+      <div className={size === "sm" ? "mt-1.5" : "mt-2.5"}>
+        <Sparkline
+          values={series(r.key)}
+          color={r.color}
+          width={200}
+          height={size === "sm" ? 24 : 34}
+          baseline="data"
+          responsive
+        />
+      </div>
+    </MetricCard>
+  );
+
+  // CPM, CTR and CvR lead, full size (2026-12, Ads list 9.5: the three the
+  // user judges a funnel by); the four middle steps sit under them, smaller.
   return (
-    // 7-up only from xl: at lg each tile got ~97px and a 32px "$12.34" ran
-    // into its neighbour (R-017). The tile is the house MetricCard (R-010), so
-    // the value shrinks to fit and a narrow header stacks the delta.
-    <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
-      {RATES.map((r) => {
-        const value = r.key === "cpm" ? usd(c.cpm) : pct(c[r.key]);
-        return (
-          <MetricCard
-            key={r.key}
-            label={r.label}
-            value={value}
-            dot={r.color}
-            delta={overview.deltas[r.key]}
-            deltaInverted={r.inverted}
-            hideBreakdown
-          >
-            <div className="mt-2.5">
-              <Sparkline
-                values={series(r.key)}
-                color={r.color}
-                width={200}
-                height={34}
-                baseline="data"
-                responsive
-              />
-            </div>
-          </MetricCard>
-        );
-      })}
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {RATES.filter((r) => LEAD.has(r.key)).map((r) => tile(r, "md"))}
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {RATES.filter((r) => !LEAD.has(r.key)).map((r) => tile(r, "sm"))}
+      </div>
     </div>
   );
 }
+
+/** The three lead rates, in `RATES` order: CPM · CTR · CvR (LP). */
+const LEAD: ReadonlySet<RateKey> = new Set<RateKey>(["cpm", "ctr", "cvr"]);
 

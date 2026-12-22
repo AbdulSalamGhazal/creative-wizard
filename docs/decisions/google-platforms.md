@@ -131,6 +131,17 @@ as it stood before the restructure.*
     on the query that already runs — NOT a new round-trip) and
     `dailyFunnelRates` shares the scope, so the sparklines match the numbers
     above them.
+  - **The /funnel page (Ads list batch 8, 2026-12):** CPM · CTR · CvR lead
+    the tiles; the bars are LINEAR (a step's width is its share of the top
+    count, honest even when tiny), a middle stage the brand never reports
+    (Add to cart, Add payment) is LEFT OUT, never drawn as a zero, so its
+    neighbours join (LP views → Conversions, judged by CvR — `drawnStages`),
+    each step says what it lost, and the ONE
+    step whose pass-through fell most against the previous period, relative
+    (`biggestFall`, lib/funnel-drop.ts), is marked — none when nothing fell.
+    The two tables merged into one: "Group by platform" on (default) shows
+    platform rows, best in green, each opening to its campaigns/ad sets; off,
+    the flat list.
   - **JS-side rates obey the same rules.** `lib/funnel-totals.ts` is the JS
     mirror of the SQL guard and the ONE implementation: weighted via component
     sums, and a row that didn't report a side joins NEITHER side of that ratio,

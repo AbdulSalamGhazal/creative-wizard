@@ -1,4 +1,4 @@
-import { DollarSign, Target, Banknote, Receipt, TrendingUp } from "lucide-react";
+import { DollarSign, Target, Banknote, Receipt, TrendingUp, Eye, MousePointerClick } from "lucide-react";
 import {
   campaignMix,
   creativeDailyMetrics,
@@ -18,7 +18,7 @@ import { CreativePerfLineChart } from "@/components/charts/creative-perf-line";
 import { CreativeCampaignsTable } from "@/components/creative/creative-campaigns-table";
 import { CampaignCreativesTable } from "@/components/campaign/campaign-creatives-table";
 import { MetricCard } from "@/components/overview/metric-card";
-import { int, roas, usd, usd0 } from "@/lib/format";
+import { int, pct, roas, usd, usd0 } from "@/lib/format";
 import { computeDelta, deltaVsLabel } from "@/lib/period";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
@@ -78,12 +78,16 @@ export async function LandingPageAnalyticsBody({
 
   return (
     <>
-      <div className="grid grid-cols-2 @xl/main:grid-cols-3 @4xl/main:grid-cols-5 gap-3">
+      {/* CPM and CvR join the five (2026-12, Ads list 11.9): a page is never
+          judged by CvR alone — what its traffic cost sits beside it. */}
+      <div className="grid grid-cols-2 @xl/main:grid-cols-4 @5xl/main:grid-cols-7 gap-3">
         <MetricCard label="Spend" value={usd0(k.spend)} icon={DollarSign} delta={d.spend} deltaVs={vs(usd0(p.spend))} hideBreakdown />
         <MetricCard label="Conversions" value={int(k.conversions)} icon={Target} delta={d.conversions} deltaVs={vs(int(p.conversions))} hideBreakdown />
         <MetricCard label="Revenue" value={usd0(k.conversionValue)} icon={Banknote} delta={revenueDelta} deltaVs={vs(usd0(p.conversionValue))} hideBreakdown />
         <MetricCard label="CPA" value={usd(k.cpa)} icon={Receipt} delta={d.cpa} deltaInverted deltaVs={vs(usd(p.cpa))} hideBreakdown />
         <MetricCard label="ROAS" value={roas(k.roas)} icon={TrendingUp} delta={d.roas} deltaVs={vs(roas(p.roas))} hideBreakdown />
+        <MetricCard label="CPM" value={usd(k.cpm)} icon={Eye} delta={d.cpm} deltaInverted deltaVs={vs(usd(p.cpm))} hideBreakdown />
+        <MetricCard label="CvR" value={pct(k.cvr)} icon={MousePointerClick} delta={d.cvr} deltaVs={vs(pct(p.cvr))} hideBreakdown />
       </div>
 
       <CreativePerfLineChart

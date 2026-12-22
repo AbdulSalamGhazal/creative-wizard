@@ -1,6 +1,7 @@
 import { DollarSign, Target, Banknote, Receipt, TrendingUp } from "lucide-react";
 import {
   campaignMix,
+  campaignMixPeriods,
   creativeDailyMetrics,
   kpisWithDelta,
   launchFatigue,
@@ -38,6 +39,8 @@ import { CreativeDetailNav } from "@/components/creative/creative-detail-nav";
 import { DeleteCreativeDialog } from "@/components/creative/delete-creative-dialog";
 import { CreativePerfLineChart } from "@/components/charts/creative-perf-line";
 import { CreativeCampaignsTable } from "@/components/creative/creative-campaigns-table";
+import { ParamSwitch } from "@/components/filters/param-switch";
+import { PERIOD_BREAKDOWNS, breakdownOptions, type PeriodBreakdown } from "@/lib/row-breakdown";
 import { CreativeRecordsTable } from "@/components/creative/creative-records-table";
 import { MetricCard } from "@/components/overview/metric-card";
 import { int, pct, roas, usd, usd0 } from "@/lib/format";
@@ -98,12 +101,16 @@ export async function CreativeAnalyticsBody({
   range,
   includeExcluded,
   isVideo = false,
+  split,
 }: {
   creativeId: string;
   range: Range;
   includeExcluded: boolean;
   /** A video also shows its viewers: hook/hold/complete + the curve (17.7). */
   isVideo?: boolean;
+  /** "Break down by" on the Ad sets table (2026-12, list 18.17): `?by=`
+   *  and the open ad set (`?open=`). */
+  split?: { by?: PeriodBreakdown; open?: string };
 }) {
   // Edge-fill bounds. Per-platform lines trail to each platform's own horizon
   // (a paused channel shows its pause); the grouped total trails to the
@@ -140,6 +147,11 @@ export async function CreativeAnalyticsBody({
       // picked; the Excluded switch applies (2026-12, list 4.16).
       launchFatigue({ creativeIds: [creativeId], includeExcluded }),
     ]);
+  // The ONE open ad set's periods — read only while it is listed.
+  const openAdSet =
+    split?.by && byCampaign.some((c) => c.campaignId === split.open) ? split.open! : null;
+  const periods =
+    split?.by && openAdSet ? await campaignMixPeriods(scope, openAdSet, split.by) : [];
 
   // Fatigue per platform (4.16a) and all together (4.16): the platforms'
   // windows added up, so the overall line is the sum of the rows below it.
@@ -252,8 +264,22 @@ export async function CreativeAnalyticsBody({
       {video && <CreativeViewers funnel={video} />}
 
       <div>
-        <h3 className="text-sm font-medium text-ink mb-3">Ad sets</h3>
-        <CreativeCampaignsTable campaigns={byCampaign} platforms={byPlatform} />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-medium text-ink">Ad sets</h3>
+          <ParamSwitch
+            param="by"
+            label="Break down by"
+            options={breakdownOptions(PERIOD_BREAKDOWNS)}
+            value={split?.by ?? "off"}
+            defaultValue="off"
+            ariaLabel="Break an ad set down by day, week or month"
+          />
+        </div>
+        <CreativeCampaignsTable
+          campaigns={byCampaign}
+          platforms={byPlatform}
+          split={split?.by ? { by: split.by, open: openAdSet, periods } : undefined}
+        />
       </div>
     </>
   );

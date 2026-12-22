@@ -50,11 +50,17 @@ function TileSkeleton() {
  * table. Heights measured against the real sections (tiles 100px; chart 364px
  * at 1280px, 496px at 375px; campaigns 228 / 213px).
  */
-export function AnalyticsBodySkeleton() {
+export function AnalyticsBodySkeleton({ tiles = 5 }: { tiles?: 5 | 7 } = {}) {
   return (
     <>
-      <div className="grid grid-cols-2 @xl/main:grid-cols-3 @4xl/main:grid-cols-5 gap-3">
-        {Array.from({ length: 5 }).map((_, i) => (
+      <div
+        className={
+          tiles === 7
+            ? "grid grid-cols-2 @xl/main:grid-cols-4 @5xl/main:grid-cols-7 gap-3"
+            : "grid grid-cols-2 @xl/main:grid-cols-3 @4xl/main:grid-cols-5 gap-3"
+        }
+      >
+        {Array.from({ length: tiles }).map((_, i) => (
           <TileSkeleton key={i} />
         ))}
       </div>

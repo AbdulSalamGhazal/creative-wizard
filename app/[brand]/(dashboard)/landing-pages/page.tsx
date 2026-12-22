@@ -14,13 +14,15 @@ import {
 import {
   landingPageDaily,
   landingPageRollup,
+  landingPageRowPeriods,
 } from "@/db/queries/landing-page-performance";
+import { parseLpRowKey } from "@/lib/landing-row-key";
 import { listLandingPages } from "@/db/queries/landing-pages";
 import { listProducts } from "@/db/queries/products";
 import { listAllAngles } from "@/db/queries/creatives";
 import { FilterStrip } from "@/components/filters/filter-strip";
 import { LandingPagesView } from "@/components/trends/landing-pages-view";
-import { dashboardFiltersSchema } from "@/validators/filters";
+import { dashboardFiltersSchema, rowSplitSchema } from "@/validators/filters";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { PRODUCT_PAGE_LABEL } from "@/lib/landing-code";
 import { pickFirst } from "@/lib/url";
@@ -124,10 +126,15 @@ export default async function LandingPagesPage({
     includeExcluded,
   };
 
-  const [byPage, byPlatform, daily] = await Promise.all([
+  // "Break down by" (2026-12, list 18.17): the ONE open page row's periods.
+  const split = rowSplitSchema.parse({ by: pickFirst(params.by), open: pickFirst(params.open) });
+  const target = split.by ? parseLpRowKey(split.open) : null;
+
+  const [byPage, byPlatform, daily, periods] = await Promise.all([
     landingPageRollup(filters),
     landingPageRollup(filters, { byPlatform: true }),
     landingPageDaily(filters),
+    split.by && target ? landingPageRowPeriods(filters, target, split.by) : Promise.resolve([]),
   ]);
 
   return (
@@ -165,6 +172,11 @@ export default async function LandingPagesPage({
         from={range.from}
         to={range.to}
         landingPagesRegistered={registered.length > 0}
+        split={
+          split.by
+            ? { by: split.by, open: target ? (split.open ?? null) : null, periods }
+            : undefined
+        }
       />
     </PageShell>
   );

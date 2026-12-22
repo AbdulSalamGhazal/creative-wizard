@@ -10,6 +10,7 @@ import {
   terminatedPlatformsFor,
 } from "@/db/queries/creative-status";
 import { creativeListFiltersSchema } from "@/validators/creative";
+import { rowSplitSchema } from "@/validators/filters";
 import { CreativeDetailHeader } from "@/components/creative/creative-detail-header";
 import {
   CreativeAnalyticsBody,
@@ -216,6 +217,7 @@ export default async function CreativeDetailPage({
             range={range}
             includeExcluded={inc}
             isVideo={creative.type === "video"}
+            split={rowSplitSchema.parse({ by: pickFirst(sp.by), open: pickFirst(sp.open) })}
           />
         </Suspense>
       </section>

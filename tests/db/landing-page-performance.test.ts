@@ -21,6 +21,7 @@ import {
 import {
   landingPageDaily,
   landingPageRollup,
+  landingPageRowPeriods,
 } from "@/db/queries/landing-page-performance";
 import {
   CAMPAIGN_1,
@@ -227,10 +228,26 @@ describe("landingPageRollup — one row per (product, landing page)", () => {
 });
 
 describe("landingPageDaily — per-day component sums per (product, landing page)", () => {
-  it("returns one point per (day, product, landing page), the product page included, google out", async () => {
+  it("returns one point per (day, product, landing page, platform), the product page included, google out", async () => {
     const rows = await landingPageDaily({});
-    const pick = (date: string, lp: string | null) =>
-      rows.find((r) => r.date === date && r.landingPageId === lp && r.productId === PRODUCT_A);
+    // A (day, page) summed over its platforms — the chart's "All".
+    const pick = (date: string, lp: string | null) => {
+      const of = rows.filter((r) => r.date === date && r.landingPageId === lp && r.productId === PRODUCT_A);
+      if (of.length === 0) return undefined;
+      const sum = (k: "spend" | "impressions" | "clicks" | "conversions" | "conversionValue" | "landingPageViews") =>
+        of.reduce((s, r) => s + r[k], 0);
+      return {
+        spend: sum("spend"),
+        impressions: sum("impressions"),
+        clicks: sum("clicks"),
+        conversions: sum("conversions"),
+        conversionValue: sum("conversionValue"),
+        landingPageViews: sum("landingPageViews"),
+      };
+    };
+    // The 01-01 product page ran on two platforms: two points, one each.
+    const jan1 = rows.filter((r) => r.date === "2026-01-01" && r.landingPageId === null && r.productId === PRODUCT_A);
+    expect(jan1.map((r) => [r.platform, r.spend]).sort()).toEqual([["facebook", 200], ["instagram", 100]]);
     expect(pick("2026-01-01", null)!.spend).toBeCloseTo(300, 4);
     expect(pick("2026-01-01", null)!.conversions).toBe(30);
     expect(pick("2026-01-02", null)!.spend).toBeCloseTo(100, 4);
@@ -264,5 +281,41 @@ describe("landingPageDaily — per-day component sums per (product, landing page
   it("follows the same filters as the rollup", async () => {
     const fb = await landingPageDaily({ platforms: ["facebook"], includeExcluded: true });
     expect(fb.reduce((s, r) => s + r.spend, 0)).toBeCloseTo(230, 4);
+  });
+});
+
+describe("landingPageRowPeriods — one landing-pages row, per period", () => {
+  it("splits a landing page by day across its platforms, ratios from the day's sums", async () => {
+    const days = await landingPageRowPeriods({}, { productId: PRODUCT_A, landingPageId: LP_A, platform: null }, "day");
+    expect(days.map((d) => d.key)).toEqual(["2026-01-01", "2026-01-02"]);
+    expect(days[0]).toMatchObject({ spend: 50, conversions: 5, conversionValue: 400 });
+    expect(days[0]!.roas).toBeCloseTo(8, 4);
+    expect(days[0]!.cvr).toBeCloseTo(5 / 100, 4);
+    expect(days[1]).toMatchObject({ spend: 30, conversions: 3 });
+  });
+
+  it("splits the product's own page, and one platform of it", async () => {
+    const all = await landingPageRowPeriods({}, { productId: PRODUCT_A, landingPageId: null, platform: null }, "day");
+    expect(all.map((d) => [d.key, d.spend])).toEqual([["2026-01-01", 300], ["2026-01-02", 100]]);
+    const fb = await landingPageRowPeriods({}, { productId: PRODUCT_A, landingPageId: null, platform: "facebook" }, "day");
+    expect(fb.map((d) => [d.key, d.spend])).toEqual([["2026-01-01", 200]]);
+    // The periods add up to the rollup's row.
+    const week = await landingPageRowPeriods({}, { productId: PRODUCT_A, landingPageId: null, platform: null }, "week");
+    expect(week).toHaveLength(1);
+    expect(week[0]!.spend).toBeCloseTo(400, 4);
+    expect(week[0]!.ctr).toBeCloseTo(300 / 4000, 4);
+  });
+
+  it("keeps the excluded switch and the active brand", async () => {
+    const inc = await landingPageRowPeriods(
+      { includeExcluded: true },
+      { productId: PRODUCT_A, landingPageId: null, platform: null },
+      "month",
+    );
+    expect(inc[0]!.spend).toBeCloseTo(1400, 4);
+    setAccount(ACCOUNT_B);
+    expect(
+      await landingPageRowPeriods({}, { productId: PRODUCT_A, landingPageId: LP_A, platform: null }, "day"),
+    ).toEqual([]);
   });
 });

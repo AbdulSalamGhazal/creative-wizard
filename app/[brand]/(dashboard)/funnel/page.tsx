@@ -28,6 +28,7 @@ import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { AdDataGate } from "@/components/ui/no-ad-data-state";
 import { BREAKDOWN_LEVEL_LABEL, parseBreakdownLevel } from "@/lib/breakdown-level";
 import { LevelSwitch } from "@/components/filters/level-switch";
+import { ParamSwitch } from "@/components/filters/param-switch";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +91,10 @@ export default async function FunnelPage({
   // (the default, the clean URL) or by AD SET (`?level=adset`).
   const level = parseBreakdownLevel(pickFirst(params.level));
   const noun = BREAKDOWN_LEVEL_LABEL[level].toLowerCase();
+  // ONE table (2026-12, Ads list 9.22): grouped by platform (the platform
+  // rows, each opening to its campaigns or ad sets) or the flat list. Only
+  // the shown one is read.
+  const grouped = pickFirst(params.group) !== "none";
 
   const [
     overview,
@@ -99,10 +104,10 @@ export default async function FunnelPage({
     byPlatformCampaign,
   ] = await Promise.all([
     funnelOverview(filters),
-    campaignFunnel(filters, level),
+    grouped ? Promise.resolve([]) : campaignFunnel(filters, level),
     funnelDailyWithPrevious(filters),
-    platformFunnel(filters),
-    platformCampaignFunnel(filters, level),
+    grouped ? platformFunnel(filters) : Promise.resolve([]),
+    grouped ? platformCampaignFunnel(filters, level) : Promise.resolve([]),
   ]);
 
   return (
@@ -144,38 +149,50 @@ export default async function FunnelPage({
       <FunnelTrendChart points={daily} prevPoints={dailyPrev} />
       <FunnelStages totals={overview.current} compareTotals={overview.previous} />
 
-      {/* Platform-vs-platform comparison */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <div>
-            <h2 className="text-label text-ink-3">
-              Platform comparison · {byPlatform.length} platform
-              {byPlatform.length === 1 ? "" : "s"}
-            </h2>
-            <p className="text-[11px] text-ink-3">
-              Green marks the leader per rate (lowest CPM, highest conversion
-              rates). Click a platform to expand its {noun} breakdown.
-            </p>
+          <h2 className="text-label text-ink-3">
+            {grouped ? (
+              <>
+                By platform · {byPlatform.length} platform
+                {byPlatform.length === 1 ? "" : "s"}
+              </>
+            ) : (
+              <>
+                By {noun} · {campaigns.length} {noun}
+                {campaigns.length === 1 ? "" : "s"}
+              </>
+            )}
+          </h2>
+          {/* The two switches for the one table: platform rows or the flat
+              list, and what a row (or a platform) holds. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <ParamSwitch
+              param="group"
+              label="Group by platform"
+              options={[
+                { value: "platform", label: "On" },
+                { value: "none", label: "Off" },
+              ]}
+              value={grouped ? "platform" : "none"}
+              defaultValue="platform"
+              ariaLabel="Group the rows by platform"
+            />
+            <LevelSwitch level={level} />
           </div>
-          {/* The one switch for both tables below it. */}
-          <LevelSwitch level={level} />
         </div>
-        <PlatformFunnelComparison
-          platforms={byPlatform}
-          campaigns={byPlatformCampaign}
-          level={level}
-          from={from}
-          to={to}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <h2 className="text-label text-ink-3">
-          By {noun} · {campaigns.length} {noun}
-          {campaigns.length === 1 ? "" : "s"}
-        </h2>
         <AdDataGate>
-          <CampaignFunnelTable rows={campaigns} from={from} to={to} level={level} />
+          {grouped ? (
+            <PlatformFunnelComparison
+              platforms={byPlatform}
+              campaigns={byPlatformCampaign}
+              level={level}
+              from={from}
+              to={to}
+            />
+          ) : (
+            <CampaignFunnelTable rows={campaigns} from={from} to={to} level={level} />
+          )}
         </AdDataGate>
       </div>
     </PageShell>

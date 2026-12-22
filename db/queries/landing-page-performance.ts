@@ -1,4 +1,4 @@
-import { and, asc, between, eq, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import {
@@ -26,6 +26,7 @@ import {
   sumImpressions,
   sumLandingPageViews,
   sumSpend,
+  periodStart,
 } from "@/lib/metrics";
 import { getActiveAccountId } from "@/lib/tenant";
 import { numOrNull } from "@/db/queries/values";
@@ -125,6 +126,8 @@ export interface LandingPageDailyRow {
   date: string;
   productId: string | null;
   landingPageId: string | null;
+  /** The chart's platform pick (2026-12, list 10.13b) sums or keeps these. */
+  platform: Platform;
   spend: number;
   impressions: number;
   clicks: number;
@@ -290,6 +293,7 @@ export async function landingPageDaily(
       date: performanceRecords.date,
       productId: productOf,
       landingPageId: performanceRecords.landingPageId,
+      platform: performanceRecords.platform,
       spend: sumSpend,
       impressions: sumImpressions,
       clicks: sumClicks,
@@ -307,17 +311,134 @@ export async function landingPageDaily(
       ),
     )
     .where(and(...conds))
-    .groupBy(performanceRecords.date, productOf, performanceRecords.landingPageId)
+    .groupBy(
+      performanceRecords.date,
+      productOf,
+      performanceRecords.landingPageId,
+      performanceRecords.platform,
+    )
     .orderBy(asc(performanceRecords.date));
   return rows.map((r) => ({
     date: String(r.date),
     productId: r.productId ?? null,
     landingPageId: r.landingPageId ?? null,
+    platform: r.platform,
     spend: num(r.spend),
     impressions: num(r.impressions),
     clicks: num(r.clicks),
     conversions: num(r.conversions),
     conversionValue: num(r.conversionValue),
     landingPageViews: num(r.landingPageViews),
+  }));
+}
+
+// =====================================================================
+// "Break down by" (2026-12, Ads list 18.16/18.17) — ONE row of the pages
+// table per day, week or month, from the same records and filters.
+// =====================================================================
+
+/** A pages-table row, as `LandingPagesTable` keys it (`lpRowKey`). */
+export interface LandingPageRowTarget {
+  productId: string | null;
+  /** NULL = the product's own page. */
+  landingPageId: string | null;
+  /** Set when the table is split by platform. */
+  platform: Platform | null;
+}
+
+export interface LandingPagePeriodRow {
+  /** The period's first day (ISO). */
+  key: string;
+  creatives: number;
+  spend: number;
+  impressions: number;
+  clicks: number;
+  conversions: number;
+  conversionValue: number;
+  landingPageViews: number;
+  ctr: number | null;
+  cpc: number | null;
+  cpm: number | null;
+  cpa: number | null;
+  roas: number | null;
+  cvr: number | null;
+  voc: number | null;
+  aov: number | null;
+  addToCart: number | null;
+  addPayment: number | null;
+}
+
+/**
+ * The row's numbers per period, oldest first — the same WHERE as the table,
+ * narrowed to the row's (product, page[, platform]), so the periods add up
+ * to the row. A period with no record is left out.
+ */
+export async function landingPageRowPeriods(
+  f: LandingPageFilters,
+  target: LandingPageRowTarget,
+  by: "day" | "week" | "month",
+): Promise<LandingPagePeriodRow[]> {
+  const acct = await getActiveAccountId();
+  const conds = await conditions(f, acct);
+  conds.push(
+    target.productId === null ? sql`${productOf} IS NULL` : sql`${productOf} = ${target.productId}`,
+    target.landingPageId === null
+      ? isNull(performanceRecords.landingPageId)
+      : eq(performanceRecords.landingPageId, target.landingPageId),
+  );
+  if (target.platform) conds.push(eq(performanceRecords.platform, target.platform));
+  const key = periodStart(by);
+  const rows = await db
+    .select({
+      key,
+      creatives: sql<number>`COUNT(DISTINCT ${performanceRecords.creativeId})`,
+      spend: sumSpend,
+      impressions: sumImpressions,
+      clicks: sumClicks,
+      conversions: sumConversions,
+      conversionValue: sumConversionValue,
+      landingPageViews: sumLandingPageViews,
+      ctr,
+      cpc,
+      cpm,
+      cpa,
+      roas,
+      cvr,
+      voc,
+      aov,
+      addToCart: sumAddToCart,
+      addPayment: sumAddPayment,
+    })
+    .from(performanceRecords)
+    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
+    .leftJoin(
+      landingPages,
+      and(
+        eq(landingPages.id, performanceRecords.landingPageId),
+        eq(landingPages.accountId, acct),
+      ),
+    )
+    .where(and(...conds))
+    .groupBy(key)
+    .orderBy(asc(key));
+  return rows.map((r) => ({
+    key: String(r.key),
+    creatives: num(r.creatives),
+    spend: num(r.spend),
+    impressions: num(r.impressions),
+    clicks: num(r.clicks),
+    conversions: num(r.conversions),
+    conversionValue: num(r.conversionValue),
+    landingPageViews: num(r.landingPageViews),
+    ctr: numOrNull(r.ctr),
+    cpc: numOrNull(r.cpc),
+    cpm: numOrNull(r.cpm),
+    cpa: numOrNull(r.cpa),
+    roas: numOrNull(r.roas),
+    cvr: numOrNull(r.cvr),
+    voc: numOrNull(r.voc),
+    aov: numOrNull(r.aov),
+    addToCart: numOrNull(r.addToCart),
+    addPayment: numOrNull(r.addPayment),
   }));
 }

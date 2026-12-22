@@ -123,7 +123,13 @@
   oldest first, ad sets by spend. Split rows are muted, link nowhere, carry no
   Status or Rate (a verdict judges the whole range) and no budget. DataTable
   takes them as `expansion`, and nested rows (Campaigns "With ad sets") as
-  `subRows`, sorted like the rows above them.
+  `subRows`, sorted like the rows above them. Batch 8 (18.17) put Day · Week ·
+  Month on three more: the creative page's Ad sets (`campaignMixPeriods`), the
+  ad set page's Creatives (`campaignCreativePeriods`) and Landing pages
+  (`landingPageRowPeriods`), each `?by=`/`?open=` through `rowSplitSchema`. A
+  detail table's split row draws only its label and its numbers
+  (`expansion.labelOf`, and `cellKeys` where some right-aligned columns are
+  dates) — the identity is the row above.
 - **Presentation-only params are SHALLOW (D12, 2026-10).** A sort (Ads,
   Library, Campaigns, Ad sets) and the Ads column toggles rewrite the URL with the
   native history API (`lib/shallow-url.ts`) — no server render — and the

@@ -14,6 +14,8 @@ import { db } from "@/lib/db";
 import { campaigns } from "@/db/schema";
 import { portfolioAdSetsUnder, portfolioRowBreakdown } from "@/db/queries/portfolio";
 import { creativeRowBreakdown } from "@/db/queries/summary";
+import { campaignMixPeriods } from "@/db/queries/performance";
+import { campaignCreativePeriods } from "@/db/queries/campaign";
 import {
   CAMPAIGN_1,
   CAMPAIGN_2,
@@ -130,5 +132,48 @@ describe("creativeRowBreakdown — the Ads row's split", () => {
     expect(await creativeRowBreakdown(opts)).toEqual([]);
     const shown = await creativeRowBreakdown({ ...opts, includeExcluded: true });
     expect(shown.map((d) => d.key)).toEqual(["2026-01-03"]);
+  });
+});
+
+describe("campaignMixPeriods — the creative page's ad-set row, per period", () => {
+  it("splits one ad set of one creative by day", async () => {
+    const scope = { creativeIds: [CREATIVE_1], ...RANGE, includeExcluded: false };
+    const days = await campaignMixPeriods(scope, CAMPAIGN_1, "day");
+    expect(days.map((d) => [d.key, d.spend])).toEqual([["2026-01-01", 100], ["2026-01-02", 100]]);
+    expect(days[0]!.ctr).toBeCloseTo(0.1, 4);
+    // The other ad set is not mixed in.
+    const fb = await campaignMixPeriods(scope, CAMPAIGN_2, "month");
+    expect(fb.map((d) => [d.key, d.spend])).toEqual([["2026-01-01", 200]]);
+  });
+
+  it("honours the creative, the excluded switch and the brand", async () => {
+    const other = { creativeIds: [CREATIVE_2], ...RANGE, includeExcluded: false };
+    expect(await campaignMixPeriods(other, CAMPAIGN_1, "day")).toEqual([]);
+    const inc = await campaignMixPeriods({ ...other, includeExcluded: true }, CAMPAIGN_1, "day");
+    expect(inc.map((d) => [d.key, d.spend])).toEqual([["2026-01-03", 1000]]);
+    vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_B);
+    expect(
+      await campaignMixPeriods({ creativeIds: [CREATIVE_1], ...RANGE }, CAMPAIGN_1, "day"),
+    ).toEqual([]);
+  });
+});
+
+describe("campaignCreativePeriods — the ad set page's creative row, per period", () => {
+  it("splits one creative in one ad set by week and by day", async () => {
+    const week = await campaignCreativePeriods("Camp One ➤ Broad (IG)", RANGE, false, CREATIVE_1, "week");
+    expect(week).toHaveLength(1);
+    expect(week[0]!.key).toBe("2025-12-28");
+    expect(week[0]!.spend).toBeCloseTo(200, 4);
+    expect(week[0]!.roas).toBeCloseTo(1000 / 200, 4);
+    const days = await campaignCreativePeriods("Camp One ➤ Broad (IG)", RANGE, false, CREATIVE_1, "day");
+    expect(days.map((d) => d.key)).toEqual(["2026-01-01", "2026-01-02"]);
+  });
+
+  it("honours the excluded switch and the brand", async () => {
+    expect(await campaignCreativePeriods("Camp One ➤ Broad (IG)", RANGE, false, CREATIVE_2, "day")).toEqual([]);
+    const inc = await campaignCreativePeriods("Camp One ➤ Broad (IG)", RANGE, true, CREATIVE_2, "day");
+    expect(inc.map((d) => d.key)).toEqual(["2026-01-03"]);
+    vi.mocked(getActiveAccountId).mockResolvedValue(ACCOUNT_B);
+    expect(await campaignCreativePeriods("Camp One ➤ Broad (IG)", RANGE, false, CREATIVE_1, "day")).toEqual([]);
   });
 });

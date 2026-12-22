@@ -27,6 +27,7 @@ import {
   cvr,
   hookRate,
   holdRate,
+  periodStart,
   roas,
   sumAddPayment,
   sumAddToCart,
@@ -854,6 +855,8 @@ export async function platformMix(
 }
 
 export interface CampaignMixRow extends PlatformMixRow {
+  /** The ad set's id — the key "Break down by" opens it with (2026-12). */
+  campaignId: string;
   /** The AD SET's stored name: `Campaign ➤ Adset` (with platform suffix for IG/FB). */
   campaign: string;
   /** The CAMPAIGN that ad set sits under, and its network — the way up
@@ -880,6 +883,7 @@ export async function campaignMix(
   let q = db
     .select({
       platform: performanceRecords.platform,
+      campaignId: campaigns.id,
       campaign: campaigns.name,
       parentCampaign: parentCampaigns.name,
       network: parentCampaigns.network,
@@ -920,6 +924,7 @@ export async function campaignMix(
 
   return rows.map((r) => ({
     platform: r.platform as Platform,
+    campaignId: r.campaignId,
     campaign: r.campaign as string,
     parentCampaign: r.parentCampaign,
     network: r.network,
@@ -2228,4 +2233,75 @@ export async function batchRowsUpdatedSince(
       ),
     );
   return Number(row?.n ?? 0);
+}
+
+// =====================================================================
+// "Break down by" (2026-12, Ads list 18.17) — one ad-set row of the
+// creative page's "Where it runs", per day, week or month.
+// =====================================================================
+
+export type MixPeriod = Omit<PlatformMixRow, "platform"> & {
+  /** The period's first day (ISO). */
+  key: string;
+};
+
+/**
+ * The scope's records in ONE ad set per period, oldest first — the same
+ * conditions as `campaignMix`, narrowed to the ad set, so the periods add up
+ * to its row. A period with no record is left out.
+ */
+export async function campaignMixPeriods(
+  filters: KpiFilters,
+  campaignId: string,
+  by: "day" | "week" | "month",
+): Promise<MixPeriod[]> {
+  const { conditions, needsCreativeJoin, needsAngleJoin } =
+    await buildBaseConditions(filters);
+  const key = periodStart(by);
+  let q = db
+    .select({
+      key,
+      spend: sumSpend,
+      impressions: sumImpressions,
+      clicks: sumClicks,
+      landingPageViews: sumLandingPageViews,
+      conversions: sumConversions,
+      conversionValue: sumConversionValue,
+      cpm,
+      ctr,
+      voc,
+      cvr,
+      cpa,
+      roas,
+    })
+    .from(performanceRecords)
+    .$dynamic();
+  if (needsCreativeJoin || needsAngleJoin) {
+    q = q.innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId));
+  }
+  if (needsAngleJoin) {
+    q = q.innerJoin(
+      creativeAngles,
+      eq(creativeAngles.creativeId, performanceRecords.creativeId),
+    );
+  }
+  const rows = await q
+    .where(and(...conditions, eq(performanceRecords.campaignId, campaignId)))
+    .groupBy(key)
+    .orderBy(asc(key));
+  return rows.map((r) => ({
+    key: String(r.key),
+    spend: Number(r.spend ?? 0),
+    impressions: Number(r.impressions ?? 0),
+    clicks: Number(r.clicks ?? 0),
+    landingPageViews: num(r.landingPageViews),
+    conversions: num(r.conversions),
+    conversionValue: Number(r.conversionValue ?? 0),
+    cpm: num(r.cpm),
+    ctr: num(r.ctr),
+    voc: num(r.voc),
+    cvr: num(r.cvr),
+    cpa: num(r.cpa),
+    roas: num(r.roas),
+  }));
 }

@@ -264,6 +264,16 @@ as it stood before the restructure.*
   (every ratio a `lib/metrics` fragment; `tests/db/landing-page-performance
   .test.ts` pins the per-page sums, the NULL bucket, Excluded, the google
   drop and brand scoping). Still no landing-page FILTER anywhere.
+  **Ads list batch 8 (2026-12):** CPM and CvR lead the table's visible
+  numbers (10.10) and the landing page's own page shows them beside its five
+  tiles (11.9); the chart draws ONE product at a time (a product picker, the
+  biggest spender first) — its own page dashed, each landing page solid — and
+  a platform picker (All, or one platform the product ran on) keeps only that
+  platform's records so pages are compared on the same platform; "All" adds
+  the platforms' daily SUMS before any ratio (`landingPageDaily` carries the
+  platform for this). Both picks are local to the tab. "Break down by" Day ·
+  Week · Month opens a page row (`landingPageRowPeriods`; the `?open=` key is
+  `lpRowKey` in `lib/landing-row-key.ts`, product · page · platform).
 - **Every landing page sells ONE product (2026-10-29, user: "a big bug" —
   the first LPs page summed every product's no-code ads into one Product
   page row, which compared nothing with anything).** `landing_pages

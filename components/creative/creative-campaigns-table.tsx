@@ -14,7 +14,8 @@ import { PLATFORM_LABEL } from "@/lib/palette";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 import { int, pct, roas, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { CampaignMixRow, PlatformMixRow } from "@/db/queries/performance";
+import type { CampaignMixRow, MixPeriod, PlatformMixRow } from "@/db/queries/performance";
+import { periodLabel, type PeriodBreakdown } from "@/lib/row-breakdown";
 import { funnelTotals, type FunnelTotalsResult } from "@/lib/funnel-totals";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
@@ -28,6 +29,11 @@ interface Props {
   platforms: PlatformMixRow[];
   /** What the page is about, for the empty state ("this landing page"). */
   subject?: string;
+  /**
+   * "Break down by" (2026-12, list 18.17 — the creative page only): the
+   * split, the open ad set (`?open=` = its id) and that ad set's periods.
+   */
+  split?: { by: PeriodBreakdown; open: string | null; periods: MixPeriod[] };
 }
 
 type Totals = FunnelTotalsResult;
@@ -197,7 +203,7 @@ const DEFAULT_HIDDEN = ["impressions", "clicks", "landingPageViews", "objective"
  * the campaign detail; totals are weighted from sums and identical in both
  * modes. Sort/mode are local (a detail table, per CLAUDE.md).
  */
-export function CreativeCampaignsTable({ campaigns, platforms, subject = "creative" }: Props) {
+export function CreativeCampaignsTable({ campaigns, platforms, subject = "creative", split }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [, startNav] = useNavTransition();
@@ -386,7 +392,26 @@ export function CreativeCampaignsTable({ campaigns, platforms, subject = "creati
         <DataTable
           columns={campaignColumns}
           rows={campaigns}
-          rowKey={(r) => `${r.platform}::${r.campaign}`}
+          rowKey={(r) => r.campaignId}
+          expansion={
+            split
+              ? {
+                  canOpen: () => true,
+                  openKey: split.open,
+                  noun: `${split.by}s`,
+                  labelOf: (r) => r.campaign,
+                  rows: (r) =>
+                    r.campaignId === split.open
+                      ? split.periods.map((p) => ({
+                          ...r,
+                          ...p,
+                          campaignId: `${r.campaignId}:${p.key}`,
+                          campaign: periodLabel(split.by, p.key),
+                        }))
+                      : undefined,
+                }
+              : undefined
+          }
           sort={sort}
           dir={dir}
           onSort={onSort}

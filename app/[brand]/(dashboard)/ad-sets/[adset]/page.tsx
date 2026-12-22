@@ -5,6 +5,7 @@ import { auth, can } from "@/lib/auth";
 import {
   campaignAnalytics,
   campaignCreatives,
+  campaignCreativePeriods,
   campaignDailyByCreative,
   campaignDeletionSummary,
   campaignMeta,
@@ -16,6 +17,9 @@ import { AnalyticsDateFilter } from "@/components/creative/analytics-date-filter
 import { CampaignCreativeKpis } from "@/components/campaign/campaign-creative-kpis";
 import { CampaignCreativeChart } from "@/components/campaign/campaign-creative-chart";
 import { CampaignCreativesTable } from "@/components/campaign/campaign-creatives-table";
+import { ParamSwitch } from "@/components/filters/param-switch";
+import { PERIOD_BREAKDOWNS, breakdownOptions } from "@/lib/row-breakdown";
+import { rowSplitSchema } from "@/validators/filters";
 import { CampaignEditDialog } from "@/components/campaign/campaign-edit-dialog";
 import { DeleteCampaignDialog } from "@/components/campaign/delete-campaign-dialog";
 import { CampaignRecordsTable } from "@/components/campaign/campaign-records-table";
@@ -89,6 +93,8 @@ export default async function AdSetDetailPage({
     to?: string;
     compare?: string;
     includeExcluded?: string;
+    by?: string;
+    open?: string;
   }>;
 }) {
   const { adset } = await params;
@@ -126,6 +132,8 @@ export default async function AdSetDetailPage({
 
   // Effective Excluded state: URL param wins, else the user's saved default.
   const inc = await resolveIncludeExcluded(sp.includeExcluded);
+  // "Break down by" on the Creatives table (2026-12, list 18.17).
+  const split = rowSplitSchema.parse({ by: sp.by, open: sp.open });
   const [
     analytics,
     creativeRows,
@@ -156,6 +164,13 @@ export default async function AdSetDetailPage({
     getRatingConfig(),
     getFairTests(range.from, range.to, inc),
   ]);
+  // The ONE open creative's periods here — read only while it is listed.
+  const openCreative =
+    split.by && creativeRows.some((c) => c.creativeId === split.open) ? split.open! : null;
+  const periods =
+    split.by && openCreative
+      ? await campaignCreativePeriods(decoded, range, inc, openCreative, split.by)
+      : [];
   const budgetStrip =
     budgetView && campaignHref ? (
       <AdSetBudgetStrip
@@ -287,11 +302,20 @@ export default async function AdSetDetailPage({
 
           {/* 2½ ─── The chart's creatives, tabulated ─── */}
           <div className="space-y-2">
-            <h2 className="text-label text-ink-3">
-              Creatives
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-label text-ink-3">Creatives</h2>
+              <ParamSwitch
+                param="by"
+                label="Break down by"
+                options={breakdownOptions(PERIOD_BREAKDOWNS)}
+                value={split.by ?? "off"}
+                defaultValue="off"
+                ariaLabel="Break a creative down by day, week or month"
+              />
+            </div>
             <CampaignCreativesTable
               creatives={creativeRows}
+              split={split.by ? { by: split.by, open: openCreative, periods } : undefined}
               rate={{
                 rules: rulesForScope(ratingConfig, meta.platform),
                 blocks: Object.fromEntries(

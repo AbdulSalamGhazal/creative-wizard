@@ -9,8 +9,11 @@ import { LandingPagesTable } from "@/components/trends/landing-pages-table";
 import { LandingPagesChart } from "@/components/trends/landing-pages-chart";
 import type {
   LandingPageDailyRow,
+  LandingPagePeriodRow,
   LandingPageRollupRow,
 } from "@/db/queries/landing-page-performance";
+import { ParamSwitch } from "@/components/filters/param-switch";
+import { PERIOD_BREAKDOWNS, breakdownOptions, type PeriodBreakdown } from "@/lib/row-breakdown";
 
 type Mode = "page" | "platform";
 
@@ -27,6 +30,7 @@ export function LandingPagesView({
   from,
   to,
   landingPagesRegistered,
+  split,
 }: {
   byPage: LandingPageRollupRow[];
   byPlatform: LandingPageRollupRow[];
@@ -35,8 +39,14 @@ export function LandingPagesView({
   to: string;
   /** Whether the brand has registered any landing page at all. */
   landingPagesRegistered: boolean;
+  /** "Break down by" (2026-12): the split, the open row and its periods. */
+  split?: { by: PeriodBreakdown; open: string | null; periods: LandingPagePeriodRow[] };
 }) {
-  const [mode, setMode] = useState<Mode>("page");
+  // The open row names its platform when it was opened split by platform,
+  // so the table comes back in that mode (a shared link reproduces it).
+  const [mode, setMode] = useState<Mode>(() =>
+    split?.open && !split.open.endsWith("::all") ? "platform" : "page",
+  );
   const rows = mode === "page" ? byPage : byPlatform;
 
   // First use: nothing can be split by landing page until one is registered
@@ -46,17 +56,28 @@ export function LandingPagesView({
   return (
     <>
       <div className="space-y-2">
-        <SegmentedControl
-          ariaLabel="Rows"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "page", label: "By page" },
-            { value: "platform", label: "By page · platform" },
-          ]}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SegmentedControl
+            ariaLabel="Rows"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "page", label: "By page" },
+              { value: "platform", label: "By page · platform" },
+            ]}
+          />
+          <ParamSwitch
+            param="by"
+            label="Break down by"
+            options={breakdownOptions(PERIOD_BREAKDOWNS)}
+            value={split?.by ?? "off"}
+            defaultValue="off"
+            ariaLabel="Break a page down by day, week or month"
+          />
+        </div>
         <LandingPagesTable
           rows={rows}
+          split={split}
           empty={
             firstUse ? (
               <EmptyState

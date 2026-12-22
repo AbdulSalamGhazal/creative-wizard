@@ -14,7 +14,12 @@ import { int, isoDate, pct, plural, roas, usd } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import { NO_PRODUCT_LABEL, landingPageLabel } from "@/lib/landing-code";
-import type { LandingPageRollupRow } from "@/db/queries/landing-page-performance";
+import type {
+  LandingPagePeriodRow,
+  LandingPageRollupRow,
+} from "@/db/queries/landing-page-performance";
+import { lpRowKey } from "@/lib/landing-row-key";
+import { periodLabel, type PeriodBreakdown } from "@/lib/row-breakdown";
 
 type Num = number | null;
 
@@ -55,16 +60,18 @@ interface MetricCol {
  * eight the user asked for are visible; the rest are offered `defaultHidden`.
  */
 const METRICS: MetricCol[] = [
+  // CPM and CvR lead, shown (2026-12, Ads list 10.10): a page is never
+  // judged by CvR alone — what its traffic cost sits beside it.
+  { key: "cpm", label: METRIC_LABEL.cpm, fmt: usd },
+  { key: "cvr", label: METRIC_LABEL.cvr, fmt: pct },
   { key: "creatives", label: "Creatives", fmt: int, quiet: true },
   { key: "spend", label: METRIC_LABEL.spend, fmt: usd },
   { key: "impressions", label: METRIC_LABEL.impressions, fmt: int, quiet: true },
   { key: "clicks", label: METRIC_LABEL.clicks, fmt: int, quiet: true },
   { key: "ctr", label: METRIC_LABEL.ctr, fmt: pct },
   { key: "cpc", label: METRIC_LABEL.cpc, fmt: usd },
-  { key: "cpm", label: METRIC_LABEL.cpm, fmt: usd },
   { key: "landingPageViews", label: METRIC_LABEL.landingPageViews, fmt: int, quiet: true },
   { key: "conversions", label: METRIC_LABEL.conversions, fmt: int, quiet: true },
-  { key: "cvr", label: METRIC_LABEL.cvr, fmt: pct },
   { key: "cpa", label: METRIC_LABEL.cpa, fmt: usd },
   { key: "conversionValue", label: METRIC_LABEL.revenue, fmt: usd },
   { key: "roas", label: METRIC_LABEL.roas, fmt: roas },
@@ -77,14 +84,13 @@ const METRICS: MetricCol[] = [
 /** The page's own registry fields — a page row's, never a product's. */
 const PAGE_FIELDS = ["description", "createdAt"];
 const COLUMN_KEYS = ["url", ...PAGE_FIELDS, ...METRICS.map((m) => m.key as string)];
-/** Offered, not shown: the table opens on the eight metrics the user named. */
+/** Offered, not shown: the table opens on the eight metrics the user named,
+ *  plus CPM and CvR (10.10). */
 const DEFAULT_HIDDEN = [
   "url",
   "creatives",
   "cpc",
-  "cpm",
   "landingPageViews",
-  "cvr",
   "description",
   "createdAt",
   "voc",
@@ -150,7 +156,9 @@ const productLabel = (name: string | null) => name ?? NO_PRODUCT_LABEL;
 /** One table row: a product, or one of its pages under it. */
 type Row =
   | ({ kind: "product"; key: string; productId: string | null; productName: string | null; pages: number } & Metrics)
-  | ({ kind: "page"; key: string; productId: string | null; productName: string | null; page: LandingPageRollupRow } & Metrics);
+  | ({ kind: "page"; key: string; productId: string | null; productName: string | null; page: LandingPageRollupRow } & Metrics)
+  // A page row's day, week or month (Break down by, 2026-12).
+  | ({ kind: "period"; key: string; label: string } & Metrics);
 
 /**
  * Trends → LPs, on the shared `DataTable`: one row per PRODUCT, open by
@@ -165,10 +173,16 @@ type Row =
 export function LandingPagesTable({
   rows,
   empty,
+  split,
 }: {
   rows: LandingPageRollupRow[];
   /** What the table shows with no rows (the page's empty state). */
   empty?: React.ReactNode;
+  /**
+   * "Break down by" (2026-12, list 18.17): on when set. `open` is the page
+   * row showing its periods (`lpRowKey`), `periods` those periods.
+   */
+  split?: { by: PeriodBreakdown; open: string | null; periods: LandingPagePeriodRow[] };
 }) {
   const cols = useTableColumns({
     tableKey: TABLE_KEYS.TRENDS_LANDING_PAGES,
@@ -205,7 +219,9 @@ export function LandingPagesTable({
       sortKey === "page"
         ? r.kind === "product"
           ? productLabel(r.productName).toLowerCase()
-          : pageLabel(r.page).toLowerCase()
+          : r.kind === "page"
+            ? pageLabel(r.page).toLowerCase()
+            : r.label
         : sortKey === "createdAt"
           ? r.kind === "page"
             ? r.page.createdAt
@@ -227,7 +243,7 @@ export function LandingPagesTable({
       if (collapsed.has(parent.key)) continue;
       const children: Row[] = (byProduct.get(parent.key) ?? []).map((page) => ({
         kind: "page",
-        key: `${parent.key}::${page.landingPageId ?? "product"}::${page.platform ?? "all"}`,
+        key: lpRowKey(page.productId, page.landingPageId, page.platform),
         page,
         ...page,
       }));
@@ -250,8 +266,16 @@ export function LandingPagesTable({
         sortable: true,
         defaultSortDir: "asc",
         total: () => <span className="text-ink-2">Total</span>,
-        csv: (r) => (r.kind === "product" ? productLabel(r.productName) : `  ${pageLabel(r.page)}`),
+        csv: (r) =>
+          r.kind === "product"
+            ? productLabel(r.productName)
+            : r.kind === "period"
+              ? `    ${r.label}`
+              : `  ${pageLabel(r.page)}`,
         render: (r) => {
+          if (r.kind === "period") {
+            return <span className="pl-6 text-xs text-ink-2 tabular-nums">{r.label}</span>;
+          }
           if (r.kind === "product") {
             const isOpen = !collapsed.has(r.key);
             return (
@@ -370,8 +394,8 @@ export function LandingPagesTable({
           render: (r) => (
             <span
               className={cn(
-                r.kind === "page" ? "text-xs" : undefined,
-                m.quiet || r.kind === "page" ? "text-ink-2" : "text-ink",
+                r.kind !== "product" ? "text-xs" : undefined,
+                m.quiet || r.kind !== "product" ? "text-ink-2" : "text-ink",
               )}
             >
               {m.fmt(r[m.key])}
@@ -396,6 +420,26 @@ export function LandingPagesTable({
         setDir(d);
       }}
       showTotals={rows.length > 1}
+      expansion={
+        split
+          ? {
+              canOpen: (r) => r.kind === "page",
+              openKey: split.open,
+              noun: `${split.by}s`,
+              rows: (r) =>
+                r.key === split.open
+                  ? split.periods.map(
+                      (p): Row => ({
+                        kind: "period",
+                        ...p,
+                        key: `${r.key}::${p.key}`,
+                        label: periodLabel(split.by, p.key),
+                      }),
+                    )
+                  : undefined,
+            }
+          : undefined
+      }
       csvFileName="trends-landing-pages"
       minWidthClass="min-w-[880px]"
       empty={empty}

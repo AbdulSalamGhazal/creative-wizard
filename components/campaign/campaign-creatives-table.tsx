@@ -10,7 +10,8 @@ import { withDateRange } from "@/lib/url";
 import { seriesColor, TYPE_LABEL } from "@/lib/palette";
 import { int, pct, roas, usd } from "@/lib/format";
 import { METRIC_LABEL } from "@/lib/metric-labels";
-import type { CampaignCreativeRow } from "@/db/queries/campaign";
+import type { CampaignCreativePeriod, CampaignCreativeRow } from "@/db/queries/campaign";
+import { periodLabel, type PeriodBreakdown } from "@/lib/row-breakdown";
 import { useNavTransition } from "@/lib/nav-progress";
 import { StatusBadge } from "@/components/creative/status-badge";
 import { PriorityStars } from "@/components/creative/priority-stars";
@@ -60,6 +61,28 @@ const fRatio = (v: number | null) => roas(v);
 const fPct = (v: number | null) => (v === null ? DASH : pct(v));
 
 type SortDir = "asc" | "desc";
+
+/** The columns a "Break down by" period row draws: its numbers, never the
+ *  creative's dates or fields (the row above holds those). */
+const PERIOD_CELLS: ReadonlySet<string> = new Set([
+  "spend",
+  "impressions",
+  "clicks",
+  "conversions",
+  "conversionValue",
+  "ctr",
+  "cvr",
+  "cpa",
+  "roas",
+  "landingPageViews",
+  "voc",
+  "cpm",
+  "cpc",
+  "addToCart",
+  "addPayment",
+  "hookRate",
+  "holdRate",
+]);
 type SortVal = string | number | null;
 
 export function CampaignCreativesTable({
@@ -69,6 +92,7 @@ export function CampaignCreativesTable({
   emptyTitle = "No creatives ran in this window.",
   emptyButtons = true,
   rate,
+  split,
 }: {
   creatives: CampaignCreativeRow[];
   /** Whose remembered columns — the landing page detail page reuses this
@@ -86,6 +110,11 @@ export function CampaignCreativesTable({
    *  Given, a Rate column leads the numbers, as on Ads
    *  (the ad set page, 2026-12). */
   rate?: { rules: RatingRules; blocks: Record<string, RatableBlock> };
+  /**
+   * "Break down by" (2026-12, list 18.17 — the ad set page): the split, the
+   * open creative (`?open=` = its id) and that creative's periods here.
+   */
+  split?: { by: PeriodBreakdown; open: string | null; periods: CampaignCreativePeriod[] };
 }) {
   const router = useRouter();
   const [, startNav] = useNavTransition();
@@ -348,6 +377,26 @@ export function CampaignCreativesTable({
       columns={columns}
       rows={sorted}
       rowKey={(r) => r.creativeId}
+      expansion={
+        split
+          ? {
+              canOpen: () => true,
+              openKey: split.open,
+              noun: `${split.by}s`,
+              labelOf: (r) => r.name,
+              cellKeys: PERIOD_CELLS,
+              rows: (r) =>
+                r.creativeId === split.open
+                  ? split.periods.map((p) => ({
+                      ...r,
+                      ...p,
+                      creativeId: `${r.creativeId}:${p.key}`,
+                      name: periodLabel(split.by, p.key),
+                    }))
+                  : undefined,
+            }
+          : undefined
+      }
       sort={sort}
       dir={dir}
       onSort={(key, d) => {
