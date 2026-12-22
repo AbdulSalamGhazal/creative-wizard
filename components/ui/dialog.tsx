@@ -106,7 +106,10 @@ function DialogFooter({
         // Pinned to the dialog's bottom edge when a long form scrolls (R-025),
         // so Save is always reachable — a phone with its keyboard up included.
         // -mb-6/pb-6 keep the resting layout exactly where the padding put it.
-        "sticky bottom-0 -mb-6 bg-background pb-6 pt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        // -bottom-6, not bottom-0: a sticky offset counts from the dialog's
+        // padding-inset edge, so bottom-0 lifted the footer 24px out of that
+        // padding and over the last line of every short dialog (2026-12-22).
+        "sticky -bottom-6 -mb-6 bg-background pb-6 pt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
         className
       )}
       {...props}

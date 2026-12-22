@@ -250,7 +250,10 @@ and as-you-type name validation.
   referenced by the input's `aria-describedby` with `aria-invalid`. Toggles
   are the shared `Switch` (R-053, R-032, R-114).
 - **Dialogs:** `DialogContent` scrolls inside `100dvh`, `DialogFooter` is
-  sticky, and every destructive confirm opens with `ToneDialogTitle`. Every
+  sticky — its sticky offset equals its negative margin (`-bottom-6 -mb-6`),
+  because `bottom-0` counts from the padding-inset edge and lifted the footer
+  over a short dialog's last line (2026-12-22; `dialog-footer.test.ts`) —
+  and every destructive confirm opens with `ToneDialogTitle`. Every
   modal surface is the house Dialog, never a `role="dialog"` div (R-025,
   R-107, R-020).
 - **A disabled control explains itself through `DisabledReason`**, never a
