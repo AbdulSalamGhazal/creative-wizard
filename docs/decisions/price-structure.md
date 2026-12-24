@@ -111,7 +111,10 @@ module.
   payment methods or a trailing window any more.
   COGS = units × the Product cost in force on the order's day. Ad spend =
   every platform's spend over the range, RAW like Budget (no exclusion
-  filter), × the brand's USD → SAR (Configuration → Brands). The engine (`price-structure/actual/
+  filter), × the brand's USD → SAR (Configuration → Brands). **Budget's extra
+  costs lower the real CML too** (2026-12-24, user decision): each counts on its
+  own days once they come, whole-brand and never spread over products, as its
+  own line on the page and in Plan · vs actual. The engine (`price-structure/actual/
   engine.ts`) is pure; the page shows only what it returns.
 - **An order's money splits by Salla's own identity** (verified on a real
   order 2026-11-27): total = sub_total − discount + shipping + COD fee + VAT,

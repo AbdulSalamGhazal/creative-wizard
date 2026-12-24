@@ -100,12 +100,25 @@ export interface AdSpendFact {
   spendUsd: number;
 }
 
+/**
+ * An EXTRA COST's spend on a day (Budget → Extra costs: an influencer deal, a
+ * partnership ad). No upload reports it and it belongs to no product.
+ */
+export interface ExtraCostFact {
+  id: string;
+  name: string;
+  day: string;
+  spendUsd: number;
+}
+
 export interface ActualFacts {
   from: string;
   to: string;
   lines: LineFact[];
   orders: OrderFact[];
   adSpend: AdSpendFact[];
+  /** Extra costs whose day has come (2026-12-24): they lower the CML, on their own line. */
+  extraCosts: ExtraCostFact[];
   /**
    * "Ads from" on Store → Products (2026-12-04): which store product a Library
    * product's spend belongs to. Several links for one Library product split

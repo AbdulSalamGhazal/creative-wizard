@@ -6,22 +6,21 @@ import type { RangeCardData } from "@/lib/budget-range";
 import { Hero, HeroVerdict, PaceBar, anchorWords } from "@/components/budget/budget-shared";
 
 /**
- * The hero card for a date range — Today draws three (spend · revenue · ROAS
- * for the month), Analysis one (the metric in view). Moved out of the Pacing
- * component (2026-11-14) so both pages draw the SAME card from the same
- * `RangeCardData` (`lib/budget-range.ts`).
+ * The hero card for a date range — Daily draws three (spend · revenue · ROAS)
+ * from the model's `RangeCardData` (`lib/budget-range.ts`).
  */
 export type RangeMetric = "spend" | "revenue" | "roas";
 
 /**
- * The ROAS card's bar: a ratio against a target, so plan = tick = the target
- * and there is no verdict before any spend (actual null).
+ * The ROAS card's bar: a ratio against a target. The tick is the plan's ROAS
+ * to date (the verdict), `plan` the whole range's (the projection's yardstick);
+ * there is no verdict before any spend (actual null).
  */
-function roasBar(target: number, actual: number | null): TrackerBar {
+function roasBar(target: number, rangeTarget: number, actual: number | null): TrackerBar {
   return {
     key: "roas",
     label: "ROAS",
-    plan: target,
+    plan: rangeTarget,
     actual: actual ?? 0,
     planToDate: target,
     delta: (actual ?? 0) - target,
@@ -30,7 +29,7 @@ function roasBar(target: number, actual: number | null): TrackerBar {
 }
 
 /**
- * Today's hero card, for a date range: the big number is the range's
+ * Daily's hero card, for a date range: the big number is the range's
  * actual, the context says what was planned for the range, ONE PaceBar
  * (track = the range's plan, fill = actual, tick = expected through coverage,
  * pale extension = projection) and the verdict line. A fully covered range
@@ -41,31 +40,38 @@ export function RangeCard({
   title,
   card,
   fmtSpend,
+  scope,
 }: {
   metric: RangeMetric;
   title: string;
   card: RangeCardData;
   fmtSpend: (usd: number) => string;
+  /** What the figure covers when a platform filter is on ("TikTok", "whole brand"). */
+  scope?: string;
 }) {
+  const named = (name: string) => (scope ? `${name} · ${scope}` : name);
   if (metric === "roas") {
     const r = card.roas;
     if (r.target === null) {
       return (
         <Hero
-          label="ROAS"
+          label={named("ROAS")}
           value={fmtRoas(r.actual)}
           context="no plan for this range"
         />
       );
     }
     const actual = r.actual ?? 0;
-    const scale = Math.max(actual, r.target, r.projected ?? 0) * 1.15;
-    const bar = roasBar(r.target, r.actual);
+    const whole = r.rangeTarget ?? r.target;
+    const scale = Math.max(actual, r.target, whole, r.projected ?? 0) * 1.15;
+    const bar = roasBar(r.target, whole, r.actual);
+    // The plan to date is named only when it reads differently from the month's.
+    const uneven = r.state === "live" && fmtRoas(r.target) !== fmtRoas(whole);
     if (r.state === "future") {
       return (
         <Hero
-          label="ROAS"
-          value={fmtRoas(r.target)}
+          label={named("ROAS")}
+          value={fmtRoas(whole)}
           aside={<span className="text-[11px] text-ink-3">on plan</span>}
           context={<>for {title}</>}
         >
@@ -77,12 +83,17 @@ export function RangeCard({
     }
     return (
       <Hero
-        label="ROAS"
+        label={named("ROAS")}
         value={fmtRoas(r.actual)}
         context={
           <>
-            on plan <span className="tabular-nums text-ink-2">{fmtRoas(r.target)}</span> for{" "}
-            {title}
+            on plan{" "}
+            {uneven && (
+              <>
+                <span className="tabular-nums text-ink-2">{fmtRoas(r.target)}</span> so far,{" "}
+              </>
+            )}
+            <span className="tabular-nums text-ink-2">{fmtRoas(whole)}</span> for {title}
           </>
         }
       >
@@ -114,12 +125,12 @@ export function RangeCard({
   const label = metric === "revenue" ? "Revenue" : "Spend";
   const { bar } = side;
   if (bar.plan <= 0) {
-    return <Hero label={label} value={fmt(bar.actual)} context="no plan for this range" />;
+    return <Hero label={named(label)} value={fmt(bar.actual)} context="no plan for this range" />;
   }
   if (side.state === "future") {
     return (
       <Hero
-        label={label}
+        label={named(label)}
         value={fmt(bar.plan)}
         aside={<span className="text-[11px] text-ink-3">planned</span>}
         context={<>for {title}</>}
@@ -132,7 +143,7 @@ export function RangeCard({
   }
   return (
     <Hero
-      label={label}
+      label={named(label)}
       value={fmt(bar.actual)}
       context={
         <>

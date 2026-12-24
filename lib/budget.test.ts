@@ -51,14 +51,10 @@ import {
   splitByWeights,
   distributeRemainder,
   isValidIsoDate,
-  clampRangeMonths,
-  monthSpan,
-  MAX_RANGE_MONTHS,
   planGateProblems,
   weekBucketsInRange,
   dayBucketsInRange,
   monthBucketsInRange,
-  monthsInRange,
   monthDayIncrements,
   stitchPlanByDay,
   toBudgetObjective,
@@ -390,16 +386,6 @@ describe("pacing buckets over a range", () => {
     expect(m[0]).toMatchObject({ start: "2026-09-10", end: "2026-09-30", label: "Sep 2026" });
     expect(m[1]).toMatchObject({ start: "2026-10-01", end: "2026-10-31" });
     expect(m[2]).toMatchObject({ start: "2026-11-01", end: "2026-11-05" });
-  });
-
-  it("monthsInRange lists every month the range touches", () => {
-    expect(monthsInRange("2026-09-28", "2026-12-02")).toEqual([
-      "2026-09",
-      "2026-10",
-      "2026-11",
-      "2026-12",
-    ]);
-    expect(monthsInRange("2026-09-05", "2026-09-06")).toEqual(["2026-09"]);
   });
 });
 
@@ -1040,32 +1026,6 @@ describe("pacing range guards", () => {
     expect(isValidIsoDate("not-a-date")).toBe(false);
     expect(isValidIsoDate(undefined)).toBe(false);
   });
-
-  it("leaves a sane range alone", () => {
-    expect(clampRangeMonths("2026-01-01", "2026-03-31")).toEqual({
-      from: "2026-01-01",
-      to: "2026-03-31",
-    });
-  });
-
-  it("clamps an absurd span, keeping the recent end", () => {
-    const { from, to } = clampRangeMonths("0001-01-01", "9999-12-31");
-    expect(to).toBe("9999-12-31"); // the end anyone actually asked for
-    expect(from).toBe("9997-01-01");
-    // Measured by arithmetic — walking ~97k months to find out a range is too
-    // long is exactly the cost the clamp exists to avoid.
-    expect(monthSpan(from, to)).toBe(MAX_RANGE_MONTHS);
-  });
-
-  it("clamps to exactly the cap at the boundary", () => {
-    // 36 months inclusive — right on the limit, so untouched.
-    expect(clampRangeMonths("2024-01-01", "2026-12-31").from).toBe("2024-01-01");
-    // 37 months — pulled up by one.
-    const clamped = clampRangeMonths("2023-12-01", "2026-12-31");
-    expect(monthsInRange(clamped.from, clamped.to)).toHaveLength(MAX_RANGE_MONTHS);
-    expect(monthSpan(clamped.from, clamped.to)).toBe(MAX_RANGE_MONTHS);
-    expect(clamped.from).toBe("2024-01-01");
-  });
 });
 
 /**
@@ -1163,7 +1123,7 @@ describe("plan save gate", () => {
         platform("Snapchat", 35, [85, 0, 0, 0]),
       ],
     });
-    expect(problems).toEqual(["Snapchat objectives: 85.0% — 15.0% unassigned"]);
+    expect(problems).toEqual(["Snapchat stages: 85.0% — 15.0% unassigned"]);
   });
 
   it("reports over-assignment as over, not as a gap", () => {
@@ -2207,39 +2167,6 @@ describe("ROAS cuts both sides at the same day (W3, 2026-10)", () => {
     expect(roasThroughOf("2026-10-22", ["2026-10-18", null])).toBe("2026-10-18");
     expect(roasThroughOf(null, ["2026-10-22"])).toBeNull();
     expect(roasThroughOf("2026-10-22", [null])).toBeNull();
-  });
-
-  it("a partly covered period: revenue AND spend stop at the store's day — the ROAS is the plan's", async () => {
-    const { roasPeriodSides, isoDaysBetween } = await import("@/lib/budget");
-    // On plan: $100 spend and 750 SAR revenue every day (2.00× at 3.75).
-    const days = isoDaysBetween("2026-10-12", "2026-10-18");
-    const spend = new Map(days.map((d) => [d, 100]));
-    const planSpend = new Map(days.map((d) => [d, 100]));
-    const planRevenue = new Map(days.map((d) => [d, 750]));
-    // The store reported through the 15th; ads through the 22nd.
-    const revenue = new Map(days.filter((d) => d <= "2026-10-15").map((d) => [d, 750]));
-    const sides = roasPeriodSides({ start: "2026-10-12", end: "2026-10-18" }, "2026-10-15", {
-      revenue,
-      spend,
-      planRevenue,
-      planSpend,
-    });
-    expect(sides).toEqual({ unknown: false, revenue: 3000, spend: 400, planRevenue: 3000, planSpend: 400 });
-    // The old cut divided 3,000 SAR by 7 days of spend ($700) — 1.14× for an
-    // exactly-on-plan week; through the same day it is the plan's 2.00×.
-    expect(sides.revenue / (sides.spend * 3.75)).toBeCloseTo(2, 9);
-  });
-
-  it("a period nothing has reached is unknown, its plan whole", async () => {
-    const { roasPeriodSides, isoDaysBetween } = await import("@/lib/budget");
-    const days = isoDaysBetween("2026-10-19", "2026-10-25");
-    const sides = roasPeriodSides({ start: "2026-10-19", end: "2026-10-25" }, "2026-10-15", {
-      revenue: new Map(),
-      spend: new Map(),
-      planRevenue: new Map(days.map((d) => [d, 750])),
-      planSpend: new Map(days.map((d) => [d, 100])),
-    });
-    expect(sides).toEqual({ unknown: true, revenue: 0, spend: 0, planRevenue: 5250, planSpend: 700 });
   });
 });
 

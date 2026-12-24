@@ -606,8 +606,8 @@ export function monthDayIncrements(
 // ── The unified plan series (2026-09) ────────────────────────────────────────
 // THE load-bearing abstraction for plan-to-date. A month is planned in one of
 // two modes (`PLAN_MODES`), and every consumer of "what should have happened by
-// day d" — Tracker (both groupings), Pacing, Today's cards, chart and pace
-// board, and any future alert evaluator — reads it through `buildPlanSeries`,
+// day d" — the Daily cards, calendar and pace
+// board, the review, and any future alert evaluator — reads it through `buildPlanSeries`,
 // never by expanding a curve itself. Curve months reproduce the pre-modes math
 // bit for bit (pinned); daily months read their cells verbatim.
 
@@ -634,6 +634,12 @@ export interface PlanSeriesSource {
   planDays: ReadonlyArray<PlanDayCell>;
   /** Daily mode's revenue link (see `revenueFromRoas`); null = no target. */
   targetRoas: number | null;
+  /**
+   * SAR per day (index 0 = day 1), written when a day-by-day month is edited
+   * (2026-12-24): a kept day keeps its own target, so one ROAS can't express
+   * the month. Wins over `targetRoas`; absent on a curve month.
+   */
+  dayRevenue?: readonly number[] | null;
   usdToSarRate: number;
 }
 
@@ -694,7 +700,7 @@ export function roasFromRevenue(
  * platform × bucket, rounded to the cent, zero combos dropped, in
  * `ALL_PLATFORMS` × `BUDGET_OBJECTIVES` order. The one plan writer stores
  * exactly this whenever it writes a daily month, which is what keeps every
- * monthly-total consumer (copy, revision summaries, Today's cards) working
+ * monthly-total consumer (copy, revision summaries, the Daily cards) working
  * without knowing modes exist.
  */
 export function allocationsFromDays(
@@ -741,8 +747,12 @@ export function buildPlanSeries(src: PlanSeriesSource): PlanSeries {
       return monthTotal > 0 ? prefixSum(all, d) / monthTotal : d / totalDays;
     };
     const roas = src.targetRoas;
-    const revenue =
-      roas !== null && roas > 0 ? all.map((v) => v * roas * src.usdToSarRate) : null;
+    const typed = src.dayRevenue ?? null;
+    const revenue = typed
+      ? all.map((_, i) => typed[i] ?? 0)
+      : roas !== null && roas > 0
+        ? all.map((v) => v * roas * src.usdToSarRate)
+        : null;
     return {
       month,
       mode: "daily",
@@ -752,7 +762,11 @@ export function buildPlanSeries(src: PlanSeriesSource): PlanSeries {
         prefixSum(spendDays(match), throughDay),
       spendDays,
       plannedRevenueSar:
-        revenue === null ? null : revenueFromRoas(roas!, monthTotal, src.usdToSarRate),
+        revenue === null
+          ? null
+          : typed
+            ? round2(prefixSum(revenue, totalDays))
+            : revenueFromRoas(roas!, monthTotal, src.usdToSarRate),
       revenueToDate: (throughDay) => (revenue === null ? 0 : prefixSum(revenue, throughDay)),
       revenueDays: () => (revenue === null ? null : [...revenue]),
       projectedMonthEnd: (actualToDate, throughDay) => {
@@ -802,6 +816,7 @@ export function planSeriesSourceOf(
     planMode: PlanMode;
     planDays: ReadonlyArray<PlanDayCell>;
     targetRoas: number | null;
+    dayRevenue?: readonly number[] | null;
     usdToSarRate: number;
   },
   month: string,
@@ -814,6 +829,7 @@ export function planSeriesSourceOf(
     dayWeights: data.dayWeightOverrides,
     planDays: data.planDays,
     targetRoas: data.targetRoas,
+    dayRevenue: data.dayRevenue ?? null,
     usdToSarRate: data.usdToSarRate,
   };
 }
@@ -836,18 +852,6 @@ export function stitchPlanByDay(
     days.forEach((value, i) => {
       out.set(`${prefix}${String(i + 1).padStart(2, "0")}`, value);
     });
-  }
-  return out;
-}
-
-/** Every YYYY-MM a range touches, ascending. */
-export function monthsInRange(from: string, to: string): string[] {
-  const out: string[] = [];
-  let month = from.slice(0, 7);
-  const last = to.slice(0, 7);
-  while (month <= last) {
-    out.push(month);
-    month = nextMonthKey(month);
   }
   return out;
 }
@@ -1094,41 +1098,6 @@ export function isValidIsoDate(value: string | undefined): value is string {
   return parsed.toISOString().slice(0, 10) === value;
 }
 
-/** The widest range Pacing will fetch, in months. */
-export const MAX_RANGE_MONTHS = 36;
-
-/** Inclusive month span of a range, by arithmetic — no iteration, no Date. */
-export function monthSpan(from: string, to: string): number {
-  const y1 = Number(from.slice(0, 4));
-  const m1 = Number(from.slice(5, 7));
-  const y2 = Number(to.slice(0, 4));
-  const m2 = Number(to.slice(5, 7));
-  return (y2 * 12 + m2 - (y1 * 12 + m1)) + 1;
-}
-
-/**
- * Clamp a range to `MAX_RANGE_MONTHS`, keeping `to` and pulling `from` up —
- * the recent end is the one anyone asked for. Unbounded ranges aren't just
- * slow: over `0001-01-01 … 9999-12-31` the plan query's `inArray` would blow
- * past Postgres's 65535-parameter ceiling. Deliberately arithmetic rather than
- * `monthsInRange().length` — walking ~97k months to discover a range is too
- * long is the very cost this exists to avoid.
- */
-export function clampRangeMonths(
-  from: string,
-  to: string,
-  maxMonths = MAX_RANGE_MONTHS,
-): { from: string; to: string } {
-  if (monthSpan(from, to) <= maxMonths) return { from, to };
-  const index = Number(to.slice(0, 4)) * 12 + (Number(to.slice(5, 7)) - 1) - (maxMonths - 1);
-  const year = Math.floor(index / 12);
-  const month = (index % 12) + 1;
-  return {
-    from: `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-01`,
-    to,
-  };
-}
-
 // ── The reserve as a SHARE of the total (2026-10-17, user decision) ──────────
 // "The reserve should be within the percentages." The cascade is total →
 // shares of the TOTAL, where the reserve is one share beside the platforms →
@@ -1261,6 +1230,8 @@ export interface PlanGateInput {
   /** A revenue target on its own is a valid plan — see below. */
   hasRevenueTarget: boolean;
   platforms: PlanGatePlatform[];
+  /** Past days are kept: the days left may be given nothing. */
+  keepsDays?: boolean;
 }
 
 const asPct = (share: number) => `${share.toFixed(1)}%`;
@@ -1278,7 +1249,7 @@ const asPct = (share: number) => `${share.toFixed(1)}%`;
  * out of a total.
  */
 export function planGateProblems(input: PlanGateInput): string[] {
-  const { total, reserveShare, hasRevenueTarget, platforms } = input;
+  const { total, reserveShare, hasRevenueTarget, platforms, keepsDays = false } = input;
   const out: string[] = [];
 
   if (total <= 0) {
@@ -1288,6 +1259,8 @@ export function planGateProblems(input: PlanGateInput): string[] {
       }
       return out;
     }
+    // The kept days still hold the month's plan: nothing more to spend is an answer.
+    if (keepsDays) return out;
     out.push("Set a total budget, or just a revenue target.");
     return out;
   }
@@ -1319,8 +1292,8 @@ export function planGateProblems(input: PlanGateInput): string[] {
     const assigned = asPct(100 - left);
     out.push(
       left > 0
-        ? `${platform.label} objectives: ${assigned} — ${asPct(left)} unassigned`
-        : `${platform.label} objectives: ${assigned} — ${asPct(-left)} over`,
+        ? `${platform.label} stages: ${assigned} — ${asPct(left)} unassigned`
+        : `${platform.label} stages: ${assigned} — ${asPct(-left)} over`,
     );
   }
   return out;
@@ -1663,8 +1636,8 @@ export function rowProjection(bar: Pick<TrackerBar, "plan" | "actual" | "planToD
 // and reads the SAME per-day maps the chart and the period table are summed
 // from — one math path. Plan over the whole range, actual and expected through
 // the platform's OWN coverage, the deviation through `pacingDeviation`, the
-// projection while the range still runs, and two readings Today's
-// board does not have: a daily sparkline and what each remaining day needs.
+// projection while the range still runs, and two readings of
+// its own: a daily sparkline and what each remaining day needs.
 
 /** The per-day maps' TOTAL key. */
 export const TOTAL_SERIES_KEY = "total";
@@ -1875,46 +1848,6 @@ export function roasThroughOf(
   const reported = platformThroughs.filter((t): t is string => t !== null);
   if (revenueThrough === null || reported.length === 0) return null;
   return [revenueThrough, ...reported].reduce((a, b) => (b < a ? b : a));
-}
-
-/**
- * One period's ROAS sides, cut at `roasThrough`: actual revenue and spend
- * through the same day, and the plan through it too. A period nothing has
- * reached yet is `unknown` and its plan runs the whole period (so the plan
- * line continues into the future). Before 2026-10 the period table and chart
- * divided revenue through the store's day by spend through the ads' day.
- */
-export function roasPeriodSides(
-  bucket: { start: string; end: string },
-  roasThrough: string | null,
-  days: {
-    revenue: ReadonlyMap<string, number>;
-    spend: ReadonlyMap<string, number> | undefined;
-    planRevenue: ReadonlyMap<string, number>;
-    planSpend: ReadonlyMap<string, number> | undefined;
-  },
-): {
-  unknown: boolean;
-  revenue: number;
-  spend: number;
-  planRevenue: number;
-  planSpend: number;
-} {
-  const unknown = roasThrough === null || bucket.start > roasThrough;
-  const last = !unknown && roasThrough < bucket.end ? roasThrough : bucket.end;
-  let revenue = 0;
-  let spend = 0;
-  let planRevenue = 0;
-  let planSpend = 0;
-  for (const iso of isoDaysBetween(bucket.start, last)) {
-    if (!unknown) {
-      revenue += days.revenue.get(iso) ?? 0;
-      spend += days.spend?.get(iso) ?? 0;
-    }
-    planRevenue += days.planRevenue.get(iso) ?? 0;
-    planSpend += days.planSpend?.get(iso) ?? 0;
-  }
-  return { unknown, revenue, spend, planRevenue, planSpend };
 }
 
 /**

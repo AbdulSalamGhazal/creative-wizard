@@ -87,7 +87,7 @@ export const EVENT_TYPES = [
     key: "budget.plan_saved",
     label: "Budget plan saved",
     category: "system",
-    description: "A month's budget plan was edited and saved.",
+    description: "A month's budget plan or an extra cost was edited and saved.",
   },
   {
     key: "budget.plan_restored",

@@ -32,6 +32,7 @@ const BRIDGE_LABEL: Record<BridgeStep["key"], string> = {
   price: "Prices sold",
   cogs: "Unit costs",
   ads: "Ad spend",
+  extraCosts: "Extra costs",
   notInPlan: "Not in the plan",
   actual: "Actual CML",
 };
@@ -42,6 +43,7 @@ const BRIDGE_TIP: Partial<Record<BridgeStep["key"], string>> = {
   price: "What each delivered order really brought in (sale prices, coupons, offers) against the plan's price.",
   cogs: "The real unit costs on each order's day against the version's unit costs.",
   ads: "Real ad spend against the plan's CPA or ROAS.",
+  extraCosts: "Influencer deals, partnership ads and the like, from Budget. A Pricing plan holds none.",
   notInPlan: "Shipping and COD fees, products the plan doesn't have, ways of selling it doesn't plan (a discount bracket or 2+ units), and orders without products.",
 };
 

@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 /**
- * Budget's pacing surfaces, RENDERED (W1-2…W1-4, 2026-10-23). These are the
- * system audit's render reproductions (B-03, B-04, B-05, B-17) turned into
+ * Budget → Daily, RENDERED (from W1-2…W1-4, 2026-10-23; one page since
+ * 2026-12-24). The B-cases are the system audit's reproductions turned into
  * the rule they broke: "Pacing compares against DATA COVERAGE" — each
  * platform (and the store) through ITS OWN last day — and "a total is the SUM
  * of its rows' expectations". Every case failed on the code before the fix.
  */
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, prefetch: () => {} }),
-  usePathname: () => "/budget/analysis",
+  usePathname: () => "/budget",
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/app/actions/user-prefs", () => ({
@@ -17,15 +17,7 @@ vi.mock("@/app/actions/user-prefs", () => ({
   setTableColumns: async () => ({ ok: true }),
   resetTableColumns: async () => ({ ok: true }),
 }));
-// Static markup can't open the collapsed Periods section or click a download,
-// so both render their contents inline.
-vi.mock("@/components/ui/collapsible-section", async () => {
-  const React = await import("react");
-  return {
-    CollapsibleSection: ({ children }: { children: unknown }) =>
-      React.createElement("section", null, children as never),
-  };
-});
+// Static markup can't click a download, so it renders its content inline.
 vi.mock("@/components/ui/download-csv-button", async () => {
   const React = await import("react");
   return {
@@ -36,11 +28,9 @@ vi.mock("@/components/ui/download-csv-button", async () => {
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BudgetPacing, type GroupBy } from "@/components/budget/budget-pacing";
-import { BudgetToday } from "@/components/budget/budget-today";
+import { BudgetDaily } from "@/components/budget/budget-daily";
 import { PacingBoard } from "@/components/budget/pacing-board";
 import { formatSpend } from "@/components/budget/budget-shared";
-import { ALL_PLATFORMS } from "@/lib/palette";
 import {
   buildPlanSeries,
   buildPlanSpendPerDay,
@@ -50,13 +40,17 @@ import {
   spendInDisplayCurrency,
   trackerCounts,
 } from "@/lib/budget";
-import type { BudgetPacingSeries, BudgetProductSpend, MonthPlanRow } from "@/db/queries/budget";
+import { buildCostSeries } from "@/lib/budget-costs";
+import type { BudgetPacingSeries, MonthPlanRow } from "@/db/queries/budget";
+import type { ExtraCostRow } from "@/db/queries/budget-costs";
 
 const TODAY = "2026-10-23";
 const RATE = 3.75;
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const ariaOf = (html: string, prefix: string) =>
   [...html.matchAll(new RegExp(`aria-label="(${prefix}:[^"]*)"`, "g"))].map((m) => m[1]!);
+/** A platform's PACE rows (the day panel's bars carry its name too, for one day). */
+const paceOf = (html: string, platform: string) => ariaOf(html, platform).filter((l) => l.includes("should be"));
 
 /** October 2026, $100/day per planned platform ($3,100 each), linear curve. */
 function plan(platforms: string[], over: Partial<MonthPlanRow> = {}): MonthPlanRow {
@@ -84,48 +78,60 @@ const onPlan = (platform: string, through: string) =>
   }));
 const noRevenue = isoDaysBetween("2026-10-01", "2026-10-31").map((date) => ({ date, revenueSar: 0, orders: 0 }));
 
-function pacing(props: {
-  from?: string;
-  to?: string;
+function daily(props: {
+  month?: string;
   coverage: Record<string, string>;
   series: BudgetPacingSeries;
   plans: MonthPlanRow[];
+  costs?: ExtraCostRow[];
   platforms?: string[];
-  groupBy?: GroupBy;
+  day?: string;
   storeHorizon?: string | null;
-  lens?: "pacing" | "results";
-  by?: "platform" | "objective" | "product";
-  products?: BudgetProductSpend[] | null;
+  canManage?: boolean;
+  dayview?: "calendar" | "bars" | "table";
 }) {
   return renderToStaticMarkup(
-    createElement(BudgetPacing, {
-      from: props.from ?? "2026-10-01",
-      to: props.to ?? "2026-10-31",
-      groupBy: props.groupBy ?? "day",
-      platforms: props.platforms ?? [],
-      split: "none",
-      shape: "cumulative",
-      view: {
-        board: "bars",
-        rank: "plan",
-        group: "platform",
-        buckets: [],
-        offpace: false,
-        lens: props.lens ?? "pacing",
-        by: props.by ?? "platform",
-      },
-      products: props.products ?? null,
-      resolved: {},
-      coverage: props.coverage,
-      canManage: false,
+    createElement(BudgetDaily, {
+      month: props.month ?? "2026-10",
+      today: TODAY,
       series: props.series,
       plans: props.plans,
+      costs: props.costs ?? [],
       rate: RATE,
-      today: TODAY,
+      coverage: props.coverage,
       storeHorizon: props.storeHorizon ?? "2026-10-22",
+      seedMonth: null,
+      canManage: props.canManage ?? false,
+      initialDay: props.day ?? null,
+      initialPlatforms: props.platforms ?? [],
+      view: { dayview: props.dayview ?? "calendar", board: "bars", rank: "plan", group: "platform" },
+      brand: "brand-a",
     }),
   );
 }
+
+/** A $500 influencer deal on TikTok, Oct 10 and 28, on top of the plan. */
+const cost = (over: Partial<ExtraCostRow> = {}): ExtraCostRow => ({
+  id: "c1",
+  name: "Noura story",
+  note: null,
+  currency: "USD",
+  funding: "on_top",
+  days: [
+    { date: "2026-10-10", amount: 300 },
+    { date: "2026-10-28", amount: 200 },
+  ],
+  platforms: [{ key: "tiktok", amount: 500 }],
+  sources: [],
+  takeFrom: null,
+  revenueSar: 0,
+  paid: null,
+  cancelledAt: null,
+  createdBy: null,
+  createdAt: "2026-10-01T00:00:00Z",
+  updatedAt: "2026-10-01T00:00:00Z",
+  ...over,
+});
 
 // Instagram and TikTok each EXACTLY on plan through the day their data covers;
 // TikTok's upload lags a week.
@@ -135,75 +141,21 @@ const laggingSeries: BudgetPacingSeries = {
   days: noRevenue,
 };
 
-describe("Pacing — spend vs results (platform-reported, 2026-11-14)", () => {
-  it("each row carries ROAS · CPA · purchases through ITS OWN day, and the shares panel renders", () => {
-    const html = pacing({ coverage: LAGGING, series: laggingSeries, plans: [plan(["instagram", "tiktok"])] });
-    // Instagram through the 22nd: 22 days × 4 purchases, $300 / $100 a day.
-    expect(html).toContain("Instagram, platform-reported: ROAS 3.00×, $25.00 per purchase, 88 purchases");
-    // TikTok's later rows don't exist; its 15 days are its own.
-    expect(html).toContain("TikTok, platform-reported: ROAS 3.00×, $25.00 per purchase, 60 purchases");
-    // The pacing lens keeps to pacing: the shares live on the results lens.
-    expect(html).not.toContain("Where the money works");
-    expect(html).toContain("Expected to actual, by platform");
-  });
-
-  it("the results lens: shares, the bubble chart and the table — by platform, objective or product", () => {
-    const args = { coverage: LAGGING, series: laggingSeries, plans: [plan(["instagram", "tiktok"])] };
-    const html = pacing({ ...args, lens: "results" });
-    expect(html).toContain("Where the money works");
-    // Shares over the two reporting platforms: 2200 / 3700 of spend, 88 / 148 purchases.
-    expect(html).toContain("Instagram: 59.5% of spend, 59.5% of purchases");
-    expect(html).toContain("Spend against ROAS");
-    // The pacing surfaces are gone on this lens.
-    expect(html).not.toContain("Pace board");
-    const byProduct = pacing({
-      ...args,
-      lens: "results",
-      by: "product",
-      products: [
-        { platform: "instagram", productId: "p1", productName: "Oud", spend: 2200, purchases: 88, purchaseValue: 6600 },
-        { platform: "tiktok", productId: "p2", productName: "Musk", spend: 1500, purchases: 60, purchaseValue: 4500 },
-      ],
-    });
-    expect(byProduct).toContain("Oud: 59.5% of spend, 59.5% of purchases");
-    expect(text(byProduct)).toContain("Musk");
-  });
-
-  it("a platform that doesn't report purchases reads a dash, never zero", () => {
-    const rows = onPlan("instagram", LAGGING.instagram).map((r) => ({ ...r, purchases: null, purchaseValue: null }));
-    const html = pacing({
-      coverage: { instagram: LAGGING.instagram },
-      series: { spend: rows, days: noRevenue },
-      plans: [plan(["instagram"])],
-    });
-    expect(html).toContain("Instagram: the platform reports no purchases");
-    expect(html).not.toContain("0 purchases");
-    const results = pacing({
-      coverage: { instagram: LAGGING.instagram },
-      series: { spend: rows, days: noRevenue },
-      plans: [plan(["instagram"])],
-      lens: "results",
-    });
-    expect(results).toContain("No platform in this range reports purchases.");
-    expect(results).not.toContain("0 purchases");
-  });
-});
-
-describe("Pacing — the range card anchors each platform to its own day (B-03)", () => {
+describe("Daily — the spend card anchors each platform to its own day (B-03)", () => {
   it("on-plan spend with one lagging upload reads on track, as the board and the Overview do", () => {
-    const html = pacing({ coverage: LAGGING, series: laggingSeries, plans: [plan(["instagram", "tiktok"])] });
+    const html = daily({ coverage: LAGGING, series: laggingSeries, plans: [plan(["instagram", "tiktok"])] });
     const [card] = ariaOf(html, "Spend");
     // Before: "should be $4,400.00 … behind $700.00; projected to end at $5,213.64".
     expect(card).toContain("should be $3,700.00");
     expect(card).toContain("on track");
     expect(card).toContain("projected to end at $6,200.00");
-    for (const row of [...ariaOf(html, "Instagram"), ...ariaOf(html, "TikTok")]) {
+    for (const row of [...paceOf(html, "Instagram"), ...paceOf(html, "TikTok")]) {
       expect(row).toContain("on track");
     }
   });
 
   it("a planned platform with no data yet expects nothing — the card is live, with no verdict", () => {
-    const html = pacing({
+    const html = daily({
       coverage: { tiktok: "2026-10-15" },
       series: { spend: onPlan("tiktok", "2026-10-15"), days: noRevenue },
       plans: [plan(["instagram"])], // TikTok spends unplanned; Instagram hasn't reported
@@ -215,7 +167,7 @@ describe("Pacing — the range card anchors each platform to its own day (B-03)"
   });
 
   it("a platform filter scopes the anchor too", () => {
-    const html = pacing({
+    const html = daily({
       coverage: LAGGING,
       series: laggingSeries,
       plans: [plan(["instagram", "tiktok"])],
@@ -228,35 +180,7 @@ describe("Pacing — the range card anchors each platform to its own day (B-03)"
   });
 });
 
-function periodsCsv(groupBy: GroupBy): string {
-  const html = pacing({
-    groupBy,
-    coverage: { instagram: "2026-10-22" },
-    series: { spend: onPlan("instagram", "2026-10-22"), days: noRevenue },
-    plans: [plan(["instagram"])],
-  });
-  const pre = [...html.matchAll(/<pre data-file="([^"]+)">([\s\S]*?)<\/pre>/g)].find((m) =>
-    m[1]!.startsWith("budget-pacing-2026"),
-  );
-  return pre?.[2] ?? "";
-}
-
-describe("Pacing — a partial last Week/Month is judged on the days it covers (B-05)", () => {
-  it("Month grouping: on-plan spend through Oct 22 reads on track, not '29% behind'", () => {
-    const csv = periodsCsv("month");
-    expect(csv).toContain("Oct 2026,2200.00,3100.00,on track");
-  });
-
-  it("Week grouping: the partial week reads on track, not '8% behind'", () => {
-    const lines = periodsCsv("week").trim().split("\n");
-    const partial = lines.find((l) => l.startsWith("Oct 18"))!;
-    expect(partial).toContain("on track");
-    // The full plan-to-date stays a display figure.
-    expect(partial).toContain("2400.00");
-  });
-});
-
-describe("Today — ROAS divides two sides through the SAME day (B-04)", () => {
+describe("Daily — the month's figures", () => {
   const series: BudgetPacingSeries = {
     spend: onPlan("instagram", "2026-10-22"),
     days: isoDaysBetween("2026-10-01", "2026-10-31").map((date) => ({
@@ -265,36 +189,29 @@ describe("Today — ROAS divides two sides through the SAME day (B-04)", () => {
       orders: date <= "2026-10-15" ? 1 : 0,
     })),
   };
-  const today = (over: Partial<MonthPlanRow> = {}, rows = series) =>
-    renderToStaticMarkup(
-      createElement(BudgetToday, {
-        month: "2026-10",
-        today: TODAY,
-        series: rows,
-        plans: [plan(["instagram"], { plannedRevenueSar: 23_250, ...over })],
-        rate: RATE,
-        storeHorizon: "2026-10-15",
-        coverage: { instagram: "2026-10-22" },
-        seedMonth: null,
-        canManage: false,
-        view: { board: "bars", rank: "plan", group: "platform" },
-        brand: "brand-a",
-      }),
-    );
+  const month = (over: Partial<MonthPlanRow> = {}, rows = series, rest = {}) =>
+    daily({
+      series: rows,
+      plans: [plan(["instagram"], { plannedRevenueSar: 23_250, ...over })],
+      storeHorizon: "2026-10-15",
+      coverage: { instagram: "2026-10-22" },
+      ...rest,
+    });
 
-  it("a month exactly at target with a lagging store upload reads 2.00×, not 1.36× (−32%)", () => {
-    const t = text(today());
+  it("a month at target with a lagging store upload reads 2.00×, not 1.36× (B-04)", () => {
+    const t = text(month());
     const card = t.slice(t.indexOf("ROAS"), t.indexOf("ROAS") + 120);
     expect(card).toContain("ROAS 2.00×");
     expect(card).not.toContain("1.36");
   });
 
-  it("draws the three cards, the last reported day and the ONE pace board", () => {
-    const html = today();
-    const t = text(html);
+  it("opens on today, with each platform's last upload and the ONE pace board", () => {
+    const t = text(month());
     expect(t).toContain("Day 22 of 31");
-    expect(t).toContain("Last reported day");
-    expect(html).toContain("Instagram, Oct 22: $100 spent of $100 planned");
+    expect(t).toContain("Today");
+    expect(t).toContain("Data through");
+    expect(t).toMatch(/Instagram Oct 22/);
+    expect(t).toMatch(/Store Oct 15/);
     expect(t).toContain("Pace board");
     // On plan: nothing wants a decision, so the list isn't drawn.
     expect(t).not.toContain("Needs attention");
@@ -302,7 +219,7 @@ describe("Today — ROAS divides two sides through the SAME day (B-04)", () => {
 
   it("a platform far over pace leads Needs attention, with what the reserve can't cover", () => {
     const hot = { ...series, spend: series.spend.map((r) => ({ ...r, spend: 180 })) };
-    const t = text(today({ reserveSpendUsd: 1000 }, hot));
+    const t = text(month({ reserveSpendUsd: 1000 }, hot));
     expect(t).toContain("Needs attention");
     // 180 × 31 = 5,580 against 3,100: draws 2,480 of the 1,000 reserve.
     expect(t).toContain("this pace draws $2,480 of $1,000");
@@ -310,24 +227,50 @@ describe("Today — ROAS divides two sides through the SAME day (B-04)", () => {
     expect(t).toContain("running $180/day");
   });
 
-  it("a month with no plan says what happened and how to plan it", () => {
-    const html = renderToStaticMarkup(
-      createElement(BudgetToday, {
-        month: "2026-10",
-        today: TODAY,
-        series,
-        plans: [plan([])],
-        rate: RATE,
-        storeHorizon: "2026-10-15",
-        coverage: { instagram: "2026-10-22" },
-        seedMonth: null,
-        canManage: true,
-        view: { board: "bars", rank: "plan", group: "platform" },
-        brand: "brand-a",
-      }),
+  it("spend with no plan says so and still shows the days; nothing at all is the empty state", () => {
+    const none = { plans: [plan([])], canManage: true };
+    const spent = text(month({}, series, none));
+    expect(spent).toContain("No plan for October 2026");
+    expect(spent).toContain("$2,200");
+    const empty = text(month({}, { spend: [], days: noRevenue }, none));
+    expect(empty).toContain("No plan for this month yet.");
+  });
+
+  it("a platform filter cuts spend only: revenue and ROAS say they are the whole brand", () => {
+    const t = text(
+      daily({ coverage: LAGGING, series: laggingSeries, plans: [plan(["instagram", "tiktok"])], platforms: ["tiktok"] }),
     );
-    expect(text(html)).toContain("No plan for this month yet.");
-    expect(text(html)).toContain("spent");
+    expect(t).toContain("Spend · TikTok");
+    expect(t).toContain("Revenue · whole brand");
+    expect(t).toContain("ROAS · whole brand");
+  });
+});
+
+describe("Daily — extra costs", () => {
+  const props = { coverage: LAGGING, series: laggingSeries, plans: [plan(["instagram", "tiktok"])] };
+
+  it("the card counts the part whose day has come; the pace stays ad money only", () => {
+    const html = daily({ ...props, costs: [cost()] });
+    const [card] = ariaOf(html, "Spend");
+    // $3,700 of ads + the $300 of Oct 10, of $6,200 + $500.
+    expect(card).toContain("$4,000.00 of $6,700.00");
+    expect(card).toContain("on track");
+    expect(paceOf(html, "TikTok").length).toBeGreaterThan(0);
+    for (const row of paceOf(html, "TikTok")) expect(row).toContain("on track");
+    expect(text(html)).toMatch(/Extra costs \$300 of \$500/);
+  });
+
+  it("the day it falls on lists it", () => {
+    const t = text(daily({ ...props, costs: [cost()], day: "2026-10-10" }));
+    expect(t).toContain("Noura story");
+    expect(text(daily({ ...props, costs: [cost()], day: "2026-10-11" }))).not.toContain("Noura story");
+  });
+
+  it("one taken from a platform leaves the total alone, and a cancelled one counts nowhere", () => {
+    const taken = cost({ funding: "from_plan", sources: [{ key: "tiktok", amount: 500 }] });
+    expect(ariaOf(daily({ ...props, costs: [taken] }), "Spend")[0]).toContain("of $6,200.00");
+    const off = cost({ cancelledAt: "2026-10-12T00:00:00Z" });
+    expect(ariaOf(daily({ ...props, costs: [off] }), "Spend")[0]).toContain("$3,700.00 of $6,200.00");
   });
 });
 
@@ -359,6 +302,7 @@ describe("Pacing board — the Table CSV writes the display currency (B-17)", ()
         board: "table", rank: "plan", group: "platform", offPace: false,
         onBoard: () => {}, onRank: () => {}, onGroup: () => {}, onBehind: () => {},
         reserve: { kind: "none" },
+        costs: buildCostSeries({ costs: [], from: "2026-09-01", to: "2026-09-30", today: TODAY, rate: RATE }),
         fmt: (usd: number) => formatSpend(usd, "SAR", RATE, { whole: true }),
         fmtCents: (usd: number) => formatSpend(usd, "SAR", RATE),
         toDisplay: (usd: number) => spendInDisplayCurrency(usd, "SAR", RATE),
@@ -373,7 +317,7 @@ describe("Pacing board — the Table CSV writes the display currency (B-17)", ()
   });
 });
 
-describe("Pacing — a past month's aria anchor names the REAL last day of data (W3)", () => {
+describe("Daily — a past month's aria anchor names the REAL last day of data (W3)", () => {
   it("September is final (anchored to the 30th), but its data stops on the 25th — and says so", () => {
     const sept = isoDaysBetween("2026-09-01", "2026-09-25").map((date) => ({
       date,
@@ -383,36 +327,19 @@ describe("Pacing — a past month's aria anchor names the REAL last day of data 
       purchases: null,
       purchaseValue: null,
     }));
-    const html = pacing({
-      from: "2026-09-01",
-      to: "2026-09-30",
+    const html = daily({
+      month: "2026-09",
       coverage: { instagram: "2026-09-25" },
       series: { spend: sept, days: noRevenue },
       plans: [plan(["instagram"], { month: "2026-09" })],
       storeHorizon: "2026-09-25",
     });
-    const labels = [...ariaOf(html, "Spend"), ...ariaOf(html, "Instagram")];
+    const labels = [...ariaOf(html, "Spend"), ...paceOf(html, "Instagram")];
     expect(labels.length).toBeGreaterThan(0);
     for (const label of labels) {
       // Before: "… by 2026-09-30 (the last day of data)" — the 30th had no data.
       expect(label).toContain("by 2026-09-30 (data through 2026-09-25)");
       expect(label).not.toContain("(the last day of data)");
     }
-  });
-});
-
-describe("Pacing — every platform ticked is no filter (W3, D21 seam)", () => {
-  // The shared Platforms pill reads "All" when every platform is ticked; the
-  // page used to lock Revenue/ROAS behind "All-platforms only" anyway.
-  const LOCK = "All-platforms only";
-  const props = { coverage: LAGGING, series: laggingSeries, plans: [plan(["instagram", "tiktok"])] };
-
-  it("the full list leaves Revenue and ROAS open, like no selection", () => {
-    expect(pacing({ ...props, platforms: [...ALL_PLATFORMS] })).not.toContain(LOCK);
-    expect(pacing({ ...props, platforms: [] })).not.toContain(LOCK);
-  });
-
-  it("a real subset still locks them, and says why", () => {
-    expect(pacing({ ...props, platforms: ["instagram", "tiktok"] })).toContain(LOCK);
   });
 });

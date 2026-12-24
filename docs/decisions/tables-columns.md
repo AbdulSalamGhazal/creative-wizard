@@ -510,6 +510,11 @@ column choice: `budget-pacing` (Analysis's Periods table) and
 one component, one key, so a column choice carries between the two pages).
 `budget-audience` went with the Audience page.
 
+Since the 2026-12-24 rebuild the live Budget keys are `budget-daily`,
+`budget-tracker` (Daily's pace board), `budget-costs` and `budget-cost-months`
+(Extra costs). `budget-results`, `budget-review` and `budget-pacing` went with
+their pages; a stored row under them is simply never read.
+
 ### Every table offers its free fields (2026-11-20)
 
 The user asked why the creative page's campaigns table had no Objective

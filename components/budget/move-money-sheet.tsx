@@ -12,9 +12,11 @@ import { Input } from "@/components/ui/input";
 import { PlatformDot } from "@/components/ui/platform-dot";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
-import { monthLabel } from "@/lib/budget";
+import { monthLabel, round2 } from "@/lib/budget";
+import { openDayFor, splitPlanAt } from "@/lib/budget-edit";
 import { previewMove, type MoveSource, type PlanMove } from "@/lib/budget-move";
 import type { RangeModel } from "@/lib/budget-range";
 import { platformLabel } from "@/components/budget/budget-shared";
@@ -32,18 +34,20 @@ export function MoveMoneySheet({
   model,
   month,
   brand,
+  today,
+  rate,
   fmt,
-  disabledReason,
 }: {
   /** The month's range model — the plan and each platform's pace. */
   model: RangeModel;
   month: string;
   /** The brand this page rendered under — the save is pinned to it. */
   brand: string;
+  today: string;
+  /** The brand's USD → SAR rate. */
+  rate: number;
   /** USD amounts in the display currency, whole. */
   fmt: (usd: number) => string;
-  /** Why money can't be moved here (a day-by-day month), if it can't. */
-  disabledReason?: string;
 }) {
   const plan = model.monthPlan;
   const [open, setOpen] = useState(false);
@@ -51,17 +55,27 @@ export function MoveMoneySheet({
   const [to, setTo] = useState<string>("");
   const [amountText, setAmountText] = useState("");
   const [note, setNote] = useState("");
+  /** A running month moves only the money of the days left, unless switched off. */
+  const openDay = openDayFor(month, today);
+  const [keepPast, setKeepPast] = useState(true);
+  const openFrom = openDay !== null && keepPast ? openDay : 1;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const planned = useMemo(() => {
     const totals = new Map<string, number>();
-    for (const a of plan?.allocations ?? []) {
-      totals.set(a.platform, (totals.get(a.platform) ?? 0) + a.plannedSpend);
-    }
-    return [...totals].sort((a, b) => b[1] - a[1]);
-  }, [plan]);
-  const reserve = plan?.reserveSpendUsd ?? 0;
+    // Every planned platform can receive; what each can GIVE is its open days.
+    for (const a of plan?.allocations ?? []) totals.set(a.platform, 0);
+    const open =
+      plan && openFrom > 1
+        ? splitPlanAt({ ...plan, usdToSarRate: rate }, openFrom).openAllocations
+        : (plan?.allocations ?? []);
+    for (const a of open) totals.set(a.platform, (totals.get(a.platform) ?? 0) + a.plannedSpend);
+    return [...totals]
+      .map(([p, total]): [string, number] => [p, round2(total)])
+      .sort((a, b) => b[1] - a[1]);
+  }, [plan, openFrom, rate]);
+  const reserve = Math.max(0, round2((plan?.reserveSpendUsd ?? 0) - (plan?.reserveTaken ?? 0)));
 
   const amount = Number(amountText);
   const move: PlanMove | null =
@@ -73,9 +87,9 @@ export function MoveMoneySheet({
         }
       : null;
   const preview = useMemo(
-    () => (plan && move ? previewMove(model, plan, move) : null),
+    () => (plan && move ? previewMove(model, { ...plan, reserveSpendUsd: reserve }, move) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, plan, from, to, amount],
+    [model, plan, reserve, from, to, amount],
   );
   const available = from === RESERVE ? reserve : (planned.find(([p]) => p === from)?.[1] ?? 0);
   const tooMuch = move !== null && amount > available;
@@ -93,7 +107,7 @@ export function MoveMoneySheet({
     setError(null);
     try {
       const res = await safeAction(() =>
-        moveBudgetMoney({ month, brand, ...move, note: note.trim() === "" ? undefined : note.trim() }),
+        moveBudgetMoney({ month, brand, ...move, openFrom, note: note.trim() === "" ? undefined : note.trim() }),
       );
       if (!res.ok) {
         // The form keeps what was typed; the reason is shown in it.
@@ -112,7 +126,7 @@ export function MoveMoneySheet({
 
   if (planned.length === 0) return null;
   const canPick = planned.length >= 2 || reserve > 0;
-  const reason = disabledReason ?? (canPick ? undefined : "Needs two planned platforms, or a reserve");
+  const reason = canPick ? undefined : "Needs two planned platforms, or a reserve";
 
   return (
     <>
@@ -135,6 +149,12 @@ export function MoveMoneySheet({
           </SheetHeader>
 
           <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+            {openDay !== null && (
+              <label className="flex items-center gap-2 text-sm text-ink">
+                <Switch checked={keepPast} onCheckedChange={setKeepPast} />
+                Keep past days as planned
+              </label>
+            )}
             <Field label="From" htmlFor="move-from">
               <Select value={from} onValueChange={(v) => { setFrom(v); if (v === to) setTo(""); }}>
                 <SelectTrigger id="move-from" className="w-full">
@@ -146,7 +166,7 @@ export function MoveMoneySheet({
                       Reserve · <span className="tabular-nums">{fmt(reserve)}</span>
                     </SelectItem>
                   )}
-                  {planned.map(([p, total]) => (
+                  {planned.filter(([, total]) => total > 0).map(([p, total]) => (
                     <SelectItem key={p} value={p}>
                       <span className="inline-flex items-center gap-1.5">
                         <PlatformDot platform={p} />
@@ -181,7 +201,7 @@ export function MoveMoneySheet({
             <Field
               label="Amount (USD)"
               htmlFor="move-amount"
-              error={tooMuch ? `Only ${fmt(available)} is there to move.` : undefined}
+              error={tooMuch ? `Only ${fmt(available)} is left to move.` : undefined}
             >
               <Input
                 id="move-amount"
@@ -234,7 +254,7 @@ export function MoveMoneySheet({
             <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={pending}>
               Cancel
             </Button>
-            <Button type="button" size="sm" onClick={save} disabled={!preview || pending}>
+            <Button type="button" size="sm" onClick={save} disabled={!preview || tooMuch || pending}>
               {pending ? "Moving…" : "Move money"}
             </Button>
           </SheetFooter>

@@ -47,11 +47,11 @@
   feature that adds data a user would ask their AI about extends the MCP in
   the same commit series, or says why not in its report.
 - **Tools reuse the page's composition, never re-derive it.** `get_budget`
-  reads `buildRangeModel` (`lib/budget-range.ts`) exactly as Budget → Today
+  reads `buildRangeModel` (`lib/budget-range.ts`) exactly as Budget → Daily
   does — the cards, the board's rows (with their platform-reported `results`),
-  the reserve — and its `needs_attention` is `buildAttention`, the list Today
-  shows; `get_budget_review` runs `buildMonthReview` exactly as Budget →
-  Review does; `get_store` uses the Reconciliation helpers
+  the reserve — and its `needs_attention` is `buildAttention`, the list Daily
+  shows, and its `extra_costs` the deals on that month; `get_budget_review` runs
+  `buildMonthReview` (its page is gone since 2026-12-24, the tool stays); `get_store` uses the Reconciliation helpers
   (`sumPlatformDays`, `reconDelta*`). When a page computes something in a
   component, lift it into the pure module first (as the Budget range model
   was, 2026-11-14), then call it from both.

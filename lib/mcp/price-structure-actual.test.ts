@@ -25,6 +25,7 @@ function facts(uncosted: number): ActualFacts {
       { day: "2026-11-02", outcome: "delivered", paymentMethod: "mada", orders: 1, totalInclVat: 287.5, vat: 37.5, net: 250, productNet: 250, feesNet: 0, ordersWithoutLines: 0, netWithoutLines: 0 },
     ],
     adSpend: [{ productId: "lib-1", productName: name, day: "2026-11-01", spendUsd: 20 }],
+    extraCosts: [],
     adLinks: [],
     planLinks: [],
   };

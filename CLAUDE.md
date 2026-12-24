@@ -350,21 +350,21 @@ this map is still a rule you broke.
 
 ### Budget
 
-- Five pages: Today · Daily · Analysis · Review · Plan. ONE math path —
+- Three pages: Daily · Plan · Extra costs (2026-12-24). ONE math path —
   `buildRangeModel` (`lib/budget-range.ts`) — feeds every page and the MCP.
 - Actual spend applies NO exclusion filtering — raw totals, by decision.
 - Every plan-to-date number goes through `buildPlanSeries`; pacing compares
   against DATA COVERAGE, never the calendar. Needs attention adds no new estimate.
 - `replaceBudgetMonth` is the ONE plan writer; revisions are written in its
-  transaction. Move money posts the MOVE and saves through it.
+  transaction. Keeping past days is the EDITOR's choice on every edit; kept days are stored as day cells.
 - Revenue has no platform attribution anywhere in Budget.
 - Reserve USED = Σ platforms max(0, actual − plan) — platform overshoot, never bucket drift.
 - Verdicts are coloured by DIRECTION (ahead blue, behind amber, never green/red)
   through ONE helper, `pacingTone`; tokens only through `lib/palette.ts`.
 - Daily judges a day ONLY on the platforms that uploaded it: "not reported", never zero.
 - Results are PLATFORM-REPORTED, raw, via `resultFigures`/`combineResults`; never
-  compared with store revenue, no targets. The product cut has no plan.
-- Review judges CLOSED months only, against the FIRST plan AND the final plan.
+  compared with store revenue, no targets.
+- Extra costs sit BESIDE the plan (`netPlanOf` carves at read time): spend and ROAS, never a platform's pace.
 - The plan gate judges "100%" at the one decimal the inputs show (`SHARE_EPSILON`).
 
 → **`docs/decisions/budget.md`**

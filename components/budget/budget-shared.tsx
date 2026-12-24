@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MetricCard } from "@/components/overview/metric-card";
-import { longDate, sar, sar0, signedPct, usd, usd0 } from "@/lib/format";
+import { sar, sar0, signedPct, usd, usd0 } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import {
@@ -226,30 +226,6 @@ export function BudgetMonthBar({
   );
 }
 
-/**
- * The shared "data through …" note (Today + Pacing). Ads and store uploads
- * arrive separately, so pass `storeHorizon` wherever BOTH sides are shown
- * (Daily) — the two dates are genuinely different and a single date would
- * misdescribe one of them.
- */
-export function HorizonNote({
-  horizon,
-  storeHorizon,
-}: {
-  horizon: string | null;
-  storeHorizon?: string | null;
-}) {
-  if (!horizon && !storeHorizon) return null;
-  return (
-    <p className="text-[11px] text-ink-3">
-      {horizon && <>Ad data through {longDate(horizon)}</>}
-      {horizon && storeHorizon !== undefined && storeHorizon && " · "}
-      {storeHorizon && <>Store data through {longDate(storeHorizon)}</>}
-      {" — later days aren’t zero, just not uploaded yet."}
-    </p>
-  );
-}
-
 // ── The tone, as classes (2026-10-19) ───────────────────────────────────────
 // The DIRECTION picks the colour, the strength picks the tint: strong is the
 // token, faint is the same token at 70% (never a second hex), muted is ink-3.
@@ -398,8 +374,8 @@ export function PlanDayBars({
 }
 
 // ── The pace bar and its words (lifted from the Tracker, 2026-10) ───────────
-// Today's pace board and hero cards draw the SAME bar the Tracker does,
-// so the three pieces live here and both pages import them — extend, never
+// Daily's pace board and hero cards draw the SAME bar,
+// so the three pieces live here and both import them — extend, never
 // fork. The hero cards needed three things the Tracker's rows never did (a
 // projection extension, a reserve tail, a ratio scale), so those are optional
 // props on the one component rather than a second bar.
@@ -416,7 +392,7 @@ function pctOfScale(value: number, scale: number): number {
  * should be today. Warn-tinted by |deviation| through the shared threshold —
  * ahead and behind are both deviations, never good/bad green/red.
  *
- * Optional, for Today's hero cards: `projection` draws a paler
+ * Optional, for the hero cards: `projection` draws a paler
  * extension from the fill's end to the month-end projection; `reserve` adds a
  * dashed tail after the plan's end (the reserve carved out beyond the
  * allocated plan — the fill may run into it); `scale` replaces the cumulative
@@ -680,7 +656,7 @@ export function ReserveVerdict({
 }
 
 // ── The hero card (lifted from the Overview, 2026-10) ────────────────────────
-// Today's three hero cards and the Pacing page's range card are ONE
+// Daily's three hero cards are ONE
 // card: a label row, the big number, its context line, a PaceBar and a verdict
 // line. It lives here so the two pages cannot drift.
 

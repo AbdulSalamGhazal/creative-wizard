@@ -14,9 +14,7 @@ import {
   Scale,
   Wallet,
   CalendarDays,
-  ClipboardCheck,
   NotebookPen,
-  Gauge,
   Users,
   ScrollText,
   Tags,
@@ -159,18 +157,14 @@ export const NAV_ITEMS: NavItem[] = [
 
   // ── Budget ───────────────────────────────────────────────────────────────
   // Monthly plan-vs-actual (open to any brand member; editing is permission-
-  // gated behind budget.manage on the Plan page). Today is the section's
-  // index route, so it matches exactly — otherwise it would stay lit on every
-  // sibling page. (Today replaced the Overview, 2026-11-14.)
-  { href: "/budget", label: "Today", icon: Wallet, group: "budget", keys: "bt", exact: true },
-  // Day pacing: any day against that day's plan (2026-11-14).
-  { href: "/budget/days", label: "Daily", icon: CalendarDays, group: "budget", keys: "bd" },
-  // Analysis is the range page (it was Pacing until 2026-11-14): pacing and
-  // results for any dates. /budget/pacing and /budget/tracker redirect here.
-  { href: "/budget/analysis", label: "Analysis", icon: Gauge, group: "budget", keys: "ba" },
-  // The manager's page: months compared, plan accuracy, who changed what.
-  { href: "/budget/review", label: "Review", icon: ClipboardCheck, group: "budget", keys: "br" },
+  // gated behind budget.manage). Daily is the section's index route, so it
+  // matches exactly — otherwise it would stay lit on every sibling page.
+  // Three pages since 2026-12-24: Today and the day page merged into Daily;
+  // Analysis and Review are gone (their addresses redirect).
+  { href: "/budget", label: "Daily", icon: CalendarDays, group: "budget", keys: "bd", exact: true },
   { href: "/budget/plan", label: "Plan", icon: NotebookPen, group: "budget", keys: "bp" },
+  // Influencer deals, partnership ads: money no upload reports.
+  { href: "/budget/costs", label: "Extra costs", icon: Receipt, group: "budget", keys: "bc" },
 
   // ── Store ────────────────────────────────────────────────────────────────
   {

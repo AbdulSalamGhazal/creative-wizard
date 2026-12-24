@@ -216,6 +216,11 @@ export function metaSummary(row: AuditSummaryInput): string | null {
         note ? `note: ${note}` : null,
       ]);
     }
+    case "budget.cost_save":
+    case "budget.cost_cancel":
+    case "budget.cost_delete":
+      // The writer's own sentence: what, how much and what paid for it.
+      return typeof m.note === "string" ? m.note : null;
     case "price_structure.version_edit": {
       const sections = (m.sections as string[] | undefined) ?? [];
       return sections.length ? sections.join(", ") : null;

@@ -43,12 +43,30 @@ describe("applyPlanMove — a transfer, never a re-plan", () => {
     expect(r.allocations.some((a) => a.platform === "tiktok")).toBe(false);
   });
 
+  it("a platform with nothing left on the remaining days takes the month's split", () => {
+    const left: MovablePlan = {
+      allocations: plan.allocations.filter((a) => a.platform === "tiktok"),
+      reserveSpendUsd: 0,
+    };
+    const r = applyPlanMove(
+      left,
+      { from: { kind: "platform", platform: "tiktok" }, to: "instagram", amount: 100 },
+      plan.allocations,
+    );
+    if (!r.ok) throw new Error(r.error);
+    expect(r.allocations).toEqual([
+      { platform: "instagram", objective: "Awareness", plannedSpend: 60 },
+      { platform: "instagram", objective: "Retargeting", plannedSpend: 40 },
+      { platform: "tiktok", objective: "Awareness", plannedSpend: 900 },
+    ]);
+  });
+
   it("refuses what it cannot do, in words", () => {
     const from = { kind: "platform" as const, platform: "tiktok" };
     expect(applyPlanMove(plan, { from, to: "instagram", amount: 0 })).toMatchObject({ ok: false });
     expect(applyPlanMove(plan, { from, to: "instagram", amount: 1000.01 })).toEqual({
       ok: false,
-      error: "That is more than the platform is planned.",
+      error: "That is more than the platform has left in the plan.",
     });
     expect(applyPlanMove(plan, { from: { kind: "reserve" }, to: "instagram", amount: 501 })).toMatchObject({ ok: false });
     expect(applyPlanMove(plan, { from, to: "tiktok", amount: 10 })).toMatchObject({ ok: false });

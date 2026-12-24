@@ -69,6 +69,7 @@ function facts(over: Partial<ActualFacts> = {}): ActualFacts {
       order({ outcome: "lost", paymentMethod: "cod", orders: 6, totalInclVat: 1800, vat: 234.78, net: 1565.22, productNet: 1500, feesNet: 65.22 }),
     ],
     adSpend: [{ productId: "lib-ultra", productName: ultra.name, day: "2026-11-01", spendUsd: 200 }],
+    extraCosts: [],
     adLinks: [],
     planLinks: [],
     ...over,
@@ -323,6 +324,7 @@ describe("plan and actual", () => {
           order({ outcome: "lost", orders: lost, net: lost * e.netRevenue, productNet: lost * e.netRevenue, feesNet: 0 }),
         ],
         adSpend: [{ productId: "lib-ultra", productName: ultra.name, day: "2026-11-01", spendUsd: (placed * e.adSpend) / data.settings.usdToSar }],
+        extraCosts: [],
         adLinks: [],
         planLinks: [],
       },
@@ -592,3 +594,38 @@ describe("margin totals with no net revenue (audit, 2026-12-06)", () => {
   });
 });
 
+describe("extra costs (Budget, 2026-12-24)", () => {
+  const sar = 100 * data.settings.usdToSar;
+  const lines = facts().lines.map((l) => ({ ...l, bracket: 15 }));
+  const withCosts = facts({
+    lines,
+    extraCosts: [
+      { id: "c1", name: "Noura story", day: "2026-11-02", spendUsd: 60 },
+      { id: "c1", name: "Noura story", day: "2026-11-03", spendUsd: 20 },
+      { id: "c2", name: "Partnership ad", day: "2026-11-02", spendUsd: 20 },
+    ],
+  });
+  const before = computeActual(facts({ lines }), data, plan);
+  const after = computeActual(withCosts, data, plan);
+
+  it("lower the CML by exactly what they cost, and no product's", () => {
+    close(after.extraCosts, sar);
+    close(after.cml, before.cml - sar);
+    close(after.settledCml, before.settledCml - sar);
+    close(after.expectedCml, before.expectedCml);
+    expect(after.products.map((p) => p.cml)).toEqual(before.products.map((p) => p.cml));
+    expect(after.extraCostRows.map((c) => c.name)).toEqual(["Noura story", "Partnership ad"]);
+    close(after.cmlPct! + after.cogsPct! + after.adPct! + after.extraPct!, 1);
+  });
+
+  it("the days and the plan bridge still add up", () => {
+    const days = dailyCml(withCosts, data, after);
+    close(days.reduce((s, d) => s + d.cml, 0), after.cml);
+    close(days.find((d) => d.day === "2026-11-02")!.extraCosts, 80 * data.settings.usdToSar);
+    const steps = after.bridge!;
+    close(steps.find((s) => s.key === "extraCosts")!.value, -sar);
+    close(steps.slice(0, -1).reduce((s, x) => s + x.value, 0), after.cml, 1e-6);
+    expect(before.bridge!.some((s) => s.key === "extraCosts")).toBe(false);
+    close(steps.find((s) => s.key === "notInPlan")!.value, before.bridge!.find((s) => s.key === "notInPlan")!.value, 1e-6);
+  });
+});

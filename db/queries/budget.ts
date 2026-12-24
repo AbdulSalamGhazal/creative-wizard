@@ -9,9 +9,7 @@ import {
   budgetPlanRevisions,
   budgetTargets,
   campaigns,
-  creatives,
   performanceRecords,
-  products,
   storeOrders,
   users,
 } from "@/db/schema";
@@ -19,6 +17,7 @@ import { getActiveAccountId } from "@/lib/tenant";
 import { sumConversions, sumConversionValue } from "@/lib/metrics";
 import { brandUsdToSar, parseUsdToSar } from "@/db/queries/fx";
 import {
+  dayRevenueSchema,
   storedSnapshotSchema,
   type BudgetPlanSnapshot,
 } from "@/validators/budget";
@@ -28,9 +27,11 @@ import {
   daysInMonth,
   isoPlusDays,
   mapWeightsToMonth,
+  monthEndIso,
   monthStartIso,
   nextMonthKey,
   revenueFromRoas,
+  round2,
   toBudgetObjective,
   validateWeight,
   WEIGHT_DECIMALS,
@@ -38,6 +39,9 @@ import {
   type PlanDayCell,
   type PlanMode,
 } from "@/lib/budget";
+
+import type { SpentCells } from "@/lib/budget-edit";
+import { platformHorizons } from "@/db/queries/series-bounds";
 
 /**
  * Budget module queries — monthly plan vs actual. STANDING DECISION: actuals
@@ -82,6 +86,8 @@ export interface BudgetMonthData {
   planDays: PlanDayCell[];
   /** Daily mode's revenue link; null in curve mode. */
   targetRoas: number | null;
+  /** Daily mode, edited in the planner: SAR per day. Wins over the ROAS. */
+  dayRevenue: number[] | null;
 }
 
 /** Fold raw (platform, campaign objective) spend rows onto Budget's buckets. */
@@ -127,6 +133,7 @@ export async function getBudgetMonth(month: string): Promise<BudgetMonthData> {
           reserve: budgetTargets.reserveSpendUsd,
           mode: budgetTargets.planMode,
           roas: budgetTargets.targetRoas,
+          dayRevenue: budgetTargets.dayRevenueSar,
         })
         .from(budgetTargets)
         .where(and(eq(budgetTargets.accountId, acct), eq(budgetTargets.month, start)))
@@ -189,6 +196,7 @@ export async function getBudgetMonth(month: string): Promise<BudgetMonthData> {
   const planDays = planMode === "daily" ? dayRows.map(toDayCell) : [];
   const targetRoas =
     planMode === "daily" && targetRows[0]?.roas != null ? Number(targetRows[0].roas) : null;
+  const dayRevenue = planMode === "daily" ? readDayRevenue(targetRows[0]?.dayRevenue) : null;
   const storedRevenue =
     targetRows[0] && Number(targetRows[0].planned) > 0 ? Number(targetRows[0].planned) : null;
 
@@ -207,7 +215,7 @@ export async function getBudgetMonth(month: string): Promise<BudgetMonthData> {
     // other SAR figure in Budget); the stored column is a write-time echo.
     plannedRevenueSar:
       planMode === "daily"
-        ? dailyRevenueTarget(planDays, targetRoas, usdToSarRate)
+        ? dailyRevenueTarget(planDays, targetRoas, usdToSarRate, dayRevenue)
         : storedRevenue,
     reserveSpendUsd: targetRows[0] ? Number(targetRows[0].reserve) : 0,
     dayWeightOverrides: Object.fromEntries(
@@ -223,7 +231,14 @@ export async function getBudgetMonth(month: string): Promise<BudgetMonthData> {
     planMode,
     planDays,
     targetRoas,
+    dayRevenue,
   };
+}
+
+/** The stored per-day target, or null when absent or not a list of numbers. */
+function readDayRevenue(stored: unknown): number[] | null {
+  const parsed = dayRevenueSchema.safeParse(stored ?? null);
+  return parsed.success ? parsed.data : null;
 }
 
 function toDayCell(r: {
@@ -240,12 +255,14 @@ function toDayCell(r: {
   };
 }
 
-/** A daily month's revenue target: Σ cells × ROAS × rate (null = no ROAS). */
+/** A daily month's target: its own per-day figures, else Σ cells × ROAS × rate. */
 function dailyRevenueTarget(
   days: ReadonlyArray<PlanDayCell>,
   roas: number | null,
   rate: number,
+  dayRevenue: readonly number[] | null = null,
 ): number | null {
+  if (dayRevenue) return round2(dayRevenue.reduce((s, v) => s + v, 0)) || null;
   if (roas === null || roas <= 0) return null;
   const spend = days.reduce((s, d) => s + d.plannedSpend, 0);
   return spend > 0 ? revenueFromRoas(roas, spend, rate) : null;
@@ -264,6 +281,8 @@ export interface BudgetPlanInput {
   days?: PlanDayCell[];
   /** Daily mode's revenue link. */
   targetRoas?: number | null;
+  /** Daily mode, edited in the planner: SAR per day. Wins over the ROAS. */
+  dayRevenue?: number[] | null;
 }
 
 /**
@@ -295,7 +314,8 @@ export async function replaceBudgetMonth(
     mode,
     days,
     allocations: mode === "daily" ? allocationsFromDays(days) : input.allocations,
-    targetRoas: mode === "daily" ? (input.targetRoas ?? null) : null,
+    targetRoas: mode === "daily" && !input.dayRevenue ? (input.targetRoas ?? null) : null,
+    dayRevenue: mode === "daily" ? (input.dayRevenue ?? null) : null,
   };
 
   await exec
@@ -341,6 +361,7 @@ export async function replaceBudgetMonth(
       reserveSpendUsd: reserve.toFixed(2),
       planMode: mode,
       targetRoas: plan.targetRoas != null ? plan.targetRoas.toFixed(8) : null,
+      dayRevenueSar: plan.dayRevenue ?? null,
     });
   }
 
@@ -368,14 +389,31 @@ export async function replaceBudgetMonth(
   return plan;
 }
 
-/** A month's stored plan mode (no targets row = curve). */
-export async function getPlanMode(exec: Exec, acct: string, month: string): Promise<PlanMode> {
-  const [row] = await exec
-    .select({ mode: budgetTargets.planMode })
-    .from(budgetTargets)
-    .where(and(eq(budgetTargets.accountId, acct), eq(budgetTargets.month, monthStartIso(month))))
-    .limit(1);
-  return row?.mode === "daily" ? "daily" : "curve";
+/**
+ * What was really spent in a month, per day × platform × stage, and how far
+ * each platform's uploads reach into it — for an edit that keeps past days as
+ * they were SPENT. RAW, like every Budget actual.
+ */
+export async function spentCells(month: string): Promise<SpentCells> {
+  const start = monthStartIso(month);
+  const end = monthEndIso(month);
+  const [series, horizons] = await Promise.all([budgetPacingSeries(start, end), platformHorizons()]);
+  const coveredDay: Record<string, number> = {};
+  for (const [platform, last] of Object.entries(horizons)) {
+    if (!last || last < start) continue;
+    coveredDay[platform] = last > end ? daysInMonth(start) : Number(last.slice(8, 10));
+  }
+  return {
+    cells: series.spend
+      .filter((r) => r.spend > 0)
+      .map((r) => ({
+        day: Number(r.date.slice(8, 10)),
+        platform: r.platform,
+        objective: r.objective,
+        plannedSpend: round2(r.spend),
+      })),
+    coveredDay,
+  };
 }
 
 /**
@@ -403,6 +441,7 @@ export async function copyBudgetMonth(
       reserve: budgetTargets.reserveSpendUsd,
       mode: budgetTargets.planMode,
       roas: budgetTargets.targetRoas,
+      dayRevenue: budgetTargets.dayRevenueSar,
     })
     .from(budgetTargets)
     .where(and(eq(budgetTargets.accountId, acct), eq(budgetTargets.month, from)))
@@ -455,6 +494,12 @@ export async function copyBudgetMonth(
           .filter((d) => d.day <= limit)
       : [];
 
+  // The per-day target travels with its days, cut or zero-padded to the month.
+  const srcDayRevenue = mode === "daily" ? readDayRevenue(srcTarget[0]?.dayRevenue) : null;
+  const dayRevenue = srcDayRevenue
+    ? Array.from({ length: limit }, (_, i) => srcDayRevenue[i] ?? 0)
+    : null;
+
   const input: BudgetPlanInput = {
     allocations: src.map((a) => ({
       platform: a.platform,
@@ -473,6 +518,7 @@ export async function copyBudgetMonth(
     days: srcDays,
     targetRoas:
       mode === "daily" && srcTarget[0]?.roas != null ? Number(srcTarget[0].roas) : null,
+    dayRevenue,
   };
   if (mode === "daily") {
     // The revenue echo follows the days that survived the copy.
@@ -485,6 +531,7 @@ export async function copyBudgetMonth(
       srcDays,
       input.targetRoas ?? null,
       parseUsdToSar(rateRow?.rate),
+      dayRevenue,
     );
   }
   const plan = await replaceBudgetMonth(exec, acct, toMonth, input);
@@ -625,68 +672,6 @@ export async function budgetPacingSeries(
   return { spend: [...byKey.values()], days };
 }
 
-export interface BudgetProductSpend {
-  platform: string;
-  productId: string;
-  productName: string;
-  spend: number;
-  /** Platform-reported; NULL = the platform doesn't report it (never 0). */
-  purchases: number | null;
-  purchaseValue: number | null;
-}
-
-/**
- * Spend and platform-reported results per platform × PRODUCT over a range —
- * Analysis's product dimension (2026-11-14). The product is the creative's
- * (`creatives.product_id` is NOT NULL), so the inner joins drop nothing and
- * the rows foot to `budgetPacingSeries`' spend exactly (pinned in the DB
- * suite).
- *
- * RAW, like every Budget actual: no exclusion filter. Results keep NULL ≠ 0.
- * ONE scan, on the same `(account_id, date)` index as the pacing scan, and
- * fetched only when the page is showing products. Grouped by platform so a
- * caller can scope to the platform filter and keep the "a part that doesn't
- * report a field leaves both sides of the ratio" rule per platform; no
- * per-day grain is needed — a platform has no rows after its last upload, so
- * each one is already cut at its own covered day.
- *
- * There is NO plan on this axis: budgets are planned by platform × objective.
- */
-export async function budgetProductSeries(
-  from: string,
-  to: string,
-): Promise<BudgetProductSpend[]> {
-  const acct = await getActiveAccountId();
-  const rows = await db
-    .select({
-      platform: performanceRecords.platform,
-      productId: creatives.productId,
-      productName: products.name,
-      spend: sql<string>`COALESCE(SUM(${performanceRecords.spend}), 0)`,
-      purchases: sql<string | null>`${sumConversions}`,
-      purchaseValue: sql<string | null>`${sumConversionValue}`,
-    })
-    .from(performanceRecords)
-    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-    .innerJoin(products, eq(products.id, creatives.productId))
-    .where(
-      and(
-        eq(performanceRecords.accountId, acct),
-        gte(performanceRecords.date, from),
-        lte(performanceRecords.date, to),
-      ),
-    )
-    .groupBy(performanceRecords.platform, creatives.productId, products.name);
-  return rows.map((r) => ({
-    platform: r.platform,
-    productId: r.productId,
-    productName: r.productName,
-    spend: Number(r.spend),
-    purchases: r.purchases === null ? null : Number(r.purchases),
-    purchaseValue: r.purchaseValue === null ? null : Number(r.purchaseValue),
-  }));
-}
-
 export interface MonthPlanRow {
   /** YYYY-MM */
   month: string;
@@ -700,6 +685,8 @@ export interface MonthPlanRow {
   planMode: PlanMode;
   planDays: PlanDayCell[];
   targetRoas: number | null;
+  /** Daily mode, edited in the planner: SAR per day. Wins over the ROAS. */
+  dayRevenue?: number[] | null;
 }
 
 /**
@@ -732,6 +719,7 @@ export async function budgetPlansForMonths(months: string[]): Promise<MonthPlanR
         reserve: budgetTargets.reserveSpendUsd,
         mode: budgetTargets.planMode,
         roas: budgetTargets.targetRoas,
+        dayRevenue: budgetTargets.dayRevenueSar,
       })
       .from(budgetTargets)
       .where(and(eq(budgetTargets.accountId, acct), inArray(budgetTargets.month, starts))),
@@ -769,6 +757,7 @@ export async function budgetPlansForMonths(months: string[]): Promise<MonthPlanR
         planMode: "curve",
         planDays: [],
         targetRoas: null,
+        dayRevenue: null,
       },
     ]),
   );
@@ -786,6 +775,7 @@ export async function budgetPlansForMonths(months: string[]): Promise<MonthPlanR
     row.reserveSpendUsd = Number(r.reserve);
     row.planMode = r.mode === "daily" ? "daily" : "curve";
     row.targetRoas = row.planMode === "daily" && r.roas != null ? Number(r.roas) : null;
+    row.dayRevenue = row.planMode === "daily" ? readDayRevenue(r.dayRevenue) : null;
   }
   for (const r of dayRows) {
     const row = byMonth.get(r.month.slice(0, 7));
@@ -822,16 +812,6 @@ export async function plannedMonths(): Promise<string[]> {
   const keys = new Set<string>();
   for (const r of rows) keys.add(r.month.slice(0, 7));
   return [...keys].sort((a, b) => (a < b ? 1 : -1));
-}
-
-/** Months planned DAY BY DAY (plan_mode = 'daily') — the Copy dialog says so. */
-export async function dailyPlannedMonths(): Promise<string[]> {
-  const acct = await getActiveAccountId();
-  const rows = await db
-    .select({ month: budgetTargets.month })
-    .from(budgetTargets)
-    .where(and(eq(budgetTargets.accountId, acct), eq(budgetTargets.planMode, "daily")));
-  return rows.map((r) => r.month.slice(0, 7)).sort((a, b) => (a < b ? 1 : -1));
 }
 
 export interface PlanRevisionRow {
@@ -932,6 +912,31 @@ export async function listPlanRevisionSummaries(
   }));
 }
 
+/**
+ * The month's FIRST plan — the oldest revision with money in it — as a summary,
+ * so its history can mark it however many saves came after.
+ */
+export async function firstPlanRevision(month: string): Promise<PlanRevisionSummary | null> {
+  const acct = await getActiveAccountId();
+  const rows = await db
+    .select({
+      id: budgetPlanRevisions.id,
+      createdAt: budgetPlanRevisions.createdAt,
+      note: budgetPlanRevisions.note,
+      snapshot: budgetPlanRevisions.snapshot,
+      name: users.name,
+      email: users.email,
+    })
+    .from(budgetPlanRevisions)
+    .leftJoin(users, eq(users.id, budgetPlanRevisions.savedBy))
+    .where(
+      and(eq(budgetPlanRevisions.accountId, acct), eq(budgetPlanRevisions.month, monthStartIso(month))),
+    )
+    .orderBy(asc(budgetPlanRevisions.createdAt))
+    .limit(3);
+  return rows.map(revisionSummary).find((r) => r.allocationCount > 0) ?? null;
+}
+
 /** A revision in the cross-month log: its summary plus the month it belongs to. */
 export type PlanRevisionLogRow = PlanRevisionSummary & { month: string };
 
@@ -962,7 +967,7 @@ function revisionSummary(r: {
 }
 
 /**
- * WHO CHANGED WHAT, across months (Budget → Review, 2026-11-14): the newest
+ * WHO CHANGED WHAT, across months (2026-11-14; the MCP review reads it): the newest
  * plan revisions over a set of months, as summaries — never a snapshot (the
  * D14 rule; a daily-mode one is large). Bounded: this is a recent log, the
  * Plan page's drawer is where one month's history is opened and restored.

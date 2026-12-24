@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { History, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { loadPlanRevision, restorePlanRevision } from "@/app/actions/budget";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import type { PlanRevisionSummary } from "@/db/queries/budget";
+import { Chip } from "@/components/ui/chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BudgetPlanSnapshot } from "@/validators/budget";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -35,9 +36,8 @@ export interface CurrentPlan {
   mode?: "curve" | "daily";
   days?: Array<{ day: number; platform: string; objective: string; plannedSpend: number }>;
   targetRoas?: number | null;
+  dayRevenue?: readonly number[] | null;
 }
-
-const MODE_LABEL: Record<"curve" | "daily", string> = { curve: "Curve", daily: "Day by day" };
 
 interface AllocDiff {
   key: string;
@@ -109,6 +109,8 @@ export function diffPlans(revision: BudgetPlanSnapshot, current: CurrentPlan) {
   const daysChanged = cells(revision.days) !== cells(current.days ?? []);
   const curRoas = current.targetRoas ?? null;
   const targetRoasChanged = revision.targetRoas !== curRoas;
+  const dayRevenueChanged =
+    (revision.dayRevenue ?? []).join(",") !== (current.dayRevenue ?? []).join(",");
   return {
     rows,
     revenueChanged: revision.plannedRevenueSar !== current.plannedRevenueSar,
@@ -123,6 +125,7 @@ export function diffPlans(revision: BudgetPlanSnapshot, current: CurrentPlan) {
     revDays: revision.days.length,
     curDays: (current.days ?? []).length,
     targetRoasChanged,
+    dayRevenueChanged,
     revRoas: revision.targetRoas,
     curRoas,
     identical:
@@ -132,9 +135,104 @@ export function diffPlans(revision: BudgetPlanSnapshot, current: CurrentPlan) {
       revCurve === curCurve &&
       !modeChanged &&
       !daysChanged &&
+      !dayRevenueChanged &&
       !targetRoasChanged,
   };
 }
+
+export type PlanDiff = ReturnType<typeof diffPlans>;
+
+/**
+ * One line per thing that differs between two versions of a month, `before` →
+ * `after`. The drawer reads current → revision (what restoring would do); the
+ * save warning reads what this page loaded → what the colleague left.
+ */
+export function PlanDiffList({
+  diff,
+  before,
+  after,
+  words,
+}: {
+  diff: PlanDiff;
+  before: Pick<CurrentPlan, "plannedRevenueSar" | "reserveSpendUsd">;
+  after: Pick<CurrentPlan, "plannedRevenueSar" | "reserveSpendUsd">;
+  words: Record<AllocDiff["kind"], string>;
+}) {
+  const bothCurve = diff.revMode === "curve" && diff.curMode === "curve";
+  const daysMoved = !bothCurve && (diff.modeChanged || diff.daysChanged);
+  const target = (v: number | null) => (v === null ? "—" : sar(v));
+  return (
+    <ul className="space-y-0.5 text-xs">
+      {diff.rows.map((d) => (
+        <li key={d.key} className="flex items-baseline justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-ink-2">
+            <PlatformDot platform={d.platform} size="sm" />
+            {PLATFORM_LABEL[d.platform as keyof typeof PLATFORM_LABEL] ?? d.platform} · {d.objective}
+            {words[d.kind] && <span className="text-[11px] text-ink-3">{words[d.kind]}</span>}
+          </span>
+          <DiffValue before={d.to === null ? "—" : usd(d.to)} after={d.from === null ? "—" : usd(d.from)} />
+        </li>
+      ))}
+      {diff.revenueChanged && (
+        <DiffRow label="Revenue target">
+          <DiffValue before={target(before.plannedRevenueSar)} after={target(after.plannedRevenueSar)} />
+        </DiffRow>
+      )}
+      {diff.reserveChanged && (
+        <DiffRow label="Reserve">
+          <DiffValue before={usd(before.reserveSpendUsd)} after={usd(after.reserveSpendUsd)} />
+        </DiffRow>
+      )}
+      {bothCurve && diff.targetRoasChanged && (
+        <DiffRow label="Target ROAS">
+          <DiffValue before={roas(diff.curRoas)} after={roas(diff.revRoas)} />
+        </DiffRow>
+      )}
+      {bothCurve && diff.weightsChanged && (
+        <DiffRow label="Plan curve">
+          {diff.curWeights === diff.revWeights ? (
+            <span className="whitespace-nowrap">{plural(diff.curWeights, "special day")}, changed</span>
+          ) : (
+            <DiffValue before={int(diff.curWeights)} after={plural(diff.revWeights, "special day")} />
+          )}
+        </DiffRow>
+      )}
+      {daysMoved && (
+        <DiffRow label="Money per day">
+          <span>changed</span>
+        </DiffRow>
+      )}
+      {!daysMoved && diff.dayRevenueChanged && !diff.revenueChanged && (
+        <DiffRow label="Revenue target per day">
+          <span>changed</span>
+        </DiffRow>
+      )}
+    </ul>
+  );
+}
+
+function DiffRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <li className="flex items-baseline justify-between gap-2 text-ink-2">
+      <span>{label}</span>
+      {children}
+    </li>
+  );
+}
+
+function DiffValue({ before, after }: { before: string; after: string }) {
+  return (
+    <span className="whitespace-nowrap tabular-nums text-ink-2">
+      {before} → <span className="text-ink">{after}</span>
+    </span>
+  );
+}
+
+const RESTORE_WORDS = {
+  added: "would be dropped",
+  removed: "would return",
+  changed: "",
+} as const;
 
 /** "Oct 20, 2026, 2:32 PM" — lib/format's absolute date + time. */
 const when = (iso: string): string => dateTimeLabel(iso);
@@ -148,12 +246,15 @@ const when = (iso: string): string => dateTimeLabel(iso);
 export function BudgetPlanRevisions({
   month,
   revisions,
+  first,
   current,
   canManage,
   brand,
 }: {
   month: string;
   revisions: PlanRevisionSummary[];
+  /** The month's first plan — marked, and listed even when the list is capped. */
+  first: PlanRevisionSummary | null;
   current: CurrentPlan;
   canManage: boolean;
   /** The brand the page rendered under — a restore is pinned to it. */
@@ -167,7 +268,8 @@ export function BudgetPlanRevisions({
   const [snapshots, setSnapshots] = useState<Record<string, BudgetPlanSnapshot>>({});
   const [loadFailedId, setLoadFailedId] = useState<string | null>(null);
 
-  const selected = revisions.find((r) => r.id === selectedId) ?? null;
+  const listed = first && !revisions.some((r) => r.id === first.id) ? [...revisions, first] : revisions;
+  const selected = listed.find((r) => r.id === selectedId) ?? null;
   const snapshot = selectedId ? (snapshots[selectedId] ?? null) : null;
   const diff = useMemo(
     () => (snapshot ? diffPlans(snapshot, current) : null),
@@ -233,11 +335,11 @@ export function BudgetPlanRevisions({
           {revisions.length === 0 ? (
             <EmptyState
               title="No revisions yet."
-              hint="Every save, copy, and restore records a snapshot of the plan, so you can compare and roll back later."
+              hint="Every save, copy and restore records a snapshot of the plan, so you can compare and roll back later."
             />
           ) : (
             <ul className="space-y-1.5">
-              {revisions.map((r) => {
+              {listed.map((r) => {
                 const active = r.id === selectedId;
                 return (
                   <li key={r.id}>
@@ -253,7 +355,10 @@ export function BudgetPlanRevisions({
                       )}
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                        <span className="text-sm text-ink">{when(r.createdAt)}</span>
+                        <span className="inline-flex items-center gap-1.5 text-sm text-ink">
+                          {when(r.createdAt)}
+                          {r.id === first?.id && <Chip>First plan</Chip>}
+                        </span>
                         <span className="tabular-nums text-sm text-ink-2">
                           {usd(r.plannedTotal)}
                         </span>
@@ -261,11 +366,6 @@ export function BudgetPlanRevisions({
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[11px] text-ink-3">
                         <span>
                           {r.savedBy}
-                          {r.mode === "daily" && (
-                            <span className="ml-1.5 rounded-sm bg-surface-2 px-1 text-eyebrow text-ink-3">
-                              day by day
-                            </span>
-                          )}
                         </span>
                         <span className="tabular-nums">
                           {plural(r.allocationCount, "allocation")}
@@ -340,7 +440,7 @@ export function BudgetPlanRevisions({
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="text-left text-ink-3">
-                        <th className="py-1 font-normal">Platform / objective</th>
+                        <th className="py-1 font-normal">Platform · stage</th>
                         <th className="py-1 text-right font-normal">Planned (USD)</th>
                       </tr>
                     </thead>
@@ -377,14 +477,10 @@ export function BudgetPlanRevisions({
                     {snapshot.plannedRevenueSar !== null
                       ? sar(snapshot.plannedRevenueSar)
                       : "—"}{" "}
-                    · reserve {usd(snapshot.reserveSpendUsd)} ·{" "}
-                    {selected.mode === "daily"
-                      ? `planned day by day (${plural(selected.dayCells, "day cell")}${
-                          snapshot.targetRoas !== null
-                            ? `, ROAS ${roas(snapshot.targetRoas)}`
-                            : ""
-                        }) — restoring brings the days back`
-                      : plural(selected.weightOverrides, "weighted day")}
+                    · reserve {usd(snapshot.reserveSpendUsd)}
+                    {selected.mode === "curve" &&
+                      selected.weightOverrides > 0 &&
+                      ` · ${plural(selected.weightOverrides, "special day")}`}
                   </p>
 
                   {/* What restoring would change */}
@@ -395,87 +491,16 @@ export function BudgetPlanRevisions({
                         Identical — restoring would change nothing.
                       </p>
                     ) : (
-                      <ul className="mt-1 space-y-0.5 text-xs">
-                        {diff?.rows.map((d) => (
-                          <li key={d.key} className="flex items-baseline justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-ink-2">
-                              <PlatformDot platform={d.platform} size="sm" />
-                              {d.objective}
-                              <span className="rounded-sm bg-surface-2 px-1 text-eyebrow text-ink-3">
-                                {d.kind === "added"
-                                  ? "would be dropped"
-                                  : d.kind === "removed"
-                                    ? "would return"
-                                    : "would change"}
-                              </span>
-                            </span>
-                            <span className="tabular-nums whitespace-nowrap text-ink-2">
-                              {d.to === null ? "—" : usd(d.to)} →{" "}
-                              {d.from === null ? "—" : usd(d.from)}
-                            </span>
-                          </li>
-                        ))}
-                        {diff?.revenueChanged && (
-                          <li className="flex items-baseline justify-between gap-2 text-ink-2">
-                            <span>Revenue target</span>
-                            <span className="tabular-nums whitespace-nowrap">
-                              {current.plannedRevenueSar !== null
-                                ? sar(current.plannedRevenueSar)
-                                : "—"}{" "}
-                              →{" "}
-                              {snapshot.plannedRevenueSar !== null
-                                ? sar(snapshot.plannedRevenueSar)
-                                : "—"}
-                            </span>
-                          </li>
-                        )}
-                        {diff?.reserveChanged && (
-                          <li className="flex items-baseline justify-between gap-2 text-ink-2">
-                            <span>Reserve</span>
-                            <span className="tabular-nums whitespace-nowrap">
-                              {usd(current.reserveSpendUsd)} →{" "}
-                              {usd(snapshot.reserveSpendUsd)}
-                            </span>
-                          </li>
-                        )}
-                        {diff?.modeChanged && (
-                          <li className="flex items-baseline justify-between gap-2 text-ink-2">
-                            <span>Planned</span>
-                            <span className="whitespace-nowrap">
-                              {MODE_LABEL[diff.curMode]} → {MODE_LABEL[diff.revMode]}
-                            </span>
-                          </li>
-                        )}
-                        {diff?.daysChanged && (
-                          <li className="flex items-baseline justify-between gap-2 text-ink-2">
-                            <span>Day cells</span>
-                            <span className="tabular-nums whitespace-nowrap">
-                              {diff.curDays === diff.revDays
-                                ? `${int(diff.curDays)} cells, changed`
-                                : `${int(diff.curDays)} → ${int(diff.revDays)} cells`}
-                            </span>
-                          </li>
-                        )}
-                        {diff?.targetRoasChanged && (
-                          <li className="flex items-baseline justify-between gap-2 text-ink-2">
-                            <span>Target ROAS</span>
-                            <span className="tabular-nums whitespace-nowrap">
-                              {roas(diff.curRoas)} →{" "}
-                              {roas(diff.revRoas)}
-                            </span>
-                          </li>
-                        )}
-                        {diff?.weightsChanged && (
-                          <li className="flex items-baseline justify-between gap-2 text-ink-2">
-                            <span>Plan curve</span>
-                            <span className="tabular-nums whitespace-nowrap">
-                              {diff.curWeights === diff.revWeights
-                                ? `${int(diff.curWeights)} weighted days, moved`
-                                : `${int(diff.curWeights)} → ${int(diff.revWeights)} weighted days`}
-                            </span>
-                          </li>
-                        )}
-                      </ul>
+                      diff && (
+                        <div className="mt-1">
+                          <PlanDiffList
+                            diff={diff}
+                            before={current}
+                            after={snapshot}
+                            words={RESTORE_WORDS}
+                          />
+                        </div>
+                      )
                     )}
                   </div>
                 </>

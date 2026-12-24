@@ -1,29 +1,11 @@
-import { brandPermanentRedirect } from "@/lib/brand-redirect";
-import { monthEndIso, monthStartIso } from "@/lib/budget";
-import { MONTH_KEY } from "@/validators/budget";
+import { brandRedirectKeepingQuery } from "@/lib/brand-redirect";
+import { dailyParams } from "@/lib/budget-redirect";
 
-/**
- * The Tracker merged into Pacing (2026-10-19, user decision), and Pacing
- * became Analysis (2026-11-14): its board is that page's board, for any range. A permanent redirect keeps bookmarks working:
- * `?month=` becomes that month's from/to (no month → Pacing's default, the
- * current month); every other param (`platforms`, `board`, `rank`, `group`,
- * `buckets`, `offpace`) carries across verbatim — Pacing reads the same keys.
- */
+/** The Tracker merged into Pacing (2026-10-19); its board is on Daily. */
 export default async function BudgetTrackerRedirect({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = await searchParams;
-  const qs = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (key === "month") continue; // becomes from/to below
-    if (Array.isArray(value)) for (const v of value) qs.append(key, v);
-    else if (value !== undefined) qs.set(key, value);
-  }
-  const month = typeof params.month === "string" && MONTH_KEY.test(params.month) ? params.month : null;
-  if (month) qs.set("from", monthStartIso(month));
-  if (month) qs.set("to", monthEndIso(month));
-  const query = qs.toString();
-  return brandPermanentRedirect(query ? `/budget/analysis?${query}` : "/budget/analysis");
+  return brandRedirectKeepingQuery("/budget", dailyParams(await searchParams));
 }

@@ -54,11 +54,23 @@ function rescale(plan: MovablePlan, platform: string, total: number): MovablePla
   return own.map((a, i) => ({ ...a, plannedSpend: amounts[i] ?? 0 }));
 }
 
-export function applyPlanMove(plan: MovablePlan, move: PlanMove): MoveResult {
+export function applyPlanMove(
+  plan: MovablePlan,
+  move: PlanMove,
+  /**
+   * The whole month's allocations, when `plan` is only its remaining days: a
+   * platform with nothing left on those days still receives money, split the
+   * way its month is.
+   */
+  month: MovablePlan["allocations"] = plan.allocations,
+): MoveResult {
   const amount = round2(move.amount);
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: "Enter an amount to move." };
   const toTotal = platformTotal(plan, move.to);
-  if (toTotal <= 0) return { ok: false, error: "Pick a platform that is in the plan." };
+  const inMonth = month.filter((a) => a.platform === move.to && a.plannedSpend > 0);
+  if (toTotal <= 0 && inMonth.length === 0) {
+    return { ok: false, error: "Pick a platform that is in the plan." };
+  }
 
   let reserve = round2(plan.reserveSpendUsd);
   let fromPlatform: string | null = null;
@@ -69,12 +81,18 @@ export function applyPlanMove(plan: MovablePlan, move: PlanMove): MoveResult {
     fromPlatform = move.from.platform;
     if (fromPlatform === move.to) return { ok: false, error: "Pick two different platforms." };
     const fromTotal = platformTotal(plan, fromPlatform);
-    if (amount > fromTotal) return { ok: false, error: "That is more than the platform is planned." };
+    if (amount > fromTotal) {
+      return { ok: false, error: "That is more than the platform has left in the plan." };
+    }
   }
 
   const allocations = [
     ...plan.allocations.filter((a) => a.platform !== move.to && a.platform !== fromPlatform),
-    ...rescale(plan, move.to, round2(toTotal + amount)),
+    ...rescale(
+      toTotal > 0 ? plan : { ...plan, allocations: inMonth },
+      move.to,
+      round2(toTotal + amount),
+    ),
     ...(fromPlatform
       ? rescale(plan, fromPlatform, round2(platformTotal(plan, fromPlatform) - amount))
       : []),

@@ -18,11 +18,14 @@ import type { ActualFacts, OrderFact, Outcome } from "./facts";
  * 2026-11-27, and 2026-12-02: nothing to map). Pure: no I/O, the same function
  * runs wherever it is called, and every figure the page shows comes from here.
  *
- *   CML = net revenue − COGS − ad spend
+ *   CML = net revenue − COGS − ad spend − extra costs
  *   net revenue = delivered orders' (total − VAT)
  *               + open orders' (total − VAT) × what their order day still expects of them
  *   lost orders (cancelled, deleted, refunded) bring no revenue and no COGS;
  *   their ad spend still counts (it was spent).
+ *   extra costs = Budget → Extra costs whose day has come (user decision
+ *               2026-12-24): marketing money no upload reports. No product
+ *               carries them, so a product's CML never moves with one.
  *
  * OPEN ORDERS (user decision 2026-12-05, `openDays`): each ORDER DAY is held
  * to the brand's delivery rate (Configuration → Brands), counted in ORDERS,
@@ -103,7 +106,10 @@ export interface ProductRow extends Money {
   buckets: BucketRow[];
 }
 
-/** Shares of net revenue: COGS + ads + CML = 1 (2026-12-05: the pages lead with these). */
+/**
+ * Shares of net revenue: COGS + ads + CML = 1 (2026-12-05: the pages lead with
+ * these) — for the RANGE plus its extra costs (`ActualResult.extraPct`).
+ */
 export interface Margin {
   cml: number | null;
   cogs: number | null;
@@ -126,6 +132,12 @@ export function productOrdersPace(r: ActualResult): { placed: number; pace: numb
 export function marginOf(netRevenue: number, cogs: number, adSpend: number, cml: number): Margin {
   if (netRevenue === 0) return { cml: null, cogs: null, ads: null };
   return { cml: cml / netRevenue, cogs: cogs / netRevenue, ads: adSpend / netRevenue };
+}
+
+export interface CostRow {
+  id: string;
+  name: string;
+  spend: number;
 }
 
 export interface AdRow {
@@ -176,6 +188,7 @@ export interface DayCml {
   netRevenue: number;
   cogs: number;
   adSpend: number;
+  extraCosts: number;
   cml: number;
   /** False when a unit that day has no cost, or an order no products. */
   complete: boolean;
@@ -192,7 +205,7 @@ export interface DayCml {
 }
 
 export interface BridgeStep {
-  key: "plan" | "volume" | "mix" | "delivery" | "price" | "cogs" | "ads" | "notInPlan" | "actual";
+  key: "plan" | "volume" | "mix" | "delivery" | "price" | "cogs" | "ads" | "extraCosts" | "notInPlan" | "actual";
   value: number;
 }
 
@@ -224,6 +237,9 @@ export interface ActualResult {
   deliveredCogs: number;
   adSpendUsd: number;
   adSpend: number;
+  /** Extra costs (SAR), and which ones, biggest first. */
+  extraCosts: number;
+  extraCostRows: CostRow[];
   cml: number;
   settledCml: number;
   expectedCml: number;
@@ -231,6 +247,7 @@ export interface ActualResult {
   cmlPct: number | null;
   cogsPct: number | null;
   adPct: number | null;
+  extraPct: number | null;
   fees: number;
   withoutProductsNet: number;
   /** The brand's delivery rate every order day is held to. */
@@ -618,8 +635,17 @@ export function computeActual(
   const adSpend = adSpendUsd * fx;
   const adsNotTiedSpend = adsNotTied.reduce((s, a) => s + a.spend, 0);
 
-  const cml = netRevenue - cogs - adSpend;
-  const settledCml = deliveredNet - deliveredCogs - adSpend;
+  const extraRows = new Map<string, CostRow>();
+  for (const c of facts.extraCosts) {
+    const row = extraRows.get(c.id) ?? { id: c.id, name: c.name, spend: 0 };
+    row.spend += c.spendUsd * fx;
+    extraRows.set(c.id, row);
+  }
+  const extraCostRows = [...extraRows.values()].sort((a, b) => b.spend - a.spend);
+  const extraCosts = extraCostRows.reduce((s, c) => s + c.spend, 0);
+
+  const cml = netRevenue - cogs - adSpend - extraCosts;
+  const settledCml = deliveredNet - deliveredCogs - adSpend - extraCosts;
   const complete = uncostedUnits === 0 && ordersWithoutProducts === 0;
 
   const result: ActualResult = {
@@ -645,12 +671,15 @@ export function computeActual(
     deliveredCogs,
     adSpendUsd,
     adSpend,
+    extraCosts,
+    extraCostRows,
     cml,
     settledCml,
     expectedCml: cml - settledCml,
     // marginOf's null on no net revenue — `ratio` read 0% here while every
     // product row read "—" (audit, 2026-12-06).
     ...((mg) => ({ cmlPct: mg.cml, cogsPct: mg.cogs, adPct: mg.ads }))(marginOf(netRevenue, cogs, adSpend, cml)),
+    extraPct: netRevenue === 0 ? null : extraCosts / netRevenue,
     fees,
     withoutProductsNet,
     deliveryRate: settings.deliveryRate,
@@ -707,6 +736,7 @@ function planSide(version: VersionData, plan: Plan | null, days: number): PlanSi
  *   price    Σ (N − D·n)                       N actual revenue
  *   cogs     −Σ (C − D·c)                      C actual COGS
  *   ads      −(A_actual − A_plan)
+ *   extraCosts −(Budget's extra costs; a Pricing plan holds none) — absent at 0
  *   notInPlan  everything no plan cell holds: fees, orders without products,
  *            products the plan doesn't have, buckets it doesn't plan
  *
@@ -771,7 +801,7 @@ function planBridge(
   if (!(actualPlaced > 0)) return "no-matched-orders";
   const k = actualPlaced / planPlaced;
   const planCml = base - planAds;
-  const notInPlan = r.cml + r.adSpend - matchedCml;
+  const notInPlan = r.cml + r.adSpend + r.extraCosts - matchedCml;
   return [
     { key: "plan", value: planCml },
     { key: "volume", value: (k - 1) * base },
@@ -780,6 +810,7 @@ function planBridge(
     { key: "price", value: price },
     { key: "cogs", value: cogsStep },
     { key: "ads", value: -(r.adSpend - planAds) },
+    ...(r.extraCosts !== 0 ? [{ key: "extraCosts" as const, value: -r.extraCosts }] : []),
     { key: "notInPlan", value: notInPlan },
     { key: "actual", value: r.cml },
   ];
@@ -886,6 +917,7 @@ export function withoutDays(facts: ActualFacts, days: readonly string[]): Actual
     lines: facts.lines.filter((l) => !drop.has(l.day)),
     orders: facts.orders.filter((o) => !drop.has(o.day)),
     adSpend: facts.adSpend.filter((a) => !drop.has(a.day)),
+    extraCosts: facts.extraCosts.filter((c) => !drop.has(c.day)),
   };
 }
 
@@ -899,7 +931,7 @@ export function eachDay(from: string, to: string): string[] {
 
 /**
  * The range's CML day by day — the same engine over each day's facts, so the
- * days add up to the range: CML, net revenue, COGS and ad spend are sums.
+ * days add up to the range: CML, net revenue, COGS, ad spend and extra costs are sums.
  * Shared ad spend splits by the RANGE's net revenue (`range`), so a product's
  * days add up to its row in the range's table too. A day with no orders still
  * carries its ad spend.
@@ -908,10 +940,11 @@ export function dailyCml(facts: ActualFacts, version: VersionData, range: Actual
   const lines = groupBy(facts.lines, (l) => l.day);
   const orders = groupBy(facts.orders, (o) => o.day);
   const ads = groupBy(facts.adSpend, (a) => a.day);
+  const extras = groupBy(facts.extraCosts, (c) => c.day);
   const noAds = new Set(daysWithoutAds(facts));
   return eachDay(facts.from, facts.to).map((day) => {
     const r = computeActual(
-      { ...facts, from: day, to: day, lines: lines.get(day) ?? [], orders: orders.get(day) ?? [], adSpend: ads.get(day) ?? [] },
+      { ...facts, from: day, to: day, lines: lines.get(day) ?? [], orders: orders.get(day) ?? [], adSpend: ads.get(day) ?? [], extraCosts: extras.get(day) ?? [] },
       version,
       null,
       range.products,
@@ -924,6 +957,7 @@ export function dailyCml(facts: ActualFacts, version: VersionData, range: Actual
       netRevenue: r.netRevenue,
       cogs: r.cogs,
       adSpend: r.adSpend,
+      extraCosts: r.extraCosts,
       cml: r.cml,
       margin: marginOf(r.netRevenue, r.cogs, r.adSpend, r.cml).cml,
       complete: r.complete,

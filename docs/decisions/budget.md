@@ -8,29 +8,28 @@
 
 ## Invariants
 
-- **Budget is five pages (2026-11-14): Today `/budget` · Daily `/budget/days` ·
-  Analysis `/budget/analysis` · Review `/budget/review` · Plan `/budget/plan`.**
-  `/budget/pacing` and `/budget/tracker` permanently redirect to Analysis,
-  `/budget/daily` to Daily, `/budget/history` to Review. Where the history
-  below says Overview, Tracker or Pacing, read Today and Analysis.
+- **Budget is three pages (2026-12-24): Daily `/budget` · Plan `/budget/plan` ·
+  Extra costs `/budget/costs`.** Today and the old Daily became one page;
+  Analysis and Review were removed (user decision). Every old address
+  redirects: `/budget/days`, `/daily`, `/analysis`, `/pacing` and `/tracker` →
+  Daily with their month, day and platforms (`dailyParams`,
+  `lib/budget-redirect.ts`); `/budget/review` and `/history` → Plan. Where the
+  history below says Today, Overview, Tracker, Pacing or Analysis, read Daily.
 - **ONE math path: `buildRangeModel` (`lib/budget-range.ts`).** Everything a
   Budget page derives from a range of actuals and the plans it touches — the
   per-day maps, each platform's covered day, the board (`buildRangeBoard`),
-  the three cards (`RangeCardData`), the reserve — is built once there and
-  read by Today (a month), Daily (a month, per day), Analysis (any range),
-  Review (each month its own model) and the MCP. A page never carries a second
+  the three cards (`RangeCardData`), the reserve, the extra costs — is built
+  once there and read by Daily (a month) and the MCP (`get_budget`, and
+  `get_budget_review` with one model per month). A page never carries a second
   derivation of a number another page shows; a new figure goes INTO the model
   (or a pure module that reads it), never into a component's render.
 - Actual spend applies **NO exclusion filtering** anywhere in Budget — raw
   `performance_records` totals. Budget figures may therefore differ from the
   dashboards; never "fix" this.
 - Revenue is store FACTS, as a monthly total only. **Revenue has no platform
-  attribution anywhere in Budget** — a platform filter locks the metric to
-  Spend and the UI says why. Every platform ticked is NO filter
-  (`coversAllPlatforms`, W3 2026-10): the shared pill reads "All" then, so
-  Analysis (Pacing, at the time) used to lock Revenue/ROAS behind
-  "All-platforms only" while saying All; ticking the last one back now writes
-  no param at all.
+  attribution anywhere in Budget** — Daily's platform filter changes the spend
+  figures only; revenue and ROAS stay whole-brand and say so (2026-12-24).
+  Every platform ticked is NO filter (`coversAllPlatforms`).
 - The USD↔SAR toggle is display-only, but **ROAS is always computed through
   `accounts.usd_to_sar_rate`** (default 3.77). That rate is the brand's ONE
   rate (2026-12-05): set only on Configuration → Brands, never on a Budget
@@ -38,7 +37,53 @@
 - **Every plan-to-date number goes through `buildPlanSeries`.** Never expand a
   curve or read day cells in a page again.
 - A month is planned by the CURVE system **or** by day cells — one mode at a
-  time, pinned by `savePlanSchema.source` and refused server-side otherwise.
+  time — but both open in the SAME editor (2026-12-24): a sheet month is
+  edited like any other, and "Switch to editor planning" is gone.
+- **Keeping past days is the EDITOR'S choice, on every edit** (2026-12-24,
+  user decision: "it needs to be optional"). `lib/budget-edit.ts`, pure; the
+  page previews with it and `editBudgetMonth` writes with it.
+  - ON (offered on a running month): the days before `openFrom` stay, the money
+    typed is for the OPEN days only, and the new month total shows beside it.
+    Today is open — its spend isn't uploaded yet. Kept days hold what was
+    planned, or what was really spent (`KEEP_MODES`).
+  - OFF: the change re-spreads over the whole month.
+  - One curve can't say "30% until the 23rd, 50% after", so an edit that keeps
+    days is stored as DAY CELLS, with the revenue of each day in
+    `budget_targets.day_revenue_sar`. The kept days come from the STORED plan
+    on the server, never from the browser.
+- **A save says so when someone saved the month since you opened it.** The
+  editor sends the revision it opened on (`baseRevisionId`); if the plan has
+  really changed (snapshots compared, so an extra cost's history line is no
+  conflict), the server refuses with what they changed, and the person picks
+  Keep editing · Use theirs · Save mine. Both versions stay in the revisions.
+- **The planner shows nothing from past months** (user decision, 2026-12-24) —
+  no last-month share, ROAS or CPA beside a platform or a stage. A running
+  month does show what each platform has spent so far and what is left.
+- **EXTRA COSTS are their own records beside the plan, never a rewrite of it**
+  (2026-12-24; `budget_extra_costs`, `lib/budget-costs.ts`): marketing money no
+  upload reports — an influencer deal, a partnership ad.
+  - WHEN: a day, a range or picked days, across months; even or typed per day.
+    WHERE: one platform, several (split by % or amount), or none. Typed in USD
+    or SAR and KEPT in that currency, converted at the brand's one rate.
+  - PAID FROM: `on_top` grows the total and, by `revenue_sar`, the revenue
+    target (suggested to keep the plan's ROAS, `revenueToKeepRoas`; editable),
+    or `from_plan` takes it from platforms and/or the reserve.
+  - The stored plan is NEVER changed by a cost. `netPlanOf` carves the taken
+    money out when the plan is READ, from `takeFrom` on, so editing or
+    cancelling a cost gives the money back by itself and restoring an old plan
+    can't lose or double one. An edit keeps the cost's original `takeFrom`.
+    Read the net plan for anything a person is judged by.
+  - It is SPENT on its days, and counts in total spend and ROAS. **It never
+    enters a platform's PACE**, which is ad money only; its costs are printed
+    beside the platform.
+  - What was really paid can be set (`paid_amount`), and a cost cancelled and
+    brought back. Each write leaves a line in the history of every planned month
+    it touches, with the plan's snapshot unchanged.
+  - SAR totals are summed at full precision (`exact`), so 7,520 SAR never reads
+    7,519.98. They also lower the real CML in Pricing.
+- **Pricing never overrides Budget** (user decision, 2026-12-24): when Pricing
+  gets its commit button, a commit is a ONE-TIME copy and Pricing says when
+  Budget no longer matches. Neither exists yet — the Pricing round owns them.
 - **The plan curve has ONE way to edit: select days, then type what they get
   (2026-12-05).** Storage is still day weights (absent = 1) and nothing else —
   no stored shape, pattern or fixed amount. A weight is ANY number 0–1000 at
@@ -52,8 +97,8 @@
   shorter month falls back to equal days).
 - **A day keeps its SHARE when the total changes** — a typed amount is solved
   into a weight at that moment, never pinned in dollars (user decision).
-- **`replaceBudgetMonth` is the ONE plan writer** (save, upload, copy, restore,
-  convert). In daily mode allocations are DERIVED sums, never client-supplied.
+- **`replaceBudgetMonth` is the ONE plan writer** (save, edit, upload, copy,
+  move, restore, delete). In daily mode allocations are DERIVED sums, never client-supplied.
 - Every write that changes a plan appends a revision snapshot **inside the same
   transaction**; a restore re-validates through `planSchema` first.
 - **The Plan page lists revision SUMMARIES; the drawer loads a snapshot when
@@ -61,9 +106,8 @@
   `loadPlanRevision` (read-only, account-scoped, no permission beyond being
   signed in) for the picked one, kept for the visit, with a same-shape
   skeleton while it loads and "Couldn't load this revision · Retry" if it
-  fails. The page used to ship all 50 snapshots to view one. Review's
-  cross-month "Plan changes" log follows the same rule
-  (`listPlanRevisionLog`: summaries only, bounded, never a snapshot).
+  fails. The page used to ship all 50 snapshots to view one. The month's
+  FIRST plan is marked in the list (2026-12-24).
 - The revision drawer's "Vs the current plan" compares the MODE, the day
   cells and the target ROAS too — a daily → curve restore is never
   "Identical" — and a reserve-only month IS a plan (W1-13, 2026-10-23).
@@ -73,19 +117,17 @@
 - **Pacing compares against DATA COVERAGE, never the calendar**
   (`platformHorizons` → `makeCoverageDay`). A total is the SUM of its rows'
   expectations, not a second calculation over the whole plan.
-  **Every surface, every number** (2026-10-23, W1-2…W1-4): Today's cards
-  and board, and Analysis's range card, chart (incl. Deviation), waterfall,
-  small multiples, period table and board anchor EACH platform to its OWN
-  day — a range
+  **Every surface, every number** (2026-10-23, W1-2…W1-4): Daily's cards,
+  pace board and day panel anchor EACH platform to its OWN day — a range
   through `coveredThrough` (the month rule as a date: a month before today's
   is over and final) and `expectedPlanPerDay` (each platform's plan through
   its own day, totals re-summed from those). A pacing verdict compares
   actual with THAT; a full period's plan is a display figure only. ROAS cuts
   both sides at the EARLIEST of the store's and every reporting platform's
   day — revenue has no platform attribution, so it can't be cut per
-  platform. ONE rule (`roasThroughOf`) for the range card, chart AND period
-  table (`roasPeriodSides`, W3 2026-10: a partly covered last period used to
-  divide revenue through the store's day by spend through the ads' day).
+  platform. ONE rule, `roasThroughOf`. The ROAS card prints the target so far
+  AND the whole month's when they differ (2026-12-24): costs and special days
+  make them two numbers, and Plan shows the second.
   The aria anchor names the REAL last data day (`lastDataIn`): a month that
   is over is anchored to its end, but its words say "data through <day>",
   never "the last day of data" for a day nothing was uploaded. Never read the latest platform's day as "the" horizon for an
@@ -109,18 +151,14 @@
   decides only STRONG vs FAINT tint of that colour (faint = the same token at
   reduced opacity, never a new hex). One helper, `pacingTone`, returns
   direction + strength, and every consumer — Verdict, PaceBar, PacingDevCell,
-  Analysis's deviation bars, the board's chips, the reserve rows, Daily's day
-  cells — reads it; the tokens reach code only through `lib/palette.ts` and the
+  the board's chips, the reserve rows, Daily's day cells — reads it; the tokens reach code only through `lib/palette.ts` and the
   `text-/bg-ahead|behind` utilities (2026-10-19, user decision).
-- **Today is three hero cards, Needs attention, the last-reported-day tiles,
-  the ONE pace board and Move money** — every number on it is the month's
-  `buildRangeModel`; it never carries a second math path. The cards are the
-  shared `RangeCard` (`components/budget/range-card.tsx`, the one Analysis
-  shows for a range); the board is `PacingBoard`, the same component Analysis
-  renders — there is no second board. ROAS has equal billing with spend and
-  revenue. A "last reported day" tile prints each platform's REAL last
-  uploaded date, never "yesterday". Today keeps the `budget_month` comment
-  anchor.
+- **Daily opens on today** (2026-12-24): three cards (spend, revenue, ROAS —
+  `RangeCard`), the calendar (or Bars, or Table) with a side panel holding the
+  picked day, Needs attention and each platform's last uploaded date, then the
+  ONE pace board (`PacingBoard`), Move money and the month's extra costs. Every
+  number is the month's `buildRangeModel`. The "last reported day" tiles are
+  gone. It keeps the `budget_month` comment anchor.
 - **Needs attention is DERIVED, never estimated** (`buildAttention`,
   `lib/budget-attention.ts`). Every figure is the board's own row — deviation,
   projection, needed per day; the only arithmetic added is a run-rate over the
@@ -132,7 +170,7 @@
   first; spend
   on a platform the plan gives nothing; planned platforms more than
   `STALE_AFTER_DAYS` (2) behind the freshest upload. Empty for a final month
-  (Review's subject) and for one that has not begun. It is DATA — the page and
+  and for one that has not begun. It is DATA — the page and
   the MCP phrase each item, so the rule and its wording cannot drift.
 - **Daily judges a day ONLY on the platforms that have UPLOADED it**
   (`buildDayGrid` / `buildDayDetail`, `lib/budget-daily.ts`, read off the
@@ -155,16 +193,11 @@
   calendar cell; only a PAST unreported day reads "not reported". A calendar
   cell past +999% reads ">999%" (four digits don't fit a phone's cell; the
   day's panel and the cell's spoken label carry the figure).
-- **Review judges CLOSED months only, against TWO baselines** (user decision;
-  `buildMonthReview`, `lib/budget-review.ts`): the FINAL plan (what the month
-  ended up planned as) and the FIRST plan on record (`planRevisionStats`: the
-  earliest revision that carries allocations; null when none does). A month
-  revised on its last day scores perfectly against its final plan — the gap
-  between the two is how far the plan was moved to meet reality, so neither
-  baseline may be dropped. "Closed" is by the CALENDAR; the running month is
-  shown to date with its pace and no accuracy. Each month is its own range
-  model, so a month on Review says what Today said about it. Revenue and ROAS
-  there are the STORE's, against target.
+- **The review survives in the MCP only** (`get_budget_review`,
+  `buildMonthReview`, `lib/budget-review.ts`; user decision 2026-12-24). It
+  judges CLOSED months only, against TWO baselines: the FINAL plan and the FIRST
+  plan on record (`planRevisionStats`). A month revised on its last day scores
+  perfectly against its final plan, so neither baseline may be dropped.
 - **Move money posts the MOVE, never the plan** (`moveBudgetMoney`): the
   server re-reads the stored plan, applies it (`applyPlanMove`,
   `lib/budget-move.ts`) and saves through `saveBudgetMonth` — so
@@ -172,28 +205,22 @@
   transaction, and a stale tab cannot overwrite a colleague's edit. A
   transfer, never a re-plan: the total and every other line are untouched,
   and money leaves and arrives in proportion to the platform's objective
-  buckets (`splitByWeights`, cents-exact). Refused on a day-by-day month. The
+  buckets (`splitByWeights`, cents-exact). It has the same "Keep past days"
+  switch, ON by default, and works on a day-by-day month (2026-12-24). The
   preview (`previewMove`) is the board's own `neededPerDay`, before and after
   — not a new estimate.
-- **The allocation check is the board's Table view (`group=objective`)**, on
-  Today and on Analysis — the same `buildRangeBoard` rows regrouped, never a
-  second derivation.
-- **Today, Daily and Review have no `FilterShell`; their view controls are
-  remembered without URL params** (`useRememberedViews`, through
-  `queueFilterPrefs`): Today's `board` / `rank` / `group` (Analysis's keys, so
-  a choice carries between the two), Daily's `dayview` (+ its platform
-  filter), Review's `reviewview`. The shareable state stays in the URL:
-  `?month=` (Today, Daily), `?day=` (Daily), `?months=` 6 | 12 | 24 (Review).
-  Analysis has a `FilterShell` and declares its keys there, `lens` and `by`
-  included.
+- **The allocation check is the board's Table view (`group=objective`)** on
+  Daily — the same `buildRangeBoard` rows regrouped, never a second derivation.
+- **Daily has no `FilterShell`**: `dayview`, `board`, `rank`, `group` and the
+  platform filter are remembered without URL params (`useRememberedViews`).
+  `?month=` and `?day=` are the shareable state. Extra costs HAS a
+  `FilterShell` (status · platform · paid from · month).
 - Budget's objective axis is `BUDGET_OBJECTIVES` (buckets), applied at every
   layer and never re-listed.
 - **Spend vs results is PLATFORM-REPORTED (2026-11-14, user decision).** The
   board's Results figures (ROAS · CPA · purchases, every platform and
-  bucket row, plus three table columns) and Analysis's Results lens (the
-  bubble chart, the "Where the money works" share panel and its table —
-  `buildResultRows`, `lib/budget-results.ts`)
-  read `conversions` / `conversion_value` off the SAME scan and the SAME raw
+  bucket row, plus three table columns) and the day panel's
+  results read `conversions` / `conversion_value` off the SAME scan and the SAME raw
   rows as the spend (`budgetPacingSeries` — still two scans, still no
   exclusion filter), summed through each row's OWN `through`, so CPA's two
   sides cover the same days. Ratios come from component sums through ONE
@@ -202,17 +229,8 @@
   an unreported field is a dash, never zero. Conversion value is USD (the
   dashboards' ROAS convention). **Never compared with store revenue** (the
   2026-08 Reconciliation decision stands), **no per-platform targets and no
-  verdict colour in v1** — the share gap is signed, in neutral ink, because
-  ahead blue / behind amber mean PACING here. The store's ROAS stays the
+  verdict colour** — ahead blue / behind amber mean PACING here. The store's ROAS stays the
   brand headline on the range card.
-- **The product cut has NO plan, and its scan is CONDITIONAL.** Budgets are
-  planned by platform × objective, so the Results lens carries no pacing
-  figure on any dimension (platform · objective · product).
-  `budgetProductSeries(from, to)` is one raw scan grouped platform × product,
-  fetched ONLY when `lens=results` and `by=product` — the default view stays
-  at the two scans every other view needs — and the DB suite pins it to foot
-  to the pacing scan's spend. Never add a product plan, and never fetch the
-  product scan unconditionally.
 
 ## History and rationale
 
@@ -1212,3 +1230,33 @@ every platform.
 
 **MCP: not relevant** — presentation only; `get_budget` already reads the
 same model, and no new figure exists.
+
+### The rebuild: Daily · Plan · Extra costs (2026-12-24)
+
+The user went through every Budget function one by one and asked for "a very
+flexible and comprehensive budget module where we can plan and edit
+accordingly, where we can add external expense and spread them across many days
+or one day across one platform or many platform". What they decided:
+
+- **Fewer pages.** Today and Daily overlapped, so they are one page. Analysis
+  ("I'm not using it… most of it also repeated") and Review are gone, with their
+  charts, the product cut and `listPlanRevisionLog`. The review's reading stays
+  for their AI. The third page is Extra costs: every deal across months.
+- **Freezing is a choice, not a rule.** The first draft froze past days always
+  ("we cannot edit budget allocation in the past"); the user changed that:
+  "it needs to be optional … the overall system needs to be very flexible".
+- **No past results in the planner.** Last month's figures beside each
+  platform were proposed and refused: "User can actually check another window".
+- **Extra costs beside the plan.** Two designs were weighed: writing the cost
+  into the plan, or keeping it apart and subtracting it at read time. The second
+  won because a cost is edited, cancelled and re-paid long after the plan
+  moved on, and undoing a write into a plan that has changed since can't be
+  exact. The price is one rule to respect: read `netPlanOf`, not the stored plan.
+- **Pace stays ad money.** A $1,000 influencer deal on TikTok would otherwise
+  read as TikTok being ahead of plan, and hide an ad account that is behind.
+
+Two traps met while building: switching "kept days" between planned and spent
+grew the month by the difference until the switch was made lossless
+(`rebaseOpen`), and a cost crossing into a month with no plan yet raised the
+revenue target for half its money only — the untargeted days now take the
+planned months' ROAS. Migration `0109_budget_extra_costs`, additive.

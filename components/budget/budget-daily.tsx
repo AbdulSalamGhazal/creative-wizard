@@ -1,94 +1,111 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { TooltipProps } from "recharts";
-import { useRouter, usePathname } from "@/lib/brand-nav";
-import { useNavTransition } from "@/lib/nav-progress";
-import { ChartHeader, ChartShell, ExpandButton, plotClass } from "@/components/charts/chart-shell";
-import { CHART_CURSOR, ChartTooltip } from "@/components/charts/chart-tooltip";
-import { DataTable, type DataColumn } from "@/components/ui/data-table";
-import { useTableColumns } from "@/components/ui/use-table-columns";
+import { useCallback, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import Link from "@/components/nav/link";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
+import { PlatformDot } from "@/components/ui/platform-dot";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { panelClass } from "@/components/ui/panel";
 import { PlatformsPill } from "@/components/filters/platforms-pill";
-import { ALL_PLATFORMS, PACING_COLOR, coversAllPlatforms } from "@/lib/palette";
-import { int, longDate, monthDay, roas as fmtRoas, signedPct, usdCompact, sarCompact } from "@/lib/format";
-import { queueFilterPrefs } from "@/lib/filter-prefs";
-import { TABLE_KEYS } from "@/lib/table-columns";
+import { ALL_PLATFORMS, coversAllPlatforms } from "@/lib/palette";
+import { int, intCompact, longDate, monthDay, plural, usdCompact, sarCompact } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
+  filterTrackerPlatforms,
   isStrongTone,
+  isoDaysBetween,
   monthEndIso,
   monthLabel,
   monthStartIso,
   pacingTone,
   pacingVerdict,
   round2,
+  sortTrackerPlatforms,
   spendInDisplayCurrency,
-  type PacingTone,
+  trackerCounts,
   type PlatformCoverage,
 } from "@/lib/budget";
-import { buildRangeModel } from "@/lib/budget-range";
+import { buildAttention } from "@/lib/budget-attention";
+import { costsOnDay } from "@/lib/budget-costs";
+import { buildRangeModel, type RangeModel } from "@/lib/budget-range";
 import { buildDayDetail, buildDayGrid, type DayCell } from "@/lib/budget-daily";
 import type { BudgetPacingSeries, MonthPlanRow } from "@/db/queries/budget";
-import type { DailyView } from "@/validators/budget";
+import type { ExtraCostRow } from "@/db/queries/budget-costs";
+import type { DailyView, PacingBoard as BoardMode, PacingGroup, PacingRank } from "@/validators/budget";
 import {
   BudgetMonthBar,
   CurrencyToggle,
-  PacingDevCell,
   formatSpend,
-  toneText,
+  platformLabel,
   useBudgetCurrency,
 } from "@/components/budget/budget-shared";
-import { DayPanel, Delta } from "@/components/budget/day-panel";
+import { AttentionList } from "@/components/budget/attention-list";
+import { DayPanel } from "@/components/budget/day-panel";
+import { Calendar, DayTable, DeviationBars } from "@/components/budget/day-views";
+import { MoveMoneySheet } from "@/components/budget/move-money-sheet";
+import { PacingBoard } from "@/components/budget/pacing-board";
+import { RangeCard } from "@/components/budget/range-card";
 import { useRememberedViews } from "@/components/budget/use-remembered-view";
 
-const VIEW_DEFAULTS = { dayview: "calendar" };
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-/** A day cell's fill for its tone — the direction colour, strong or faint; never a new hex. */
-function toneCell(tone: PacingTone): string {
-  if (tone.direction === "muted") return "bg-surface-2";
-  if (tone.direction === "ahead") return tone.strength === "strong" ? "bg-ahead/25" : "bg-ahead/10";
-  return tone.strength === "strong" ? "bg-behind/25" : "bg-behind/10";
-}
+const VIEW_DEFAULTS = { dayview: "calendar", board: "bars", rank: "plan", group: "platform" };
 
 /**
- * Budget → Daily (2026-11-14, the restructure): DAY pacing. Pick any day of
- * the month and see what the plan gave it, what was spent on it, how far off
- * that was, and which platform did it. Three views of the same cells —
- * Calendar (the month at a glance), Bars (each day's miss around zero) and
- * Table (every figure, with a CSV) — remembered per user.
+ * Budget → Daily (2026-12-24: Today and the old Daily, one page): the page the
+ * person spending the money opens every morning. Where the month stands (three
+ * cards), its days with today picked, what wants a decision beside them, and
+ * every platform's pace.
  *
- * A day is judged only on the platforms that have reported it; a day nobody
- * uploaded yet is "not reported", never zero. Read off `buildRangeModel`.
+ * Nothing here is a second math path: every number is `buildRangeModel` over
+ * the month. A day is judged only on the platforms that have reported it; one
+ * nobody uploaded yet is "not reported", never zero. Actuals are RAW.
+ *
+ * THE PLATFORM FILTER cuts SPEND only: revenue and ROAS have no platform, so
+ * those cards stay whole-brand and say so, and so do the attention list and
+ * the reserve. It isn't remembered — the page opens on the whole month.
  */
 export function BudgetDaily({
   month,
   today,
   series,
   plans,
+  costs,
   rate,
   coverage,
   storeHorizon,
+  seedMonth,
+  canManage,
   initialDay,
   initialPlatforms,
   view,
+  brand,
 }: {
-  month: string;
+  month: string; // YYYY-MM
   today: string;
+  /** The Pacing scan over the month. */
   series: BudgetPacingSeries;
+  /** The month's plan row (an empty row when nothing is planned). */
   plans: MonthPlanRow[];
+  /** The month's extra costs. */
+  costs: ExtraCostRow[];
   rate: number;
+  /** Latest uploaded day per platform — every comparison anchors to it. */
   coverage: PlatformCoverage;
   storeHorizon: string | null;
+  /** The most recent planned month before this one — the rollover nudge. */
+  seedMonth: string | null;
+  canManage: boolean;
   /** `?day=` when it names a day of this month. */
   initialDay: string | null;
-  /** The remembered platform filter (empty = every platform). */
+  /** `?platforms=` (empty = every platform). */
   initialPlatforms: string[];
-  view: DailyView;
+  /** The remembered view controls (URL-less: saved per user per brand). */
+  view: { dayview: DailyView; board: BoardMode; rank: PacingRank; group: PacingGroup };
+  /** The brand this page rendered under — a save from here is pinned to it. */
+  brand: string;
 }) {
   const [currency, pickCurrency] = useBudgetCurrency();
   const fmt = (usd: number) => formatSpend(usd, currency, rate, { whole: true });
@@ -96,114 +113,170 @@ export function BudgetDaily({
   const toDisplay = (usd: number) => spendInDisplayCurrency(usd, currency, rate);
   const compact = (usd: number) =>
     currency === "SAR" ? sarCompact(toDisplay(usd)) : usdCompact(usd);
+  // A calendar cell is ~40px on a phone: whole units, and SAR bare (the
+  // currency switch above it says which one).
+  const cell = (usd: number) => {
+    const shown = toDisplay(usd);
+    const text = shown < 1000 ? int(shown) : intCompact(shown);
+    return currency === "SAR" ? text : `$${text}`;
+  };
   // The day panel is a table: SAR is printed once in its header, so a cell
   // carries the bare number ("a unit is printed once"); "$" stays on each.
   const num = (usd: number) => (currency === "SAR" ? int(toDisplay(usd)) : fmt(usd));
   const from = monthStartIso(month);
   const to = monthEndIso(month);
+  const title = monthLabel(month);
+  const planHref = `/budget/plan?month=${month}`;
 
-  const [views, setView] = useRememberedViews({ dayview: view }, VIEW_DEFAULTS, ["platforms"]);
+  const [views, setView] = useRememberedViews(view, VIEW_DEFAULTS);
   const [platforms, setPlatforms] = useState(initialPlatforms);
+  const [offPace, setOffPace] = useState(false);
   const togglePlatform = (platform: string) => {
     const next = platforms.includes(platform)
       ? platforms.filter((p) => p !== platform)
       : [...platforms, platform];
-    const value = coversAllPlatforms(next) ? [] : next;
-    setPlatforms(value);
-    queueFilterPrefs([{ key: "platforms", values: value }]);
+    setPlatforms(coversAllPlatforms(next) ? [] : next);
   };
+  const filtered = platforms.length > 0;
 
-  // The month stepper keeps the page's own state out of the URL but the
-  // month in it, so a day link is shareable.
-  const router = useRouter();
-  const pathname = usePathname();
-  const [, startNav] = useNavTransition();
-  const goMonth = (m: string) =>
-    startNav(() => router.replace(`${pathname}?month=${m}`, { scroll: false }));
-
-  const model = useMemo(
-    () => buildRangeModel({ from, to, series, plans, rate, platforms, coverage, storeHorizon, today }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [from, to, series, plans, rate, platforms.join(","), coverage, storeHorizon, today],
+  const whole = useMemo(
+    () =>
+      buildRangeModel({ from, to, series, plans, costs, rate, platforms: [], coverage, storeHorizon, today }),
+    [from, to, series, plans, costs, rate, coverage, storeHorizon, today],
   );
+  const model = useMemo(
+    () =>
+      filtered
+        ? buildRangeModel({ from, to, series, plans, costs, rate, platforms, coverage, storeHorizon, today })
+        : whole,
+    [filtered, whole, from, to, series, plans, costs, rate, platforms, coverage, storeHorizon, today],
+  );
+  const attention = useMemo(() => buildAttention(whole, coverage, today), [whole, coverage, today]);
   const grid = useMemo(() => buildDayGrid(model, today), [model, today]);
+  const costOn = useCallback(
+    (date: string) => round2(model.costs.actual.get(date) ?? model.costs.plan.get(date) ?? 0),
+    [model],
+  );
 
-  // The day in view: the URL's, else the last day anything was reported; in a
-  // month with nothing reported yet, today (what to spend now) when it is in it.
-  const lastReported = [...grid].reverse().find((c) => c.actual !== null)?.date ?? null;
+  // Opens on today; in a month that isn't running, on its last reported day.
   const [picked, setPicked] = useState<string | null>(initialDay);
-  const fallbackDay = today >= from && today <= to ? today : from;
-  const day = picked && picked >= from && picked <= to ? picked : (lastReported ?? fallbackDay);
+  const lastReported = [...grid].reverse().find((c) => c.actual !== null)?.date ?? from;
+  const day = picked ?? (today >= from && today <= to ? today : lastReported);
   const detail = useMemo(() => buildDayDetail(model, day, today), [model, day, today]);
+  const dayCosts = useMemo(
+    () => costsOnDay(costs, day, today, rate, platforms),
+    [costs, day, today, rate, platforms],
+  );
+  const neededPerDay = round2(model.board.platforms.reduce((s, p) => s + (p.neededPerDay ?? 0), 0));
 
-  const judged = grid.filter((c) => c.state === "judged");
-  const strong = (c: DayCell) => isStrongTone(pacingTone(c.deviation));
-  const over = judged.filter((c) => strong(c) && (c.deviation ?? 0) > 0).length;
-  const under = judged.filter((c) => strong(c) && (c.deviation ?? 0) < 0).length;
-  const planMode = model.monthPlan?.planMode ?? "curve";
-  const hasPlan = (model.monthPlan?.allocations.length ?? 0) > 0;
+  const rows = useMemo(
+    () =>
+      sortTrackerPlatforms(
+        filterTrackerPlatforms(model.board.platforms, { buckets: [], offPaceOnly: offPace }),
+        views.rank as PacingRank,
+      ),
+    [model.board.platforms, offPace, views.rank],
+  );
+
+  const plan = whole.monthPlan;
+  const hasPlan = !!plan && (plan.allocations.length > 0 || plan.reserveSpendUsd > 0);
+  const hasData = whole.card.spend.bar.actual > 0 || whole.card.revenue.bar.actual > 0 || costs.length > 0;
 
   const dayWords = (c: DayCell): string => {
+    const extra = costOn(c.date) > 0 ? `, ${fmt(costOn(c.date))} in extra costs` : "";
     const head = longDate(c.date);
-    if (c.upcoming) return `${head}: ${fmt(c.plan)} planned`;
-    if (c.state === "not_reported") return `${head}: not reported yet`;
-    if (c.state === "no_plan") return `${head}: ${fmt(c.actual ?? 0)} spent, nothing planned`;
-    return `${head}: ${fmt(c.actual ?? 0)} spent of ${fmt(c.plan)} planned, ${pacingVerdict(c.deviation)}`;
+    if (c.upcoming) return `${head}: ${fmt(c.plan)} planned${extra}`;
+    if (c.state === "not_reported") return `${head}: not reported yet${extra}`;
+    if (c.state === "no_plan") return `${head}: ${fmt(c.actual ?? 0)} spent, nothing planned${extra}`;
+    return `${head}: ${fmt(c.actual ?? 0)} spent of ${fmt(c.plan)} planned, ${pacingVerdict(c.deviation)}${extra}`;
   };
+
+  if (!hasPlan && !hasData) {
+    return (
+      <div className="space-y-4">
+        <BudgetMonthBar month={month} today={today} />
+        <EmptyMonth month={month} seedMonth={seedMonth} canManage={canManage} />
+      </div>
+    );
+  }
+
+  const spendScope = filtered
+    ? platforms.length === 1
+      ? platformLabel(platforms[0]!)
+      : plural(platforms.length, "platform")
+    : undefined;
+  const brandScope = filtered ? "whole brand" : undefined;
 
   return (
     <div className="space-y-4">
-      <BudgetMonthBar month={month} today={today} onMonthChange={goMonth}>
-        <PlatformsPill options={ALL_PLATFORMS} selected={platforms} onToggle={togglePlatform} />
-        <SegmentedControl<DailyView>
-          ariaLabel="View"
-          value={views.dayview as DailyView}
-          onChange={(v) => setView("dayview", v)}
-          options={[
-            { value: "calendar", label: "Calendar" },
-            { value: "bars", label: "Bars" },
-            { value: "table", label: "Table" },
-          ]}
-        />
-        <CurrencyToggle currency={currency} onChange={pickCurrency} />
-      </BudgetMonthBar>
+      <div className="space-y-1">
+        <BudgetMonthBar month={month} today={today}>
+          <PlatformsPill options={ALL_PLATFORMS} selected={platforms} onToggle={togglePlatform} />
+          <CurrencyToggle currency={currency} onChange={pickCurrency} />
+          {hasPlan && canManage && (
+            <>
+              <MoveMoneySheet model={whole} month={month} brand={brand} today={today} rate={rate} fmt={fmt} />
+              <Link
+                href={planHref}
+                className="inline-flex items-center gap-1 text-xs text-ink-2 transition-colors hover:text-ink"
+              >
+                Edit plan
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </>
+          )}
+        </BudgetMonthBar>
+        <DayCount model={model} grid={grid} title={title} started={today >= from} />
+      </div>
 
-      <p className="text-xs text-ink-2">
-        {judged.length === 0 ? (
-          hasPlan ? (
-            <>No day of {monthLabel(month)} has been reported yet.</>
-          ) : (
-            <>No plan for {monthLabel(month)} — days show what was spent.</>
-          )
-        ) : (
-          <>
-            <span className="tabular-nums">{judged.length}</span> days reported
-            {" · "}
-            <span className={cn("tabular-nums", over > 0 && "text-ahead")}>{over}</span> over
-            {" · "}
-            <span className={cn("tabular-nums", under > 0 && "text-behind")}>{under}</span> under
-          </>
-        )}
-        <InfoTip label="How a day is judged" className="ml-1.5 align-middle">
-          {planMode === "daily"
-            ? "Each day is compared with the amount the plan sheet gave it."
-            : "Each day is compared with its share of the month under the plan's day curve."}{" "}
-          A day counts only the platforms that have uploaded it; over or under means more than 15%
-          off.
-        </InfoTip>
-      </p>
+      {!hasPlan && (
+        <Callout>
+          No plan for {title}, so there is nothing to pace against.
+          {canManage && (
+            <>
+              {" "}
+              <Link href={planHref} className="underline hover:text-ink">
+                Plan {title}
+              </Link>
+            </>
+          )}
+        </Callout>
+      )}
+
+      <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-3">
+        <RangeCard metric="spend" title={title} card={model.card} fmtSpend={fmtCents} scope={spendScope} />
+        <RangeCard metric="revenue" title={title} card={whole.card} fmtSpend={fmtCents} scope={brandScope} />
+        <RangeCard metric="roas" title={title} card={whole.card} fmtSpend={fmtCents} scope={brandScope} />
+      </div>
 
       <div className="grid gap-4 @4xl/main:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @4xl/main:items-start">
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-2">
+          <SegmentedControl<DailyView>
+            ariaLabel="View"
+            value={views.dayview as DailyView}
+            onChange={(v) => setView("dayview", v)}
+            options={[
+              { value: "calendar", label: "Calendar" },
+              { value: "bars", label: "Bars" },
+              { value: "table", label: "Table" },
+            ]}
+          />
           {views.dayview === "calendar" && (
-            <Calendar grid={grid} day={day} onPick={setPicked} words={dayWords} compact={compact} />
+            <Calendar
+              grid={grid}
+              day={day}
+              onPick={setPicked}
+              words={dayWords}
+              compact={cell}
+              costOn={costOn}
+            />
           )}
           {views.dayview === "bars" && (
             <DeviationBars
               grid={grid}
               day={day}
               onPick={setPicked}
-              title={monthLabel(month)}
+              title={title}
               toDisplay={toDisplay}
               fmt={fmt}
               compact={compact}
@@ -218,411 +291,203 @@ export function BudgetDaily({
               fmtCents={fmtCents}
               toDisplay={toDisplay}
               csvName={`budget-daily-${month}-${currency.toLowerCase()}`}
+              costOn={costOn}
             />
           )}
         </div>
-        <DayPanel
-          detail={detail}
-          today={today}
-          num={num}
-          unit={currency === "SAR" ? "SAR" : null}
-          fmt={fmt}
-          fmtCents={fmtCents}
-          monthName={monthLabel(month)}
-        />
+        <div className="min-w-0 space-y-4">
+          <DayPanel
+            detail={detail}
+            today={today}
+            num={num}
+            unit={currency === "SAR" ? "SAR" : null}
+            fmt={fmt}
+            fmtCents={fmtCents}
+            monthName={title}
+            costs={dayCosts}
+            neededPerDay={neededPerDay}
+          />
+          <AttentionList
+            items={attention}
+            month={month}
+            fmt={fmt}
+            canManage={canManage}
+            onPlatform={(p) => setPlatforms([p])}
+          />
+          <LastUploads model={whole} coverage={coverage} storeHorizon={storeHorizon} />
+        </div>
       </div>
+
+      <PacingBoard
+        from={from}
+        to={to}
+        title={title}
+        rows={rows}
+        totalRows={model.board.platforms.length}
+        counts={trackerCounts(model.board.platforms)}
+        board={views.board as BoardMode}
+        rank={views.rank as PacingRank}
+        group={views.group as PacingGroup}
+        offPace={offPace}
+        onBoard={(v) => setView("board", v)}
+        onRank={(v) => setView("rank", v)}
+        onGroup={(v) => setView("group", v)}
+        onBehind={() => setOffPace((v) => !v)}
+        reserve={whole.reserve}
+        costs={model.costs}
+        fmt={fmt}
+        fmtCents={fmtCents}
+        toDisplay={toDisplay}
+        currency={currency}
+        planMonth={month}
+        canManage={canManage}
+      />
     </div>
   );
 }
 
-// ── Calendar ─────────────────────────────────────────────────────────────────
-
-function Calendar({
+/** "Day 13 of 30 · 12 days reported · 2 over · 1 under". */
+function DayCount({
+  model,
   grid,
-  day,
-  onPick,
-  words,
-  compact,
+  title,
+  started,
 }: {
+  model: RangeModel;
   grid: DayCell[];
-  day: string;
-  onPick: (date: string) => void;
-  words: (c: DayCell) => string;
-  compact: (usd: number) => string;
+  title: string;
+  /** The month has begun (today is on or after its first day). */
+  started: boolean;
 }) {
-  const first = grid[0];
-  if (!first) return null;
-  const offset = new Date(`${first.date}T00:00:00Z`).getUTCDay();
-  return (
-    <section className={panelClass({ padding: "sm" })} aria-label="Days of the month">
-      <div className="grid grid-cols-7 gap-1 text-center text-label text-ink-3" aria-hidden="true">
-        {WEEKDAYS.map((w) => (
-          <span key={w} className="py-1">
-            <span className="sm:hidden">{w.slice(0, 1)}</span>
-            <span className="hidden sm:inline">{w}</span>
-          </span>
-        ))}
-      </div>
-      <div className="grid grid-cols-7 gap-1">
-        {Array.from({ length: offset }, (_, i) => (
-          <span key={`pad-${i}`} />
-        ))}
-        {grid.map((c) => {
-          const tone = pacingTone(c.deviation);
-          const selected = c.date === day;
-          return (
-            <button
-              key={c.date}
-              type="button"
-              onClick={() => onPick(c.date)}
-              aria-pressed={selected}
-              aria-label={words(c)}
-              className={cn(
-                "flex min-h-14 flex-col items-start justify-between overflow-hidden rounded-md px-1 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:min-h-16 sm:px-2",
-                c.state === "judged" && toneCell(tone),
-                c.state === "no_plan" && "bg-surface-2",
-                // Today before its upload reads as the plan it is waiting on,
-                // like the days after it — only a PAST unreported day is dashed.
-                c.state === "not_reported" && !c.upcoming && "border border-dashed border-line-strong",
-                c.upcoming && "border border-line",
-                selected && "ring-2 ring-ink",
-              )}
-            >
-              <span className="text-xs tabular-nums text-ink-2">{Number(c.date.slice(8))}</span>
-              <span className="w-full whitespace-nowrap text-xs tracking-tighter tabular-nums sm:tracking-normal">
-                {c.state === "judged" ? (
-                  // Three digits step down a size on a phone; four don't fit at
-                  // any size, and the day's own panel has the figure.
-                  <span className={cn(toneText(tone, "text-ink-2"), (c.deviation ?? 0) >= 0.995 && "max-sm:text-[10px]")}>
-                    {(c.deviation ?? 0) >= 9.995 ? ">999%" : signedPct(c.deviation, 0)}
-                  </span>
-                ) : c.state === "no_plan" ? (
-                  <span className="text-ink">{compact(c.actual ?? 0)}</span>
-                ) : c.upcoming ? (
-                  <span className="text-ink-3">{c.plan > 0 ? compact(c.plan) : ""}</span>
-                ) : (
-                  <span className="text-ink-3">—</span>
-                )}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
-        <Key className="bg-ahead/25" label="over plan" />
-        <Key className="bg-behind/25" label="under plan" />
-        <Key className="border border-dashed border-line-strong" label="not reported yet" />
-        <Key className="border border-line" label="planned" />
+  const judged = grid.filter((c) => c.state === "judged");
+  const strong = (c: DayCell) => isStrongTone(pacingTone(c.deviation));
+  const over = judged.filter((c) => strong(c) && (c.deviation ?? 0) > 0).length;
+  const under = judged.filter((c) => strong(c) && (c.deviation ?? 0) < 0).length;
+  const { state, through } = model.card.spend;
+  if (state === "future") {
+    return (
+      <p className="text-xs text-ink-2">
+        {started ? `No data for ${title} yet` : `${title} hasn’t started`}
       </p>
+    );
+  }
+  return (
+    <p className="text-xs text-ink-2">
+      {state === "final" ? (
+        "Final"
+      ) : (
+        <>
+          Day{" "}
+          <span className="tabular-nums">
+            {through ? isoDaysBetween(model.from, through).length : 0}
+          </span>{" "}
+          of <span className="tabular-nums">{grid.length}</span>
+        </>
+      )}
+      {judged.length > 0 && (
+        <>
+          {" · "}
+          <span className={cn("tabular-nums", over > 0 && "text-ahead")}>{over}</span> days over
+          {" · "}
+          <span className={cn("tabular-nums", under > 0 && "text-behind")}>{under}</span> under
+        </>
+      )}
+      <InfoTip label="How a day is judged" className="ml-1.5 align-middle">
+        Each day is compared with the ad money the plan gives it, counting only the platforms that
+        have uploaded it. Over or under means more than 15% off. Extra costs are shown beside a
+        day, never in its pace.
+      </InfoTip>
+    </p>
+  );
+}
+
+/** Each platform's last uploaded day, and the store's. */
+function LastUploads({
+  model,
+  coverage,
+  storeHorizon,
+}: {
+  model: RangeModel;
+  coverage: PlatformCoverage;
+  storeHorizon: string | null;
+}) {
+  const row = "flex items-center justify-between gap-3 text-xs";
+  const date = (iso: string | null | undefined) =>
+    iso ? (
+      <span className="tabular-nums text-ink">{monthDay(iso)}</span>
+    ) : (
+      <span className="text-ink-3">nothing yet</span>
+    );
+  return (
+    <section className={panelClass({ padding: "sm" })} aria-labelledby="last-uploads">
+      <h2 id="last-uploads" className="text-sm font-medium text-ink">
+        Data through
+      </h2>
+      <ul className="mt-2 space-y-1.5 text-ink-2">
+        {model.platformKeys.map((p) => (
+          <li key={p} className={row}>
+            <span className="inline-flex items-center gap-1.5">
+              <PlatformDot platform={p} />
+              {platformLabel(p)}
+            </span>
+            {date(coverage[p])}
+          </li>
+        ))}
+        <li className={row}>
+          <span>Store</span>
+          {date(storeHorizon)}
+        </li>
+      </ul>
     </section>
   );
 }
 
-function Key({ className, label }: { className: string; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={cn("h-3 w-3 rounded-sm", className)} aria-hidden="true" />
-      {label}
-    </span>
-  );
-}
-
-// ── Bars ─────────────────────────────────────────────────────────────────────
-
-interface BarPoint {
-  date: string;
-  label: string;
-  delta: number | null;
-  code: 1 | -1 | 0;
-  cell: DayCell;
-}
-
-function DeviationBars({
-  grid,
-  day,
-  onPick,
-  title,
-  toDisplay,
-  fmt,
-  compact,
+function EmptyMonth({
+  month,
+  seedMonth,
+  canManage,
 }: {
-  grid: DayCell[];
-  day: string;
-  onPick: (date: string) => void;
-  title: string;
-  toDisplay: (usd: number) => number;
-  fmt: (usd: number) => string;
-  compact: (usd: number) => string;
+  month: string;
+  seedMonth: string | null;
+  canManage: boolean;
 }) {
-  const data: BarPoint[] = grid.map((c) => {
-    const tone = pacingTone(c.deviation);
-    return {
-      date: c.date,
-      label: String(Number(c.date.slice(8))),
-      delta: c.delta === null ? null : round2(toDisplay(c.delta)),
-      code: isStrongTone(tone) ? (tone.direction === "ahead" ? 1 : -1) : 0,
-      cell: c,
-    };
-  });
-  const tip = ({ active, payload }: TooltipProps<number, string>) => {
-    const p = payload?.[0]?.payload as BarPoint | undefined;
-    if (!active || !p) return null;
-    const c = p.cell;
-    return (
-      <ChartTooltip>
-        <div className="mb-1 font-medium text-ink">{monthDay(c.date)}</div>
-        {c.state === "judged" ? (
-          <>
-            <p className="tabular-nums">
-              {fmt(c.actual ?? 0)} of {fmt(c.plan)}
-            </p>
-            <Delta delta={c.delta} deviation={c.deviation} fmt={fmt} />
-          </>
-        ) : (
-          <p className="text-ink-3">{c.state === "not_reported" ? "not reported yet" : "no verdict"}</p>
-        )}
-      </ChartTooltip>
-    );
-  };
+  const planHref = `/budget/plan?month=${month}`;
   return (
-    <ChartShell summary={`Each day's spend against that day's plan, ${title}: bars above zero are over plan, below zero under.`}>
-      {({ inFull, toggleExpand }) => (
+    <EmptyState
+      title="No plan for this month yet."
+      hint={
         <>
-          <ChartHeader
-            title="Spent against plan, by day"
-            controls={<ExpandButton inFull={inFull} onClick={toggleExpand} />}
-          />
-          <div className={plotClass(inFull, "md")}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                accessibilityLayer
-                data={data}
-                margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
-                onClick={(s) => {
-                  const date = (s?.activePayload?.[0]?.payload as BarPoint | undefined)?.date;
-                  if (date) onPick(date);
-                }}
-              >
-                <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                  stroke="var(--line-2)"
-                  tickMargin={6}
-                  interval="preserveStartEnd"
-                  minTickGap={12}
-                />
-                <YAxis
-                  width={56}
-                  tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                  stroke="var(--line-2)"
-                  tickFormatter={(v: number) => compact(spendBack(v, toDisplay))}
-                />
-                <ReferenceLine y={0} stroke="var(--ink-3)" strokeWidth={1} />
-                <Tooltip cursor={CHART_CURSOR} content={tip} />
-                <Bar dataKey="delta" isAnimationActive={false} radius={2} className="cursor-pointer">
-                  {data.map((p) => (
-                    <Cell
-                      key={p.date}
-                      fill={p.code === 1 ? PACING_COLOR.ahead : p.code === -1 ? PACING_COLOR.behind : "var(--ink-3)"}
-                      fillOpacity={p.date === day ? 1 : 0.7}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {canManage ? (
+            seedMonth ? (
+              <p className="mt-1">
+                {monthLabel(seedMonth)} has one — carry it over, or plan this month from scratch.
+              </p>
+            ) : (
+              <p className="mt-1">
+                Head to the{" "}
+                <Link href={planHref} className="underline hover:text-ink">
+                  Plan page
+                </Link>{" "}
+                to add allocations.
+              </p>
+            )
+          ) : (
+            <p className="mt-1">Ask someone with budget access to add a plan.</p>
+          )}
         </>
-      )}
-    </ChartShell>
-  );
-}
-
-/** The axis ticks arrive in the display currency; the compact formatter takes USD. */
-function spendBack(displayValue: number, toDisplay: (usd: number) => number): number {
-  const perUsd = toDisplay(1);
-  return perUsd > 0 ? displayValue / perUsd : displayValue;
-}
-
-// ── Table ────────────────────────────────────────────────────────────────────
-
-/** A day's state, in words — the Daily table's optional State column. */
-const DAY_STATE_LABEL: Record<DayCell["state"], string> = {
-  judged: "Judged",
-  no_plan: "No plan",
-  not_reported: "Not reported",
-  future: "Upcoming",
-};
-
-function DayTable({
-  grid,
-  day,
-  onPick,
-  fmt,
-  fmtCents,
-  toDisplay,
-  csvName,
-}: {
-  grid: DayCell[];
-  day: string;
-  onPick: (date: string) => void;
-  fmt: (usd: number) => string;
-  fmtCents: (usd: number) => string;
-  toDisplay: (usd: number) => number;
-  csvName: string;
-}) {
-  const columns: DataColumn<DayCell>[] = useMemo(() => {
-    const money = (usd: number | null) => (usd === null ? null : round2(toDisplay(usd)));
-    const dash = <span className="text-ink-3">—</span>;
-    const reported = grid.filter((c) => c.actual !== null);
-    const judged = grid.filter((c) => c.state === "judged");
-    const sum = (rows: DayCell[], pick: (c: DayCell) => number) => rows.reduce((s, c) => s + pick(c), 0);
-    return [
-      {
-        key: "date",
-        label: "Day",
-        pinned: true,
-        sortable: true,
-        defaultSortDir: "asc",
-        sortValue: (c) => c.date,
-        csv: (c) => c.date,
-        render: (c) => <span className="tabular-nums">{c.date}</span>,
-        total: () => <span className="text-ink-3">Total</span>,
-      },
-      {
-        key: "plan",
-        label: "Planned",
-        align: "right",
-        sortable: true,
-        sortValue: (c) => c.plan,
-        csv: (c) => money(c.plan),
-        render: (c) => <span className="tabular-nums">{fmt(c.plan)}</span>,
-        total: () => <span className="tabular-nums">{fmt(sum(grid, (c) => c.plan))}</span>,
-      },
-      {
-        key: "actual",
-        label: "Spent",
-        align: "right",
-        sortable: true,
-        sortValue: (c) => c.actual,
-        csv: (c) => money(c.actual),
-        render: (c) =>
-          c.actual === null ? (
-            <span className="text-xs text-ink-3">
-              {c.state === "future" ? "" : "not reported"}
-            </span>
-          ) : (
-            <span className="tabular-nums">{fmt(c.actual)}</span>
-          ),
-        total: () => <span className="tabular-nums">{fmt(sum(reported, (c) => c.actual ?? 0))}</span>,
-      },
-      {
-        key: "delta",
-        label: "Δ",
-        align: "right",
-        sortable: true,
-        sortValue: (c) => c.delta,
-        csv: (c) => money(c.delta),
-        render: (c) => <Delta delta={c.delta} deviation={null} fmt={fmt} className="text-xs" />,
-        total: () => (
-          <span className="tabular-nums">
-            {judged.length === 0 ? "—" : fmt(sum(judged, (c) => c.delta ?? 0))}
-          </span>
-        ),
-      },
-      {
-        key: "deviation",
-        label: "Δ%",
-        align: "right",
-        sortable: true,
-        sortValue: (c) => c.deviation,
-        csv: (c) => (c.deviation === null ? null : Math.round(c.deviation * 1000) / 10),
-        render: (c) => <PacingDevCell deviation={c.deviation} />,
-      },
-      {
-        key: "purchases",
-        label: "Purchases (platform)",
-        align: "right",
-        sortable: true,
-        sortValue: (c) => c.results.purchases,
-        csv: (c) => c.results.purchases,
-        render: (c) => <span className="tabular-nums">{int(c.results.purchases)}</span>,
-      },
-      {
-        key: "roas",
-        label: "ROAS (platform)",
-        align: "right",
-        sortable: true,
-        sortValue: (c) => c.results.roas,
-        csv: (c) => (c.results.roas === null ? null : Math.round(c.results.roas * 100) / 100),
-        render: (c) => <span className="tabular-nums">{fmtRoas(c.results.roas)}</span>,
-      },
-      {
-        key: "cpa",
-        label: "CPA (platform)",
-        align: "right",
-        sortable: true,
-        sortValue: (c) => c.results.cpa,
-        csv: (c) => money(c.results.cpa),
-        render: (c) =>
-          c.results.cpa === null ? dash : <span className="tabular-nums">{fmtCents(c.results.cpa)}</span>,
-      },
-      {
-        key: "value",
-        label: "Purchase value (platform)",
-        align: "right",
-        sortable: true,
-        sortValue: (c) => c.results.purchaseValue,
-        csv: (c) => money(c.results.purchaseValue),
-        render: (c) =>
-          c.results.purchaseValue === null ? (
-            dash
-          ) : (
-            <span className="tabular-nums">{fmt(c.results.purchaseValue)}</span>
-          ),
-      },
-      {
-        key: "state",
-        label: "State",
-        sortable: true,
-        sortValue: (c) => DAY_STATE_LABEL[c.state],
-        csv: (c) => DAY_STATE_LABEL[c.state],
-        render: (c) => <span className="text-xs text-ink-2">{DAY_STATE_LABEL[c.state]}</span>,
-      },
-      {
-        key: "reporting",
-        label: "Platforms reported",
-        align: "right",
-        csv: (c) => `${c.reporting}/${c.platforms}`,
-        render: (c) => (
-          <span className="tabular-nums text-ink-2">
-            {c.reporting}/{c.platforms}
-          </span>
-        ),
-      },
-    ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [grid, csvName]);
-  const keys = columns.filter((c) => !c.pinned).map((c) => c.key);
-  const cols = useTableColumns({
-    tableKey: TABLE_KEYS.BUDGET_DAILY,
-    hideable: keys,
-    defaults: keys,
-    defaultHidden: ["reporting", "value", "state"],
-  });
-  return (
-    <DataTable<DayCell>
-      columns={columns}
-      {...cols.tableProps}
-      rows={grid}
-      rowKey={(c) => c.date}
-      sort="date"
-      dir="asc"
-      showTotals
-      onRowClick={(c) => onPick(c.date)}
-      rowClassName={(c) => cn("cursor-pointer", c.date === day && "bg-surface-2/60")}
-      minWidthClass="min-w-[760px]"
-      csvFileName={csvName}
+      }
+      action={
+        canManage && seedMonth ? (
+          <>
+            <Button asChild size="sm">
+              <Link href={planHref}>Plan {monthLabel(month)}</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/budget?month=${seedMonth}`}>See {monthLabel(seedMonth)}</Link>
+            </Button>
+          </>
+        ) : undefined
+      }
     />
   );
 }

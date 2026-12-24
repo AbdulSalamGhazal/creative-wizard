@@ -10,6 +10,10 @@ import {
   storeOrders,
 } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
+import { todayIso } from "@/lib/date-presets";
+import { costSpendByDay } from "@/lib/budget-costs";
+import { extraCostsInRange } from "@/db/queries/budget-costs";
+import { brandUsdToSar } from "@/db/queries/fx";
 import { lineProductKey, lineStoreProductId, lineUnitCost } from "@/db/queries/store-costs";
 import { attrNum, IS_LOST_SQL } from "@/db/queries/store-insights";
 import { ORDER_STATUS_FIELD_KEY } from "@/store/order-status";
@@ -198,6 +202,13 @@ export async function actualFacts(from: string, to: string): Promise<ActualFacts
   `);
 
   const adSpend = await actualAdSpend(acct, from, to);
+  const extraCosts = costSpendByDay(
+    await extraCostsInRange(from, to),
+    from,
+    to,
+    todayIso(),
+    await brandUsdToSar(acct),
+  );
   const adLinks = await db
     .select({
       libraryProductId: storeProductAdLinks.libraryProductId,
@@ -247,14 +258,13 @@ export async function actualFacts(from: string, to: string): Promise<ActualFacts
       netWithoutLines,
     };
   });
-  return { from, to, lines, orders, adSpend, adLinks, planLinks };
+  return { from, to, lines, orders, adSpend, extraCosts, adLinks, planLinks };
 }
 
 /**
  * Ad spend (USD) per Library product over the range — RAW like every Budget
  * actual (no exclusion filter: money spent is spent), every platform. The
- * product is the creative's (`creatives.product_id` is NOT NULL), the same
- * join as `budgetProductSeries`.
+ * product is the creative's (`creatives.product_id` is NOT NULL).
  */
 async function actualAdSpend(acct: string, from: string, to: string): Promise<AdSpendFact[]> {
   const rows = await db

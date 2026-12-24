@@ -6,6 +6,7 @@ import { panelClass } from "@/components/ui/panel";
 import { int, longDate, monthDay, roas as fmtRoas, signedPct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { pacingTone, type TrackerBar } from "@/lib/budget";
+import type { DayCost } from "@/lib/budget-costs";
 import type { DayDetail } from "@/lib/budget-daily";
 import { PaceBar, platformLabel, toneText } from "@/components/budget/budget-shared";
 
@@ -130,6 +131,8 @@ export function DayPanel({
   fmt,
   fmtCents,
   monthName,
+  costs,
+  neededPerDay,
 }: {
   detail: DayDetail;
   today: string;
@@ -141,6 +144,10 @@ export function DayPanel({
   fmt: (usd: number) => string;
   fmtCents: (usd: number) => string;
   monthName: string;
+  /** The day's extra costs. */
+  costs: readonly DayCost[];
+  /** What each day left must spend to land on the plan (0 = nothing left to pace). */
+  neededPerDay: number;
 }) {
   const { cell, platforms, toDate } = detail;
   // Something was reported → compare; nothing yet → the plan alone.
@@ -179,7 +186,7 @@ export function DayPanel({
         )}
       </header>
 
-      {platforms.length === 0 ? (
+      {platforms.length === 0 && costs.length === 0 ? (
         <p className="px-4 py-6 text-sm text-ink-2">Nothing planned or spent on this day.</p>
       ) : (
         <table className="w-full border-collapse text-sm tabular-nums [&_td]:align-baseline [&_th]:align-baseline">
@@ -207,7 +214,7 @@ export function DayPanel({
           <tbody>
             <tr className="text-base font-medium text-ink">
               <th scope="row" className="pl-4 pt-1 text-left font-medium">
-                Total
+                {costs.length > 0 ? "Ads" : "Total"}
               </th>
               <td className={cn(td, "pt-1", !compare && last)}>{cell.plan > 0 ? num(cell.plan) : DASH}</td>
               {compare && (
@@ -331,6 +338,33 @@ export function DayPanel({
             );
           })}
 
+          {costs.length > 0 && (
+            <tbody className="border-t border-line">
+              <tr className="text-ink">
+                <th scope="row" className="pl-4 pt-2.5 text-left font-medium">
+                  Extra costs
+                </th>
+                <td colSpan={cols - 1} />
+              </tr>
+              {costs.map((c, i) => (
+                <tr key={c.id} className="text-xs text-ink">
+                  <th scope="row" className="w-full max-w-0 pl-4 text-left font-normal text-ink-2">
+                    <span className="block truncate py-0.5" dir="auto" title={c.name}>
+                      {c.name}
+                    </span>
+                  </th>
+                  <td className={cn(td, !compare && last, i === costs.length - 1 && "pb-2.5")}>{num(c.planned)}</td>
+                  {compare && (
+                    <>
+                      <td className={td}>{c.spent === null ? DASH : num(c.spent)}</td>
+                      <td className={last} />
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          )}
+
           {compare && toDate.expected > 0 && (
             <tfoot className="border-t border-line text-xs text-ink-2">
               <tr>
@@ -350,6 +384,24 @@ export function DayPanel({
             </tfoot>
           )}
         </table>
+      )}
+      {/* Today before its upload: where the month stands, and what is left to do. */}
+      {!compare && cell.date === today && toDate.expected > 0 && (
+        <div className="space-y-1 border-t border-line px-4 py-2.5 text-xs text-ink-2">
+          <p className="flex flex-wrap justify-between gap-x-3">
+            <span>Month so far</span>
+            <span className="tabular-nums">
+              <span className="text-ink">{fmt(toDate.actual)}</span> of {fmt(toDate.expected)}{" "}
+              <Delta delta={toDate.delta} deviation={toDate.deviation} fmt={fmt} />
+            </span>
+          </p>
+          {neededPerDay > 0 && (
+            <p className="flex flex-wrap justify-between gap-x-3">
+              <span>To land on plan</span>
+              <span className="tabular-nums text-ink">{fmt(neededPerDay)}/day</span>
+            </p>
+          )}
+        </div>
       )}
     </section>
   );

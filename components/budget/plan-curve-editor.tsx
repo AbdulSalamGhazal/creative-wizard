@@ -36,6 +36,8 @@ type View = "strip" | "calendar";
 type Mode = "even" | "ramp";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+/** Past this the list only repeats the calendar (a month planned from a sheet). */
+const MAX_LISTED_RUNS = 12;
 /** Day labels the strip keeps when there is no room for all of them. */
 const SPARSE_LABELS = new Set([1, 5, 10, 15, 20, 25, 30]);
 
@@ -86,6 +88,9 @@ export function PlanCurveEditor({
   fromUsd,
   editing,
   onChange,
+  openFrom = 1,
+  kept: keptAmounts = [],
+  amounts,
 }: {
   month: string;
   totalDays: number;
@@ -104,6 +109,16 @@ export function PlanCurveEditor({
   fromUsd: (usd: number) => number;
   editing: boolean;
   onChange: (update: (prev: DayWeights) => DayWeights) => void;
+  /**
+   * The first day this edit may change. The days before it are KEPT: they show
+   * what they carry (`kept`), can't be picked, and `plannedTotal` is the money
+   * of the days from here on. Their weights are 0 (`weightsOfPlan`).
+   */
+  openFrom?: number;
+  /** What each kept day carries, USD (index 0 = day 1). */
+  kept?: readonly number[];
+  /** Each day's stored money, when reading: shown as it is, to the cent. */
+  amounts?: readonly number[];
 }) {
   const startIso = monthStartIso(month);
   const firstWeekday = weekdayOf(month, 1);
@@ -116,26 +131,39 @@ export function PlanCurveEditor({
   // The SAME numbers the pacing math uses — with no total yet, plot the shares
   // (a 100-unit pot) so the shape still reads.
   const pot = hasMoney ? plannedTotal : 100;
-  const perDay = monthDayIncrements(startIso, weights, pot);
+  const perDay = hasMoney && amounts ? amounts : monthDayIncrements(startIso, weights, pot);
+  const kept = hasMoney ? keptAmounts : [];
   const weightOf = (day: number) => weights[day] ?? 1;
-  const amountOf = (day: number) => perDay[day - 1] ?? 0;
+  const isKept = (day: number) => day < openFrom;
+  const amountOf = (day: number) => (isKept(day) ? (kept[day - 1] ?? 0) : (perDay[day - 1] ?? 0));
   let weightSum = 0;
   for (let d = 1; d <= totalDays; d++) weightSum += weightOf(d);
   const normalDay = weightSum > 0 ? pot / weightSum : 0;
-  const peak = Math.max(...perDay, normalDay, 0) || 1;
+  const peak = Math.max(...perDay, ...kept, normalDay, 0) || 1;
+  const wholeWords = openFrom > 1 ? "of the days left" : "of the month";
   const money = (v: number) => (hasMoney ? fmtSpend(v) : `${v.toFixed(1)}% of plan`);
   const short = (v: number) => (hasMoney ? fmtCompact(v) : `${v.toFixed(1)}%`);
   // A phone-width calendar cell holds four characters: the unit is in the header.
   const cellShort = (v: number) => (hasMoney ? fmtCompact(v) : v.toFixed(1));
   const shareOf = (v: number) => `${((v / pot) * 100).toFixed(1)}%`;
-  const runs = curveRuns(weights, totalDays);
+  // The kept days are not special days — only what the open ones differ by.
+  const runs = curveRuns(weights, totalDays).flatMap((r): CurveRun[] => {
+    if (r.from >= openFrom) return [r];
+    if (r.to < openFrom) return [];
+    return [
+      r.kind === "ramp"
+        ? { ...r, from: openFrom, startWeight: weightOf(openFrom) }
+        : { ...r, from: openFrom },
+    ];
+  });
   const allDays = Array.from({ length: totalDays }, (_, i) => i + 1);
 
   const dayName = (day: number) => `${WEEKDAYS[weekdayOf(month, day)]} ${monthShort} ${day}`;
   const dayText = (day: number) => {
     const w = weightOf(day);
+    if (isKept(day)) return `${dayName(day)} · ${money(amountOf(day))} · kept`;
     if (w === 0) return `${dayName(day)} · off`;
-    return `${dayName(day)} · ${money(amountOf(day))}${w !== 1 ? ` · ${times(w)}` : ""}${hasMoney ? ` · ${shareOf(amountOf(day))} of the month` : ""}`;
+    return `${dayName(day)} · ${money(amountOf(day))}${w !== 1 ? ` · ${times(w)}` : ""}${hasMoney ? ` · ${shareOf(amountOf(day))} ${wholeWords}` : ""}`;
   };
   const spanLabel = (from: number, to: number) =>
     from === to ? `${monthShort} ${from}` : `${monthShort} ${from}–${to}`;
@@ -186,16 +214,18 @@ export function PlanCurveEditor({
   }, []);
 
   const select = (days: Iterable<number>) => {
-    setPicked(cleanDays(days, totalDays));
+    setPicked(cleanDays(days, totalDays).filter((d) => !isKept(d)));
     setModeChoice(null);
     setError(null);
   };
   const toggle = (day: number) => {
+    if (isKept(day)) return;
     select(selected.has(day) ? selection.filter((d) => d !== day) : [...selection, day]);
     anchor.current = day;
   };
   /** A mouse press on a day. Returns whether a drag starts from it. */
   const press = (day: number, e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => {
+    if (isKept(day)) return false;
     if (e.shiftKey && anchor.current !== null) {
       select(dayRange(anchor.current, day, totalDays));
       return false;
@@ -318,6 +348,22 @@ export function PlanCurveEditor({
         {allDays.map((day) => {
           const w = weightOf(day);
           const isOn = selected.has(day);
+          if (editing && isKept(day)) {
+            return (
+              <div
+                key={day}
+                role="img"
+                aria-label={dayText(day)}
+                className="flex min-w-0 flex-1 cursor-default flex-col justify-end rounded-sm"
+              >
+                <span
+                  aria-hidden
+                  className="block rounded-t-sm border border-dashed border-line-2"
+                  style={{ height: `${Math.max(3, (amountOf(day) / peak) * 100)}%` }}
+                />
+              </div>
+            );
+          }
           return (
             <BarTag
               key={day}
@@ -381,6 +427,24 @@ export function PlanCurveEditor({
       {allDays.map((day) => {
         const w = weightOf(day);
         const isOn = selected.has(day);
+        if (editing && isKept(day)) {
+          return (
+            <div
+              key={day}
+              role="img"
+              aria-label={dayText(day)}
+              onPointerEnter={() => setHoverDay(day)}
+              onPointerLeave={() => setHoverDay(null)}
+              className="flex h-12 min-w-0 flex-col justify-between rounded-md bg-surface-2 px-1 py-1 text-ink-3 @2xl/curve:h-14 @2xl/curve:px-1.5"
+            >
+              <span className="text-[10px] leading-none">{day}</span>
+              <span className="truncate text-right text-[11px] leading-none tabular-nums @2xl/curve:text-sm">
+                <span className="@2xl/curve:hidden">{cellShort(amountOf(day))}</span>
+                <span className="hidden @2xl/curve:inline">{money(amountOf(day))}</span>
+              </span>
+            </div>
+          );
+        }
         return (
           <CellTag
             key={day}
@@ -492,7 +556,8 @@ export function PlanCurveEditor({
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] text-ink-2">Select</span>
           {CURVE_SELECTS.map((s) => {
-            const days = s.days(month, totalDays);
+            const days = s.days(month, totalDays).filter((d) => !isKept(d));
+            if (days.length === 0) return null;
             const on = days.length === selection.length && days.every((d) => selected.has(d));
             return (
               <Button
@@ -602,8 +667,8 @@ export function PlanCurveEditor({
                     onCommit={(v) => apply(setLevel(weights, selection, v, totalDays), "level")}
                   />
                   <CommitField
-                    label="Of the month"
-                    name={`Share of the month for ${selectionLabel}`}
+                    label={openFrom > 1 ? "Of the days left" : "Of the month"}
+                    name={`Share ${wholeWords} for ${selectionLabel}`}
                     unit="%"
                     width="w-24"
                     value={plain((selectionTotal / pot) * 100)}
@@ -666,17 +731,21 @@ export function PlanCurveEditor({
               variant="ghost"
               disabled={runs.length === 0}
               onClick={() => {
-                onChange(() => ({}));
+                onChange(() =>
+                  Object.fromEntries(dayRange(1, openFrom - 1, totalDays).slice(0, openFrom - 1).map((d) => [d, 0])),
+                );
                 select([]);
               }}
             >
               <RotateCcw aria-hidden />
-              Reset month
+              {openFrom > 1 ? "Reset the days left" : "Reset month"}
             </Button>
           )}
         </div>
         {runs.length === 0 ? (
           <p className="text-[11px] text-ink-2">Every day is equal.</p>
+        ) : runs.length > MAX_LISTED_RUNS ? (
+          <p className="text-[11px] text-ink-2">Most days have their own amount.</p>
         ) : (
           <ul className="divide-y divide-line">
             {runs.map((r) => {
@@ -722,11 +791,11 @@ export function PlanCurveEditor({
                   </span>
                   <span
                     className="w-12 shrink-0 text-right text-[11px] tabular-nums text-ink-2"
-                    title={total > 0 && (hasMoney || r.from !== r.to) ? "Share of the month" : undefined}
+                    title={total > 0 && (hasMoney || r.from !== r.to) ? `Share ${wholeWords}` : undefined}
                   >
                     {total > 0 && (hasMoney || r.from !== r.to) && (
                       <>
-                        <span className="sr-only">Share of the month: </span>
+                        <span className="sr-only">Share {wholeWords}: </span>
                         {shareOf(total)}
                       </>
                     )}

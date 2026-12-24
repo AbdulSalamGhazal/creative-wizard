@@ -3,6 +3,7 @@ import {
   AtSign,
   Boxes,
   Bell,
+  CalendarDays,
   Clock,
   CreditCard,
   Flag,
@@ -70,6 +71,11 @@ export const FILTER_KEY_ICONS: Readonly<Record<string, LucideIcon>> = {
   countries: MapPin,
   // Campaigns → budget setup (2026-12).
   budget: Wallet,
+  // Budget → Extra costs (2026-12-24).
+  coststatus: Activity,
+  costplatforms: Share2,
+  costfunding: HandCoins,
+  costmonth: CalendarDays,
 };
 
 /** A def's icon: its own if it declared one, else the one its KEY implies. */

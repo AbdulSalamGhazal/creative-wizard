@@ -65,7 +65,7 @@ function daysText(days: readonly string[]): string {
 /**
  * Pricing · CML (2026-12-04; percent first 2026-12-05): the REAL CML of a
  * range, read as a MARGIN — what share of net revenue is left after COGS and
- * ads, day by day and product by product. Money totals stay for the store
+ * ads (and Budget's extra costs), day by day and product by product. Money totals stay for the store
  * total → CML walk. Days whose ads aren't uploaded yet are left out of every
  * margin (shown hollow), so a missing upload never reads as a good day.
  */
@@ -106,12 +106,12 @@ export function CmlView({
     startNav(() => router.push(`?${p.toString()}`, { scroll: false }));
   }
 
-  const hasData = facts.orders.length > 0 || facts.adSpend.length > 0;
+  const hasData = facts.orders.length > 0 || facts.adSpend.length > 0 || facts.extraCosts.length > 0;
   return (
     <div className="space-y-4">
       <PsPageHeader
         title="CML"
-        info="CML margin = what's left of net revenue after COGS and ad spend. Real money from the store: delivered orders, plus open orders as far as the brand's delivery rate still expects them to arrive (each order day held to it, after its lost orders), minus COGS on each order's day and every platform's ad spend. Shipping and COD fees count as revenue; the shipping cost is outside CML."
+        info="CML margin = what's left of net revenue after COGS, ad spend and extra costs. Real money from the store: delivered orders, plus open orders as far as the brand's delivery rate still expects them to arrive (each order day held to it, after its lost orders), minus COGS on each order's day, every platform's ad spend, and the extra costs in Budget (influencer deals, partnership ads) whose day has come. Shipping and COD fees count as revenue; the shipping cost is outside CML."
       />
       <FilterShell
         filters={[]}
@@ -208,7 +208,12 @@ function CmlBody({ r, m, missing, days }: { r: ActualResult; m: ActualResult; mi
           label="Ad spend"
           icon={Megaphone}
           value={pct1(m.adPct)}
-          caption={<span className="tabular-nums">{money0(r.adSpend)} SAR</span>}
+          caption={
+            <span className="tabular-nums">
+              {money0(r.adSpend)} SAR
+              {r.extraCosts > 0 && ` · extra costs ${money0(r.extraCosts)}`}
+            </span>
+          }
           hideBreakdown
         />
         <MetricCard
@@ -265,6 +270,7 @@ function DailyChart({ r, m, days, planMargin }: { r: ActualResult; m: ActualResu
       placed: d.placed,
       cogs: d.cogs,
       adSpend: d.adSpend,
+      extraCosts: d.extraCosts,
     };
   });
   const judged = rows.filter((x) => x.adsUploaded && x.margin !== null);
@@ -275,7 +281,7 @@ function DailyChart({ r, m, days, planMargin }: { r: ActualResult; m: ActualResu
   return (
     <SectionCard
       title="CML margin by day"
-      info="Each day's CML as a share of its net revenue, from that day's orders and that day's ad spend. The dashed line is the active plan's margin. Hollow days have no ad spend uploaded yet: their margin is too high to judge by."
+      info="Each day's CML as a share of its net revenue, from that day's orders, ad spend and extra costs. The dashed line is the active plan's margin. Hollow days have no ad spend uploaded yet: their margin is too high to judge by."
       actions={
         <Select value={product ? product.key : ALL} onValueChange={setProductKey}>
           <SelectTrigger size="sm" className="h-8 max-w-[12rem] text-xs" aria-label="Product">
@@ -346,7 +352,7 @@ function DailyChart({ r, m, days, planMargin }: { r: ActualResult; m: ActualResu
                     {!d.adsUploaded && <div className="text-warn">No ad spend uploaded</div>}
                     <div className="tabular-nums text-ink-3">
                       CML {money0(d.cml)} of {money0(d.net)} SAR
-                      {!product && ` · ${int0(d.placed)} orders · COGS ${money0(d.cogs)} · ads ${money0(d.adSpend)}`}
+                      {!product && ` · ${int0(d.placed)} orders · COGS ${money0(d.cogs)} · ads ${money0(d.adSpend)}${d.extraCosts > 0 ? ` · extra costs ${money0(d.extraCosts)}` : ""}`}
                     </div>
                   </ChartTooltip>
                 );
@@ -515,6 +521,7 @@ function ByProduct({ r, m, withheld }: { r: ActualResult; m: ActualResult; withh
     if (r.fees !== 0) out.push({ kind: "other", key: "fees", name: "Shipping and COD fees", revenue: r.fees, cml: r.fees });
     if (r.withoutProductsNet !== 0) out.push({ kind: "other", key: "noproducts", name: "Orders without products", revenue: r.withoutProductsNet, cml: r.withoutProductsNet, warn: true });
     for (const a of r.adsNotTied) out.push({ kind: "other", key: `ads:${a.productId}`, name: `Ads for ${a.productName}, not linked to a product`, revenue: null, cml: -a.spend, warn: true });
+    for (const c of r.extraCostRows) out.push({ kind: "other", key: `cost:${c.id}`, name: `Extra cost: ${c.name}`, revenue: null, cml: -c.spend });
     return out;
   }, [r, m]);
 
@@ -615,6 +622,7 @@ function Waterfall({ r, withheld }: { r: ActualResult; withheld: boolean }) {
       : ([
           { key: "cogs", label: "COGS", value: neg(r.cogs), kind: "step", color: PART_COLOR.cogs },
           { key: "ads", label: "Ad spend", value: neg(r.adSpend), kind: "step", color: PART_COLOR.marketing },
+          ...(r.extraCosts > 0 ? [{ key: "extra", label: "Extra costs", value: neg(r.extraCosts), kind: "step" as const, color: PART_COLOR.marketing }] : []),
           { key: "cml", label: "CML", value: r.cml, kind: "total", color: PART_COLOR.cml, strong: true },
         ] satisfies StepBar[])),
   ];

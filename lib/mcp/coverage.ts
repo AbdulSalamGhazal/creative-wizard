@@ -47,6 +47,7 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   diagnosis: { mcp: "tools", tools: ["diagnose_campaign"] },
   products: { mcp: "tools", tools: ["list_products"] },
   budget: { mcp: "tools", tools: ["get_budget", "get_budget_review"] },
+  "budget-costs": { mcp: "tools", tools: ["get_budget", "get_budget_review", "get_actual_cml"] },
   // The brand's ONE USD→SAR rate (2026-12-05): Budget's tools state it as
   // `usd_to_sar_rate`; Pricing's read it through every version's settings.
   fx: { mcp: "tools", tools: ["get_budget", "get_budget_review"] },

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { platformEnum } from "@/lib/enums";
-import { csvEnum } from "@/validators/shared";
 import {
   BUDGET_OBJECTIVES,
   PLAN_MODES,
@@ -8,16 +7,13 @@ import {
   WEIGHT_MAX,
   WEIGHT_DECIMALS,
   WEIGHT_MIN,
-  clampRangeMonths,
   daysInMonth,
-  isValidIsoDate,
   mergeAllocationsToBuckets,
-  monthEndIso,
   monthKey,
   monthStartIso,
   type PlanMode,
 } from "@/lib/budget";
-import { RESULT_DIMENSIONS } from "@/lib/budget-results";
+import { KEEP_MODES } from "@/lib/budget-edit";
 
 /**
  * Budget module input schemas. Spend is USD, revenue SAR (see lib/budget.ts for
@@ -38,28 +34,17 @@ export function resolveBudgetMonth(raw: string | undefined, today: string): stri
 }
 
 /**
- * A range-based Budget page's window: an explicit valid
- * `from ≤ to` (clamped to `MAX_RANGE_MONTHS`), else the resolved month. A
- * hand-edited or stale URL degrades to the month rather than reaching the
- * database as a bad date literal.
- */
-export function resolveBudgetRange(
-  sp: { from?: string; to?: string; month?: string },
-  today: string,
-): { from: string; to: string; explicit: boolean } {
-  if (isValidIsoDate(sp.from) && isValidIsoDate(sp.to) && sp.from <= sp.to) {
-    return { ...clampRangeMonths(sp.from, sp.to), explicit: true };
-  }
-  const month = resolveBudgetMonth(sp.month, today);
-  return { from: monthStartIso(month), to: monthEndIso(month), explicit: false };
-}
-
-/**
  * Day-weight bounds — defined ONCE in `lib/budget.ts` (0 = a day off … 1000)
  * and re-exported here, so the wire schema, the writer and the reader agree.
  * There is no grid: the editor stores exactly what was typed.
  */
 export { TARGET_ROAS_MAX, WEIGHT_MAX, WEIGHT_MIN };
+
+/** SAR per day of an edited day-by-day month (index 0 = day 1). */
+export const dayRevenueSchema = z
+  .array(z.number().min(0).max(999_999_999_999))
+  .max(31)
+  .nullable();
 
 /** One day-grain cell of a daily-mode plan. */
 export const planDayCellSchema = z.object({
@@ -68,6 +53,53 @@ export const planDayCellSchema = z.object({
   objective: z.enum(BUDGET_OBJECTIVES),
   plannedSpend: z.number().min(0).max(99_999_999),
 });
+
+const planAllocationsSchema = z
+  .array(
+    z.object({
+      platform: z.enum(platformEnum),
+      objective: z.enum(BUDGET_OBJECTIVES),
+      plannedSpend: z.number().min(0).max(99_999_999),
+    }),
+  )
+  .max(platformEnum.length * BUDGET_OBJECTIVES.length);
+
+const dayWeightsSchema = z
+  .array(
+    z.object({
+      day: z.number().int().min(1).max(31),
+      weight: z.number().min(WEIGHT_MIN).max(WEIGHT_MAX),
+    }),
+  )
+  .max(31);
+
+const EVERY_DAY_OFF = "Every day is off — leave at least one day on.";
+
+/**
+ * A day may be off (weight 0), but not the whole month: with every day at 0
+ * the curve has nothing to divide and the plan would pace as nothing at all.
+ * Judged at the decimals the save STORES (audit, 2026-12-06): 0.0000001 passed
+ * as "on" here and was written as 0, an all-off month.
+ */
+function everyDayOff(month: string, weights: ReadonlyArray<{ day: number; weight: number }>) {
+  const monthDays = daysInMonth(monthStartIso(month));
+  const off = new Set(
+    weights
+      .filter((w) => Number(w.weight.toFixed(WEIGHT_DECIMALS)) === 0 && w.day <= monthDays)
+      .map((w) => w.day),
+  );
+  return off.size >= monthDays;
+}
+
+/**
+ * What the page had loaded when it started editing — the save answers with a
+ * `conflict` when the month's plan has moved since, unless `overwrite` says
+ * the planner has seen that and saves anyway. Absent = the caller doesn't track.
+ */
+const planBaseFields = {
+  baseRevisionId: z.string().uuid().nullable().optional(),
+  overwrite: z.boolean().optional(),
+};
 
 /**
  * A month's whole plan — full-replace semantics (see replaceBudgetMonth).
@@ -79,29 +111,13 @@ export const planDayCellSchema = z.object({
  */
 export const planSchema = z.object({
   month: z.string().regex(MONTH_KEY),
-  allocations: z
-    .array(
-      z.object({
-        platform: z.enum(platformEnum),
-        objective: z.enum(BUDGET_OBJECTIVES),
-        plannedSpend: z.number().min(0).max(99_999_999),
-      }),
-    )
-    .max(platformEnum.length * BUDGET_OBJECTIVES.length),
+  allocations: planAllocationsSchema,
   plannedRevenueSar: z.number().min(0).max(999_999_999_999).nullable(),
   /** The reserve (USD) — carved OUT of the total, not added on top of it, and
    *  outside the pacing curve (the curve paces the ALLOCATED plan only). */
   reserveSpendUsd: z.number().min(0).max(99_999_999).default(0),
   /** Only overridden days travel; weight 1 rows are dropped before persisting. */
-  dayWeights: z
-    .array(
-      z.object({
-        day: z.number().int().min(1).max(31),
-        weight: z.number().min(WEIGHT_MIN).max(WEIGHT_MAX),
-      }),
-    )
-    .max(31)
-    .default([]),
+  dayWeights: dayWeightsSchema.default([]),
   mode: z.enum(PLAN_MODES).default("curve"),
   days: z
     .array(planDayCellSchema)
@@ -109,6 +125,8 @@ export const planSchema = z.object({
     .default([]),
   /** Daily mode's revenue link; must be null in curve mode. */
   targetRoas: z.number().positive().max(TARGET_ROAS_MAX).nullable().default(null),
+  /** Daily mode, edited in the planner: SAR per day. Wins over the ROAS. */
+  dayRevenue: dayRevenueSchema.default(null),
 }).superRefine((plan, ctx) => {
   if (plan.mode === "curve" && plan.days.length > 0) {
     ctx.addIssue({ code: "custom", message: "A curve-mode plan can't carry day cells." });
@@ -116,18 +134,11 @@ export const planSchema = z.object({
   if (plan.mode === "curve" && plan.targetRoas !== null) {
     ctx.addIssue({ code: "custom", message: "A target ROAS is only for day-by-day plans." });
   }
-  // A day may be off (weight 0), but not the whole month: with every day at 0
-  // the curve has nothing to divide and the plan would pace as nothing at all.
-  // Judged at the decimals the save STORES (audit, 2026-12-06): 0.0000001
-  // passed as "on" here and was written as 0, an all-off month.
-  if (plan.mode === "curve" && MONTH_KEY.test(plan.month)) {
-    const monthDays = daysInMonth(monthStartIso(plan.month));
-    const off = new Set(
-      plan.dayWeights.filter((w) => Number(w.weight.toFixed(WEIGHT_DECIMALS)) === 0 && w.day <= monthDays).map((w) => w.day),
-    );
-    if (off.size >= monthDays) {
-      ctx.addIssue({ code: "custom", message: "Every day is off — leave at least one day on." });
-    }
+  if (plan.mode === "curve" && plan.dayRevenue !== null) {
+    ctx.addIssue({ code: "custom", message: "A target per day is only for day-by-day plans." });
+  }
+  if (plan.mode === "curve" && MONTH_KEY.test(plan.month) && everyDayOff(plan.month, plan.dayWeights)) {
+    ctx.addIssue({ code: "custom", message: EVERY_DAY_OFF });
   }
 });
 
@@ -148,6 +159,8 @@ export const movePlanMoneySchema = z.object({
   ]),
   to: z.enum(platformEnum),
   amount: z.number().positive().finite(),
+  /** The first day the move may change (1 = the whole month). */
+  openFrom: z.number().int().min(1).max(31).default(1),
   note: planNoteSchema,
   /** The brand the page rendered under; the save refuses a moved one. */
   brand: z.string().optional(),
@@ -177,6 +190,7 @@ export const savePlanSchema = planSchema.and(
     source: planSourceSchema,
     /** The brand the page rendered under; the save refuses a moved one. */
     brand: z.string().optional(),
+    ...planBaseFields,
   }),
 ).superRefine((plan, ctx) => {
   if (plan.source === "delete") {
@@ -205,13 +219,33 @@ export const savePlanSchema = planSchema.and(
   }
 });
 
-/** Collapse a daily month back to editor planning (see convertPlanToCurve). */
-export const convertPlanSchema = z.object({
-  month: z.string().regex(MONTH_KEY),
-  note: planNoteSchema,
-  /** The brand the page rendered under; the write refuses a moved one. */
-  brand: z.string().optional(),
-});
+/**
+ * The planner's save (`editBudgetMonth`): the money of the days the edit may
+ * change. `openFrom` 1 = the whole month; later = the days before it stay, and
+ * every amount here is for the days from it on. The reserve is the month's
+ * either way — it has no days.
+ */
+export const editPlanSchema = z
+  .object({
+    month: z.string().regex(MONTH_KEY),
+    openFrom: z.number().int().min(1).max(31).default(1),
+    keep: z.enum(KEEP_MODES).default("planned"),
+    allocations: planAllocationsSchema,
+    plannedRevenueSar: z.number().min(0).max(999_999_999_999).nullable(),
+    reserveSpendUsd: z.number().min(0).max(99_999_999).default(0),
+    dayWeights: dayWeightsSchema.default([]),
+    /** The curve was redrawn: every line follows it over the open days. */
+    curveChanged: z.boolean().default(false),
+    note: planNoteSchema,
+    /** The brand the page rendered under; the save refuses a moved one. */
+    brand: z.string().optional(),
+    ...planBaseFields,
+  })
+  .superRefine((edit, ctx) => {
+    if (edit.openFrom === 1 && MONTH_KEY.test(edit.month) && everyDayOff(edit.month, edit.dayWeights)) {
+      ctx.addIssue({ code: "custom", message: EVERY_DAY_OFF });
+    }
+  });
 
 /** Copy a plan from ANY month that has one (not just the previous month). */
 export const copyPlanSchema = z
@@ -267,6 +301,7 @@ export const storedSnapshotSchema = z.object({
     )
     .default([]),
   targetRoas: z.number().nullable().default(null),
+  dayRevenue: z.array(z.number()).nullable().default(null),
 });
 
 export type BudgetPlanSnapshot = z.infer<typeof storedSnapshotSchema>;
@@ -298,6 +333,7 @@ export function snapshotToPlanInput(
     mode: snapshot.mode,
     days: snapshot.days,
     targetRoas: snapshot.mode === "daily" ? snapshot.targetRoas : null,
+    dayRevenue: snapshot.mode === "daily" ? snapshot.dayRevenue : null,
   };
 }
 
@@ -314,6 +350,7 @@ export function planInputToSnapshot(plan: {
   mode?: PlanMode;
   days?: Array<{ day: number; platform: string; objective: string; plannedSpend: number }>;
   targetRoas?: number | null;
+  dayRevenue?: number[] | null;
 }): BudgetPlanSnapshot {
   return {
     allocations: plan.allocations.map((a) => ({
@@ -336,20 +373,16 @@ export function planInputToSnapshot(plan: {
       plannedSpend: d.plannedSpend,
     })),
     targetRoas: plan.mode === "daily" ? (plan.targetRoas ?? null) : null,
+    dayRevenue: plan.mode === "daily" ? (plan.dayRevenue ?? null) : null,
   };
 }
 
-// ── Pacing view state (2026-10; the Tracker's controls merged in 2026-10-19) ──
-// Everything here is REMEMBERED per user per brand (0049, FilterShell
-// persistKeys) and OPT-IN — the bare page reads without a decision. The STORED
-// KEY NAMES are the Tracker's (`board`, `rank`, `group`, `buckets`, `offpace`)
-// and its values (`bars` | `table`), so a choice remembered on the old page
-// carries over; only the constants were renamed with the merge. The names
-// dodge keys other pages own: `buckets` (not `objectives` — Campaigns'
-// vocabulary is a different axis), `board` (not `view`, which the preference
-// layer never persists and Library uses for grid/table), `rank` (not `order`,
-// Campaigns' COLUMN order), `split` (not `group`, the board's table grouping)
-// and `shape` (not `view`).
+// ── Daily's view state ──────────────────────────────────────────────────────
+// Remembered per user per brand (0049), never in the URL. The STORED KEY NAMES
+// are the Tracker's (`board`, `rank`, `group`) and so are the values, so a
+// choice made on an older page carries over. They dodge keys other pages own:
+// `board` and `dayview` (not `view`, which the preference layer never persists
+// and Library uses for grid/table), `rank` (not `order`, Campaigns' COLUMN order).
 
 /** The board's two readings of the same rows: the bars, or a table. */
 export const PACING_BOARDS = ["bars", "table"] as const;
@@ -371,46 +404,10 @@ export type PacingGroup = (typeof PACING_GROUPS)[number];
 export const DAILY_VIEWS = ["calendar", "bars", "table"] as const;
 export type DailyView = (typeof DAILY_VIEWS)[number];
 
-/** How the chart series and the period table blocks are split: not at all,
- *  per platform, or per objective bucket. A platform split LOCKS the metric
- *  to Spend — revenue has no platform attribution anywhere in Budget. */
-export const PACING_SPLITS = ["none", "platform", "objective"] as const;
-export type PacingSplit = (typeof PACING_SPLITS)[number];
-
-/** The chart's shape: running totals, per-period amounts, or per-period
- *  actual − plan around zero (not available for ROAS). */
-export const PACING_SHAPES = ["cumulative", "period", "deviation"] as const;
-export type PacingShape = (typeof PACING_SHAPES)[number];
-
-/** Budget → Review's two views of the months (remembered as `reviewview`). */
-export const REVIEW_VIEWS = ["scorecard", "table"] as const;
-export type ReviewView = (typeof REVIEW_VIEWS)[number];
-/** How many months Review looks back over. */
-export const REVIEW_SPANS = ["6", "12", "24"] as const;
-export type ReviewSpan = (typeof REVIEW_SPANS)[number];
-
-/** Analysis's two lenses: is the money going out on plan, and what did it buy. */
-export const ANALYSIS_LENSES = ["pacing", "results"] as const;
-export type AnalysisLens = (typeof ANALYSIS_LENSES)[number];
-
-/** The results lens's cut (`lib/budget-results.ts` owns the list). */
-export const RESULT_BYS = RESULT_DIMENSIONS;
-
-export const pacingViewSchema = z.object({
-  lens: z.enum(ANALYSIS_LENSES).catch("pacing"),
-  by: z.enum(RESULT_BYS).catch("platform"),
-  split: z.enum(PACING_SPLITS).catch("none"),
-  shape: z.enum(PACING_SHAPES).catch("cumulative"),
-  /** The board's tier-2 bucket slice. */
-  buckets: csvEnum([...BUDGET_OBJECTIVES]),
-  /** "Off-pace only": hide rows whose |deviation| is under the warn threshold
-   *  — including the ones with no verdict at all. */
-  offpace: z
-    .string()
-    .optional()
-    .transform((s) => s === "1"),
+/** Daily's remembered view controls — an unknown value falls back to the default. */
+export const dailyViewSchema = z.object({
+  dayview: z.enum(DAILY_VIEWS).catch("calendar"),
   board: z.enum(PACING_BOARDS).catch("bars"),
   rank: z.enum(PACING_RANKS).catch("plan"),
   group: z.enum(PACING_GROUPS).catch("platform"),
 });
-export type PacingViewInput = z.infer<typeof pacingViewSchema>;

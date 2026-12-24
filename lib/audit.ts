@@ -128,6 +128,10 @@ export const AUDIT_ACTIONS = {
 
   // Budget module
   BUDGET_UPDATE: "budget.update",
+  // Extra costs (2026-12-24): add / edit / paid · cancel / bring back · delete.
+  BUDGET_COST_SAVE: "budget.cost_save",
+  BUDGET_COST_CANCEL: "budget.cost_cancel",
+  BUDGET_COST_DELETE: "budget.cost_delete",
 
   // Comments (notifications phase 2). CREATION is not audited — the comment
   // is its own visible record; edits and deletes remove evidence, so they are.
@@ -378,6 +382,9 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "angle.delete": "Deleted angle",
   "rating.update": "Updated rate rules",
   "budget.update": "Updated budget plan",
+  "budget.cost_save": "Saved an extra cost",
+  "budget.cost_cancel": "Cancelled an extra cost",
+  "budget.cost_delete": "Deleted an extra cost",
   "comment.update": "Edited a comment",
   "comment.delete": "Deleted a comment",
   "comment.restore": "Restored a comment",

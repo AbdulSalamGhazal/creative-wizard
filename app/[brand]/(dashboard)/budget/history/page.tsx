@@ -1,10 +1,12 @@
-import { brandPermanentRedirect } from "@/lib/brand-redirect";
+import { brandRedirectKeepingQuery } from "@/lib/brand-redirect";
+import { dailyParams } from "@/lib/budget-redirect";
 
-/**
- * The old Budget History address. Its month-over-month table is what Review
- * shows (2026-11-14, the restructure) — months compared, planned against
- * actual — so a bookmark lands on the same content.
- */
-export default async function BudgetHistoryRedirect() {
-  return brandPermanentRedirect("/budget/review");
+/** The old History address: a month's history is on its Plan page. */
+export default async function BudgetHistoryRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { month } = dailyParams(await searchParams);
+  return brandRedirectKeepingQuery("/budget/plan", { month });
 }

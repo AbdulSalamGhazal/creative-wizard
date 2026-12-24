@@ -3,7 +3,6 @@
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowRightLeft,
-  CalendarDays,
   Check,
   CopyPlus,
   Download,
@@ -48,6 +47,7 @@ import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
 import {
   int,
   intCompact,
+  monthDay,
   pct1,
   plural,
   roas as fmtRoas,
@@ -58,6 +58,7 @@ import { cn } from "@/lib/utils";
 import {
   BUDGET_OBJECTIVES,
   buildPlanSeries,
+  monthEndIso,
   planSeriesSourceOf,
   allocatableFromTotal,
   amountsFromShares,
@@ -70,6 +71,7 @@ import {
   normalizeShares,
   planGateProblems,
   monthStartIso,
+  reserveUsed,
   spendInDisplayCurrency,
   pctShare,
   prevMonthKey,
@@ -81,6 +83,7 @@ import {
   sharesComplete,
   sharesFromStoredPlan,
   splitTotalByShares,
+  toBudgetObjective,
   validateWeight,
   type BudgetObjective,
   WEIGHT_MAX,
@@ -88,8 +91,10 @@ import {
 } from "@/lib/budget";
 import {
   saveBudgetMonth,
-  convertPlanToCurve,
   copyBudgetFromMonth,
+  editBudgetMonth,
+  type BudgetActionResult,
+  type PlanConflict,
 } from "@/app/actions/budget";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
@@ -97,7 +102,6 @@ import type { BudgetMonthData, PlanRevisionSummary } from "@/db/queries/budget";
 import {
   BudgetMonthBar,
   CurrencyToggle,
-  PlanDayBars,
   UnitInput,
   formatSpend,
   platformAnchorId,
@@ -106,9 +110,30 @@ import {
   useFieldFlow,
 } from "@/components/budget/budget-shared";
 import { BudgetPlanRevisions } from "@/components/budget/budget-plan-revisions";
-import { BudgetPlanUpload, downloadPlanSheet } from "@/components/budget/budget-plan-upload";
+import {
+  BudgetPlanUpload,
+  downloadPlanSheet,
+  type UploadedPlan,
+} from "@/components/budget/budget-plan-upload";
+import { ExtraCostsPanel } from "@/components/budget/extra-costs-panel";
+import { PlanConflictDialog } from "@/components/budget/plan-conflict-dialog";
+import { DisabledReason } from "@/components/ui/disabled-reason";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Switch } from "@/components/ui/switch";
+import {
+  openDayFor,
+  rebaseOpen,
+  splitPlanAt,
+  weightsOfPlan,
+  type KeepMode,
+  type OpenAmount,
+  type SpentCells,
+} from "@/lib/budget-edit";
+import { buildCostSeries, exact, netPlanOf } from "@/lib/budget-costs";
+import type { CostWindow, ExtraCostRow } from "@/db/queries/budget-costs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Callout } from "@/components/ui/callout";
+import { panelClass } from "@/components/ui/panel";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes-guard";
 import { PlanCurveEditor } from "@/components/budget/plan-curve-editor";
 
@@ -153,6 +178,34 @@ const emptyDraft: Draft = {
   objectiveShares: {},
 };
 
+/** What the draft was loaded with: which days are kept, and as what. */
+interface Keep {
+  /** The first day this edit may change; 1 = the whole month. */
+  openFrom: number;
+  mode: KeepMode;
+}
+const WHOLE_MONTH: Keep = { openFrom: 1, mode: "planned" };
+
+/** Amounts → the cascade's shares, exact to the cent on the way back. */
+function draftFrom(
+  open: ReadonlyArray<OpenAmount>,
+  reserve: number,
+  revenueSar: number | null,
+): Draft {
+  const stored = sharesFromStoredPlan(open, reserve);
+  return {
+    total: stored.total > 0 ? String(stored.total) : "",
+    reserveShare: stored.reserveShare > 0 ? String(stored.reserveShare) : "",
+    revenue: revenueSar === null ? "" : String(revenueSar),
+    platformShares: Object.fromEntries(
+      Object.entries(stored.platformShares).map(([p, share]) => [p, String(share)]),
+    ),
+    objectiveShares: Object.fromEntries(
+      Object.entries(stored.objectiveShares).map(([k, share]) => [k, String(share)]),
+    ),
+  };
+}
+
 /** The reserve's shareCell key — it sits beside the platforms' `p:<key>`. */
 const RESERVE_KEY = "reserve";
 
@@ -181,19 +234,29 @@ const RESERVE_KEY = "reserve";
  * in the editor's own grid, and the plan curve collapsed to one line while
  * every day is equal.
  *
- * Storage is unchanged: the reserve's derived amount lands in
- * `budget_targets.reserve_spend_usd` and the derived platform × objective
- * amounts in `budget_allocations`; opening the editor reconstructs the shares
- * from them (`sharesFromStoredPlan`), so a round-trip is exact.
+ * A RUNNING month (2026-12-24): the planner chooses, per edit, whether past
+ * days are KEPT — as planned, or as what was really spent. Kept, every amount
+ * in the cascade is for the days left and the month's total is shown beside
+ * it; off, the whole month re-spreads. Changing that choice holds the MONTH's
+ * amounts (`rebaseOpen`). The save posts the open days only: the server takes
+ * the kept ones from the stored plan (`editBudgetMonth`), and answers with a
+ * conflict when a colleague saved the month in between.
+ *
+ * The editor edits the plan as STORED. What extra costs take from it is
+ * carved out when it is read (`netPlanOf`), so it is said beside a platform,
+ * never subtracted from the number being typed.
  */
 export function BudgetPlanEditor({
   month,
   today,
   data,
   plannedMonths,
-  dailyMonths,
   seedMonth,
   revisions,
+  firstRevision,
+  costs,
+  costMonths,
+  spent,
   canManage,
   brand,
 }: {
@@ -202,8 +265,6 @@ export function BudgetPlanEditor({
   data: BudgetMonthData;
   /** Months that already have a plan — the Copy dialog's options. */
   plannedMonths: string[];
-  /** The subset planned DAY BY DAY — copying one copies its days and mode. */
-  dailyMonths: string[];
   /**
    * The most recent planned month BEFORE this one — the empty state's "Copy
    * <month>'s plan". A month NAME only: the plan itself is fetched by the copy,
@@ -211,6 +272,14 @@ export function BudgetPlanEditor({
    */
   seedMonth: string | null;
   revisions: PlanRevisionSummary[];
+  /** The month's first plan, marked in its history. */
+  firstRevision: PlanRevisionSummary | null;
+  /** The month's extra costs, cancelled ones included. */
+  costs: ExtraCostRow[];
+  /** What the planned months still hold, for the cost form. */
+  costMonths: CostWindow;
+  /** The running month's real spend per day; null for any other month. */
+  spent: SpentCells | null;
   canManage: boolean;
   /** The brand this page rendered under — every save is pinned to it. */
   brand: string;
@@ -242,7 +311,20 @@ export function BudgetPlanEditor({
   const [movePlatform, setMovePlatform] = useState<string>(ALL_PLATFORMS[0]);
   /** "reserve" · "new" · a platform key. */
   const [moveFrom, setMoveFrom] = useState<string>("reserve");
-  const [convertOpen, setConvertOpen] = useState(false);
+  const [keep, setKeep] = useState<Keep>(WHOLE_MONTH);
+  /** The amounts the last switch of kept days started from (`changeKeep`). */
+  const [keepAnchor, setKeepAnchor] = useState<{
+    open: ReadonlyArray<OpenAmount>;
+    kept: ReadonlyArray<OpenAmount>;
+    key: string;
+  } | null>(null);
+  /** The curve as this edit opened it — a difference means it was redrawn. */
+  const [loadedWeights, setLoadedWeights] = useState<Record<number, number>>({});
+  /** A colleague's save this page hadn't seen, and what "Save mine" repeats. */
+  const [clash, setClash] = useState<{
+    conflict: PlanConflict;
+    again: () => Promise<boolean>;
+  } | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteNote, setDeleteNote] = useState("");
   /** The upload dialog is controlled, and REMOUNTED per opening (`key`) so
@@ -253,51 +335,71 @@ export function BudgetPlanEditor({
     setUploadKey((k) => k + 1);
     setUploadOpen(true);
   };
-  const [convertNote, setConvertNote] = useState("");
 
-  /**
-   * ONE MODE AT A TIME (user-approved v1): a month planned day by day from a
-   * sheet is NOT editable here — no cascade, no Move money, no calendar. It
-   * reads, downloads, re-uploads, or is switched back to editor planning.
-   */
   const isDaily = data.planMode === "daily";
-  const series = useMemo(() => buildPlanSeries(planSeriesSourceOf(data, month)), [data, month]);
+  const source = useMemo(() => planSeriesSourceOf(data, month), [data, month]);
+  const dayAmounts = useMemo(() => buildPlanSeries(source).spendDays(), [source]);
+  /** Today, when the month is running past its first day: the days before it can be kept. */
+  const todayDay = openDayFor(month, today);
+  const dayIso = (day: number) => `${month}-${String(day).padStart(2, "0")}`;
+  const splitFor = (k: Keep) => splitPlanAt(source, k.openFrom, k.mode, spent ?? undefined);
+  const kept = useMemo(
+    () => splitPlanAt(source, keep.openFrom, keep.mode, spent ?? undefined),
+    [source, keep, spent],
+  );
+  const keepsDays = keep.openFrom > 1;
+  /** The plan as this page loaded it — what the history and a conflict compare with. */
+  const loadedPlan = useMemo(
+    () => ({
+      allocations: data.allocations.map((a) => ({
+        platform: a.platform,
+        objective: a.objective,
+        plannedSpend: a.plannedSpend,
+      })),
+      plannedRevenueSar: data.plannedRevenueSar,
+      reserveSpendUsd: data.reserveSpendUsd,
+      dayWeights: data.dayWeightOverrides,
+      mode: data.planMode,
+      days: data.planDays,
+      targetRoas: data.targetRoas,
+      dayRevenue: data.dayRevenue,
+    }),
+    [data],
+  );
+  const baseRevisionId = revisions[0]?.id ?? null;
 
   // Phone + keyboard flow for every numeric field in the cascade (useFieldFlow).
   const { formRef, fieldProps } = useFieldFlow();
   const totalRef = useRef<HTMLInputElement>(null);
 
-  /**
-   * Rebuild the cascade from what's stored (`sharesFromStoredPlan`): the total
-   * is the allocated sum plus the reserve, the reserve's share is its amount
-   * over the total, and every platform/objective share is its amount over its
-   * parent — at full precision, so deriving straight back gives the same
-   * amounts to the cent (unit-pinned).
-   */
-  const startEditing = () => {
-    const stored = sharesFromStoredPlan(data.allocations, data.reserveSpendUsd);
-    const nextDraft: Draft = {
-      total: stored.total > 0 ? String(stored.total) : "",
-      reserveShare: stored.reserveShare > 0 ? String(stored.reserveShare) : "",
-      revenue: data.plannedRevenueSar === null ? "" : String(data.plannedRevenueSar),
-      platformShares: Object.fromEntries(
-        Object.entries(stored.platformShares).map(([p, share]) => [p, String(share)]),
-      ),
-      objectiveShares: Object.fromEntries(
-        Object.entries(stored.objectiveShares).map(([k, share]) => [k, String(share)]),
-      ),
-    };
-    setDraft(nextDraft);
-    // A stored weight outside the bounds (a hand-written row) would fail save
-    // validation with a raw zod message. Clamp it into range as the draft
-    // loads — what you see is what saves.
-    const nextWeights = Object.fromEntries(
-      Object.entries(data.dayWeightOverrides).map(([day, w]) => [
+  /** The curve this edit starts from, within what a save accepts. */
+  const curveFrom = (openFrom: number): Record<number, number> =>
+    Object.fromEntries(
+      Object.entries(weightsOfPlan(source, openFrom)).map(([day, w]) => [
         Number(day),
         Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, w)),
       ]),
     );
+
+  /**
+   * Rebuild the cascade from what's stored (`draftFrom`): the total is the open
+   * days' money plus the reserve, and every share is its amount over its
+   * parent at full precision, so deriving straight back gives the same cents.
+   * A running month opens with its past days kept.
+   */
+  const startEditing = () => {
+    const next: Keep =
+      todayDay !== null && storedAllocated > 0
+        ? { openFrom: todayDay, mode: "planned" }
+        : WHOLE_MONTH;
+    const at = splitFor(next);
+    const nextDraft = draftFrom(at.openAllocations, data.reserveSpendUsd, at.openRevenueSar);
+    const nextWeights = curveFrom(next.openFrom);
+    setKeep(next);
+    setKeepAnchor(null);
+    setDraft(nextDraft);
     setWeightsDraft(nextWeights);
+    setLoadedWeights(nextWeights);
     setBaseline(draftKey(nextDraft, nextWeights));
     setNote("");
     setShareEdit(null);
@@ -307,7 +409,9 @@ export function BudgetPlanEditor({
     setBaseline(null);
     setEditing(false);
     setDraft(emptyDraft);
+    setKeep(WHOLE_MONTH);
     setWeightsDraft({});
+    setLoadedWeights({});
     setNote("");
     setShareEdit(null);
   };
@@ -339,17 +443,78 @@ export function BudgetPlanEditor({
     platformAmounts[activePlatforms.indexOf(platform)] ?? 0;
   /**
    * Revenue target ÷ (ALLOCATED spend × rate): the reserve is not expected to
-   * be spent, so the ROAS the plan implies is over what is — exactly how the
-   * Today's `roasFigures` derives its target, so the two pages agree.
+   * be spent, so the ROAS the plan implies is over what is — exactly how
+   * Daily's `roasFigures` derives its target, so the two pages agree.
    */
   const draftRevenue = parse(draft.revenue);
   const impliedRoas =
-    draftRevenue > 0 && allocatable > 0 ? roasThroughRate(draftRevenue, allocatable, rate) : null;
+    draftRevenue + kept.keptRevenueSar > 0 && allocatable + kept.kept > 0
+      ? roasThroughRate(draftRevenue + kept.keptRevenueSar, allocatable + kept.kept, rate)
+      : null;
 
   const objectiveSharesOf = (platform: string) =>
     BUDGET_OBJECTIVES.map((o) => parse(draft.objectiveShares[budgetComboKey(platform, o)]));
   const objectiveAmountsOf = (platform: string) =>
     amountsFromShares(amountOf(platform), objectiveSharesOf(platform));
+
+  /** The draft as the open days' platform × stage amounts. */
+  const openAmounts = (): Array<{
+    platform: string;
+    objective: BudgetObjective;
+    plannedSpend: number;
+  }> =>
+    activePlatforms.flatMap((platform) => {
+      const amounts = objectiveAmountsOf(platform);
+      return BUDGET_OBJECTIVES.flatMap((objective, i) => {
+        const plannedSpend = amounts[i] ?? 0;
+        return plannedSpend > 0 ? [{ platform, objective, plannedSpend }] : [];
+      });
+    });
+  const curveChanged = JSON.stringify(weightsDraft) !== JSON.stringify(loadedWeights);
+
+  // The MONTH, when some of its days are kept.
+  const monthRevenue = draftRevenue + kept.keptRevenueSar;
+  const monthTotal = round2(total + kept.kept);
+
+  /**
+   * Keep other days, or keep them differently. The month's amounts hold and
+   * the open days take what the kept ones leave; a redrawn curve stays on the
+   * days that are open either way.
+   */
+  const changeKeep = (next: Keep) => {
+    const wasDirty = dirty;
+    const after = splitFor(next);
+    // Nothing typed since the last switch: start again from the same amounts,
+    // so going there and back lands exactly where it began.
+    const from =
+      keepAnchor?.key === draftKey(draft, weightsDraft)
+        ? keepAnchor
+        : { open: openAmounts(), kept: kept.keptAllocations };
+    const open = rebaseOpen(from.open, from.kept, after.keptAllocations);
+    const hasRevenue = draft.revenue.trim() !== "" || kept.keptRevenueSar > 0;
+    const nextDraft = draftFrom(
+      open,
+      reserve,
+      hasRevenue ? Math.max(0, round2(monthRevenue - after.keptRevenueSar)) : null,
+    );
+    const base = curveFrom(next.openFrom);
+    const nextWeights = { ...base };
+    if (curveChanged) {
+      for (let day = Math.max(next.openFrom, keep.openFrom); day <= totalDays; day++) {
+        const w = weightsDraft[day] ?? 1;
+        if (w === 1) delete nextWeights[day];
+        else nextWeights[day] = w;
+      }
+    }
+    setKeep(next);
+    setKeepAnchor({ open: from.open, kept: from.kept, key: draftKey(nextDraft, nextWeights) });
+    setDraft(nextDraft);
+    setWeightsDraft(nextWeights);
+    setLoadedWeights(base);
+    setShareEdit(null);
+    // Looking at the month another way is not an edit; keeping what was spent is.
+    if (!wasDirty && next.mode === "planned") setBaseline(draftKey(nextDraft, nextWeights));
+  };
 
   // ── Validation: 100% or no save ────────────────────────────────────────────
   const problems = useMemo(() => {
@@ -358,6 +523,7 @@ export function BudgetPlanEditor({
       total,
       reserveShare: reserveShareValue,
       hasRevenueTarget: draft.revenue.trim() !== "",
+      keepsDays: keepsDays && kept.kept > 0,
       platforms: activePlatforms.map((platform) => ({
         label: platformLabel(platform),
         share: parse(draft.platformShares[platform]),
@@ -365,9 +531,14 @@ export function BudgetPlanEditor({
       })),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, draft, total, reserveShareValue, activePlatforms]);
+  }, [editing, draft, total, reserveShareValue, activePlatforms, kept]);
 
   const canSave = editing && problems.length === 0;
+  const keepLocked = problems.length > 0 && total > 0;
+  const openSpan =
+    keep.openFrom === totalDays
+      ? monthDay(dayIso(totalDays))
+      : `${monthDay(dayIso(keep.openFrom))} – ${totalDays}`;
 
   // ── Draft mutations ────────────────────────────────────────────────────────
   const setField = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -562,6 +733,57 @@ export function BudgetPlanEditor({
     data.allocations.reduce((s, a) => s + a.plannedSpend, 0),
   );
   const storedTotal = round2(storedAllocated + data.reserveSpendUsd);
+  /** The plan less what extra costs take from it, and what the costs add. */
+  const extra = useMemo(() => {
+    const net = netPlanOf(
+      {
+        month,
+        allocations: data.allocations.map((a) => ({
+          ...a,
+          objective: toBudgetObjective(a.objective),
+        })),
+        plannedRevenueSar: data.plannedRevenueSar,
+        reserveSpendUsd: data.reserveSpendUsd,
+        dayWeights: data.dayWeightOverrides,
+        planMode: data.planMode,
+        planDays: data.planDays,
+        targetRoas: data.targetRoas,
+        dayRevenue: data.dayRevenue,
+      },
+      costs,
+      rate,
+    );
+    const range = { from: monthStartIso(month), to: monthEndIso(month), today, rate };
+    const all = buildCostSeries({ costs, ...range });
+    const onTop = buildCostSeries({ costs: costs.filter((c) => c.funding === "on_top"), ...range });
+    return {
+      net,
+      adPlan: round2(net.allocations.reduce((s, a) => s + a.plannedSpend, 0)),
+      planned: all.total.plan,
+      onTop: onTop.total.plan,
+      onTopRevenue: round2([...onTop.revenue.values()].reduce((s, v) => s + v, 0)),
+    };
+  }, [costs, data, month, rate, today]);
+  /** The month's money and target with its extra costs in. */
+  const fullTotal = exact(storedTotal + extra.onTop);
+  const fullRevenue =
+    data.plannedRevenueSar === null && extra.onTopRevenue <= 0
+      ? null
+      : round2((data.plannedRevenueSar ?? 0) + extra.onTopRevenue);
+  /** The reserve less what costs took and what platforms spent past their plan. */
+  const reserveLeft = round2(
+    data.reserveSpendUsd -
+      extra.net.reserveTaken -
+      reserveUsed(extra.net.allocations, data.actualSpendByCombo),
+  );
+  /** Ad money spent in the month so far, per platform. */
+  const spentBy = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const c of data.actualSpendByCombo) {
+      out[c.platform] = round2((out[c.platform] ?? 0) + c.actualSpend);
+    }
+    return out;
+  }, [data.actualSpendByCombo]);
   /** Planned platforms in ALL_PLATFORMS order, each with its objective rows. */
   const viewPlatforms = useMemo(
     () =>
@@ -587,84 +809,109 @@ export function BudgetPlanEditor({
       }),
     [data.allocations],
   );
-  /**
-   * The ROAS the stored plan implies: revenue ÷ (allocated × rate). On a daily
-   * month this IS the stored target ROAS (the revenue target was derived from
-   * it), so the strip shows one figure either way.
-   */
+  /** The ROAS the month aims at: its target over its ad money and its costs. */
   const storedImpliedRoas =
-    isDaily && data.targetRoas !== null
-      ? data.targetRoas
-      : data.plannedRevenueSar !== null && storedAllocated > 0
-        ? roasThroughRate(data.plannedRevenueSar, storedAllocated, rate)
-        : null;
+    fullRevenue !== null && extra.adPlan + extra.planned > 0
+      ? roasThroughRate(fullRevenue, extra.adPlan + extra.planned, rate)
+      : null;
 
   // ── Actions ────────────────────────────────────────────────────────────────
-  const save = async () => {
+  /**
+   * Every save from this page: run it, and when a colleague saved the month
+   * since it loaded, ask first — `again` repeats the same save over theirs.
+   */
+  const runSave = async (
+    action: (overwrite: boolean) => ReturnType<typeof safeAction<BudgetActionResult>>,
+    done: string,
+    failed: string,
+    onSaved: () => void,
+    overwrite = false,
+  ): Promise<boolean> => {
     setIsPending(true);
     try {
-      const allocations: Array<{
-        platform: string;
-        objective: BudgetObjective;
-        plannedSpend: number;
-      }> = [];
-      for (const platform of activePlatforms) {
-        const amounts = objectiveAmountsOf(platform);
-        BUDGET_OBJECTIVES.forEach((objective, i) => {
-          const plannedSpend = amounts[i] ?? 0;
-          if (plannedSpend > 0) allocations.push({ platform, objective, plannedSpend });
-        });
-      }
-      const rev = draft.revenue.trim();
-      const res = await safeAction(() => saveBudgetMonth({
-        month,
-        brand,
-        allocations,
-        plannedRevenueSar: rev === "" ? null : Number(rev),
-        reserveSpendUsd: reserve,
-        dayWeights: Object.entries(weightsDraft)
-          .filter(([, w]) => w !== 1)
-          .map(([d, w]) => ({ day: Number(d), weight: w })),
-        note: note.trim() === "" ? undefined : note.trim(),
-      }));
+      const res = await action(overwrite);
       if (!res.ok) {
+        if ("conflict" in res && res.conflict) {
+          setClash({
+            conflict: res.conflict,
+            again: () => runSave(action, done, failed, onSaved, true),
+          });
+          return false;
+        }
         // Still editing: every typed cell and the note survive a failure.
-        toastActionFailure(res, "Couldn't save the plan");
-        return;
+        toastActionFailure(res, failed);
+        return false;
       }
-      // ONE render: saveBudgetMonth revalidated, so the saved plan arrived
-      // re-rendered in the action's response (no refresh after it, W2-1).
-      toast.success("Plan saved");
-      stopEditing();
+      // ONE render: the action revalidated, so the saved plan arrived with it.
+      toast.success(done);
+      setClash(null);
+      onSaved();
+      return true;
     } finally {
       setIsPending(false);
     }
+  };
+
+  const save = () => {
+    const rev = draft.revenue.trim();
+    const plan = {
+      month,
+      brand,
+      openFrom: keep.openFrom,
+      keep: keep.mode,
+      allocations: openAmounts(),
+      plannedRevenueSar: rev === "" ? null : Number(rev),
+      reserveSpendUsd: reserve,
+      // A sheet month whose curve wasn't touched keeps its own days: no curve to send.
+      dayWeights:
+        curveChanged || !isDaily
+          ? Object.entries(weightsDraft)
+              .filter(([, w]) => w !== 1)
+              .map(([d, w]) => ({ day: Number(d), weight: w }))
+          : [],
+      curveChanged,
+      note: note.trim() === "" ? undefined : note.trim(),
+      baseRevisionId,
+    };
+    return runSave(
+      (overwrite) => safeAction(() => editBudgetMonth({ ...plan, overwrite })),
+      "Plan saved",
+      "Couldn't save the plan",
+      stopEditing,
+    );
+  };
+
+  const saveUpload = ({ fileName, ...plan }: UploadedPlan) =>
+    runSave(
+      (overwrite) =>
+        safeAction(() =>
+          saveBudgetMonth({
+            ...plan,
+            month,
+            brand,
+            mode: "daily",
+            source: "upload",
+            // Derived by the writer from the days; sent empty on purpose.
+            allocations: [],
+            dayWeights: [],
+            baseRevisionId,
+            overwrite,
+          }),
+        ),
+      `${monthLabel(month)}'s plan now comes from ${fileName}`,
+      "Couldn't apply the uploaded plan",
+      () => setUploadOpen(false),
+    );
+
+  /** Drop this page's version and show the colleague's. */
+  const takeTheirs = () => {
+    setClash(null);
+    setUploadOpen(false);
+    setDeleteOpen(false);
+    stopEditing();
   };
 
   const copyOptions = plannedMonths.filter((m) => m !== month);
-  const copyFromDaily = dailyMonths.includes(copyFrom);
-
-  const doConvert = async () => {
-    setIsPending(true);
-    try {
-      const res = await safeAction(() =>
-        convertPlanToCurve({
-          month,
-          brand,
-          note: convertNote.trim() === "" ? undefined : convertNote.trim(),
-        }),
-      );
-      if (!res.ok) {
-        toastActionFailure(res, "Couldn't switch the plan");
-        return;
-      }
-      toast.success(`${monthLabel(month)} is planned in the editor again`);
-      setConvertOpen(false);
-      setConvertNote("");
-    } finally {
-      setIsPending(false);
-    }
-  };
   /** Open the Copy dialog already pointed at a month. */
   const openCopyFrom = (from: string) => {
     setCopyFrom(from);
@@ -676,33 +923,31 @@ export function BudgetPlanEditor({
    * source "delete") — never a parallel DELETE. So it leaves a revision like
    * every other write, and the plan it removed stays restorable.
    */
-  const doDelete = async () => {
-    setIsPending(true);
-    try {
-      const res = await safeAction(() =>
-        saveBudgetMonth({
-          month,
-          brand,
-          mode: "curve",
-          source: "delete",
-          allocations: [],
-          plannedRevenueSar: null,
-          reserveSpendUsd: 0,
-          dayWeights: [],
-          note: deleteNote.trim() === "" ? undefined : deleteNote.trim(),
-        }),
-      );
-      if (!res.ok) {
-        toastActionFailure(res, "Couldn't delete the plan");
-        return;
-      }
-      toast.success(`${monthLabel(month)}'s plan deleted — it's in Revisions if you need it back`);
-      setDeleteOpen(false);
-      setDeleteNote("");
-    } finally {
-      setIsPending(false);
-    }
-  };
+  const doDelete = () =>
+    runSave(
+      (overwrite) =>
+        safeAction(() =>
+          saveBudgetMonth({
+            month,
+            brand,
+            mode: "curve",
+            source: "delete",
+            allocations: [],
+            plannedRevenueSar: null,
+            reserveSpendUsd: 0,
+            dayWeights: [],
+            note: deleteNote.trim() === "" ? undefined : deleteNote.trim(),
+            baseRevisionId,
+            overwrite,
+          }),
+        ),
+      `${monthLabel(month)}'s plan deleted. It's in Revisions if you need it back`,
+      "Couldn't delete the plan",
+      () => {
+        setDeleteOpen(false);
+        setDeleteNote("");
+      },
+    );
   const openCopy = () => {
     const prev = prevMonthKey(month);
     setCopyFrom(copyOptions.includes(prev) ? prev : (copyOptions[0] ?? ""));
@@ -736,7 +981,8 @@ export function BudgetPlanEditor({
     isDaily;
 
   // ── Day-weight editing ─────────────────────────────────────────────────────
-  const activeWeights = editing ? weightsDraft : data.dayWeightOverrides;
+  const viewWeights = useMemo(() => weightsOfPlan(source), [source]);
+  const activeWeights = editing ? weightsDraft : viewWeights;
   const overrideCount = Object.values(activeWeights).filter(
     (w) => w !== 1 && validateWeight(w),
   ).length;
@@ -761,6 +1007,9 @@ export function BudgetPlanEditor({
       fromUsd={(v) => spendInDisplayCurrency(v, currency, rate)}
       editing={editing}
       onChange={setWeightsDraft}
+      openFrom={editing ? keep.openFrom : 1}
+      kept={editing ? kept.keptDays : undefined}
+      amounts={editing ? undefined : dayAmounts}
     />
   );
 
@@ -829,34 +1078,14 @@ export function BudgetPlanEditor({
         description="Your edits to this month's plan have not been saved."
       />
       <BudgetMonthBar month={month} today={today} locked={editing}>
-        {isDaily && (
-          <span
-            className="inline-flex items-center gap-1 rounded-full border border-brand/40 bg-brand-soft px-2 py-0.5 text-[11px] text-ink"
-            title="Planned from an uploaded sheet, one day at a time. The editor and the curve are read-only for this month."
-          >
-            <CalendarDays className="h-3 w-3" aria-hidden />
-            Day by day
-          </span>
-        )}
         <CurrencyToggle currency={currency} onChange={pickCurrency} />
 
         <BudgetPlanRevisions
           month={month}
           brand={brand}
           revisions={revisions}
-          current={{
-            allocations: data.allocations.map((a) => ({
-              platform: a.platform,
-              objective: a.objective,
-              plannedSpend: a.plannedSpend,
-            })),
-            plannedRevenueSar: data.plannedRevenueSar,
-            reserveSpendUsd: data.reserveSpendUsd,
-            dayWeights: data.dayWeightOverrides,
-            mode: data.planMode,
-            days: data.planDays,
-            targetRoas: data.targetRoas,
-          }}
+          first={firstRevision}
+          current={loadedPlan}
           canManage={canManage}
         />
 
@@ -866,17 +1095,10 @@ export function BudgetPlanEditor({
           // less often lives in the menu (the toolbar pattern for
           // action-heavy tabs; see the Budget bullets in CLAUDE.md).
           <span className="inline-flex items-center gap-1.5">
-            {isDaily ? (
-              <Button type="button" size="sm" onClick={openUpload}>
-                <Upload className="h-3.5 w-3.5" />
-                Upload sheet
-              </Button>
-            ) : (
-              <Button type="button" size="sm" onClick={startEditing}>
-                <Pencil className="h-3.5 w-3.5" />
-                Edit plan
-              </Button>
-            )}
+            <Button type="button" size="sm" onClick={startEditing}>
+              <Pencil className="h-3.5 w-3.5" />
+              Edit plan
+            </Button>
             {/* modal={false}: a menu item opens a Dialog, and a MODAL menu
                 closing underneath it can leave the body's pointer lock behind. */}
             <DropdownMenu modal={false}>
@@ -893,18 +1115,14 @@ export function BudgetPlanEditor({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                {!isDaily && (
-                  <DropdownMenuItem onSelect={openUpload}>
-                    <Upload />
-                    Upload plan…
-                  </DropdownMenuItem>
-                )}
-                {isDaily && (
-                  <DropdownMenuItem onSelect={() => downloadPlanSheet(month, data)}>
-                    <Download />
-                    Download sheet
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem onSelect={openUpload}>
+                  <Upload />
+                  Upload a sheet…
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => downloadPlanSheet(month, data)}>
+                  <Download />
+                  Download sheet
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={openCopy}
                   disabled={copyOptions.length === 0}
@@ -913,18 +1131,6 @@ export function BudgetPlanEditor({
                   <CopyPlus />
                   Copy from month…
                 </DropdownMenuItem>
-                {isDaily ? (
-                  <DropdownMenuItem onSelect={() => setConvertOpen(true)}>
-                    <Pencil />
-                    Switch to editor planning
-                  </DropdownMenuItem>
-                ) : (
-                  // Useful standalone too: a curve month downloads curve-shaped.
-                  <DropdownMenuItem onSelect={() => downloadPlanSheet(month, data)}>
-                    <Download />
-                    Download sheet
-                  </DropdownMenuItem>
-                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   variant="destructive"
@@ -954,7 +1160,7 @@ export function BudgetPlanEditor({
             <Button
               type="button"
               size="sm"
-              onClick={save}
+              onClick={() => void save()}
               disabled={!canSave || isPending}
               title={problems[0]}
             >
@@ -966,9 +1172,73 @@ export function BudgetPlanEditor({
 
       {editing ? (
         <>
+          {todayDay !== null && (
+            <section className={cn(panelClass(), "flex flex-wrap items-center gap-x-5 gap-y-3")} aria-label="Past days">
+              {/* An unfinished split has no month amounts to hold yet. */}
+              <DisabledReason disabled={keepLocked} reason="Finish the split below first.">
+                <label className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <Switch
+                    aria-label="Keep past days"
+                    checked={keepsDays}
+                    disabled={keepLocked}
+                    onCheckedChange={(on) =>
+                      changeKeep(on ? { openFrom: todayDay, mode: "planned" } : WHOLE_MONTH)
+                    }
+                  />
+                  Keep past days
+                </label>
+              </DisabledReason>
+              {keepsDays ? (
+                <>
+                  <span className="inline-flex items-center gap-2 text-sm text-ink-2">
+                    Change from
+                    <Select
+                      value={String(keep.openFrom)}
+                      disabled={keepLocked}
+                      onValueChange={(d) => changeKeep({ ...keep, openFrom: Number(d) })}
+                    >
+                      <SelectTrigger className="h-8 w-40 tabular-nums" aria-label="First day this edit changes">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: totalDays - 1 }, (_, i) => i + 2).map((day) => (
+                          <SelectItem key={day} value={String(day)}>
+                            {monthDay(dayIso(day))}
+                            {day === todayDay && " · today"}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-sm text-ink-2">
+                    Days before it
+                    <SegmentedControl<KeepMode>
+                      ariaLabel="What the kept days carry"
+                      value={keep.mode}
+                      onChange={(mode) => changeKeep({ ...keep, mode })}
+                      options={[
+                        { value: "planned", label: "As planned", disabled: keepLocked },
+                        {
+                          value: "spent",
+                          label: "As spent",
+                          disabled: keepLocked,
+                          title: "Take what was really spent; the days left get the difference",
+                        },
+                      ]}
+                    />
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs text-ink-2">Changes spread over the whole month</span>
+              )}
+            </section>
+          )}
+
           {/* ── 1. Targets ─────────────────────────────────────────────── */}
           <section className="space-y-3 rounded-lg border border-line bg-surface p-4">
-            <h3 className="text-sm font-medium text-ink">Targets</h3>
+            <h3 className="text-sm font-medium text-ink">
+              {keepsDays ? `Targets for ${openSpan}` : "Targets"}
+            </h3>
             {/* One baseline grid: every field is a single-line label over an
                 h-9 input with its unit inside the box; the third column is the
                 live read-only figure the two inputs imply. */}
@@ -1015,7 +1285,7 @@ export function BudgetPlanEditor({
                   </InfoTip>
                 </span>
                 <div
-                  className="flex h-9 items-baseline gap-2 rounded-md border border-dashed border-line px-3"
+                  className="flex h-9 items-center gap-2 rounded-md border border-dashed border-line px-3"
                   aria-live="polite"
                 >
                   <span className="tabular-nums text-sm text-ink">{fmtRoas(impliedRoas)}</span>
@@ -1023,17 +1293,24 @@ export function BudgetPlanEditor({
               </div>
             </div>
             <p className="flex flex-wrap gap-x-4 gap-y-1">
-              {/* Each label + value wraps as a unit at 375px. */}
-              <span className="whitespace-nowrap">
-                <span className="text-label text-ink-3">Allocated</span>{" "}
-                <span className="tabular-nums text-sm text-ink-2">{usd(allocatable)}</span>
-              </span>
-              {reserve > 0 && (
-                <span className="whitespace-nowrap">
-                  <span className="text-label text-ink-3">Reserve</span>{" "}
-                  <span className="tabular-nums text-sm text-ink-2">{usd(reserve)}</span>
-                </span>
+              <Figure label="Allocated" value={usd(allocatable)} />
+              {reserve > 0 && <Figure label="Reserve" value={usd(reserve)} />}
+              {keepsDays && (
+                <>
+                  <Figure label={`Kept before ${monthDay(dayIso(keep.openFrom))}`} value={usd(kept.kept)} />
+                  <Figure label={`All of ${monthLabel(month)}`} value={usd(monthTotal)} strong />
+                  {monthRevenue > 0 && (
+                    <Figure label="Month revenue target" value={sar(monthRevenue)} strong />
+                  )}
+                </>
               )}
+              {todayDay !== null && (
+                <Figure
+                  label="Spent so far"
+                  value={usd(Object.values(spentBy).reduce((sum, v) => sum + v, 0))}
+                />
+              )}
+              {extra.onTop > 0 && <Figure label="Extra costs on top" value={usd(extra.onTop)} />}
             </p>
             {totalFocused && (
               <p className="text-[11px] text-ink-3">
@@ -1205,9 +1482,18 @@ export function BudgetPlanEditor({
                       </div>
                     </div>
 
+                    {todayDay !== null && (on || (spentBy[platform] ?? 0) > 0) && (
+                      <PlatformSoFar
+                        kept={keepsDays ? (kept.keptByPlatform[platform] ?? 0) : null}
+                        month={round2(amountOf(platform) + (kept.keptByPlatform[platform] ?? 0))}
+                        spent={spentBy[platform] ?? 0}
+                        taken={extra.net.takenByPlatform[platform] ?? 0}
+                      />
+                    )}
+
                     <div className="space-y-1.5 border-t border-line pt-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-label text-ink-3">Objectives</span>
+                        <span className="text-label text-ink-3">Stages</span>
                         {on && (
                           <span
                             className={cn(
@@ -1302,37 +1588,57 @@ export function BudgetPlanEditor({
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-line bg-surface px-4 py-3 text-sm">
                 <span className="inline-flex items-center gap-2">
                   <span className="text-label text-ink-3">Total budget</span>
-                  <span className="tabular-nums text-ink">{fmtSpend(storedTotal)}</span>
+                  <span className="tabular-nums text-ink">{fmtSpend(fullTotal)}</span>
                 </span>
                 <span className="inline-flex items-center gap-2">
                   <span className="text-label text-ink-3">Revenue target</span>
                   <span className="tabular-nums text-ink">
-                    {data.plannedRevenueSar !== null ? sar(data.plannedRevenueSar) : "—"}
+                    {fullRevenue !== null ? sar(fullRevenue) : "—"}
                   </span>
                 </span>
+                {extra.planned > 0 && (
+                  <span className="inline-flex items-center gap-2">
+                    <span className="text-label text-ink-3">Extra costs</span>
+                    <span className="tabular-nums text-ink">{fmtSpend(extra.planned)}</span>
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-2">
                   <span className="text-label text-ink-3">Reserve</span>
                   <span className="tabular-nums text-ink">
                     {data.reserveSpendUsd > 0 ? fmtSpend(data.reserveSpendUsd) : "—"}
                   </span>
-                  {data.reserveSpendUsd > 0 && storedTotal > 0 && (
-                    <span className="tabular-nums text-[11px] text-ink-3">
-                      {pct1((pctShare(data.reserveSpendUsd, storedTotal) ?? 0) / 100)}
+                  {data.reserveSpendUsd > 0 && reserveLeft !== data.reserveSpendUsd && (
+                    <span
+                      className={cn("tabular-nums text-xs", reserveLeft < 0 ? "text-behind" : "text-ink-2")}
+                    >
+                      {reserveLeft < 0
+                        ? `${fmtSpend(-reserveLeft)} over`
+                        : `${fmtSpend(reserveLeft)} left`}
                     </span>
                   )}
                 </span>
                 <span className="inline-flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 text-label text-ink-3">
-                    {isDaily ? "Target ROAS" : "Implied ROAS target"}
-                    <InfoTip label={isDaily ? "How the target ROAS is read" : "How the implied ROAS target is computed"}>
-                      {isDaily
-                        ? "Each day\u2019s revenue target is that day\u2019s spend × this ROAS, through the brand rate."
-                        : "Revenue target ÷ (allocated spend × the brand\u2019s USD → SAR rate). The reserve is not expected to be spent."}
+                    Target ROAS
+                    <InfoTip label="How the target ROAS is computed">
+                      Revenue target ÷ (ad money and extra costs × the brand&rsquo;s USD → SAR rate).
+                      The reserve is not expected to be spent.
                     </InfoTip>
                   </span>
                   <span className="tabular-nums text-ink">{fmtRoas(storedImpliedRoas)}</span>
                 </span>
               </div>
+
+              {extra.net.short.length > 0 && (
+                <Callout tone="warn">
+                  {extra.net.short.map((x) => (
+                    <p key={x.source}>
+                      Extra costs take {fmtSpend(x.amount)} more than{" "}
+                      {x.source === RESERVE_KEY ? "the reserve" : platformLabel(x.source)} holds.
+                    </p>
+                  ))}
+                </Callout>
+              )}
 
               {/* 2. The composition bar — how the total is split */}
               <CompositionBar
@@ -1364,6 +1670,15 @@ export function BudgetPlanEditor({
                           </span>
                         </span>
                       </div>
+                      {(extra.net.takenByPlatform[p.platform] ?? 0) > 0 && (
+                        <p className="text-[11px] text-ink-3">
+                          of which{" "}
+                          <span className="tabular-nums text-ink-2">
+                            {fmtSpend(extra.net.takenByPlatform[p.platform] ?? 0)}
+                          </span>{" "}
+                          for extra costs
+                        </p>
+                      )}
                       {/* The objective split, as a bar and as rows. */}
                       <div
                         className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-surface-2"
@@ -1417,7 +1732,7 @@ export function BudgetPlanEditor({
               hint={
                 canManage
                   ? seedMonth
-                    ? `${monthLabel(seedMonth)} has one — reuse it, plan from scratch, or upload a sheet.`
+                    ? `Copy ${monthLabel(seedMonth)}'s, plan from scratch, or upload a sheet.`
                     : "Plan it in the editor, or upload a day-by-day sheet."
                   : "Ask someone with budget access to add a plan."
               }
@@ -1453,15 +1768,8 @@ export function BudgetPlanEditor({
         </>
       )}
 
-      {/* ── 4. The day grain: the curve, or — on a daily month — its cells ── */}
-      {isDaily ? (
-        <DailyPlanPanel
-          month={month}
-          values={series.spendDays()}
-          fmtSpend={fmtSpend}
-          dormantWeights={Object.keys(data.dayWeightOverrides).length}
-        />
-      ) : !editing && hasPlan && overrideCount === 0 ? (
+      {/* ── 4. The day grain ── */}
+      {!editing && !hasPlan ? null : !editing && overrideCount === 0 ? (
         // Every day equal: nothing to read in a calendar of ones, so the panel
         // collapses to one line that still opens. In edit mode it is always
         // open (the curve is being set).
@@ -1472,15 +1780,39 @@ export function BudgetPlanEditor({
         curveEditor
       )}
 
+      {/* ── 5. The month's extra costs ── */}
+      {!editing && (
+        <ExtraCostsPanel
+          month={month}
+          today={today}
+          rate={rate}
+          costs={costs}
+          window={costMonths}
+          brand={brand}
+          canManage={canManage}
+          fmtSpend={fmtSpend}
+        />
+      )}
+
+      <PlanConflictDialog
+        month={month}
+        conflict={clash?.conflict ?? null}
+        loaded={loadedPlan}
+        pending={isPending}
+        onKeepEditing={() => setClash(null)}
+        onTakeTheirs={takeTheirs}
+        onSaveMine={() => void clash?.again()}
+      />
+
       {/* Copy from any planned month */}
       {canManage && (
         <BudgetPlanUpload
           key={uploadKey}
           month={month}
-          brand={brand}
           data={data}
           open={uploadOpen}
           onOpenChange={setUploadOpen}
+          onSave={saveUpload}
         />
       )}
 
@@ -1507,42 +1839,9 @@ export function BudgetPlanEditor({
             <Button type="button" variant="ghost" onClick={() => setDeleteOpen(false)} disabled={isPending}>
               Cancel
             </Button>
-            <Button type="button" variant="destructive" onClick={doDelete} disabled={isPending}>
+            <Button type="button" variant="destructive" onClick={() => void doDelete()} disabled={isPending}>
               <Trash2 className="h-3.5 w-3.5" />
               Delete plan
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Daily → editor planning: a COLLAPSE, said out loud */}
-      <Dialog open={convertOpen} onOpenChange={(o) => !isPending && setConvertOpen(o)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Switch {monthLabel(month)} to editor planning?</DialogTitle>
-            <DialogDescription>
-              The day-by-day detail is collapsed: each platform · bucket keeps its
-              monthly total ({fmtSpend(storedAllocated)} allocated), paced LINEARLY
-              from here on, and the target ROAS becomes a plain revenue target of{" "}
-              {data.plannedRevenueSar !== null ? sar(data.plannedRevenueSar) : "—"}.
-              Nothing is lost — the revision history keeps every day, and restoring
-              it brings the daily plan back.
-            </DialogDescription>
-          </DialogHeader>
-          <Input
-            value={convertNote}
-            onChange={(e) => setConvertNote(e.target.value.slice(0, NOTE_MAX))}
-            placeholder="Switched to editor planning — daily detail collapsed"
-            maxLength={NOTE_MAX}
-            className="h-8"
-            aria-label="Revision note"
-          />
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setConvertOpen(false)} disabled={isPending}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={doConvert} disabled={isPending}>
-              Collapse to monthly totals
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1555,15 +1854,10 @@ export function BudgetPlanEditor({
             <DialogDescription>
               {hasPlan
                 ? `${monthLabel(month)} already has a plan — copying replaces it entirely (allocations, the revenue target, the reserve, and the plan curve).`
-                : "Copies the allocations, revenue target, reserve and plan curve."}
+                : "Copies the allocations, revenue target, reserve and plan curve. Extra costs stay with their own month."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            {copyFromDaily && (
-              <p className="text-[11px] text-ink-3">
-                {`${monthLabel(copyFrom)} is planned day by day — copying brings its days across and plans ${monthLabel(month)} day by day too (days past the month's end are dropped).`}
-              </p>
-            )}
             <div className="space-y-1.5">
             <span className="text-label text-ink-3">Copy from</span>
             <Select value={copyFrom} onValueChange={setCopyFrom}>
@@ -1766,68 +2060,40 @@ function CompositionBar({
   );
 }
 
-/**
- * A daily month's day grain — read-only. The SAME bars the curve editor draws,
- * fed by the month's series (its cells, verbatim), so both kinds of month read
- * alike. No calendar and no weights: a daily month's shape IS its cells.
- */
-function DailyPlanPanel({
-  month,
-  values,
-  fmtSpend,
-  dormantWeights,
-}: {
-  month: string;
-  values: number[];
-  fmtSpend: (usd: number) => string;
-  dormantWeights: number;
-}) {
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
-  const total = values.reduce((s, v) => s + v, 0);
-  const planned = values.filter((v) => v > 0).length;
-  const peakDay = values.indexOf(Math.max(...values)) + 1;
+/** A label and its figure, wrapping as one unit at 375px. */
+function Figure({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="space-y-3 rounded-lg border border-line bg-surface p-4">
-      <div>
-        <h3 className="text-sm font-medium text-ink">Planned day by day</h3>
-        <p className="text-[11px] text-ink-3">
-          From an uploaded sheet — each day carries exactly what the sheet said. To
-          change it, download the sheet, edit it and upload it again.
-          {dormantWeights > 0 &&
-            (dormantWeights === 1
-              ? " The old curve's one weighted day is kept, unused."
-              : ` The old curve's ${dormantWeights} weighted days are kept, unused.`)}
-        </p>
-      </div>
-      <PlanDayBars
-        values={values}
-        label={(v) => fmtSpend(v)}
-        selectedDay={selectedDay}
-        onSelectDay={setSelectedDay}
-        ariaLabel={`Planned spend per day for ${monthLabel(month)}, ${fmtSpend(total)} in all`}
-        tone="data"
-      />
-      <p className="text-[11px] text-ink-3">
-        {selectedDay !== null ? (
-          <>
-            Day {selectedDay} ·{" "}
-            <span className="tabular-nums text-ink-2">{fmtSpend(values[selectedDay - 1] ?? 0)}</span>
-          </>
-        ) : total > 0 ? (
-          <>
-            {planned} of {values.length} days carry spend; the biggest is day {peakDay} at{" "}
-            <span className="tabular-nums text-ink-2">{fmtSpend(values[peakDay - 1] ?? 0)}</span>.
-          </>
-        ) : (
-          <>The sheet planned no spend for this month.</>
-        )}
-      </p>
-    </div>
+    <span className="whitespace-nowrap">
+      <span className="text-label text-ink-3">{label}</span>{" "}
+      <span className={cn("text-sm tabular-nums", strong ? "font-medium text-ink" : "text-ink-2")}>
+        {value}
+      </span>
+    </span>
   );
 }
 
-/**
- * A number input with its unit INSIDE the bordered box — never loose text
- * floating beside it. The title sits on the wrapper: a disabled input takes no
- * pointer events, so a tooltip on the input itself would never show.
- */
+/** A running month's platform, while it is re-planned: spent so far, and what that leaves. */
+function PlatformSoFar({
+  kept,
+  month,
+  spent,
+  taken,
+}: {
+  /** Money on the kept days; null = none are kept. */
+  kept: number | null;
+  /** The platform's whole month as this draft has it. */
+  month: number;
+  spent: number;
+  /** What extra costs take from it. */
+  taken: number;
+}) {
+  const left = round2(month - taken - spent);
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1">
+      {kept !== null && <Figure label="Whole month" value={usd(month)} strong />}
+      <Figure label="Spent" value={usd(spent)} />
+      {taken > 0 && <Figure label="Extra costs" value={usd(taken)} />}
+      <Figure label={left < 0 ? "Over" : "Left"} value={usd(Math.abs(left))} strong />
+    </p>
+  );
+}

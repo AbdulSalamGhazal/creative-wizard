@@ -23,11 +23,11 @@ vi.mock("@/lib/auth", () => ({
 
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
-import { auditEvents, budgetPlanRevisions } from "@/db/schema";
+import { auditEvents, budgetPlanRevisions, performanceRecords } from "@/db/schema";
 import { replaceBudgetMonth } from "@/db/queries/budget";
 import {
-  convertPlanToCurve,
   copyBudgetFromMonth,
+  editBudgetMonth,
   loadPlanRevision,
   moveBudgetMoney,
   restorePlanRevision,
@@ -35,7 +35,6 @@ import {
 } from "@/app/actions/budget";
 import {
   budgetPlansForMonths,
-  dailyPlannedMonths,
   getBudgetMonth,
   listPlanRevisionSummaries,
   listPlanRevisions,
@@ -185,7 +184,9 @@ describe("plan revisions — written on every write", () => {
     });
     expect(fromReserve.ok).toBe(true);
     expect((await getBudgetMonth(MONTH)).reserveSpendUsd).toBe(0);
-    expect((await listPlanRevisions(MONTH))[0]!.note).toBe("top up");
+    expect((await listPlanRevisions(MONTH))[0]!.note).toBe(
+      "Moved $250.00 from the reserve to Instagram — top up",
+    );
 
     // More than is there is refused, and nothing is written.
     const tooMuch = await moveBudgetMoney({
@@ -440,14 +441,6 @@ describe("DAILY plans — the upload path, one writer, one mode at a time", () =
     expect((await getBudgetMonth(MONTH)).dayWeightOverrides).toEqual({ 15: 2 });
   });
 
-  it("ONE MODE AT A TIME: the editor can't save over a daily month", async () => {
-    await saveBudgetMonth(upload(DAYS));
-    const res = await saveBudgetMonth(PLAN_A);
-    expect(res.ok).toBe(false);
-    expect(res.error).toContain("day by day");
-    expect((await getBudgetMonth(MONTH)).planMode).toBe("daily");
-  });
-
   it("re-upload to edit: a second sheet fully REPLACES the first's cells", async () => {
     await saveBudgetMonth(upload(DAYS));
     await saveBudgetMonth(upload([{ day: 5, platform: "google", objective: "Other", plannedSpend: 10 }]));
@@ -468,37 +461,129 @@ describe("DAILY plans — the upload path, one writer, one mode at a time", () =
     expect(await listPlanRevisions(MONTH)).toHaveLength(0);
   });
 
-  it("CONVERT: collapses to monthly sums, linear curve, SAR target, curve mode", async () => {
-    await saveBudgetMonth(PLAN_A); // leaves day 15 ×2 behind, dormant
+  /** The planner's save, as the page posts it. */
+  const edit = (over: Record<string, unknown> = {}) => ({
+    month: MONTH,
+    openFrom: 1,
+    keep: "planned",
+    allocations: [
+      { platform: "instagram", objective: "Awareness", plannedSpend: 200.6 },
+      { platform: "tiktok", objective: "Other", plannedSpend: 99.7 },
+    ],
+    plannedRevenueSar: 3000,
+    reserveSpendUsd: 300,
+    dayWeights: [],
+    curveChanged: false,
+    ...over,
+  });
+
+  it("EDIT a sheet month: new money keeps each line's own days", async () => {
     await saveBudgetMonth(upload(DAYS));
-    const before = await getBudgetMonth(MONTH);
+    expect(await editBudgetMonth(edit())).toEqual({ ok: true });
+    const data = await getBudgetMonth(MONTH);
+    expect(data.planMode).toBe("daily");
+    expect(sortCells(data.planDays)).toEqual(
+      sortCells([
+        { ...DAYS[0]!, plannedSpend: 200.2 },
+        { ...DAYS[1]!, plannedSpend: 0.4 },
+        DAYS[2]!,
+        DAYS[3]!,
+      ]),
+    );
+    expect(data.plannedRevenueSar).toBeCloseTo(3000, 2);
+    expect(data.targetRoas).toBeNull();
+    expect(data.dayRevenue).toHaveLength(31);
+  });
 
-    const res = await convertPlanToCurve({ month: MONTH });
-    expect(res.ok).toBe(true);
-    const after = await getBudgetMonth(MONTH);
-    expect(after.planMode).toBe("curve");
-    expect(after.planDays).toEqual([]);
-    expect(after.targetRoas).toBeNull();
-    // The monthly totals survive exactly; the target becomes a plain SAR one.
-    expect(after.allocations).toEqual(before.allocations.map((a) => ({ ...a, id: expect.any(String) })));
-    expect(after.plannedRevenueSar).toBeCloseTo(before.plannedRevenueSar!, 2);
-    expect(after.reserveSpendUsd).toBe(300);
-    // LINEAR thereafter — the dormant curve does not come back.
-    expect(after.dayWeightOverrides).toEqual({});
+  it("EDIT a sheet month with a redrawn curve: it becomes a curve month", async () => {
+    await saveBudgetMonth(upload(DAYS));
+    expect((await editBudgetMonth(edit({ curveChanged: true, dayWeights: [{ day: 3, weight: 2 }] }))).ok).toBe(true);
+    const data = await getBudgetMonth(MONTH);
+    expect(data.planMode).toBe("curve");
+    expect(data.dayWeightOverrides).toEqual({ 3: 2 });
+    expect(data.planDays).toEqual([]);
+  });
 
-    // Nothing is lost: the daily revision is still there to restore.
+  it("KEEP PAST DAYS: the kept days come from the stored plan, the rest from the edit", async () => {
+    await saveBudgetMonth({ ...PLAN_A, dayWeights: [] }); // 1,000 instagram · 500 facebook
+    const before = (await planSeriesForMonth(MONTH)).spendDays();
+    const res = await editBudgetMonth(
+      edit({
+        openFrom: 12,
+        allocations: [{ platform: "tiktok", objective: "Other", plannedSpend: 2000 }],
+        plannedRevenueSar: 40_000,
+      }),
+    );
+    expect(res).toEqual({ ok: true });
+    const series = await planSeriesForMonth(MONTH);
+    const days = series.spendDays();
+    for (let d = 0; d < 11; d++) expect(days[d]).toBeCloseTo(before[d]!, 1);
+    expect(days.slice(11).reduce((a, b) => a + b, 0)).toBeCloseTo(2000, 2);
+    expect(series.plannedRevenueSar).toBeCloseTo(40_000 + (25_000 * 11) / 31, 0);
+
+    // Copying it keeps the per-day target; restoring the first plan undoes it.
+    expect((await copyBudgetFromMonth({ month: "2026-02", from: MONTH })).ok).toBe(true);
+    expect((await getBudgetMonth("2026-02")).dayRevenue).toHaveLength(28);
     const revs = await listPlanRevisions(MONTH);
-    expect(revs[0]!.mode).toBe("curve");
-    expect(revs[0]!.note).toContain("collapsed");
-    expect(revs[1]!.mode).toBe("daily");
+    expect((await restorePlanRevision({ revisionId: revs[1]!.id })).ok).toBe(true);
+    expect((await getBudgetMonth(MONTH)).planMode).toBe("curve");
+    expect((await restorePlanRevision({ revisionId: revs[0]!.id })).ok).toBe(true);
+    const back = await planSeriesForMonth(MONTH);
+    expect(back.plannedRevenueSar).toBeCloseTo(series.plannedRevenueSar!, 2);
+  });
 
-    // Converting a curve month is refused.
-    expect((await convertPlanToCurve({ month: MONTH })).ok).toBe(false);
+  it("KEEP WHAT WAS SPENT: uploaded past days hold their real spend", async () => {
+    // Fixtures: Account A has January records; the edit reads them raw.
+    await saveBudgetMonth({ ...PLAN_A, dayWeights: [] });
+    const actual = await db
+      .select({ date: performanceRecords.date, platform: performanceRecords.platform, spend: performanceRecords.spend })
+      .from(performanceRecords)
+      .where(eq(performanceRecords.accountId, ACCOUNT_A));
+    const last = actual.map((r) => r.date).sort().at(-1)!;
+    const openFrom = Math.min(31, Number(last.slice(8, 10)) + 1);
+    expect((await editBudgetMonth(edit({ openFrom, keep: "spent", allocations: [] }))).ok).toBe(true);
+    const cells = (await getBudgetMonth(MONTH)).planDays.filter((c) => c.day < openFrom);
+    for (const platform of new Set(actual.map((r) => r.platform))) {
+      const horizon = actual.filter((r) => r.platform === platform).map((r) => r.date).sort().at(-1)!;
+      const real = actual
+        .filter((r) => r.platform === platform && r.date >= "2026-01-01" && Number(r.date.slice(8, 10)) < openFrom)
+        .reduce((s, r) => s + Number(r.spend), 0);
+      const kept = cells
+        .filter((c) => c.platform === platform && c.day <= Number(horizon.slice(8, 10)))
+        .reduce((s, c) => s + c.plannedSpend, 0);
+      expect(kept).toBeCloseTo(real, 1);
+    }
+  });
+
+  it("MOVE with past days kept: only the remaining days change, on a sheet month too", async () => {
+    await saveBudgetMonth(upload(DAYS));
+    const move = { month: MONTH, from: { kind: "platform", platform: "tiktok" }, to: "instagram", openFrom: 3 };
+    // Tiktok has $49.70 left from day 3 on.
+    expect((await moveBudgetMoney({ ...move, amount: 60 })).ok).toBe(false);
+    expect((await moveBudgetMoney({ ...move, amount: 40 })).ok).toBe(true);
+    const cells = (await getBudgetMonth(MONTH)).planDays;
+    expect(sortCells(cells.filter((c) => c.day < 3))).toEqual(sortCells(DAYS.filter((c) => c.day < 3)));
+    const left = cells.filter((c) => c.day >= 3 && c.platform === "tiktok");
+    expect(left.reduce((s, c) => s + c.plannedSpend, 0)).toBeCloseTo(9.7, 2);
+  });
+
+  it("CONFLICT: a month saved since the page loaded is not overwritten without a yes", async () => {
+    await saveBudgetMonth(PLAN_A);
+    const base = (await listPlanRevisions(MONTH))[0]!.id;
+    await saveBudgetMonth({ ...PLAN_B, note: "colleague" });
+    const refused = await editBudgetMonth(edit({ baseRevisionId: base }));
+    expect(refused).toMatchObject({ ok: false, conflict: { savedBy: "Harness", note: "colleague" } });
+    expect((await getBudgetMonth(MONTH)).allocations).toHaveLength(1);
+    expect((await editBudgetMonth(edit({ baseRevisionId: base, overwrite: true }))).ok).toBe(true);
+    // A first save on an empty month, and one from the latest, are no conflict.
+    const latest = (await listPlanRevisions(MONTH))[0]!.id;
+    expect((await editBudgetMonth(edit({ baseRevisionId: latest }))).ok).toBe(true);
+    expect((await editBudgetMonth(edit({ month: "2026-05", baseRevisionId: null }))).ok).toBe(true);
   });
 
   it("RESTORE across modes: a daily revision comes back daily; a curve one, curve", async () => {
     await saveBudgetMonth(upload(DAYS));
-    await convertPlanToCurve({ month: MONTH });
+    await editBudgetMonth(edit({ curveChanged: true }));
     const [curveRev, dailyRev] = await listPlanRevisions(MONTH);
 
     expect((await restorePlanRevision({ revisionId: dailyRev!.id })).ok).toBe(true);
@@ -570,14 +655,6 @@ describe("DAILY plans — the upload path, one writer, one mode at a time", () =
     expect(jan!.targetRoas).toBe(2);
     expect(feb!.planMode).toBe("curve");
     expect(feb!.planDays).toEqual([]);
-  });
-
-  it("dailyPlannedMonths lists the daily ones, account-scoped", async () => {
-    await saveBudgetMonth(upload(DAYS));
-    await saveBudgetMonth({ ...PLAN_A, month: "2026-02" });
-    expect(await dailyPlannedMonths()).toEqual([MONTH]);
-    setAccount(ACCOUNT_B);
-    expect(await dailyPlannedMonths()).toEqual([]);
   });
 });
 

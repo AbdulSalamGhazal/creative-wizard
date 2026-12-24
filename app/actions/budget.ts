@@ -9,16 +9,20 @@ import { brandChanged } from "@/lib/action-failure";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
 import {
   daysInMonth,
+  monthEndIso,
   monthLabel,
   monthStartIso,
+  planSeriesSourceOf,
   revenueFromRoas,
   toBudgetObjective,
   validateWeight,
+  type PlanDayCell,
+  type PlanMode,
 } from "@/lib/budget";
 import {
   type BudgetPlanSnapshot,
-  convertPlanSchema,
   copyPlanSchema,
+  editPlanSchema,
   movePlanMoneySchema,
   planInputToSnapshot,
   planSchema,
@@ -29,14 +33,17 @@ import {
 import {
   copyBudgetMonth,
   getBudgetMonth,
-  getPlanMode,
   getPlanRevision,
   listPlanRevisions,
   insertPlanRevision,
   replaceBudgetMonth,
+  spentCells,
   type BudgetPlanInput,
 } from "@/db/queries/budget";
 import { actionError } from "@/lib/action-error";
+import { composeEdit, splitPlanAt, type KeepMode, type OpenAmount } from "@/lib/budget-edit";
+import { netPlanOf, type CostablePlan } from "@/lib/budget-costs";
+import { extraCostsInRange } from "@/db/queries/budget-costs";
 import { applyPlanMove } from "@/lib/budget-move";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { notifyRoutes } from "@/db/queries/notifications";
@@ -54,6 +61,114 @@ export interface BudgetActionResult {
   copied?: number;
   /** The tab is out of step (its brand moved) — only a reload fixes it. */
   stale?: boolean;
+  /** Someone else saved this month since the page loaded (nothing was written). */
+  conflict?: PlanConflict;
+}
+
+/** Who saved the month in between, and the plan as they left it. */
+export interface PlanConflict {
+  savedBy: string;
+  savedAt: string;
+  note: string | null;
+  snapshot: BudgetPlanSnapshot | null;
+}
+
+const CONFLICT_MESSAGE = "Someone else saved this month while you were editing.";
+
+/**
+ * The plan moved since the page loaded? Compared by CONTENT: a history line
+ * that left the plan as it was (an extra cost added beside it) is no conflict.
+ */
+async function conflictSince(
+  month: string,
+  baseRevisionId: string | null | undefined,
+): Promise<PlanConflict | null> {
+  if (baseRevisionId === undefined) return null; // the caller doesn't track it
+  const [latest] = await listPlanRevisions(month, 1);
+  if (!latest || latest.id === baseRevisionId) return null;
+  const base = baseRevisionId ? await getPlanRevision(baseRevisionId) : null;
+  if (base && latest.snapshot && sameSnapshot(base.snapshot, latest.snapshot)) return null;
+  return {
+    savedBy: latest.savedBy,
+    savedAt: latest.createdAt,
+    note: latest.note,
+    snapshot: latest.snapshot,
+  };
+}
+
+/**
+ * The write every planner action ends in: ONE transaction holding the plan
+ * (`replaceBudgetMonth`), its revision and its notification, then the
+ * revalidation and the audit line.
+ */
+async function persistPlan(input: {
+  acct: string;
+  userId: string;
+  month: string;
+  plan: BudgetPlanInput;
+  note: string | null;
+  source: "editor" | "upload" | "delete";
+  beforeDelete?: BudgetPlanSnapshot | null;
+  /** What the audit line says beyond the plan's own figures. */
+  meta?: Record<string, unknown>;
+}): Promise<void> {
+  const { acct, userId, month, plan: toWrite, note, source, beforeDelete = null } = input;
+  const written = await db.transaction(async (tx) => {
+    if (beforeDelete) {
+      await insertPlanRevision(tx, acct, month, beforeDelete, "Before deletion", userId);
+    }
+    const plan = await replaceBudgetMonth(tx, acct, month, toWrite);
+    await insertPlanRevision(tx, acct, month, planInputToSnapshot(plan), note, userId);
+    // Inside the save's own transaction — see the notifications module rule.
+    await notifyRoutes(tx, acct, "budget.plan_saved", {
+      title: `${monthLabel(month)}'s budget plan was ${
+        source === "upload" ? "uploaded" : source === "delete" ? "deleted" : "saved"
+      }`,
+      body:
+        source === "delete"
+          ? `${note} — the previous plan is in Revisions.`
+          : note?.trim()
+            ? note.trim()
+            : `${plan.allocations.length} ${
+                plan.allocations.length === 1 ? "allocation" : "allocations"
+              }, ${usd(plan.allocations.reduce((sum, a) => sum + a.plannedSpend, 0))} planned${
+                plan.mode === "daily" ? ", day by day" : ""
+              }`,
+      href: `/budget/plan?month=${month}`,
+      actorUserId: userId,
+      entity: { type: "budget", id: monthStartIso(month) },
+    });
+    return plan;
+  });
+
+  revalidateBudget();
+  await logAudit({
+    action: AUDIT_ACTIONS.BUDGET_UPDATE,
+    entityType: "budget",
+    entityId: monthStartIso(month),
+    entityLabel: `Plan for ${monthLabel(month)}`,
+    actorUserId: userId,
+    meta: {
+      // The upload shares this writer — `op` is what keeps the two apart in
+      // the trail (see planSourceSchema).
+      op: source === "editor" ? "save" : source,
+      month,
+      mode: written.mode ?? "curve",
+      allocations: written.allocations.length,
+      plannedSpendTotal: written.allocations.reduce((sum, a) => sum + a.plannedSpend, 0),
+      plannedRevenueSar: written.plannedRevenueSar,
+      reserveSpendUsd: written.reserveSpendUsd ?? 0,
+      weightOverrides:
+        written.mode === "daily"
+          ? 0
+          : Object.values(written.dayWeights ?? {}).filter((w) => w !== 1).length,
+      dayCells: written.days?.length ?? 0,
+      targetRoas: written.targetRoas ?? null,
+      note,
+      ...(source === "delete" ? { snapshotBeforeDelete: beforeDelete !== null } : {}),
+      ...input.meta,
+    },
+  });
 }
 
 export async function saveBudgetMonth(input: unknown): Promise<BudgetActionResult> {
@@ -85,6 +200,11 @@ export async function saveBudgetMonth(input: unknown): Promise<BudgetActionResul
     const moved = brandChanged(parsed.data.brand, acct);
     if (moved) return moved;
 
+    if (!parsed.data.overwrite) {
+      const conflict = await conflictSince(month, parsed.data.baseRevisionId);
+      if (conflict) return { ok: false, error: CONFLICT_MESSAGE, conflict };
+    }
+
     // DELETE: refuse a month with nothing to delete, and make sure the plan
     // being removed is IN Revisions — the confirm dialog promises that. Every
     // plan written since 0040 already has its revision; one that predates
@@ -107,19 +227,10 @@ export async function saveBudgetMonth(input: unknown): Promise<BudgetActionResul
         mode: current.planMode,
         days: current.planDays,
         targetRoas: current.targetRoas,
+        dayRevenue: current.dayRevenue,
       });
       const [latest] = await listPlanRevisions(month, 1);
       if (!latest?.snapshot || !sameSnapshot(latest.snapshot, snapshot)) beforeDelete = snapshot;
-    }
-
-    // One mode at a time: the editor can't write over a day-by-day month —
-    // it has to be switched back to editor planning first (convertPlanToCurve),
-    // which says out loud that the daily detail is being collapsed.
-    if (source === "editor" && (await getPlanMode(db, acct, month)) === "daily") {
-      return {
-        ok: false,
-        error: `${monthLabel(month)} is planned day by day — switch it to editor planning first, or upload a new sheet.`,
-      };
     }
 
     const rate = mode === "daily" ? await brandRate(acct) : 0;
@@ -142,58 +253,16 @@ export async function saveBudgetMonth(input: unknown): Promise<BudgetActionResul
       mode,
       days,
       targetRoas,
+      dayRevenue: null,
     };
-    const revisionNote = source === "delete" ? note?.trim() || "Plan deleted" : (note ?? null);
-    const written = await db.transaction(async (tx) => {
-      if (beforeDelete) {
-        await insertPlanRevision(tx, acct, month, beforeDelete, "Before deletion", user.id);
-      }
-      const plan = await replaceBudgetMonth(tx, acct, month, toWrite);
-      await insertPlanRevision(tx, acct, month, planInputToSnapshot(plan), revisionNote, user.id);
-      // Inside the save's own transaction — see the notifications module rule.
-      await notifyRoutes(tx, acct, "budget.plan_saved", {
-        title: `${monthLabel(month)}'s budget plan was ${
-          source === "upload" ? "uploaded" : source === "delete" ? "deleted" : "saved"
-        }`,
-        body: source === "delete"
-          ? `${revisionNote} — the previous plan is in Revisions.`
-          : note?.trim()
-          ? note.trim()
-          : `${plan.allocations.length} ${
-              plan.allocations.length === 1 ? "allocation" : "allocations"
-            }, ${usd(plan.allocations.reduce((sum, a) => sum + a.plannedSpend, 0))} planned${
-              mode === "daily" ? ", day by day" : ""
-            }`,
-        href: `/budget/plan?month=${month}`,
-        actorUserId: user.id,
-        entity: { type: "budget", id: monthStartIso(month) },
-      });
-      return plan;
-    });
-
-    revalidateBudget();
-    await logAudit({
-      action: AUDIT_ACTIONS.BUDGET_UPDATE,
-      entityType: "budget",
-      entityId: monthStartIso(month),
-      entityLabel: `Plan for ${monthLabel(month)}`,
-      actorUserId: user.id,
-      meta: {
-        // The CSV upload shares this writer — `source` is what keeps the two
-        // apart in the trail (see planSourceSchema).
-        op: source === "upload" ? "upload" : source === "delete" ? "delete" : "save",
-        month,
-        mode,
-        allocations: written.allocations.length,
-        plannedSpendTotal: written.allocations.reduce((sum, a) => sum + a.plannedSpend, 0),
-        plannedRevenueSar: written.plannedRevenueSar,
-        reserveSpendUsd,
-        weightOverrides: mode === "curve" ? dayWeights.filter((w) => w.weight !== 1).length : 0,
-        dayCells: written.days?.length ?? 0,
-        targetRoas: written.targetRoas ?? null,
-        note: revisionNote,
-        ...(source === "delete" ? { snapshotBeforeDelete: beforeDelete !== null } : {}),
-      },
+    await persistPlan({
+      acct,
+      userId: user.id,
+      month,
+      plan: toWrite,
+      note: source === "delete" ? note?.trim() || "Plan deleted" : (note ?? null),
+      source,
+      beforeDelete,
     });
     return { ok: true };
   } catch (err) {
@@ -223,6 +292,7 @@ function sameSnapshot(a: BudgetPlanSnapshot, b: BudgetPlanSnapshot): boolean {
         .sort(),
       mode: s.mode,
       roas: s.targetRoas,
+      dayRevenue: s.dayRevenue?.map((v) => v.toFixed(2)) ?? null,
     });
   return canon(a) === canon(b);
 }
@@ -270,83 +340,111 @@ function planShapeProblem(
 const brandRate = (acct: string): Promise<number> => brandUsdToSar(acct);
 
 /**
- * Switch a DAILY month back to editor planning. The day cells COLLAPSE to
- * their monthly sums (which the allocations already are), the curve is reset
- * to linear, the target ROAS becomes a plain SAR target at today's rate, and
- * the month is curve mode again. Nothing is lost: the revision written by the
- * daily plan's own save holds every cell, and this write records one too.
+ * THE PLANNER'S SAVE (2026-12-24, the Budget rebuild). The page posts the
+ * money of the days it may change — the whole month, or the days from
+ * `openFrom` when past days are kept — and the kept days are read from the
+ * STORED plan here, so no browser can rewrite them.
+ *
+ * A whole-month edit of a curve month (or one that redraws the curve) stays a
+ * curve month; anything a single curve can't hold is stored as day cells
+ * (`composeEdit`), which every reader already understands.
  */
-export async function convertPlanToCurve(input: unknown): Promise<BudgetActionResult> {
+export async function editBudgetMonth(input: unknown): Promise<BudgetActionResult> {
   try {
     const user = await requirePermission("budget.manage");
-    const parsed = convertPlanSchema.safeParse(input);
-    if (!parsed.success) return { ok: false, error: "Invalid month." };
-    const { month, note } = parsed.data;
-    // Pinned to the brand the page rendered under — checked before the
-    // month is read, which would read the OTHER brand's (2026-11-01).
-    const acct = await getActiveAccountId();
-    const moved = brandChanged(parsed.data.brand, acct);
-    if (moved) return moved;
-
-    const current = await getBudgetMonth(month);
-    if (current.planMode !== "daily") {
-      return { ok: false, error: `${monthLabel(month)} is already planned in the editor.` };
+    const parsed = editPlanSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid plan" };
     }
-    const plan: BudgetPlanInput = {
-      allocations: current.allocations.map((a) => ({
-        platform: a.platform,
-        objective: a.objective,
-        plannedSpend: a.plannedSpend,
-      })),
-      plannedRevenueSar: current.plannedRevenueSar,
-      reserveSpendUsd: current.reserveSpendUsd,
-      // LINEAR thereafter — the dormant curve from before the month went
-      // daily would otherwise quietly come back.
-      dayWeights: {},
+    const edit = parsed.data;
+    const problem = planShapeProblem(edit.month, {
+      allocations: edit.allocations,
+      dayWeights: edit.dayWeights,
       mode: "curve",
-    };
-    const revisionNote =
-      note?.trim() || "Switched to editor planning — daily detail collapsed to monthly totals";
-    await db.transaction(async (tx) => {
-      const written = await replaceBudgetMonth(tx, acct, month, plan);
-      await insertPlanRevision(
-        tx,
-        acct,
-        month,
-        planInputToSnapshot(written),
-        revisionNote,
-        user.id,
-      );
-      await notifyRoutes(tx, acct, "budget.plan_saved", {
-        title: `${monthLabel(month)}'s plan was switched to editor planning`,
-        body: revisionNote,
-        href: `/budget/plan?month=${month}`,
-        actorUserId: user.id,
-        entity: { type: "budget", id: monthStartIso(month) },
-      });
+      days: [],
     });
-
-    revalidateBudget();
-    await logAudit({
-      action: AUDIT_ACTIONS.BUDGET_UPDATE,
-      entityType: "budget",
-      entityId: monthStartIso(month),
-      entityLabel: `Plan for ${monthLabel(month)}`,
-      actorUserId: user.id,
-      meta: {
-        op: "convert",
-        month,
-        from: "daily",
-        to: "curve",
-        collapsedDayCells: current.planDays.length,
-        allocations: plan.allocations.length,
-        plannedRevenueSar: plan.plannedRevenueSar,
-      },
+    if (problem) return { ok: false, error: problem };
+    const acct = await getActiveAccountId();
+    const moved = brandChanged(edit.brand, acct);
+    if (moved) return moved;
+    if (!edit.overwrite) {
+      const conflict = await conflictSince(edit.month, edit.baseRevisionId);
+      if (conflict) return { ok: false, error: CONFLICT_MESSAGE, conflict };
+    }
+    const composed = await planFromEdit(edit);
+    if (!composed.ok) return composed;
+    await persistPlan({
+      acct,
+      userId: user.id,
+      month: edit.month,
+      plan: composed.plan,
+      note: edit.note ?? null,
+      source: "editor",
+      meta:
+        edit.openFrom > 1 ? { keptDaysBefore: edit.openFrom, keptAs: edit.keep } : undefined,
     });
     return { ok: true };
   } catch (err) {
     return { ok: false, error: errMsg(err) };
   }
+}
+
+/** An edit applied to the stored month → the plan the one writer is given. */
+async function planFromEdit(edit: {
+  month: string;
+  openFrom: number;
+  keep: KeepMode;
+  allocations: OpenAmount[];
+  plannedRevenueSar: number | null;
+  reserveSpendUsd: number;
+  dayWeights: Array<{ day: number; weight: number }>;
+  curveChanged: boolean;
+}): Promise<{ ok: true; plan: BudgetPlanInput } | { ok: false; error: string }> {
+  const { month, openFrom, keep } = edit;
+  const monthDays = daysInMonth(monthStartIso(month));
+  if (openFrom > monthDays) {
+    return { ok: false, error: `${monthLabel(month)} has no day ${openFrom}.` };
+  }
+  const weights = Object.fromEntries(edit.dayWeights.map((w) => [w.day, w.weight]));
+  const current = await getBudgetMonth(month);
+  if (openFrom === 1 && (current.planMode === "curve" || edit.curveChanged)) {
+    return {
+      ok: true,
+      plan: {
+        allocations: edit.allocations,
+        plannedRevenueSar: edit.plannedRevenueSar,
+        reserveSpendUsd: edit.reserveSpendUsd,
+        dayWeights: weights,
+        mode: "curve",
+      },
+    };
+  }
+  let anyOpen = false;
+  for (let day = openFrom; day <= monthDays; day++) anyOpen ||= (weights[day] ?? 1) > 0;
+  if (edit.curveChanged && !anyOpen) {
+    return { ok: false, error: "Every remaining day is off — leave at least one day on." };
+  }
+  const composed = composeEdit({
+    base: planSeriesSourceOf(current, month),
+    openFrom,
+    keep,
+    spent: openFrom > 1 && keep === "spent" ? await spentCells(month) : undefined,
+    open: edit.allocations,
+    openRevenueSar: edit.plannedRevenueSar,
+    weights: edit.curveChanged ? weights : null,
+  });
+  return {
+    ok: true,
+    plan: {
+      allocations: [],
+      plannedRevenueSar: composed.plannedRevenueSar,
+      reserveSpendUsd: edit.reserveSpendUsd,
+      mode: "daily",
+      days: composed.days,
+      targetRoas: null,
+      dayRevenue: composed.dayRevenue,
+    },
+  };
 }
 
 /**
@@ -455,58 +553,110 @@ export async function loadPlanRevision(
  * like an editor save. A stale tab therefore can't overwrite a colleague's
  * edit: only the move itself is its own.
  *
- * A day-by-day month is refused: its dollars live in the sheet's cells.
+ * With past days kept (the page's default on a running month) the money moves
+ * between the REMAINING days only, on whichever kind of month this is.
  */
 export async function moveBudgetMoney(input: unknown): Promise<BudgetActionResult> {
   try {
-    await requirePermission("budget.manage");
+    const user = await requirePermission("budget.manage");
     const parsed = movePlanMoneySchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: "Enter an amount to move." };
-    const { month, from, to, amount, note, brand } = parsed.data;
+    const { month, from, to, amount, note, brand, openFrom } = parsed.data;
     const acct = await getActiveAccountId();
     const moved = brandChanged(brand, acct);
     if (moved) return moved;
 
     const current = await getBudgetMonth(month);
-    if (current.planMode === "daily") {
-      return {
-        ok: false,
-        error: "This month is planned day by day — upload a new sheet to move money.",
-      };
-    }
+    const split = splitPlanAt(planSeriesSourceOf(current, month), openFrom);
     const result = applyPlanMove(
-      {
-        allocations: current.allocations.map((a) => ({
-          platform: a.platform,
-          objective: toBudgetObjective(a.objective),
-          plannedSpend: a.plannedSpend,
-        })),
-        reserveSpendUsd: current.reserveSpendUsd,
-      },
+      { allocations: split.openAllocations, reserveSpendUsd: current.reserveSpendUsd },
       { from, to, amount },
+      current.allocations.map((a) => ({ ...a, objective: toBudgetObjective(a.objective) })),
     );
     if (!result.ok) return { ok: false, error: result.error };
 
-    const source = from.kind === "reserve" ? "the reserve" : PLATFORM_LABEL[from.platform];
-    return saveBudgetMonth({
+    const composed = await planFromEdit({
       month,
-      brand,
-      allocations: result.allocations.map((a) => ({
-        platform: a.platform,
-        objective: a.objective,
-        plannedSpend: a.plannedSpend,
-      })),
-      plannedRevenueSar: current.plannedRevenueSar,
+      openFrom,
+      keep: "planned",
+      allocations: [...result.allocations],
+      plannedRevenueSar: split.openRevenueSar,
       reserveSpendUsd: result.reserveSpendUsd,
       dayWeights: Object.entries(current.dayWeightOverrides).map(([day, weight]) => ({
         day: Number(day),
         weight,
       })),
-      note: note ?? `Moved ${usd(amount)} from ${source} to ${PLATFORM_LABEL[to]}`,
+      curveChanged: false,
     });
+    if (!composed.ok) return composed;
+
+    // Money an extra cost already takes from the plan isn't there to move.
+    const [costs, rate] = await Promise.all([
+      extraCostsInRange(monthStartIso(month), monthEndIso(month)),
+      brandRate(acct),
+    ]);
+    const shortOf = (plan: CostablePlan) =>
+      new Map(netPlanOf(plan, costs, rate).short.map((x) => [x.source, x.amount]));
+    const before = shortOf(costable(month, current));
+    const after = shortOf(
+      costable(month, {
+        ...composed.plan,
+        reserveSpendUsd: composed.plan.reserveSpendUsd ?? 0,
+        dayWeightOverrides: composed.plan.dayWeights ?? {},
+        planMode: composed.plan.mode ?? "curve",
+        planDays: composed.plan.days ?? [],
+        targetRoas: null,
+      }),
+    );
+    for (const [key, amount] of after) {
+      if (amount <= (before.get(key) ?? 0)) continue;
+      const name = key === "reserve" ? "The reserve" : (PLATFORM_LABEL[key as keyof typeof PLATFORM_LABEL] ?? key);
+      return {
+        ok: false,
+        error: `${name} pays for extra costs — moving this would leave it ${usd(amount)} short.`,
+      };
+    }
+    const source = from.kind === "reserve" ? "the reserve" : PLATFORM_LABEL[from.platform];
+    const what = `Moved ${usd(amount)} from ${source} to ${PLATFORM_LABEL[to]}`;
+    await persistPlan({
+      acct,
+      userId: user.id,
+      month,
+      plan: composed.plan,
+      // The move is always in the history, with the reason beside it.
+      note: note ? `${what} — ${note}` : what,
+      source: "editor",
+      meta: openFrom > 1 ? { keptDaysBefore: openFrom, keptAs: "planned" } : undefined,
+    });
+    return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "budget") };
   }
+}
+
+/** A month's plan in the shape the extra-cost rules read. */
+function costable(
+  month: string,
+  plan: {
+    allocations: ReadonlyArray<{ platform: string; objective: string; plannedSpend: number }>;
+    plannedRevenueSar: number | null;
+    reserveSpendUsd: number;
+    dayWeightOverrides: Record<number, number>;
+    planMode: PlanMode;
+    planDays: PlanDayCell[];
+    targetRoas: number | null;
+  },
+): CostablePlan {
+  return {
+    month,
+    allocations: plan.allocations.map((a) => ({ ...a, objective: toBudgetObjective(a.objective) })),
+    plannedRevenueSar: plan.plannedRevenueSar,
+    reserveSpendUsd: plan.reserveSpendUsd,
+    dayWeights: plan.dayWeightOverrides,
+    planMode: plan.planMode,
+    planDays: plan.planDays,
+    targetRoas: plan.targetRoas,
+  };
 }
 
 export async function restorePlanRevision(input: unknown): Promise<BudgetActionResult> {
@@ -550,7 +700,7 @@ export async function restorePlanRevision(input: unknown): Promise<BudgetActionR
     const restored: BudgetPlanInput = {
       allocations: plan.data.allocations,
       plannedRevenueSar:
-        restoredMode === "daily"
+        restoredMode === "daily" && !plan.data.dayRevenue
           ? plan.data.targetRoas === null
             ? null
             : revenueFromRoas(
@@ -564,6 +714,7 @@ export async function restorePlanRevision(input: unknown): Promise<BudgetActionR
       mode: restoredMode,
       days: plan.data.days,
       targetRoas: plan.data.targetRoas,
+      dayRevenue: plan.data.dayRevenue,
     };
     await db.transaction(async (tx) => {
       const written = await replaceBudgetMonth(tx, acct, revision.month, restored);
@@ -610,9 +761,7 @@ function revalidateBudget() {
   try {
     revalidatePath("/budget");
     revalidatePath("/budget/plan");
-    revalidatePath("/budget/days");
-    revalidatePath("/budget/analysis");
-    revalidatePath("/budget/review");
+    revalidatePath("/budget/costs");
   } catch (err) {
     console.warn("revalidatePath after budget change failed:", err);
   }

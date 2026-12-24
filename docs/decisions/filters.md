@@ -61,7 +61,7 @@
   sticky header); the chips row is ONE sideways-scrolling line; the search box
   takes its own full line (`w-full sm:w-64`, R-104); and the SECONDARY tier-1 /
   toolbar controls — view and table controls such as Library's Sort and
-  grid/table switch, Budget Analysis's Split and Currency — fold into one ⋯ menu
+  grid/table switch — fold into one ⋯ menu
   (`components/filters/phone-overflow.tsx`: `PhoneOverflow`, or `DesktopOnly`
   in each slot + ONE `PhoneMoreMenu` when they sit in two slots, so a phone
   never shows two ⋯). Filters, Views, Search, Date, Platforms and the
@@ -340,7 +340,7 @@ as it stood before the restructure.*
       - **Remembered VIEW keys ride the same store.** A shell page adds them
         through `persistKeys` — Budget Analysis: `split`, `shape`, `board`,
         `rank`, `group`, and since 2026-11-14 `lens` and `by`. **A page with
-        NO `FilterShell`** (Budget Today · Daily · Review, 2026-11-14) uses
+        NO `FilterShell`** (Budget Daily) uses
         `useRememberedViews` (`components/budget/use-remembered-view.ts`):
         the server resolves the saved value, a change flips local state with
         no navigation and no URL param, and is written through

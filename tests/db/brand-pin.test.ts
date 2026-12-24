@@ -39,7 +39,7 @@ import { coreFieldRows, systemRequiredFieldRows } from "@/store/fields";
 import { commitStoreUpload, validateStoreUpload } from "@/app/actions/store-upload";
 import { commitBulkCreatives, previewBulkCreatives } from "@/app/actions/creative-bulk";
 import {
-  convertPlanToCurve,
+  editBudgetMonth,
   copyBudgetFromMonth,
   restorePlanRevision,
   saveBudgetMonth,
@@ -176,13 +176,14 @@ describe("the Budget plan page's other writers", () => {
     dayWeights: [],
   };
 
-  it("convertPlanToCurve refuses a moved brand — the daily month stays daily", async () => {
+  it("editBudgetMonth refuses a moved brand — the daily month stays as it was", async () => {
     expect((await saveBudgetMonth(daily)).ok).toBe(true);
+    const edit = { ...curve, brand: ACCOUNT_A, mode: undefined };
     setAccount(ACCOUNT_B);
-    expect(await convertPlanToCurve({ month: MONTH, brand: ACCOUNT_A })).toEqual(REFUSED);
+    expect(await editBudgetMonth(edit)).toEqual(REFUSED);
     setAccount(ACCOUNT_A);
-    expect((await getBudgetMonth(MONTH)).planMode).toBe("daily");
-    expect((await convertPlanToCurve({ month: MONTH, brand: ACCOUNT_A })).ok).toBe(true);
+    expect((await getBudgetMonth(MONTH)).planDays).toHaveLength(1);
+    expect((await editBudgetMonth(edit)).ok).toBe(true);
   });
 
   it("copyBudgetFromMonth refuses a moved brand — nothing is copied into either", async () => {

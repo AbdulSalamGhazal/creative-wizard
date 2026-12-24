@@ -10,6 +10,7 @@ const snapshot = (over: Partial<BudgetPlanSnapshot> = {}): BudgetPlanSnapshot =>
   mode: "curve",
   days: [],
   targetRoas: null,
+  dayRevenue: null,
   ...over,
 });
 

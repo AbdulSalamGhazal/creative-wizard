@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, Download } from "lucide-react";
-import { toast } from "sonner";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dropzone } from "@/components/upload/dropzone";
@@ -42,7 +41,6 @@ import {
   type PlanCsvIssue,
   type PlanCsvParsed,
 } from "@/lib/budget-plan-csv";
-import { saveBudgetMonth } from "@/app/actions/budget";
 import { readSheetRows } from "@/app/actions/sheet";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
@@ -56,6 +54,16 @@ const DEFAULT_NOTE = "Uploaded from file";
 /** Target ROAS is stored to 8 dp (numeric(14,8)); the preview uses exactly that. */
 const roasStored = (value: number) => Math.round(value * 1e8) / 1e8;
 const numeric = (raw: string) => raw.replace(/[^0-9.]/g, "");
+
+/** A checked sheet, ready for the one plan writer. */
+export interface UploadedPlan {
+  fileName: string;
+  days: PlanCsvParsed["days"];
+  plannedRevenueSar: number | null;
+  reserveSpendUsd: number;
+  targetRoas: number | null;
+  note?: string;
+}
 
 /** What the file said, once it parsed — held until the author confirms. */
 interface Staged {
@@ -97,17 +105,17 @@ export function downloadPlanSheet(month: string, data: BudgetMonthData): void {
  */
 export function BudgetPlanUpload({
   month,
-  brand,
   data,
   open,
   onOpenChange,
+  onSave,
 }: {
   month: string;
-  /** The brand the page rendered under — the save is pinned to it. */
-  brand: string;
   data: BudgetMonthData;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The page's save: it carries the "someone else saved" check. */
+  onSave: (plan: UploadedPlan) => Promise<boolean>;
 }) {
   const [isPending, setIsPending] = useState(false);
   const [staged, setStaged] = useState<Staged | null>(null);
@@ -227,27 +235,16 @@ export function BudgetPlanUpload({
     if (!staged || blocked) return;
     setIsPending(true);
     try {
-      const res = await safeAction(() => saveBudgetMonth({
-        month,
-        brand,
-        mode: "daily",
-        source: "upload",
+      const saved = await onSave({
+        fileName: staged.fileName,
         days: staged.plan.days,
-        // Derived by the writer from the days; sent empty on purpose.
-        allocations: [],
         plannedRevenueSar: targetRevenue,
         reserveSpendUsd: staged.plan.reserveSpendUsd,
         targetRoas,
-        dayWeights: [],
         note: note.trim() === "" ? undefined : note.trim(),
-      }));
-      if (!res.ok) {
-        // The dialog stays open with the staged file and the typed note.
-        toastActionFailure(res, "Couldn't apply the uploaded plan");
-        return;
-      }
-      // The action revalidated: the new plan arrived in its response.
-      toast.success(`${monthLabel(month)} is now planned day by day, from ${staged.fileName}`);
+      });
+      // Not saved: the dialog stays open with the staged file and the note.
+      if (!saved) return;
       setOpen(false);
     } finally {
       setIsPending(false);
@@ -264,8 +261,8 @@ export function BudgetPlanUpload({
             <DialogTitle>Upload {monthLabel(month)}&rsquo;s plan, day by day</DialogTitle>
             <DialogDescription>
               A sheet of days × platform · bucket, in USD. Uploading REPLACES{" "}
-              {monthLabel(month)}&rsquo;s allocations and reserve entirely and plans it day
-              by day; it is recorded as a plan revision you can roll back.
+              {monthLabel(month)}&rsquo;s allocations and reserve entirely. You can still edit the
+              plan here afterwards, and roll it back from Revisions.
             </DialogDescription>
           </DialogHeader>
 
@@ -322,16 +319,6 @@ export function BudgetPlanUpload({
 
             {staged && totals && diff && (
               <>
-                {!isDaily && (
-                  <Callout tone="warn" className="flex items-start gap-2">
-                    <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
-                    <span>
-                      This switches {monthLabel(month)} to day-by-day planning; the editor and
-                      curve become read-only for it.
-                    </span>
-                  </Callout>
-                )}
-
                 {/* ── 3. The revenue link (typed, never in the sheet) ───── */}
                 <div className="space-y-1">
                   <span className="text-label text-ink-3">Revenue target</span>

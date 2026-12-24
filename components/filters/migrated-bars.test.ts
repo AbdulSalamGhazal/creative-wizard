@@ -77,8 +77,10 @@ const PAGES = {
   },
   // Zero-def page: the same bar with no Filters button and no chips row.
   reconciliation: { file: "components/store/reconciliation-view.tsx", defs: [] },
-  // Pacing gained the Tracker's two tier-2 filters with the merge (2026-10-19).
-  pacing: { file: "components/budget/budget-pacing.tsx", defs: ["buckets", "offpace"] },
+  extraCosts: {
+    file: "components/budget/budget-costs.tsx",
+    defs: ["coststatus", "costplatforms", "costfunding", "costmonth"],
+  },
 } as const;
 
 describe("each migrated bar declares exactly its tier-2 filters", () => {
@@ -212,7 +214,6 @@ describe("remembered filters are wired into every page that has them", () => {
     "app/[brand]/(dashboard)/campaigns/page.tsx",
     "app/[brand]/(dashboard)/ad-sets/page.tsx",
     "app/[brand]/(dashboard)/canvas/page.tsx",
-    "app/[brand]/(dashboard)/budget/analysis/page.tsx",
   ];
 
   it("each page resolves its keys server-side", () => {

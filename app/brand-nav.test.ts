@@ -73,7 +73,7 @@ describe("row links don't fetch a page per row scrolled past", () => {
   /** Bounded by design — a fixed few, never one per row of data. */
   const BOUNDED = new Map<string, string>([
     ["components/account/accounts-admin.tsx", "a handful of brands, admins only"],
-    ["components/budget/budget-today.tsx", "Needs attention and one tile per platform"],
+    ["components/budget/attention-list.tsx", "Needs attention: at most a line per platform"],
     ["components/layout/page-tabs.tsx", "a page's own tabs"],
   ]);
   const ROW_HREF = /href=\{[^>]*?(?:encodeURIComponent\(|\b(?:r|p|t|row)\.\w+)/;

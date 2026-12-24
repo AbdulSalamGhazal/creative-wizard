@@ -64,6 +64,8 @@ import {
 import { buildMonthReview } from "@/lib/budget-review";
 import { buildRangeModel } from "@/lib/budget-range";
 import { buildAttention } from "@/lib/budget-attention";
+import { costFigures, costStatus, costTotal } from "@/lib/budget-costs";
+import { extraCostsInRange } from "@/db/queries/budget-costs";
 import { storeDataHorizon } from "@/db/queries/series-bounds";
 import { storeTopProducts } from "@/db/queries/store";
 import {
@@ -1039,7 +1041,7 @@ export function registerMcpTools(server: McpServer): void {
     "get_budget",
     {
       description:
-        "One month of Budget, exactly as Budget → Today reads it: the plan against actual ad spend — the brand total, each platform and each planned objective bucket — with pacing, the month-end projection, the reserve (planned, used, remaining), the store-revenue target against actual revenue, orders, and ROAS (actual, target, projected). SPEND IS USD; REVENUE IS SAR (the store's currency); ROAS converts spend at the brand's USD→SAR rate (`usd_to_sar_rate`, set on Configuration → Brands — one rate for the whole brand). Pacing compares each platform through the days ITS data covers (not the calendar): `plan_to_date` is what the plan expected through that coverage and `deviation` = (actual − plan_to_date) ÷ plan_to_date (positive = ahead/overspending, negative = behind). Budget actuals are RAW totals — exclusions never apply here, by design. Revenue has no per-platform split in Budget. Each platform also carries `results` — PLATFORM-REPORTED purchases, purchase value (USD), ROAS (value ÷ spend) and CPA (spend ÷ purchases), over the same raw records and the same covered days as its `actual` spend; null = the platform doesn't report that field (never 0). These are the platforms' own claims, never compared with store revenue and with no target. Each platform row also says where its pace lands (`projected_month_end`) and what each remaining day must spend to land on plan (`needed_per_day`). `needs_attention` lists what wants a decision this month. Viewing a month with no plan returns has_plan: false with the actuals only.",
+        "One month of Budget, exactly as Budget → Daily reads it: the plan against actual spend — the brand total, each platform and each planned objective bucket — with pacing, the month-end projection, the reserve (planned, used, remaining), the store-revenue target against actual revenue, orders, and ROAS (actual, target, projected). SPEND IS USD; REVENUE IS SAR (the store's currency); ROAS converts spend at the brand's USD→SAR rate (`usd_to_sar_rate`, set on Configuration → Brands — one rate for the whole brand). Pacing compares each platform through the days ITS data covers (not the calendar): `plan_to_date` is what the plan expected through that coverage and `deviation` = (actual − plan_to_date) ÷ plan_to_date (positive = ahead/overspending, negative = behind). Budget actuals are RAW totals — exclusions never apply here, by design. Revenue has no per-platform split in Budget. Each platform also carries `results` — PLATFORM-REPORTED purchases, purchase value (USD), ROAS (value ÷ spend) and CPA (spend ÷ purchases), over the same raw records and the same covered days as its `actual` spend; null = the platform doesn't report that field (never 0). These are the platforms' own claims, never compared with store revenue and with no target. Each platform row also says where its pace lands (`projected_month_end`) and what each remaining day must spend to land on plan (`needed_per_day`). `needs_attention` lists what wants a decision this month. EXTRA COSTS (`extra_costs`) are marketing money no platform upload reports: influencer deals, partnership ads. They count as spent on their own days, sit INSIDE `spend_usd` and ROAS, and stay OUT of every `platforms_usd` row, which is ad money only (each platform's own costs are in its `extra_costs`). `funding` says whether a cost raised the month's total (`on_top`, which also raises the revenue target) or came out of the plan (`from_plan`: `platforms_usd` plans are already net of it, and `reserve_usd.taken_by_extra_costs` is the part the reserve gave). `paid` is what was really paid when it differs from the plan; a cancelled cost counts for nothing. Viewing a month with no plan returns has_plan: false with the actuals only.",
       inputSchema: {
         brand: brandField,
         month: z
@@ -1055,20 +1057,22 @@ export function registerMcpTools(server: McpServer): void {
         const month = resolveBudgetMonth(args.month, today);
         const from = monthStartIso(month);
         const to = monthEndIso(month);
-        const [plans, rate, platformCoverage, storeHorizon, series] = await Promise.all([
+        const [plans, costs, rate, platformCoverage, storeHorizon, series] = await Promise.all([
           budgetPlansForMonths([month]),
+          extraCostsInRange(from, to),
           getUsdToSarRate(),
           platformHorizons(),
           storeDataHorizon(),
           budgetPacingSeries(from, to),
         ]);
-        // THE model Budget → Today draws (lib/budget-range.ts) — nothing is
+        // THE model Budget → Daily draws (lib/budget-range.ts) — nothing is
         // re-derived here, so this tool and the page cannot disagree.
         const model = buildRangeModel({
           from,
           to,
           series,
           plans,
+          costs,
           rate,
           platforms: [],
           coverage: platformCoverage,
@@ -1080,6 +1084,11 @@ export function registerMcpTools(server: McpServer): void {
         const { spend, revenue, roas } = model.card;
         const reservePlanned = plan?.reserveSpendUsd ?? 0;
         const reserveUsedUsd = model.reserve.kind === "month" ? model.reserve.used : 0;
+        const reserveTakenUsd = model.reserve.kind === "month" ? model.reserve.taken : 0;
+        const costBar = (c: { plan: number; actual: number } | undefined) => ({
+          plan: r2(c?.plan ?? 0),
+          spent: r2(c?.actual ?? 0),
+        });
         const dayOfMonth = (iso: string | null) => (iso ? Number(iso.slice(8, 10)) : 0);
         const bar = (b: TrackerBar) => ({
           plan: r2(b.plan),
@@ -1115,6 +1124,7 @@ export function registerMcpTools(server: McpServer): void {
             data_through: p.lastData,
             projected_month_end: r2(p.projection),
             needed_per_day: r2(p.neededPerDay),
+            extra_costs: costBar(model.costs.byPlatform.get(p.key)),
             buckets: p.buckets.map((b) => ({ objective: b.label, ...bar(b) })),
             unplanned: r2(p.unplanned),
             unplanned_buckets: p.unplannedBuckets.map((u) => ({
@@ -1133,7 +1143,33 @@ export function registerMcpTools(server: McpServer): void {
           reserve_usd: {
             planned: r2(reservePlanned),
             used: r2(reserveUsedUsd),
-            remaining: r2(Math.max(0, reservePlanned - reserveUsedUsd)),
+            taken_by_extra_costs: r2(reserveTakenUsd),
+            remaining: r2(Math.max(0, reservePlanned - reserveUsedUsd - reserveTakenUsd)),
+          },
+          extra_costs: {
+            total_usd: costBar(model.costs.total),
+            no_platform_usd: costBar(model.costs.unassigned),
+            items: costs.map((c) => {
+              const f = costFigures(c, today, rate, month);
+              return {
+                name: c.name,
+                status: costStatus(c, today),
+                note: c.note,
+                // This month's part, USD.
+                planned_usd: r2(f.planned),
+                spent_usd: r2(f.spent),
+                funding: c.funding,
+                taken_from: c.sources.map((x) => x.key),
+                platforms: c.platforms.map((x) => x.key),
+                revenue_target_added_sar: r2(c.revenueSar),
+                // The whole deal, in the currency it was agreed in.
+                agreed: { amount: r2(costTotal(c)), currency: c.currency },
+                paid: c.paid,
+                first_day: c.days[0]?.date ?? null,
+                last_day: c.days.at(-1)?.date ?? null,
+                days: c.days.length,
+              };
+            }),
           },
           revenue_sar: {
             target: r2(revenue.bar.plan),
@@ -1144,6 +1180,7 @@ export function registerMcpTools(server: McpServer): void {
           roas: {
             actual: r2(roas.actual),
             target: r2(roas.target),
+            month_target: r2(roas.rangeTarget),
             projected: r2(roas.projected),
             deviation:
               roas.actual !== null && roas.target !== null
@@ -1152,7 +1189,7 @@ export function registerMcpTools(server: McpServer): void {
             // Revenue and spend both cut at this day of the month.
             through_day: dayOfMonth(roas.through),
           },
-          // What Today's "Needs attention" list shows, as data: platforms
+          // What Daily's "Needs attention" list shows, as data: platforms
           // more than 15% off pace (with the run-rate over REPORTED days and
           // what each remaining day needs), a projected reserve overshoot at
           // month end, spend with no plan, and stale uploads. Empty for a
@@ -1167,7 +1204,7 @@ export function registerMcpTools(server: McpServer): void {
     "get_budget_review",
     {
       description:
-        "Budget months compared, exactly as Budget → Review reads them: for each of the last N months (default 12, ending with the current one) the actual ad spend against the plan the month ENDED with (`plan_usd`) AND the first plan saved for it (`first_plan_usd`) — a plan revised late always matches what was spent, so the gap between `vs_plan` and `vs_first_plan` is how far the plan was moved to meet reality. Also store revenue against its target (SAR), store ROAS against target, the reserve planned and used, and how many times the plan was saved. Deviations are (actual − base) ÷ base; only CLOSED months (`state: \"final\"`) are judged — the running month carries `pace_to_date` instead. `summary` aggregates the closed months; `plan_changes` is the newest plan revisions (who, when, note, planned total). SPEND IS USD, REVENUE IS SAR; actuals are RAW (exclusions never apply in Budget).",
+        "Budget months compared: for each of the last N months (default 12, ending with the current one) the actual spend against the plan the month ENDED with (`plan_usd`) AND the first plan saved for it (`first_plan_usd`) — a plan revised late always matches what was spent, so the gap between `vs_plan` and `vs_first_plan` is how far the plan was moved to meet reality. Also store revenue against its target (SAR), store ROAS against target, the reserve planned and used, and how many times the plan was saved. Deviations are (actual − base) ÷ base; only CLOSED months (`state: \"final\"`) are judged — the running month carries `pace_to_date` instead. `summary` aggregates the closed months; `plan_changes` is the newest plan revisions (who, when, note, planned total). `spend_usd` and `plan_usd` include extra costs (influencer deals, partnership ads), broken out in `extra_costs_usd`; `first_plan_usd` is the plan as first saved, before any. SPEND IS USD, REVENUE IS SAR; actuals are RAW (exclusions never apply in Budget).",
       inputSchema: {
         brand: brandField,
         months: z
@@ -1190,9 +1227,10 @@ export function registerMcpTools(server: McpServer): void {
         }
         const from = monthStartIso(months[0]!);
         const to = monthEndIso(months.at(-1)!);
-        const [series, plans, rate, coverage, storeHorizon, stats, log] = await Promise.all([
+        const [series, plans, costs, rate, coverage, storeHorizon, stats, log] = await Promise.all([
           budgetPacingSeries(from, to),
           budgetPlansForMonths(months),
+          extraCostsInRange(from, to),
           getUsdToSarRate(),
           platformHorizons(),
           storeDataHorizon(),
@@ -1203,6 +1241,7 @@ export function registerMcpTools(server: McpServer): void {
           months,
           series,
           plans,
+          costs,
           stats,
           rate,
           coverage,
@@ -1225,6 +1264,7 @@ export function registerMcpTools(server: McpServer): void {
             spend_usd: r2(r.actual),
             plan_usd: r2(r.plan),
             first_plan_usd: r2(r.firstPlan),
+            extra_costs_usd: { planned: r2(r.costsPlan), spent: r2(r.costsActual) },
             vs_plan: r.vsPlan,
             vs_first_plan: r.vsFirst,
             pace_to_date: r.paceToDate,
@@ -1838,7 +1878,7 @@ export function registerMcpTools(server: McpServer): void {
     "get_actual_cml",
     {
       description:
-        "Pricing · CML: the REAL contribution margin left (CML) for a range (defaults to the last 30 days), from the Store's orders, Store → Products and the Ads uploads' spend. MONEY IS SAR BEFORE VAT here (ad spend is converted from USD at the brand's one USD→SAR rate, `usd_to_sar_rate`, set on Configuration → Brands; `ad_spend_usd` keeps the raw figure). CML = net revenue − COGS − ad spend. Net revenue = what customers paid for products after coupons and offers, plus shipping and COD fees, before VAT; the real shipping cost is NOT deducted. Delivered orders count in full; lost orders (cancelled, deleted, refunded) count for nothing but their ad spend still counts; OPEN orders are held to the brand's ONE delivery rate (`delivery_rate`, set on Configuration → Brands — no version holds one), per ORDER DAY and counted in ORDERS, not money: the rate says what share of a day's orders ends undelivered ((1 − rate) × placed); the orders already lost count toward it and only the rest is taken from the day's open orders, evenly (each counts at `counts_at` = 1 − `still_expected_to_fail` ÷ open). A day already past the rate projects nothing more (its open orders count in full); a day that is nearly closed and beat the rate has its last open orders counted for little or nothing; a closed day is pure fact. Uploaded orders with no status count as open on their day. `open_orders.by_order_day` lists the days that still have open orders, newest first. `cml_settled` = delivered orders minus all ad spend; `cml_expected` = what open and uploaded orders are expected to add. COGS = units × the cost in force on the order's day. CML is WITHHELD (null, `complete: false`, see `incomplete_because`) while a delivered or open unit has no cost or an order carries no products — never guess it; COGS and every margin are withheld with it, as the page hides them. `products` = every product sold, as the user's own list on Store → Products defines it (every SKU attached to a product, e.g. all its colours, together; `unassigned: true` = a SKU no product holds yet, on its own), each with `margin` (cml, cogs and ads as shares of its net revenue) and `sold_as`: how its orders sold — full price, a discount bracket (to the nearest 5%; under 2.5% = full price; a bracket under 3% of the product's orders folds into other discounts) or 2+ units (an order's colours of one product are ONE order of their summed units). The bracket compares what the customer paid per unit, VAT included, after coupons, with the list price of the Pricing product it counts toward (VAT included); a product outside the plan is bracketed against Salla's regular price (also VAT included) — with `share` of the product's orders and `plan_share` = the active plan's share for the Pricing product it counts toward (its Plan product on Store → Products, else the one its name or SKU field matches). A product's `ad_spend` is the spend of the Library products linked to it on Store → Products (Ads from); a Library product linked to several products is split between them by their net revenue in the range (a linked product that sold nothing still carries its share); with no link, the Library product of the same name; `ad_spend_not_tied` lists the rest — it still counts in the total CML. `plan` = the version's active plan over the same days (orders, delivered, net revenue, COGS, ad spend, CML) beside the actual. `by_day` = each day's orders, net revenue, COGS, ad spend and CML (that day's orders and that day's spend; the days sum to the range; cml null on a day with an uncosted unit; `cml_margin` = cml ÷ net revenue; `ads_uploaded` false = no ad spend uploaded that day). `margins` = the percentages the app leads with: cml_margin, cogs_pct and ad_pct of net revenue, beside plan_cml_margin; they leave out `days_without_ads` (days in the range with no ad spend uploaded, while later or earlier days have some) so a missing upload never reads as a better margin — the SAR totals still include those days. `product_orders` = orders counted once per product per order (as the plan counts them) and `orders_vs_plan` = that against the plan's orders over the same days, − 1 (null without a plan) — the page's Orders vs plan. `needs_adjusting_most` = the Pricing product furthest behind its planned orders (null when none is behind). `plan_vs_actual` = per Pricing product, worst first, the active plan over the same days (orders per day × days, flat) against what its store products sold: `orders_vs_plan` (actual ÷ plan − 1), `share_of_orders` (actual vs plan), `cml_margin` (actual vs plan), and orders per way it sold on both sides with each way's share — what Plan · vs actual shows. `plan_bridge` walks the version's ACTIVE plan × the range's days to the actual CML (plan, volume, mix, delivery, price, cogs, ads, not_in_plan, actual; the steps sum to the gap; by Pricing product × how it sold). `version` picks the Pricing version by name or id; omitted = the one you opened last in the app, else the most recently opened. Requires the price_structure.view permission.",
+        "Pricing · CML: the REAL contribution margin left (CML) for a range (defaults to the last 30 days), from the Store's orders, Store → Products and the Ads uploads' spend. MONEY IS SAR BEFORE VAT here (ad spend is converted from USD at the brand's one USD→SAR rate, `usd_to_sar_rate`, set on Configuration → Brands; `ad_spend_usd` keeps the raw figure). CML = net revenue − COGS − ad spend − extra costs. `extra_costs` = Budget → Extra costs whose day has come (influencer deals, partnership ads: marketing money no ad platform reports), converted to SAR; no product carries them, so they lower the total CML and never a product's. Net revenue = what customers paid for products after coupons and offers, plus shipping and COD fees, before VAT; the real shipping cost is NOT deducted. Delivered orders count in full; lost orders (cancelled, deleted, refunded) count for nothing but their ad spend still counts; OPEN orders are held to the brand's ONE delivery rate (`delivery_rate`, set on Configuration → Brands — no version holds one), per ORDER DAY and counted in ORDERS, not money: the rate says what share of a day's orders ends undelivered ((1 − rate) × placed); the orders already lost count toward it and only the rest is taken from the day's open orders, evenly (each counts at `counts_at` = 1 − `still_expected_to_fail` ÷ open). A day already past the rate projects nothing more (its open orders count in full); a day that is nearly closed and beat the rate has its last open orders counted for little or nothing; a closed day is pure fact. Uploaded orders with no status count as open on their day. `open_orders.by_order_day` lists the days that still have open orders, newest first. `cml_settled` = delivered orders minus all ad spend; `cml_expected` = what open and uploaded orders are expected to add. COGS = units × the cost in force on the order's day. CML is WITHHELD (null, `complete: false`, see `incomplete_because`) while a delivered or open unit has no cost or an order carries no products — never guess it; COGS and every margin are withheld with it, as the page hides them. `products` = every product sold, as the user's own list on Store → Products defines it (every SKU attached to a product, e.g. all its colours, together; `unassigned: true` = a SKU no product holds yet, on its own), each with `margin` (cml, cogs and ads as shares of its net revenue) and `sold_as`: how its orders sold — full price, a discount bracket (to the nearest 5%; under 2.5% = full price; a bracket under 3% of the product's orders folds into other discounts) or 2+ units (an order's colours of one product are ONE order of their summed units). The bracket compares what the customer paid per unit, VAT included, after coupons, with the list price of the Pricing product it counts toward (VAT included); a product outside the plan is bracketed against Salla's regular price (also VAT included) — with `share` of the product's orders and `plan_share` = the active plan's share for the Pricing product it counts toward (its Plan product on Store → Products, else the one its name or SKU field matches). A product's `ad_spend` is the spend of the Library products linked to it on Store → Products (Ads from); a Library product linked to several products is split between them by their net revenue in the range (a linked product that sold nothing still carries its share); with no link, the Library product of the same name; `ad_spend_not_tied` lists the rest — it still counts in the total CML. `plan` = the version's active plan over the same days (orders, delivered, net revenue, COGS, ad spend, CML) beside the actual. `by_day` = each day's orders, net revenue, COGS, ad spend and CML (that day's orders and that day's spend; the days sum to the range; cml null on a day with an uncosted unit; `cml_margin` = cml ÷ net revenue; `ads_uploaded` false = no ad spend uploaded that day). `margins` = the percentages the app leads with: cml_margin, cogs_pct, ad_pct and extra_costs_pct of net revenue, beside plan_cml_margin; they leave out `days_without_ads` (days in the range with no ad spend uploaded, while later or earlier days have some) so a missing upload never reads as a better margin — the SAR totals still include those days. `product_orders` = orders counted once per product per order (as the plan counts them) and `orders_vs_plan` = that against the plan's orders over the same days, − 1 (null without a plan) — the page's Orders vs plan. `needs_adjusting_most` = the Pricing product furthest behind its planned orders (null when none is behind). `plan_vs_actual` = per Pricing product, worst first, the active plan over the same days (orders per day × days, flat) against what its store products sold: `orders_vs_plan` (actual ÷ plan − 1), `share_of_orders` (actual vs plan), `cml_margin` (actual vs plan), and orders per way it sold on both sides with each way's share — what Plan · vs actual shows. `plan_bridge` walks the version's ACTIVE plan × the range's days to the actual CML (plan, volume, mix, delivery, price, cogs, ads, extra_costs when there are any, not_in_plan, actual; the steps sum to the gap; by Pricing product × how it sold). `version` picks the Pricing version by name or id; omitted = the one you opened last in the app, else the most recently opened. Requires the price_structure.view permission.",
       inputSchema: {
         brand: brandField,
         from: fromField,

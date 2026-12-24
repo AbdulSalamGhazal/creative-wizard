@@ -50,8 +50,9 @@ describe("the keyboard shortcut map (user-approved 2026-11-22)", () => {
     expect(map).toMatchObject({
       gd: "/",
       gc: "/campaigns",
-      bt: "/budget",
+      bd: "/budget",
       bp: "/budget/plan",
+      bc: "/budget/costs",
       so: "/store/orders",
       pp: "/price-structure/plan",
       am: "/admin/users",

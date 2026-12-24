@@ -9,13 +9,18 @@ import {
   type PlatformCoverage,
 } from "@/lib/budget";
 import { buildRangeModel, type RangeState } from "@/lib/budget-range";
+import type { ExtraCost } from "@/lib/budget-costs";
 import type { BudgetPacingSeries, MonthPlanRow, MonthRevisionStats } from "@/db/queries/budget";
 
 /**
  * MONTHS COMPARED (2026-11-14, the Budget restructure) — the manager's
  * question: how good were our plans? One row per month, each read off that
  * month's own range model (`buildRangeModel`), so a month here says exactly
- * what Today said about it.
+ * what Daily said about it. Its page went on 2026-12-24; the MCP's
+ * `get_budget_review` still answers it.
+ *
+ * Plan and actual INCLUDE extra costs; the FIRST plan is the plan as saved, so
+ * a cost added on top later counts as the month growing past it.
  *
  * PLAN ACCURACY HAS TWO BASELINES, by the user's decision: the FINAL plan
  * (what the month ended up planned as) and the FIRST plan on record (the
@@ -42,6 +47,9 @@ export interface MonthReviewRow {
   firstPlanAt: string | null;
   /** Actual spend — the whole month once closed, to date while it runs. */
   actual: number;
+  /** The extra costs inside `plan` and `actual`. */
+  costsPlan: number;
+  costsActual: number;
   /** actual vs the final plan, as a deviation (closed months only). */
   vsPlan: number | null;
   /** actual vs the first plan (closed months with a first plan only). */
@@ -55,6 +63,7 @@ export interface MonthReviewRow {
   roas: number | null;
   roasTarget: number | null;
   reserve: number;
+  /** Drawn by platforms past their plan, plus what extra costs took. */
   reserveUsed: number;
   /** How many times the month's plan was saved. */
   revisions: number;
@@ -79,6 +88,7 @@ export function buildMonthReview(input: {
   /** The Pacing scan over the months' whole span. */
   series: BudgetPacingSeries;
   plans: readonly MonthPlanRow[];
+  costs?: readonly ExtraCost[];
   stats: readonly MonthRevisionStats[];
   rate: number;
   coverage: PlatformCoverage;
@@ -99,6 +109,7 @@ export function buildMonthReview(input: {
         days: input.series.days.filter((d) => inMonth(d.date)),
       },
       plans: plan ? [plan] : [],
+      costs: input.costs,
       rate: input.rate,
       platforms: [],
       coverage: input.coverage,
@@ -132,6 +143,8 @@ export function buildMonthReview(input: {
       firstRevenueTarget: stat?.first?.plannedRevenueSar ?? null,
       firstPlanAt: stat?.first?.createdAt ?? null,
       actual: spend.bar.actual,
+      costsPlan: model.costs.total.plan,
+      costsActual: model.costs.total.actual,
       vsPlan: closed && spend.bar.plan > 0 ? pacingDeviation(spend.bar.actual, spend.bar.plan) : null,
       vsFirst:
         closed && firstPlan !== null && firstPlan > 0
@@ -145,7 +158,7 @@ export function buildMonthReview(input: {
       roas: roasActual,
       roasTarget: revenue.bar.plan > 0 && spend.bar.plan > 0 ? roas.target : null,
       reserve: plan?.reserveSpendUsd ?? 0,
-      reserveUsed: model.reserve.kind === "month" ? model.reserve.used : 0,
+      reserveUsed: model.reserve.kind === "month" ? round2(model.reserve.used + model.reserve.taken) : 0,
       revisions: stat?.count ?? 0,
     };
   });

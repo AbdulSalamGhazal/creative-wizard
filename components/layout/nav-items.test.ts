@@ -100,7 +100,7 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
     ["/compare", "ads"],
     ["/trends/breakdown", "ads"],
     ["/budget", "budget"],
-    ["/budget/analysis", "budget"],
+    ["/budget/costs", "budget"],
     ["/store/uploads/new", "store"],
     ["/price-structure/plan", "pricing"],
     ["/admin/users", "admin"],

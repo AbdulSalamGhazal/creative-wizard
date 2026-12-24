@@ -1,10 +1,11 @@
 import { HeaderSkeleton } from "@/components/layout/page-skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { panelClass } from "@/components/ui/panel";
+import { cn } from "@/lib/utils";
 
-/** Mirrors Today's real order: the month bar (steppers left, controls right)
- *  and its coverage line → the three hero cards → the last-reported-day tiles
- *  → the pace board's rows. */
+/** Mirrors Daily's real order: the month bar and its day count → the three
+ *  cards → the calendar beside the day's panel, what needs attention and the
+ *  upload dates → the pace board's rows. */
 export default function Loading() {
   return (
     <div className="space-y-6">
@@ -28,13 +29,27 @@ export default function Loading() {
             </div>
           ))}
         </div>
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-32" />
-          <div className="grid grid-cols-2 gap-2 @2xl/main:grid-cols-3 @4xl/main:grid-cols-5">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className={panelClass({ padding: "sm" })}>
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="mt-2 h-5 w-24" />
+        <div className="grid gap-4 @4xl/main:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @4xl/main:items-start">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-44 rounded-md" />
+            <div className={panelClass({ padding: "sm" })}>
+              <div className="grid grid-cols-7 gap-1">
+                {Array.from({ length: 35 }, (_, i) => (
+                  <Skeleton key={i} className="h-14 rounded-md sm:h-16" />
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="space-y-4">
+            {[6, 2, 3].map((lines, i) => (
+              <div key={i} className={cn(panelClass(), "space-y-3")}>
+                <Skeleton className="h-4 w-32" />
+                {Array.from({ length: lines }, (_, k) => (
+                  <div key={k} className="flex justify-between gap-4">
+                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                ))}
               </div>
             ))}
           </div>

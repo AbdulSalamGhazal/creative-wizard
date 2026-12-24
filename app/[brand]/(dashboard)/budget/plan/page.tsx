@@ -7,11 +7,14 @@ import { todayIso } from "@/lib/date-presets";
 // produce a nonsense one. One regex, in the validators.
 import { resolveBudgetMonth } from "@/validators/budget";
 import {
-  dailyPlannedMonths,
+  firstPlanRevision,
   getBudgetMonth,
   listPlanRevisionSummaries,
   plannedMonths,
+  spentCells,
 } from "@/db/queries/budget";
+import { costWindow, extraCostsInRange } from "@/db/queries/budget-costs";
+import { monthEndIso, monthStartIso } from "@/lib/budget";
 import { BudgetPlanEditor } from "@/components/budget/budget-plan-editor";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +22,11 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Budget · Plan" };
 
 /**
- * Budget Plan — the month's editor and nothing else: USD allocations per
- * platform → objective, the SAR revenue target, the reserve budget, and the
- * day-weight plan curve. It is a PURE PLANNING surface — no actuals, no pacing
- * (those live on Today). Viewing is open to any brand member; every edit
- * needs budget.manage, is audited under budget.update, and leaves a plan
+ * Budget Plan — the month's plan: money per platform and stage, the revenue
+ * target, the reserve, the curve over its days, and the extra costs beside it.
+ * Nothing from other months is shown here (user, 2026-12-24); a running month
+ * shows what it has spent so far while it is re-planned. Viewing is open to any
+ * brand member; every edit needs budget.manage, is audited, and leaves a
  * revision that can be inspected and restored.
  */
 export default async function BudgetPlanPage({
@@ -38,13 +41,18 @@ export default async function BudgetPlanPage({
   const user = await auth();
   const canManage = user ? can(user, "budget.manage") : false;
   const brand = await getActiveAccountId();
-  const [data, months, revisions, dailyMonths] = await Promise.all([
+  const running = today.slice(0, 7) === month;
+  const [data, months, revisions, firstRevision, costs, costMonths, spent] = await Promise.all([
     getBudgetMonth(month),
     plannedMonths(),
     // Summaries only — the drawer loads a revision's snapshot when it's
     // picked (D14), instead of the page shipping all of them.
     listPlanRevisionSummaries(month),
-    dailyPlannedMonths(),
+    firstPlanRevision(month),
+    extraCostsInRange(monthStartIso(month), monthEndIso(month)),
+    // Only whoever can add a cost needs to know what each month still holds.
+    canManage ? costWindow(month, today) : { from: month, months: [] },
+    canManage && running ? spentCells(month) : null,
   ]);
 
   // The empty state's "Copy <month>'s plan" needs only the month's NAME —
@@ -67,9 +75,12 @@ export default async function BudgetPlanPage({
         today={today}
         data={data}
         plannedMonths={months}
-        dailyMonths={dailyMonths}
         seedMonth={seedMonth}
         revisions={revisions}
+        firstRevision={firstRevision}
+        costs={costs}
+        costMonths={costMonths}
+        spent={spent}
         canManage={canManage}
         brand={brand}
       />

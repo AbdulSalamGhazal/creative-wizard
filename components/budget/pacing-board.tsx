@@ -45,14 +45,16 @@ import {
   toneText,
 } from "@/components/budget/budget-shared";
 import { panelClass } from "@/components/ui/panel";
+import type { RangeReserve } from "@/lib/budget-range";
+import type { CostSeries } from "@/lib/budget-costs";
 
 /**
  * The Pacing BOARD (2026-10-19, user decision — the Tracker merged into
  * Pacing): one row per platform in scope for the RANGE, biggest plan first,
- * each with its stage rows beneath, in Today's grid grammar — label ·
+ * each with its stage rows beneath, in one grid grammar — label ·
  * bar · sparkline · figures, every bar starting at one x and every figure
- * right-aligned in one fixed column at both levels. Richer than the
- * Today's board by two readings: the range's daily actual against its
+ * right-aligned in one fixed column at both levels. Two readings
+ * beside the pace: the range's daily actual against its
  * daily plan (the sparkline), and what each remaining day needs to land on
  * the plan. Every number is `buildRangeBoard`'s — the same per-day maps the
  * chart and the period table are summed from; nothing here re-derives pacing.
@@ -84,6 +86,7 @@ export function PacingBoard({
   currency,
   planMonth,
   canManage,
+  costs,
 }: {
   from: string;
   to: string;
@@ -106,7 +109,9 @@ export function PacingBoard({
    * The reserve row: a month's figure (`month`) when the range sits inside
    * one planned month, otherwise `none` — a dash with the reason on hover.
    */
-  reserve: { kind: "month"; used: number; reserve: number } | { kind: "none" };
+  reserve: RangeReserve;
+  /** The range's extra costs — beside a platform's pace, never in it. */
+  costs: CostSeries;
   /** Whole dollars — a reading, never a fact (the shared `whole` formatter). */
   fmt: (v: number) => string;
   /** To the cent, in the display currency — a cost per purchase is a fact. */
@@ -122,6 +127,8 @@ export function PacingBoard({
   canManage: boolean;
 }) {
   const hidden = totalRows - rows.length;
+  // What the reserve has given up: to platforms past their plan, and to costs.
+  const drawn = reserve.kind === "month" ? round2(reserve.used + reserve.taken) : 0;
   const grid =
     "grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)_6.5rem_11rem] sm:items-center lg:grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)_6.5rem_11rem_8.5rem]";
 
@@ -169,7 +176,7 @@ export function PacingBoard({
               onChange={onGroup}
               options={[
                 { value: "platform", label: "By platform" },
-                { value: "objective", label: "By objective" },
+                { value: "objective", label: "By stage" },
               ]}
             />
           )}
@@ -302,10 +309,20 @@ export function PacingBoard({
                   ))}
                 </ul>
               )}
+              {(costs.byPlatform.get(p.key)?.plan ?? 0) > 0 && (
+                <p className="mt-1.5 pl-5 text-[11px] text-ink-3">
+                  Extra costs{" "}
+                  <span className="tabular-nums text-ink">
+                    {fmt(costs.byPlatform.get(p.key)!.actual)}
+                  </span>
+                  {" of "}
+                  <span className="tabular-nums text-ink-2">{fmt(costs.byPlatform.get(p.key)!.plan)}</span>
+                </p>
+              )}
               {p.unplanned > 0 && p.plan > 0 && (
                 <p
                   className="mt-1.5 pl-5 text-[11px] text-ink-3"
-                  title={`No allocation for ${p.unplannedBuckets.map((u) => u.label).join(", ")} — spend in a bucket the plan has no line for`}
+                  title={`No allocation for ${p.unplannedBuckets.map((u) => u.label).join(", ")} — spend in a stage the plan has no line for`}
                 >
                   Unplanned <span className="tabular-nums text-ink">{fmt(p.unplanned)}</span>
                   {` · ${p.unplannedBuckets.map((u) => u.label).join(", ")}`}
@@ -320,7 +337,9 @@ export function PacingBoard({
                   className="text-sm font-medium text-ink-2"
                   title={
                     reserve.kind === "month"
-                      ? "Spend beyond a platform’s whole plan draws on the reserve"
+                      ? reserve.taken > 0
+                        ? `Spend beyond a platform’s whole plan draws on the reserve: ${fmt(reserve.used)}. Extra costs took ${fmt(reserve.taken)}.`
+                        : "Spend beyond a platform’s whole plan draws on the reserve"
                       : "The reserve is a month’s figure — pick a range inside one planned month to read it"
                   }
                 >
@@ -328,7 +347,7 @@ export function PacingBoard({
                 </span>
                 <span className="sm:hidden">
                   {reserve.kind === "month" ? (
-                    <ReserveVerdict used={reserve.used} reserve={reserve.reserve} fmt={fmt} />
+                    <ReserveVerdict used={drawn} reserve={reserve.reserve} fmt={fmt} />
                   ) : (
                     <span className="tabular-nums text-xs text-ink-3">—</span>
                   )}
@@ -341,22 +360,22 @@ export function PacingBoard({
                       key: "reserve",
                       label: "Reserve",
                       plan: reserve.reserve,
-                      actual: reserve.used,
+                      actual: drawn,
                       planToDate: 0,
                       delta: 0,
                       deviation: null,
                     }}
                     fmt={fmt}
                     name="Reserve"
-                    tone={reserve.used > reserve.reserve ? BEHIND_STRONG : MUTED_TONE}
-                    words={`Reserve: ${fmt(reserve.used)} used of ${fmt(reserve.reserve)}${
-                      reserve.used > reserve.reserve ? " — past the reserve" : ""
+                    tone={drawn > reserve.reserve ? BEHIND_STRONG : MUTED_TONE}
+                    words={`Reserve: ${fmt(drawn)} used of ${fmt(reserve.reserve)}${
+                      drawn > reserve.reserve ? " — past the reserve" : ""
                     }`}
                   />
                 )}
                 {reserve.kind === "month" && (
                   <ReserveAmounts
-                    used={reserve.used}
+                    used={drawn}
                     reserve={reserve.reserve}
                     fmt={fmt}
                     className="sm:hidden"
@@ -367,9 +386,9 @@ export function PacingBoard({
               <div className="hidden text-right sm:block">
                 {reserve.kind === "month" ? (
                   <>
-                    <ReserveVerdict used={reserve.used} reserve={reserve.reserve} fmt={fmt} />
+                    <ReserveVerdict used={drawn} reserve={reserve.reserve} fmt={fmt} />
                     <ReserveAmounts
-                      used={reserve.used}
+                      used={drawn}
                       reserve={reserve.reserve}
                       fmt={fmt}
                       className="mt-0.5"
@@ -382,6 +401,20 @@ export function PacingBoard({
               <div className="hidden lg:block" />
             </div>
           </li>
+          {costs.total.plan > 0 && (
+            <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
+              <Link
+                href="/budget/costs"
+                className="text-sm font-medium text-ink-2 transition-colors hover:text-ink"
+              >
+                Extra costs
+              </Link>
+              <p className="text-[11px] text-ink-3">
+                <span className="tabular-nums text-ink">{fmt(costs.total.actual)}</span> of{" "}
+                <span className="tabular-nums text-ink-2">{fmt(costs.total.plan)}</span>
+              </p>
+            </li>
+          )}
         </ul>
       )}
     </section>
@@ -529,8 +562,8 @@ function SummaryStrip({
     <div className="flex flex-wrap items-center gap-2">
       {/* The unit, said once: the subtotals below are platforms, and "0 ahead"
           over two platforms that read ahead looked like a wrong count. */}
-      <span className="text-xs text-ink-2" title="Each platform's objectives, counted one by one">
-        Objectives
+      <span className="text-xs text-ink-2" title="Each platform's stages, counted one by one">
+        Stages
       </span>
       {/* Each chip reads in its direction colour once it counts anything —
           the same tokens the verdicts use, so the strip and the rows agree. */}
@@ -748,7 +781,7 @@ function BoardTable({
     return [
       {
         key: "item",
-        label: group === "objective" ? "Objective / platform" : "Platform / bucket",
+        label: group === "objective" ? "Stage / platform" : "Platform / stage",
         pinned: true,
         sortable: true,
         sortValue: (r) => r.sortKey,

@@ -92,7 +92,9 @@ export function buildAttention(
         return sum + Math.max(0, landing - r.plan);
       }, 0),
     );
-    const { reserve, used } = model.reserve;
+    const { used } = model.reserve;
+    // What the costs took is gone: only the rest can absorb an overshoot.
+    const reserve = Math.max(0, round2(model.reserve.reserve - model.reserve.taken));
     if (projectedUse > reserve && projectedUse > 0) {
       items.push({
         kind: "reserve",

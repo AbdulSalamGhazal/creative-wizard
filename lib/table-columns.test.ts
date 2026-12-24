@@ -268,10 +268,9 @@ describe("the registry", () => {
     expect([...TABLE_KEY_LIST].sort()).toEqual(
       [
         "ads-summary",
+        "budget-cost-months",
+        "budget-costs",
         "budget-daily",
-        "budget-pacing",
-        "budget-results",
-        "budget-review",
         "budget-tracker",
         "campaign-creatives",
         "campaign-records",

@@ -26,6 +26,14 @@ import {
   type ResultsPerDay,
   type TrackerBar,
 } from "@/lib/budget";
+import {
+  buildCostSeries,
+  netPlanOf,
+  type CostSeries,
+  type ExtraCost,
+  type NetPlan,
+  exact,
+} from "@/lib/budget-costs";
 import type { BudgetPacingSeries, MonthPlanRow } from "@/db/queries/budget";
 
 /**
@@ -41,6 +49,10 @@ import type { BudgetPacingSeries, MonthPlanRow } from "@/db/queries/budget";
  * judged through its OWN covered day and a total is the SUM of its rows'
  * expectations; revenue has no platform attribution, so ROAS cuts both sides
  * at the earliest of the store's and every reporting platform's day.
+ *
+ * EXTRA COSTS (2026-12-24) join the spend TOTAL and ROAS — they are money
+ * spent — and nothing below it: the board, the per-day maps and the reserve
+ * are AD money, against the plan less whatever the costs take from it.
  */
 
 export type RangeState = "future" | "live" | "final";
@@ -72,19 +84,36 @@ export interface RangeCardData {
     actual: number | null;
     /** The on-plan ROAS to date (over the whole range before it starts). */
     target: number | null;
+    /**
+     * The whole range's on-plan ROAS — what the Plan page prints. It parts
+     * from `target` once money or revenue is uneven across the days (kept
+     * days, an extra cost), and a PROJECTION is judged against this one.
+     */
+    rangeTarget: number | null;
     projected: number | null;
   };
 }
 
 export type RangeReserve =
   | { kind: "none" }
-  | { kind: "month"; used: number; reserve: number };
+  | {
+      kind: "month";
+      /** Σ platforms max(0, actual − plan): what the overshoot draws. */
+      used: number;
+      reserve: number;
+      /** Taken out of the reserve by extra costs. */
+      taken: number;
+      /** reserve − taken − used (negative = more drawn than was held). */
+      left: number;
+    };
 
 export interface RangeModelInput {
   from: string;
   to: string;
   series: BudgetPacingSeries;
   plans: MonthPlanRow[];
+  /** Extra costs with a day in the range. */
+  costs?: readonly ExtraCost[];
   rate: number;
   /** Empty = every platform. */
   platforms: readonly string[];
@@ -120,8 +149,10 @@ export interface RangeModel {
   reserve: RangeReserve;
   /** The month the range sits inside, when it sits inside ONE. */
   singleMonth: string | null;
-  /** …and that month's plan row, if any. */
-  monthPlan: MonthPlanRow | undefined;
+  /** …and that month's AD plan (net of what costs take from it), if any. */
+  monthPlan: NetPlan<MonthPlanRow> | undefined;
+  /** The extra costs in scope: per day, per platform and in total. */
+  costs: CostSeries;
 }
 
 function sumThrough(
@@ -136,7 +167,12 @@ function sumThrough(
 }
 
 export function buildRangeModel(input: RangeModelInput): RangeModel {
-  const { from, to, series, plans, rate, platforms, coverage, storeHorizon, today } = input;
+  const { from, to, series, rate, platforms, coverage, storeHorizon, today } = input;
+  const extra = input.costs ?? [];
+  // Ad money is judged against the ad plan: the costs' part comes off HERE,
+  // once, so nothing below can compare the two.
+  const plans = input.plans.map((p) => netPlanOf(p, extra, rate));
+  const costs = buildCostSeries({ costs: extra, from, to, today, rate, platforms });
   const inScope = (platform: string) => platforms.length === 0 || platforms.includes(platform);
 
   const seen = new Set<string>();
@@ -158,11 +194,16 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
       dayWeights: p.dayWeights,
       planDays: p.planDays,
       targetRoas: p.targetRoas,
+      dayRevenue: p.dayRevenue,
       usdToSarRate: rate,
     }),
   );
   const planSpendPerDay = buildPlanSpendPerDay(monthSeries, platformKeys, inScope);
   const planRevenuePerDay = stitchPlanByDay(monthSeries, (m) => m.revenueDays());
+  // An on-top cost raises the target on its own days.
+  for (const [date, sar] of costs.revenue) {
+    planRevenuePerDay.set(date, (planRevenuePerDay.get(date) ?? 0) + sar);
+  }
 
   const throughByPlatform = new Map<string, string | null>(
     platformKeys.map((p) => [p, coveredThrough(coverage[p], from, to, today)]),
@@ -241,15 +282,18 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
   const spendPlanned = (month: string) =>
     plans.some((p) => p.month === month && p.allocations.length > 0);
   const revenuePlanned = (month: string) =>
-    plans.some((p) => p.month === month && (p.plannedRevenueSar !== null || p.targetRoas !== null));
+    plans.some((p) => p.month === month && (p.plannedRevenueSar !== null || p.targetRoas !== null || !!p.dayRevenue));
 
   // The board's rows, summed. FINAL only once every planned platform is
   // covered to the range's end (a past month always is).
   const rows = board.platforms;
   const judged = rows.some((p) => p.plan > 0) ? rows.filter((p) => p.plan > 0) : rows;
-  const spendPlan = round2(rows.reduce((a, p) => a + p.plan, 0));
-  const spendActual = round2(rows.reduce((a, p) => a + p.actual, 0));
-  const spendExpected = round2(rows.reduce((a, p) => a + p.planToDate, 0));
+  const adPlan = round2(rows.reduce((a, p) => a + p.plan, 0));
+  const adActual = round2(rows.reduce((a, p) => a + p.actual, 0));
+  const adExpected = round2(rows.reduce((a, p) => a + p.planToDate, 0));
+  const spendPlan = exact(adPlan + costs.total.plan);
+  const spendActual = exact(adActual + costs.total.actual);
+  const spendExpected = exact(adExpected + costs.total.planToDate);
   const spendState: RangeState =
     spendThrough === null
       ? "future"
@@ -266,8 +310,13 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
     through: spendThrough,
     lastData: lastDataIn(horizon, spendThrough),
     bar: bar("spend", "Spend", spendPlan, spendActual, spendExpected),
-    projected:
-      spendUnplanned.months > 0 ? null : project(spendPlan, spendActual, spendExpected, spendState),
+    // Ads land where their pace takes them; a cost lands on what is planned.
+    projected: (() => {
+      if (spendUnplanned.months > 0) return null;
+      const ads = project(adPlan, adActual, adExpected, spendState);
+      if (ads === null) return null;
+      return round2(ads + costs.total.actual + costs.total.plan - costs.total.planToDate);
+    })(),
     unplanned: spendUnplanned,
   };
 
@@ -291,11 +340,13 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
   const roasState = stateOf(roasThrough);
   const roasActual = roasOf(
     sumThrough(revenuePerDay, from, roasThrough),
-    sumThrough(spendPerDay.get(TOTAL_SERIES_KEY), from, roasThrough),
+    sumThrough(spendPerDay.get(TOTAL_SERIES_KEY), from, roasThrough) +
+      sumThrough(costs.actual, from, roasThrough),
   );
   const roasTarget = roasOf(
     sumThrough(planRevenuePerDay, from, roasThrough),
-    sumThrough(planSpendPerDay.get(TOTAL_SERIES_KEY), from, roasThrough),
+    sumThrough(planSpendPerDay.get(TOTAL_SERIES_KEY), from, roasThrough) +
+      sumThrough(costs.plan, from, roasThrough),
   );
   const roasRangeTarget = roasOf(revenuePlan, spendPlan);
   const roasProjected =
@@ -315,6 +366,7 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
       ),
       actual: roasActual,
       target: roasTarget ?? roasRangeTarget,
+      rangeTarget: roasRangeTarget ?? roasTarget,
       projected: roasProjected,
     },
   };
@@ -324,16 +376,22 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
   // IS a plan (W1-13).
   const singleMonth = from.slice(0, 7) === to.slice(0, 7) ? from.slice(0, 7) : null;
   const monthPlan = singleMonth ? plans.find((p) => p.month === singleMonth) : undefined;
+  const reserveOf = (plan: NetPlan<MonthPlanRow>): RangeReserve => {
+    const used = reserveUsed(
+      plan.allocations,
+      board.platforms.map((p) => ({ platform: p.key, actualSpend: p.actual })),
+    );
+    return {
+      kind: "month",
+      used,
+      reserve: plan.reserveSpendUsd,
+      taken: plan.reserveTaken,
+      left: round2(plan.reserveSpendUsd - plan.reserveTaken - used),
+    };
+  };
   const reserve: RangeReserve =
     monthPlan && (monthPlan.allocations.length > 0 || monthPlan.reserveSpendUsd > 0)
-      ? {
-          kind: "month",
-          used: reserveUsed(
-            monthPlan.allocations,
-            board.platforms.map((p) => ({ platform: p.key, actualSpend: p.actual })),
-          ),
-          reserve: monthPlan.reserveSpendUsd,
-        }
+      ? reserveOf(monthPlan)
       : { kind: "none" };
 
   return {
@@ -358,5 +416,6 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
     reserve,
     singleMonth,
     monthPlan,
+    costs,
   };
 }

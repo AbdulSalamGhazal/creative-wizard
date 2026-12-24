@@ -20,6 +20,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { BUDGET_OBJECTIVES, PLAN_MODES } from "@/lib/budget";
+import { COST_CURRENCIES, COST_FUNDINGS } from "@/lib/budget-costs";
 import {
   adNetworkEnum,
   auditTouchEntityEnum,
@@ -1404,6 +1405,13 @@ export const budgetTargets = pgTable(
     // 8 dp so a TYPED revenue target survives the round trip: at 4 dp,
     // SAR 100,000 over $11k of spend read back as SAR 100,000.99.
     targetRoas: numeric("target_roas", { precision: 14, scale: 8 }),
+    /**
+     * SAR per day (index 0 = day 1) of a day-by-day month edited in the planner
+     * (2026-12-24): days kept from before the edit keep their own target, so
+     * one ROAS can't express the month. Wins over `target_roas`. NULL in curve
+     * mode and on a month straight from a sheet.
+     */
+    dayRevenueSar: jsonb("day_revenue_sar"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1476,6 +1484,53 @@ export const budgetPlanDays = pgTable(
       t.day,
       t.platform,
       t.objective,
+    ),
+  }),
+);
+
+/**
+ * Extra costs (2026-12-24) — marketing money no platform upload reports: an
+ * influencer deal, a partnership ad. A record of its own beside the plan, never
+ * a rewrite of it (see lib/budget-costs.ts for the rules). `days`, `platforms`
+ * and `sources` are validated on write and on read (`extraCostPartsSchema`);
+ * amounts are in `currency`, `revenue_sar` in SAR. `first_day` / `last_day`
+ * mirror `days` so a range read never opens the jsonb. A cancelled cost keeps
+ * its row; deleting one is for a mistake. Tenant table (§4.1).
+ */
+export const budgetExtraCosts = pgTable(
+  "budget_extra_costs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: accountId(),
+    name: text("name").notNull(),
+    note: text("note"),
+    currency: varchar("currency", { length: 3, enum: COST_CURRENCIES }).notNull(),
+    funding: varchar("funding", { length: 16, enum: COST_FUNDINGS }).notNull(),
+    /** `[{ date, amount }]`, ascending — the sum is the planned amount. */
+    days: jsonb("days").notNull(),
+    firstDay: date("first_day").notNull(),
+    lastDay: date("last_day").notNull(),
+    /** `[{ key: platform, amount }]`; empty = no platform. */
+    platforms: jsonb("platforms").notNull(),
+    /** `[{ key: platform | "reserve", amount }]`; `from_plan` only. */
+    sources: jsonb("sources").notNull(),
+    /** First plan day the money may come off; null = the whole month. */
+    takeFrom: date("take_from"),
+    /** What an on-top cost adds to the revenue target, SAR. */
+    revenueSar: numeric("revenue_sar", { precision: 14, scale: 2 }).notNull().default("0"),
+    /** What was really paid, when it differs from the plan (in `currency`). */
+    paidAmount: numeric("paid_amount", { precision: 14, scale: 2 }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    // Every read is "the costs touching this range", newest days first.
+    accountLastFirstIdx: index("budget_extra_costs_account_last_first_idx").on(
+      t.accountId,
+      t.lastDay,
+      t.firstDay,
     ),
   }),
 );

@@ -68,18 +68,15 @@ export const TABLE_KEYS = {
   STORE_UTM_COMPARE: "store-utm-compare",
   /** Store → UTMs, the Platform accuracy table. */
   STORE_UTM_ACCURACY: "store-utm-accuracy",
-  /** Budget → Pacing, the per-bucket table. */
-  BUDGET_PACING: "budget-pacing",
-  /** Budget → Pacing, the BOARD's table view. The key is the Tracker's (the
-   *  page it replaced, 2026-10-19) — stored, so renaming it would orphan
-   *  every remembered column choice. */
+  /** Budget → Daily, the pace BOARD's table view. The key is the old Tracker
+   *  page's — stored, so renaming it would orphan every remembered choice. */
   BUDGET_TRACKER: "budget-tracker",
   /** Budget → Daily, the day-by-day table view. */
   BUDGET_DAILY: "budget-daily",
-  /** Budget → Analysis, the results lens (by platform · objective · product). */
-  BUDGET_RESULTS: "budget-results",
-  /** Budget → Review, months compared. */
-  BUDGET_REVIEW: "budget-review",
+  /** Budget → Extra costs, every deal. */
+  BUDGET_COSTS: "budget-costs",
+  /** Budget → Extra costs, by month. */
+  BUDGET_COST_MONTHS: "budget-cost-months",
 
   // ── Phase 3 (2026-10): the hand-rolled tables, as they migrate ────────
   /** Trends → Launches, the launch-fatigue table. */

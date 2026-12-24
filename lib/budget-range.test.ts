@@ -121,9 +121,9 @@ describe("buildRangeModel — the one model every Budget page reads", () => {
       coverage: { instagram: "2026-10-20" },
     });
     // 3,600 spent against 3,100 planned.
-    expect(hot.reserve).toEqual({ kind: "month", used: 500, reserve: 1000 });
+    expect(hot.reserve).toEqual({ kind: "month", used: 500, reserve: 1000, taken: 0, left: 500 });
     const reserveOnly = model({ plans: [plan([], { reserveSpendUsd: 500 })] });
-    expect(reserveOnly.reserve).toEqual({ kind: "month", used: 0, reserve: 500 });
+    expect(reserveOnly.reserve).toEqual({ kind: "month", used: 0, reserve: 500, taken: 0, left: 500 });
     expect(model({ plans: [plan([])] }).reserve).toEqual({ kind: "none" });
   });
 
