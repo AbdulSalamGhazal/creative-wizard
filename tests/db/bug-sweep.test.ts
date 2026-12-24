@@ -35,8 +35,9 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
-import { creatives, products, users } from "@/db/schema";
-import { createProduct, restoreProduct } from "@/app/actions/product";
+import { creatives, products, storeProducts, users } from "@/db/schema";
+import { restoreProduct } from "@/app/actions/product";
+import { createStoreProduct } from "@/app/actions/store-costs";
 import { updateCreativeNotes } from "@/app/actions/creative";
 import { updateUserAccess } from "@/app/actions/user";
 import { CREATIVE_1, CREATIVE_B, PRODUCT_B, resetAndSeed } from "./fixtures";
@@ -68,14 +69,13 @@ describe("a write that matched nothing says so", () => {
 
 describe("a product name is trimmed before it is measured", () => {
   it("refuses a name of spaces", async () => {
-    const res = await createProduct({ name: "   " });
-    expect(res.ok).toBe(false);
-    expect(await db.select().from(products).where(eq(products.name, ""))).toHaveLength(0);
+    expect((await createStoreProduct({ name: "   " })).ok).toBe(false);
+    expect(await db.select().from(storeProducts)).toHaveLength(0);
   });
 
   it("stores a padded name trimmed", async () => {
-    expect((await createProduct({ name: "  Serum  " })).ok).toBe(true);
-    expect(await db.select().from(products).where(eq(products.name, "Serum"))).toHaveLength(1);
+    expect((await createStoreProduct({ name: "  Serum  " })).ok).toBe(true);
+    expect(await db.select().from(storeProducts).where(eq(storeProducts.name, "Serum"))).toHaveLength(1);
   });
 });
 

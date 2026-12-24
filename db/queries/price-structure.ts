@@ -1,8 +1,8 @@
 import { cache } from "react";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
-import { accounts, auditEvents, psUserState, psVersions, users } from "@/db/schema";
+import { accounts, auditEvents, psUserState, psVersions, storeProducts, users } from "@/db/schema";
 import { parseUsdToSar } from "@/db/queries/fx";
 import { parseDeliveryRate } from "@/db/queries/delivery-rate";
 import { getActiveAccountId } from "@/lib/tenant";
@@ -67,6 +67,9 @@ export interface BrandSettings {
   deliveryRate: number;
 }
 
+/** Store product id → its name today: what a product picked from the Store is called. */
+type StoreNames = Readonly<Record<string, string>>;
+
 /**
  * Parse a stored row; null (and a log line) when the document fails the schema.
  * The brand's settings replace the document's on every read (2026-12-05):
@@ -75,13 +78,13 @@ export interface BrandSettings {
  * is always Saudi 15% with prices including it — so every version, old ones
  * included, computes at what Configuration says, whatever it stored.
  */
-function rowOf(r: RawRow, brand: BrandSettings, names: Names = NO_NAMES): VersionRow | null {
+function rowOf(r: RawRow, brand: BrandSettings, names: Names = NO_NAMES, store: StoreNames = {}): VersionRow | null {
   const parsed = versionDataSchema.safeParse(r.data);
   if (!parsed.success) {
     console.error(`[price-structure] version ${r.id} has an invalid document:`, parsed.error.issues[0]);
     return null;
   }
-  return { ...summaryOf(r, names), data: withBrandSettings(parsed.data, brand) };
+  return { ...summaryOf(r, names), data: withStoreNames(withBrandSettings(parsed.data, brand), store) };
 }
 
 /**
@@ -97,6 +100,28 @@ export function withBrandSettings(data: VersionData, brand: BrandSettings): Vers
   };
 }
 
+/**
+ * Products picked from the Store carry its name (2026-12-24: products are
+ * named on Store → Products only), so a rename there reads everywhere at once.
+ * A Store product that is gone leaves the name the document kept.
+ */
+export function withStoreNames(data: VersionData, store: StoreNames): VersionData {
+  if (!data.products.some((p) => p.storeProductId && (store[p.storeProductId] ?? p.name) !== p.name)) return data;
+  return {
+    ...data,
+    products: data.products.map((p) => ({ ...p, name: (p.storeProductId && store[p.storeProductId]) || p.name })),
+  };
+}
+
+const storeNamesOf = (acct: SQL) => sql<StoreNames | null>`(
+  SELECT jsonb_object_agg(sp.id, sp.name) FROM ${storeProducts} sp WHERE sp.account_id = ${acct})`;
+
+/** The brand's Store products by id, for a save to name its products with. */
+export async function storeProductNames(acct: string): Promise<StoreNames> {
+  const rows = await db.select({ id: storeProducts.id, name: storeProducts.name }).from(storeProducts).where(eq(storeProducts.accountId, acct));
+  return Object.fromEntries(rows.map((r) => [r.id, r.name]));
+}
+
 // The two people a version names: PK joins off columns the row already carries;
 // the brand's rates ride the same read (a PK join off `account_id`).
 const creator = alias(users, "ps_creator");
@@ -107,12 +132,23 @@ const WITH_NAMES = {
   updatedByName: updater.name,
   rate: accounts.usdToSarRate,
   deliveryRate: accounts.deliveryRate,
+  storeNames: storeNamesOf(sql`${psVersions.accountId}`),
 };
 
 const brandOf = (r: { rate: string | null; deliveryRate: string | null }): BrandSettings => ({
   usdToSar: parseUsdToSar(r.rate),
   deliveryRate: parseDeliveryRate(r.deliveryRate),
 });
+
+/** The brand's rates on their own, for a document that comes from no version row. */
+export async function brandSettings(acct: string): Promise<BrandSettings> {
+  const [brand] = await db
+    .select({ rate: accounts.usdToSarRate, deliveryRate: accounts.deliveryRate })
+    .from(accounts)
+    .where(eq(accounts.id, acct))
+    .limit(1);
+  return brandOf(brand ?? { rate: null, deliveryRate: null });
+}
 
 /** `psVersions` with its creator's and last saver's names, and the brand's rates. */
 function selectWithNames(exec: Exec) {
@@ -124,7 +160,8 @@ function selectWithNames(exec: Exec) {
     .leftJoin(updater, eq(updater.id, psVersions.updatedBy));
 }
 
-const namedRowOf = (r: { v: RawRow; rate: string; deliveryRate: string } & Names) => rowOf(r.v, brandOf(r), r);
+const namedRowOf = (r: { v: RawRow; rate: string; deliveryRate: string; storeNames: StoreNames | null } & Names) =>
+  rowOf(r.v, brandOf(r), r, r.storeNames ?? {});
 
 const byOpened = [desc(psVersions.openedAt), desc(psVersions.createdAt)];
 
@@ -133,10 +170,17 @@ const byOpened = [desc(psVersions.openedAt), desc(psVersions.createdAt)];
  * keeps its products' ids, so one id is one product; its name is the most
  * recently opened version's. What "Plan product" on Store → Products offers.
  */
-export async function brandPricingProducts(acct: string, exec: Exec = db): Promise<Array<{ id: string; name: string }>> {
-  const out = new Map<string, string>();
-  for (const v of await listVersions(acct, exec)) for (const p of v.data.products) if (!out.has(p.id)) out.set(p.id, p.name);
-  return [...out.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+export async function brandPricingProducts(
+  acct: string,
+  exec: Exec = db,
+): Promise<Array<{ id: string; name: string; storeProductId: string | null }>> {
+  const out = new Map<string, { id: string; name: string; storeProductId: string | null }>();
+  for (const v of await listVersions(acct, exec)) {
+    for (const p of v.data.products) {
+      if (!out.has(p.id)) out.set(p.id, { id: p.id, name: p.name, storeProductId: p.storeProductId ?? null });
+    }
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Every version of the active brand, most recently opened first, with its data. */
@@ -222,12 +266,7 @@ export async function updateVersionIfRevision(
     .where(and(eq(psVersions.accountId, acct), eq(psVersions.id, id), eq(psVersions.revision, revision)))
     .returning();
   if (!row) return null;
-  const [brand] = await db
-    .select({ rate: accounts.usdToSarRate, deliveryRate: accounts.deliveryRate })
-    .from(accounts)
-    .where(eq(accounts.id, acct))
-    .limit(1);
-  return rowOf(row, brandOf(brand ?? { rate: null, deliveryRate: null }));
+  return rowOf(row, await brandSettings(acct));
 }
 
 export async function deleteVersion(acct: string, id: string): Promise<boolean> {

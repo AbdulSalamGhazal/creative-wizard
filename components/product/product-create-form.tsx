@@ -1,56 +1,29 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useTransition } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { FormError } from "@/components/ui/form-error";
-import { Input } from "@/components/ui/input";
+import { StoreProductPicker, type StoreProductOption } from "@/components/store/store-product-picker";
 import { createProduct } from "@/app/actions/product";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 
-export function ProductCreateForm() {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const errorId = useId();
+/** "Add product": pick a Store product the Library doesn't have yet (2026-12-24). */
+export function ProductCreateForm({ options }: { options: StoreProductOption[] }) {
   const [isPending, startTransition] = useTransition();
-
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setError(null);
+  const add = (o: StoreProductOption) =>
     startTransition(async () => {
-      const res = await safeAction(() => createProduct({ name: name.trim() }));
-      if (!res.ok) {
-        const nameError = "fieldErrors" in res ? res.fieldErrors?.name : undefined;
-        toastActionFailure(nameError ? { ...res, error: nameError } : res, "Couldn't add product", {
-          inline: setError,
-        });
-        return;
-      }
-      toast.success(`Added “${name.trim()}”`);
-      setName("");
+      const res = await safeAction(() => createProduct({ storeProductId: o.id }));
+      if (!res.ok) return toastActionFailure(res, "Couldn't add product");
+      toast.success(`Added “${o.name}”`);
     });
-  };
-
   return (
-    <form onSubmit={submit} className="flex items-start gap-2">
-      <div className="flex-1">
-        <Input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="New product name"
-          maxLength={255}
-          required
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-        />
-        <FormError id={errorId} className="mt-1 text-[11px]">{error}</FormError>
-      </div>
-      <Button type="submit" disabled={isPending || !name.trim()}>
+    <StoreProductPicker options={options} onPick={add} emptyText="Every Store product is already in the Library.">
+      <Button type="button" size="sm" disabled={isPending}>
         <Plus className="w-4 h-4" />
         {isPending ? "Adding…" : "Add product"}
       </Button>
-    </form>
+    </StoreProductPicker>
   );
 }

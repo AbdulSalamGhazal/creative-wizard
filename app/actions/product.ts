@@ -1,102 +1,126 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { products } from "@/db/schema";
 import { AUDIT_ACTIONS, logAudit, writeAudit } from "@/lib/audit";
-import { productUsage } from "@/db/queries/products";
+import { freeProductSlug, libraryProductOf, linkOwnAds, nameLibraryProduct, productUsage } from "@/db/queries/products";
+import { storeProductInAccount } from "@/db/queries/store-costs";
 import { getActiveAccountId } from "@/lib/tenant";
 import { actionError } from "@/lib/action-error";
-import { slugify } from "@/lib/url";
-import { productNameSchema } from "@/validators/product";
+import { productAddSchema, productPickSchema } from "@/validators/product";
 
 export interface ProductMutationResult {
   ok: boolean;
   error?: string;
-  fieldErrors?: Record<string, string>;
 }
 
+const inLibrary = (name: string): ProductMutationResult => ({
+  ok: false,
+  error: `The Library already has another product called “${name}”.`,
+});
 
-const productSlug = (name: string): string => slugify(name, "product", 255);
-
+/**
+ * Add a product to the Library: a Store product, by its name (2026-12-24 —
+ * products are created and named on Store → Products). Its ads go to that
+ * Store product unless somebody already said whose they are.
+ */
 export async function createProduct(input: unknown): Promise<ProductMutationResult> {
   try {
     const user = await requirePermission("catalog.products");
-    const parsed = productNameSchema.safeParse(
-      typeof input === "object" && input !== null
-        ? (input as { name?: unknown }).name
-        : undefined,
-    );
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: "Invalid name",
-        fieldErrors: { name: parsed.error.issues[0]?.message ?? "Invalid" },
-      };
-    }
-    const name = parsed.data;
-    let slug = productSlug(name);
+    const parsed = productAddSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "Choose a product first." };
     const acct = await getActiveAccountId();
-
-    // Ensure slug uniqueness within this account (append -2, -3 …).
-    const baseSlug = slug;
-    for (let i = 2; ; i++) {
-      const [existing] = await db
-        .select({ id: products.id })
-        .from(products)
-        .where(and(eq(products.accountId, acct), eq(products.slug, slug)))
-        .limit(1);
-      if (!existing) break;
-      slug = `${baseSlug}-${i}`;
-      if (i > 50) {
-        return { ok: false, error: "Couldn't derive a unique slug." };
-      }
-    }
-
-    // Name uniqueness pre-check (scoped to this account).
-    const [nameExists] = await db
+    const store = await storeProductInAccount(db, acct, parsed.data.storeProductId);
+    if (!store) return { ok: false, error: "That product is no longer on Store → Products. Reload to see the latest." };
+    if (await libraryProductOf(db, acct, store.id)) return { ok: false, error: `“${store.name}” is already in the Library.` };
+    const [taken] = await db
       .select({ id: products.id })
       .from(products)
-      .where(and(eq(products.accountId, acct), eq(products.name, name)))
+      .where(and(eq(products.accountId, acct), eq(products.name, store.name)))
       .limit(1);
-    if (nameExists) {
-      return {
-        ok: false,
-        error: "A product with that name already exists.",
-        fieldErrors: { name: "Already in use" },
-      };
+    if (taken) {
+      return { ok: false, error: `The Library has its own “${store.name}”. Use “Pick from Store” on it instead.` };
     }
-
-    const [inserted] = await db
-      .insert(products)
-      .values({
-        accountId: acct,
-        name,
-        slug,
-        createdByUserId: user.id,
-      })
-      .returning({ id: products.id });
-
-    try {
-      revalidatePath("/library");
-    } catch (err) {
-      console.warn("revalidatePath after product create failed:", err);
-    }
-    if (inserted) {
-      await logAudit({
-        action: AUDIT_ACTIONS.PRODUCT_CREATE,
-        entityType: "product",
-        entityId: inserted.id,
-        entityLabel: name,
-        actorUserId: user.id,
-        meta: { slug },
-      });
-    }
+    const slug = await freeProductSlug(db, acct, store.name);
+    const id = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(products)
+        .values({ accountId: acct, name: store.name, slug, storeProductId: store.id, createdByUserId: user.id })
+        .returning({ id: products.id });
+      await linkOwnAds(tx, acct, row!.id, store.id);
+      return row!.id;
+    });
+    revalidateNames();
+    await logAudit({
+      action: AUDIT_ACTIONS.PRODUCT_CREATE,
+      entityType: "product",
+      entityId: id,
+      entityLabel: store.name,
+      actorUserId: user.id,
+      meta: { slug },
+    });
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "product") };
+  }
+}
+
+/**
+ * Say which Store product a Library product is (2026-12-24) — the ones from
+ * before kept their own names. It takes the Store name and follows it from
+ * then on; its creatives and landing pages keep pointing at the same row.
+ */
+export async function pickStoreProduct(input: unknown): Promise<ProductMutationResult> {
+  try {
+    const me = await requirePermission("catalog.products");
+    const parsed = productPickSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "Choose a product first." };
+    const acct = await getActiveAccountId();
+    const [existing] = await db
+      .select({ name: products.name })
+      .from(products)
+      .where(and(eq(products.accountId, acct), eq(products.id, parsed.data.productId)))
+      .limit(1);
+    if (!existing) return { ok: false, error: "Product not found." };
+    const store = await storeProductInAccount(db, acct, parsed.data.storeProductId);
+    if (!store) return { ok: false, error: "That product is no longer on Store → Products. Reload to see the latest." };
+    const holder = await libraryProductOf(db, acct, store.id);
+    if (holder && holder.id !== parsed.data.productId) return inLibrary(store.name);
+    const named = await db.transaction(async (tx) => {
+      const r = await nameLibraryProduct(tx, acct, parsed.data.productId, store.name);
+      if (r === "taken") return r;
+      await tx
+        .update(products)
+        .set({ storeProductId: store.id })
+        .where(and(eq(products.accountId, acct), eq(products.id, parsed.data.productId)));
+      await linkOwnAds(tx, acct, parsed.data.productId, store.id);
+      return r;
+    });
+    if (named === "taken") return inLibrary(store.name);
+    revalidateNames();
+    await logAudit({
+      action: AUDIT_ACTIONS.PRODUCT_RENAME,
+      entityType: "product",
+      entityId: parsed.data.productId,
+      entityLabel: store.name,
+      actorUserId: me.id,
+      meta: { from: existing.name, to: store.name, slug: named.slug, pickedFrom: "Store" },
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "product") };
+  }
+}
+
+function revalidateNames() {
+  try {
+    revalidatePath("/library");
+    revalidatePath("/store/products");
+  } catch (err) {
+    console.warn("revalidatePath after a Library product change failed:", err);
   }
 }
 
@@ -160,84 +184,6 @@ export async function restoreProduct(productId: string): Promise<ProductMutation
       entityId: productId,
       entityLabel: existing?.name ?? null,
       actorUserId: me.id,
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: actionError(err, "product") };
-  }
-}
-
-/**
- * Rename a product (2026-12, Ads list 2.29). The name is unique per brand;
- * the slug follows the new name (still unique). Creatives keep pointing at
- * the same product row, so nothing else changes.
- */
-export async function renameProduct(
-  productId: string,
-  rawName: unknown,
-): Promise<ProductMutationResult> {
-  try {
-    const me = await requirePermission("catalog.products");
-    const parsed = productNameSchema.safeParse(rawName);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: "Invalid name",
-        fieldErrors: { name: parsed.error.issues[0]?.message ?? "Invalid" },
-      };
-    }
-    const name = parsed.data;
-    const acct = await getActiveAccountId();
-    const [existing] = await db
-      .select({ name: products.name })
-      .from(products)
-      .where(and(eq(products.accountId, acct), eq(products.id, productId)))
-      .limit(1);
-    if (!existing) return { ok: false, error: "Product not found." };
-    if (existing.name === name) return { ok: true };
-
-    const [clash] = await db
-      .select({ id: products.id })
-      .from(products)
-      .where(and(eq(products.accountId, acct), eq(products.name, name), ne(products.id, productId)))
-      .limit(1);
-    if (clash) {
-      return {
-        ok: false,
-        error: "A product with that name already exists.",
-        fieldErrors: { name: "Already in use" },
-      };
-    }
-
-    const baseSlug = productSlug(name);
-    let slug = baseSlug;
-    for (let i = 2; ; i++) {
-      const [taken] = await db
-        .select({ id: products.id })
-        .from(products)
-        .where(and(eq(products.accountId, acct), eq(products.slug, slug), ne(products.id, productId)))
-        .limit(1);
-      if (!taken) break;
-      slug = `${baseSlug}-${i}`;
-      if (i > 50) return { ok: false, error: "Couldn't derive a unique slug." };
-    }
-
-    await db
-      .update(products)
-      .set({ name, slug, updatedAt: new Date() })
-      .where(and(eq(products.accountId, acct), eq(products.id, productId)));
-    try {
-      revalidatePath("/library");
-    } catch (err) {
-      console.warn("revalidatePath after product rename failed:", err);
-    }
-    await logAudit({
-      action: AUDIT_ACTIONS.PRODUCT_RENAME,
-      entityType: "product",
-      entityId: productId,
-      entityLabel: name,
-      actorUserId: me.id,
-      meta: { from: existing.name, to: name, slug },
     });
     return { ok: true };
   } catch (err) {

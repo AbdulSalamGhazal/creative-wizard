@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { totalsTo100 } from "@/price-structure/actual/ad-shares";
 import { platformEnum, storeFieldTypeEnum } from "@/lib/enums";
 import { SORT_DIRS, csvEnum, csvList } from "@/validators/shared";
 import { ORDER_STAGES } from "@/store/order-status";
@@ -158,6 +159,20 @@ export const storeAdLinksSchema = z.object({
   storeProductId: z.string().uuid(),
   libraryProductIds: z.array(z.string().uuid()).max(200),
 });
+/**
+ * Who shares one advertised (Library) product's spend (2026-12-24, Ad costs):
+ * by revenue (no percentages), or by typed percentages adding to 100. No
+ * parts = the spend belongs to no product.
+ */
+export const storeAdSharingSchema = z
+  .object({
+    libraryProductId: z.string().uuid(),
+    by: z.enum(["revenue", "percent"]),
+    parts: z.array(z.object({ storeProductId: z.string().uuid(), pct: z.number().finite().min(0).max(100).nullable() })).max(100),
+  })
+  .refine((v) => new Set(v.parts.map((p) => p.storeProductId)).size === v.parts.length, "A product is in the list twice")
+  .refine((v) => v.by === "revenue" || v.parts.every((p) => p.pct !== null), "Give every product a percentage")
+  .refine((v) => v.by === "revenue" || v.parts.length === 0 || totalsTo100(v.parts.map((p) => p.pct ?? 0)), "The percentages must add up to 100%");
 /** The Products sheet, pasted (text) — an uploaded file arrives as FormData. */
 export const storeProductSheetTextSchema = z.object({ text: z.string().min(1, "Paste some rows first").max(2_000_000) });
 

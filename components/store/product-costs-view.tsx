@@ -58,6 +58,8 @@ import { productSheetCsv } from "@/store/product-sheet";
  * Editing needs `config.store`; everyone else reads.
  */
 
+/** A Pricing product; `storeProductId` = the Store product Pricing picked it from. */
+type PlanProduct = { id: string; name: string; storeProductId: string | null };
 type Show = "all" | "nocost" | "new" | "unassigned";
 type Target = { productId: string } | { sku: string };
 type MoveTo = { productId: string } | { newName: string } | null;
@@ -75,7 +77,7 @@ export function ProductCostsView({
   list: StoreProductList;
   adSources: AdSourceRow[];
   /** The brand's Pricing products ("Plan product"); null when the viewer can't open Pricing. */
-  planProducts: Array<{ id: string; name: string }> | null;
+  planProducts: PlanProduct[] | null;
   today: string;
   canEdit: boolean;
 }) {
@@ -247,8 +249,6 @@ export function ProductCostsView({
         </DropdownMenu>
       </div>
 
-      <AdsNotLinked sources={adSources} />
-
       {canEdit && pickedList.length > 0 && (
         <div
           className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-md border border-brand/40 bg-surface px-3 py-2 text-sm shadow-sm"
@@ -351,9 +351,10 @@ export function ProductCostsView({
                     {open && p.skus.length === 0 && (
                       <tr className="border-b border-line">
                         <td />
-                        <td colSpan={planProducts ? 7 : 6} className="py-2 pr-3 pl-6 text-xs text-ink-2">
+                        <td colSpan={2} className="py-2 pr-3 pl-6 text-xs text-ink-2">
                           No SKU yet. Tick SKUs elsewhere and move them here.
                         </td>
+                        <RestCells hasPlanColumn={planProducts !== null} />
                       </tr>
                     )}
                   </Fragment>
@@ -363,9 +364,10 @@ export function ProductCostsView({
                 <>
                   <tr className="border-b border-line bg-warn/5">
                     <td />
-                    <td colSpan={planProducts ? 7 : 6} className="py-2 pr-3 text-warn">
+                    <td colSpan={2} className="py-2 pr-3 text-warn">
                       Unassigned <span className="text-xs text-ink-2 tabular-nums">· {int(unassigned.length)} {unassigned.length === 1 ? "SKU" : "SKUs"}, tick them and move them to a product</span>
                     </td>
+                    <RestCells hasPlanColumn={planProducts !== null} />
                   </tr>
                   {unassigned.map((s) => (
                     <SkuRow
@@ -398,6 +400,23 @@ export function ProductCostsView({
       {canEdit && <BulkSheet open={bulkOpen} onClose={() => setBulkOpen(false)} onTemplate={downloadTemplate} />}
       {canEdit && <NewProductSheet open={creating} onClose={() => setCreating(false)} />}
     </div>
+  );
+}
+
+/**
+ * The columns after the cost on a row that is a sentence. One `colSpan` over
+ * them all counted the columns hidden at this width too, and a fixed table
+ * then drew them empty and squeezed the names.
+ */
+function RestCells({ hasPlanColumn }: { hasPlanColumn: boolean }) {
+  return (
+    <>
+      <td className="hidden @lg/main:table-cell" />
+      {hasPlanColumn && <td className="hidden @3xl/main:table-cell" />}
+      <td className="hidden @lg/main:table-cell" />
+      <td className="hidden @3xl/main:table-cell" />
+      <td />
+    </>
   );
 }
 
@@ -651,7 +670,7 @@ function ProductMenu({
 }: {
   product: StoreProductRow;
   products: StoreProductRow[];
-  planProducts: Array<{ id: string; name: string }> | null;
+  planProducts: PlanProduct[] | null;
   onAds: () => void;
 }) {
   const [, start] = useTransition();
@@ -673,7 +692,7 @@ function ProductMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={onAds}>Ads from…</DropdownMenuItem>
-          {planProducts && planProducts.length > 0 && (
+          {planProducts && planProducts.length > 0 && !planProducts.some((pp) => pp.storeProductId === product.id) && (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>Plan product</DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
@@ -737,7 +756,9 @@ function RenameSheet({ open, product, onClose }: { open: boolean; product: Store
       <SheetContent side="right" className="w-[min(26rem,100vw)] gap-0 sm:max-w-none">
         <SheetHeader className="border-b border-line pr-12">
           <SheetTitle>Rename</SheetTitle>
-          <SheetDescription dir="auto">{product.name}</SheetDescription>
+          <SheetDescription>
+            <bdi className="font-medium text-ink">{product.name}</bdi>. The Library and Pricing show the new name too.
+          </SheetDescription>
         </SheetHeader>
         <form
           className="space-y-3 px-4 py-4"
@@ -789,18 +810,6 @@ function AdsFromCell({ product, canEdit, onOpen }: { product: StoreProductRow; c
   );
 }
 
-/** Library products with spend in the last 30 days that no product claims yet. */
-function AdsNotLinked({ sources }: { sources: AdSourceRow[] }) {
-  const loose = sources.filter((s) => s.linkedTo.length === 0 && s.spend30Usd > 0);
-  if (loose.length === 0) return null;
-  const total = loose.reduce((t, s) => t + s.spend30Usd, 0);
-  return (
-    <Callout tone="warn">
-      Ad spend not linked to a product: {loose.map((s) => s.name).join(", ")} ({usd0(total)} in the last 30 days). Use “Ads from” on each product.
-    </Callout>
-  );
-}
-
 /** Pick the Library products whose ad spend belongs to a product. */
 function AdsSheet({
   product,
@@ -831,16 +840,18 @@ function AdsSheet({
         <SheetHeader className="border-b border-line pr-12">
           <SheetTitle>Ads from</SheetTitle>
           <SheetDescription>
-            Which Library products advertise <bdi className="font-medium text-ink">{product.name}</bdi>? One linked to several products is shared by their sales.
+            Which Library products advertise <bdi className="font-medium text-ink">{product.name}</bdi>? One on several products is shared by their sales, or by percentages set under Ad costs.
           </SheetDescription>
         </SheetHeader>
         {sources.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-ink-2">No Library products yet. Add them on Library → Products.</p>
+          <p className="px-4 py-4 text-sm text-ink-2">No Library products yet. Pick them on Library → Products.</p>
         ) : (
           <ul className="divide-y divide-line px-4">
             {sources.map((src) => {
               const others = src.linkedTo.filter((id) => id !== product.id).map((id) => nameOf.get(id) ?? "another product");
               const on = chosen.has(src.id);
+              // Its typed percentages no longer add up once its list changes.
+              const resets = src.typed && on !== src.linkedTo.includes(product.id);
               return (
                 <li key={src.id}>
                   <label className={cn("flex items-center gap-3 py-2.5", canEdit && "cursor-pointer")}>
@@ -871,9 +882,10 @@ function AdsSheet({
                               <bdi>{n}</bdi>
                             </Fragment>
                           ))}
-                          {on ? " · shared by sales" : ""}
+                          {on ? (src.typed && !resets ? " · shared by percentage" : " · shared by sales") : ""}
                         </span>
                       )}
+                      {resets && <span className="block text-xs text-warn">Its percentages are cleared; set them again under Ad costs.</span>}
                     </span>
                     <span className="shrink-0 text-xs text-ink-2 tabular-nums">{usd0(src.spend30Usd)} · 30d</span>
                   </label>
@@ -900,8 +912,17 @@ function AdsSheet({
 const NO_PLAN = "__none__";
 
 /** "Plan product": the Pricing product this product counts toward in the plan. */
-function PlanProductSelect({ product, planProducts, canEdit }: { product: StoreProductRow; planProducts: Array<{ id: string; name: string }>; canEdit: boolean }) {
+function PlanProductSelect({ product, planProducts, canEdit }: { product: StoreProductRow; planProducts: PlanProduct[]; canEdit: boolean }) {
   const [pending, start] = useTransition();
+  // Picked in Pricing itself: that is the answer, and Pricing is where it changes.
+  const picked = planProducts.find((p) => p.storeProductId === product.id);
+  if (picked) {
+    return (
+      <span className="block truncate text-xs text-ink-2" title="Picked in Pricing" dir="auto">
+        {picked.name}
+      </span>
+    );
+  }
   const current = product.planProductId && planProducts.some((p) => p.id === product.planProductId) ? product.planProductId : NO_PLAN;
   if (!canEdit) {
     return <span className="block truncate text-xs text-ink-2">{planProducts.find((p) => p.id === current)?.name ?? "—"}</span>;

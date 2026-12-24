@@ -11,10 +11,21 @@ import {
 } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
 import { todayIso } from "@/lib/date-presets";
+import { addDays } from "@/lib/period";
 import { costSpendByDay } from "@/lib/budget-costs";
 import { extraCostsInRange } from "@/db/queries/budget-costs";
 import { brandUsdToSar } from "@/db/queries/fx";
-import { lineProductKey, lineStoreProductId, lineUnitCost } from "@/db/queries/store-costs";
+import {
+  lineProductKey,
+  lineStoreProductId,
+  lineUnitCost,
+  storeProductOptions,
+  type AdSourceRow,
+} from "@/db/queries/store-costs";
+import { brandSettings, listVersions, withBrandSettings } from "@/db/queries/price-structure";
+import { isTyped } from "@/price-structure/actual/ad-shares";
+import { computeActual } from "@/price-structure/actual/engine";
+import { blankVersionData } from "@/price-structure/engine/sample";
 import { attrNum, IS_LOST_SQL } from "@/db/queries/store-insights";
 import { ORDER_STATUS_FIELD_KEY } from "@/store/order-status";
 import { SAUDI_VAT_RATE } from "@/store/vat";
@@ -209,15 +220,17 @@ export async function actualFacts(from: string, to: string): Promise<ActualFacts
     todayIso(),
     await brandUsdToSar(acct),
   );
-  const adLinks = await db
+  const adLinkRows = await db
     .select({
       libraryProductId: storeProductAdLinks.libraryProductId,
       storeProductId: storeProductAdLinks.storeProductId,
       storeProductName: storeProducts.name,
+      sharePct: storeProductAdLinks.sharePct,
     })
     .from(storeProductAdLinks)
     .innerJoin(storeProducts, eq(storeProducts.id, storeProductAdLinks.storeProductId))
     .where(eq(storeProductAdLinks.accountId, acct));
+  const adLinks = adLinkRows.map((l) => ({ ...l, sharePct: l.sharePct === null ? null : Number(l.sharePct) }));
   const planLinkRows = await db
     .select({ storeProductId: storeProducts.id, planProductId: storeProducts.planProductId })
     .from(storeProducts)
@@ -286,4 +299,74 @@ async function actualAdSpend(acct: string, from: string, to: string): Promise<Ad
     )
     .groupBy(creatives.productId, products.name, performanceRecords.date);
   return rows.map((r) => ({ productId: r.productId, productName: r.productName, day: String(r.day).slice(0, 10), spendUsd: Number(r.spend) }));
+}
+
+/** One advertised (Library) product on the Ad costs view. */
+export interface AdCostRow {
+  id: string;
+  name: string;
+  archived: boolean;
+  /** USD, raw (every platform, nothing excluded). */
+  spendUsd: number;
+  /**
+   * Whose spend it is: typed percentages, by net revenue, tied by the name
+   * alone (no list saved yet), or nobody's.
+   */
+  by: "typed" | "revenue" | "name" | "none";
+  /** `pct` only when typed; a name-tied part can be an Unassigned SKU (`storeProductId` null). */
+  parts: Array<{ storeProductId: string | null; name: string; pct: number | null; netRevenue: number }>;
+}
+
+export interface AdCosts {
+  from: string;
+  to: string;
+  rows: AdCostRow[];
+  /** Every store product with its net revenue in the range (SAR): what an edit shares by. */
+  products: Array<{ id: string; name: string; netRevenue: number }>;
+}
+
+/**
+ * Store → Products → Ad costs (2026-12-24): every advertised product with
+ * spend or a saved list over the 30 days to `today`, and the store products
+ * its spend is charged to — read off Pricing's own CML computation
+ * (`computeActual`), so the view can't disagree with it. The name tie needs a
+ * Pricing version: the most recently opened, as Pricing opens it.
+ */
+export async function adCosts(sources: readonly AdSourceRow[], today: string): Promise<AdCosts> {
+  const acct = await getActiveAccountId();
+  const from = addDays(today, -29);
+  const facts = await actualFacts(from, today);
+  const version = (await listVersions(acct))[0]?.data ?? withBrandSettings(blankVersionData(), await brandSettings(acct));
+  const actual = computeActual(facts, version, null);
+  const revenue = new Map(actual.products.map((p) => [p.key, p.revenue]));
+  const byName = new Map(actual.adSharing.filter((s) => s.by === "name").map((s) => [s.productId, s]));
+  const options = await storeProductOptions();
+  const known = new Set(options.map((o) => o.id));
+  const links = new Map<string, typeof facts.adLinks>();
+  for (const l of facts.adLinks) links.set(l.libraryProductId, [...(links.get(l.libraryProductId) ?? []), l]);
+  const rows = sources.flatMap((s): AdCostRow[] => {
+    const own = links.get(s.id) ?? [];
+    if (own.length === 0 && s.spend30Usd <= 0) return [];
+    const base = { id: s.id, name: s.name, archived: s.archived, spendUsd: s.spend30Usd };
+    if (own.length > 0) {
+      const typed = isTyped(own.map((l) => ({ id: l.storeProductId, pct: l.sharePct })));
+      const parts = own.map((l) => ({
+        storeProductId: l.storeProductId,
+        name: l.storeProductName,
+        pct: typed ? l.sharePct : null,
+        netRevenue: revenue.get(l.storeProductId) ?? 0,
+      }));
+      return [{ ...base, by: typed ? "typed" : "revenue", parts }];
+    }
+    const tied = byName.get(s.id);
+    if (!tied) return [{ ...base, by: "none", parts: [] }];
+    const parts = tied.parts.map((p) => ({
+      storeProductId: known.has(p.key) ? p.key : null,
+      name: p.name,
+      pct: null,
+      netRevenue: revenue.get(p.key) ?? 0,
+    }));
+    return [{ ...base, by: "name", parts }];
+  });
+  return { from, to: today, rows, products: options.map((o) => ({ ...o, netRevenue: revenue.get(o.id) ?? 0 })) };
 }

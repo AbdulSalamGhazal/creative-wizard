@@ -12,6 +12,7 @@ import { todayIso } from "@/lib/date-presets";
 import { isolate } from "@/lib/bidi";
 import {
   storeAdLinksSchema,
+  storeAdSharingSchema,
   storePlanProductSchema,
   storeCostsSchema,
   storeProductCreateSchema,
@@ -36,11 +37,14 @@ import {
   libraryProductsInAccount,
   replaceStoreCost,
   setAdLinks,
+  setAdSharing,
+  storeProductsInAccount,
   setPlanProduct,
   type StoreProductList,
 } from "@/db/queries/store-costs";
 import { readProductSheet, type SheetChanges } from "@/store/product-sheet";
 import { brandPricingProducts } from "@/db/queries/price-structure";
+import { libraryProductOf } from "@/db/queries/products";
 import type { StoreValidationError } from "@/store/errors";
 
 /**
@@ -66,6 +70,8 @@ function revalidateSafe() {
     revalidatePath("/store/products");
     revalidatePath("/price-structure/cml");
     revalidatePath("/price-structure/plan");
+    // Its products carry these names (2026-12-24).
+    revalidatePath("/library");
   } catch (err) {
     console.warn("revalidatePath after a product change failed:", err);
   }
@@ -118,7 +124,8 @@ export async function setStoreCosts(input: unknown): Promise<StoreCostResult & {
 /**
  * Set a store product's "Ads from" (2026-12-04): the Library products whose
  * ad spend belongs to it. A Library product on several store products splits
- * its spend between them by net revenue (Pricing · Actual).
+ * its spend between them by net revenue, or by the percentages typed on the
+ * Ad costs view (which a change of its list here clears).
  */
 export async function setStoreProductAdLinks(input: unknown): Promise<StoreCostResult> {
   try {
@@ -135,6 +142,35 @@ export async function setStoreProductAdLinks(input: unknown): Promise<StoreCostR
     await db.transaction((tx) => setAdLinks(tx, acct, p.id, ids));
     revalidateSafe();
     await auditProducts(me.id, `ads of “${p.name}” come from ${ids.length === 0 ? "nothing" : ids.map((i) => names.get(i)).join(", ")}`);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "store_products") };
+  }
+}
+
+/**
+ * Who shares one advertised (Library) product's spend, by revenue or by typed
+ * percentages (2026-12-24, Store → Products → Ad costs). What Pricing's CML
+ * charges each product from the next render on, for every range.
+ */
+export async function saveAdSharing(input: unknown): Promise<StoreCostResult> {
+  try {
+    const me = await requirePermission("config.store");
+    const parsed = storeAdSharingSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    const acct = await getActiveAccountId();
+    const { libraryProductId, by, parts } = parsed.data;
+    const lib = (await libraryProductsInAccount(acct, [libraryProductId])).get(libraryProductId);
+    if (lib === undefined) return { ok: false, error: STALE };
+    const names = await storeProductsInAccount(acct, parts.map((p) => p.storeProductId));
+    if (names.size !== parts.length) return { ok: false, error: STALE };
+    // One product takes it all either way, so it needs no typed 100%.
+    const typed = by === "percent" && parts.length > 1;
+    const rows = parts.map((p) => ({ storeProductId: p.storeProductId, pct: typed ? p.pct : null }));
+    await db.transaction((tx) => setAdSharing(tx, acct, libraryProductId, rows));
+    revalidateSafe();
+    const to = rows.map((r) => `“${names.get(r.storeProductId)}”${r.pct === null ? "" : ` ${r.pct}%`}`).join(", ");
+    await auditProducts(me.id, `ad costs of “${lib}” go to ${to || "no product"}${!typed && rows.length > 1 ? ", by revenue" : ""}`);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "store_products") };
@@ -198,9 +234,9 @@ export async function renameStoreProductAction(input: unknown): Promise<StoreCos
     const acct = await getActiveAccountId();
     const before = await storeProductInAccount(db, acct, parsed.data.id);
     if (!before) return { ok: false, error: STALE };
-    if (!(await renameStoreProduct(db, acct, parsed.data.id, parsed.data.name))) {
-      return { ok: false, error: `“${parsed.data.name}” is already a product. Merge into it instead.` };
-    }
+    const done = await db.transaction((tx) => renameStoreProduct(tx, acct, parsed.data.id, parsed.data.name));
+    if (done === "store") return { ok: false, error: `“${parsed.data.name}” is already a product. Merge into it instead.` };
+    if (done === "library") return { ok: false, error: `The Library already has another product called “${parsed.data.name}”. Choose another name.` };
     revalidateSafe();
     await auditProducts(me.id, `renamed “${before.name}” to “${parsed.data.name}”`);
     return { ok: true };
@@ -259,7 +295,11 @@ export async function mergeStoreProductsAction(input: unknown): Promise<StoreCos
     const acct = await getActiveAccountId();
     const [from, into] = [await storeProductInAccount(db, acct, parsed.data.fromId), await storeProductInAccount(db, acct, parsed.data.intoId)];
     if (!from || !into) return { ok: false, error: STALE };
-    await db.transaction((tx) => mergeStoreProducts(tx, acct, from.id, into.id));
+    // Pricing's products are picked by id: the one picked from the product that
+    // goes must keep what it sold (its document isn't rewritten from here).
+    const pricing = await brandPricingProducts(acct);
+    const heir = pricing.some((x) => x.storeProductId === into.id) ? undefined : pricing.find((x) => x.storeProductId === from.id);
+    await db.transaction((tx) => mergeStoreProducts(tx, acct, from.id, into.id, heir?.id ?? null));
     revalidateSafe();
     await auditProducts(me.id, `merged “${from.name}” into “${into.name}”`);
     return { ok: true };
@@ -276,6 +316,8 @@ export async function deleteStoreProductAction(input: unknown): Promise<StoreCos
     const acct = await getActiveAccountId();
     const p = await storeProductInAccount(db, acct, parsed.data.id);
     if (!p) return { ok: false, error: STALE };
+    const lib = await libraryProductOf(db, acct, p.id);
+    if (lib) return { ok: false, error: `The Library uses “${p.name}”. Delete it there first, or merge this product into another.` };
     if (!(await deleteEmptyStoreProduct(db, acct, p.id))) {
       return { ok: false, error: "Move its SKUs to another product first." };
     }

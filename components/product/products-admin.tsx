@@ -4,23 +4,28 @@ import {
   countCreativesPerProduct,
   countLandingPagesPerProduct,
   listProductsForAdmin,
+  storeProductsNotInLibrary,
   type ProductAdminRow,
 } from "@/db/queries/products";
+import Link from "@/components/nav/link";
 import { isoDate } from "@/lib/format";
 import { EmptyState } from "@/components/ui/empty-state";
-import { panelClass } from "@/components/ui/panel";
+import type { StoreProductOption } from "@/components/store/store-product-picker";
 
 /**
  * Products management section — the body of the former /admin/products page,
  * now hosted inside the merged Catalog tab. Every creative attaches to one
- * product. A product can be renamed; one nothing uses (no creative, no
- * landing page) can be deleted, the rest archived (2026-12, list 2.29).
+ * product. Products are created and named on Store → Products and picked here
+ * (2026-12-24); one from before keeps its own name until its Store product is
+ * picked. One nothing uses (no creative, no landing page) can be deleted, the
+ * rest archived (2026-12, list 2.29).
  */
 export async function ProductsAdmin() {
-  const [list, creativeCounts, pageCounts] = await Promise.all([
+  const [list, creativeCounts, pageCounts, options] = await Promise.all([
     listProductsForAdmin(),
     countCreativesPerProduct(),
     countLandingPagesPerProduct(),
+    storeProductsNotInLibrary(),
   ]);
 
   const active = list.filter((p) => p.status === "active");
@@ -28,18 +33,20 @@ export async function ProductsAdmin() {
 
   return (
     <div className="space-y-6">
-      <p className="text-ink-2 text-sm">
-        {active.length} active · {archived.length} archived. A product in use
-        can be archived; one with no creatives or landing pages can be deleted.
-      </p>
-
-      <div className={panelClass()}>
-        <ProductCreateForm />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-ink-2 text-sm">
+          {active.length} active · {archived.length} archived. Products are named on{" "}
+          <Link href="/store/products" className="text-brand hover:underline">
+            Store → Products
+          </Link>
+          .
+        </p>
+        <ProductCreateForm options={options} />
       </div>
 
-      <ProductTable title="Active" rows={active} counts={creativeCounts} pages={pageCounts} />
+      <ProductTable title="Active" rows={active} counts={creativeCounts} pages={pageCounts} options={options} />
       {archived.length > 0 && (
-        <ProductTable title="Archived" rows={archived} counts={creativeCounts} pages={pageCounts} />
+        <ProductTable title="Archived" rows={archived} counts={creativeCounts} pages={pageCounts} options={options} />
       )}
     </div>
   );
@@ -50,11 +57,13 @@ function ProductTable({
   rows,
   counts,
   pages,
+  options,
 }: {
   title: string;
   rows: ProductAdminRow[];
   counts: Map<string, number>;
   pages: Map<string, number>;
+  options: StoreProductOption[];
 }) {
   if (rows.length === 0) {
     return (
@@ -72,9 +81,8 @@ function ProductTable({
           <thead>
             <tr className="text-left text-label text-ink-2 border-b border-line bg-surface-2/40">
               <th className="font-medium px-3 py-2.5">Name</th>
-              <th className="font-medium px-3 py-2.5">Slug</th>
               <th className="font-medium px-3 py-2.5 text-right">Creatives</th>
-              <th className="font-medium px-3 py-2.5">Created</th>
+              <th className="hidden sm:table-cell font-medium px-3 py-2.5">Created</th>
               <th className="font-medium px-3 py-2.5 text-right"></th>
             </tr>
           </thead>
@@ -88,19 +96,18 @@ function ProductTable({
                     : "hover:bg-surface-2/60 transition-colors"
                 }
               >
-                <td className="px-3 py-2.5 text-ink">{r.name}</td>
-                <td className="px-3 py-2.5 font-mono text-ink-2 text-xs">
-                  {r.slug}
-                </td>
+                <td className="px-3 py-2.5 text-left text-ink" dir="auto">{r.name}</td>
                 <td className="px-3 py-2.5 text-right text-ink-2">
                   {counts.get(r.id) ?? 0}
                 </td>
-                <td className="px-3 py-2.5 text-ink-3">{isoDate(r.createdAt)}</td>
+                <td className="hidden sm:table-cell px-3 py-2.5 text-ink-3">{isoDate(r.createdAt)}</td>
                 <td className="px-3 py-2.5 text-right">
                   <ProductRowActions
                     productId={r.id}
                     name={r.name}
                     status={r.status}
+                    picked={r.storeProductId !== null}
+                    options={options}
                     creatives={counts.get(r.id) ?? 0}
                     landingPages={pages.get(r.id) ?? 0}
                   />

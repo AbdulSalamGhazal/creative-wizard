@@ -4,6 +4,7 @@ import {
   storeChannelMappings,
   storeOrderItems,
   storeOrders,
+  storeProducts,
   storeSourceMappings,
 } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
@@ -16,12 +17,16 @@ import {
   SECTION_LENSES,
   SECTION_LENS_KEYS,
   type BreakdownValue,
+  type CodSource,
+  type HourCell,
   type LensSums,
   type LensValue,
+  type PayDay,
+  type PayKind,
   type ProductTotals,
   type SectionLens,
 } from "@/lib/store-insights";
-import { lineProductKey, lineUnitCost } from "@/db/queries/store-costs";
+import { lineProductKey, lineStoreProductId, lineUnitCost } from "@/db/queries/store-costs";
 import { SAUDI_VAT_RATE } from "@/store/vat";
 import { ORDER_STATUS_FIELD_KEY } from "@/store/order-status";
 import { CONNECTOR_CUSTOMER_KEYS } from "@/lib/connector/map-order";
@@ -34,7 +39,7 @@ import { CONNECTOR_CUSTOMER_KEYS } from "@/lib/connector/map-order";
  * and money plans are Budget's; mixing them here is what turns a clean fact
  * table into a second, disagreeing reconciliation.
  *
- * TWO scans per render, both bounded by the resolved date range and both
+ * The trend and "Break down by" are TWO scans, both bounded by the resolved date range and both
  * account-scoped (§4.1): the per-day series, and ONE GROUP BY over the chosen
  * dimension. `lib/db.ts` is `max: 1`, so every extra query is a serial
  * round-trip — the breakdown is never fetched per value, and the page's KPIs
@@ -247,6 +252,19 @@ const statusSlug = sql`LOWER(COALESCE(${storeOrders.attributes} ->> ${ORDER_STAT
 export const IS_CANCELLED_SQL = sql`(${statusSlug} LIKE '%cancel%' OR ${statusSlug} = 'deleted')`;
 export const IS_REFUNDED_SQL = sql`(NOT ${IS_CANCELLED_SQL} AND (${statusSlug} LIKE '%refund%' OR ${statusSlug} LIKE '%restor%'))`;
 export const IS_LOST_SQL = sql`(${IS_CANCELLED_SQL} OR ${IS_REFUNDED_SQL})`;
+const IS_DELIVERED_SQL = sql`${statusSlug} = 'delivered'`;
+/** Shipped or out for delivery — `orderStatusStage`'s `on_the_way`. */
+const IS_ON_THE_WAY_SQL = sql`(NOT ${IS_LOST_SQL} AND (${statusSlug} = 'shipped' OR ${statusSlug} LIKE '%delivering%'))`;
+
+/**
+ * COD or prepaid: Salla's own `payment_type`, else read off the method (an
+ * upload may carry only that). NULL = neither says, or nothing is paid yet.
+ */
+const payKindSql = sql`CASE
+  WHEN LOWER(${storeOrders.attributes} ->> 'payment_type') IN ('cod', 'prepaid') THEN LOWER(${storeOrders.attributes} ->> 'payment_type')
+  WHEN LOWER(${storeOrders.attributes} ->> 'payment_method') = 'cod' THEN 'cod'
+  WHEN COALESCE(LOWER(${storeOrders.attributes} ->> 'payment_method'), '') NOT IN ('', 'waiting') THEN 'prepaid'
+END`;
 
 /**
  * Who placed an order, for new-vs-returning: the phone (the feed writes it
@@ -268,8 +286,12 @@ END`;
 export interface StoreInsightsKpis {
   orders: number;
   revenue: number;
+  /** Revenue without cancelled, deleted and returned orders ("Revenue kept"). */
+  keptRevenue: number;
   cancelled: number;
   refunded: number;
+  delivered: number;
+  onTheWay: number;
   /** Orders whose customer had ordered before (ANY earlier order of the brand). */
   returningOrders: number;
   returningRevenue: number;
@@ -325,6 +347,8 @@ export async function storeInsightsKpis(
       SELECT ${storeOrders.totalAmount} AS t,
              ${IS_CANCELLED_SQL} AS cancelled,
              ${IS_REFUNDED_SQL} AS refunded,
+             ${IS_DELIVERED_SQL} AS delivered,
+             ${IS_ON_THE_WAY_SQL} AS on_the_way,
              ${customerKey} AS ck,
              seq.n,
              ${attrExpr("coupon_code")} AS coupon,
@@ -337,6 +361,9 @@ export async function storeInsightsKpis(
            COALESCE(SUM(t), 0) AS revenue,
            count(*) FILTER (WHERE cancelled)::int AS cancelled,
            count(*) FILTER (WHERE refunded)::int AS refunded,
+           COALESCE(SUM(t) FILTER (WHERE NOT cancelled AND NOT refunded), 0) AS kept_revenue,
+           count(*) FILTER (WHERE delivered)::int AS delivered,
+           count(*) FILTER (WHERE on_the_way)::int AS on_the_way,
            count(*) FILTER (WHERE n > 1)::int AS returning_orders,
            COALESCE(SUM(t) FILTER (WHERE n > 1), 0) AS returning_revenue,
            count(*) FILTER (WHERE n = 1)::int AS new_orders,
@@ -356,8 +383,11 @@ export async function storeInsightsKpis(
   return {
     orders: n("orders"),
     revenue: n("revenue"),
+    keptRevenue: n("kept_revenue"),
     cancelled: n("cancelled"),
     refunded: n("refunded"),
+    delivered: n("delivered"),
+    onTheWay: n("on_the_way"),
     returningOrders: n("returning_orders"),
     returningRevenue: n("returning_revenue"),
     newOrders: n("new_orders"),
@@ -471,7 +501,164 @@ export async function storeInsightsSections(
   return { lenses, total };
 }
 
+// ── COD vs prepaid, when customers order, bought together (2026-12-24) ───────
+
+/** Cities / platforms the COD section lists. */
+const COD_SOURCE_CAP = 8;
+
+export interface StoreInsightsPayment {
+  days: PayDay[];
+  /** Orders that are neither (no payment method, or not paid yet). */
+  unknownOrders: number;
+  /** COD orders by city and by mapped platform, most LOST first. */
+  codCities: CodSource[];
+  codPlatforms: CodSource[];
+}
+
+/** COD against prepaid per day, and where the lost COD orders come from — one scan. */
+export async function storeInsightsPayment(
+  from: string,
+  to: string,
+  f: StoreInsightsFilters = {},
+): Promise<StoreInsightsPayment> {
+  const acct = await getActiveAccountId();
+  const measures = sql`count(*)::int AS orders,
+           COALESCE(SUM(t), 0) AS revenue,
+           count(*) FILTER (WHERE lost)::int AS lost,
+           COALESCE(SUM(t) FILTER (WHERE lost), 0) AS lost_revenue,
+           count(*) FILTER (WHERE delivered)::int AS delivered,
+           count(*) FILTER (WHERE on_the_way)::int AS on_the_way`;
+  const codBy = (part: string, col: SQL) => sql`(
+    SELECT ${part}::text AS part, 'cod'::text AS kind, ${col} AS value, ${measures}
+      FROM base WHERE kind = 'cod' GROUP BY ${col}
+    HAVING count(*) FILTER (WHERE lost) > 0
+     ORDER BY count(*) FILTER (WHERE lost) DESC, count(*) DESC, 3 LIMIT ${COD_SOURCE_CAP})`;
+  const rows = await db.execute<Record<string, string | number | null>>(sql`
+    WITH base AS MATERIALIZED (
+      SELECT ${storeOrders.orderDate}::text AS day,
+             ${payKindSql} AS kind,
+             ${storeOrders.totalAmount} AS t,
+             ${IS_LOST_SQL} AS lost,
+             ${IS_DELIVERED_SQL} AS delivered,
+             ${IS_ON_THE_WAY_SQL} AS on_the_way,
+             ${attrExpr("city")} AS city,
+             ${platformBucket} AS platform
+        FROM ${filteredOrders(acct, from, to, f)}
+    )
+    (SELECT 'day'::text AS part, kind, day AS value, ${measures} FROM base GROUP BY kind, day)
+    UNION ALL ${codBy("city", sql`city`)}
+    UNION ALL ${codBy("platform", sql`platform`)}
+  `);
+  const out: StoreInsightsPayment = { days: [], unknownOrders: 0, codCities: [], codPlatforms: [] };
+  for (const r of rows) {
+    const n = (k: string) => Number(r[k] ?? 0);
+    if (r.part === "day") {
+      if (r.kind === null) out.unknownOrders += n("orders");
+      else {
+        out.days.push({
+          day: String(r.value),
+          kind: String(r.kind) as PayKind,
+          orders: n("orders"),
+          revenue: n("revenue"),
+          lost: n("lost"),
+          lostRevenue: n("lost_revenue"),
+          delivered: n("delivered"),
+          onTheWay: n("on_the_way"),
+        });
+      }
+    } else {
+      (r.part === "city" ? out.codCities : out.codPlatforms).push({
+        value: r.value === null ? null : String(r.value),
+        orders: n("orders"),
+        lost: n("lost"),
+        lostRevenue: n("lost_revenue"),
+      });
+    }
+  }
+  out.days.sort((a, b) => a.day.localeCompare(b.day));
+  const byLost = (a: CodSource, b: CodSource) => b.lost - a.lost || b.orders - a.orders;
+  out.codCities.sort(byLost);
+  out.codPlatforms.sort(byLost);
+  return out;
+}
+
+/** Orders per weekday and hour, Riyadh time. An uploaded order has no time and is not in it. */
+export async function storeInsightsHours(
+  from: string,
+  to: string,
+  f: StoreInsightsFilters = {},
+): Promise<HourCell[]> {
+  const acct = await getActiveAccountId();
+  const at = sql`(${storeOrders.orderedAt} AT TIME ZONE 'Asia/Riyadh')`;
+  const rows = await db.execute<Record<string, number>>(sql`
+    SELECT EXTRACT(DOW FROM ${at})::int AS dow, EXTRACT(HOUR FROM ${at})::int AS hour, count(*)::int AS orders
+      FROM ${filteredOrders(acct, from, to, f)}
+       AND ${storeOrders.orderedAt} IS NOT NULL
+     GROUP BY 1, 2
+  `);
+  return rows.map((r) => ({ dow: Number(r.dow), hour: Number(r.hour), orders: Number(r.orders) }));
+}
+
+/** How many pairs "Bought together" lists (user decision: the top ten). */
+export const PAIR_LIMIT = 10;
+
+export interface ProductPair {
+  /** The less-ordered of the two: the share below is of ITS orders. */
+  key: string;
+  name: string;
+  withKey: string;
+  withName: string;
+  /** Orders that hold both. */
+  together: number;
+  /** Orders that hold `key`. */
+  orders: number;
+}
+
+/**
+ * A line's PRODUCT for grouping: its Store product, else its own SKU (or
+ * name). Two colours of one product are one product, never a pair.
+ */
+const lineGroupKey = sql`COALESCE(${lineStoreProductId}::text, 'sku:' || ${lineProductKey})`;
+const lineGroupName = sql`COALESCE(
+  (SELECT p.name FROM ${storeProducts} p WHERE p.id = ${lineStoreProductId}),
+  ${storeOrderItems.name}, ${storeOrderItems.sku})`;
+
+/** The product pairs most often in one order, over the filtered range. */
+export async function storeInsightsPairs(
+  from: string,
+  to: string,
+  f: StoreInsightsFilters = {},
+): Promise<ProductPair[]> {
+  const acct = await getActiveAccountId();
+  const rows = await db.execute<Record<string, string | number>>(sql`
+    WITH l AS MATERIALIZED (
+      SELECT ${storeOrderItems.storeOrderId} AS oid, ${lineGroupKey} AS g, MAX(${lineGroupName}) AS name
+        FROM ${storeOrderItems},
+             ${filteredOrders(acct, from, to, f)}
+         AND ${storeOrderItems.storeOrderId} = ${storeOrders.id}
+         AND ${storeOrderItems.accountId} = ${acct}
+         AND ${lineProductKey} IS NOT NULL
+       GROUP BY 1, 2
+    ), n AS (SELECT g, MAX(name) AS name, count(*)::int AS orders FROM l GROUP BY g),
+    pairs AS (
+      SELECT a.g AS ga, b.g AS gb, count(*)::int AS together
+        FROM l a JOIN l b ON b.oid = a.oid AND a.g < b.g
+       GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2 LIMIT ${PAIR_LIMIT}
+    )
+    SELECT ga, gb, together, x.name AS na, x.orders AS oa, y.name AS nb, y.orders AS ob
+      FROM pairs JOIN n x ON x.g = ga JOIN n y ON y.g = gb
+     ORDER BY together DESC, ga, gb
+  `);
+  return rows.map((r) => {
+    const a = { key: String(r.ga), name: String(r.na ?? r.ga), orders: Number(r.oa) };
+    const b = { key: String(r.gb), name: String(r.nb ?? r.gb), orders: Number(r.ob) };
+    const [less, more] = a.orders <= b.orders ? [a, b] : [b, a];
+    return { ...less, withKey: more.key, withName: more.name, together: Number(r.together) };
+  });
+}
+
 export interface StoreInsightsProduct {
+  /** The product's group key (its Store product, else its SKU), or a SKU's own key. */
   key: string;
   sku: string | null;
   name: string | null;
@@ -479,12 +666,11 @@ export interface StoreInsightsProduct {
   orders: number;
   /** Line totals incl. VAT, SAR. */
   sales: number;
-  /** Units in orders later cancelled, deleted or refunded. */
+  /** Units in orders later cancelled, deleted or returned. */
   lostUnits: number;
-  costedSalesExVat: number;
-  cogs: number;
-  unitsWithoutCost: number;
   markdown: number;
+  /** The SKUs it holds, most sold first; empty for a SKU row. */
+  skus: StoreInsightsProduct[];
 }
 
 export interface StoreInsightsProducts {
@@ -496,57 +682,69 @@ export interface StoreInsightsProducts {
 
 /**
  * Products over the FILTERED range — the same orders as the tiles, unlike
- * `storeTopProducts` (unfiltered, for the MCP). One GROUP BY with a grand
- * total via GROUPING SETS, so the margin tile and the table come from one
- * scan. Gross profit = costed sales BEFORE VAT − the cost in force on each
- * order's date (store.md); an uncosted line is outside both, never guessed.
+ * `storeTopProducts` (unfiltered, for the MCP). Rows are the user's own
+ * products (Store → Products), each holding its SKUs; a SKU no product holds
+ * is a row of its own (2026-12-24). Rows, SKUs and the grand total come from
+ * one scan. The COSTS (gross profit) left the page the same day and are read
+ * only when asked (`costs`, the MCP): each is a subquery per line.
  */
 export async function storeInsightsProducts(
   from: string,
   to: string,
   f: StoreInsightsFilters = {},
-  limit = 20,
+  { limit = 20, costs = false }: { limit?: number; costs?: boolean } = {},
 ): Promise<StoreInsightsProducts> {
   const acct = await getActiveAccountId();
-  const hasCost = sql`${lineUnitCost} IS NOT NULL`;
+  const unitCost = costs ? lineUnitCost : sql`NULL::numeric`;
   const rows = await db.execute<Record<string, string | number | null>>(sql`
     WITH lines AS MATERIALIZED (
-      SELECT ${lineProductKey} AS k,
-             ${storeOrderItems.sku} AS sku,
-             ${storeOrderItems.name} AS name,
-             ${storeOrderItems.storeOrderId} AS oid,
-             ${storeOrderItems.quantity} AS q,
-             COALESCE(${storeOrderItems.lineTotalSar}, 0) AS sales,
-             ${IS_LOST_SQL} AS lost,
-             CASE WHEN ${hasCost} THEN COALESCE(${storeOrderItems.lineTotalSar}, 0) / ${1 + SAUDI_VAT_RATE} END AS costed_ex,
-             CASE WHEN ${hasCost} THEN ${storeOrderItems.quantity} * ${lineUnitCost} END AS cogs,
-             GREATEST(COALESCE(${storeOrderItems.originalUnitPriceSar} - ${storeOrderItems.unitPriceSar}, 0), 0) * ${storeOrderItems.quantity} AS markdown
-        -- A comma join: the filtered set's own LEFT JOINs bind to store_orders,
-        -- and the line ↔ order condition rides its WHERE.
-        FROM ${storeOrderItems},
-             ${filteredOrders(acct, from, to, f)}
-         AND ${storeOrderItems.storeOrderId} = ${storeOrders.id}
-         AND ${storeOrderItems.accountId} = ${acct}
+      SELECT li.*,
+             CASE WHEN uc IS NOT NULL THEN sales / ${1 + SAUDI_VAT_RATE} END AS costed_ex,
+             q * uc AS cogs
+        FROM (
+          SELECT ${lineGroupKey} AS g,
+                 ${lineGroupName} AS gname,
+                 ${lineProductKey} AS k,
+                 ${storeOrderItems.sku} AS sku,
+                 ${storeOrderItems.name} AS name,
+                 ${storeOrderItems.storeOrderId} AS oid,
+                 ${storeOrderItems.quantity} AS q,
+                 COALESCE(${storeOrderItems.lineTotalSar}, 0) AS sales,
+                 ${IS_LOST_SQL} AS lost,
+                 ${unitCost} AS uc,
+                 GREATEST(COALESCE(${storeOrderItems.originalUnitPriceSar} - ${storeOrderItems.unitPriceSar}, 0), 0) * ${storeOrderItems.quantity} AS markdown
+            -- A comma join: the filtered set's own LEFT JOINs bind to store_orders,
+            -- and the line ↔ order condition rides its WHERE.
+            FROM ${storeOrderItems},
+                 ${filteredOrders(acct, from, to, f)}
+             AND ${storeOrderItems.storeOrderId} = ${storeOrders.id}
+             AND ${storeOrderItems.accountId} = ${acct}
+        ) li
+    ), top AS (
+      SELECT g FROM lines GROUP BY g ORDER BY SUM(q) DESC NULLS LAST, g LIMIT ${limit}
     )
-    SELECT GROUPING(k) AS is_total, k, MAX(sku) AS sku, MAX(name) AS name,
-           COALESCE(SUM(q), 0)::int AS units,
-           count(DISTINCT oid)::int AS orders,
-           COALESCE(SUM(sales), 0) AS sales,
-           COALESCE(SUM(q) FILTER (WHERE lost), 0)::int AS lost_units,
-           COALESCE(SUM(costed_ex), 0) AS costed_ex,
-           COALESCE(SUM(cogs), 0) AS cogs,
-           COALESCE(SUM(q) FILTER (WHERE costed_ex IS NULL), 0)::int AS units_without_cost,
-           COALESCE(SUM(markdown), 0) AS markdown
-      FROM lines
-     GROUP BY GROUPING SETS ((k), ())
-     ORDER BY GROUPING(k) DESC, SUM(q) DESC NULLS LAST, k
-     LIMIT ${limit + 1}
+    SELECT * FROM (
+      SELECT GROUPING(g, k) AS lvl, g, k, MAX(sku) AS sku, MAX(name) AS name, MAX(gname) AS gname,
+             COALESCE(SUM(q), 0)::int AS units,
+             count(DISTINCT oid)::int AS orders,
+             COALESCE(SUM(sales), 0) AS sales,
+             COALESCE(SUM(q) FILTER (WHERE lost), 0)::int AS lost_units,
+             COALESCE(SUM(costed_ex), 0) AS costed_ex,
+             COALESCE(SUM(cogs), 0) AS cogs,
+             COALESCE(SUM(q) FILTER (WHERE costed_ex IS NULL), 0)::int AS units_without_cost,
+             COALESCE(SUM(markdown), 0) AS markdown
+        FROM lines
+       GROUP BY GROUPING SETS ((g, k), (g), ())
+    ) x
+     WHERE lvl = 3 OR g IN (SELECT g FROM top) OR (g IS NULL AND EXISTS (SELECT 1 FROM top WHERE top.g IS NULL))
+     ORDER BY lvl DESC, units DESC, k
   `);
   const [bare] = await db.execute<{ n: number }>(sql`
     SELECT count(*)::int AS n FROM ${filteredOrders(acct, from, to, f)}
        AND NOT EXISTS (SELECT 1 FROM ${storeOrderItems} WHERE ${storeOrderItems.storeOrderId} = ${storeOrders.id})
   `);
   const num = (v: string | number | null | undefined) => Number(v ?? 0);
+  const text = (v: string | number | null | undefined) => (v == null ? null : String(v));
   let total: ProductTotals = {
     units: 0,
     sales: 0,
@@ -556,25 +754,43 @@ export async function storeInsightsProducts(
     markdown: 0,
   };
   const out: StoreInsightsProduct[] = [];
+  const byGroup = new Map<string | null, StoreInsightsProduct>();
+  // Rows arrive total → products → SKUs (`lvl` 3, 1, 0), most sold first.
   for (const r of rows) {
     const line = {
       units: num(r.units),
       sales: num(r.sales),
-      costedSalesExVat: Math.round(num(r.costed_ex) * 100) / 100,
-      cogs: num(r.cogs),
-      unitsWithoutCost: num(r.units_without_cost),
       markdown: num(r.markdown),
     };
-    if (Number(r.is_total) === 1) {
-      total = line;
-    } else {
-      out.push({
-        key: String(r.k),
-        sku: r.sku === null ? null : String(r.sku),
-        name: r.name === null ? null : String(r.name),
+    const g = text(r.g);
+    if (Number(r.lvl) === 3) {
+      total = {
+        ...line,
+        costedSalesExVat: Math.round(num(r.costed_ex) * 100) / 100,
+        cogs: num(r.cogs),
+        unitsWithoutCost: num(r.units_without_cost),
+      };
+    } else if (Number(r.lvl) === 1) {
+      const row: StoreInsightsProduct = {
+        key: g ?? "(no SKU or name)",
+        sku: null,
+        name: text(r.gname),
         orders: num(r.orders),
         lostUnits: num(r.lost_units),
         ...line,
+        skus: [],
+      };
+      byGroup.set(g, row);
+      out.push(row);
+    } else {
+      byGroup.get(g)?.skus.push({
+        key: `${g ?? ""}|${text(r.k) ?? ""}`,
+        sku: text(r.sku),
+        name: text(r.name),
+        orders: num(r.orders),
+        lostUnits: num(r.lost_units),
+        ...line,
+        skus: [],
       });
     }
   }

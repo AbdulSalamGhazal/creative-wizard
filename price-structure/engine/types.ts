@@ -64,7 +64,10 @@ export interface Offer {
 
 export interface Product {
   id: string;
+  /** The Store product's name once `storeProductId` is set (every read puts it back). */
   name: string;
+  /** The Store product it was picked from (2026-12-24); absent = from before, not picked yet. */
+  storeProductId?: string;
   /** Optional. */
   sku: string;
   /** SAR, ≥ 0. */

@@ -10,6 +10,7 @@ import {
   resolveDimension,
   share,
   valueLabel,
+  type InsightDimension,
 } from "@/lib/store-insights";
 import { UNATTRIBUTED } from "@/store/sources";
 import { UNMAPPED_CHANNEL } from "@/store/channels";
@@ -46,13 +47,21 @@ const FIELDS: StoreField[] = [
 describe("insightDimensions", () => {
   it("derives the list from the config — system-required, customs, then lenses", () => {
     expect(insightDimensions(FIELDS).map((d) => d.key)).toEqual([
-      "utm_source",
       "channel",
       "coupon",
       "city",
       PLATFORM_LENS,
       CHANNEL_LENS,
     ]);
+  });
+
+  it("never offers a raw UTM field or Salla's source: Attribution's question", () => {
+    const keys = insightDimensions([
+      ...FIELDS,
+      field("utm_campaign", "UTM campaign"),
+      field("salla_source", "Salla source"),
+    ]).map((d) => d.key);
+    expect(keys.filter((k) => k.startsWith("utm_") || k === "salla_source")).toEqual([]);
   });
 
   it("never offers a CORE field — identity, the trend's own axis, the measure", () => {
@@ -82,8 +91,8 @@ describe("insightDimensions", () => {
 describe("resolveDimension", () => {
   const dims = insightDimensions(FIELDS);
 
-  it("defaults to UTM source", () => {
-    expect(resolveDimension(undefined, dims)?.key).toBe("utm_source");
+  it("defaults to the mapped platform", () => {
+    expect(resolveDimension(undefined, dims)?.key).toBe(PLATFORM_LENS);
   });
 
   it("honours a valid ?by=", () => {
@@ -94,12 +103,13 @@ describe("resolveDimension", () => {
   it("falls back when the stored dimension's field was DELETED", () => {
     const afterDelete = insightDimensions(FIELDS.filter((f) => f.key !== "coupon"));
     // A remembered `?by=coupon` must not scan a column nobody offers.
-    expect(resolveDimension("coupon", afterDelete)?.key).toBe("utm_source");
-    expect(resolveDimension("../etc/passwd", dims)?.key).toBe("utm_source");
+    expect(resolveDimension("coupon", afterDelete)?.key).toBe(PLATFORM_LENS);
+    expect(resolveDimension("../etc/passwd", dims)?.key).toBe(PLATFORM_LENS);
+    expect(resolveDimension("utm_source", dims)?.key).toBe(PLATFORM_LENS);
   });
 
-  it("falls back to the FIRST option when even UTM source is gone", () => {
-    const dims2 = insightDimensions(FIELDS.filter((f) => f.key !== "utm_source"));
+  it("falls back to the FIRST option without the platform lens", () => {
+    const dims2 = dims.filter((d) => d.key !== PLATFORM_LENS);
     expect(resolveDimension(undefined, dims2)?.key).toBe("channel");
   });
 
@@ -207,7 +217,8 @@ describe("foldTopValues", () => {
 
 describe("valueLabel", () => {
   const dims = insightDimensions(FIELDS);
-  const utm = dims.find((d) => d.key === "utm_source")!;
+  // An acronym label: not offered itself, but any field can have one.
+  const utm: InsightDimension = { key: "utm_code", label: "UTM source", kind: "field" };
   const platform = dims.find((d) => d.key === PLATFORM_LENS)!;
   const channel = dims.find((d) => d.key === CHANNEL_LENS)!;
 

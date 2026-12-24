@@ -82,9 +82,27 @@
   the sections add up to each other; the comparison adds three scans only
   when on. A rate's previous value is shown as itself ("23.0% before"), never
   as a % change of a %.
-- **The decision sections** (user-chosen 2026-11-27): Products and margin ·
+- **No profit on Insights** (user decision 2026-12-24: "It's not in its
+  place"). It lives in the order panel, Pricing · CML and the MCP. The tiles
+  are orders · revenue · revenue kept · AOV · delivery rate · cancelled or
+  returned · returning.
+- **Delivery rate = delivered ÷ (delivered + cancelled + returned + on the
+  way)** — `deliveryRate`, the one formula. On-the-way orders COUNT against
+  it (user: a late one is usually a return Salla hasn't updated). Orders not
+  shipped yet are in neither half. It is a reading, never Pricing's brand
+  delivery rate, which stays a setting.
+- **COD vs prepaid** (2026-12-24, `storeInsightsPayment`, one scan): share,
+  average order, delivery rate and SAR lost side by side, one of them over
+  time, and the cities and platforms that bring the LOST COD orders.
+  Prepaid = every order paid online; an order waiting for payment or with no
+  method is neither, counted beside the title.
+- **People read "Returned"**, never "Refunded"; the stored status slugs and
+  MCP keys stay `refunded`.
+- **The decision sections** (user-chosen 2026-11-27): Products ·
   How customers pay · Where orders end up · New and returning customers ·
-  Cities · Discounts and offers · Shipping companies. Six of them are ONE
+  Cities · Discounts and offers · Shipping companies; since 2026-12-24 also
+  Bought together (the ten pairs seen most, by the user's products) and When
+  customers order (weekday × hour, Riyadh time, timed orders only). Six of them are ONE
   scan (`storeInsightsSections`, a MATERIALIZED CTE grouped six ways, each
   lens capped at `SECTION_VALUE_CAP`); `foldSection` folds the tail into
   "Other" from the range total and always shows the "Not reported" bucket.
@@ -98,11 +116,14 @@
   phone, else `id:<salla_customer_id>`; it is a join key and is never shown.
   `history_from` (the brand's first order) is stated in the ⓘ because nothing
   before it can count.
-- **Gross profit on Insights** uses the Product-costs rule unchanged
-  (costed lines only, before VAT, cost in force on the order's day), over the
-  FILTERED orders (`storeInsightsProducts`, not `storeTopProducts`).
+- **Products on Insights are the user's own** (Store → Products), each
+  opening to its SKUs; a SKU no product holds stands alone. An order with two
+  colours of one product is ONE order of it. `storeInsightsProducts` reads
+  costs only when asked (`{ costs: true }`, the MCP).
 - **"Break down by" offers TEXT fields only, minus `BREAKDOWN_EXCLUDED_KEYS`**
-  (name, phone, email, tracking number, Salla customer id): personal data is
+  (name, phone, email, tracking number, Salla customer id) and minus the UTM
+  and source fields (`BREAKDOWN_ATTRIBUTION_KEYS`, 2026-12-24: Attribution's
+  question): personal data is
   never charted, and an ID is a row per order, not a breakdown. Numbers and
   dates are measures and the trend, never dimensions. A remembered `?by=`
   that is no longer offered falls back. A blank value is its own visible
@@ -316,7 +337,15 @@
   the Library products whose ad spend it carries (`store_product_ad_links`);
   a Library product on several products is split by their net revenue in
   the range (Pricing · CML); the page warns about Library products with
-  spend that no product claims. **"Plan product"** (2026-12-04): each
+  spend that no product claims. **The same links from the ads side** is the
+  page's second view, **Ad costs** (`?view=ads`, 2026-12-24): one row per
+  advertised product, who carries it, each share and its money over the last
+  30 days. A share is by net revenue, or TYPED (`share_pct`): typed on every
+  link of an advertised product or on none, adding to 100 (0 allowed), and
+  one function does both — `shareFractions` (`price-structure/actual/ad-shares.ts`),
+  for the preview, CML and the MCP. Changing a list from the product's side
+  clears that advertised product's percentages (they no longer add up); a
+  merge sums them. **"Plan product"** (2026-12-04): each
   product names the Pricing product it counts toward on Plan · vs actual
   (`store_products.plan_product_id`, a Pricing product id — the documents
   are jsonb, so no FK; offered from every version's products, shown only to
@@ -391,6 +420,18 @@
 - **Webhook status codes are the retry contract:** 401 only for a bad or
   stale signature (the connector drops the batch); anything on our side is
   5xx so it retries. Never answer a signed batch with a 4xx.
+
+- **Store → Products is the ONE place a product is created or named**
+  (user decision 2026-12-24). The Library (`products.store_product_id`,
+  unique) and Pricing (`storeProductId` in the version document) PICK from
+  it and follow its name: `renameStoreProduct` renames the Library product in
+  the same transaction, and refuses when another Library product has the
+  name; Pricing overlays the names on every read and save (`withStoreNames`).
+  A product made before the rule keeps its own name until someone picks —
+  nothing is ever matched or renamed on its own. A Store product the Library
+  uses can't be deleted; a merge hands its pick, its ads and its plan product
+  over. Pricing's own pick beats the "Plan product" link, which then shows
+  read-only.
 
 ## History and rationale
 
@@ -735,3 +776,22 @@ Measured on the live brand before building (24 Nov – 23 Dec): 21% of website
 orders and 67% of app orders had no UTM, and the platforms claimed 2,141
 orders where the most possible was 2,034 — which is why the ceiling and the
 app/website pair lead their sections.
+
+### Store → Insights and Products (2026-12-24, Store list step 2)
+
+Insights lost its gross profit and gained the questions a marketing team asks:
+what share is delivered, what was kept, how COD compares with prepaid and
+where its losses come from, what is bought together and when people order. On
+the live brand (24 Nov – 23 Dec) COD lost 45% of its orders and prepaid 3%,
+which is why COD vs prepaid is the first section under the trend. A "Worth
+noticing" list was offered and declined.
+
+Products became the one place of names because the Library, the Store and
+Pricing each kept their own (the Library's in English, the Store's in Arabic)
+and matched by name. Renaming every existing product to its Store name on
+deploy was considered and dropped: which one is which is the user's call, so
+each is picked once, by hand. Sharing an advertised product's cost was only
+editable from the store product's side and only by revenue; the user asked to
+see it from the ads side and to have both ways ("by revenue or by percentage
+entered manually"). A product inside a bundle still counts for all its
+orders. Migration `store_product_naming_and_ad_shares` (additive).

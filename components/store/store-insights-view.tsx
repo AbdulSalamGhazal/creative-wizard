@@ -12,17 +12,19 @@ import {
   YAxis,
 } from "recharts";
 import type { TooltipProps } from "recharts";
-import { Coins, Download, PiggyBank, Receipt, RotateCcw, ShoppingBag, Undo2 } from "lucide-react";
-import Link from "@/components/nav/link";
+import { Coins, Download, PackageCheck, Receipt, RotateCcw, ShoppingBag, Undo2, Wallet } from "lucide-react";
 import { CompareToggle } from "@/components/filters/filter-pill";
+import { StoreInsightsPaymentSection } from "@/components/store/store-insights-payment";
 import { StoreInsightsSections } from "@/components/store/store-insights-sections";
 import { addDays, computeDelta, dayCount, deltaVsLabel } from "@/lib/period";
 import type {
+  ProductPair,
   StoreInsightsKpis,
+  StoreInsightsPayment,
   StoreInsightsProducts,
   StoreInsightsSections as SectionsData,
 } from "@/db/queries/store-insights";
-import { grossProfit, rate, type ProductTotals } from "@/lib/store-insights";
+import { deliveryRate, rate, type HourCell } from "@/lib/store-insights";
 import { ChartHeader, ChartShell, ExpandButton, plotClass } from "@/components/charts/chart-shell";
 import { CHART_CURSOR, ChartTooltip, CHART_STROKE } from "@/components/charts/chart-tooltip";
 import { SeriesLegend } from "@/components/charts/series-legend";
@@ -91,8 +93,11 @@ export interface InsightsComparison {
   range: { from: string; to: string };
   daily: StoreInsightsDay[];
   kpis: StoreInsightsKpis;
-  productTotals: ProductTotals;
 }
+
+/** The delivery rate off the KPI scan's counts. */
+const deliveryOf = (k: StoreInsightsKpis) =>
+  deliveryRate({ delivered: k.delivered, lost: k.cancelled + k.refunded, onTheWay: k.onTheWay });
 
 /** Roll the per-day rows into the chosen buckets — the range-clipped helpers
  *  the Pacing chart already uses, never a second week/month definition. */
@@ -143,6 +148,9 @@ export function StoreInsightsView({
   kpis,
   sections,
   products,
+  payment,
+  hours,
+  pairs,
   compare,
 }: {
   /** Raw URL range (drives the highlighted preset), null when absent. */
@@ -162,6 +170,9 @@ export function StoreInsightsView({
   kpis: StoreInsightsKpis;
   sections: SectionsData;
   products: StoreInsightsProducts;
+  payment: StoreInsightsPayment;
+  hours: HourCell[];
+  pairs: ProductPair[];
   /** The previous window — null unless the comparison toggle is on. */
   compare: InsightsComparison | null;
 }) {
@@ -227,7 +238,7 @@ export function StoreInsightsView({
   );
 
   // ── KPI tiles, and their previous-window twins ─────────────────────────────
-  const gp = grossProfit(products.total);
+  const delivery = deliveryOf(kpis);
   const lostRate = rate(kpis.cancelled + kpis.refunded, kpis.orders);
   const knownCustomers = kpis.newOrders + kpis.returningOrders;
   const returningShare = rate(kpis.returningOrders, knownCustomers);
@@ -238,7 +249,8 @@ export function StoreInsightsView({
       orders: k.orders,
       revenue: k.revenue,
       aov: aov(k.revenue, k.orders),
-      profit: grossProfit(compare.productTotals).profit,
+      kept: k.keptRevenue,
+      delivery: deliveryOf(k),
       lostRate: rate(k.cancelled + k.refunded, k.orders),
       returningShare: rate(k.returningOrders, k.newOrders + k.returningOrders),
     };
@@ -530,7 +542,7 @@ export function StoreInsightsView({
       />
 
       {/* KPIs — deltas only while the comparison toggle is on. */}
-      <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-3 @6xl/main:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4 @6xl/main:grid-cols-7">
         <MetricCard
           label="Orders"
           value={empty ? "—" : int(totals.orders)}
@@ -556,6 +568,22 @@ export function StoreInsightsView({
           {...vs(totals.revenue, prevFigures?.revenue, sar0)}
         />
         <MetricCard
+          label="Revenue kept"
+          value={empty ? "—" : sar0(kpis.keptRevenue)}
+          valueTitle={empty ? undefined : `${sar(kpis.keptRevenue)} without cancelled and returned orders`}
+          icon={Wallet}
+          hideBreakdown
+          empty={empty}
+          {...vs(kpis.keptRevenue, prevFigures?.kept, sar0)}
+          caption={
+            empty ? undefined : (
+              <span className="tabular-nums" title="Revenue kept ÷ revenue">
+                {pct1(rate(kpis.keptRevenue, totals.revenue))} of revenue
+              </span>
+            )
+          }
+        />
+        <MetricCard
           label="AOV"
           value={sar0(aov(totals.revenue, totals.orders))}
           icon={Receipt}
@@ -564,22 +592,17 @@ export function StoreInsightsView({
           {...vs(aov(totals.revenue, totals.orders), prevFigures?.aov, sar0)}
         />
         <MetricCard
-          label="Gross profit"
-          value={empty ? "—" : sar0(gp.profit)}
-          icon={PiggyBank}
+          label="Delivery rate"
+          value={pct1(delivery)}
+          valueTitle="Delivered ÷ (delivered + cancelled + returned + on the way)"
+          icon={PackageCheck}
           hideBreakdown
           empty={empty}
-          {...(gp.profit === null ? {} : vs(gp.profit, prevFigures?.profit, sar0))}
           caption={
-            empty ? undefined : gp.margin === null ? (
-              <Link href="/store/products" className="text-brand hover:underline">
-                Add product costs
-              </Link>
-            ) : (
-              <span className="tabular-nums" title="Gross profit ÷ sales before VAT, on costed products">
-                {pct1(gp.margin)} margin
-              </span>
-            )
+            ratePrev(prevFigures?.delivery) ??
+            (empty ? undefined : (
+              <span className="tabular-nums">{int(kpis.onTheWay)} on the way</span>
+            ))
           }
         />
         <MetricCard
@@ -595,19 +618,22 @@ export function StoreInsightsView({
             ))
           }
         />
-        <MetricCard
-          label="Returning"
-          value={pct1(returningShare)}
-          icon={RotateCcw}
-          hideBreakdown
-          empty={empty}
-          caption={
-            ratePrev(prevFigures?.returningShare) ??
-            (empty ? undefined : (
-              <span className="tabular-nums">{int(kpis.returningOrders)} orders</span>
-            ))
-          }
-        />
+        {/* The seventh tile fills the last row of the two-column layout. */}
+        <div className="col-span-2 grid @3xl/main:col-span-1">
+          <MetricCard
+            label="Returning"
+            value={pct1(returningShare)}
+            icon={RotateCcw}
+            hideBreakdown
+            empty={empty}
+            caption={
+              ratePrev(prevFigures?.returningShare) ??
+              (empty ? undefined : (
+                <span className="tabular-nums">{int(kpis.returningOrders)} orders</span>
+              ))
+            }
+          />
+        </div>
       </div>
 
       {/* Trend */}
@@ -795,11 +821,17 @@ export function StoreInsightsView({
       </ChartShell>
 
       {/* The decision sections — the same filtered orders as the tiles. */}
+      <StoreInsightsPaymentSection payment={payment} from={resolvedRange.from} to={resolvedRange.to} />
+
       <StoreInsightsSections
         lenses={sections.lenses}
         total={sections.total}
         kpis={kpis}
         products={products}
+        hours={hours}
+        pairs={pairs}
+        from={resolvedRange.from}
+        to={resolvedRange.to}
       />
 
       {/* The explorer: any groupable field, never a personal or ID-like one. */}

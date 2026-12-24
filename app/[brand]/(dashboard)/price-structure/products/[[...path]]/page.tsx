@@ -2,6 +2,7 @@ import { requirePriceStructureAccess, VIEW_PERM } from "@/lib/price-structure-ac
 import { refusable } from "@/lib/auth";
 import { AccessRefused } from "@/components/layout/access-refused";
 import { versionNameFor } from "@/db/queries/price-structure";
+import { storeProductOptions } from "@/db/queries/store-costs";
 import { PageShell } from "@/components/layout/page-shell";
 import { ProductsView } from "@/components/price-structure/products/products-view";
 
@@ -23,9 +24,10 @@ export default async function Page({ params }: { params: Params }) {
     return <AccessRefused page="Pricing" perm={VIEW_PERM} />;
   }
   const { path = [] } = await params;
+  const storeProducts = await storeProductOptions();
   return (
     <PageShell>
-      <ProductsView productId={path[0] ?? null} offerId={path[1] ?? null} />
+      <ProductsView productId={path[0] ?? null} offerId={path[1] ?? null} storeProducts={storeProducts} />
     </PageShell>
   );
 }

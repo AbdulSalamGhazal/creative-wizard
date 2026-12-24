@@ -403,6 +403,12 @@ export const products = pgTable(
     status: varchar("status", { length: 16, enum: productStatusEnum })
       .notNull()
       .default("active"),
+    /**
+     * The Store product it was picked from (2026-12-24): products are created
+     * and named on Store → Products, and a Library product carries that name.
+     * NULL = from before, not picked yet; it keeps its own name.
+     */
+    storeProductId: uuid("store_product_id").references((): AnyPgColumn => storeProducts.id, { onDelete: "set null" }),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
       .references(() => users.id),
@@ -413,6 +419,7 @@ export const products = pgTable(
     statusIdx: index("products_status_idx").on(t.status),
     accountNameIdx: uniqueIndex("products_account_name_idx").on(t.accountId, t.name),
     accountSlugIdx: uniqueIndex("products_account_slug_idx").on(t.accountId, t.slug),
+    storeProductIdx: uniqueIndex("products_store_product_idx").on(t.storeProductId),
   }),
 );
 
@@ -1823,6 +1830,12 @@ export const storeProductAdLinks = pgTable(
     libraryProductId: uuid("library_product_id")
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
+    /**
+     * This product's typed share of the Library product's ad spend, in percent
+     * (2026-12-24). A Library product's links are ALL typed, adding to 100, or
+     * all NULL = shared by net revenue.
+     */
+    sharePct: numeric("share_pct", { precision: 5, scale: 2 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({

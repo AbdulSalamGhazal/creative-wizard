@@ -757,7 +757,7 @@ describe("product costs and COGS", () => {
     const sources = await listAdSources("2026-11-23");
     expect(sources.find((x) => x.id === libs[0]!.id)!.linkedTo).toEqual([p.id]);
     const facts = await actualFacts("2026-11-01", "2026-11-30");
-    expect(facts.adLinks).toEqual([{ libraryProductId: libs[0]!.id, storeProductId: p.id, storeProductName: "Ultra 3" }]);
+    expect(facts.adLinks).toEqual([{ libraryProductId: libs[0]!.id, storeProductId: p.id, storeProductName: "Ultra 3", sharePct: null }]);
 
     // Another brand's Library product, or this product from another brand: refused.
     const [other] = await db.select({ id: libraryProducts.id }).from(libraryProducts).where(eq(libraryProducts.accountId, ACCOUNT_B)).limit(1);

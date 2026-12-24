@@ -1,10 +1,12 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { Archive, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Link2, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import Link from "@/components/nav/link";
+import { SearchSelect } from "@/components/ui/search-select";
+import type { StoreProductOption } from "@/components/store/store-product-picker";
 import { Field } from "@/components/ui/field";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
@@ -20,35 +22,42 @@ import { ToneDialogTitle } from "@/components/ui/dialog-tone";
 import {
   archiveProduct,
   deleteProduct,
-  renameProduct,
+  pickStoreProduct,
   restoreProduct,
 } from "@/app/actions/product";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 
 /**
- * A product row's actions: Rename, Archive / Restore, and Delete (2026-12,
- * Ads list 2.29). Delete is offered only while nothing uses the product — no
+ * A product row's actions: Pick from Store (one from before, not picked yet;
+ * a name is changed on Store → Products only, 2026-12-24), Archive / Restore,
+ * and Delete (2026-12, Ads list 2.29). Delete is offered only while nothing uses the product — no
  * creative, no landing page; otherwise it says why (the server checks again).
  */
 export function ProductRowActions({
   productId,
   name,
   status,
+  picked,
+  options,
   creatives,
   landingPages,
 }: {
   productId: string;
   name: string;
   status: "active" | "archived";
+  /** It already is a Store product, so it follows that name. */
+  picked: boolean;
+  /** The Store products still free to pick. */
+  options: StoreProductOption[];
   creatives: number;
   landingPages: number;
 }) {
   const [isPending, startTransition] = useTransition();
-  const [renaming, setRenaming] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [draft, setDraft] = useState(name);
-  const [nameError, setNameError] = useState<string | null>(null);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
   const fid = useId();
 
   const run = (
@@ -67,24 +76,19 @@ export function ProductRowActions({
       after?.();
     });
 
-  const saveRename = () => {
-    const next = draft.trim();
-    if (!next || isPending) return;
-    if (next === name) {
-      setRenaming(false);
-      return;
-    }
+  // Its Store product by the same name, when there is one: the likely answer.
+  const suggested = options.find((o) => o.name.trim().toLowerCase() === name.trim().toLowerCase())?.id ?? null;
+  const target = options.find((o) => o.id === choice) ?? null;
+  const savePick = () => {
+    if (!target || isPending) return;
     startTransition(async () => {
-      const r = await safeAction(() => renameProduct(productId, next));
+      const r = await safeAction(() => pickStoreProduct({ productId, storeProductId: target.id }));
       if (!r.ok) {
-        // The dialog stays open with the typed name (W2-2).
-        const fieldError = "fieldErrors" in r ? r.fieldErrors?.name : undefined;
-        setNameError(fieldError ?? r.error ?? "Couldn't rename");
-        toastActionFailure(r, "Couldn't rename");
+        toastActionFailure(r, "Couldn't save", { inline: setPickError });
         return;
       }
-      toast.success(`Renamed to “${next}”`);
-      setRenaming(false);
+      toast.success(`Now “${target.name}”`);
+      setPicking(false);
     });
   };
 
@@ -97,21 +101,23 @@ export function ProductRowActions({
 
   return (
     <span className="inline-flex items-center gap-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        onClick={() => {
-          setDraft(name);
-          setNameError(null);
-          setRenaming(true);
-        }}
-        disabled={isPending}
-        className="text-ink-3 hover:text-ink"
-      >
-        <Pencil className="w-3 h-3" />
-        Rename
-      </Button>
+      {!picked && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={() => {
+            setChoice(suggested);
+            setPickError(null);
+            setPicking(true);
+          }}
+          disabled={isPending}
+          className="text-ink-3 hover:text-ink"
+        >
+          <Link2 className="w-3 h-3" />
+          Pick from Store
+        </Button>
+      )}
       {status === "archived" ? (
         <Button
           type="button"
@@ -155,43 +161,52 @@ export function ProductRowActions({
         </Button>
       </DisabledReason>
 
-      {/* Rename */}
-      <Dialog open={renaming} onOpenChange={(o) => !isPending && setRenaming(o)}>
+      {/* Which Store product it is */}
+      <Dialog open={picking} onOpenChange={(o) => !isPending && setPicking(o)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Rename product</DialogTitle>
+            <DialogTitle>Pick from Store</DialogTitle>
             <DialogDescription>
-              Every creative and landing page under it keeps it — only the name changes.
+              <bdi className="font-medium text-ink">{name}</bdi> takes the Store product&apos;s name and follows it. Its creatives and landing pages stay with it.
             </DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              saveRename();
+              savePick();
             }}
           >
-            <Field label="Name" htmlFor={`${fid}-name`} error={nameError}>
-              <Input
-                id={`${fid}-name`}
-                value={draft}
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  setNameError(null);
+            <Field label="Store product" htmlFor={`${fid}-store`} error={pickError}>
+              <SearchSelect
+                id={`${fid}-store`}
+                options={options}
+                value={choice}
+                onChange={(id) => {
+                  setChoice(id);
+                  setPickError(null);
                 }}
-                maxLength={255}
-                autoFocus
-                dir="auto"
+                placeholder={options.length === 0 ? "Every Store product is already in the Library" : "Choose a product"}
+                searchPlaceholder="Search Store products"
+                disabled={isPending || options.length === 0}
               />
             </Field>
+            <p className="mt-2 text-xs text-ink-2">
+              Not there?{" "}
+              <Link href="/store/products" className="text-brand hover:underline">
+                Create it on Store → Products
+              </Link>
+            </p>
             <DialogFooter className="mt-4">
               <DialogClose asChild>
                 <Button type="button" variant="ghost" disabled={isPending}>
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit" disabled={isPending || !draft.trim()}>
-                {isPending ? "Saving…" : "Rename"}
-              </Button>
+              <DisabledReason disabled={!target} reason="Choose a product first.">
+                <Button type="submit" disabled={isPending || !target}>
+                  {isPending ? "Saving…" : "Save"}
+                </Button>
+              </DisabledReason>
             </DialogFooter>
           </form>
         </DialogContent>

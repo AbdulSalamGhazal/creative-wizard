@@ -3,6 +3,8 @@
 import { useId, useState } from "react";
 import { Check, CopyPlus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SearchSelect } from "@/components/ui/search-select";
+import type { StoreProductOption } from "@/components/store/store-product-picker";
 import { cn } from "@/lib/utils";
 import type { Product, Settings } from "@/price-structure/engine/types";
 import { ConfirmDialog } from "../confirm-dialog";
@@ -10,9 +12,11 @@ import { Field, NumberField, TextField } from "../fields";
 import { PRODUCT_SLOTS, productColor } from "../palette";
 import { SectionCard } from "../section-card";
 
-/** The product card (brief §6.2): name, cost, price, SKU, colour, markup, Duplicate / Delete. */
+/** The product card (brief §6.2): which Store product it is (its name, 2026-12-24), cost, price, SKU, colour, markup, Duplicate / Delete. */
 export function ProductCard({
   product,
+  storeProducts,
+  free,
   settings,
   onChange,
   onDuplicate,
@@ -20,6 +24,9 @@ export function ProductCard({
   readOnly = false,
 }: {
   product: Product;
+  storeProducts: StoreProductOption[];
+  /** The Store products no product of this version is picked from yet. */
+  free: StoreProductOption[];
   settings: Settings;
   onChange: (fn: (p: Product) => Product) => void;
   onDuplicate: () => void;
@@ -28,6 +35,7 @@ export function ProductCard({
   readOnly?: boolean;
 }) {
   const ids = { name: useId(), cost: useId(), price: useId(), sku: useId() };
+  const picked = storeProducts.find((s) => s.id === product.storeProductId) ?? null;
   const [confirm, setConfirm] = useState(false);
   const exVat = settings.pricesIncludeVat ? product.price / (1 + settings.vatRate) : product.price;
   const markup = exVat / Math.max(product.unitCost, 0.01);
@@ -55,8 +63,25 @@ export function ProductCard({
       }
     >
       <div className="grid gap-3 @md/editor:grid-cols-2 @2xl/editor:grid-cols-4">
-        <Field label="Name" htmlFor={ids.name} className="@md/editor:col-span-2">
-          <TextField id={ids.name} value={product.name} onChange={(v) => set("name", v)} placeholder="Product name" />
+        <Field
+          label="Store product"
+          hint={picked ? "Named on Store → Products" : "Not picked yet; it keeps its own name until then"}
+          htmlFor={ids.name}
+          className="@md/editor:col-span-2"
+        >
+          <SearchSelect
+            id={ids.name}
+            options={picked ? [picked, ...free] : free}
+            value={picked?.id ?? null}
+            // Picking the chosen one again changes nothing: a product stays what it is.
+            onChange={(id) => {
+              const s = free.find((o) => o.id === id);
+              if (s) onChange((p) => ({ ...p, storeProductId: s.id, name: s.name }));
+            }}
+            placeholder={product.name || "Choose a product"}
+            searchPlaceholder="Search Store products"
+            disabled={readOnly}
+          />
         </Field>
         <Field label="Unit cost" hint="What one unit costs you" htmlFor={ids.cost}>
           <NumberField id={ids.cost} value={product.unitCost} unit="SAR" min={0} onChange={(v) => set("unitCost", v)} />

@@ -122,7 +122,7 @@ export interface ActualFacts {
   /**
    * "Ads from" on Store → Products (2026-12-04): which store product a Library
    * product's spend belongs to. Several links for one Library product split
-   * its spend by the products' net revenue in the range.
+   * its spend by their typed shares, else by net revenue in the range.
    */
   adLinks: AdLinkFact[];
   /** "Plan product" on Store → Products (2026-12-04): the Pricing product a store product counts toward. */
@@ -133,4 +133,6 @@ export interface AdLinkFact {
   libraryProductId: string;
   storeProductId: string;
   storeProductName: string;
+  /** Its typed share of the spend in percent; null = shared by net revenue (2026-12-24). */
+  sharePct: number | null;
 }

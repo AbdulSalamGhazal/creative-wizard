@@ -80,8 +80,11 @@
   like the status counts — per type, per stage (plus None) and per angle of
   the whole vocabulary, fewest first; a zero is amber (the gap). Types and
   Angles open Breakdown in that view. The add form takes a **priority**; the
-  bulk template carries `stages` and `notes`. **A product can be renamed**
-  (its slug follows), and **deleted only while nothing uses it** — no
+  bulk template carries `stages` and `notes`. **A product is added by
+  picking it from Store → Products and follows its name there** (2026-12-24;
+  `docs/decisions/store.md`); one made before that keeps its name until
+  "Pick from Store" ties it, creatives and landing pages staying with it. It is
+  **deleted only while nothing uses it** — no
   creative and no landing page registered under it (user decision: refuse and
   say why, never orphan the pages); the check and the delete share one
   transaction (`productUsage`), audited `product.rename` / `product.delete`.

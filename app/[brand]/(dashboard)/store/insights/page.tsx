@@ -4,7 +4,10 @@ import { listStoreFields } from "@/db/queries/store";
 import {
   storeInsightsBreakdown,
   storeInsightsDaily,
+  storeInsightsHours,
   storeInsightsKpis,
+  storeInsightsPairs,
+  storeInsightsPayment,
   storeInsightsProducts,
   storeInsightsSections,
 } from "@/db/queries/store-insights";
@@ -27,10 +30,12 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
 /**
  * Store → Insights. What the orders alone can tell a marketer: the trend, the
- * headline tiles, then the decision sections (2026-11-27, user-chosen) —
- * products and margin, how customers pay and where orders end up, new vs
- * returning customers and cities, discounts and offers — and the curated
- * "Break down by" explorer.
+ * headline tiles, COD vs prepaid, then the decision sections (2026-11-27 and
+ * 2026-12-24, user-chosen) — products, what is bought together, when customers
+ * order, how they pay and where orders end up, new vs returning customers and
+ * cities, discounts and offers — and the curated "Break down by" explorer.
+ * Gross profit left the page 2026-12-24: it lives in the order panel and
+ * Pricing.
  *
  * STORE FACTS ONLY, SAR ONLY (standing decision, 2026-09) — no spend, no ROAS,
  * no platform-claimed conversions. The previous-period comparison is a TOGGLE,
@@ -82,8 +87,8 @@ export default async function StoreInsightsPage({
   // Every scan carries the SAME range and filters — the tiles, the sections
   // and the breakdown describe one set of orders, or their shares lie.
   // `lib/db.ts` is `max: 1`, so these run one after another; the previous
-  // window costs three more only when the toggle is on.
-  const [daily, breakdown, kpis, sections, products, prevDaily, prevKpis, prevProducts] =
+  // window costs two more only when the toggle is on.
+  const [daily, breakdown, kpis, sections, products, payment, hours, pairs, prevDaily, prevKpis] =
     await Promise.all([
       storeInsightsDaily(range.from, range.to, filters),
       dimension
@@ -92,9 +97,11 @@ export default async function StoreInsightsPage({
       storeInsightsKpis(range.from, range.to, filters),
       storeInsightsSections(range.from, range.to, filters),
       storeInsightsProducts(range.from, range.to, filters),
+      storeInsightsPayment(range.from, range.to, filters),
+      storeInsightsHours(range.from, range.to, filters),
+      storeInsightsPairs(range.from, range.to, filters),
       prev ? storeInsightsDaily(prev.from, prev.to, filters) : Promise.resolve(null),
       prev ? storeInsightsKpis(prev.from, prev.to, filters) : Promise.resolve(null),
-      prev ? storeInsightsProducts(prev.from, prev.to, filters, 0) : Promise.resolve(null),
     ]);
 
   return (
@@ -117,10 +124,11 @@ export default async function StoreInsightsPage({
         kpis={kpis}
         sections={sections}
         products={products}
+        payment={payment}
+        hours={hours}
+        pairs={pairs}
         compare={
-          prev && prevDaily && prevKpis && prevProducts
-            ? { range: prev, daily: prevDaily, kpis: prevKpis, productTotals: prevProducts.total }
-            : null
+          prev && prevDaily && prevKpis ? { range: prev, daily: prevDaily, kpis: prevKpis } : null
         }
       />
     </PageShell>

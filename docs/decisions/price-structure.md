@@ -87,7 +87,10 @@ module.
   never a copy) and `performance_records` × `creatives`. Nothing in Pricing
   writes another module's table; the one other page that reads Pricing is
   Store → Products, for the names its "Plan product" column offers
-  (`brandPricingProducts`). From the
+  (`brandPricingProducts`). **A product here is PICKED from Store → Products**
+  (`storeProductId`, 2026-12-24) and shows its name, overlaid on every read
+  and save (`withStoreNames`); one not picked keeps its own, and a duplicate
+  starts unpicked. From the
   host the module uses auth/permissions, tenancy, the design system,
   `lib/format`, the shared `readSheetRows` action, the CSV download helper,
   and the comments/Activity infrastructure (`CommentAnchor`, the audit).
@@ -160,8 +163,9 @@ module.
   furthest behind its planned orders (`needsAdjusting`), nothing else; the
   table is one row per product, worst first, and "Break down by offer"
   opens each into how it sold.
-- **The plan meets the actual by the "Plan product" link, else by NAME, and
-  by BUCKET** (2026-12-04): a store product counts toward the Pricing product
+- **The plan meets the actual by the product Pricing picked, then the "Plan
+  product" link, else by NAME, and by BUCKET** (2026-12-04; `pickedPlanProduct`,
+  2026-12-24): a store product counts toward the Pricing product
   its "Plan product" names on Store → Products; with none (or a link to a
   product the open version lacks) the Pricing product whose name or SKU field
   matches (a colour's SKU, the colours' common start, or the Salla name). A
@@ -170,7 +174,8 @@ module.
   plan". The link moves a COMPARISON, never the CML. **A product's ad spend**
   (2026-12-04) comes from the Library products linked to it on Store →
   Products ("Ads from"); one linked to several products is split by their
-  net revenue in the range; no link → the store products of the Library
+  net revenue in the range, or by the percentages typed on Store → Products ·
+  Ad costs (`shareFractions`, 2026-12-24); no link → the store products of the Library
   product's name; with none, the ones whose Pricing product has that name
   (audit, 2026-12-05, user decision: split the same way — it had gone whole
   to the biggest seller); else "not tied", still in the total CML. A linked

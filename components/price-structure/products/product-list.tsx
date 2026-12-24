@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { StoreProductPicker, type StoreProductOption } from "@/components/store/store-product-picker";
 import { cn } from "@/lib/utils";
 import { money0 } from "@/price-structure/format";
 import type { Product } from "@/price-structure/engine/types";
@@ -18,12 +19,15 @@ export function ProductList({
   selectedId,
   onSelect,
   onAdd,
+  addable,
 }: {
   products: readonly Product[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   /** null for a viewer: no Add button. */
-  onAdd: (() => void) | null;
+  onAdd: ((from: StoreProductOption) => void) | null;
+  /** The Store products this version doesn't have yet. */
+  addable: StoreProductOption[];
 }) {
   const summary = (p: Product) => `${p.offers.length} offer${p.offers.length === 1 ? "" : "s"} · ${money0(p.price)} SAR`;
   return (
@@ -45,18 +49,22 @@ export function ProductList({
           </SelectContent>
         </Select>
         {onAdd && (
-          <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={onAdd}>
-            <Plus aria-hidden /> Add
-          </Button>
+          <StoreProductPicker options={addable} onPick={onAdd}>
+            <Button type="button" size="sm" variant="outline" className="h-8 text-xs">
+              <Plus aria-hidden /> Add
+            </Button>
+          </StoreProductPicker>
         )}
       </div>
       <nav aria-label="Products" className="hidden self-start rounded-lg border border-line bg-surface lg:block">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
           <span className="text-label text-ink-3">Products</span>
           {onAdd && (
-            <Button type="button" size="xs" variant="ghost" onClick={onAdd}>
-              <Plus aria-hidden /> Add
-            </Button>
+            <StoreProductPicker options={addable} onPick={onAdd}>
+              <Button type="button" size="xs" variant="ghost">
+                <Plus aria-hidden /> Add
+              </Button>
+            </StoreProductPicker>
           )}
         </div>
         <ul className="max-h-[70vh] overflow-y-auto py-1">

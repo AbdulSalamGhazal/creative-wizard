@@ -11,7 +11,8 @@ import {
   OTHER,
   type BucketKey,
 } from "./buckets";
-import type { ActualFacts, OrderFact, Outcome } from "./facts";
+import { isTyped, shareFractions } from "./ad-shares";
+import type { ActualFacts, AdLinkFact, OrderFact, Outcome } from "./facts";
 
 /**
  * Pricing · Actual — the REAL-money CML of a date range (user decisions
@@ -147,6 +148,18 @@ export interface AdRow {
 }
 
 /** Plan and actual side by side, over the same days. */
+/** One advertised product's spend and the store products that share it. */
+export interface AdSharingRow {
+  productId: string;
+  productName: string;
+  /** SAR. */
+  spend: number;
+  /** Typed percentages, net revenue, or tied by the name alone (then by revenue). */
+  by: "typed" | "revenue" | "name";
+  /** `key` is a store product's row key; `share` a fraction, they add to 1. */
+  parts: Array<{ key: string; name: string; share: number; spend: number }>;
+}
+
 export interface PlanSide {
   placed: number;
   delivered: number;
@@ -260,6 +273,8 @@ export interface ActualResult {
   products: ProductRow[];
   /** Spend on Library products whose name matches no product sold. */
   adsNotTied: AdRow[];
+  /** Every advertised product whose spend some store product carries, most spend first. */
+  adSharing: AdSharingRow[];
   adsNotTiedSpend: number;
   /** The plan over the same days (null = no plan with orders). */
   plan: PlanSide | null;
@@ -349,6 +364,19 @@ export function matchPlanProduct(name: string, skus: readonly string[], products
     if (ps && (ps === n || skuN.some((s) => s === ps || s.startsWith(`${ps}-`)))) return p;
   }
   return null;
+}
+
+/**
+ * The Pricing product a store product was explicitly tied to: the one picked
+ * from it on Pricing → Products & offers (2026-12-24), else its "Plan
+ * product" on Store → Products — how several store products count as one.
+ */
+export function pickedPlanProduct(storeProductId: string | null, planProductId: string | undefined, products: readonly Product[]): Product | null {
+  return (
+    (storeProductId ? products.find((p) => p.storeProductId === storeProductId) : undefined) ??
+    (planProductId ? products.find((p) => p.id === planProductId) : undefined) ??
+    null
+  );
 }
 
 /** The bucket a plan offer reads into: its units, else its discount from the Pricing list price. */
@@ -491,9 +519,9 @@ export function computeActual(
     // The name most of its lines carried (a rename leaves the older spelling behind).
     const name = [...acc.names.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? acc.key;
     const skus = [...acc.skus].sort();
-    // The "Plan product" link first; a link to a product this version lacks falls back to the name.
+    // Pricing's own pick, then the "Plan product" link; neither in this version falls back to the name.
     const linkedId = acc.assigned ? planLinkOf.get(acc.key) : undefined;
-    const match = (linkedId ? psProducts.find((pp) => pp.id === linkedId) : undefined) ?? matchPlanProduct(name, skus, psProducts);
+    const match = pickedPlanProduct(acc.assigned ? acc.key : null, linkedId, psProducts) ?? matchPlanProduct(name, skus, psProducts);
     const planMix = match ? planShareOf.get(match.id) : undefined;
     // What each line sold as: against the Pricing product's list price when it
     // counts toward one (the plan reads its offers off that same price), else
@@ -553,7 +581,8 @@ export function computeActual(
 
   // ── Ad spend: every platform in the total; per product by its "Ads from" ──
   // A Library product linked to store products splits its spend between them
-  // by their net revenue in the range (equally when none sold); a linked
+  // by the percentages typed on Store → Products → Ad costs, else by their
+  // net revenue in the range (equally when none sold); a linked
   // product that sold nothing still carries its share, as a row of its own.
   // With no link: the store products of the same name; with none, the ones
   // whose Pricing product has that name (audit, 2026-12-05) — split the same
@@ -575,8 +604,8 @@ export function computeActual(
     push(byOwnName, normalizeName(p.name), p);
     if (p.planProduct) push(byPlanName, normalizeName(p.planProduct.name), p);
   }
-  const linksOf = new Map<string, Array<{ id: string; name: string }>>();
-  for (const l of facts.adLinks) linksOf.set(l.libraryProductId, [...(linksOf.get(l.libraryProductId) ?? []), { id: l.storeProductId, name: l.storeProductName }]);
+  const linksOf = new Map<string, AdLinkFact[]>();
+  for (const l of facts.adLinks) linksOf.set(l.libraryProductId, [...(linksOf.get(l.libraryProductId) ?? []), l]);
   // A product with no sales here still gets a row to carry its spend: the
   // range's own row when it has one, else matched to the plan like a sold one.
   const rowFor = (id: string, name: string): ProductRow => {
@@ -586,7 +615,7 @@ export function computeActual(
       const linkedId = planLinkOf.get(id);
       const match = like
         ? like.planProduct
-        : ((linkedId ? psProducts.find((pp) => pp.id === linkedId) : undefined) ?? matchPlanProduct(name, [], psProducts));
+        : (pickedPlanProduct(id, linkedId, psProducts) ?? matchPlanProduct(name, [], psProducts));
       row = {
         key: id,
         unassigned: like?.unassigned ?? false,
@@ -604,23 +633,47 @@ export function computeActual(
     }
     return row;
   };
-  /** Split `sar` across rows by net revenue in the range (equally when none sold). */
-  const split = (rows: readonly ProductRow[], sar: number) => {
-    const weight = (r: ProductRow) => Math.max(0, weightOf ? (weightOf.get(r.key) ?? 0) : r.revenue);
-    const total = rows.reduce((s, r) => s + weight(r), 0);
-    for (const r of rows) r.adSpend += total > 0 ? (sar * weight(r)) / total : sar / rows.length;
+  const sharing = new Map<string, AdSharingRow>();
+  /** Split an advertised product's spend across rows (`ad-shares.ts`), and keep how it went. */
+  const split = (
+    ad: { productId: string; productName: string },
+    by: AdSharingRow["by"],
+    rows: ReadonlyArray<{ row: ProductRow; pct: number | null }>,
+    sar: number,
+  ) => {
+    const revenueOf = (id: string) => (weightOf ? (weightOf.get(id) ?? 0) : (byKey.get(id)?.revenue ?? 0));
+    const fractions = shareFractions(rows.map((r) => ({ id: r.row.key, pct: r.pct })), revenueOf);
+    const s: AdSharingRow = sharing.get(ad.productId) ?? {
+      productId: ad.productId,
+      productName: ad.productName,
+      spend: 0,
+      by,
+      parts: rows.map((r, i) => ({ key: r.row.key, name: r.row.name, share: fractions[i]!, spend: 0 })),
+    };
+    s.spend += sar;
+    rows.forEach((r, i) => {
+      r.row.adSpend += sar * fractions[i]!;
+      s.parts[i]!.spend += sar * fractions[i]!;
+    });
+    sharing.set(ad.productId, s);
   };
   for (const a of facts.adSpend) {
     adSpendUsd += a.spendUsd;
     const sar = a.spendUsd * fx;
     const links = linksOf.get(a.productId);
     if (links && links.length > 0) {
-      split(links.map((l) => rowFor(l.id, l.name)), sar);
+      const typed = isTyped(links.map((l) => ({ id: l.storeProductId, pct: l.sharePct })));
+      split(
+        a,
+        typed ? "typed" : "revenue",
+        links.map((l) => ({ row: rowFor(l.storeProductId, l.storeProductName), pct: typed ? l.sharePct : null })),
+        sar,
+      );
       continue;
     }
     const n = normalizeName(a.productName);
     const tied = byOwnName.get(n) ?? byPlanName.get(n);
-    if (tied && tied.length > 0) split(tied.map((p) => rowFor(p.key, p.name)), sar);
+    if (tied && tied.length > 0) split(a, "name", tied.map((p) => ({ row: rowFor(p.key, p.name), pct: null })), sar);
     else if (sar !== 0) {
       // Spend arrives per day: one row per Library product.
       const row = adsNotTied.find((x) => x.productId === a.productId);
@@ -687,6 +740,7 @@ export function computeActual(
     openTotal,
     products: productList,
     adsNotTied: adsNotTied.sort((a, b) => b.spend - a.spend),
+    adSharing: [...sharing.values()].sort((a, b) => b.spend - a.spend || a.productName.localeCompare(b.productName)),
     adsNotTiedSpend,
     plan: planSide(version, plan, days),
     planCompare: [],

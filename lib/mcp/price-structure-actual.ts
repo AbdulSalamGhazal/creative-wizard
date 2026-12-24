@@ -144,6 +144,12 @@ export function actualCmlPayload(
       })),
     })),
     ad_spend_not_tied: r.adsNotTied.map((a) => ({ library_product: a.productName, spend: r2(a.spend) })),
+    ad_spend_sharing: r.adSharing.map((a) => ({
+      library_product: a.productName,
+      spend: r2(a.spend),
+      by: a.by,
+      shared_by: a.parts.map((x) => ({ product: x.name, share: r4(x.share), spend: r2(x.spend) })),
+    })),
     // The page's "Orders vs plan": one order per product per order.
     product_orders: productOrdersPace(r).placed,
     orders_vs_plan: ((p) => (p === null ? null : r4(p)))(productOrdersPace(r).pace),

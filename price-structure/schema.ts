@@ -52,6 +52,7 @@ export const offerSchema = z.object({
 export const productSchema = z.object({
   id,
   name: z.string().max(200),
+  storeProductId: z.string().uuid().optional(),
   sku: z.string().max(200).default(""),
   unitCost: nonNeg,
   price: nonNeg,

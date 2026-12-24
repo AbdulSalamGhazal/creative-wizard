@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   BREAKDOWN_EXCLUDED_KEYS,
+  NO_PAY,
   OTHER_VALUE,
+  PAY_METRICS,
   avgDeliveryDays,
+  deliveryRate,
   foldSection,
   grossProfit,
+  hourGrid,
   insightDimensions,
   isGroupable,
+  payMetric,
   rate,
+  weekdayCounts,
   type LensSums,
   type LensValue,
 } from "@/lib/store-insights";
@@ -112,5 +118,43 @@ describe("paymentMethodLabel", () => {
     expect(paymentMethodLabel("cod")).toBe("Cash on delivery");
     expect(paymentMethodLabel("tabby_installment")).toBe("Tabby");
     expect(paymentMethodLabel("new_wallet")).toBe("New wallet");
+  });
+});
+
+describe("delivery rate", () => {
+  it("counts on-the-way orders against it, and is a dash with nothing shipped", () => {
+    expect(deliveryRate({ delivered: 6, lost: 2, onTheWay: 2 })).toBe(0.6);
+    expect(deliveryRate({ delivered: 0, lost: 0, onTheWay: 0 })).toBeNull();
+  });
+});
+
+describe("payMetric", () => {
+  const cod = { orders: 4, revenue: 800, lost: 1, lostRevenue: 200, delivered: 2, onTheWay: 1 };
+  it("reads the four figures off sums", () => {
+    expect(payMetric("share", cod, 10)).toBe(0.4);
+    expect(payMetric("aov", cod, 10)).toBe(200);
+    expect(payMetric("delivery", cod, 10)).toBe(0.5);
+    expect(payMetric("lost", cod, 10)).toBe(200);
+  });
+  it("has no value on a day with no orders", () => {
+    for (const m of PAY_METRICS) expect(payMetric(m, NO_PAY, 0)).toBeNull();
+  });
+});
+
+describe("hourGrid", () => {
+  it("compares per weekday, so five Sundays don't outweigh four Mondays", () => {
+    // 2026-11-29 is a Sunday; 29 days hold five Sundays and four of the rest.
+    expect(weekdayCounts("2026-11-29", "2026-12-27")).toEqual([5, 4, 4, 4, 4, 4, 4]);
+    const g = hourGrid(
+      [{ dow: 0, hour: 21, orders: 10 }, { dow: 1, hour: 9, orders: 9 }],
+      "2026-11-29",
+      "2026-12-27",
+    );
+    expect(g.cells[0]![21]!.perDay).toBe(2);
+    expect(g.peak).toEqual({ dow: 1, hour: 9 });
+    expect(g.total).toBe(19);
+  });
+  it("is empty with no timed order", () => {
+    expect(hourGrid([], "2026-12-01", "2026-12-02")).toMatchObject({ max: 0, total: 0, peak: null });
   });
 });

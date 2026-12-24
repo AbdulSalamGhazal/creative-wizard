@@ -1,10 +1,12 @@
 import { HeaderSkeleton, TableSkeleton } from "@/components/layout/page-skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function StoreProductCostsLoading() {
   return (
     <div className="space-y-6">
       <HeaderSkeleton eyebrow />
-      {/* The page is one table: products with their cost and 30-day sales. */}
+      {/* The Products | Ad costs switch, then the list. */}
+      <Skeleton className="h-8 w-40" />
       <TableSkeleton rows={10} />
     </div>
   );

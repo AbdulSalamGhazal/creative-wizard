@@ -13,7 +13,9 @@ import {
   sittingEditSections,
   touchVersionOpened,
   updateVersionIfRevision,
+  storeProductNames,
   withBrandSettings,
+  withStoreNames,
   type VersionRow,
   type VersionSummary,
 } from "@/db/queries/price-structure";
@@ -65,7 +67,8 @@ export async function saveVersion(input: unknown): Promise<SaveVersionResult> {
     const before = await getVersion(acct, id);
     if (!before) return { ok: false, error: VERSION_GONE_MESSAGE, gone: true };
     // The brand's rates are the brand's: what this tab loaded is not an edit.
-    const data = withBrandSettings(parsed.data.data, before.data.settings);
+    // So are its product names: a tab opened before a rename is no edit either.
+    const data = withStoreNames(withBrandSettings(parsed.data.data, before.data.settings), await storeProductNames(acct));
     if (!access.edit && JSON.stringify(before.data) !== JSON.stringify(data)) return { ok: false, error: EDIT_REFUSED };
     if (!access.versions && (before.name !== name || before.notes !== notes)) return { ok: false, error: VERSIONS_REFUSED };
     const saved = await updateVersionIfRevision(acct, id, revision, { name, notes, data }, me.id);

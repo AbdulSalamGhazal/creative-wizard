@@ -568,6 +568,27 @@ describe("get_store — the Attribution page on the MCP (2026-12-24)", () => {
   });
 });
 
+describe("get_store — delivery and COD vs prepaid (2026-12-24)", () => {
+  it("counts on-the-way orders against the delivery rate and sets COD beside prepaid", async () => {
+    const day = "2025-04-10";
+    const o = (status: string, payment_method: string | null) => ({ order_status: status, ...(payment_method ? { payment_method } : {}), city: "Riyadh" });
+    const rows = [o("delivered", "cod"), o("canceled", "cod"), o("delivered", "mada"), o("shipped", "mada"), o("under_review", null)];
+    await db.insert(storeOrders).values(
+      rows.map((attributes, i) => ({ accountId: ACCOUNT_A, orderId: `MCP-COD-${i}`, orderDate: day, totalAmount: "100.00", attributes })),
+    );
+    const out = parse(
+      await runWithMcpActor({ user: restricted, tokenId: "t" }, () => loadTools().get("get_store")!({ from: day, to: day }, {})),
+    );
+    expect(out.totals_sar).toMatchObject({ orders: 5, revenue: 500, revenue_kept: 400 });
+    expect(out.outcomes).toMatchObject({ delivery_rate: 0.5, delivered_orders: 2, on_the_way_orders: 1, cancelled_orders: 1 });
+    expect(out.cod_vs_prepaid.cod).toMatchObject({ orders: 2, share_of_orders: 0.5, aov_sar: 100, delivery_rate: 0.5, lost_orders: 1, lost_sar: 100 });
+    expect(out.cod_vs_prepaid.prepaid).toMatchObject({ orders: 2, delivery_rate: 0.5, lost_orders: 0, lost_sar: 0 });
+    expect(out.cod_vs_prepaid.orders_without_payment_method).toBe(1);
+    expect(out.cod_vs_prepaid.lost_cod_by_city).toEqual([{ city: "Riyadh", cod_orders: 2, lost_orders: 1, lost_sar: 100 }]);
+    expect(out.cod_vs_prepaid.lost_cod_by_platform).toEqual([{ platform: "unattributed", cod_orders: 2, lost_orders: 1, lost_sar: 100 }]);
+  });
+});
+
 describe("get_actual_cml — Pricing · Actual on the MCP (2026-11-27)", () => {
   const call = (user: SessionUser, args: Record<string, unknown>) =>
     runWithMcpActor({ user, tokenId: "t" }, () => loadTools().get("get_actual_cml")!(args, {}));

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, not, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   creatives,
@@ -11,6 +11,7 @@ import {
   storeProducts,
   storeProductSkus,
 } from "@/db/schema";
+import { libraryProductOf, nameLibraryProduct } from "@/db/queries/products";
 import { getActiveAccountId } from "@/lib/tenant";
 import { beforeVat } from "@/store/vat";
 import { normalizeName } from "@/price-structure/actual/buckets";
@@ -209,6 +210,8 @@ export interface AdSourceRow {
   /** USD, raw (every platform, nothing excluded), the 30 days to today. */
   spend30Usd: number;
   linkedTo: string[];
+  /** Its spend is shared by typed percentages (Ad costs view), not by sales. */
+  typed: boolean;
 }
 
 /**
@@ -233,13 +236,14 @@ export async function listAdSources(today: string): Promise<AdSourceRow[]> {
     .from(libraryProducts)
     .where(eq(libraryProducts.accountId, acct));
   const links = await db
-    .select({ lib: storeProductAdLinks.libraryProductId, sp: storeProductAdLinks.storeProductId })
+    .select({ lib: storeProductAdLinks.libraryProductId, sp: storeProductAdLinks.storeProductId, pct: storeProductAdLinks.sharePct })
     .from(storeProductAdLinks)
     .where(eq(storeProductAdLinks.accountId, acct));
   const linkedTo = new Map<string, string[]>();
   for (const l of links) linkedTo.set(l.lib, [...(linkedTo.get(l.lib) ?? []), l.sp]);
+  const typed = new Set(links.filter((l) => l.pct !== null).map((l) => l.lib));
   return rows
-    .map((r) => ({ id: r.id, name: r.name, archived: r.status !== "active", spend30Usd: Number(r.spend), linkedTo: linkedTo.get(r.id) ?? [] }))
+    .map((r) => ({ id: r.id, name: r.name, archived: r.status !== "active", spend30Usd: Number(r.spend), linkedTo: linkedTo.get(r.id) ?? [], typed: typed.has(r.id) }))
     .sort((a, b) => b.spend30Usd - a.spend30Usd || a.name.localeCompare(b.name));
 }
 
@@ -341,15 +345,22 @@ export async function ensureStoreProduct(exec: Exec, acct: string, name: string)
   return { ...row!, created: true };
 }
 
-/** Rename a product; false when another product already has the name. */
-export async function renameStoreProduct(exec: Exec, acct: string, id: string, name: string): Promise<boolean> {
+/**
+ * Rename a product. The Library product picked from it takes the name too
+ * (2026-12-24: products are named here only), so another Library product
+ * already called that refuses it, like another store product does. Run it in a
+ * transaction: a refusal from the Library must leave the store name alone.
+ */
+export async function renameStoreProduct(exec: Exec, acct: string, id: string, name: string): Promise<"ok" | "store" | "library"> {
   const clash = await storeProductByName(exec, acct, name);
-  if (clash && clash.id !== id) return false;
+  if (clash && clash.id !== id) return "store";
+  const lib = await libraryProductOf(exec, acct, id);
+  if (lib && lib.name !== name && (await nameLibraryProduct(exec, acct, lib.id, name)) === "taken") return "library";
   await exec
     .update(storeProducts)
     .set({ name, updatedAt: sql`now()` })
     .where(and(eq(storeProducts.accountId, acct), eq(storeProducts.id, id)));
-  return true;
+  return "ok";
 }
 
 /**
@@ -385,10 +396,21 @@ export async function detachSkus(exec: Exec, acct: string, skus: readonly string
 
 /**
  * Merge `fromId` into `intoId`: its SKUs move; its cost history moves too
- * unless the target already has a cost that day (the target's wins); then the
- * emptied product goes.
+ * unless the target already has a cost that day (the target's wins). Its ads
+ * come along (2026-12-24): an advertised product shared with both now gives
+ * the target both typed shares. So does the Library product picked from it,
+ * unless the target has one of its own (then it keeps its own name, unpicked),
+ * and its "Plan product" where the target has none. Then the emptied product
+ * goes.
  */
-export async function mergeStoreProducts(exec: Exec, acct: string, fromId: string, intoId: string): Promise<void> {
+export async function mergeStoreProducts(
+  exec: Exec,
+  acct: string,
+  fromId: string,
+  intoId: string,
+  /** The Pricing product picked from `fromId`, when none is picked from `intoId`: the target counts toward it now. */
+  heirPlanProductId: string | null = null,
+): Promise<void> {
   await exec
     .update(storeProductSkus)
     .set({ storeProductId: intoId })
@@ -399,6 +421,29 @@ export async function mergeStoreProducts(exec: Exec, acct: string, fromId: strin
        AND NOT EXISTS (SELECT 1 FROM ${storeProductCosts} t
                         WHERE t.account_id = ${acct} AND t.store_product_id = ${intoId}
                           AND t.effective_from = c.effective_from)`);
+  await exec.execute(sql`
+    UPDATE ${storeProductAdLinks} t SET share_pct = t.share_pct + f.share_pct
+      FROM ${storeProductAdLinks} f
+     WHERE t.account_id = ${acct} AND t.store_product_id = ${intoId}
+       AND f.account_id = ${acct} AND f.store_product_id = ${fromId}
+       AND f.library_product_id = t.library_product_id`);
+  await exec.execute(sql`
+    UPDATE ${storeProductAdLinks} f SET store_product_id = ${intoId}
+     WHERE f.account_id = ${acct} AND f.store_product_id = ${fromId}
+       AND NOT EXISTS (SELECT 1 FROM ${storeProductAdLinks} t
+                        WHERE t.account_id = ${acct} AND t.store_product_id = ${intoId}
+                          AND t.library_product_id = f.library_product_id)`);
+  const lib = await libraryProductOf(exec, acct, fromId);
+  if (lib && !(await libraryProductOf(exec, acct, intoId))) {
+    const into = await storeProductInAccount(exec, acct, intoId);
+    const named = into !== null && (await nameLibraryProduct(exec, acct, lib.id, into.name)) !== "taken";
+    if (named) await exec.update(libraryProducts).set({ storeProductId: intoId }).where(eq(libraryProducts.id, lib.id));
+  }
+  await exec.execute(sql`
+    UPDATE ${storeProducts} t SET plan_product_id = COALESCE(${heirPlanProductId}::varchar, f.plan_product_id)
+      FROM ${storeProducts} f
+     WHERE t.account_id = ${acct} AND t.id = ${intoId} AND f.account_id = ${acct} AND f.id = ${fromId}
+       AND t.plan_product_id IS NULL`);
   await exec.delete(storeProducts).where(and(eq(storeProducts.accountId, acct), eq(storeProducts.id, fromId)));
 }
 
@@ -525,16 +570,94 @@ export async function setPlanProduct(exec: Exec, acct: string, storeProductId: s
     .where(and(eq(storeProducts.accountId, acct), eq(storeProducts.id, storeProductId)));
 }
 
-/** Replace a store product's "Ads from" list. */
+/**
+ * Replace a store product's "Ads from" list. A Library product whose set of
+ * store products changes here goes back to sharing by revenue: its typed
+ * percentages no longer add to 100. The ones left alone keep theirs.
+ */
 export async function setAdLinks(exec: Exec, acct: string, storeProductId: string, libraryProductIds: readonly string[]): Promise<void> {
+  const before = await exec
+    .select({ lib: storeProductAdLinks.libraryProductId })
+    .from(storeProductAdLinks)
+    .where(and(eq(storeProductAdLinks.accountId, acct), eq(storeProductAdLinks.storeProductId, storeProductId)));
+  const had = new Set(before.map((b) => b.lib));
+  const want = new Set(libraryProductIds);
+  const gone = [...had].filter((id) => !want.has(id));
+  const added = [...want].filter((id) => !had.has(id));
+  if (gone.length > 0) {
+    await exec
+      .delete(storeProductAdLinks)
+      .where(
+        and(
+          eq(storeProductAdLinks.accountId, acct),
+          eq(storeProductAdLinks.storeProductId, storeProductId),
+          inArray(storeProductAdLinks.libraryProductId, gone),
+        ),
+      );
+  }
+  if (added.length > 0) {
+    await exec
+      .insert(storeProductAdLinks)
+      .values(added.map((libraryProductId) => ({ accountId: acct, storeProductId, libraryProductId })))
+      .onConflictDoNothing();
+  }
+  const changed = [...gone, ...added];
+  if (changed.length === 0) return;
+  await exec
+    .update(storeProductAdLinks)
+    .set({ sharePct: null })
+    .where(
+      and(
+        eq(storeProductAdLinks.accountId, acct),
+        inArray(storeProductAdLinks.libraryProductId, changed),
+        isNotNull(storeProductAdLinks.sharePct),
+      ),
+    );
+}
+
+/**
+ * Replace who shares ONE advertised (Library) product's spend (2026-12-24, the
+ * Ad costs view): its store products, each with a typed percentage, or all
+ * null = by revenue. No parts = its spend belongs to no product.
+ */
+export async function setAdSharing(
+  exec: Exec,
+  acct: string,
+  libraryProductId: string,
+  parts: ReadonlyArray<{ storeProductId: string; pct: number | null }>,
+): Promise<void> {
   await exec
     .delete(storeProductAdLinks)
-    .where(and(eq(storeProductAdLinks.accountId, acct), eq(storeProductAdLinks.storeProductId, storeProductId)));
-  if (libraryProductIds.length === 0) return;
-  await exec
-    .insert(storeProductAdLinks)
-    .values(libraryProductIds.map((libraryProductId) => ({ accountId: acct, storeProductId, libraryProductId })))
-    .onConflictDoNothing();
+    .where(and(eq(storeProductAdLinks.accountId, acct), eq(storeProductAdLinks.libraryProductId, libraryProductId)));
+  if (parts.length === 0) return;
+  await exec.insert(storeProductAdLinks).values(
+    parts.map((p) => ({
+      accountId: acct,
+      libraryProductId,
+      storeProductId: p.storeProductId,
+      sharePct: p.pct === null ? null : p.pct.toFixed(2),
+    })),
+  );
+}
+
+/** The brand's store products among `ids` (tenancy rule 4: re-validate a caller's ids). */
+export async function storeProductsInAccount(acct: string, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: storeProducts.id, name: storeProducts.name })
+    .from(storeProducts)
+    .where(and(eq(storeProducts.accountId, acct), inArray(storeProducts.id, [...ids])));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** Every store product's id and name, by name: what the Library and Pricing pick from. */
+export async function storeProductOptions(): Promise<Array<{ id: string; name: string }>> {
+  const acct = await getActiveAccountId();
+  return db
+    .select({ id: storeProducts.id, name: storeProducts.name })
+    .from(storeProducts)
+    .where(eq(storeProducts.accountId, acct))
+    .orderBy(storeProducts.name);
 }
 
 /** The brand's Library products among `ids` (tenancy rule 4: re-validate a caller's ids). */

@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
-import Link from "@/components/nav/link";
+import { useMemo, useState, type ReactNode } from "react";
 import { Chip } from "@/components/ui/chip";
 import { InfoTip } from "@/components/ui/info-tip";
+import { RowToggle } from "@/components/ui/row-split-toggle";
 import { panelClass } from "@/components/ui/panel";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
@@ -13,12 +13,14 @@ import { cn } from "@/lib/utils";
 import { int, num, pct1, sar0, sarBare } from "@/lib/format";
 import {
   OTHER_VALUE,
+  WEEKDAYS,
   aov,
   avgDeliveryDays,
   foldSection,
-  grossProfit,
+  hourGrid,
   rate,
   share,
+  type HourCell,
   type LensSums,
   type LensValue,
   type SectionLens,
@@ -27,15 +29,16 @@ import {
 import { orderStatusLabel, orderStatusTone } from "@/store/order-status";
 import { paymentMethodLabel } from "@/store/payment-methods";
 import type {
+  ProductPair,
   StoreInsightsKpis,
   StoreInsightsProduct,
   StoreInsightsProducts,
 } from "@/db/queries/store-insights";
 
 /**
- * Store → Insights, the decision sections (2026-11-27, user-chosen): Products
- * and margin · Payment and outcome · Customers and cities · Discounts and
- * offers. Presentational only — every figure is a sum the server scanned over
+ * Store → Insights, the decision sections (2026-11-27, user-chosen): Products ·
+ * Bought together · When customers order · Payment and outcome · Customers and
+ * cities · Discounts and offers. Presentational only — every figure is a sum the server scanned over
  * the SAME filtered orders as the KPI tiles, and every list folds its tail
  * into "Other" so its rows add up to the range. No verdict colours: a rate is
  * a figure, the reader judges it (ux-standards: show, don't label).
@@ -184,11 +187,19 @@ export function StoreInsightsSections({
   total,
   kpis,
   products,
+  hours,
+  pairs,
+  from,
+  to,
 }: {
   lenses: Record<SectionLens, LensValue[]>;
   total: LensSums;
   kpis: StoreInsightsKpis;
   products: StoreInsightsProducts;
+  hours: readonly HourCell[];
+  pairs: readonly ProductPair[];
+  from: string;
+  to: string;
 }) {
   const fold = useMemo(
     () => ({
@@ -208,6 +219,9 @@ export function StoreInsightsSections({
       <ProductsSection products={products} />
 
       <div className="grid gap-4 @4xl/main:grid-cols-2">
+        <PairsSection pairs={pairs} />
+        <HoursSection hours={hours} orders={kpis.orders} from={from} to={to} />
+
         <SectionFrame
           id="ins-payment"
           title="How customers pay"
@@ -476,37 +490,225 @@ function DiscountsSection({
   );
 }
 
-// ── Products and margin ────────────────────────────────────────────────────
+// ── Bought together ────────────────────────────────────────────────────────
 
-const PRODUCT_DEFAULT_HIDDEN = ["orders", "lostUnits", "markdown"] as const;
+const PAIR_GRID = "grid grid-cols-[minmax(0,1fr)_3.5rem_4.5rem] items-center gap-x-3";
+
+function PairsSection({ pairs }: { pairs: readonly ProductPair[] }) {
+  return (
+    <SectionFrame
+      id="ins-pairs"
+      title="Bought together"
+      info="The ten product pairs most often in one order. Share = of the orders with the first product, how many also hold the second. Two colours of one product are one product."
+    >
+      {pairs.length === 0 ? (
+        <p className="py-2 text-sm text-ink-3">No order in this range holds two products.</p>
+      ) : (
+        <div role="table" aria-labelledby="ins-pairs-title" className="text-xs">
+          <div role="row" className={cn(PAIR_GRID, "pb-1.5 text-[11px] text-ink-2")}>
+            <span role="columnheader">
+              <span className="sr-only">Products</span>
+            </span>
+            <span role="columnheader" className="text-right">
+              Orders
+            </span>
+            <span role="columnheader" className="text-right">
+              Share
+            </span>
+          </div>
+          {pairs.map((p) => (
+            <div
+              key={`${p.key}|${p.withKey}`}
+              role="row"
+              className={cn(PAIR_GRID, "border-t border-line/60 py-1.5")}
+            >
+              <span role="cell" className="min-w-0 text-ink">
+                <span dir="auto" className="block truncate text-left" title={p.name}>
+                  {p.name}
+                </span>
+                <span className="flex min-w-0 gap-1 text-ink-2">
+                  <span aria-hidden>+</span>
+                  <span dir="auto" className="min-w-0 truncate text-left" title={p.withName}>
+                    {p.withName}
+                  </span>
+                </span>
+              </span>
+              <span role="cell" className="text-right tabular-nums">
+                {int(p.together)}
+              </span>
+              <span
+                role="cell"
+                className="text-right tabular-nums"
+                title={`${int(p.together)} of the ${int(p.orders)} orders with ${p.name}`}
+              >
+                {pct1(rate(p.together, p.orders))}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </SectionFrame>
+  );
+}
+
+// ── When customers order ───────────────────────────────────────────────────
+
+const hourText = (h: number) => `${String(h).padStart(2, "0")}:00`;
+const perDayText = (n: number) => num(Math.round(n * 10) / 10);
+
+/** Weekday × hour, Riyadh time. The darker the cell, the more orders that hour brings. */
+function HoursSection({
+  hours,
+  orders,
+  from,
+  to,
+}: {
+  hours: readonly HourCell[];
+  /** Every order in the range, timed or not. */
+  orders: number;
+  from: string;
+  to: string;
+}) {
+  const grid = useMemo(() => hourGrid(hours, from, to), [hours, from, to]);
+  const [at, setAt] = useState<{ dow: number; hour: number } | null>(null);
+  const read = at ?? grid.peak;
+  const cell = read ? grid.cells[read.dow]![read.hour]! : null;
+  const untimed = orders - grid.total;
+  return (
+    <SectionFrame
+      id="ins-hours"
+      title="When customers order"
+      info="Orders by weekday and hour, Riyadh time. The shade is the average for that weekday, so a range with five Sundays doesn't make Sunday look busy. Salla orders only: uploaded orders have no time."
+      aside={
+        read &&
+        cell && (
+          <span className="text-xs tabular-nums text-ink-2">
+            {at === null && "Busiest: "}
+            <span className="text-ink">
+              {WEEKDAYS[read.dow]} {hourText(read.hour)}
+            </span>{" "}
+            · {perDayText(cell.perDay)} a {WEEKDAYS[read.dow]}
+          </span>
+        )
+      }
+    >
+      {grid.total === 0 ? (
+        <p className="py-2 text-sm text-ink-3">
+          {orders === 0
+            ? "No orders in this range."
+            : "These orders were uploaded, so they carry a date but no time."}
+        </p>
+      ) : (
+        <>
+          <table
+            className="w-full table-fixed border-separate border-spacing-px text-[10px] text-ink-2"
+            aria-labelledby="ins-hours-title"
+            onPointerLeave={() => setAt(null)}
+          >
+            <thead>
+              <tr>
+                <th className="w-8" scope="col">
+                  <span className="sr-only">Weekday</span>
+                </th>
+                {Array.from({ length: 24 }, (_, h) => (
+                  <th key={h} scope="col" className="pb-1 text-left font-normal tabular-nums">
+                    <span className={h % 6 === 0 ? undefined : "sr-only"}>{h}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {grid.cells.map((row, dow) => (
+                <tr key={dow}>
+                  <th scope="row" className="pr-1 text-left font-normal">
+                    {WEEKDAYS[dow]}
+                  </th>
+                  {row.map((c, hour) => (
+                    <td
+                      key={hour}
+                      className={cn(
+                        "h-5 rounded-sm bg-surface-2 p-0",
+                        read?.dow === dow && read.hour === hour && "ring-1 ring-ink-2",
+                      )}
+                      style={
+                        c.orders > 0
+                          ? {
+                              background: `color-mix(in srgb, var(--brand) ${Math.round(12 + (c.perDay / grid.max) * 88)}%, var(--surface-2))`,
+                            }
+                          : undefined
+                      }
+                      title={`${WEEKDAYS[dow]} ${hourText(hour)} · ${int(c.orders)} orders`}
+                      onPointerEnter={() => setAt({ dow, hour })}
+                      onClick={() => setAt({ dow, hour })}
+                    >
+                      <span className="sr-only">{int(c.orders)}</span>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {untimed > 0 && (
+            <p className="pt-2 text-xs tabular-nums text-ink-2">
+              {int(untimed)} uploaded orders have no time
+            </p>
+          )}
+        </>
+      )}
+    </SectionFrame>
+  );
+}
+
+// ── Products ───────────────────────────────────────────────────────────────
+
+const PRODUCT_DEFAULT_HIDDEN = ["salesShare", "lostUnits", "markdown"] as const;
 
 function ProductsSection({ products }: { products: StoreInsightsProducts }) {
   const { rows, total, ordersWithoutProducts } = products;
-  const gp = grossProfit(total);
-  const noCosts = total.units > 0 && gp.profit === null;
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
 
   const columns = useMemo((): DataColumn<StoreInsightsProduct>[] => {
-    const margin = (r: StoreInsightsProduct) => grossProfit(r);
+    // A product opens to its SKUs when it has more than one; a SKU that no
+    // product holds says so by carrying its code.
+    const nameOf = (r: StoreInsightsProduct) => r.name ?? r.sku ?? r.key.replace(/^sku:/, "");
     return [
       {
         key: "product",
         label: "Product",
         pinned: true,
         sortable: true,
-        sortValue: (r) => r.name ?? r.key,
+        sortValue: nameOf,
         defaultSortDir: "asc",
         total: () => <TotalLabel />,
-        csv: (r) => r.name ?? r.key,
+        csv: nameOf,
         render: (r) => (
-          <span className="block max-w-[11rem] sm:max-w-[18rem]">
-            <span dir="auto" className="block truncate text-left text-ink" title={r.name ?? r.key}>
-              {r.name ?? r.key}
-            </span>
-            {r.sku && r.name && (
-              <span className="block truncate text-[11px] text-ink-2" title={r.sku}>
-                {r.sku}
-              </span>
+          <span className="flex max-w-[11rem] items-center gap-1 sm:max-w-[20rem]">
+            {r.skus.length > 1 ? (
+              <RowToggle
+                open={open.has(r.key)}
+                noun="SKUs"
+                onToggle={() =>
+                  setOpen((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(r.key)) next.delete(r.key);
+                    else next.add(r.key);
+                    return next;
+                  })
+                }
+              />
+            ) : (
+              r.sku === null && <span className="size-4 shrink-0" aria-hidden />
             )}
+            <span className="min-w-0">
+              <span dir="auto" className="block truncate text-left text-ink" title={nameOf(r)}>
+                {nameOf(r)}
+              </span>
+              {r.sku && r.name && (
+                <span className="block truncate text-[11px] text-ink-2" title={r.sku}>
+                  {r.sku}
+                </span>
+              )}
+            </span>
           </span>
         ),
       },
@@ -537,31 +739,12 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
         total: () => <span className="tabular-nums">{sarBare(total.sales)}</span>,
       },
       {
-        key: "profit",
-        label: "Gross profit (SAR)",
+        key: "salesShare",
+        label: "% of sales",
         align: "right",
         sortable: true,
-        sortValue: (r) => margin(r).profit,
-        csv: (r) => margin(r).profit,
-        render: (r) => <span className="tabular-nums">{sarBare(margin(r).profit)}</span>,
-        total: () => <span className="tabular-nums">{sarBare(gp.profit)}</span>,
-      },
-      {
-        key: "margin",
-        label: "Margin",
-        align: "right",
-        sortable: true,
-        sortValue: (r) => margin(r).margin,
-        csv: (r) => margin(r).margin,
-        render: (r) => (
-          <span
-            className="tabular-nums"
-            title={r.unitsWithoutCost > 0 ? `${int(r.unitsWithoutCost)} units have no cost` : undefined}
-          >
-            {pct1(margin(r).margin)}
-          </span>
-        ),
-        total: () => <span className="tabular-nums">{pct1(gp.margin)}</span>,
+        sortValue: (r) => share(r.sales, total.sales),
+        render: (r) => <span className="tabular-nums">{pct1(share(r.sales, total.sales))}</span>,
       },
       {
         key: "lostUnits",
@@ -581,7 +764,7 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
         total: () => <span className="tabular-nums">{sarBare(total.markdown)}</span>,
       },
     ];
-  }, [total, gp.profit, gp.margin]);
+  }, [total, open]);
 
   const hideable = columns.filter((c) => !c.pinned).map((c) => c.key);
   const cols = useTableColumns({
@@ -595,22 +778,13 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="inline-flex items-center gap-1">
-          <h2 className="text-sm font-medium text-ink">Products and margin</h2>
-          <InfoTip label="About products and margin">
-            Sales are what customers paid for each product, incl. VAT. Gross profit = sales before
-            VAT minus the unit cost in force on each order&apos;s day (Store → Products), over
-            the units that have a cost. Shipping and fees are not in it. The top 20 products by
-            units; the totals cover every product.
+          <h2 className="text-sm font-medium text-ink">Products</h2>
+          <InfoTip label="About products">
+            Your products as named in Store → Products; a product opens to its SKUs. Sales are what
+            customers paid for each product, incl. VAT. The top 20 products by units; the totals
+            cover every product.
           </InfoTip>
         </span>
-        {total.unitsWithoutCost > 0 && !noCosts && (
-          <span className="text-xs tabular-nums text-ink-2">
-            {int(total.unitsWithoutCost)} units without a cost ·{" "}
-            <Link href="/store/products" className="text-brand hover:underline">
-              Add costs
-            </Link>
-          </span>
-        )}
         {ordersWithoutProducts > 0 && (
           <span className="text-xs tabular-nums text-ink-2">
             {int(ordersWithoutProducts)} uploaded orders carry no products
@@ -622,6 +796,7 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
         {...cols.tableProps}
         rows={rows}
         rowKey={(r) => r.key}
+        subRows={(r) => (open.has(r.key) ? r.skus : undefined)}
         sort="units"
         dir="desc"
         showTotals={rows.length > 0}
@@ -632,14 +807,6 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
           </p>
         }
       />
-      {noCosts && (
-        <p className="text-xs text-ink-2">
-          No product here has a cost yet, so gross profit is blank.{" "}
-          <Link href="/store/products" className="text-brand hover:underline">
-            Add product costs
-          </Link>
-        </p>
-      )}
     </div>
   );
 }

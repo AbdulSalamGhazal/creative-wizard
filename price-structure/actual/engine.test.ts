@@ -238,10 +238,10 @@ describe("actual CML — real money, nothing mapped", () => {
           { productId: "lib-loose", productName: "Nothing like it", day: "2026-11-01", spendUsd: 5 },
         ],
         adLinks: [
-          { libraryProductId: "lib-ultra-en", storeProductId: "store-ultra", storeProductName: ultra.name },
-          { libraryProductId: "lib-collection", storeProductId: "store-ultra", storeProductName: ultra.name },
-          { libraryProductId: "lib-collection", storeProductId: "store-g11", storeProductName: "Gen 11" },
-          { libraryProductId: "lib-new", storeProductId: "store-later", storeProductName: "Launching" },
+          { libraryProductId: "lib-ultra-en", storeProductId: "store-ultra", storeProductName: ultra.name, sharePct: null },
+          { libraryProductId: "lib-collection", storeProductId: "store-ultra", storeProductName: ultra.name, sharePct: null },
+          { libraryProductId: "lib-collection", storeProductId: "store-g11", storeProductName: "Gen 11", sharePct: null },
+          { libraryProductId: "lib-new", storeProductId: "store-later", storeProductName: "Launching", sharePct: null },
         ],
       }),
       data,
@@ -443,8 +443,8 @@ describe("by day", () => {
       orders: [...facts().orders, order({ day: "2026-11-04", orders: 2, totalInclVat: 460, vat: 60, net: 400, productNet: 400, feesNet: 0 })],
       adSpend: [{ productId: "lib-coll", productName: "Collection", day: "2026-11-02", spendUsd: 100 }],
       adLinks: [
-        { libraryProductId: "lib-coll", storeProductId: "store-ultra", storeProductName: ultra.name },
-        { libraryProductId: "lib-coll", storeProductId: "store-gen", storeProductName: "Gen" },
+        { libraryProductId: "lib-coll", storeProductId: "store-ultra", storeProductName: ultra.name, sharePct: null },
+        { libraryProductId: "lib-coll", storeProductId: "store-gen", storeProductName: "Gen", sharePct: null },
       ],
     });
     const r = computeActual(linked, data, plan);
@@ -498,7 +498,7 @@ describe("a linked product that sold nothing (audit, 2026-12-05)", () => {
     const x = computeActual(
       facts({
         adSpend: [{ productId: "lib-coll", productName: "Collection", day: "2026-11-02", spendUsd: 100 }],
-        adLinks: [{ libraryProductId: "lib-coll", storeProductId: "store-quiet", storeProductName: "Quiet" }],
+        adLinks: [{ libraryProductId: "lib-coll", storeProductId: "store-quiet", storeProductName: "Quiet", sharePct: null }],
         planLinks: [{ storeProductId: "store-quiet", planProductId: ultra.id }],
       }),
       data,
@@ -627,5 +627,34 @@ describe("extra costs (Budget, 2026-12-24)", () => {
     close(steps.slice(0, -1).reduce((s, x) => s + x.value, 0), after.cml, 1e-6);
     expect(before.bridge!.some((s) => s.key === "extraCosts")).toBe(false);
     close(steps.find((s) => s.key === "notInPlan")!.value, before.bridge!.find((s) => s.key === "notInPlan")!.value, 1e-6);
+  });
+});
+
+describe("typed ad shares and Pricing's own picks (2026-12-24)", () => {
+  const adSpend = [{ productId: "lib-coll", productName: "Collection", day: "2026-11-02", spendUsd: 100 }];
+  const typedLinks = [
+    { libraryProductId: "lib-coll", storeProductId: "store-ultra", storeProductName: ultra.name, sharePct: 80 },
+    { libraryProductId: "lib-coll", storeProductId: "store-gen", storeProductName: "Gen", sharePct: 20 },
+  ];
+
+  it("splits by the typed percentages, not by what sold, and says so", () => {
+    const f = facts({ adSpend, adLinks: typedLinks });
+    const x = computeActual(f, data, plan);
+    const sar = 100 * data.settings.usdToSar;
+    close(x.products.find((p) => p.key === "store-ultra")!.adSpend, sar * 0.8);
+    close(x.products.find((p) => p.key === "store-gen")!.adSpend, sar * 0.2);
+    expect(x.adSharing).toHaveLength(1);
+    expect(x.adSharing[0]).toMatchObject({ productId: "lib-coll", by: "typed" });
+    close(x.adSharing[0]!.parts.reduce((s, p) => s + p.spend, 0), sar);
+    // Its days add up to its range row, on the days nothing sold too.
+    const ds = dailyCml(f, data, x);
+    for (const p of x.products) close(ds.reduce((s, d) => s + (d.byProduct[p.key]?.cml ?? 0), 0), p.cml);
+  });
+
+  it("the Pricing product picked from a store product wins over its Plan product link and the name", () => {
+    const [a, b] = [data.products[0]!, data.products[1]!];
+    const picked = { ...data, products: data.products.map((p) => (p.id === b.id ? { ...p, storeProductId: "store-ultra" } : p)) };
+    const x = computeActual(facts({ planLinks: [{ storeProductId: "store-ultra", planProductId: a.id }] }), picked, plan);
+    expect(x.products.find((p) => p.key === "store-ultra")!.planProduct?.id).toBe(b.id);
   });
 });

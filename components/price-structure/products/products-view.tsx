@@ -11,6 +11,7 @@ import { newId } from "@/price-structure/engine/ids";
 import { newProduct, nextColorSlot } from "@/price-structure/engine/sample";
 import { orderKey, type Offer, type Product, type VersionData } from "@/price-structure/engine/types";
 import { PsPageHeader } from "../ps-page-header";
+import { StoreProductPicker, type StoreProductOption } from "@/components/store/store-product-picker";
 import { useVersion } from "../version-provider";
 import { OffersCard } from "./offers-card";
 import { ProductCard } from "./product-card";
@@ -26,7 +27,16 @@ const BASE = "/price-structure/products";
  * so a link from the Overview lands on an offer; changing it here is a
  * presentation-only shallow push (D12) — the data is already in the tab.
  */
-export function ProductsView({ productId, offerId }: { productId: string | null; offerId: string | null }) {
+export function ProductsView({
+  productId,
+  offerId,
+  storeProducts,
+}: {
+  productId: string | null;
+  offerId: string | null;
+  /** Store → Products: the only list a product is picked from (2026-12-24). */
+  storeProducts: StoreProductOption[];
+}) {
   const { open: version, updateData, access } = useVersion();
   const pathname = usePathname();
   const v = useSearchParams().get("v");
@@ -63,16 +73,21 @@ export function ProductsView({ productId, offerId }: { productId: string | null;
     [updateData],
   );
 
-  const addProduct = useCallback(() => {
-    const p = newProduct(nextColorSlot(products));
+  // A Store product is one product of the version: a taken one isn't offered again.
+  const free = useMemo(() => storeProducts.filter((s) => !products.some((p) => p.storeProductId === s.id)), [storeProducts, products]);
+
+  const addProduct = useCallback((from: StoreProductOption) => {
+    const p = newProduct(nextColorSlot(products), from);
     updateData(`data.products.${p.id}`, (d) => ({ ...d, products: [...d.products, p] }));
     select(p.id, p.offers[0]?.id);
   }, [products, updateData, select]);
 
   const duplicateProduct = useCallback(
     (source: Product) => {
+      // The copy is nobody's yet: two products of one Store product can't both be what it sold as.
       const copy: Product = {
         ...source,
+        storeProductId: undefined,
         id: newId(),
         name: `${source.name} (copy)`,
         colorSlot: nextColorSlot(products),
@@ -171,9 +186,11 @@ export function ProductsView({ productId, offerId }: { productId: string | null;
           hint={access.edit ? "A product is a unit cost and a list price; its offers are the ways you sell it." : "Someone with the Edit permission adds the first product."}
           action={
             access.edit ? (
-              <Button type="button" size="sm" onClick={addProduct}>
-                <Plus aria-hidden /> Add your first product
-              </Button>
+              <StoreProductPicker options={free} onPick={addProduct} emptyText="No Store products yet.">
+                <Button type="button" size="sm">
+                  <Plus aria-hidden /> Add your first product
+                </Button>
+              </StoreProductPicker>
             ) : undefined
           }
         />
@@ -184,6 +201,7 @@ export function ProductsView({ productId, offerId }: { productId: string | null;
             selectedId={product?.id ?? null}
             onSelect={(pid) => select(pid, products.find((p) => p.id === pid)?.offers[0]?.id)}
             onAdd={access.edit ? addProduct : null}
+            addable={free}
           />
           {/* A viewer sees every field, disabled: the whole column is one fieldset. */}
           {/* The editor column is a size container (R-019): its grids key to ITS
@@ -194,6 +212,8 @@ export function ProductsView({ productId, offerId }: { productId: string | null;
               <>
                 <ProductCard
                   product={product}
+                  storeProducts={storeProducts}
+                  free={free}
                   settings={settings}
                   onChange={(fn) => patchProduct(product.id, fn)}
                   onDuplicate={() => duplicateProduct(product)}

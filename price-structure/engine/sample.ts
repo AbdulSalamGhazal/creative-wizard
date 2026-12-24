@@ -103,11 +103,12 @@ export function blankVersionData(): VersionData {
   };
 }
 
-/** The "+ Add" product (brief §6.2): a new product with one full-price offer. */
-export function newProduct(colorSlot: number): Product {
+/** The "+ Add" product (brief §6.2): a Store product with one full-price offer. */
+export function newProduct(colorSlot: number, from: { id: string; name: string }): Product {
   return {
     id: newId(),
-    name: "New product",
+    name: from.name,
+    storeProductId: from.id,
     sku: "",
     unitCost: 50,
     price: 199,

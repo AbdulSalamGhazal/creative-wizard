@@ -16,18 +16,23 @@ import {
   storeOrderItems,
   storeOrders,
   storeProductCosts,
+  storeProducts,
+  storeProductSkus,
   storeSourceMappings,
 } from "@/db/schema";
 import {
   IS_CANCELLED_SQL,
   IS_REFUNDED_SQL,
   storeInsightsDaily,
+  storeInsightsHours,
   storeInsightsKpis,
+  storeInsightsPairs,
+  storeInsightsPayment,
   storeInsightsProducts,
   storeInsightsSections,
 } from "@/db/queries/store-insights";
 import { orderStatusTone } from "@/store/order-status";
-import { SECTION_LENS_KEYS, foldSection, grossProfit } from "@/lib/store-insights";
+import { SECTION_LENS_KEYS, deliveryRate, foldSection, grossProfit, sumPay } from "@/lib/store-insights";
 import { resetAndSeed } from "./fixtures";
 
 // The decision sections (2026-11-27). Pinned: every scan reads the SAME
@@ -91,7 +96,7 @@ beforeAll(async () => {
     delivered_date: "2026-06-04",
     city: "Jeddah",
   });
-  await order(D2, "150.00", {
+  const o3 = await order(D2, "150.00", {
     salla_customer_id: "777",
     payment_method: "tamara_installment",
     order_status: "restored",
@@ -112,7 +117,18 @@ beforeAll(async () => {
     // o2: 2 × SKU-A costed + 1 × SKU-B with no cost
     { accountId: ACCOUNT_A, storeOrderId: o2, position: 0, sku: "SKU-A", name: "A", quantity: 2, lineTotalSar: "115.00", unitPriceSar: "50.00", originalUnitPriceSar: "50.00" },
     { accountId: ACCOUNT_A, storeOrderId: o2, position: 1, sku: "SKU-B", name: "B", quantity: 1, lineTotalSar: "85.00" },
+    // o3: SKU-A's other colour, and SKU-B — the product and B are together twice.
+    { accountId: ACCOUNT_A, storeOrderId: o3, position: 0, sku: "SKU-A2", name: "A white", quantity: 1, lineTotalSar: "100.00" },
+    { accountId: ACCOUNT_A, storeOrderId: o3, position: 1, sku: "SKU-A", name: "A", quantity: 1, lineTotalSar: "23.00" },
+    { accountId: ACCOUNT_A, storeOrderId: o3, position: 2, sku: "SKU-B", name: "B", quantity: 1, lineTotalSar: "50.00" },
   ]);
+  // The user's own product holds both colours; SKU-B stays unassigned.
+  const [product] = await db.insert(storeProducts).values({ accountId: ACCOUNT_A, name: "Watch" }).returning();
+  await db.insert(storeProductSkus).values(
+    ["SKU-A", "SKU-A2"].map((sku) => ({ accountId: ACCOUNT_A, sku, storeProductId: product!.id })),
+  );
+  // o1 placed Sunday 31 May 22:30 UTC = Monday 01:30 in Riyadh.
+  await db.update(storeOrders).set({ orderedAt: new Date("2026-05-31T22:30:00Z") }).where(sql`${storeOrders.id} = ${o1}`);
   await db.insert(storeProductCosts).values([
     { accountId: ACCOUNT_A, productKey: "SKU-A", unitCostSar: "40.00", effectiveFrom: "2026-01-01" },
   ]);
@@ -208,23 +224,84 @@ describe("storeInsightsSections", () => {
 });
 
 describe("storeInsightsProducts", () => {
-  it("prices gross profit on costed lines only, before VAT", async () => {
-    const p = await storeInsightsProducts(D1, D2);
-    expect(p.total.units).toBe(4);
-    expect(p.total.unitsWithoutCost).toBe(1);
-    // costed lines: 230 + 115 incl. VAT → 300 ex VAT; cogs 3 × 40
-    expect(p.total.costedSalesExVat).toBeCloseTo(300, 2);
-    expect(p.total.cogs).toBeCloseTo(120, 2);
-    expect(grossProfit(p.total).profit).toBeCloseTo(180, 2);
+  it("prices gross profit on costed lines only, before VAT, when asked", async () => {
+    const p = await storeInsightsProducts(D1, D2, {}, { costs: true });
+    expect(p.total.units).toBe(7);
+    expect(p.total.unitsWithoutCost).toBe(3);
+    // costed lines: 230 + 115 + 23 incl. VAT → 320 ex VAT; cogs 4 × 40
+    expect(p.total.costedSalesExVat).toBeCloseTo(320, 2);
+    expect(p.total.cogs).toBeCloseTo(160, 2);
+    expect(grossProfit(p.total).profit).toBeCloseTo(160, 2);
     expect(p.total.markdown).toBeCloseTo(50, 2);
-    const a = p.rows.find((r) => r.key === "SKU-A")!;
-    expect(a.units).toBe(3);
-    expect(a.lostUnits).toBe(1);
-    expect(p.ordersWithoutProducts).toBe(3);
+    expect(p.ordersWithoutProducts).toBe(2);
+  });
+
+  it("groups SKUs under the user's product, each order counted once", async () => {
+    const { rows, total } = await storeInsightsProducts(D1, D2);
+    expect(rows.map((r) => [r.name, r.units, r.orders])).toEqual([
+      ["Watch", 5, 3],
+      ["B", 2, 2],
+    ]);
+    const watch = rows[0]!;
+    expect(watch.skus.map((s) => [s.sku, s.units])).toEqual([["SKU-A", 4], ["SKU-A2", 1]]);
+    expect(watch.lostUnits).toBe(3);
+    expect(rows.reduce((a, r) => a + r.sales, 0)).toBeCloseTo(total.sales, 2);
+  });
+
+  it("limits products, never their SKUs or the total", async () => {
+    const one = await storeInsightsProducts(D1, D2, {}, { limit: 1 });
+    expect(one.rows).toHaveLength(1);
+    expect(one.rows[0]!.skus).toHaveLength(2);
+    expect(one.total.units).toBe(7);
+    expect((await storeInsightsProducts(D1, D2, {}, { limit: 0 })).rows).toEqual([]);
   });
 
   it("follows the filters", async () => {
-    const p = await storeInsightsProducts(D1, D2, { platforms: ["unattributed"] });
-    expect(p.total.units).toBe(0);
+    // o1 and o2 came from TikTok; o3's product lines did not.
+    const p = await storeInsightsProducts(D1, D2, { platforms: ["tiktok"] });
+    expect(p.total.units).toBe(4);
+  });
+});
+
+describe("delivery and revenue kept", () => {
+  it("counts the on-the-way orders against the rate, and lost ones out of the kept revenue", async () => {
+    const k = await storeInsightsKpis(D1, D2);
+    expect([k.delivered, k.onTheWay]).toEqual([1, 1]);
+    // 1 delivered of 1 delivered + 2 lost + 1 on the way
+    expect(deliveryRate({ delivered: k.delivered, onTheWay: k.onTheWay, lost: k.cancelled + k.refunded })).toBe(0.25);
+    expect(k.keptRevenue).toBeCloseTo(260, 2);
+  });
+});
+
+describe("storeInsightsPayment", () => {
+  it("splits COD from prepaid, reads the method when Salla sent no type, and adds up", async () => {
+    const p = await storeInsightsPayment(D1, D2);
+    const cod = sumPay(p.days.filter((d) => d.kind === "cod"));
+    const prepaid = sumPay(p.days.filter((d) => d.kind === "prepaid"));
+    expect(cod).toEqual({ orders: 1, revenue: 300, lost: 1, lostRevenue: 300, delivered: 0, onTheWay: 0 });
+    expect(prepaid).toEqual({ orders: 3, revenue: 400, lost: 1, lostRevenue: 150, delivered: 1, onTheWay: 1 });
+    expect(p.unknownOrders).toBe(1);
+    expect(p.codCities).toEqual([{ value: "Riyadh", orders: 1, lost: 1, lostRevenue: 300 }]);
+    expect(p.codPlatforms).toEqual([{ value: "tiktok", orders: 1, lost: 1, lostRevenue: 300 }]);
+  });
+});
+
+describe("storeInsightsHours", () => {
+  it("places an order by its Riyadh weekday and hour, and leaves untimed ones out", async () => {
+    expect(await storeInsightsHours(D1, D2)).toEqual([{ dow: 1, hour: 1, orders: 1 }]);
+  });
+});
+
+describe("storeInsightsPairs", () => {
+  it("pairs products, never two colours of one, on the less-ordered one's orders", async () => {
+    const pairs = await storeInsightsPairs(D1, D2);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]).toMatchObject({ name: "B", withName: "Watch", together: 2, orders: 2 });
+  });
+
+  it("is account-scoped", async () => {
+    setAccount(ACCOUNT_B);
+    expect(await storeInsightsPairs(D1, D2)).toEqual([]);
+    expect((await storeInsightsPayment(D1, D2)).codCities).toHaveLength(0);
   });
 });

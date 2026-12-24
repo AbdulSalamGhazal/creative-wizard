@@ -1,5 +1,4 @@
 import type { StoreField } from "@/store/fields";
-import { STORE_SOURCE_FIELD_KEY } from "@/store/fields";
 import { CHANNEL_LABEL, CHANNEL_DESTINATIONS, UNMAPPED_CHANNEL } from "@/store/channels";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { UNATTRIBUTED } from "@/store/sources";
@@ -17,6 +16,11 @@ import { UNATTRIBUTED } from "@/store/sources";
 /** The two MAPPED lenses — not fields, so they can't collide with a field key. */
 export const PLATFORM_LENS = "lens:platform";
 export const CHANNEL_LENS = "lens:channel";
+
+/** COD vs prepaid, as `payKindSql` buckets an order. */
+export const PAY_KINDS = ["cod", "prepaid"] as const;
+export type PayKind = (typeof PAY_KINDS)[number];
+export const PAY_KIND_LABEL: Record<PayKind, string> = { cod: "COD", prepaid: "Prepaid" };
 
 /** Values past this many are folded into one "Other" row for DISPLAY. */
 export const TOP_VALUE_LIMIT = 40;
@@ -43,7 +47,23 @@ export const BREAKDOWN_EXCLUDED_KEYS: readonly string[] = [
   "tracking_number",
   "salla_customer_id",
 ];
-const EXCLUDED_SET: ReadonlySet<string> = new Set(BREAKDOWN_EXCLUDED_KEYS);
+/**
+ * The raw UTM fields and Salla's own source left the list 2026-12-24 (Store
+ * list 2.24): where orders come from is Attribution's question. The mapped
+ * platform lens stays, for the money a platform's orders bring.
+ */
+export const BREAKDOWN_ATTRIBUTION_KEYS: readonly string[] = [
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+  "salla_source",
+];
+const EXCLUDED_SET: ReadonlySet<string> = new Set([
+  ...BREAKDOWN_EXCLUDED_KEYS,
+  ...BREAKDOWN_ATTRIBUTION_KEYS,
+]);
 
 /**
  * Whether a field makes a breakdown: TEXT fields only (a number is a measure
@@ -64,9 +84,8 @@ export function isGroupable(f: Pick<StoreField, "key" | "type">): boolean {
  * (one order per bucket is not a breakdown), `order_date` IS the trend above,
  * and `total_amount` is the measure, not a dimension.
  *
- * Order: system-required first (UTM source, Channel), then the account's own
- * custom fields by `sort_order`, then the lenses — the raw value first, its
- * mapped reading second, because that is how you read them.
+ * Order: system-required first (Channel), then the account's own custom fields
+ * by `sort_order`, then the lenses.
  */
 export function insightDimensions(fields: readonly StoreField[]): InsightDimension[] {
   const usable = fields.filter((f) => !f.core && isGroupable(f));
@@ -93,7 +112,7 @@ export function resolveDimension(
   if (dimensions.length === 0) return null;
   const asked = by ? dimensions.find((d) => d.key === by) : undefined;
   if (asked) return asked;
-  return dimensions.find((d) => d.key === STORE_SOURCE_FIELD_KEY) ?? dimensions[0]!;
+  return dimensions.find((d) => d.key === PLATFORM_LENS) ?? dimensions[0]!;
 }
 
 /** Average order value — NULL (a dash) at zero orders, never a divide-by-zero. */
@@ -337,4 +356,128 @@ export function grossProfit(t: Pick<ProductTotals, "costedSalesExVat" | "cogs">)
   if (t.costedSalesExVat <= 0) return { profit: null, margin: null };
   const profit = Math.round((t.costedSalesExVat - t.cogs) * 100) / 100;
   return { profit, margin: profit / t.costedSalesExVat };
+}
+
+// ── Delivery, and COD vs prepaid (2026-12-24) ────────────────────────────────
+
+/** Orders by where they stand, for the delivery rate. */
+export interface DeliveryCounts {
+  delivered: number;
+  /** Cancelled, deleted or returned. */
+  lost: number;
+  /** Shipped or out for delivery. */
+  onTheWay: number;
+}
+
+/**
+ * Delivered ÷ (delivered + cancelled + returned + on the way). On-the-way
+ * orders COUNT against it (user decision 2026-12-24: a late one is usually a
+ * return Salla hasn't updated yet). Orders not shipped yet are in neither half.
+ */
+export function deliveryRate(c: DeliveryCounts): number | null {
+  return rate(c.delivered, c.delivered + c.lost + c.onTheWay);
+}
+
+export interface PayCounts extends DeliveryCounts {
+  orders: number;
+  revenue: number;
+  /** SAR of the lost orders. */
+  lostRevenue: number;
+}
+export interface PayDay extends PayCounts {
+  day: string;
+  kind: PayKind;
+}
+/** Where the lost COD orders come from: one city, or one platform bucket. */
+export interface CodSource {
+  value: string | null;
+  orders: number;
+  lost: number;
+  lostRevenue: number;
+}
+
+export const NO_PAY: PayCounts = { orders: 0, revenue: 0, lostRevenue: 0, delivered: 0, lost: 0, onTheWay: 0 };
+
+export function sumPay(rows: readonly PayCounts[]): PayCounts {
+  return rows.reduce<PayCounts>(
+    (a, r) => ({
+      orders: a.orders + r.orders,
+      revenue: a.revenue + r.revenue,
+      lostRevenue: a.lostRevenue + r.lostRevenue,
+      delivered: a.delivered + r.delivered,
+      lost: a.lost + r.lost,
+      onTheWay: a.onTheWay + r.onTheWay,
+    }),
+    NO_PAY,
+  );
+}
+
+/** The four readings of the COD vs prepaid section, and its chart. */
+export const PAY_METRICS = ["share", "aov", "delivery", "lost"] as const;
+export type PayMetric = (typeof PAY_METRICS)[number];
+
+/** One reading of one kind; `allOrders` = COD + prepaid of the same days. */
+export function payMetric(metric: PayMetric, c: PayCounts, allOrders: number): number | null {
+  switch (metric) {
+    case "share":
+      return share(c.orders, allOrders);
+    case "aov":
+      return aov(c.revenue, c.orders);
+    case "delivery":
+      return deliveryRate(c);
+    case "lost":
+      return allOrders > 0 ? c.lostRevenue : null;
+  }
+}
+
+// ── When customers order ─────────────────────────────────────────────────────
+
+/** Orders placed in one weekday × hour, Riyadh time. `dow` 0 = Sunday. */
+export interface HourCell {
+  dow: number;
+  hour: number;
+  orders: number;
+}
+
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+/** How many of each weekday the range holds — a range has five of some, four of others. */
+export function weekdayCounts(from: string, to: string): number[] {
+  const out = [0, 0, 0, 0, 0, 0, 0];
+  const end = Date.parse(`${to}T00:00:00Z`);
+  for (let t = Date.parse(`${from}T00:00:00Z`); t <= end; t += 86_400_000) {
+    const dow = new Date(t).getUTCDay();
+    out[dow] = (out[dow] ?? 0) + 1;
+  }
+  return out;
+}
+
+export interface HourGrid {
+  /** `cells[dow][hour]`: orders in all, and per such weekday of the range. */
+  cells: Array<Array<{ orders: number; perDay: number }>>;
+  max: number;
+  total: number;
+  /** The busiest cell, or null with no timed order. */
+  peak: { dow: number; hour: number } | null;
+}
+
+/** The 7 × 24 grid. Compared PER WEEKDAY, so a range with five Sundays doesn't make Sunday look busy. */
+export function hourGrid(rows: readonly HourCell[], from: string, to: string): HourGrid {
+  const days = weekdayCounts(from, to);
+  const cells = days.map(() => Array.from({ length: 24 }, () => ({ orders: 0, perDay: 0 })));
+  let max = 0;
+  let total = 0;
+  let peak: HourGrid["peak"] = null;
+  for (const r of rows) {
+    const cell = cells[r.dow]?.[r.hour];
+    if (!cell) continue;
+    cell.orders += r.orders;
+    cell.perDay = cell.orders / Math.max(1, days[r.dow] ?? 0);
+    total += r.orders;
+    if (cell.perDay > max) {
+      max = cell.perDay;
+      peak = { dow: r.dow, hour: r.hour };
+    }
+  }
+  return { cells, max, total, peak };
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ACCOUNT_A } from "./config";
+import { ACCOUNT_A, ACCOUNT_B } from "./config";
 
 /**
  * "Every creative has a product_id" and "re-validate a caller-supplied FK
@@ -25,13 +25,14 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { auditEvents, creatives, landingPages, products } from "@/db/schema";
+import { auditEvents, creatives, landingPages, products, storeProductAdLinks, storeProducts } from "@/db/schema";
 import { createCreative, patchCreative } from "@/app/actions/creative";
 import { productUsage } from "@/db/queries/products";
 import {
   archiveProduct,
   deleteProduct,
-  renameProduct,
+  createProduct,
+  pickStoreProduct,
   restoreProduct,
 } from "@/app/actions/product";
 import { CREATIVE_1, PRODUCT_A, PRODUCT_B, resetAndSeed } from "./fixtures";
@@ -100,24 +101,33 @@ describe("priority at creation (2026-12, Ads list 2.22)", () => {
   });
 });
 
-describe("rename and delete (2026-12, Ads list 2.29)", () => {
+describe("pick from Store (2026-12-24) and delete (Ads list 2.29)", () => {
   const nameOf = async (id: string) =>
     (await db.select({ n: products.name, s: products.slug }).from(products).where(eq(products.id, id)))[0];
 
-  it("renames a product, its slug following, its creatives untouched", async () => {
-    expect(await renameProduct(PRODUCT_A, "  Argan Oil  ")).toEqual({ ok: true });
+  it("picking its Store product gives it that name, its slug following, its creatives untouched", async () => {
+    const store = await storeProductRow("Argan Oil");
+    expect(await pickStoreProduct({ productId: PRODUCT_A, storeProductId: store })).toEqual({ ok: true });
     expect(await nameOf(PRODUCT_A)).toEqual({ n: "Argan Oil", s: "argan-oil" });
     expect(await productOf(CREATIVE_1)).toBe(PRODUCT_A);
+    // Its ads are that product's now: nobody had said whose they were.
+    const links = await db.select().from(storeProductAdLinks).where(eq(storeProductAdLinks.libraryProductId, PRODUCT_A));
+    expect(links.map((l) => [l.storeProductId, l.sharePct])).toEqual([[store, null]]);
   });
 
-  it("refuses a name another product of the brand has, and another brand's product", async () => {
+  it("refuses a name another product of the brand has, a taken Store product, and another brand's", async () => {
     await createProductRow("Taken");
-    expect(await renameProduct(PRODUCT_A, "Taken")).toMatchObject({
-      ok: false,
-      fieldErrors: { name: "Already in use" },
-    });
-    expect(await renameProduct(PRODUCT_B, "Mine now")).toEqual({ ok: false, error: "Product not found." });
+    const taken = await storeProductRow("Taken");
+    expect((await pickStoreProduct({ productId: PRODUCT_A, storeProductId: taken })).ok).toBe(false);
+    const mine = await storeProductRow("Serum");
+    expect(await createProduct({ storeProductId: mine })).toEqual({ ok: true });
+    expect((await createProduct({ storeProductId: mine })).ok).toBe(false);
+    expect((await pickStoreProduct({ productId: PRODUCT_A, storeProductId: mine })).ok).toBe(false);
+    expect(await pickStoreProduct({ productId: PRODUCT_B, storeProductId: mine })).toEqual({ ok: false, error: "Product not found." });
     expect((await nameOf(PRODUCT_B))!.n).toBe("Product B");
+    const foreign = await storeProductRow("Theirs", ACCOUNT_B);
+    expect((await createProduct({ storeProductId: foreign })).ok).toBe(false);
+    expect(await db.select().from(products).where(eq(products.name, "Theirs"))).toEqual([]);
   });
 
   it("refuses to delete a product a creative uses", async () => {
@@ -161,5 +171,10 @@ async function createProductRow(name: string): Promise<string> {
     .insert(products)
     .values({ accountId: ACCOUNT_A, name, slug: name.toLowerCase().replace(/\s+/g, "-"), createdByUserId: USER })
     .returning({ id: products.id });
+  return row!.id;
+}
+
+async function storeProductRow(name: string, accountId = ACCOUNT_A): Promise<string> {
+  const [row] = await db.insert(storeProducts).values({ accountId, name }).returning({ id: storeProducts.id });
   return row!.id;
 }
