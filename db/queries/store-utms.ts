@@ -7,9 +7,9 @@ import {
   storeSourceMappings,
 } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
-import { sumConversions } from "@/lib/metrics";
+import { sumConversions, sumSpend } from "@/lib/metrics";
 import { STORE_SOURCE_FIELD_KEY } from "@/store/fields";
-import { STORE_CHANNEL_FIELD_KEY } from "@/store/channels";
+import { STORE_CHANNEL_FIELD_KEY, UNMAPPED_CHANNEL } from "@/store/channels";
 import { NO_SOURCE, OTHER_SOURCE, UNMAPPED_SOURCE } from "@/store/sources";
 import { BREAKDOWN_GROUP_CAP } from "@/db/queries/store-insights";
 import type { PlatformKey } from "@/lib/palette";
@@ -18,13 +18,15 @@ import type { UtmBucket, UtmBucketDay, UtmSourceRow } from "@/lib/store-utms";
 export type { UtmSourceRow };
 
 /**
- * Store → UTMs queries. FOUR scans per render, each bounded by the resolved
- * range and account-scoped (§4.1):
- *  1. per day × bucket            — the coverage KPIs and the stacked trend;
- *  2. per source value (totals)   — the Sources table, the hygiene lists and
- *                                   the compare picker's options;
- *  3. per day × top-N source      — the compare lines and the per-source trend;
- *  4. per day × platform, claimed — the accuracy section's ads side.
+ * Store → Attribution queries. FOUR scans per render, each bounded and
+ * account-scoped (§4.1):
+ *  1. per day × bucket × channel  — every section above the sources, and the
+ *                                   day table's store side (with the history
+ *                                   before the range that its flags read);
+ *  2. per source value (totals)   — the Sources table, the unmapped and
+ *                                   spelling lists, the sources that aren't ads;
+ *  3. per day × top-N source      — the per-source trend;
+ *  4. per day × platform, claimed — the ads side, over the same days as 1.
  * `lib/db.ts` is `max: 1`, so every extra query is a serial round-trip; nothing
  * here is fetched per value.
  *
@@ -56,6 +58,9 @@ const bucketExpr = sql<string>`CASE
   ELSE ${storeSourceMappings.platform}
 END`;
 
+/** Website / Application, or the sentinel for a channel nobody mapped (or none). */
+const channelExpr = sql<string>`COALESCE(${storeChannelMappings.destination}, ${UNMAPPED_CHANNEL})`;
+
 function sourceJoinOn(acct: string) {
   return and(
     eq(storeSourceMappings.accountId, acct),
@@ -78,7 +83,7 @@ function storeConds(acct: string, from: string, to: string): SQL[] {
   ];
 }
 
-// ── 1. Per day × bucket ──────────────────────────────────────────────────────
+// ── 1. Per day × bucket × channel ──────────────────────────────────────────────────────
 
 export async function utmDailyByBucket(from: string, to: string): Promise<UtmBucketDay[]> {
   const acct = await getActiveAccountId();
@@ -86,19 +91,22 @@ export async function utmDailyByBucket(from: string, to: string): Promise<UtmBuc
     .select({
       day: storeOrders.orderDate,
       bucket: bucketExpr,
+      channel: channelExpr,
       orders: sql<number>`count(*)::int`,
       revenue: sql<string>`COALESCE(SUM(${storeOrders.totalAmount}), 0)`,
     })
     .from(storeOrders)
     .leftJoin(storeSourceMappings, sourceJoinOn(acct))
+    .leftJoin(storeChannelMappings, channelJoinOn(acct))
     .where(and(...storeConds(acct, from, to)))
-    // GROUP BY ordinal: the bucket expression carries bind params drizzle
+    // GROUP BY ordinal: the bucket expressions carry bind params drizzle
     // would re-serialize, breaking GROUP BY matching (the store scans' note).
-    .groupBy(sql`1, 2`)
+    .groupBy(sql`1, 2, 3`)
     .orderBy(storeOrders.orderDate);
   return rows.map((r) => ({
     day: r.day,
     bucket: r.bucket as UtmBucket,
+    channel: r.channel as UtmBucketDay["channel"],
     orders: Number(r.orders),
     revenue: Number(r.revenue ?? 0),
   }));
@@ -202,6 +210,8 @@ export interface UtmClaimedDay {
   day: string;
   platform: PlatformKey;
   conversions: number;
+  /** USD — context in the day table, never compared with the store's SAR. */
+  spend: number;
 }
 
 /**
@@ -226,6 +236,7 @@ export async function utmClaimedDaily(
       day: performanceRecords.date,
       platform: performanceRecords.platform,
       conversions: sumConversions,
+      spend: sumSpend,
     })
     .from(performanceRecords)
     .where(and(...conds))
@@ -235,5 +246,6 @@ export async function utmClaimedDaily(
     day: r.day,
     platform: r.platform as PlatformKey,
     conversions: Number(r.conversions ?? 0),
+    spend: Number(r.spend ?? 0),
   }));
 }

@@ -11,7 +11,7 @@ import { storeSourceMappingSchema } from "@/validators/store";
 import { actionError } from "@/lib/action-error";
 
 /**
- * Config for the Store → Reconciliation SOURCE mapping (permission
+ * Config for the Store → Attribution SOURCE mapping (permission
  * `config.store`): each raw `utm_source` value → an ad platform, or "not an ad
  * platform". Explicit mapping only — never auto-matched. Audited as
  * `store.source_mapping_update`.
@@ -28,9 +28,7 @@ export interface SourceConfigResult {
 
 function revalidateSafe() {
   try {
-    revalidatePath("/store/uploads"); // the source mapping lives on Upload orders → Order fields
-    revalidatePath("/store/reconciliation");
-    revalidatePath("/store/utms"); // maps unmapped values inline (its hygiene section)
+    revalidatePath("/store/attribution"); // the mappings live there, inline and in its panel
   } catch (err) {
     console.warn("revalidatePath after source-mapping change failed:", err);
   }

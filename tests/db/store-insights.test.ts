@@ -18,13 +18,14 @@ import {
   storeInsightsDaily,
 } from "@/db/queries/store-insights";
 import {
-  reconciliationByChannel,
   reconciliationByPlatform,
 } from "@/db/queries/reconciliation";
 import { STORE_SOURCE_FIELD_KEY } from "@/store/fields";
 import { UNMAPPED_CHANNEL } from "@/store/channels";
 import { UNATTRIBUTED } from "@/store/sources";
 import { CHANNEL_LENS, PLATFORM_LENS } from "@/lib/store-insights";
+import { utmDailyByBucket } from "@/db/queries/store-utms";
+import { dayRows } from "@/lib/store-attribution";
 import { resetAndSeed } from "./fixtures";
 
 // Store Insights reads `store_orders` and NOTHING else (standing decision:
@@ -203,12 +204,12 @@ describe("the two lenses bucket EXACTLY as Reconciliation does", () => {
     expect(expected).toEqual({ instagram: 3, facebook: 1, [UNATTRIBUTED]: 3 });
   });
 
-  it("channel lens = reconciliationByChannel's buckets over the range", async () => {
-    const [{ rows }, recon] = await Promise.all([
+  it("channel lens = Attribution's channel buckets over the range", async () => {
+    const [{ rows }, daily] = await Promise.all([
       storeInsightsBreakdown(CHANNEL_LENS, D1, D2),
-      reconciliationByChannel(D1, D2),
+      utmDailyByBucket(D1, D2),
     ]);
-    const expected = recon.rows.reduce(
+    const expected = dayRows(daily, []).byChannel.reduce(
       (a, r) => ({
         website: a.website + r.website,
         application: a.application + r.application,

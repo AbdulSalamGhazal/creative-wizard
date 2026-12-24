@@ -34,8 +34,8 @@ export interface ColumnsControlItem {
   label: string;
   pinned?: boolean;
   /**
-   * A heading this item sits under. The GROUPED tables (Ads, Reconciliation's
-   * Platforms) manage two different things — platform column GROUPS and the
+   * A heading this item sits under. The GROUPED tables (Ads, Attribution's
+   * By platform) manage two different things — platform column GROUPS and the
    * individual columns inside them — and the control has to say which is
    * which. Items with no section render as one plain list, as every flat table
    * does.

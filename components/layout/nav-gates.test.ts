@@ -39,12 +39,9 @@ const navFor = (perms: readonly string[]) =>
 function pageAccess(perms: readonly string[]): Record<string, boolean> {
   const set = new Set(perms);
   const has = (p: Permission) => set.has(p);
-  const anyGated = (tabs: readonly { perm: Parameters<typeof passes>[0] }[]) =>
-    tabs.some((t) => t.perm !== null && passes(t.perm, has));
   return {
     "/admin/catalog": CONFIGURATION_TABS.some((t) => passes(t.perm, has)),
     "/ads-settings": ADS_SETTINGS_TABS.some((t) => passes(t.perm, has)),
-    "/store/uploads": UPLOAD_ORDERS_ACTIONS.some(has) || anyGated(UPLOAD_ORDERS_TABS),
     "/admin/users": has(TEAM_GATE),
     "/admin/audit": has(AUDIT_GATE),
     // Price structure: one gate, five sidebar entries (Versions has none —
@@ -94,6 +91,19 @@ describe("every gated nav item reads its page's gates", () => {
       expect(NAV_ROUTE_GATES["/uploads"] as readonly string[]).toContain(p);
     for (const p of checked("app/[brand]/(dashboard)/store/uploads/page.tsx"))
       expect(NAV_ROUTE_GATES["/store/uploads"] as readonly string[]).toContain(p);
+  });
+});
+
+describe("Uploads and fields left the sidebar for a button on Orders (1.14)", () => {
+  it("is in no nav section, and the button and the palette read the page's own gate", () => {
+    expect(NAV_ITEMS.some((i) => i.href.startsWith("/store/uploads"))).toBe(false);
+    expect(src("app/[brand]/(dashboard)/store/orders/page.tsx")).toContain('NAV_ROUTE_GATES["/store/uploads"]');
+    expect(src("components/layout/command-palette-dialog.tsx")).toContain('NAV_ROUTE_GATES["/store/uploads"]');
+  });
+  it("whoever has something to do there passes the gate", () => {
+    const gate = new Set<string>(NAV_ROUTE_GATES["/store/uploads"]);
+    for (const p of UPLOAD_ORDERS_ACTIONS) expect(gate.has(p)).toBe(true);
+    for (const t of UPLOAD_ORDERS_TABS) if (t.perm) expect(gate.has(t.perm)).toBe(true);
   });
 });
 

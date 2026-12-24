@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  reconciliationFiltersSchema,
+  attributionFiltersSchema,
   storeCleanupFiltersSchema,
   storeInsightsFiltersSchema,
   storeOrdersFiltersSchema,
-  storeUtmsFiltersSchema,
 } from "@/validators/store";
 
 describe("storeCleanupFiltersSchema", () => {
@@ -71,8 +70,8 @@ describe("real dates only (2026-10-31)", () => {
     });
   });
 
-  it("so do Insights, Reconciliation and UTMs", () => {
-    for (const schema of [storeInsightsFiltersSchema, reconciliationFiltersSchema, storeUtmsFiltersSchema]) {
+  it("so do Insights and Attribution", () => {
+    for (const schema of [storeInsightsFiltersSchema, attributionFiltersSchema]) {
       expect(schema.parse({ from: "2026-02-30", to: "nope" })).toMatchObject({ from: undefined, to: undefined });
     }
   });

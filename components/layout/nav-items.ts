@@ -4,7 +4,6 @@ import {
   Images,
     LineChart,
   Table2,
-  FileUp,
   Link2,
   Settings2,
   ShoppingBag,
@@ -17,7 +16,6 @@ import {
   NotebookPen,
   Users,
   ScrollText,
-  Tags,
   Workflow,
   Coins,
   Package,
@@ -186,45 +184,24 @@ export const NAV_ITEMS: NavItem[] = [
     group: "store",
   },
   {
-    // Where orders come from by UTM source, and how each platform's claimed
-    // conversions compare with the orders its UTMs show. Sits after Insights
-    // (store facts) and before Reconciliation (the per-day tables).
-    href: "/store/utms",
-    keys: "sm",
-    label: "UTMs",
-    icon: Tags,
-    group: "store",
-  },
-  {
-    // Store order counts vs platform-claimed conversions, per day — open to any
-    // signed-in brand member, like the other analytics pages.
-    href: "/store/reconciliation",
-    keys: "sr",
-    label: "Reconciliation",
+    // How far each platform's claimed orders can be believed, against the
+    // store's own orders and their UTMs (2026-12-24: UTMs + Reconciliation).
+    href: "/store/attribution",
+    keys: "sa",
+    label: "Attribution",
     icon: Scale,
     group: "store",
   },
   {
     // The brand's products (2026-12-04, was "Product costs"): each Salla SKU
     // in one product, and what each costs per unit — the COGS input.
-    // Read-open; editing needs config.store. Before the upload tool, which
-    // stays last.
+    // Read-open; editing needs config.store. Uploading orders is a
+    // button on Orders (2026-12-24), not an entry here.
     href: "/store/products",
     keys: "sp",
     label: "Products",
     icon: Receipt,
     group: "store",
-  },
-  {
-    // The upload surface (history + new). LAST in the section — read pages
-    // first, the ingest tool last (R-094, 2026-11-07). Prefix-matches /store/uploads/new so the item stays
-    // highlighted on the new-upload page.
-    href: "/store/uploads",
-    keys: "su",
-    label: "Upload orders",
-    icon: FileUp,
-    group: "store",
-    perms: [...NAV_ROUTE_GATES["/store/uploads"]],
   },
 
   // ── Price structure ──────────────────────────────────────────────────────
@@ -381,6 +358,7 @@ export function sectionForPath(
  */
 const ACTIVE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "/campaigns": ["/ad-sets"],
+  "/store/orders": ["/store/uploads"],
 };
 
 /** Whether a nav href matches the current pathname (exact for "/", prefix else). */

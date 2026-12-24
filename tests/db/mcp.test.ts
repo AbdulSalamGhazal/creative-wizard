@@ -6,7 +6,14 @@ import { ACCOUNT_A, ACCOUNT_B } from "./config";
 // `getActiveAccountId`), which is the whole point of the MCP tenant path.
 
 import { db } from "@/lib/db";
-import { users, userAccounts, apiTokens, creatives, storeOrders } from "@/db/schema";
+import {
+  users,
+  userAccounts,
+  apiTokens,
+  creatives,
+  storeOrders,
+  storeSourceMappings,
+} from "@/db/schema";
 import { insertVersion } from "@/db/queries/price-structure";
 import { sampleVersionData } from "@/price-structure/engine/sample";
 import { eq } from "drizzle-orm";
@@ -514,6 +521,50 @@ describe("MCP tools — brand scoping for a restricted user", () => {
   it("allowedAccountsForUser mirrors the scoping (belt-and-braces)", async () => {
     const brands = await allowedAccountsForUser(restricted);
     expect(brands.map((b) => b.id)).toEqual([ACCOUNT_A]);
+  });
+});
+
+describe("get_store — the Attribution page on the MCP (2026-12-24)", () => {
+  it("states the page's picture: the ceiling, the shares and the sources that aren't ads", async () => {
+    const day = "2025-03-05"; // no ads rows there, so nothing is claimed
+    await db.insert(storeSourceMappings).values([
+      { accountId: ACCOUNT_A, rawValue: "mcp-ig", platform: "instagram" },
+      { accountId: ACCOUNT_A, rawValue: "mcp-mail", platform: null },
+    ]);
+    const sources = ["mcp-ig", "mcp-ig", "mcp-mail", "mcp-unknown", null];
+    await db.insert(storeOrders).values(
+      sources.map((utm, i) => ({
+        accountId: ACCOUNT_A,
+        orderId: `MCP-ATT-${i}`,
+        orderDate: day,
+        totalAmount: "100.00",
+        attributes: utm ? { utm_source: utm } : {},
+      })),
+    );
+    const res = await runWithMcpActor({ user: restricted, tokenId: "t" }, () =>
+      loadTools().get("get_store")!({ from: day, to: day }, {}),
+    );
+    const a = parse(res).attribution;
+    expect(a).toMatchObject({
+      store_orders: 5,
+      claimed: 0,
+      with_ad_utm: 2,
+      without_utm: 1,
+      other_source: 1,
+      unmapped_source: 1,
+      most_it_can_be: 3,
+      claimed_above_it: 0,
+    });
+    expect(a.by_platform).toHaveLength(1);
+    // Under 30 claimed orders there is no score; the estimate still stands.
+    expect(a.by_platform[0]).toMatchObject({
+      platform: "instagram",
+      utm_orders: 2,
+      utm_orders_per_100_claimed: null,
+      estimated_orders: 3,
+    });
+    expect(a.without_utm_share.all).toEqual({ orders: 5, without_utm: 1, share: 0.2 });
+    expect(a.not_from_ads).toEqual([{ source: "mcp-mail", orders: 1, revenue_sar: 100 }]);
   });
 });
 

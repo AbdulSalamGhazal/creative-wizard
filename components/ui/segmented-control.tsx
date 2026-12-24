@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 /**
  * The one segmented control: a small row of mutually-exclusive options in a
  * bordered tray. Three copies of this markup had grown independently (the chart
- * MetricPicker, Reconciliation's mode toggle, Budget's currency toggle) and had
+ * MetricPicker, Attribution's day-table switch, Budget's currency toggle) and had
  * already drifted on tray colour and height.
  *
  * A RADIO GROUP (R-024, 2026-11-07): it is a single choice with no tab panel

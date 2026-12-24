@@ -29,7 +29,7 @@
   No other code deletes from it. The orders table is server-paginated.
 - **Orders: status tabs, search, Filters** (user decisions 2026-11-27).
   Tabs are the stages of `orderStatusStage` (All · Awaiting payment · In
-  progress · On the way · Delivered · Cancelled · Refunded · No status, the
+  progress · On the way · Delivered · Cancelled · Returned · No status, the
   last only when it has orders); `orderStageSql` is its SQL twin, pinned by a
   DB test. A tab's count is the listing under every OTHER filter, so it is
   exactly what the tab shows and All is their sum. `?stage=` is never
@@ -107,18 +107,16 @@
   dates are measures and the trend, never dimensions. A remembered `?by=`
   that is no longer offered falls back. A blank value is its own visible
   bucket; the CSV exports the full breakdown.
-- Reconciliation is **counts only — no revenue comparison anywhere**. Δ =
+- Attribution is **counts only — no claimed-vs-store revenue comparison anywhere**. Δ =
   claimed − store; Δ% divides by the STORE side; attribution is EXPLICIT
   mapping only on both axes; unmapped stays its own bucket.
 - **An extreme ratio is shown in a form that stays readable** (R-080,
-  2026-11) — presentation only, the math is unchanged: the Match rate tile
-  (claimed ÷ store) is a percentage up to 200% and a MULTIPLE beyond
-  ("69.9×", `formatMatchRate`), and a Δ% whose store base is under
-  `RECON_PCT_MIN_STORE` (5) orders is shown greyed (`reconPctReadable`), with
+  2026-11) — presentation only, the math is unchanged: a Δ% whose store base
+  is under `RECON_PCT_MIN_STORE` (5) orders is shown greyed (`reconPctReadable`), with
   the reason in the cell's title and the page ⓘ.
-- Every totals row on Reconciliation is computed from the range SUMS, never by
+- Every totals row on Attribution is computed from the range SUMS, never by
   averaging per-day figures.
-- Insights' two lenses must bucket EXACTLY as Reconciliation does — the two
+- Insights' two lenses must bucket EXACTLY as Attribution does — the two
   pages may never tell different stories about the same day.
 - **An amount is a plain number or an error — never a guess (D6,
   2026-10-23).** `parseStoreNumber` strips only currency markers (SAR, ر.س,
@@ -132,7 +130,7 @@
   fail the commit.
 - The orders CSV resolves its range exactly as the page (URL → saved range →
   last 7 days), server-side; a missing bound is never "all time".
-- Reconciliation's Channels rows are EVERY day either side has data on —
+- Attribution's day rows (`dayRows`) are EVERY day either side has data on —
   an ads-only day is a row with a store side of 0 (D7), so the totals equal
   the KPI tiles.
 - Insights' "Other" is the RANGE total minus the shown values; the group cap
@@ -147,42 +145,54 @@
   feed-held order: its delete repeats the `connector_updated_at IS NULL`
   check, and its warning count (`storeBatchRowsUpdatedSince`) leaves those
   orders out.
-- **UTMs (`/store/utms`, 2026-10-25) buckets EXACTLY as Reconciliation does**
-  — the same LEFT JOIN on the unique `(account_id, raw_value)` source
-  mapping, the same platform expression. Its only refinement is that
-  Reconciliation's Unattributed is split THREE ways by cause: `NO_SOURCE`
-  (no `utm_source` at all) · `UNMAPPED_SOURCE` (a value nobody mapped) ·
-  `OTHER_SOURCE` (mapped to "not an ad platform"). Their sum equals
-  Unattributed per day, and the platform buckets are identical — pinned in
-  `tests/db/store-utms.test.ts` against `reconciliationByPlatform`. The
-  three store pages never tell different stories about the same day.
-- **Platform accuracy is COUNTS ONLY and derives through
-  `lib/reconciliation.ts`** (`accuracyRows` → `reconDelta` / `reconDeltaPct`
-  / `reconMatchRate`): Δ = claimed − UTM orders (the inflation framing),
-  Δ% over the UTM side (NULL at 0), ratio = claimed ÷ UTM orders. No
-  revenue is compared (SAR vs USD, no exchange rate) and no cost per order
-  is shown — both were offered and declined by the user (2026-10-25). The
-  UTM side is ALL orders whose source maps to the platform, regardless of
-  channel (user decision; a website-only column was offered and declined).
-- **No period comparison on UTMs either.** The only trend is the
-  `halfSplitTrend` of the selected range — its two halves compared PER DAY
-  — never an earlier window. A one-day range has no halves: its trend is
-  null ("—"), never the −100% it read until 2026-10-31.
-- **Attribution config stays ONE mechanism.** Several raw values → one
-  platform is what `store_source_mappings` already does; the UTMs page adds
-  no second one. Its hygiene list assigns a value through the SAME
-  `SourceAssignmentSelect` the Order fields tab uses (extracted, not
-  forked), and `setStoreSourceMapping` revalidates `/store/utms` too.
-- **FOUR scans per render on UTMs**, all range-bounded and account-scoped:
-  per day × bucket · per source value (capped at `BREAKDOWN_GROUP_CAP`) ·
-  per day × the top `TOP_SOURCE_SERIES` (40) values (+ the blank bucket) ·
-  claimed per day × platform. Never per value; the per-day series payload
-  is bounded by N × days, not by the long tail.
-- **`?compare=` is a SHALLOW presentation param** (D12): the series are
-  already on the page, so adding a source re-renders from client rows and
-  never costs a server render; absent = the top 3 by orders, an explicit
-  empty value = none. Each key is URI-encoded so a value with a comma
-  survives; unknown keys are dropped, the list is capped at `COMPARE_MAX`.
+- **ONE Attribution page (`/store/attribution`, 2026-12-24)** replaces UTMs and
+  Reconciliation; their URLs redirect and keep `from` / `to` /
+  `includeExcluded`. **Platform level only** — never per ad, ad set or
+  creative (user decision). Instagram and Facebook stay separate, with no
+  Meta line.
+- **Its three unknowns split Unattributed by cause**: `NO_SOURCE` (no
+  `utm_source` at all) · `UNMAPPED_SOURCE` (a value nobody mapped) ·
+  `OTHER_SOURCE` (mapped to "not an ad platform"). They sum to Unattributed
+  per day and the platform buckets are identical — the same LEFT JOIN on the
+  unique `(account_id, raw_value)` mapping, pinned in
+  `tests/db/store-utms.test.ts` against `reconciliationByPlatform`.
+- **The page's math is `lib/store-attribution.ts`, pure, and nowhere else**
+  (the MCP's `get_store.attribution` calls the same functions):
+  - **The most it can be** = ad-UTM orders + every order without a UTM.
+    Claimed orders above it are claimed twice or came from another source.
+  - **The score** = UTM orders per 100 claimed, over the sums. Three rules
+    keep it fair: the last 7 days of ads data are left out (per platform, at
+    ITS newest day, so a late upload isn't punished), under 30 claimed orders
+    there is no score, and a platform is read against its own past first,
+    then the others.
+  - **Estimated orders** = UTM orders + the no-UTM orders shared in
+    proportion to UTM orders. It is an estimate and is marked "≈".
+  - **Flags look at full Sunday–Saturday weeks only**, against the four weeks
+    before: no-UTM share up 5 points or more; app orders down 20% or more AND
+    10 points worse than the website's.
+- **All orders count, the app included; "Website only" is a switch** on the
+  platforms section (it recounts the UTM side, never the claimed side).
+- **No period comparison beyond those two baselines** (a score's own past,
+  the no-UTM share's previous window). The sources table's trend is still the
+  `halfSplitTrend` of the selected range, NULL on a one-day range.
+- **Attribution config stays ONE mechanism, and it lives on this page**
+  (`config.store`): the Mappings panel and the inline list of unmapped values
+  assign through the SAME `SourceAssignmentSelect`. Uploads and fields keeps
+  the field settings only.
+- **Every scan is range-bounded and account-scoped** and reaches back only
+  `historyFrom(range)`: per day × bucket × channel · per source value (capped
+  at `BREAKDOWN_GROUP_CAP`) · per day × the top `TOP_SOURCE_SERIES` values ·
+  claimed per day × platform. The mapping panel's DISTINCT scans stream in
+  behind the page. Never a scan per value.
+- **The order panel opens for every order, linked to Salla or not**
+  (2026-12-24): the facts the order carries, empty ones left out, then the
+  customer's other orders. `customerOtherOrders` matches on the phone, else
+  the Salla customer id — the Insights customer key — and returns the newest
+  `CUSTOMER_ORDERS_CAP`; the key itself never leaves the server.
+- **Upload is a button on Orders, not a sidebar page**; `/store/uploads`
+  ("Uploads and fields") holds the history, undo, cleanup and field settings.
+- **"Returned", never "Refunded", in anything a person reads** (user,
+  2026-12-24). Keys, slugs and MCP values keep `refunded`.
 
 - **The Salla feed is the SECOND entry path (2026-11-18)** — the Urjwan
   Connector pushes signed order webhooks (`POST /api/webhooks/connector`) and
@@ -332,7 +342,7 @@
   real line payloads before changing Insights.
 - **Salla statuses are coloured by stage** (user decision 2026-11-23):
   waiting grey · on the way (shipped, out for delivery) blue (`Chip` tone
-  `info`, the theme's blue) · delivered green · refunded amber · cancelled /
+  `info`, the theme's blue) · delivered green · returned amber · cancelled /
   deleted red — `orderStatusTone`, every status a `Chip`.
 - **The feed FILLS three customer keys, it does not own them** —
   `customer_name`, `phone` (written `+<digits>`, the export's form), `email`
@@ -418,7 +428,7 @@ as it stood before the restructure.*
 
 - **Store → Insights (`/store/insights`, 2026-09) is STORE FACTS ONLY, SAR ONLY
   — a STANDING user decision.** No spend, no ROAS, no platform-claimed
-  conversions, ever: Reconciliation owns claimed-vs-store and Budget owns the
+  conversions, ever: Attribution owns claimed-vs-store and Budget owns the
   money plans, and a third surface mixing them is a second, disagreeing
   reconciliation. Every figure comes from `store_orders`. **NO period
   comparison in v1** (user decision) — the selected range only, so no tile
@@ -443,12 +453,12 @@ as it stood before the restructure.*
     brand like a filter (0049; it is declared through FilterShell's
     `persistKeys` because it sits with the analyzer, not in the bar).
   - **LENS CONSISTENCY IS AN INVARIANT:** the two lenses bucket EXACTLY as
-    Reconciliation does — the same unique mappings, the same
+    Attribution does — the same unique mappings, the same
     `COALESCE(mapping, sentinel)`, the same Unattributed / Unmapped semantics
     (the sentinels now live in `store/sources.ts` + `store/channels.ts`, which
     `db/queries/reconciliation.ts` re-exports). Pinned in
-    `tests/db/store-insights.test.ts` against `reconciliationByPlatform` /
-    `reconciliationByChannel` output on shared fixtures: the two pages must
+    `tests/db/store-insights.test.ts` against `reconciliationByPlatform`
+    output on shared fixtures: the two pages must
     never tell different stories about the same day.
   - **A BLANK value is its own visible bucket** ("No UTM source", named from
     the field's own label), never dropped and never merged — a blank cell and
@@ -464,7 +474,7 @@ as it stood before the restructure.*
     `BREAKDOWN_GROUP_CAP`, since a free-text field can have as many values as
     there are orders.
 
-### Store → Reconciliation
+### Store → Reconciliation (merged into Attribution, 2026-12-24)
 
 <!-- was CLAUDE.md L1446–1507 -->
 
@@ -570,7 +580,7 @@ in `store/pipeline.test.ts`, `store/channels.test.ts` and
 `lib/store-insights.test.ts`.
 
 
-### Store → UTMs (2026-10-25)
+### Store → UTMs (2026-10-25; merged into Attribution, 2026-12-24)
 
 The user asked for a UTMs page in the Store section: "explore the utms,
 visualise, analyse, compare", plus a section comparing the orders each
@@ -704,3 +714,24 @@ apostrophe like the rest, and `readProductSheet` strips that apostrophe back
 off, so the template still round-trips (pinned in `product-sheet.test.ts`).
 The bulk-creative template builds its rows through `matrixToCsv` for the same
 reason.
+
+### Store → Attribution, and the Orders panel (2026-12-24)
+
+The Store list, step 1 (Insights and Products are step 2). The user wants the
+module to help a marketing team notice things, and the question behind both
+old pages was one question: how far can each platform's numbers be believed?
+UTMs and Reconciliation answered halves of it on two pages, so they became
+one: the picture (claimed, the most it can be, store orders), one row per
+platform with its score, orders without a UTM, app beside website, sources,
+then the day table with a By channel / By platform switch.
+
+Two answers of 2026-10-25 changed: a score over time and a website-only count
+were declined then and asked for now. Compare sources went (it is deeper than
+platform), as did the claimed-vs-UTM bars and the orders-by-source chart,
+whose question the score answers. A Meta line and a totals line above the
+Orders table were offered and declined.
+
+Measured on the live brand before building (24 Nov – 23 Dec): 21% of website
+orders and 67% of app orders had no UTM, and the platforms claimed 2,141
+orders where the most possible was 2,034 — which is why the ceiling and the
+app/website pair lead their sections.

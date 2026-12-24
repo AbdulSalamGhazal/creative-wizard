@@ -51,8 +51,8 @@
   does — the cards, the board's rows (with their platform-reported `results`),
   the reserve — and its `needs_attention` is `buildAttention`, the list Daily
   shows, and its `extra_costs` the deals on that month; `get_budget_review` runs
-  `buildMonthReview` (its page is gone since 2026-12-24, the tool stays); `get_store` uses the Reconciliation helpers
-  (`sumPlatformDays`, `reconDelta*`). When a page computes something in a
+  `buildMonthReview` (its page is gone since 2026-12-24, the tool stays); `get_store` uses the Attribution page's
+  helpers (`sumPlatformDays`, `reconDelta*`, `lib/store-attribution.ts`). When a page computes something in a
   component, lift it into the pure module first (as the Budget range model
   was, 2026-11-14), then call it from both.
 - **Currency is stated per field when a tool mixes them.** Ads money is USD;

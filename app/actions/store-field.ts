@@ -173,7 +173,7 @@ function revalidatePathsSafe() {
   try {
     revalidatePath("/store/uploads");
     revalidatePath("/store/orders");
-    revalidatePath("/store/reconciliation");
+    revalidatePath("/store/attribution");
   } catch (err) {
     console.warn("revalidatePath after store field mutation failed:", err);
   }

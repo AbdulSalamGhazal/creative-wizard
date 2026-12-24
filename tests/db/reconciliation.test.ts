@@ -23,11 +23,12 @@ import { writeStoreBatch, listStoreOrders } from "@/db/queries/store";
 import {
   reconciliationOverview,
   reconciliationByPlatform,
-  reconciliationByChannel,
   distinctStoreChannelValues,
   listStoreChannelMappings,
   distinctStoreSourceValues,
 } from "@/db/queries/reconciliation";
+import { utmDailyByBucket } from "@/db/queries/store-utms";
+import { dayRows } from "@/lib/store-attribution";
 import { channelDeltas } from "@/store/channels";
 import { reconDelta } from "@/lib/reconciliation";
 import {
@@ -44,6 +45,10 @@ const D = "2026-05-01"; // isolated test day (fixtures seed ads only in January)
 
 const setAccount = (id: string) =>
   vi.mocked(getActiveAccountId).mockResolvedValue(id);
+
+/** The day table's channel view, as the Attribution page derives it. */
+const byChannel = async (from: string, to: string) =>
+  dayRows(await utmDailyByBucket(from, to), []).byChannel;
 
 const perfRow = (
   platform: "instagram" | "facebook",
@@ -237,9 +242,9 @@ describe("reconciliation — overview Δ, by-platform buckets, scoping", () => {
 
 describe("reconciliation — the CHANNELS view", () => {
   it("buckets reconcile BY CONSTRUCTION: website + application + unmapped = store total", async () => {
-    const res = await reconciliationByChannel(D, D);
-    expect(res.rows).toHaveLength(1);
-    const r = res.rows[0]!;
+    const rows = await byChannel(D, D);
+    expect(rows).toHaveLength(1);
+    const r = rows[0]!;
     // 6 web, 3 ios (→ Application), 1 kiosk (unmapped).
     expect(r.website).toBe(6);
     expect(r.application).toBe(3);
@@ -248,13 +253,8 @@ describe("reconciliation — the CHANNELS view", () => {
     expect(r.storeOrders).toBe(10); // the same total the overview reports
   });
 
-  it("surfaces the unmapped channel values in range for the banner", async () => {
-    const res = await reconciliationByChannel(D, D);
-    expect(res.unmappedValues).toEqual(["kiosk"]);
-  });
-
   it("both deltas, and unmapped absorbed into NEITHER", async () => {
-    const r = (await reconciliationByChannel(D, D)).rows[0]!;
+    const r = (await byChannel(D, D))[0]!;
     const claimed = (await reconciliationOverview(D, D))[0]!.platformConv; // 7
     const d = channelDeltas({
       website: r.website,
@@ -273,12 +273,12 @@ describe("reconciliation — the CHANNELS view", () => {
 
   it("is account-scoped — B's orders and mappings never leak into A", async () => {
     setAccount(ACCOUNT_B);
-    const res = await reconciliationByChannel(D, D);
+    const rows = await byChannel(D, D);
     // B has one order with NO channel attribute at all → Unmapped, not Website.
-    expect(res.rows[0]!.storeOrders).toBe(1);
-    expect(res.rows[0]!.website).toBe(0);
-    expect(res.rows[0]!.application).toBe(0);
-    expect(res.rows[0]!.unmapped).toBe(1);
+    expect(rows[0]!.storeOrders).toBe(1);
+    expect(rows[0]!.website).toBe(0);
+    expect(rows[0]!.application).toBe(0);
+    expect(rows[0]!.unmapped).toBe(1);
     // A's mappings are not visible from B.
     expect(await listStoreChannelMappings()).toEqual([]);
     setAccount(ACCOUNT_A);
@@ -334,8 +334,7 @@ describe("range bounds bind — resolved vs absent", () => {
     expect(rows.map((r) => r.day)).toEqual([D]);
     expect(rows.find((r) => r.day === OUTSIDE)).toBeUndefined();
 
-    const byChannel = await reconciliationByChannel(D, D);
-    expect(byChannel.rows.map((r) => r.day)).toEqual([D]);
+    expect((await byChannel(D, D)).map((r) => r.day)).toEqual([D]);
 
     const byPlatform = await reconciliationByPlatform("source", D, D);
     expect(byPlatform.rows.map((r) => r.day)).toEqual([D]);
@@ -349,8 +348,6 @@ describe("range bounds bind — resolved vs absent", () => {
     expect(days).toContain(OUTSIDE);
     expect(days).toContain(D);
 
-    const byChannel = await reconciliationByChannel(undefined, undefined);
-    expect(byChannel.rows.map((r) => r.day)).toContain(OUTSIDE);
   });
 
   it("listStoreOrders honours the same contract", async () => {

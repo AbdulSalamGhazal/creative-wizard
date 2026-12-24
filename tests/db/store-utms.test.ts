@@ -23,10 +23,11 @@ import { reconciliationByPlatform } from "@/db/queries/reconciliation";
 import { STORE_SOURCE_FIELD_KEY } from "@/store/fields";
 import { NO_SOURCE, OTHER_SOURCE, UNMAPPED_SOURCE } from "@/store/sources";
 import { isPlatformBucket } from "@/lib/store-utms";
+import { dayRows } from "@/lib/store-attribution";
 import { resetAndSeed } from "./fixtures";
 
 /**
- * The UTMs page reads `store_orders` through the SAME unique mappings
+ * Attribution reads `store_orders` through the SAME unique mappings
  * Reconciliation uses. Pinned here: its platform buckets equal
  * `reconciliationByPlatform`'s per day; its three unknowns (no source ·
  * unmapped · other) sum to Reconciliation's Unattributed per day; every scan
@@ -111,7 +112,11 @@ beforeEach(() => setAccount(ACCOUNT_A));
 /** day → bucket → orders, from the per-day scan. */
 const pivot = (rows: Array<{ day: string; bucket: string; orders: number }>) => {
   const out: Record<string, Record<string, number>> = {};
-  for (const r of rows) (out[r.day] ??= {})[r.bucket] = r.orders;
+  for (const r of rows) {
+    const day = (out[r.day] ??= {});
+    // One row per channel too, since Attribution reads them.
+    day[r.bucket] = (day[r.bucket] ?? 0) + r.orders;
+  }
   return out;
 };
 
@@ -146,6 +151,15 @@ describe("utmDailyByBucket", () => {
     }
     // The unmapped set is the same one Reconciliation's banner counts.
     expect(recon.unmappedValues).toEqual(["Insta gram"]);
+  });
+
+  it("carries where each order was bought; a channel nobody mapped stays its own", async () => {
+    const { byChannel } = dayRows(await utmDailyByBucket(D1, D3), []);
+    expect(byChannel.map((r) => [r.day, r.storeOrders, r.website, r.application, r.unmapped])).toEqual([
+      [D3, 1, 0, 1, 0],
+      [D2, 1, 1, 0, 0],
+      [D1, 7, 5, 1, 1],
+    ]);
   });
 
   it("never reaches outside the range and is account-scoped", async () => {
@@ -225,12 +239,13 @@ describe("utmClaimedDaily", () => {
       [D2, "instagram", 10],
     ]);
     const shown = await utmClaimedDaily(D1, D3, true);
-    expect(shown.find((r) => r.day === D3)).toEqual({ day: D3, platform: "instagram", conversions: 100 });
+    expect(shown.find((r) => r.day === D3)).toMatchObject({ day: D3, platform: "instagram", conversions: 100 });
   });
 
   it("is account-scoped", async () => {
     setAccount(ACCOUNT_B);
     const rows = await utmClaimedDaily(D1, D3, false);
-    expect(rows).toEqual([{ day: D1, platform: "instagram", conversions: 7 }]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ day: D1, platform: "instagram", conversions: 7 });
   });
 });

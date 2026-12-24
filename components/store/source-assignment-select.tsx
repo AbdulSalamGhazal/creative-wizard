@@ -28,9 +28,9 @@ export function sourceAssignmentOf(
 }
 
 /**
- * THE control that assigns a raw source value to a platform — shared by the
- * Order fields tab (every value in the brand's orders) and the UTMs page's
- * hygiene list (the unmapped ones in range), so the two can never offer a
+ * THE control that assigns a raw source value to a platform — shared by
+ * Attribution's Mappings panel (every value in the brand's orders) and its
+ * list of unmapped values in range, so the two can never offer a
  * different vocabulary. Owns its own pending state; the action's response
  * re-renders the caller's page (ONE render per action), so there is nothing
  * to refresh here.

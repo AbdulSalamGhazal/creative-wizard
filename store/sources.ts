@@ -13,17 +13,17 @@
 export const UNATTRIBUTED = "__unattr__";
 
 /**
- * The UTMs page splits Reconciliation's Unattributed bucket THREE ways, because
+ * Attribution splits the Unattributed bucket THREE ways, because
  * "we don't know" has three different causes and three different fixes:
  *  · NO_SOURCE       — the order carries no `utm_source` at all (a blank cell
  *                      or an absent column): a tagging gap on the links.
- *  · UNMAPPED_SOURCE — a value nobody has mapped yet: a config gap, fixed in
- *                      Order fields (or inline on /store/utms).
+ *  · UNMAPPED_SOURCE — a value nobody has mapped yet: a config gap, fixed on
+ *                      /store/attribution.
  *  · OTHER_SOURCE    — a value explicitly mapped to "not an ad platform"
  *                      (direct, WhatsApp, a newsletter): not a gap at all.
  * INVARIANT (test-pinned): NO_SOURCE + UNMAPPED_SOURCE + OTHER_SOURCE ==
  * UNATTRIBUTED for any day and range, and the platform buckets are identical
- * — the UTMs page and Reconciliation never tell different stories.
+ * — Insights and Attribution never tell different stories.
  */
 export const NO_SOURCE = "__nosrc__";
 export const UNMAPPED_SOURCE = "__unmappedsrc__";

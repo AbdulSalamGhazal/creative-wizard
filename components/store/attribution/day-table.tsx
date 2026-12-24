@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "@/components/nav/link";
-import { Download, Megaphone, Percent, Scale, ShoppingBag } from "lucide-react";
+import { Download } from "lucide-react";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -11,82 +10,31 @@ import {
   compareSortValues,
   type DataColumn,
 } from "@/components/ui/data-table";
-import { MetricCard, type BreakdownBar } from "@/components/overview/metric-card";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Button } from "@/components/ui/button";
-import { DateRangePicker } from "@/components/filters/date-range-picker";
-import { FilterShell } from "@/components/filters/filter-shell";
-import { useFilterParams } from "@/components/filters/use-filter-params";
-import type { DateRangeValue } from "@/lib/date-presets";
 import { PlatformDot } from "@/components/ui/platform-dot";
-import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
+import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
 import { usd, isoDate, int, intCompact, pct1, signedPct, sarBare } from "@/lib/format";
 import { downloadCsv, todayStamp, matrixToCsv } from "@/lib/csv-export";
 import {
   reconDelta,
   reconDeltaPct,
   reconDeltaTone,
-  reconMatchRate,
   reconPctReadable,
-  formatMatchRate,
   isWithinAttributionLag,
   unattributedShare,
   sumPlatformDays,
 } from "@/lib/reconciliation";
 import { cn } from "@/lib/utils";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { ExcludedParamToggle } from "@/components/filters/excluded-param-toggle";
-import type {
-  ReconOverviewRow,
-  ReconByPlatformRow,
-  ReconByChannelRow,
-} from "@/db/queries/reconciliation";
-import { CHANNEL_LABEL, channelDayRows, channelDeltas, sumChannelDays } from "@/store/channels";
+import type { ChannelDay, PlatformDay } from "@/lib/store-attribution";
+import { CHANNEL_LABEL, channelDeltas, sumChannelDays } from "@/store/channels";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
 
-/**
- * Two modes, Channels first. There is no "overview" mode: it showed store
- * orders vs claimed with revenue/spend for context, which is exactly the
- * Channels table's Store total / Claimed columns plus its two hidden context
- * columns — a strict subset, so it was merged away rather than maintained.
- */
 type Mode = "channel" | "platform";
 type PlatformKey = keyof typeof PLATFORM_COLOR;
-
-/** One Channels row: the store's channel split joined to what platforms claim. */
-interface ChannelRow {
-  day: string;
-  storeOrders: number;
-  website: number;
-  application: number;
-  unmapped: number;
-  claimed: number;
-  /** Context only — NEVER diffed (this page compares counts, never money). */
-  revenue: number;
-  spend: number;
-}
-
-interface Props {
-  /** Raw URL range (drives the highlighted preset), null when absent. */
-  from: string | null;
-  to: string | null;
-  /** What the page's queries actually ran — the picker's label falls back to it. */
-  resolvedRange: DateRangeValue;
-  /** Effective Excluded state for the ads side (URL → saved pref → hidden). */
-  includeExcluded: boolean;
-  overview: ReconOverviewRow[];
-  byPlatform: ReconByPlatformRow[];
-  byChannel: ReconByChannelRow[];
-  platforms: PlatformKey[];
-  sourceConfigured: boolean;
-  /** Latest ads data day across platforms, for the attribution-lag marker. */
-  maxHorizon: string | null;
-  /** Distinct source values present in data but not yet mapped. */
-  unmappedCount: number;
-  /** Distinct raw CHANNEL values in range with no mapping row. */
-  unmappedChannelCount: number;
-  canConfig: boolean;
-}
+type ChannelRow = ChannelDay;
 
 /** Signed integer with a real minus sign, e.g. +3 / −4 / 0. */
 function signed(n: number): string {
@@ -106,25 +54,22 @@ const csvPct = (pct: number | null) => (pct === null ? "" : (pct * 100).toFixed(
 const ofStore = (part: number, storeOrders: number) => (storeOrders > 0 ? part / storeOrders : null);
 const csvShare = (share: number | null) => (share === null ? "" : (share * 100).toFixed(1));
 
-export function ReconciliationView({
-  from,
-  to,
-  resolvedRange,
-  includeExcluded,
-  overview,
+/**
+ * The day table (list 3.17–3.20): ONE table, read by channel or by platform —
+ * the page's numbers per day, for checking. Counts only; the two money columns
+ * are context and never compared.
+ */
+export function DayTable({
+  byChannel: channelRows,
   byPlatform,
-  byChannel,
-  platforms,
-  sourceConfigured,
   maxHorizon,
-  unmappedCount,
-  unmappedChannelCount,
-  canConfig,
-}: Props) {
-  const { update } = useFilterParams();
-
-  // Client state only — no URL param has ever carried the mode, so a stale
-  // "overview" value cannot arrive from a bookmark or a saved view.
+}: {
+  byChannel: ChannelDay[];
+  byPlatform: PlatformDay[];
+  /** Latest ads data day across platforms, for the "still counting" mark. */
+  maxHorizon: string | null;
+}) {
+  const platforms = ALL_PLATFORMS;
   const [mode, setMode] = useState<Mode>("channel");
   /** Channels' hideable columns, in display order (`day` is the pinned one). */
   const CHANNEL_HIDEABLE = [
@@ -147,9 +92,8 @@ export function ReconciliationView({
   const PLATFORM_LEADING_KEYS = ["store_total", "unattributed", "unattributed_pct"];
 
   /**
-   * CHANNELS columns — remembered per user per brand (2026-10). The two money
-   * context columns stay hidden by default; this page is counts-only, and they
-   * are context, not content.
+   * BY CHANNEL columns — remembered per user per brand. The two money context
+   * columns stay hidden by default: this page compares counts only.
    *
    * The two views get SEPARATE keys: they are different column universes
    * (Channels is flat; Platforms is a per-platform group of four), so one
@@ -173,134 +117,16 @@ export function ReconciliationView({
   const platformCols = useTableColumns({
     tableKey: TABLE_KEYS.RECON_PLATFORMS,
     hideable: PLATFORM_LEADING_KEYS,
-    defaults: platforms as string[],
+    defaults: [...platforms],
   });
-
-  // The shell's batching writer — the only URL writer on a migrated bar.
-  const setRange = (nf: string | null, nt: string | null) =>
-    update((next) => {
-      if (nf) next.set("from", nf);
-      else next.delete("from");
-      if (nt) next.set("to", nt);
-      else next.delete("to");
-    });
 
   const lag = (day: string) => isWithinAttributionLag(day, maxHorizon);
 
-  const overviewTotals = useMemo(
-    () =>
-      overview.reduce(
-        (a, r) => ({
-          orders: a.orders + r.storeOrders,
-          conv: a.conv + r.platformConv,
-        }),
-        { orders: 0, conv: 0 },
-      ),
-    [overview],
-  );
-
-  // Per-platform range totals (KPI tile breakdowns + the Platforms footer).
+  // Per-platform range totals, for the platform view's footer.
   // Sums per component; the footer's Δ/Δ% are derived FROM these sums.
   const bpTotals = useMemo(
     () => sumPlatformDays(byPlatform, platforms),
     [byPlatform, platforms],
-  );
-
-  // In Platforms mode the KPI tiles break down per platform (the Dashboard
-  // MetricCard bar pattern). Only platforms with data in range get a bar; the
-  // Unattributed bucket rides along on the store-orders and Δ tiles so the bar
-  // sums always reconcile with the headline totals.
-  const tileBars = useMemo((): {
-    orders: BreakdownBar[];
-    conv: BreakdownBar[];
-    delta: BreakdownBar[];
-    match: BreakdownBar[];
-  } | null => {
-    if (mode !== "platform" || byPlatform.length === 0) return null;
-    const UNATTR = { label: "Unattr.", color: "var(--ink-3)" };
-    const active = platforms.filter(
-      (p) => (bpTotals.store[p] ?? 0) > 0 || (bpTotals.claimed[p] ?? 0) > 0,
-    );
-    const totalOrders = Math.max(1, overviewTotals.orders);
-    const totalConv = Math.max(1, overviewTotals.conv);
-
-    const orders: BreakdownBar[] = active.map((p) => ({
-      key: p,
-      label: PLATFORM_LABEL[p],
-      color: PLATFORM_COLOR[p],
-      fraction: (bpTotals.store[p] ?? 0) / totalOrders,
-      display: int(bpTotals.store[p] ?? 0),
-    }));
-    if (bpTotals.unattributed > 0) {
-      orders.push({
-        key: "unattr",
-        ...UNATTR,
-        fraction: bpTotals.unattributed / totalOrders,
-        display: int(bpTotals.unattributed),
-      });
-    }
-
-    const conv: BreakdownBar[] = active.map((p) => ({
-      key: p,
-      label: PLATFORM_LABEL[p],
-      color: PLATFORM_COLOR[p],
-      fraction: (bpTotals.claimed[p] ?? 0) / totalConv,
-      display: int(bpTotals.claimed[p] ?? 0),
-    }));
-
-    const deltas = active.map((p) => ({
-      p,
-      d: reconDelta(bpTotals.store[p] ?? 0, bpTotals.claimed[p] ?? 0),
-    }));
-    const maxAbs = Math.max(
-      1,
-      ...deltas.map((x) => Math.abs(x.d)),
-      bpTotals.unattributed,
-    );
-    const delta: BreakdownBar[] = deltas.map(({ p, d }) => ({
-      key: p,
-      label: PLATFORM_LABEL[p],
-      color: PLATFORM_COLOR[p],
-      fraction: Math.abs(d) / maxAbs,
-      display: signed(d),
-    }));
-    if (bpTotals.unattributed > 0) {
-      // Unattributed orders have no claiming platform, so their Δ contribution
-      // is claimed(0) − store(n) = −n under the inflation framing. Through the
-      // HELPER, never re-derived here, so the sign can't drift again (keeps
-      // Σ bars == the headline Δ).
-      const unattrDelta = reconDelta(bpTotals.unattributed, 0);
-      delta.push({
-        key: "unattr",
-        ...UNATTR,
-        fraction: Math.abs(unattrDelta) / maxAbs,
-        display: signed(unattrDelta),
-      });
-    }
-
-    const rates = active.map((p) => ({
-      p,
-      r: reconMatchRate(bpTotals.store[p] ?? 0, bpTotals.claimed[p] ?? 0),
-    }));
-    const maxRate = Math.max(1e-9, ...rates.map((x) => x.r ?? 0));
-    const match: BreakdownBar[] = rates.map(({ p, r }) => ({
-      key: p,
-      label: PLATFORM_LABEL[p],
-      color: PLATFORM_COLOR[p],
-      fraction: r === null ? 0 : r / maxRate,
-      display: pct1(r),
-    }));
-
-    return { orders, conv, delta, match };
-  }, [mode, byPlatform.length, platforms, bpTotals, overviewTotals]);
-
-  // ── Channels rows ──────────────────────────────────────────────────────────
-  /** Claimed conversions + the money context per day, from the overview rows
-   *  the page already fetched rather than re-scanning the ads table — and
-   *  every day either side has data on, so the totals match the tiles (D7). */
-  const channelRows = useMemo(
-    (): ChannelRow[] => channelDayRows(byChannel, overview),
-    [byChannel, overview],
   );
 
   /** Range totals: component sums. Every delta in the footer comes from THESE,
@@ -516,13 +342,13 @@ export function ReconciliationView({
           return v ?? "";
         }),
       );
-      downloadCsv(`reconciliation-by-channel-${todayStamp()}.csv`, matrixToCsv(head, lines));
+      downloadCsv(`attribution-days-by-channel-${todayStamp()}.csv`, matrixToCsv(head, lines));
       return;
     }
     const head = ["Day", "Store total", "Unattributed", "Unattributed %"];
     for (const p of platforms) {
       head.push(
-        `${PLATFORM_LABEL[p]} store`,
+        `${PLATFORM_LABEL[p]} UTM orders`,
         `${PLATFORM_LABEL[p]} claimed`,
         `${PLATFORM_LABEL[p]} Δ`,
         `${PLATFORM_LABEL[p]} Δ%`,
@@ -542,143 +368,43 @@ export function ReconciliationView({
       }
       return cells;
     });
-    downloadCsv(`reconciliation-by-platform-${todayStamp()}.csv`, matrixToCsv(head, lines));
+    downloadCsv(`attribution-days-by-platform-${todayStamp()}.csv`, matrixToCsv(head, lines));
   }
 
   const empty = mode === "channel" ? channelRows.length === 0 : byPlatform.length === 0;
 
   return (
-    <div className="space-y-4">
-      {/* Filter + controls bar. The view toggle LEADS, then the range, then
-          everything else is pushed right by `ml-auto`. On a phone the row wraps
-          — and because the toggle is the first flex item, it stays first. */}
-      {/* The bar is FilterShell's (phase 2) — a ZERO-DEF page: no tier-2
-          filters, so no Filters button and no chips row. The MODE TOGGLE is a
-          view switch, not a filter (user decision, 9c47d17), so it stays the
-          row's first element inside tier 1; Excluded, the per-mode Columns
-          menu and CSV are toolbar controls. */}
-      <FilterShell
-        filters={[]}
-        tier1={({ fullWidth }) => (
-          <>
-            <ModeToggle mode={mode} onChange={setMode} />
-            <DateRangePicker
-              from={from}
-              to={to}
-              onChange={setRange}
-              remember
-              fullWidth={fullWidth}
-              fallback={resolvedRange}
-            />
-          </>
-        )}
-        toolbar={() => (
-          <>
-            <ExcludedParamToggle on={includeExcluded} />
-            {/* The Columns dropdown that lived here is GONE (2026-10): each
-                view's table carries its own corner control. */}
-            <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={empty}>
-              <Download className="h-3.5 w-3.5" />
-              CSV
-            </Button>
-          </>
-        )}
-      />
-
-      {/* Range summary — counts only, mode-independent (both modes reconcile to
-          the same totals). Match rate = claimed / store orders. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MetricCard
-          label="Store orders"
-          value={overview.length === 0 ? "—" : int(overviewTotals.orders)}
-          icon={ShoppingBag}
-          bars={tileBars?.orders ?? []}
-          hideBreakdown={!tileBars}
-          empty={overview.length === 0}
+    <section className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-medium text-ink">Day by day</h2>
+          <InfoTip label="About the day table">
+            Δ is claimed minus store orders. A dot marks a day the platforms are still adding claims
+            to. A percentage over fewer than 5 orders is greyed. The app keeps few UTMs and platforms
+            mostly see the website, so Δ excl. app is the fairer gap.
+          </InfoTip>
+        </div>
+        <SegmentedControl<Mode>
+          ariaLabel="Day table view"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "channel", label: "By channel" },
+            { value: "platform", label: "By platform" },
+          ]}
         />
-        <MetricCard
-          label="Platform conv."
-          value={overview.length === 0 ? "—" : int(overviewTotals.conv)}
-          icon={Megaphone}
-          bars={tileBars?.conv ?? []}
-          hideBreakdown={!tileBars}
-          empty={overview.length === 0}
-        />
-        <MetricCard
-          label="Δ claimed − store"
-          value={
-            overview.length === 0
-              ? "—"
-              : signed(reconDelta(overviewTotals.orders, overviewTotals.conv))
-          }
-          icon={Scale}
-          bars={tileBars?.delta ?? []}
-          hideBreakdown={!tileBars}
-          empty={overview.length === 0}
-        />
-        <MetricCard
-          label="Match rate"
-          value={
-            overview.length === 0
-              ? "—"
-              : formatMatchRate(reconMatchRate(overviewTotals.orders, overviewTotals.conv))
-          }
-          valueTitle={
-            overview.length === 0
-              ? undefined
-              : `Claimed ÷ store = ${pct1(reconMatchRate(overviewTotals.orders, overviewTotals.conv))}`
-          }
-          icon={Percent}
-          bars={tileBars?.match ?? []}
-          hideBreakdown={!tileBars}
-          empty={overview.length === 0}
-        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          onClick={exportCsv}
+          disabled={empty}
+        >
+          <Download className="h-3.5 w-3.5" />
+          CSV
+        </Button>
       </div>
-
-      {/* Unmapped-SOURCE hint — the source mapping only drives Platforms. */}
-      {mode === "platform" && sourceConfigured && unmappedCount > 0 && (
-        <div className="rounded-md border border-warn/30 bg-warn/[0.06] px-3 py-2 text-xs text-ink-2">
-          {int(unmappedCount)} source value{unmappedCount === 1 ? "" : "s"} in your
-          orders {unmappedCount === 1 ? "is" : "are"} unmapped — those orders count
-          as Unattributed.{" "}
-          {canConfig ? (
-            <Link
-              href="/store/uploads?tab=fields"
-              className="underline hover:text-ink"
-            >
-              Configure
-            </Link>
-          ) : (
-            <span className="text-ink-3">Ask an admin to configure the mapping.</span>
-          )}
-        </div>
-      )}
-
-      {/* Unmapped-CHANNEL hint — date-bounded, like the source one above. */}
-      {mode === "channel" && unmappedChannelCount > 0 && (
-        <div className="rounded-md border border-warn/30 bg-warn/[0.06] px-3 py-2 text-xs text-ink-2">
-          {int(unmappedChannelCount)} channel value
-          {unmappedChannelCount === 1 ? "" : "s"} in your orders{" "}
-          {unmappedChannelCount === 1 ? "is" : "are"} unmapped — those orders sit
-          in their own Unmapped column and count toward neither delta.{" "}
-          {canConfig ? (
-            <Link href="/store/uploads?tab=fields" className="underline hover:text-ink">
-              Configure
-            </Link>
-          ) : (
-            <span className="text-ink-3">Ask an admin to configure the mapping.</span>
-          )}
-        </div>
-      )}
-
-      {mode === "channel" && channelRows.length > 0 && (
-        <p className="text-xs text-ink-3">
-          Platform pixels largely see WEBSITE purchases, so{" "}
-          <span className="text-ink-2">Δ excl. app</span> is the honest
-          attribution gap — Application explains the rest. Counts only, never
-          revenue.
-        </p>
-      )}
 
       {mode === "channel" ? (
         <DataTable<ChannelRow>
@@ -694,8 +420,6 @@ export function ReconciliationView({
           minWidthClass="min-w-[880px]"
           empty={<NoDataInRange />}
         />
-      ) : !sourceConfigured ? (
-        <NotConfigured canConfig={canConfig} />
       ) : byPlatform.length === 0 ? (
         <NoDataInRange />
       ) : (
@@ -707,7 +431,7 @@ export function ReconciliationView({
           totals={bpTotals}
         />
       )}
-    </div>
+    </section>
   );
 }
 
@@ -724,20 +448,6 @@ function DayCell({ day, isLag }: { day: string; isLag: boolean }) {
         />
       )}
     </span>
-  );
-}
-
-function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
-  return (
-    <SegmentedControl<Mode>
-      ariaLabel="Reconciliation mode"
-      value={mode}
-      onChange={onChange}
-      options={[
-        { value: "channel", label: "Channels" },
-        { value: "platform", label: "Platforms" },
-      ]}
-    />
   );
 }
 
@@ -770,27 +480,7 @@ function PctCell({
 }
 
 function NoDataInRange() {
-  return <EmptyState size="lg" title="No data in this range." kind="range" />;
-}
-
-function NotConfigured({ canConfig }: { canConfig: boolean }) {
-  return (
-    <EmptyState
-      size="lg"
-      title="Source field not configured"
-      hint="By-platform reconciliation needs to know which order field holds the traffic source, and how its values map to ad platforms."
-      action={
-        canConfig ? (
-          <Link
-            href="/store/uploads?tab=fields"
-            className="text-xs text-ink-2 underline hover:text-ink"
-          >
-            Configure in Upload orders → Order fields
-          </Link>
-        ) : undefined
-      }
-    />
-  );
+  return <EmptyState title="No data in this range." kind="range" />;
 }
 
 // ── Platforms: grouped table (summary-table visual language) ─────────────────
@@ -811,8 +501,8 @@ function ByPlatformTable({
   lag,
   totals,
 }: {
-  rows: ReconByPlatformRow[];
-  platforms: PlatformKey[];
+  rows: PlatformDay[];
+  platforms: readonly PlatformKey[];
   /** The columns control's state — groups reorder, leading columns hide. */
   cols: ReturnType<typeof useTableColumns>;
   lag: (day: string) => boolean;
@@ -931,7 +621,7 @@ function ByPlatformTable({
               )}
               {show("unattributed_pct") && (
                 <td className={CELL}>
-                  <PctCell pct={unattributedShare(r.unattributed, r.storeOrders)} />
+                  <span className="text-ink-2">{pct1(unattributedShare(r.unattributed, r.storeOrders))}</span>
                 </td>
               )}
               {ordered.map((p) => (
@@ -961,7 +651,7 @@ function ByPlatformTable({
             )}
             {show("unattributed_pct") && (
               <td className={CELL}>
-                <PctCell pct={unattributedShare(totals.unattributed, totals.storeOrders)} />
+                <span className="text-ink-2">{pct1(unattributedShare(totals.unattributed, totals.storeOrders))}</span>
               </td>
             )}
             {ordered.map((p) => (
@@ -985,7 +675,7 @@ function ByPlatformTable({
 function SubHead() {
   return (
     <>
-      <th className={cn(SUB, "border-l border-line")}>Store</th>
+      <th className={cn(SUB, "border-l border-line")}>UTM</th>
       <th className={SUB}>Claim</th>
       <th className={SUB}>Δ</th>
       <th className={SUB}>Δ%</th>

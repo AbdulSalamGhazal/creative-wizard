@@ -11,7 +11,7 @@ import { storeChannelMappingSchema } from "@/validators/store";
 import { actionError } from "@/lib/action-error";
 
 /**
- * Config for the Store → Reconciliation CHANNEL mapping (permission
+ * Config for the Store → Attribution CHANNEL mapping (permission
  * `config.store`) — the second axis beside utm_source → platform. Each raw
  * channel value is mapped EXPLICITLY to Website or Application; nothing is ever
  * auto-matched, and an unmapped value stays in its own visible bucket.
@@ -25,8 +25,7 @@ export interface ChannelConfigResult {
 
 function revalidateSafe() {
   try {
-    revalidatePath("/store/uploads");
-    revalidatePath("/store/reconciliation");
+    revalidatePath("/store/attribution");
   } catch (err) {
     console.warn("revalidatePath after channel-mapping change failed:", err);
   }

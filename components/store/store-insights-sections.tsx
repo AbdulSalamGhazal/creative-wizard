@@ -211,7 +211,7 @@ export function StoreInsightsSections({
         <SectionFrame
           id="ins-payment"
           title="How customers pay"
-          info="Each payment method's share of the orders, its average order and how many of its orders were cancelled, deleted or refunded (Lost). Every order counts in the totals whatever its status."
+          info="Each payment method's share of the orders, its average order and how many of its orders were cancelled, deleted or returned (Lost). Every order counts in the totals whatever its status."
         >
           <RankedList
             rows={fold.payment}
@@ -229,7 +229,7 @@ export function StoreInsightsSections({
         <SectionFrame
           id="ins-city"
           title="Cities"
-          info="Where the orders ship to, by the city Salla reports. Lost = cancelled, deleted or refunded."
+          info="Where the orders ship to, by the city Salla reports. Lost = cancelled, deleted or returned."
         >
           <RankedList
             rows={fold.city}
@@ -286,7 +286,7 @@ function StatusSection({ rows, total }: { rows: readonly SectionRow[]; total: nu
     <SectionFrame
       id="ins-status"
       title="Where orders end up"
-      info="Each order's current Salla status. A status is a flag, never a filter: cancelled and refunded orders still count in every total."
+      info="Each order's current Salla status. A status is a flag, never a filter: cancelled and returned orders still count in every total."
     >
       {total === 0 ? (
         <p className="py-2 text-sm text-ink-3">No orders in this range.</p>

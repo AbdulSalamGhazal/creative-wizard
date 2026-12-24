@@ -143,28 +143,23 @@ export function StoreOrdersTable({
         label: "Order ID",
         pinned: true,
         sortable: true,
-        render: (r) =>
+        render: (r) => (
           // Short in practice, unbounded by type — and this cell is pinned.
-          // For a linked brand it is also the KEYBOARD way into the products
-          // panel the row click opens (a row isn't focusable).
-          showSource ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                returnFocus.current = e.currentTarget;
-                setOpenOrder(r);
-              }}
-              className="block max-w-[12rem] truncate rounded-sm font-mono text-xs underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:max-w-none"
-              aria-label={`Order ${r.orderId}: show products`}
-            >
-              {r.orderId}
-            </button>
-          ) : (
-            <span className="block max-w-[12rem] truncate font-mono text-xs sm:max-w-none">
-              {r.orderId}
-            </span>
-          ),
+          // It is also the KEYBOARD way into the panel the row click opens (a
+          // row isn't focusable).
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              returnFocus.current = e.currentTarget;
+              setOpenOrder(r);
+            }}
+            className="block max-w-[12rem] truncate rounded-sm font-mono text-xs underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:max-w-none"
+            aria-label={`Order ${r.orderId}: show details`}
+          >
+            {r.orderId}
+          </button>
+        ),
         csv: (r) => r.orderId,
         total: () => (
           <span className="text-ink-3">
@@ -252,7 +247,7 @@ export function StoreOrdersTable({
           };
         }
         if (f.key === ORDER_STATUS_FIELD_KEY) {
-          // The Salla feed's status slug: Cancelled / Refunded carry a tone,
+          // The Salla feed's status slug: Cancelled / Returned carry a tone,
           // every other status is plain text.
           return {
             key: f.key,
@@ -363,7 +358,7 @@ export function StoreOrdersTable({
         dir={dir}
         {...cols.tableProps}
         onSort={onSort}
-        onRowClick={showSource ? (r) => setOpenOrder(r) : undefined}
+        onRowClick={(r) => setOpenOrder(r)}
         showTotals={rows.length > 0}
         minWidthClass="min-w-[720px]"
         empty={

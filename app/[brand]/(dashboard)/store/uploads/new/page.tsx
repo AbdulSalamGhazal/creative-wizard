@@ -19,7 +19,7 @@ export default async function NewStoreUploadPage() {
     <PageShell width="import">
       <PageHeader
         eyebrow="Store"
-        backLink={{ href: "/store/uploads", label: "Back to Upload orders" }}
+        backLink={{ href: "/store/uploads", label: "Back to Uploads and fields" }}
         title="New order upload"
         info="Every file is validated first — nothing is imported unless all rows check out. Amounts are in SAR."
       />

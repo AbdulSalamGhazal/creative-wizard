@@ -11,7 +11,6 @@ import { getActiveAccountId } from "@/lib/tenant";
 import { sumConversions, sumSpend } from "@/lib/metrics";
 import {
   STORE_CHANNEL_FIELD_KEY,
-  UNMAPPED_CHANNEL,
   type ChannelDestination,
 } from "@/store/channels";
 import { UNATTRIBUTED } from "@/store/sources";
@@ -54,25 +53,6 @@ export interface ReconOverviewRow {
 export interface ReconByPlatformResult {
   rows: ReconByPlatformRow[];
   /** Distinct non-empty raw values in range with no `store_source_mappings` row. */
-  unmappedValues: string[];
-}
-
-/** Per-day channel roll-up: where the purchase happened vs what platforms claim. */
-export interface ReconByChannelRow {
-  day: string;
-  /** Orders whose channel maps to Website. */
-  website: number;
-  /** Orders whose channel maps to Application. */
-  application: number;
-  /** Orders whose channel has NO mapping (or is blank) — never absorbed. */
-  unmapped: number;
-  /** Total store orders that day (== website + application + unmapped). */
-  storeOrders: number;
-}
-
-export interface ReconByChannelResult {
-  rows: ReconByChannelRow[];
-  /** Distinct non-empty raw channel values in range with no mapping row. */
   unmappedValues: string[];
 }
 
@@ -170,7 +150,7 @@ export async function listStoreChannelMappings(): Promise<
  * CONTRACT for every `from`/`to` in this file: callers pass RESOLVED bounds.
  * Absence is not "the page didn't say" — it means the user explicitly chose an
  * unbounded range. The page resolves URL params → saved preferred range →
- * last 7 days BEFORE calling (see `/store/reconciliation/page.tsx`), because
+ * last 7 days BEFORE calling (see `/store/attribution/page.tsx`), because
  * these builders only bind when a value is present: handing them the raw
  * optional search params left the queries running lifetime while the picker
  * announced "Last 7 days".
@@ -348,76 +328,6 @@ export async function reconciliationByPlatform(
     row.claimedByPlatform[r.platform] =
       (row.claimedByPlatform[r.platform] ?? 0) + Number(r.conv ?? 0);
   }
-  return {
-    rows: [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : -1)),
-    unmappedValues: [...unmapped].sort(),
-  };
-}
-
-/**
- * The per-day CHANNEL roll-up: store orders split into Website / Application /
- * Unmapped by the explicit channel mapping.
- *
- * ONE added scan — the claimed side is not re-queried here: the page already
- * has all-platform conversions per day from `reconciliationOverview`, and the
- * Channels view merges against that (`lib/db.ts` is `max: 1`, so every extra
- * query is a serial round-trip).
- *
- * The three buckets reconcile to the day's total BY CONSTRUCTION: the mapping
- * is unique per raw value, so each order lands in exactly one of them, and an
- * unmapped or blank channel lands in Unmapped rather than being folded into
- * either side.
- */
-export async function reconciliationByChannel(
-  from?: string,
-  to?: string,
-): Promise<ReconByChannelResult> {
-  const acct = await getActiveAccountId();
-  const channelExpr = sql<string>`${storeOrders.attributes} ->> ${STORE_CHANNEL_FIELD_KEY}`;
-  // COALESCE(mapping.destination, sentinel): an unmapped value and a blank
-  // cell both fall through to Unmapped.
-  const bucketExpr = sql<string>`COALESCE(${storeChannelMappings.destination}, ${UNMAPPED_CHANNEL})`;
-
-  const rows = await db
-    .select({
-      day: storeOrders.orderDate,
-      bucket: bucketExpr,
-      // The raw value, but ONLY when nothing maps it — exactly the set the
-      // unmapped banner is about (same trick as the by-platform scan).
-      unmappedValue: sql<
-        string | null
-      >`CASE WHEN ${storeChannelMappings.rawValue} IS NULL THEN NULLIF(${channelExpr}, '') END`,
-      n: sql<number>`count(*)::int`,
-    })
-    .from(storeOrders)
-    .leftJoin(
-      storeChannelMappings,
-      and(
-        eq(storeChannelMappings.accountId, acct),
-        sql`${storeChannelMappings.rawValue} = (${channelExpr})`,
-      ),
-    )
-    .where(and(...storeConds(acct, from, to)))
-    // GROUP BY ordinal — these derived expressions carry bind params drizzle
-    // would re-serialize, breaking GROUP BY matching.
-    .groupBy(sql`1, 2, 3`);
-
-  const byDay = new Map<string, ReconByChannelRow>();
-  const unmapped = new Set<string>();
-  for (const r of rows) {
-    let row = byDay.get(r.day);
-    if (!row) {
-      row = { day: r.day, website: 0, application: 0, unmapped: 0, storeOrders: 0 };
-      byDay.set(r.day, row);
-    }
-    const n = Number(r.n);
-    row.storeOrders += n;
-    if (r.bucket === "website") row.website += n;
-    else if (r.bucket === "application") row.application += n;
-    else row.unmapped += n;
-    if (r.unmappedValue) unmapped.add(r.unmappedValue);
-  }
-
   return {
     rows: [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : -1)),
     unmappedValues: [...unmapped].sort(),

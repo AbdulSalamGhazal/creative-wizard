@@ -1,3 +1,7 @@
+import { Upload } from "lucide-react";
+import Link from "@/components/nav/link";
+import { Button } from "@/components/ui/button";
+import { NAV_ROUTE_GATES } from "@/lib/page-gates";
 import { auth, can } from "@/lib/auth";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
@@ -32,7 +36,7 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
  * dialog (2026-11-27), server pagination, totals footer, CSV export, and
  * — for a brand linked to a Salla store — the feed's connection line. Open
  * to any brand member (read is open, like the ads data pages). Uploading orders
- * lives on /store/uploads.
+ * lives on /store/uploads, behind the Upload button.
  */
 export default async function StoreOrdersPage({
   searchParams,
@@ -41,6 +45,11 @@ export default async function StoreOrdersPage({
 }) {
   const user = await auth();
   const canUpload = user ? can(user, "store.upload") : false;
+  // The Upload button opens to whoever the page has something for — the people
+  // the sidebar entry used to show to.
+  const canOpenUploads = user
+    ? NAV_ROUTE_GATES["/store/uploads"].some((p) => can(user, p))
+    : false;
 
   const sp = await searchParams;
   // URL → remembered → none, for the Filters dialog's keys (0049); the CSV
@@ -78,6 +87,16 @@ export default async function StoreOrdersPage({
         eyebrow="Store"
         title="Orders"
         info="Amounts are in SAR."
+        rightSlot={
+          canOpenUploads ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/store/uploads">
+                <Upload className="h-3.5 w-3.5" />
+                Upload
+              </Link>
+            </Button>
+          ) : undefined
+        }
       >
         {connection && <StoreConnectionLine status={connection} />}
       </PageHeader>

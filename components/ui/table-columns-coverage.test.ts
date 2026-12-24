@@ -21,7 +21,7 @@ const REPO = process.cwd();
 /** The two grouped-header tables, which place the control themselves. */
 const GROUPED_TWINS = [
   "components/summary/summary-table.tsx",
-  "components/store/reconciliation-view.tsx",
+  "components/store/attribution/day-table.tsx",
 ];
 
 /**
@@ -62,7 +62,7 @@ function tableFiles(): string[] {
 const HAND_ROLLED_OK: Record<string, string> = {
   "components/ui/data-table.tsx": "the primitive itself",
   "components/summary/summary-table.tsx": "a grouped-header twin (per-platform column groups)",
-  "components/store/reconciliation-view.tsx": "a grouped-header twin (Store · Claim · Δ · Δ% per platform)",
+  "components/store/attribution/day-table.tsx": "a grouped-header twin (Store · Claim · Δ · Δ% per platform)",
   "components/account/accounts-admin.tsx": "an admin list with inline edit rows, not a data table (D22)",
   "components/angle/angles-table.tsx": "an admin list with inline rename/delete rows (D22)",
   "components/landing-page/landing-pages-table.tsx": "an admin list with inline edit rows (D22)",
@@ -94,7 +94,7 @@ describe("no flat data table is hand-rolled", () => {
 
 describe("a table's sticky cells stay under the page's sticky bars", () => {
   it("every <table> with sticky cells sits in an `isolate` frame", () => {
-    // 2026-10-25: on /store/utms the pinned identity cells (z-10), the sticky
+    // 2026-10-25: on the UTMs page the pinned identity cells (z-10), the sticky
     // header (z-20/30) and the columns corner (z-40) painted OVER the sticky
     // filter bar (top-14 z-10) and hid its Date picker. The scroll frame was
     // not a stacking context, so those z-indexes competed with the bar at page
@@ -172,7 +172,7 @@ describe("every table has the columns control", () => {
     const used = new Set<string>();
     for (const file of tableFiles().concat([
       "components/summary/summary-table.tsx",
-      "components/store/reconciliation-view.tsx",
+      "components/store/attribution/day-table.tsx",
     ])) {
       const src = readFileSync(path.join(REPO, file), "utf8");
       for (const m of src.matchAll(/TABLE_KEYS\.([A-Z_]+)/g)) used.add(m[1]!);

@@ -41,6 +41,7 @@ import {
   ADS_SETTINGS_TABS,
   LANDING_PAGES_TABS,
   LIBRARY_TABS,
+  NAV_ROUTE_GATES,
   PRICE_STRUCTURE_GATE,
   UPLOAD_ADS_ACTIONS,
   UPLOAD_ORDERS_TABS,
@@ -92,7 +93,9 @@ const EXTRA_PAGES: Array<{
   { href: "/uploads", label: "Upload ads", icon: Upload, perm: UPLOAD_ADS_ACTIONS },
   { href: "/uploads/new", label: "New ad upload", icon: Upload, perm: "upload.import" },
   { href: "/store/uploads/new", label: "New order upload", icon: Upload, perm: "store.upload" },
-  ...tabEntries("/store/uploads", "Upload orders", UPLOAD_ORDERS_TABS, { fields: Settings }),
+  // It left the sidebar for a button on Orders (1.14), like Upload ads.
+  { href: "/store/uploads", label: "Store · Uploads and fields", icon: Upload, perm: NAV_ROUTE_GATES["/store/uploads"] },
+  ...tabEntries("/store/uploads", "Store · Uploads and fields", UPLOAD_ORDERS_TABS, { fields: Settings }),
   ...tabEntries("/ads-settings", "Ads settings", ADS_SETTINGS_TABS, {
     rating: Star,
     window: Clock,

@@ -202,7 +202,7 @@ as it stood before the restructure.*
     table — bar, panel, mobile sheet and chips — so no two pages can drift
     again. **NEVER hand-roll a filter bar.** Every filter-bearing page is on it
     (phase 2, 2026-09): **Ads · Library · Campaigns · Canvas · Store orders ·
-    Store Insights · Reconciliation · Budget Analysis** (Pacing until 2026-11-14) — joined in 2026-10 (D27)
+    Store Insights · Attribution · Budget Analysis** (Pacing until 2026-11-14) — joined in 2026-10 (D27)
     by the **Audit log** (one `single` def keyed
     `category`, its options carrying their event counts, not remembered). (`FilterStrip` — the shared
     Dashboard/Trends strip — is a different thing: one bar shared BY many
@@ -260,13 +260,13 @@ as it stood before the restructure.*
       toggle — Columns moved into the table's own header corner in 2026-10,
       `docs/decisions/tables-columns.md`), stays visible house-wide, and Clear
       never touches it.
-    - **ZERO-DEF PAGES** (Store orders · Reconciliation; Budget Analysis —
+    - **ZERO-DEF PAGES** (Attribution; Store orders until 2026-11-27; Budget Analysis —
       Pacing then — was one until the Tracker's `buckets` / `offpace` moved
       onto it, 2026-10-19): a page with
       no tier-2 filters renders the SAME bar with no Filters button and no
       chips row — consistency without a dead control. With nothing to collapse,
       tier 1 simply wraps at every width instead of folding into the sheet.
-    - **A VIEW SWITCH IS NOT A FILTER.** Reconciliation's mode toggle (user
+    - **A VIEW SWITCH IS NOT A FILTER.** Attribution's day-table switch (user
       decision, 9c47d17), Budget Analysis's lens, group-by and objective breakdown, Library's
       Views control: page-owned tier-1 slots, never defs — so Clear leaves them
       alone and they stay visible.
@@ -296,7 +296,7 @@ as it stood before the restructure.*
       status), toolbar Excluded. Canvas: tier 1 date · platforms,
       3 defs (status · product · stage), toolbar Excluded — the canvas
       toolbar (node search, view switcher) is NOT the filter bar and is
-      untouched. Store orders / Reconciliation: zero defs (Budget Analysis has
+      untouched. Attribution: zero defs (Budget Analysis has
       two since 2026-10-19).
     - **Tier 1 renders inline at every width** (it wraps on a phone) now that
       there is no sheet to fold into — the `fullWidth` ctx is kept for the

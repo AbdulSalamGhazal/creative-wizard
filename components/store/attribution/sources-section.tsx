@@ -1,21 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import type { TooltipProps } from "recharts";
-import { Download } from "lucide-react";
-import { ChartHeader, ChartShell, ExpandButton } from "@/components/charts/chart-shell";
-import { ChartTooltip } from "@/components/charts/chart-tooltip";
-import { SeriesLegend } from "@/components/charts/series-legend";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Download, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
@@ -24,22 +10,16 @@ import { PlatformDot } from "@/components/ui/platform-dot";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
 import type { DateRangeValue } from "@/lib/date-presets";
-import {
-  dayBucketsInRange,
-  monthBucketsInRange,
-  weekBucketsInRange,
-} from "@/lib/budget";
-import { int, intCompact, pct1, sar, signedPct, sarBare } from "@/lib/format";
+import { int, pct1, plural, sar, signedPct, sarBare } from "@/lib/format";
 import { downloadCsv, matrixToCsv, todayStamp } from "@/lib/csv-export";
 import { aov } from "@/lib/store-insights";
 import {
   OTHER_VALUE,
   TOP_SOURCE_SERIES,
-  UTM_BUCKETS,
-  bucketizeSeries,
   foldSources,
   halfSplitTrend,
   isPlatformBucket,
+  nonAdSources,
   share,
   sourceKey,
   sourceLabel,
@@ -55,11 +35,11 @@ import {
 } from "@/lib/store-utms";
 import type { UtmSourceDay } from "@/db/queries/store-utms";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CHANNEL_SPLIT_KEYS, channelSplitColumns } from "./utm-channel-columns";
+import { panelClass } from "@/components/ui/panel";
+import { CHANNEL_SPLIT_KEYS, channelSplitColumns } from "./channel-columns";
+import { SourceFixes } from "./source-fixes";
 
-type GroupBy = "day" | "week" | "month";
-
-/** The channel split is context — on by request, like Reconciliation's money columns. */
+/** The channel split is context — on by request. */
 const SOURCES_DEFAULT_HIDDEN = ["websiteShare", ...CHANNEL_SPLIT_KEYS];
 
 interface SourceTableRow extends FoldedSourceRow, ChannelSplit {
@@ -71,7 +51,7 @@ interface SourceTableRow extends FoldedSourceRow, ChannelSplit {
 }
 
 /** How a bucket reads in the Platform column: a dot and a name, or a dash. */
-export function BucketCell({ bucket }: { bucket: UtmBucket | null }) {
+function BucketCell({ bucket }: { bucket: UtmBucket | null }) {
   if (bucket === null) return <span className="text-ink-3">—</span>;
   if (isPlatformBucket(bucket)) {
     return (
@@ -94,12 +74,11 @@ export function BucketCell({ bucket }: { bucket: UtmBucket | null }) {
 }
 
 /**
- * Where orders come from: orders over time stacked by where their source
- * lands (the house platform colours, then the three unknowns), and the table
- * of raw source values beneath — each with its mapped platform, so a value
- * that nobody mapped is visible in the row that carries it.
+ * The sources behind the numbers (list 3.21–3.26): every UTM source with its
+ * platform, what comes in without ads, the values to fix, and — for whoever
+ * holds the grant — the two settings that decide where each one lands.
  */
-export function UtmSourcesSection({
+export function SourcesSection({
   daily,
   breakdown,
   totalValues,
@@ -107,44 +86,22 @@ export function UtmSourcesSection({
   range,
   coverage,
   sourceFieldLabel,
+  canConfig,
+  onMappings,
 }: {
-  daily: UtmBucketDay[];
+  /** The range's days (no history) — the totals row's trend. */
+  daily: readonly UtmBucketDay[];
   breakdown: UtmSourceRow[];
   totalValues: number;
   sourceDaily: UtmSourceDay[];
   range: DateRangeValue;
   coverage: UtmCoverage;
   sourceFieldLabel: string;
+  canConfig: boolean;
+  /** Opens the page's Mappings panel. */
+  onMappings: () => void;
 }) {
-  // Bucketing is a VIEW control (client state), like Insights' trend.
-  const [groupBy, setGroupBy] = useState<GroupBy>("day");
-
-  // ── Trend ──────────────────────────────────────────────────────────────────
-  const present = useMemo(() => {
-    const totals = new Map<UtmBucket, number>();
-    for (const d of daily) totals.set(d.bucket, (totals.get(d.bucket) ?? 0) + d.orders);
-    return UTM_BUCKETS.filter((b) => (totals.get(b) ?? 0) > 0);
-  }, [daily]);
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
-  const shown = useMemo(
-    () => new Set(present.filter((b) => !hidden.has(b))),
-    [present, hidden],
-  );
-
-  const points = useMemo(() => {
-    const buckets =
-      groupBy === "day"
-        ? dayBucketsInRange(range.from, range.to)
-        : groupBy === "week"
-          ? weekBucketsInRange(range.from, range.to)
-          : monthBucketsInRange(range.from, range.to);
-    return bucketizeSeries(
-      daily.map((d) => ({ day: d.day, key: d.bucket, orders: d.orders, revenue: d.revenue })),
-      buckets,
-      present,
-      "orders",
-    );
-  }, [daily, groupBy, present, range.from, range.to]);
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" }>({ key: "orders", dir: "desc" });
 
   // ── Table ──────────────────────────────────────────────────────────────────
   const website = useMemo(() => breakdown.reduce((a, r) => a + r.website, 0), [breakdown]);
@@ -330,8 +287,7 @@ export function UtmSourcesSection({
     tableKey: TABLE_KEYS.STORE_UTM_SOURCES,
     hideable: columnKeys,
     defaults: columnKeys,
-    // The channel split is context — on by request, like Reconciliation's
-    // money columns.
+    // The channel split is context — on by request.
     defaultHidden: SOURCES_DEFAULT_HIDDEN,
   });
 
@@ -375,135 +331,35 @@ export function UtmSourcesSection({
         ch.revenueShare ?? "",
       ];
     });
-    downloadCsv(`store-utm-sources-${todayStamp()}.csv`, matrixToCsv(head, lines));
+    downloadCsv(`attribution-sources-${todayStamp()}.csv`, matrixToCsv(head, lines));
   };
 
   return (
-    <section className="space-y-3">
-      <ChartShell
-        ariaLabel="Orders over the range, stacked by source" summary="Orders per day over the range, stacked by source"
-        legend={
-          <SeriesLegend
-            items={present.map((b) => ({ key: b, label: utmBucketLabel(b), color: utmBucketColor(b) }))}
-            shown={shown}
-            onToggle={(key) =>
-              setHidden((prev) => {
-                const next = new Set(prev);
-                if (next.has(key)) next.delete(key);
-                else next.add(key);
-                return next;
-              })
-            }
-            onShowAll={() => setHidden(new Set())}
-          />
-        }
-      >
-        {({ inFull, toggleExpand }) => (
-          <div className={inFull ? "flex h-full flex-col" : undefined}>
-            <ChartHeader
-              title="Orders by source"
-              controls={
-                <>
-                  <SegmentedControl<GroupBy>
-                    ariaLabel="Group by"
-                    value={groupBy}
-                    onChange={setGroupBy}
-                    options={[
-                      { value: "day", label: "Day" },
-                      { value: "week", label: "Week" },
-                      { value: "month", label: "Month" },
-                    ]}
-                  />
-                  <ExpandButton inFull={inFull} onClick={toggleExpand} />
-                </>
-              }
-            />
-            <div className={inFull ? "min-h-0 flex-1" : "h-64"}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart accessibilityLayer data={points} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
-                    tickMargin={6}
-                    interval="preserveStartEnd"
-                    minTickGap={16}
-                  />
-                  <YAxis
-                    tickFormatter={(v: number) => intCompact(v)}
-                    tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
-                    width={44}
-                    allowDecimals={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: "var(--surface-2)" }}
-                    content={(p: TooltipProps<number, string>) => {
-                      if (!p.active || !p.payload?.length) return null;
-                      const point = p.payload[0]!.payload as (typeof points)[number];
-                      const visible = present.filter((b) => shown.has(b) && point.values[b]! > 0);
-                      const total = visible.reduce((a, b) => a + point.values[b]!, 0);
-                      return (
-                        <ChartTooltip>
-                          <div className="mb-1 font-medium text-ink">{point.label}</div>
-                          {visible.map((b) => (
-                            <div key={b} className="flex items-center gap-2">
-                              <span
-                                className="h-2 w-2 rounded-full"
-                                style={{ background: utmBucketColor(b) }}
-                              />
-                              <span className="text-ink-3">{utmBucketLabel(b)}</span>
-                              <span className="tabular-nums text-ink ml-auto">
-                                {int(point.values[b])}
-                              </span>
-                            </div>
-                          ))}
-                          {visible.length > 1 && (
-                            <div className="mt-1 flex items-center gap-2 border-t border-line pt-1">
-                              <span className="text-ink-3">Total</span>
-                              <span className="tabular-nums text-ink ml-auto">{int(total)}</span>
-                            </div>
-                          )}
-                        </ChartTooltip>
-                      );
-                    }}
-                  />
-                  {present.map(
-                    (b) =>
-                      shown.has(b) && (
-                        <Bar
-                          key={b}
-                          dataKey={(d: (typeof points)[number]) => d.values[b] ?? 0}
-                          name={utmBucketLabel(b)}
-                          stackId="orders"
-                          fill={utmBucketColor(b)}
-                          isAnimationActive={false}
-                        />
-                      ),
-                  )}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        )}
-      </ChartShell>
-
+    <section id="sources" className="scroll-mt-28 space-y-3">
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h3 className="shrink-0 text-sm font-medium text-ink">Sources</h3>
-          <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv}>
-            <Download className="h-3.5 w-3.5" />
-            CSV
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="shrink-0 text-sm font-medium text-ink">Sources</h2>
+          <div className="ml-auto flex items-center gap-2">
+            {canConfig && (
+              <Button variant="outline" size="sm" onClick={onMappings}>
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                Mappings
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={exportCsv}>
+              <Download className="h-3.5 w-3.5" />
+              CSV
+            </Button>
+          </div>
         </div>
         <DataTable
           columns={columns}
           {...cols.tableProps}
           rows={rows}
           rowKey={(r) => sourceKey(r.value)}
-          sort="orders"
-          dir="desc"
+          sort={sort.key}
+          dir={sort.dir}
+          onSort={(key, dir) => setSort({ key, dir })}
           showTotals
           minWidthClass="min-w-[760px]"
           // The ONE EmptyState (R-059); the page root carries the buttons.
@@ -516,6 +372,74 @@ export function UtmSourcesSection({
           </p>
         )}
       </div>
+
+      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <NonAdSources breakdown={breakdown} coverage={coverage} />
+        <SourceFixes
+          breakdown={breakdown}
+          totalOrders={coverage.orders}
+          canConfig={canConfig}
+          onAllMappings={onMappings}
+        />
+      </div>
     </section>
+  );
+}
+
+/** How many of the sources that aren't ads the block lists before "more". */
+const NON_AD_SHOWN = 8;
+
+/** What the brand earns without ads (list 3.26) — affiliates, Linktree, email. */
+function NonAdSources({
+  breakdown,
+  coverage,
+}: {
+  breakdown: UtmSourceRow[];
+  coverage: UtmCoverage;
+}) {
+  const rows = useMemo(() => nonAdSources(breakdown), [breakdown]);
+  const revenue = rows.reduce((a, r) => a + r.revenue, 0);
+  const max = Math.max(1, rows[0]?.orders ?? 0);
+  const rest = rows.slice(NON_AD_SHOWN);
+  return (
+    <div className={cn(panelClass(), "min-w-0")}>
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <h3 className="text-sm font-medium text-ink">Not from ads</h3>
+        {rows.length > 0 && (
+          <span className="text-xs tabular-nums text-ink-2">
+            {plural(coverage.other, "order")} · {pct1(share(coverage.other, coverage.orders))} ·{" "}
+            {sar(revenue)}
+          </span>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-xs text-ink-2">No orders from sources mapped to “Not an ad platform”.</p>
+      ) : (
+        <ul className="space-y-2">
+          {rows.slice(0, NON_AD_SHOWN).map((r) => (
+            <li key={r.label} className="text-xs" title={sar(r.revenue)}>
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-ink" title={r.label}>
+                  {r.label}
+                </span>
+                <span className="tabular-nums text-ink">{int(r.orders)}</span>
+                <span className="w-24 text-right tabular-nums text-ink-2">{sar(r.revenue)}</span>
+              </div>
+              <span className="mt-1 block h-1 rounded-full bg-surface-2" aria-hidden>
+                <span
+                  className="block h-1 rounded-full bg-ink-3"
+                  style={{ width: `${(r.orders / max) * 100}%` }}
+                />
+              </span>
+            </li>
+          ))}
+          {rest.length > 0 && (
+            <li className="text-xs text-ink-2">
+              {int(rest.length)} more · {plural(rest.reduce((a, r) => a + r.orders, 0), "order")}
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
   );
 }

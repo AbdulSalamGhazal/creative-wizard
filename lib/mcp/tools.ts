@@ -76,7 +76,23 @@ import {
   storeInsightsSections,
 } from "@/db/queries/store-insights";
 import { storeConnectionStatus } from "@/db/queries/store-connector";
-import { reconciliationByPlatform, reconciliationOverview } from "@/db/queries/reconciliation";
+import {
+  platformDataHorizons,
+  reconciliationByPlatform,
+  reconciliationOverview,
+} from "@/db/queries/reconciliation";
+import { utmClaimedDaily, utmDailyByBucket, utmSourceBreakdown } from "@/db/queries/store-utms";
+import {
+  appDrops,
+  attributionPicture,
+  daysIn,
+  historyFrom,
+  noUtmFigure,
+  noUtmJumps,
+  platformScores,
+  scopeDays,
+} from "@/lib/store-attribution";
+import { nonAdSources } from "@/lib/store-utms";
 import { landingPageRollup } from "@/db/queries/landing-page-performance";
 import { getLandingPageByCode, landingPageCreatives } from "@/db/queries/landing-pages";
 import { angleRollup, creativeVideoFunnel, typeRollup } from "@/db/queries/trends";
@@ -1293,7 +1309,7 @@ export function registerMcpTools(server: McpServer): void {
     "get_store",
     {
       description:
-        "The Store module for a range (defaults to the last 30 days): store orders and revenue — MONEY IS SAR here, never USD — per day and in total, split by the ad platform the order's UTM source maps to and by sales channel (website / application), plus Reconciliation: store orders against the conversions each ad platform CLAIMS, as COUNTS ONLY (Reconciliation never compares revenue). `delta` = claimed − store orders (positive = the platform over-claims); `delta_pct` and `match_rate` use store orders as the base and are null when the store recorded none. Orders whose source maps to no platform are `unattributed`. `salla_feed` says whether orders arrive automatically from Salla (`connected`) and when the last one did; a brand without it relies on manual uploads. `by_payment_method` splits orders by Salla's payment method (cod, mada, tabby_installment, tamara_installment, credit_card…; 'not reported' = an uploaded order or one Salla sent without it). `by_offer` splits orders by the Salla SPECIAL OFFER applied (e.g. buy two, the third free; several on one order are joined with ', '); 'no offer' = none, or an order Salla sent before 2026-11-23 13:42 Riyadh that has not been pulled again — before then offers arrived inside coupons. Coupons are not offers. Every `by_*` split (payment method, offer, Salla `status` slug, `city`, `coupon_code`, `shipping_company`; the top 10–20 values by orders) carries `lost_orders` = its orders cancelled, deleted or refunded; `by_shipping_company.avg_days_to_deliver` = order day → Salla's delivered day, over delivered orders only. `outcomes` counts cancelled (incl. deleted) and refunded orders — they still count in every total. `customers` splits orders into a customer's FIRST order with the brand (`new_orders`) and later ones (`returning_orders`) — a customer is their phone, else their Salla customer id; `history_from` is the brand's first order, before which no history exists — `repeat_customers_in_range` = customers with 2+ orders in the range. `promotions_sar` = what coupons and special offers gave away (excl. VAT) and the sale-price markdown. `gross_profit` covers every product in the range (same rule as top_products; `margin` = gross profit ÷ costed sales before VAT). `top_products` = the 10 best-selling products in the range by quantity (a product is its SKU, which carries the colour), with the orders they appear in, `sales_sar` = their line totals incl. VAT, `cogs_sar` = units × the unit cost the brand entered (Store → Products) in force on each order's date, and `gross_profit_sar` = sales BEFORE VAT (÷1.15) − COGS over the units that have a cost (null when none do; `units_without_cost` counts the rest, which are outside both figures); `sale_discount_sar` = the Salla SALE-PRICE markdown on those units, EXCL. VAT: Σ (regular price − price sold at) × units — separate from coupons and offers; lines Salla sent before 2026-11-23 14:46 Riyadh and not pulled since count 0. Every order counts whatever its status. Only Salla-feed orders carry products: `orders_without_products` counts the range's orders (uploads) the list can't see. A brand that has no store orders returns zeros — call get_data_freshness / see `store_data_through` before reading a gap as a real zero.",
+        "The Store module for a range (defaults to the last 30 days): store orders and revenue — MONEY IS SAR here, never USD — per day and in total, split by the ad platform the order's UTM source maps to and by sales channel (website / application), plus Attribution (the app's Store → Attribution page): store orders against the conversions each ad platform CLAIMS, as COUNTS ONLY (never revenue). `attribution` answers how far a platform can be believed: `most_it_can_be` = orders with an ad UTM + every order without a UTM, which no honest claim passes (`claimed_above_it` is what does); per platform `utm_orders_per_100_claimed` (higher = more honest) over the SETTLED days only (`score_through`: the last 7 days of ads data are left out, still being counted) and null under 30 claimed, with `change_vs_own_past` and `vs_other_platforms` in points, the same score over website orders alone (the app loses most UTMs), and `estimated_orders` = an ESTIMATE that shares the orders without a UTM in proportion to UTM orders; `without_utm_share` = that share overall, for the app and for the website; `flags` = full Sunday–Saturday weeks whose no-UTM share jumped 5+ points above the four weeks before, or whose app orders fell clearly more than the website's; `not_from_ads` = the sources that are not ad platforms. `reconciliation` holds the same comparison as plain per-day counts. `delta` = claimed − store orders (positive = the platform over-claims); `delta_pct` and `match_rate` use store orders as the base and are null when the store recorded none. Orders whose source maps to no platform are `unattributed`. `salla_feed` says whether orders arrive automatically from Salla (`connected`) and when the last one did; a brand without it relies on manual uploads. `by_payment_method` splits orders by Salla's payment method (cod, mada, tabby_installment, tamara_installment, credit_card…; 'not reported' = an uploaded order or one Salla sent without it). `by_offer` splits orders by the Salla SPECIAL OFFER applied (e.g. buy two, the third free; several on one order are joined with ', '); 'no offer' = none, or an order Salla sent before 2026-11-23 13:42 Riyadh that has not been pulled again — before then offers arrived inside coupons. Coupons are not offers. Every `by_*` split (payment method, offer, Salla `status` slug, `city`, `coupon_code`, `shipping_company`; the top 10–20 values by orders) carries `lost_orders` = its orders cancelled, deleted or returned; `by_shipping_company.avg_days_to_deliver` = order day → Salla's delivered day, over delivered orders only. `outcomes` counts cancelled (incl. deleted) and returned orders (`refunded_orders`; the app says Returned) — they still count in every total. `customers` splits orders into a customer's FIRST order with the brand (`new_orders`) and later ones (`returning_orders`) — a customer is their phone, else their Salla customer id; `history_from` is the brand's first order, before which no history exists — `repeat_customers_in_range` = customers with 2+ orders in the range. `promotions_sar` = what coupons and special offers gave away (excl. VAT) and the sale-price markdown. `gross_profit` covers every product in the range (same rule as top_products; `margin` = gross profit ÷ costed sales before VAT). `top_products` = the 10 best-selling products in the range by quantity (a product is its SKU, which carries the colour), with the orders they appear in, `sales_sar` = their line totals incl. VAT, `cogs_sar` = units × the unit cost the brand entered (Store → Products) in force on each order's date, and `gross_profit_sar` = sales BEFORE VAT (÷1.15) − COGS over the units that have a cost (null when none do; `units_without_cost` counts the rest, which are outside both figures); `sale_discount_sar` = the Salla SALE-PRICE markdown on those units, EXCL. VAT: Σ (regular price − price sold at) × units — separate from coupons and offers; lines Salla sent before 2026-11-23 14:46 Riyadh and not pulled since count 0. Every order counts whatever its status. Only Salla-feed orders carry products: `orders_without_products` counts the range's orders (uploads) the list can't see. A brand that has no store orders returns zeros — call get_data_freshness / see `store_data_through` before reading a gap as a real zero.",
       inputSchema: {
         brand: brandField,
         from: fromField,
@@ -1302,13 +1318,13 @@ export function registerMcpTools(server: McpServer): void {
           .boolean()
           .optional()
           .default(false)
-          .describe("Count ad records marked excluded-from-aggregates on the CLAIMED side of Reconciliation. Store orders are never excluded."),
+          .describe("Count ad records marked excluded-from-aggregates on the CLAIMED side of Attribution. Store orders are never excluded."),
       },
     },
     async (args) =>
       withBrand(args.brand, async (brand) => {
         const range = defaultRange(args.from, args.to);
-        const [daily, byPlatform, byChannel, overview, recon, storeHorizon, connection, top, kpis, sections, productTotals] =
+        const [daily, byPlatform, byChannel, overview, recon, storeHorizon, connection, top, kpis, sections, productTotals, utmDays, claimedDays, horizons, sources] =
           await Promise.all([
             storeInsightsDaily(range.from, range.to),
             storeInsightsBreakdown(PLATFORM_LENS, range.from, range.to),
@@ -1328,7 +1344,26 @@ export function registerMcpTools(server: McpServer): void {
             storeInsightsKpis(range.from, range.to),
             storeInsightsSections(range.from, range.to),
             storeInsightsProducts(range.from, range.to, {}, 0),
+            // The Attribution page's own scans, history included (its flags
+            // and each score's own past read the days before the range).
+            utmDailyByBucket(historyFrom(range), range.to),
+            utmClaimedDaily(historyFrom(range), range.to, args.include_excluded),
+            platformDataHorizons(),
+            utmSourceBreakdown(range.from, range.to),
           ]);
+        const picture = attributionPicture(daysIn(utmDays, range), daysIn(claimedDays, range));
+        const websiteScores = new Map(
+          platformScores(scopeDays(utmDays, "website"), claimedDays, range, horizons).map((r) => [
+            r.platform,
+            r.score,
+          ]),
+        );
+        const points = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10);
+        const share4 = (v: number | null) => (v === null ? null : Math.round(v * 10000) / 10000);
+        const withoutUtm = (channel?: "website" | "application") => {
+          const f = noUtmFigure(utmDays, range, channel);
+          return { orders: f.orders, without_utm: f.noUtm, share: share4(f.share) };
+        };
         const lensRows = (lens: SectionLens, name: string, blank: string, top = 10) =>
           [...sections.lenses[lens]]
             .sort((a, b) => b.orders - a.orders)
@@ -1441,6 +1476,49 @@ export function registerMcpTools(server: McpServer): void {
                 sale_discount_sar: r2(p.saleDiscount),
               })),
               orders_without_products: top.ordersWithoutProducts,
+            },
+            attribution: {
+              store_orders: picture.orders,
+              claimed: picture.claimed,
+              with_ad_utm: picture.adUtm,
+              without_utm: picture.noUtm,
+              other_source: picture.other,
+              unmapped_source: picture.unmapped,
+              most_it_can_be: picture.ceiling,
+              claimed_above_it: picture.overCeiling,
+              by_platform: platformScores(utmDays, claimedDays, range, horizons).map((r) => ({
+                platform: r.platform,
+                claimed: r.claimed,
+                utm_orders: r.utm,
+                utm_orders_per_100_claimed: points(r.score),
+                utm_orders_per_100_claimed_website_only: points(websiteScores.get(r.platform) ?? null),
+                score_through: r.scoreTo,
+                change_vs_own_past: points(r.change),
+                vs_other_platforms: points(r.vsOthers),
+                estimated_orders: r.estimate,
+              })),
+              without_utm_share: {
+                all: withoutUtm(),
+                application: withoutUtm("application"),
+                website: withoutUtm("website"),
+              },
+              flags: {
+                no_utm_share_jumped: noUtmJumps(utmDays, range).map((j) => ({
+                  week_from: j.from,
+                  week_to: j.to,
+                  share: share4(j.share),
+                  four_weeks_before: share4(j.before),
+                })),
+                app_orders_dropped: appDrops(utmDays, range).map((d) => ({
+                  week_from: d.from,
+                  week_to: d.to,
+                  app_change: share4(d.app),
+                  website_change: share4(d.website),
+                })),
+              },
+              not_from_ads: nonAdSources(sources.rows)
+                .slice(0, 15)
+                .map((r) => ({ source: r.label, orders: r.orders, revenue_sar: r2(r.revenue) })),
             },
             reconciliation: {
               store_orders: sums.storeOrders,

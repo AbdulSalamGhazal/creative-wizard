@@ -8,15 +8,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageTabs, type PageTab } from "@/components/layout/page-tabs";
 import { StoreFieldsAdmin } from "@/components/store/store-fields-admin";
-import { StoreSourceMappingAdmin } from "@/components/store/store-source-mapping-admin";
-import { STORE_SOURCE_FIELD_KEY } from "@/store/fields";
 import { listStoreFields } from "@/db/queries/store";
-import {
-  listStoreSourceMappings,
-  listStoreChannelMappings,
-  distinctStoreSourceValues,
-  distinctStoreChannelValues,
-} from "@/db/queries/reconciliation";
 import { ROLLBACK_WINDOW_HOURS, withinRollbackWindow } from "@/lib/upload-batches";
 import { BatchHistoryTable } from "@/components/upload/batch-history-table";
 import { StoreRollbackButton } from "@/components/store/store-rollback-button";
@@ -28,14 +20,16 @@ import { StoreCleanupTool } from "@/components/store/store-cleanup-tool";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Store · Upload orders" };
+export const metadata = { title: "Store · Uploads and fields" };
 
 /**
- * Order uploads — the store upload HISTORY (batches: file, when, by, counts,
- * upsert, rollback while eligible). Mirrors the ads /uploads page. The upload
- * flow itself lives on /store/uploads/new. The history is readable by every
+ * Uploads and fields — everything about getting orders in by file, on one page
+ * reached from Orders' Upload button (it left the sidebar 2026-12-24): the
+ * upload HISTORY (batches: file, when, by, counts, upsert, rollback while
+ * eligible), the cleanup tool and the order fields. The upload flow itself
+ * lives on /store/uploads/new. The history is readable by every
  * member; the tab and actions are gated by `UPLOAD_ORDERS_TABS` /
- * `UPLOAD_ORDERS_ACTIONS` (lib/page-gates), which the nav item derives from.
+ * `UPLOAD_ORDERS_ACTIONS` (lib/page-gates), which the Upload button derives from.
  */
 const [TAB_HISTORY_DEF, TAB_FIELDS_DEF] = UPLOAD_ORDERS_TABS;
 const TAB_HISTORY = TAB_HISTORY_DEF.key;
@@ -66,7 +60,8 @@ export default async function StoreUploadsPage({
       <PageShell>
         <PageHeader
           eyebrow="Store"
-          title="Upload orders"
+          backLink={{ href: "/store/orders", label: "Back to Orders" }}
+          title="Uploads and fields"
         />
         <PageTabs tabs={tabs} active={activeTab} />
         <OrderFieldsTab />
@@ -101,7 +96,8 @@ export default async function StoreUploadsPage({
     <PageShell>
       <PageHeader
         eyebrow="Store"
-        title="Upload orders"
+        backLink={{ href: "/store/orders", label: "Back to Orders" }}
+        title="Uploads and fields"
         // A count is a fact, not helper text — "latest" when capped (C-21).
         subtitle={capped ? `Latest ${batches.length} batches.` : `${plural(batches.length, "batch", "batches")}.`}
         rightSlot={
@@ -181,35 +177,7 @@ export default async function StoreUploadsPage({
   );
 }
 
-/**
- * Field config + the Reconciliation source mapping — moved here from
- * Configuration in the 2026-09 IA pass so order configuration sits with order
- * uploads. Both read the account's store fields; the mapping section
- * additionally needs the configured source field, its existing value→platform
- * mappings, and the distinct raw values present in uploaded orders.
- */
+/** The brand's order fields. The two attribution mappings moved to Attribution. */
 async function OrderFieldsTab() {
-  // The source field is PINNED to utm_source (the picker is retired), so
-  // nothing here waits on a config read to know which key to scan.
-  const [fields, mappings, channelMappings] = await Promise.all([
-    listStoreFields(),
-    listStoreSourceMappings(),
-    listStoreChannelMappings(),
-  ]);
-  // The FULL distinct scans live here and only here: this tab is where the
-  // mapping UI has to list every raw value the brand has ever uploaded.
-  // Reconciliation derives its banners from its own date-bounded scans instead.
-  const values = await distinctStoreSourceValues(STORE_SOURCE_FIELD_KEY);
-  const channelValues = await distinctStoreChannelValues();
-  return (
-    <div className="space-y-6">
-      <StoreFieldsAdmin fields={fields} />
-      <StoreSourceMappingAdmin
-        mappings={mappings}
-        values={values}
-        channelMappings={channelMappings}
-        channelValues={channelValues}
-      />
-    </div>
-  );
+  return <StoreFieldsAdmin fields={await listStoreFields()} />;
 }

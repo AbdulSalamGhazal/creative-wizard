@@ -1,5 +1,5 @@
 /**
- * Pure math for the Store → Reconciliation page. COUNTS ONLY — Δ compares store
+ * Claimed-vs-store math for Store → Attribution. COUNTS ONLY — Δ compares store
  * order counts against platform-claimed conversion counts; there is deliberately
  * no revenue comparison anywhere (a standing product decision).
  *
@@ -18,20 +18,6 @@ export const RECON_PCT_MIN_STORE = 5;
 /** Is a Δ% over `storeOrders` a base worth reading? */
 export function reconPctReadable(storeOrders: number): boolean {
   return storeOrders >= RECON_PCT_MIN_STORE;
-}
-
-/** From this ratio up, a match rate reads as a MULTIPLE, not a percentage. */
-export const MATCH_RATE_MULTIPLE_FROM = 2;
-
-/**
- * The match rate (claimed ÷ store) in the form that stays readable at its
- * extremes (R-080): a percentage up to 200%, then a multiple — 16 store
- * orders against 1,118 claimed is "69.9×", not "6987.5%". "—" when undefined.
- */
-export function formatMatchRate(rate: number | null): string {
-  if (rate === null || !Number.isFinite(rate)) return "—";
-  if (rate >= MATCH_RATE_MULTIPLE_FROM) return `${rate.toFixed(1)}×`;
-  return `${(rate * 100).toFixed(1)}%`;
 }
 
 /** Δ = platform-claimed conversions − store orders (signed; + = over-claim). */

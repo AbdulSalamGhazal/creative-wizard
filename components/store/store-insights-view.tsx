@@ -168,7 +168,7 @@ export function StoreInsightsView({
   const { update, get } = useFilterParams(resolvedFilters);
 
   // Bucketing is a VIEW control, not a filter: client state, like
-  // Reconciliation's mode toggle. It re-buckets the rows already on the page,
+  // Attribution's day-table switch. It re-buckets the rows already on the page,
   // so it never costs a navigation or a scan.
   const [groupBy, setGroupBy] = useState<GroupBy>("day");
   // The two "before" series are keyed in from the start: they only have a
@@ -583,7 +583,7 @@ export function StoreInsightsView({
           }
         />
         <MetricCard
-          label="Cancelled or refunded"
+          label="Cancelled or returned"
           value={pct1(lostRate)}
           icon={Undo2}
           hideBreakdown

@@ -59,6 +59,8 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   // The Salla feed: get_store carries its freshness (`salla_feed`). The raw
   // event log stays off the MCP until there is an analysis to serve from it.
   "store-connector": { mcp: "tools", tools: ["get_store"] },
+  // Store → Attribution (2026-12-24): get_store.attribution, the page's own math.
+  "store-utms": { mcp: "tools", tools: ["get_store"] },
   // Product costs: get_store.top_products carries COGS and gross profit.
   // and get_actual_cml groups by the products list (store_products, 2026-12-02).
   "store-costs": { mcp: "tools", tools: ["get_store", "get_actual_cml"] },
@@ -72,10 +74,6 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   "price-structure": { mcp: "tools", tools: ["get_actual_cml"] },
 
   // ── Deliberately not on the MCP ───────────────────────────────────────────
-  "store-utms": {
-    mcp: "no",
-    why: "UTM hygiene is a cleanup surface; get_store already carries the platform split the UTMs map to.",
-  },
   store: {
     mcp: "no",
     why: "Order rows, field config, batches and the cleanup writers — row-level PII and upload plumbing; get_store reads the aggregates.",

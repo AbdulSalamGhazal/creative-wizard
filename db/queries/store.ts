@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, gte, ilike, inArray, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import {
@@ -28,7 +28,7 @@ import { beforeVat } from "@/store/vat";
 import { isCoreKey, isSystemRequiredKey, type StoreField, type StoreFieldType } from "@/store/fields";
 import { CleanupScopeChangedError } from "@/lib/cleanup-guard";
 import { lineUnitCost } from "@/db/queries/store-costs";
-import { CONNECTOR_OWNED_KEYS } from "@/lib/connector/map-order";
+import { CONNECTOR_CUSTOMER_KEYS, CONNECTOR_OWNED_KEYS } from "@/lib/connector/map-order";
 import { riyadhClock } from "@/lib/connector/time";
 
 /** Attribute keys an upload may not change on an order the Salla feed holds. */
@@ -333,7 +333,7 @@ function attr(key: string) {
 }
 
 /**
- * An order's channel bucket, EXACTLY as Insights and Reconciliation bucket it
+ * An order's channel bucket, EXACTLY as Insights and Attribution bucket it
  * — the unique `(account_id, raw_value)` channel mapping, unmapped → the
  * Unmapped sentinel — as a scalar subquery, so the listing's own joins stay
  * as they are.
@@ -445,6 +445,68 @@ export async function listStoreOrders(
     sumTotal: Number(agg?.sum ?? 0),
     page,
     pageSize: STORE_PAGE_SIZE,
+  };
+}
+
+export interface CustomerOrder {
+  id: string;
+  orderId: string;
+  orderDate: string;
+  totalAmount: number;
+  status: string | null;
+}
+
+/** How many of a customer's other orders the order panel lists. */
+export const CUSTOMER_ORDERS_CAP = 20;
+
+/**
+ * The other orders of the customer who placed one (the order panel, list
+ * 1.13), newest first, any date. The same person as Insights' new-vs-returning
+ * sees: the phone, else Salla's customer id — an order with neither has no
+ * others. `total` counts them all; the list is capped.
+ */
+export async function customerOtherOrders(
+  orderRowId: string,
+): Promise<{ orders: CustomerOrder[]; total: number }> {
+  const acct = await getActiveAccountId();
+  const phone = sql<string | null>`NULLIF(${attr(CONNECTOR_CUSTOMER_KEYS.phone)}, '')`;
+  const customerId = sql<string | null>`NULLIF(${attr("salla_customer_id")}, '')`;
+  const [self] = await db
+    .select({ phone, customerId })
+    .from(storeOrders)
+    .where(and(eq(storeOrders.accountId, acct), eq(storeOrders.id, orderRowId)))
+    .limit(1);
+  if (!self || (self.phone === null && self.customerId === null)) return { orders: [], total: 0 };
+  const same =
+    self.phone !== null
+      ? sql`${phone} = ${self.phone}`
+      : sql`(${phone} IS NULL AND ${customerId} = ${self.customerId})`;
+  const rows = await db
+    .select({
+      id: storeOrders.id,
+      orderId: storeOrders.orderId,
+      orderDate: storeOrders.orderDate,
+      totalAmount: storeOrders.totalAmount,
+      status: sql<string | null>`NULLIF(${attr(ORDER_STATUS_FIELD_KEY)}, '')`,
+      total: sql<number>`count(*) OVER ()::int`,
+    })
+    .from(storeOrders)
+    .where(and(eq(storeOrders.accountId, acct), ne(storeOrders.id, orderRowId), same))
+    .orderBy(
+      desc(storeOrders.orderDate),
+      sql`${storeOrders.orderedAt} DESC NULLS LAST`,
+      desc(storeOrders.orderId),
+    )
+    .limit(CUSTOMER_ORDERS_CAP);
+  return {
+    orders: rows.map((r) => ({
+      id: r.id,
+      orderId: r.orderId,
+      orderDate: r.orderDate,
+      totalAmount: Number(r.totalAmount),
+      status: r.status,
+    })),
+    total: Number(rows[0]?.total ?? 0),
   };
 }
 

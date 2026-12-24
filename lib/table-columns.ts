@@ -58,15 +58,14 @@ export const TABLE_KEYS = {
   STORE_INSIGHTS: "store-insights",
   /** Store → Insights, Products and margin. */
   STORE_INSIGHTS_PRODUCTS: "store-insights-products",
-  /** Store → Reconciliation, Channels view. */
+  /** Store → Attribution, the day table by channel. The `recon-` / `store-utm-`
+   *  keys below are stored, so they outlived the pages that named them. */
   RECON_CHANNELS: "recon-channels",
-  /** Store → Reconciliation, Platforms view (its own column universe). */
+  /** …and by platform (its own column universe). */
   RECON_PLATFORMS: "recon-platforms",
-  /** Store → UTMs, the Sources table. */
+  /** Store → Attribution, the Sources table. */
   STORE_UTM_SOURCES: "store-utm-sources",
-  /** Store → UTMs, the Compare sources table. */
-  STORE_UTM_COMPARE: "store-utm-compare",
-  /** Store → UTMs, the Platform accuracy table. */
+  /** Store → Attribution, the platforms table. */
   STORE_UTM_ACCURACY: "store-utm-accuracy",
   /** Budget → Daily, the pace BOARD's table view. The key is the old Tracker
    *  page's — stored, so renaming it would orphan every remembered choice. */

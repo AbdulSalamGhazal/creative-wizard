@@ -82,7 +82,7 @@ export const UPLOAD_ADS_ACTIONS = [
   "upload.cleanup",
 ] as const satisfies readonly Permission[];
 
-// ── Upload orders (/store/uploads) — the same shape. ────────────────────────
+// ── Uploads and fields (/store/uploads) — the same shape. ────────────────────────
 export const UPLOAD_ORDERS_TABS = [
   { key: "history", label: "History", perm: null },
   { key: "fields", label: "Order fields", perm: "config.store" },

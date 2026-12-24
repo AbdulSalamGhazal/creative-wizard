@@ -630,7 +630,7 @@ function Waterfall({ r, withheld }: { r: ActualResult; withheld: boolean }) {
     <SectionCard
       title="From the store total to CML"
       subtitle="SAR, every day of the range"
-      info="The store total is every order in the range, as Store · Insights counts it. Lost = cancelled, deleted or refunded. Open orders: what each order day still expects to fail under the brand's delivery rate, after the orders it has already lost."
+      info="The store total is every order in the range, as Store · Insights counts it. Lost = cancelled, deleted or returned. Open orders: what each order day still expects to fail under the brand's delivery rate, after the orders it has already lost."
     >
       <StepBars bars={bars} />
       <p className="mt-3 border-t border-line pt-2 text-xs text-ink-2 tabular-nums">

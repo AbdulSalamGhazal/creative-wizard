@@ -1,21 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  COMPARE_MAX,
   OTHER_VALUE,
   UTM_BUCKETS,
-  accuracyRows,
-  bucketizeSeries,
-  defaultCompare,
-  encodeCompareParam,
   foldSources,
   halfSplitTrend,
+  nonAdSources,
   normalizeSourceValue,
-  parseCompareParam,
-  sourceFromKey,
   sourceKey,
   sourceLabel,
   sourceVariants,
-  sumAccuracy,
   utmBucketColor,
   utmBucketLabel,
   utmCoverage,
@@ -24,11 +17,11 @@ import {
 } from "./store-utms";
 import { ALL_PLATFORMS } from "./palette";
 import { NO_SOURCE, OTHER_SOURCE, UNMAPPED_SOURCE } from "@/store/sources";
-import { dayBucketsInRange, weekBucketsInRange } from "./budget";
 
 const day = (day: string, bucket: UtmBucketDay["bucket"], orders: number, revenue = orders * 10): UtmBucketDay => ({
   day,
   bucket,
+  channel: "website",
   orders,
   revenue,
 });
@@ -71,38 +64,6 @@ describe("utmCoverage", () => {
     const c = utmCoverage([]);
     expect(c.orders).toBe(0);
     expect(c.ads).toBe(0);
-  });
-});
-
-describe("bucketizeSeries", () => {
-  const rows = [
-    { day: "2026-06-01", key: "a", orders: 2, revenue: 20 },
-    { day: "2026-06-02", key: "a", orders: 3, revenue: 30 },
-    { day: "2026-06-02", key: "b", orders: 1, revenue: 5 },
-    { day: "2026-06-09", key: "a", orders: 7, revenue: 70 },
-    // Outside the buckets — never counted.
-    { day: "2026-07-01", key: "a", orders: 99, revenue: 990 },
-  ];
-
-  it("fills every requested key in every bucket, zero when absent", () => {
-    const pts = bucketizeSeries(rows, dayBucketsInRange("2026-06-01", "2026-06-03"), ["a", "b"], "orders");
-    expect(pts.map((p) => p.values)).toEqual([
-      { a: 2, b: 0 },
-      { a: 3, b: 1 },
-      { a: 0, b: 0 },
-    ]);
-  });
-
-  it("rolls into weeks with Pacing's own buckets and reads the revenue metric", () => {
-    const pts = bucketizeSeries(rows, weekBucketsInRange("2026-06-01", "2026-06-14"), ["a"], "revenue");
-    // 2026-06-01 is a Monday; the first week bucket runs Mon–Sat (ends Saturday 06-06).
-    expect(pts[0]!.values.a).toBe(50);
-    expect(pts.reduce((s, p) => s + p.values.a!, 0)).toBe(120);
-  });
-
-  it("ignores keys it wasn't asked for", () => {
-    const pts = bucketizeSeries(rows, dayBucketsInRange("2026-06-02", "2026-06-02"), ["b"], "orders");
-    expect(pts[0]!.values).toEqual({ b: 1 });
   });
 });
 
@@ -197,86 +158,37 @@ describe("sourceVariants", () => {
   });
 });
 
-describe("accuracyRows", () => {
-  it("keeps only platforms with data on either side, in house order", () => {
-    const rows = accuracyRows({ facebook: 80, instagram: 50 }, { instagram: 100, tiktok: 7 });
-    expect(rows.map((r) => r.platform)).toEqual(["instagram", "facebook", "tiktok"]);
-  });
-
-  it("uses Reconciliation's framing: Δ = claimed − UTM, Δ% over UTM, ratio = claimed ÷ UTM", () => {
-    const [ig] = accuracyRows({ instagram: 80 }, { instagram: 100 });
-    expect(ig).toEqual({
-      platform: "instagram",
-      claimed: 100,
-      utm: 80,
-      delta: 20,
-      deltaPct: 0.25,
-      ratio: 1.25,
-    });
-  });
-
-  it("is NULL, never Infinity, where there are no UTM orders", () => {
-    const [tt] = accuracyRows({}, { tiktok: 7 });
-    expect(tt!.delta).toBe(7);
-    expect(tt!.deltaPct).toBeNull();
-    expect(tt!.ratio).toBeNull();
-  });
-
-  it("totals are component sums, with the helpers applied OVER the sums", () => {
-    const rows = accuracyRows({ instagram: 80, facebook: 20 }, { instagram: 100, facebook: 10 });
-    const t = sumAccuracy(rows);
-    expect(t.claimed).toBe(110);
-    expect(t.utm).toBe(100);
-    expect(t.delta).toBe(10);
-    expect(t.deltaPct).toBeCloseTo(0.1);
-    expect(t.ratio).toBeCloseTo(1.1);
-    // NOT the mean of the per-platform ratios (1.25 and 0.5 → 0.875).
-    expect(t.ratio).not.toBeCloseTo(0.875);
-  });
-});
-
-describe("compare param", () => {
-  const available = new Set(["instagram", "a,b", NO_SOURCE, "x"]);
-
-  it("round-trips values with commas and the blank bucket", () => {
-    const keys = ["instagram", "a,b", NO_SOURCE];
-    expect(parseCompareParam(encodeCompareParam(keys), available)).toEqual(keys);
-  });
-
-  it("drops unknown keys and duplicates, and caps the list", () => {
-    const raw = encodeCompareParam(["instagram", "gone", "instagram", "x", "a,b", NO_SOURCE]);
-    expect(parseCompareParam(raw, available)).toEqual(["instagram", "x", "a,b", NO_SOURCE]);
-    const many = new Set(Array.from({ length: 10 }, (_, i) => `s${i}`));
-    expect(parseCompareParam(encodeCompareParam([...many]), many)).toHaveLength(COMPARE_MAX);
-  });
-
-  it("treats a missing param as nothing and a malformed part as skipped", () => {
-    expect(parseCompareParam(null, available)).toEqual([]);
-    expect(parseCompareParam("%E0%A4%A", available)).toEqual([]);
-  });
-
-  it("defaults to the top N by orders, blank excluded", () => {
-    expect(
-      defaultCompare(
-        [
-          { value: null, orders: 500 },
-          { value: "b", orders: 20 },
-          { value: "a", orders: 30 },
-          { value: "c", orders: 10 },
-          { value: "d", orders: 1 },
-        ],
-        3,
-      ),
-    ).toEqual(["a", "b", "c"]);
-  });
-
-  it("keys the blank bucket by its sentinel and inverts", () => {
+describe("sources", () => {
+  it("keys the blank bucket by its sentinel and names it from the field", () => {
     expect(sourceKey(null)).toBe(NO_SOURCE);
-    expect(sourceFromKey(sourceKey(null))).toBeNull();
-    expect(sourceFromKey("ig")).toBe("ig");
+    expect(sourceKey("ig")).toBe("ig");
     expect(sourceLabel(null, "UTM source")).toBe("No UTM source");
-    expect(sourceLabel(null, "Traffic source")).toBe("No traffic source");
     expect(sourceLabel("ig", "UTM source")).toBe("ig");
+  });
+
+  it("lists what comes in without ads, one line per word however it is spelled", () => {
+    const row = (value: string | null, orders: number, bucket: UtmSourceRow["bucket"]): UtmSourceRow => ({
+      value,
+      bucket,
+      orders,
+      revenue: orders * 10,
+      website: orders,
+      application: 0,
+    });
+    expect(
+      nonAdSources([
+        row("linktree", 30, OTHER_SOURCE),
+        row("Affiliate", 50, OTHER_SOURCE),
+        row("Link Tree", 41, OTHER_SOURCE),
+        // Ads, unmapped and blank are other stories.
+        row("ig", 900, "instagram"),
+        row("??", 80, UNMAPPED_SOURCE),
+        row(null, 70, NO_SOURCE),
+      ]),
+    ).toEqual([
+      { label: "Link Tree", orders: 71, revenue: 710, spellings: 2 },
+      { label: "Affiliate", orders: 50, revenue: 500, spellings: 1 },
+    ]);
   });
 });
 

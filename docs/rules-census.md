@@ -298,9 +298,9 @@ introducing the violation and watching it fail:
 | Upsert PATCHES attributes | enforced | `tests/db/store.test.ts` |
 | Sanctioned deletes only; orders paginated | enforced | `tests/db/store-cleanup.test.ts` |
 | Insights: store facts only, two scans, blank is a bucket | enforced | `tests/db/store-insights.test.ts` |
-| Reconciliation: counts only, Δ = claimed − store | enforced | `lib/reconciliation.test.ts` |
+| Attribution: counts only, Δ = claimed − store | enforced | `lib/reconciliation.test.ts` |
 | Totals from range sums, never averaged per-day | enforced | `store/channels.test.ts`, `tests/db/reconciliation.test.ts` |
-| The two lenses bucket exactly as Reconciliation does | enforced | `tests/db/store-insights.test.ts` |
+| The two lenses bucket exactly as Attribution does | enforced | `tests/db/store-insights.test.ts` |
 
 ### `tables-columns.md`
 

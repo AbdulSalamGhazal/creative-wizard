@@ -87,7 +87,7 @@
   scroll frame stops pinning; free-text pinned cells carry a phone-only cap
   plus `truncate`, and a closed vocabulary needs neither.
 - A flat DATA table is a `DataTable`. The only licences to leave it are a
-  GROUPED header (the two twins: Ads summary, Reconciliation's Platforms), an
+  GROUPED header (the two twins: Ads summary, Attribution's By platform), an
   admin list with inline edit rows, an editor or a pre-save preview, and a
   one-record read-out whose rows are GROUPED or a receipt (a drawer's lines;
   Daily's day panel: platform · bar · stages, 2026-12-06) —
@@ -188,7 +188,7 @@ as it stood before the restructure.*
     **Named exemptions:** none left since 2026-10-19 (Tracker's bars view
     until the Tracker merged into Pacing — now Budget Analysis; the pace board
     is rows, not a DataTable, and its table view carries the control; the Budget plan editor
-    until its view-mode table went in 2026-10); the grouped-header twins (Ads summary, Reconciliation's Platforms)
+    until its view-mode table went in 2026-10); the grouped-header twins (Ads summary, Attribution's By platform)
     are phase 2, not exemptions.
   - **IT LIVES IN THE HEADER ROW AND COSTS ZERO VERTICAL PIXELS (2026-10,
     user-reported).** It shipped as a slim row ABOVE the header, which added a
@@ -248,7 +248,7 @@ as it stood before the restructure.*
     params are UNCHANGED** — `joinAdsHidden`/`splitAdsHidden` in
     `components/summary/summary-columns.ts` (a NON-client module, so the server
     page may read it) are the only translation, because every saved view is a
-    stored query string. Reconciliation's Platforms hides its three leading
+    stored query string. Attribution's By platform hides its three leading
     context columns and reorders its groups; its four sub-columns (Store ·
     Claim · Δ · Δ%) are the comparison itself and never hide. Channels has its
     OWN key — a different column universe — and the mode toggle stays page
@@ -259,7 +259,7 @@ as it stood before the restructure.*
     needs no page edit** — which also keeps server pages, and the RSC boundary,
     out of it.
   - **"Default" is the TABLE's default, not "nothing hidden"** (phase 2
-    correction). Library, both Trends tables and Reconciliation's Channels ship
+    correction). Library, both Trends tables and Attribution's By channel ship
     with a collapsed tail as `defaultHidden`, so an EMPTY hidden set is a real
     choice there and is STORED. The decision moved to the client, which knows
     the config (`isDefaultColumnState`): `writeTablePrefs` always upserts, and
@@ -401,7 +401,7 @@ as it stood before the restructure.*
     (borders, sort arrows, resize handle) — DataTable's border style was derived
     from it. Leave its structure; only keep the look in sync.
     **It gained a SIBLING in 2026-09: Reconciliation's Platforms table**
-    (`ByPlatformTable` in `reconciliation-view.tsx`), where each platform is a
+    (`ByPlatformTable`, in `store/attribution/day-table.tsx` since 2026-12-24), where each platform is a
     group of four columns (Store · Claim · Δ · Δ%) — same reason, same visual
     language, deliberately denser (`text-xs`, `px-1.5 py-1.5`, compacted counts)
     so four platforms fit a 1366px desktop without horizontal scroll. These two

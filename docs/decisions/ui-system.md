@@ -606,7 +606,8 @@ as it stood before the restructure.*
   one tab survives permission filtering): Library = *Creatives | Products |
   Angles*, `/uploads` = *History | CSV mapping* (the old **Platforms** tab is
   MERGED in as the mapping surface's readiness header), `/store/uploads` =
-  *History | Order fields* (fields + the Reconciliation source mapping).
+  *History | Order fields* (the source and channel mappings moved to Attribution,
+  2026-12-24).
   Configuration (`/admin/catalog`) keeps exactly **Rate rules | Status | Brands
   | Exclusions | Notifications** (Notifications joined 2026-10; the row is
   `PageTabs` since W3-2). Permissions are UNCHANGED — the same key gates each

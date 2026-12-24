@@ -487,8 +487,8 @@ async function main() {
 
 /**
  * Store module demo data: the two explicit mappings and ~90 days of
- * UTM-tagged orders ending today, so /store/utms, /store/insights and
- * /store/reconciliation all have something to show against the synthetic ads
+ * UTM-tagged orders ending today, so /store/insights and
+ * /store/attribution both have something to show against the synthetic ads
  * rows above. Several raw values map to ONE platform on purpose (`instagram`
  * + `ig`), two values are left UNMAPPED on purpose (`Instagram`, `fb_ads` —
  * the hygiene section demos them), and a share of orders carries no UTM.

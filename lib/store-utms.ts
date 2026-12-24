@@ -5,20 +5,14 @@ import {
   type PlatformKey,
 } from "@/lib/palette";
 import { NO_SOURCE, OTHER_SOURCE, UNMAPPED_SOURCE } from "@/store/sources";
-import { reconDelta, reconDeltaPct, reconMatchRate } from "@/lib/reconciliation";
+import type { ChannelDestination, UNMAPPED_CHANNEL } from "@/store/channels";
 import { OTHER_VALUE, dimensionNoun, share } from "@/lib/store-insights";
-import type { RangeBucket } from "@/lib/budget";
 
 /**
- * Store → UTMs — the pure half (no React, no SQL): the bucket vocabulary, the
- * coverage sums, the series bucketing, the half-vs-half trend, the spelling
- * variant finder and the per-platform accuracy math.
- *
- * The page compares store UTM orders with platform-claimed conversions —
- * COUNTS ONLY, like Reconciliation (store revenue is SAR, platform value is
- * USD, and the system holds no exchange rate). Every platform number here is
- * derived through `lib/reconciliation.ts`, never re-derived, so the three
- * store pages can never disagree about a platform's gap.
+ * Where an order's UTM lands — the pure half (no React, no SQL): the bucket
+ * vocabulary, the coverage sums, the half-vs-half trend, the spelling variant
+ * finder and the sources that aren't ads. Read by Store → Attribution, whose
+ * own math (the platform score, the flags) is `lib/store-attribution.ts`.
  */
 
 // ── Buckets ──────────────────────────────────────────────────────────────────
@@ -67,6 +61,8 @@ export function utmBucketColor(bucket: UtmBucket): string {
 export interface UtmBucketDay {
   day: string;
   bucket: UtmBucket;
+  /** Where it was bought: Website, Application, or a channel nobody mapped. */
+  channel: ChannelDestination | typeof UNMAPPED_CHANNEL;
   orders: number;
   revenue: number;
 }
@@ -197,48 +193,6 @@ export function foldSources(
   ];
 }
 
-// ── Series ───────────────────────────────────────────────────────────────────
-
-export interface KeyedDay {
-  day: string;
-  key: string;
-  orders: number;
-  revenue: number;
-}
-
-export interface SeriesPoint {
-  key: string;
-  label: string;
-  /** series key → the metric's value in this bucket. */
-  values: Record<string, number>;
-}
-
-/**
- * Roll per-day keyed rows into the chosen buckets (Pacing's own range-clipped
- * day/week/month helpers — never a second week definition). Every requested
- * series key is present in every point (0 when absent), so a stacked chart
- * never gets a hole.
- */
-export function bucketizeSeries(
-  rows: readonly KeyedDay[],
-  buckets: readonly RangeBucket[],
-  keys: readonly string[],
-  metric: "orders" | "revenue",
-): SeriesPoint[] {
-  const wanted = new Set(keys);
-  return buckets.map((b) => {
-    const values: Record<string, number> = {};
-    for (const k of keys) values[k] = 0;
-    for (const r of rows) {
-      if (!wanted.has(r.key)) continue;
-      if (r.day >= b.start && r.day <= b.end) {
-        values[r.key] = (values[r.key] ?? 0) + r[metric];
-      }
-    }
-    return { key: b.key, label: b.label, values };
-  });
-}
-
 // ── Half-vs-half trend ───────────────────────────────────────────────────────
 
 export interface HalfTrend {
@@ -347,126 +301,55 @@ export function sourceVariants(values: readonly SourceValue[]): SourceVariantGro
   return out.sort((a, b) => b.orders - a.orders);
 }
 
-// ── Platform accuracy ────────────────────────────────────────────────────────
-
-export interface PlatformAccuracyRow {
-  platform: PlatformKey;
-  /** Conversions the platform reported (Ads uploads), summed over the range. */
-  claimed: number;
-  /** Store orders whose `utm_source` maps to this platform. */
-  utm: number;
-  /** claimed − UTM orders (Reconciliation's inflation framing: + = over-claim). */
-  delta: number;
-  /** delta / UTM orders — NULL when there are no UTM orders. */
-  deltaPct: number | null;
-  /** claimed / UTM orders — "the platform claims N orders per UTM order". */
-  ratio: number | null;
-}
-
-/**
- * One row per platform that has data on either side in range, in house
- * order. Δ, Δ% and the ratio come from `lib/reconciliation.ts`, so the sign
- * and the zero rule are Reconciliation's — never re-derived here.
- */
-export function accuracyRows(
-  utmByPlatform: Readonly<Record<string, number>>,
-  claimedByPlatform: Readonly<Record<string, number>>,
-  platforms: readonly PlatformKey[] = ALL_PLATFORMS,
-): PlatformAccuracyRow[] {
-  const out: PlatformAccuracyRow[] = [];
-  for (const p of platforms) {
-    const utm = utmByPlatform[p] ?? 0;
-    const claimed = claimedByPlatform[p] ?? 0;
-    if (utm === 0 && claimed === 0) continue;
-    out.push({
-      platform: p,
-      claimed,
-      utm,
-      delta: reconDelta(utm, claimed),
-      deltaPct: reconDeltaPct(utm, claimed),
-      ratio: reconMatchRate(utm, claimed),
-    });
-  }
-  return out;
-}
-
-/** The totals row: component sums, then the same helpers OVER the sums. */
-export function sumAccuracy(rows: readonly PlatformAccuracyRow[]): Omit<PlatformAccuracyRow, "platform"> {
-  const claimed = rows.reduce((a, r) => a + r.claimed, 0);
-  const utm = rows.reduce((a, r) => a + r.utm, 0);
-  return {
-    claimed,
-    utm,
-    delta: reconDelta(utm, claimed),
-    deltaPct: reconDeltaPct(utm, claimed),
-    ratio: reconMatchRate(utm, claimed),
-  };
-}
-
-// ── Compare ──────────────────────────────────────────────────────────────────
-
-/** At most this many sources side by side — six series is where lines stop reading. */
-export const COMPARE_MAX = 6;
+// ── Values ──────────────────────────────────────────────────────────────────
 
 /** Per-day series are fetched for the top N sources only; the rest fold into "Other". */
 export const TOP_SOURCE_SERIES = 40;
 
-/** A raw value's key in the URL and the series maps; the blank bucket has one too. */
+/** A raw value's key in the series maps; the blank bucket has one too. */
 export function sourceKey(value: string | null): string {
   return value ?? NO_SOURCE;
-}
-
-/** Inverse of `sourceKey`. */
-export function sourceFromKey(key: string): string | null {
-  return key === NO_SOURCE ? null : key;
-}
-
-/**
- * The `?compare=` param: comma-joined, each key URI-encoded so a value with a
- * comma survives the trip. Unknown keys (a source no longer in range) are
- * dropped, duplicates collapsed, the list capped.
- */
-export function parseCompareParam(
-  raw: string | null | undefined,
-  available: ReadonlySet<string>,
-): string[] {
-  if (!raw) return [];
-  const out: string[] = [];
-  for (const part of raw.split(",")) {
-    if (!part) continue;
-    let key: string;
-    try {
-      key = decodeURIComponent(part);
-    } catch {
-      continue;
-    }
-    if (!available.has(key) || out.includes(key)) continue;
-    out.push(key);
-    if (out.length >= COMPARE_MAX) break;
-  }
-  return out;
-}
-
-export function encodeCompareParam(keys: readonly string[]): string {
-  return keys.map((k) => encodeURIComponent(k)).join(",");
-}
-
-/**
- * What to compare before the user picks: the top N sources by orders, blank
- * excluded — so the section is useful on first load instead of an empty box.
- */
-export function defaultCompare(
-  sources: ReadonlyArray<{ value: string | null; orders: number }>,
-  n = 3,
-): string[] {
-  return [...sources]
-    .filter((s) => s.value !== null)
-    .sort((a, b) => b.orders - a.orders)
-    .slice(0, n)
-    .map((s) => sourceKey(s.value));
 }
 
 /** How a source reads: its raw value, or the blank bucket named from the field's label. */
 export function sourceLabel(value: string | null, fieldLabel: string): string {
   return value === null ? `No ${dimensionNoun(fieldLabel)}` : value;
+}
+
+// ── Sources that aren't ads ──────────────────────────────────────────────────
+
+export interface NonAdSource {
+  /** The spelling most of its orders carry. */
+  label: string;
+  orders: number;
+  revenue: number;
+  /** How many spellings were counted together. */
+  spellings: number;
+}
+
+/**
+ * What the brand earns without ads (list 3.26): the sources mapped to "Not an
+ * ad platform", spellings of one word counted together, largest first.
+ */
+export function nonAdSources(rows: readonly UtmSourceRow[]): NonAdSource[] {
+  const groups = new Map<string, NonAdSource & { top: number }>();
+  for (const r of rows) {
+    if (r.bucket !== OTHER_SOURCE || r.value === null) continue;
+    const key = normalizeSourceValue(r.value) || r.value;
+    const g = groups.get(key);
+    if (!g) {
+      groups.set(key, { label: r.value, orders: r.orders, revenue: r.revenue, spellings: 1, top: r.orders });
+      continue;
+    }
+    g.orders += r.orders;
+    g.revenue += r.revenue;
+    g.spellings += 1;
+    if (r.orders > g.top) {
+      g.top = r.orders;
+      g.label = r.value;
+    }
+  }
+  return [...groups.values()]
+    .map(({ label, orders, revenue, spellings }) => ({ label, orders, revenue, spellings }))
+    .sort((a, b) => b.orders - a.orders);
 }

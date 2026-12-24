@@ -32,8 +32,8 @@ interface Mapping {
 }
 
 /**
- * Configure the Store → Reconciliation mappings (same tab as Store fields).
- * TWO axes, and nothing else is configurable:
+ * The two settings behind Store → Attribution (its Mappings panel since
+ * 2026-12-24; they lived on Upload orders before). TWO axes, nothing else:
  *
  *   1. UTM source → ad platform. The source FIELD picker is retired — the
  *      source is always `utm_source` now (a system-required field), so there is
@@ -44,7 +44,7 @@ interface Mapping {
  * Explicit only — nothing is auto-matched, and an unmapped value stays in its
  * own visible bucket rather than being folded into a neighbour.
  */
-export function StoreSourceMappingAdmin({
+export function MappingAdmin({
   mappings,
   values,
   channelMappings,
@@ -82,23 +82,14 @@ export function StoreSourceMappingAdmin({
   }
 
   return (
-    <div className="max-w-3xl space-y-4">
-      <div>
-        <h2 className="text-sm font-medium text-ink">Reconciliation mapping</h2>
-        <p className="mt-1 text-xs text-ink-3">
-          Two axes, both EXPLICIT — nothing is auto-matched. The traffic source
-          always comes from the <span className="font-mono">UTM source</span>{" "}
-          field; the channel says where the purchase happened.
-        </p>
-      </div>
-
+    <div className="space-y-4">
       {/* ── Axis 1: UTM source → platform ───────────────────────────────── */}
-      <div className={`${panelClass()} space-y-4`}>
+      <div className={`${panelClass()} space-y-3`}>
         <div>
           <h3 className="text-sm font-medium text-ink">UTM source → platform</h3>
-          <p className="mt-0.5 text-[11px] text-ink-3">
-            Which ad platform each source value belongs to. Unmapped values count
-            as Unattributed.
+          <p className="mt-0.5 text-xs text-ink-2">
+            Which ad platform each source belongs to. A source nobody mapped counts for
+            no platform.
           </p>
         </div>
 
@@ -127,10 +118,10 @@ export function StoreSourceMappingAdmin({
                   return (
                     <div
                       key={v.value}
-                      className="flex items-center gap-3 px-3 py-2"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2"
                     >
                       <span
-                        className="min-w-0 flex-1 truncate font-mono text-xs text-ink"
+                        className="min-w-[8rem] flex-1 truncate font-mono text-xs text-ink"
                         title={v.value}
                       >
                         {v.value}
@@ -155,16 +146,13 @@ export function StoreSourceMappingAdmin({
       </div>
 
       {/* ── Axis 2: channel → Website / Application ─────────────────────── */}
-      <div className={`${panelClass()} space-y-4`}>
+      <div className={`${panelClass()} space-y-3`}>
         <div>
           <h3 className="text-sm font-medium text-ink">
             Channel → Website / Application
           </h3>
-          <p className="mt-0.5 text-[11px] text-ink-3">
-            Where the purchase happened. Platform pixels largely see website
-            purchases, so this is what separates the honest attribution gap from
-            app orders. Unmapped values stay their own bucket — never folded into
-            either side.
+          <p className="mt-0.5 text-xs text-ink-2">
+            Where the purchase happened. A channel nobody mapped counts for neither.
           </p>
         </div>
 
@@ -189,9 +177,9 @@ export function StoreSourceMappingAdmin({
               {channelValues.map((v) => {
                 const current = channelAssignmentOf(v.value);
                 return (
-                  <div key={v.value} className="flex items-center gap-3 px-3 py-2">
+                  <div key={v.value} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
                     <span
-                      className="min-w-0 flex-1 truncate font-mono text-xs text-ink"
+                      className="min-w-[8rem] flex-1 truncate font-mono text-xs text-ink"
                       title={v.value}
                     >
                       {v.value}

@@ -190,18 +190,11 @@ export const storeInsightsFiltersSchema = z.object({
     .transform((s) => s === "1"),
 });
 
-/** URL filters for the Reconciliation page — date range only. */
-export const reconciliationFiltersSchema = z.object({
-  from: z.string().date().optional().catch(undefined),
-  to: z.string().date().optional().catch(undefined),
-});
+/** One order row's id — the order panel asking for its customer's other orders. */
+export const storeOrderRowIdSchema = z.string().uuid();
 
-/**
- * URL filters for the UTMs page — date range only. `?compare=` is a SHALLOW
- * presentation param the client reads itself (which sources are overlaid),
- * so the server never parses it.
- */
-export const storeUtmsFiltersSchema = z.object({
+/** URL filters for the Attribution page — date range only. */
+export const attributionFiltersSchema = z.object({
   from: z.string().date().optional().catch(undefined),
   to: z.string().date().optional().catch(undefined),
 });

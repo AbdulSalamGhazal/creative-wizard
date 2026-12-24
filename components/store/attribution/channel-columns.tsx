@@ -3,9 +3,9 @@ import { int, pct1 } from "@/lib/format";
 import { channelSplit, type ChannelSplit } from "@/lib/store-utms";
 
 /**
- * The OPTIONAL (defaultHidden) channel-split columns the UTM Sources and
- * Compare tables both offer — figures their source rows already carry (the
- * breakdown's two FILTERed counts and its revenue). Counts and shares only:
+ * The OPTIONAL (defaultHidden) channel-split columns of the Sources table —
+ * figures its rows already carry (the breakdown's two FILTERed counts and its
+ * revenue). Counts and shares only:
  * nothing here is compared with a platform's claim. `sortOf` lets Sources
  * sink its "Other" summary row.
  */

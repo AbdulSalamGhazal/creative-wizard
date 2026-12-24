@@ -314,7 +314,7 @@ describe("helpers", () => {
     expect(orderStatusLabel("payment_pending")).toBe("Payment pending");
     // The connector's documented slugs read as their meaning…
     expect(orderStatusLabel("canceled")).toBe("Cancelled");
-    expect(orderStatusLabel("restored")).toBe("Refunded");
+    expect(orderStatusLabel("restored")).toBe("Returned");
     expect(orderStatusLabel("completed")).toBe("Ready to ship");
     // …and one Salla adds later is still shown, humanized.
     expect(orderStatusLabel("on_hold")).toBe("On hold");

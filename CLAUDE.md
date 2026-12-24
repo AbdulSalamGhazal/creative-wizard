@@ -483,9 +483,9 @@ this map is still a rule you broke.
 - Store uploads never touch the ads pipeline in `csv/` (they share only `csv/parse.ts`), `upload_batches` or `performance_records`.
 - Currency is SAR, module-local — never convert to USD here.
 - Upsert PATCHES `attributes`; an absent column leaves the stored value alone.
-- Reconciliation is counts only — no revenue comparison, ever.
+- Attribution (UTMs + Reconciliation, one page since 2026-12-24) is counts only and platform level only.
 - The Salla feed (webhook + nightly pull) enters ONLY through `ingestConnectorEvents`: no user, no active brand, every event kept raw, older never overwrites newer; an upload never overwrites a feed order.
-- UTMs buckets exactly as Reconciliation; its three unknowns (no source · unmapped · other) sum to Unattributed; platform accuracy is counts only, derived through `lib/reconciliation.ts`.
+- Its three unknowns (no source · unmapped · other) sum to Unattributed; a platform's score is UTM orders per 100 claimed, settled days only — `lib/store-attribution.ts`.
 
 → **`docs/decisions/store.md`**
 

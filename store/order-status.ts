@@ -23,7 +23,7 @@ const KNOWN_STATUS_LABELS: Record<string, string> = {
   delivered: "Delivered",
   canceled: "Cancelled",
   restoring: "Return in progress",
-  restored: "Refunded",
+  restored: "Returned",
   deleted: "Deleted",
 };
 
@@ -37,7 +37,7 @@ export function orderStatusLabel(slug: string): string {
 
 /**
  * Every status is coloured BY STAGE (user decision 2026-11-23): waiting grey
- * · on the way blue · delivered green · refunded amber · cancelled red.
+ * · on the way blue · delivered green · returned amber · cancelled red.
  * Matched loosely so a new Salla slug of the same family is still caught; an
  * unknown one is grey.
  */
@@ -75,7 +75,8 @@ export const ORDER_STAGE_LABEL: Record<OrderStage, string> = {
   on_the_way: "On the way",
   delivered: "Delivered",
   cancelled: "Cancelled",
-  refunded: "Refunded",
+  // "Returned" since 2026-12-24 (user decision); the key is in saved links.
+  refunded: "Returned",
   none: "No status",
 };
 

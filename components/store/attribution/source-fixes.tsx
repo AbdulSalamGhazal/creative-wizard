@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "@/components/nav/link";
 import { Check } from "lucide-react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SourceAssignmentSelect } from "@/components/store/source-assignment-select";
 import { int, pct1 } from "@/lib/format";
+import { panelClass } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import { UNMAPPED_SOURCE } from "@/store/sources";
 import {
@@ -23,14 +23,17 @@ import {
  * Both lists are bounded by the range, so they name what is actually in the
  * numbers above.
  */
-export function UtmHygieneSection({
+export function SourceFixes({
   breakdown,
   totalOrders,
   canConfig,
+  onAllMappings,
 }: {
   breakdown: UtmSourceRow[];
   totalOrders: number;
   canConfig: boolean;
+  /** Opens the page's Mappings panel. */
+  onAllMappings: () => void;
 }) {
   const unmapped = useMemo(
     () =>
@@ -50,23 +53,23 @@ export function UtmHygieneSection({
   );
 
   return (
-    <section id="hygiene" className="grid gap-3 md:grid-cols-2">
-      <div className="min-w-0 rounded-lg border border-line bg-surface p-4">
+    <>
+      <div className={cn(panelClass(), "min-w-0")}>
         <div className="mb-3 flex min-w-0 items-center gap-2">
           <h3 className="shrink-0 text-sm font-medium text-ink">Unmapped values</h3>
           <InfoTip label="About unmapped values">
-            A source value with no mapping counts as Unknown everywhere. Map it to its
+            A source nobody mapped counts for no platform. Map it to its
             platform, or to “Not an ad platform” for direct, messaging and other
             non-ad traffic. Several values may point to one platform.
           </InfoTip>
           {unmapped.length > 0 && (
-            <span className="ml-auto min-w-0 truncate text-xs text-ink-3">
+            <span className="ml-auto min-w-0 truncate text-xs text-ink-2">
               {canConfig ? (
-                <Link href="/store/uploads?tab=fields" className="underline hover:text-ink">
+                <button type="button" onClick={onAllMappings} className="underline hover:text-ink">
                   All mappings
-                </Link>
+                </button>
               ) : (
-                "Ask an admin to map them in Order fields"
+                "Ask an admin to map them"
               )}
             </span>
           )}
@@ -106,7 +109,7 @@ export function UtmHygieneSection({
         )}
       </div>
 
-      <div className="min-w-0 rounded-lg border border-line bg-surface p-4">
+      <div className={cn(panelClass(), "min-w-0")}>
         <div className="mb-3 flex items-center gap-2">
           <h3 className="text-sm font-medium text-ink">Spelling variants</h3>
           <InfoTip label="About spelling variants">
@@ -147,6 +150,6 @@ export function UtmHygieneSection({
           </ul>
         )}
       </div>
-    </section>
+    </>
   );
 }

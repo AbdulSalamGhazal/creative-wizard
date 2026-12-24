@@ -116,7 +116,7 @@ export function FilterShell({
     <div className="relative z-10 mx-[calc(var(--gutter)*-1)] space-y-2 border-b border-line bg-background/95 px-[var(--gutter)] py-3 backdrop-blur sm:sticky sm:top-14">
       <div className="flex flex-wrap items-center gap-2">
         {tier1?.({ fullWidth: false })}
-        {/* ZERO-DEF PAGES (Store orders, Pacing, Reconciliation): the same bar
+        {/* ZERO-DEF PAGES (Attribution): the same bar
             with no Filters button and no chips row — consistency without a
             dead control. */}
         {filters.length > 0 && (

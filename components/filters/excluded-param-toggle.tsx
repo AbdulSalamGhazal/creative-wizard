@@ -8,7 +8,7 @@ import { rememberIncludeExcluded } from "@/lib/pref-sync";
 
 /**
  * Standalone Excluded toggle for pages without a big filter bar (detail pages,
- * Compare, Reconciliation, Library). `on` is the EFFECTIVE state the server
+ * Compare, Attribution, Library). `on` is the EFFECTIVE state the server
  * resolved (URL param → saved preference → hidden). Toggling writes an explicit
  * `includeExcluded=1|0` URL param (so the URL always wins from here on) AND
  * persists the choice as the user's default via `rememberIncludeExcluded` —

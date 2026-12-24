@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { canvasFiltersSchema } from "@/validators/canvas";
 import { creativeListFiltersSchema } from "@/validators/creative";
 import { portfolioFiltersSchema } from "@/validators/portfolio";
-import { reconciliationFiltersSchema, storeOrdersFiltersSchema } from "@/validators/store";
+import { attributionFiltersSchema, storeOrdersFiltersSchema } from "@/validators/store";
 import {
   FILTERS_EXPLICIT_PARAM,
   VIEW_MARKER_PARAM,
@@ -76,7 +76,7 @@ const PAGES = {
     ],
   },
   // Zero-def page: the same bar with no Filters button and no chips row.
-  reconciliation: { file: "components/store/reconciliation-view.tsx", defs: [] },
+  attribution: { file: "components/store/attribution/attribution-view.tsx", defs: [] },
   extraCosts: {
     file: "components/budget/budget-costs.tsx",
     defs: ["coststatus", "costplatforms", "costfunding", "costmonth"],
@@ -95,7 +95,7 @@ describe("each migrated bar declares exactly its tier-2 filters", () => {
   }
 
   it("the zero-def pages render no Filters button (filters={[]})", () => {
-    for (const page of ["reconciliation"] as const) {
+    for (const page of ["attribution"] as const) {
       expect(readFileSync(PAGES[page].file, "utf8")).toContain("filters={[]}");
     }
   });
@@ -192,8 +192,8 @@ describe("URL params are UNCHANGED — every param each bar writes still parses"
     expect(f.dir).toBe("asc");
   });
 
-  it("Reconciliation (zero-def: date only; the mode is client state)", () => {
-    const f = reconciliationFiltersSchema.parse(
+  it("Attribution (zero-def: date only; the grouping is client state)", () => {
+    const f = attributionFiltersSchema.parse(
       Object.fromEntries(new URLSearchParams("from=2026-04-01&to=2026-04-30")),
     );
     expect(f).toEqual({ from: "2026-04-01", to: "2026-04-30" });
