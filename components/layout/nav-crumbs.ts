@@ -102,9 +102,10 @@ export function moduleIcon(key: ModuleKey): React.ComponentType<{ className?: st
   return key === "home" ? HOME_ITEM.icon : NAV_SECTIONS.find((s) => s.key === key)!.icon;
 }
 
-/** The module's own hue, as `--mc` for whatever draws it. */
+/** The module's own hue, as `--mc` for whatever draws it — the shade that
+ *  carries a white icon and reads as a label (`-fill`, globals.css). */
 export function moduleHue(key: ModuleKey): React.CSSProperties {
-  return { "--mc": `var(--m-${key})` } as React.CSSProperties;
+  return { "--mc": `var(--m-${key}-fill)` } as React.CSSProperties;
 }
 
 /**

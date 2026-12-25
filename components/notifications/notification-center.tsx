@@ -320,7 +320,7 @@ export function NotificationCenter({
                             )}
                           </span>
                           {unreadInGroup.length > 0 && (
-                            <span className="tabular-nums rounded-full bg-module px-1.5 text-[10px] leading-4 text-on-module">
+                            <span className="tabular-nums rounded-full bg-primary px-1.5 text-[10px] leading-4 text-primary-foreground">
                               {unreadInGroup.length}
                             </span>
                           )}

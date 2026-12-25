@@ -219,13 +219,23 @@ and as-you-type name validation.
   (home · ads · budget · store · pricing · admin) and `--module` follows, so
   `brand`, `primary`, focus rings, active pills and links take the page's
   colour. Never name a module's own colour in a page; `bg-m-*` is for the nav.
+  Three shades of one hue (2026-12-26): `brand`/`module` draws bars, dots and
+  tints; `bg-primary` is the deeper fill that carries white text; the hue after
+  `text-` is deeper again. So **text on a solid accent sits on `bg-primary`,
+  never on `bg-brand`** (white on the Store orange is 2.8:1).
+- **Text reads at 4.5:1 in both themes**, 3:1 when large.
+  `app/contrast.test.ts` checks every text token against its surfaces; a new
+  value that fails it is the wrong value. A disabled field keeps readable text
+  (`bg-surface-3 text-ink-2`), never `opacity-50`.
 - **A meaning has a FILL and a TEXT colour.** `bg-pos` / `bg-neg` / `bg-warn` /
   `bg-ahead` / `bg-behind` are the vivid fills; the same name after `text-` is
-  a darker mix that reads on white. A tag or notice is the pair on a tint:
+  a darker shade that reads on white. A tag or notice is the pair on a tint:
   `bg-neg/15 text-neg`, `bg-warn/20 text-warn`.
 - **Text on a SOLID fill uses an on-fill token:** `text-on-module` on the
-  accent, `text-on-fill` (neg, series/product fills), `text-on-fill-strong`
-  (pos/warn), `text-on-fill-muted` (ink-3). Never a literal hex (R-006).
+  accent, `text-on-fill` on `bg-destructive`, `text-on-fill-strong` (pos/warn).
+  On a series, product, platform or avatar colour use `onFill(colour)`
+  (`lib/palette.ts`): black or white, whichever reads. Never a literal hex
+  (R-006).
 - **One meaning per hue:** platform hues mean platforms. A breakdown INSIDE
   one platform (the Budget plan's objectives) uses shades of that platform's
   hue, never another platform's colour (R-064, budget.md). Pacing is ahead

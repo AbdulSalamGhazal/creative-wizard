@@ -1,5 +1,6 @@
 "use client";
 
+import { onFill } from "@/lib/palette";
 import { useId } from "react";
 import { ArrowDown, ArrowUp, Check, CopyPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -112,9 +113,9 @@ export function ProductDetails({
                     "flex size-6 items-center justify-center rounded-full border-2 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50",
                     active ? "border-ink scale-110" : "border-transparent hover:scale-105",
                   )}
-                  style={{ background: productColor(slot) }}
+                  style={{ background: productColor(slot), color: onFill(productColor(slot)) }}
                 >
-                  {active && <Check className="size-3 text-on-fill" aria-hidden />}
+                  {active && <Check className="size-3" aria-hidden />}
                 </button>
               );
             })}

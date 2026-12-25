@@ -240,7 +240,7 @@ function FilterDialog({
           <SlidersHorizontal className="h-3.5 w-3.5" />
           <span>{title}</span>
           {count > 0 && (
-            <span className="inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold tabular-nums text-primary-foreground">
+            <span className="inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold tabular-nums text-primary-foreground">
               {count}
             </span>
           )}
@@ -313,7 +313,7 @@ function FilterDialog({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                  className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition hover:brightness-95"
                 >
                   Done
                 </button>

@@ -47,7 +47,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
-import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
+import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL, onFill } from "@/lib/palette";
 import {
   int,
   intCompact,
@@ -2093,9 +2093,9 @@ function CompositionBar({
                 "@container flex min-w-0 items-center justify-center overflow-hidden rounded-md text-[10px] font-medium",
                 s.reserve
                   ? "border border-dashed border-line-2 text-ink-2"
-                  : "text-[var(--background)]",
+                  : "text-on-fill",
               )}
-              style={{ width: `${pct}%`, background: s.color ?? undefined }}
+              style={{ width: `${pct}%`, ...(s.color && { background: s.color, color: onFill(s.color) }) }}
             >
               {pct >= LABEL_MIN_SHARE && (
                 <span className="hidden items-center gap-1 whitespace-nowrap px-1.5 tabular-nums @min-[2.75rem]:inline-flex">

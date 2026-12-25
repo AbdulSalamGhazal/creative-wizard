@@ -1,5 +1,6 @@
 "use client";
 
+import { onFill } from "@/lib/palette";
 import { useRef, useState, useTransition } from "react";
 import { Check, ImagePlus, Loader2, Palette, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -145,9 +146,9 @@ export function BrandStyleControl({ brand }: { brand: BrandStyle }) {
                     "flex h-8 w-full items-center justify-center rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:ring-offset-1 focus-visible:ring-offset-popover",
                     on ? "ring-2 ring-ink ring-offset-2 ring-offset-popover" : "hover:opacity-80",
                   )}
-                  style={{ background: BRAND_COLORS[key].token }}
+                  style={{ background: BRAND_COLORS[key].token, color: onFill(BRAND_COLORS[key].token) }}
                 >
-                  {on && <Check className="h-3.5 w-3.5 text-white dark:text-background" />}
+                  {on && <Check className="h-3.5 w-3.5" />}
                 </button>
               );
             })}

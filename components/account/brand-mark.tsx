@@ -1,5 +1,6 @@
 "use client";
 
+import { onFill } from "@/lib/palette";
 import { useCallback, useState } from "react";
 import { photoBroken } from "@/lib/avatar";
 import { brandColor, brandInitial } from "@/lib/brand-style";
@@ -60,7 +61,7 @@ export function BrandMark({
         SIZE[size],
         className,
       )}
-      style={{ background: brandColor(brand) }}
+      style={{ background: brandColor(brand), color: onFill(brandColor(brand)) }}
     >
       {brandInitial(brand.name)}
       {showLogo && (

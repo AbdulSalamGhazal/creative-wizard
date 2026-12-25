@@ -1,5 +1,6 @@
 "use client";
 
+import { onFill } from "@/lib/palette";
 import { useSearchParams } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import Link from "@/components/nav/link";
@@ -103,7 +104,7 @@ export function SalesMix({
                   key={p.id}
                   title={`${p.name}: ${pct1(s)}`}
                   className="flex items-center justify-center overflow-hidden text-[10px] font-semibold text-on-fill"
-                  style={{ width: `${s * 100}%`, background: productColor(p.colorSlot) }}
+                  style={{ width: `${s * 100}%`, background: productColor(p.colorSlot), color: onFill(productColor(p.colorSlot)) }}
                 >
                   {s >= 0.1 ? pct1(s) : ""}
                 </span>

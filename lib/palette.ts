@@ -204,6 +204,17 @@ export function seriesColor(index: number): string {
 }
 
 /**
+ * The text colour for something written ON a fill: black or white, whichever
+ * reads better there. The palette has violets white reads on and ambers it does
+ * not, so no single token fits; the browser picks, per theme. 50 is the
+ * lightness where the two are equal, so the worst case is 4.5:1. An older
+ * browser ignores the style and keeps the element's class.
+ */
+export function onFill(fill: string): string {
+  return `lch(from ${fill} calc((50 - l) * infinity) 0 0)`;
+}
+
+/**
  * One canonical color per funnel efficiency metric, shared by every funnel
  * surface (dashboard "Funnel rates" card, the /funnel rate tiles + trend chart)
  * so a metric reads the same everywhere. Theme-aware (series vars) and deliberately NONE of these is a platform hue — the old

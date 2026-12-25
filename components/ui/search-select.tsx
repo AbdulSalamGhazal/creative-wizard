@@ -59,7 +59,7 @@ export function SearchSelect({
           type="button"
           id={id}
           disabled={disabled}
-          className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-3 text-sm hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-3 text-sm hover:bg-surface-3 disabled:cursor-not-allowed disabled:bg-surface-3 disabled:text-ink-2"
         >
           <span className={cn("truncate", selected ? "text-ink" : "text-ink-3")} dir="auto">
             {selected ? selected.name : placeholder}

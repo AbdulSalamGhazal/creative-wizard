@@ -22,7 +22,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { CircleHelp, Film, Image as ImageIcon, Layers, RotateCcw, Search, X } from "lucide-react";
 import { PriorityStars } from "@/components/creative/priority-stars";
-import { PLATFORM_COLOR, RATE_COLOR } from "@/lib/palette";
+import { PLATFORM_COLOR, RATE_COLOR, onFill } from "@/lib/palette";
 import {
   MIN_SPEND_DAYS,
   RATING_META,
@@ -245,7 +245,7 @@ const CampaignNodeView = memo(function CampaignNodeView({
       >
         <div
           className="flex h-[22px] items-center gap-1.5 px-2.5 text-on-fill"
-          style={{ background: platformColor(n.platform) }}
+          style={{ background: platformColor(n.platform), color: onFill(platformColor(n.platform)) }}
         >
           <span className="truncate text-xs font-medium" title={n.name}>
             {n.name}

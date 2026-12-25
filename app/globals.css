@@ -31,23 +31,37 @@
   --line: #e7e9ee;
   --line-2: #d5d9e1;
   --ink: #16181d;
-  --ink-2: #646b78;
-  /* The mockup's #9AA1AD is 2.6:1 on white; hundreds of captions still use
-     ink-3, so it keeps the 3.7:1 the old light themes had. */
-  --ink-3: #7e8694;
+  /* Both read at 4.5:1 or better on every surface above (2026-12-26). */
+  --ink-2: #535a67;
+  --ink-3: #626977;
 
-  /* Module accents */
+  /* Module accents. The hue itself draws bars, dots and tints. What carries
+     white on it (`-fill`: buttons, ticks, menu icons) and the hue as TEXT
+     (`-ink`) are deeper shades of it that pass 4.5:1. */
   --m-home: #475569;
   --m-ads: #6d4aff;
   --m-budget: #2f7bf6;
   --m-store: #f2762e;
   --m-pricing: #12a27a;
   --m-admin: #3f3f46;
+  --m-home-fill: #475569;
+  --m-ads-fill: #6d4aff;
+  --m-budget-fill: #2269e0;
+  --m-store-fill: #c04e0b;
+  --m-pricing-fill: #0c7d5d;
+  --m-admin-fill: #3f3f46;
+  --m-home-ink: #3e4a5c;
+  --m-ads-ink: #5638dd;
+  --m-budget-ink: #1d5bc4;
+  --m-store-ink: #a04206;
+  --m-pricing-ink: #0a6b50;
+  --m-admin-ink: #3f3f46;
   --module: var(--m-ads);
+  --module-fill: var(--m-ads-fill);
+  --module-ink: var(--m-ads-ink);
   --on-module: #ffffff;
   --module-soft: color-mix(in srgb, var(--module) 9%, var(--surface));
   --module-soft-2: color-mix(in srgb, var(--module) 16%, var(--surface));
-  --module-ink: color-mix(in srgb, var(--module) 82%, var(--ink));
 
   --brand: var(--module);
   --brand-2: color-mix(in srgb, var(--module) 65%, var(--surface));
@@ -61,17 +75,19 @@
   --warn: #e79a1b;
   --ahead: #2f7bf6;
   --behind: #e79a1b;
-  --pos-ink: color-mix(in srgb, var(--pos) 80%, var(--ink));
-  --neg-ink: color-mix(in srgb, var(--neg) 85%, var(--ink));
-  --warn-ink: color-mix(in srgb, var(--warn) 62%, var(--ink));
-  --ahead-ink: color-mix(in srgb, var(--ahead) 85%, var(--ink));
-  --behind-ink: color-mix(in srgb, var(--behind) 62%, var(--ink));
+  --pos-ink: #0a6b50;
+  --neg-ink: #b3282f;
+  --warn-ink: #855200;
+  --ahead-ink: #1d5bc4;
+  --behind-ink: #855200;
+  /* The red that carries white: Delete buttons, the unread count. */
+  --neg-fill: #d4373d;
 
-  /* Text ON a solid fill: neg and series fills · pos/warn fills · the ink-3
-     "N/A" fill. Never a literal white / near-black at the call site. */
+  /* Text ON a solid fill: --neg-fill · pos/warn fills.
+     On a series, product or platform colour use `onFill()` (lib/palette.ts).
+     Never a literal white / near-black at the call site. */
   --on-fill: #ffffff;
   --on-fill-strong: #101014;
-  --on-fill-muted: #101014;
 
   /* Platforms */
   --instagram: #d6409f;
@@ -121,7 +137,7 @@
   --card-foreground: var(--ink);
   --popover: var(--surface);
   --popover-foreground: var(--ink);
-  --primary: var(--module);
+  --primary: var(--module-fill);
   --primary-foreground: var(--on-module);
   --secondary: var(--surface-3);
   --secondary-foreground: var(--ink);
@@ -129,7 +145,7 @@
   --muted-foreground: var(--ink-2);
   --accent: var(--surface-2);
   --accent-foreground: var(--ink);
-  --destructive: var(--neg);
+  --destructive: var(--neg-fill);
   --destructive-foreground: var(--on-fill);
   --border: var(--line);
   --input: var(--line);
@@ -148,8 +164,8 @@
   --line: #2a2e38;
   --line-2: #3a404c;
   --ink: #f2f3f5;
-  --ink-2: #a3aab8;
-  --ink-3: #7b8392;
+  --ink-2: #b0b7c4;
+  --ink-3: #9098a7;
 
   --m-home: #94a3b8;
   --m-ads: #8b6fff;
@@ -157,10 +173,21 @@
   --m-store: #ff8d4d;
   --m-pricing: #2cc79a;
   --m-admin: #a1a1aa;
+  --m-home-fill: var(--m-home);
+  --m-ads-fill: var(--m-ads);
+  --m-budget-fill: var(--m-budget);
+  --m-store-fill: var(--m-store);
+  --m-pricing-fill: var(--m-pricing);
+  --m-admin-fill: var(--m-admin);
+  --m-home-ink: color-mix(in srgb, var(--m-home) 70%, var(--ink));
+  --m-ads-ink: color-mix(in srgb, var(--m-ads) 70%, var(--ink));
+  --m-budget-ink: color-mix(in srgb, var(--m-budget) 70%, var(--ink));
+  --m-store-ink: color-mix(in srgb, var(--m-store) 70%, var(--ink));
+  --m-pricing-ink: color-mix(in srgb, var(--m-pricing) 70%, var(--ink));
+  --m-admin-ink: color-mix(in srgb, var(--m-admin) 70%, var(--ink));
   --on-module: #0e1014;
   --module-soft: color-mix(in srgb, var(--module) 14%, var(--surface));
   --module-soft-2: color-mix(in srgb, var(--module) 24%, var(--surface));
-  --module-ink: color-mix(in srgb, var(--module) 70%, var(--ink));
   --brand-soft: color-mix(in srgb, var(--module) 22%, transparent);
 
   --pos: #2cc79a;
@@ -168,6 +195,12 @@
   --warn: #f0b042;
   --ahead: #5b9bff;
   --behind: #f0b042;
+  --pos-ink: color-mix(in srgb, var(--pos) 65%, var(--ink));
+  --neg-ink: color-mix(in srgb, var(--neg) 85%, var(--ink));
+  --warn-ink: color-mix(in srgb, var(--warn) 62%, var(--ink));
+  --ahead-ink: color-mix(in srgb, var(--ahead) 85%, var(--ink));
+  --behind-ink: color-mix(in srgb, var(--behind) 62%, var(--ink));
+  --neg-fill: var(--neg);
 
   --on-fill: #0e1014;
 
@@ -203,12 +236,12 @@
 
 /* The module you are in. Resolved on :root so every derived token (and every
    portal on <body>) follows. The shell renders exactly one such element. */
-:root:has([data-module="home"]) { --module: var(--m-home); }
-:root:has([data-module="ads"]) { --module: var(--m-ads); }
-:root:has([data-module="budget"]) { --module: var(--m-budget); }
-:root:has([data-module="store"]) { --module: var(--m-store); }
-:root:has([data-module="pricing"]) { --module: var(--m-pricing); }
-:root:has([data-module="admin"]) { --module: var(--m-admin); }
+:root:has([data-module="home"]) { --module: var(--m-home); --module-fill: var(--m-home-fill); --module-ink: var(--m-home-ink); }
+:root:has([data-module="ads"]) { --module: var(--m-ads); --module-fill: var(--m-ads-fill); --module-ink: var(--m-ads-ink); }
+:root:has([data-module="budget"]) { --module: var(--m-budget); --module-fill: var(--m-budget-fill); --module-ink: var(--m-budget-ink); }
+:root:has([data-module="store"]) { --module: var(--m-store); --module-fill: var(--m-store-fill); --module-ink: var(--m-store-ink); }
+:root:has([data-module="pricing"]) { --module: var(--m-pricing); --module-fill: var(--m-pricing-fill); --module-ink: var(--m-pricing-ink); }
+:root:has([data-module="admin"]) { --module: var(--m-admin); --module-fill: var(--m-admin-fill); --module-ink: var(--m-admin-ink); }
 
 @theme inline {
   /* CCMS palette → Tailwind utilities (bg-surface, text-ink-2, text-brand, ...) */
@@ -233,7 +266,6 @@
   --color-behind: var(--behind);
   --color-on-fill: var(--on-fill);
   --color-on-fill-strong: var(--on-fill-strong);
-  --color-on-fill-muted: var(--on-fill-muted);
   --color-instagram: var(--instagram);
   --color-facebook: var(--facebook);
   --color-tiktok: var(--tiktok);

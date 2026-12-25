@@ -157,7 +157,7 @@ export function StoreUploadPanel({
             className={cn(
               "flex size-[18px] shrink-0 items-center justify-center rounded-xs border-[1.5px]",
               upsert
-                ? "border-transparent bg-brand text-primary-foreground"
+                ? "border-transparent bg-primary text-primary-foreground"
                 : "border-line-2",
             )}
             aria-hidden

@@ -359,7 +359,7 @@ export function NotificationBell({
       >
         <Bell className="h-4 w-4" />
         {badge && (
-          <span className="tabular-nums absolute -right-1 -top-1 min-w-4 rounded-full bg-neg px-1 text-[10px] font-bold leading-4 text-on-fill ring-2 ring-surface">
+          <span className="tabular-nums absolute -right-1 -top-1 min-w-4 rounded-full bg-destructive px-1 text-[10px] font-bold leading-4 text-on-fill ring-2 ring-surface">
             {badge}
           </span>
         )}

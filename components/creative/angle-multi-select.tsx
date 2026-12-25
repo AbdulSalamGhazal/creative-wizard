@@ -102,7 +102,7 @@ export function AngleMultiSelect({
                 <button
                   type="button"
                   onClick={addDraft}
-                  className="inline-flex items-center gap-1 h-8 px-2 rounded-md bg-brand text-primary-foreground text-[11px] whitespace-nowrap"
+                  className="inline-flex items-center gap-1 h-8 px-2 rounded-md bg-primary text-primary-foreground text-[11px] whitespace-nowrap"
                 >
                   <Plus className="w-3 h-3" />
                   Add
@@ -131,7 +131,7 @@ export function AngleMultiSelect({
                       className={cn(
                         "inline-flex items-center justify-center w-4 h-4 rounded-sm border",
                         isSel
-                          ? "bg-brand border-brand text-primary-foreground"
+                          ? "bg-primary border-primary text-primary-foreground"
                           : "border-line",
                       )}
                     >

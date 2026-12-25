@@ -1,5 +1,6 @@
 "use client";
 
+import { onFill } from "@/lib/palette";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MIN_SPEND_DAYS, RATING_VALUES, type Rating } from "@/lib/rating";
@@ -7,26 +8,10 @@ import { InfoTip } from "@/components/ui/info-tip";
 import Link from "@/components/nav/link";
 
 const COLOR: Record<Rating, string> = {
-  // --pos and --warn are both bright enough that white in-segment text washes
-  // out, so darken each ~22% just for this chart (the globals are untouched
-  // elsewhere). White-on-bare-warn is only ~1.55:1 on the dark themes.
-  good: "color-mix(in srgb, var(--pos) 78%, #000 22%)",
-  decent: "color-mix(in srgb, var(--warn) 78%, #000 22%)",
+  good: "var(--pos)",
+  decent: "var(--warn)",
   bad: "var(--neg)",
   na: "var(--ink-3)",
-};
-// In-segment ink follows the fill's lightness, as RATING_META's badges do.
-// On the dark themes the pos/warn/neg fills are light, and white read at
-// 2.5–2.75:1 even darkened; the background ink reads at 7:1+. Frost/Paper
-// fills are dark, so white stays there (`text-on-fill`). N/A's grey takes
-// `text-on-fill-muted`, which flips per theme (globals.css).
-const ON_LIGHT_FILL =
-  "text-on-fill [text-shadow:0_1px_1.5px_rgb(0_0_0/0.4)] dark:[text-shadow:none]";
-const INK: Record<Rating, string> = {
-  good: ON_LIGHT_FILL,
-  decent: ON_LIGHT_FILL,
-  bad: ON_LIGHT_FILL,
-  na: "text-on-fill-muted",
 };
 const LABEL: Record<Rating, string> = {
   good: "Good",
@@ -109,10 +94,11 @@ export function RatingMixBars({
           <span
             key={r}
             title={`${LABEL[r]}: ${p}%`}
-            className={`flex items-center justify-center overflow-hidden text-[11px] font-semibold tabular-nums leading-none ${INK[r]}`}
+            className="flex items-center justify-center overflow-hidden text-[11px] font-semibold tabular-nums leading-none"
             style={{
               width: `${frac * 100}%`,
               background: COLOR[r],
+              color: onFill(COLOR[r]),
             }}
           >
             {frac >= LABEL_MIN_FRAC ? `${p}%` : ""}

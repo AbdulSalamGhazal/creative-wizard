@@ -1,5 +1,6 @@
 "use client";
 
+import { onFill } from "@/lib/palette";
 import { useCallback, useState } from "react";
 import { avatarColor, initialsOf, photoBroken, showsPhoto } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,7 @@ export function UserAvatar({
       // hydration), one that loads with no pixels, or a transparent one shows
       // the initials instead of an empty slot — onError alone only caught a
       // 404 or a blocked host.
-      style={{ background: name ? avatarColor(name) : "var(--surface-3)" }}
+      style={name ? { background: avatarColor(name), color: onFill(avatarColor(name)) } : { background: "var(--surface-3)" }}
     >
       {initialsOf(name)}
       {showPhoto && (

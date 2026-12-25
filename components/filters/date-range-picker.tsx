@@ -199,7 +199,7 @@ export function DateRangePicker({
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-            {!named && <span className="shrink-0 font-medium opacity-75">{name}</span>}
+            {!named && <span className="shrink-0 font-medium">{name}</span>}
             <span className="text-ink truncate">{label}</span>
           </span>
           <ChevronDown className="w-3 h-3 shrink-0 opacity-60" />

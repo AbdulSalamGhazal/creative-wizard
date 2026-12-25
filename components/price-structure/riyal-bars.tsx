@@ -1,5 +1,6 @@
 "use client";
 
+import { onFill } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import { money0, money2, pct1 } from "@/price-structure/format";
 import { EXTRA_COLOR, PART_COLOR, PART_LABEL, PARTS, type Part } from "./palette";
@@ -51,8 +52,8 @@ export function RiyalBars({ rows, mode, className }: { rows: readonly RiyalRow[]
                   <span
                     key={part}
                     title={`${label}: ${pct1(share)} · ${money2(sar)} SAR`}
-                    className="flex items-center justify-center overflow-hidden text-[10px] font-semibold leading-none text-on-fill [text-shadow:0_1px_1.5px_rgb(0_0_0/0.4)] dark:[text-shadow:none]"
-                    style={{ width: `${frac * 100}%`, background: color }}
+                    className="flex items-center justify-center overflow-hidden text-[10px] font-semibold leading-none text-on-fill"
+                    style={{ width: `${frac * 100}%`, background: color, color: onFill(color) }}
                   >
                     {frac >= 0.12 ? (mode === "pct" ? pct1(share) : money0(sar)) : ""}
                   </span>
