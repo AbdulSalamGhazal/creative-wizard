@@ -6,8 +6,8 @@
                                            data-dock="ads" draws the dock popover open for that module)
        <main class="page" id="app"></main>
        <script> app.innerHTML = `…`; C.shell(); </script>
-   C.shell()                        injects header (logo, Module › Page, brand chip, search, bell, avatar),
-                                    the module's page pills, and the floating dock. Sets body[data-module].
+   C.shell()                        injects the left menu (logo, brand switcher, modules that open to their pages; any number
+                                    open at once), the header (Module › Page, search, bell, avatar) and, on the phone, the bottom tab bar. Sets body[data-module].
                                     Entity pages not in CW.nav (e.g. 05-creative): add data-parent="03-library"
                                     data-title="Entity name" → crumb "Module › Library › Entity name", Library pill on.
                                     data-entity="1" adds a Comments button to the header on phone.
@@ -112,9 +112,11 @@
     truck: "M3 6h11v10H3zM14 10h4l3 3v3h-7M7.500 19a1.800 1.800 0 1 1 0-3.600 1.800 1.800 0 0 1 0 3.600zM17.500 19a1.800 1.800 0 1 1 0-3.600 1.800 1.800 0 0 1 0 3.600z", tag: "M4 4h8l8 8-8 8-8-8zM8.500 8.500h.01", ai: "M12 3l1.800 4.700L18.500 9.500l-4.700 1.800L12 16l-1.800-4.700L5.500 9.500l4.700-1.800zM18.500 15l.9 2.100 2.100.9-2.100.9-.9 2.100-.9-2.100-2.100-.9 2.100-.9z",
   };
   const icon = (name, size) => `<svg width="${size || 18}" height="${size || 18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.dots}"/></svg>`;
+  /* The approved mark (2026-12-25): seven bars of data whose tops draw a W, running from analytics blue to creative orange. */
+  const LOGO_H = [28, 18, 9, 17, 9, 18, 28], LOGO_C = ["#2F7BF6", "#4C63FA", "#6D4AFF", "#A54AE0", "#E5488F", "#EC5F5C", "#F2762E"];
   const logo = (size, word) => {
     const s = size || 32;
-    const mark = `<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="var(--m-ads)"/><path d="M16 5.500c.900 5.400 3.200 7.700 8.600 8.600v3.800c-5.400.900-7.700 3.200-8.600 8.600-.900-5.400-3.200-7.700-8.600-8.600v-3.800c5.400-.900 7.700-3.200 8.600-8.600z" transform="translate(0 0.500) scale(1 .969)" fill="#fff"/><circle cx="24.500" cy="8" r="1.700" fill="#fff" opacity=".85"/></svg>`;
+    const mark = `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect x=".750" y=".750" width="46.500" height="46.500" rx="14.500" fill="var(--logo-tile, #fff)" stroke="var(--logo-edge, #E3E5EA)" stroke-width="1.500"/>${LOGO_H.map((h, i) => `<rect x="${(5.500 + i * 5.500).toFixed(3)}" y="${38 - h}" width="4" height="${h}" rx="2" fill="${LOGO_C[i]}"/>`).join("")}</svg>`;
     return word === false ? mark : `${mark}<span>wizard</span>`;
   };
 
@@ -298,22 +300,28 @@
       place(); addEventListener("resize", place);
     }
 
-    /* Left-menu variant: ?nav=side (or <body data-nav="side">). The dock and the page pills stay for the phone. */
+    /* The menu is on the left (approved 2026-12-25). ?nav=dock shows the earlier dock; the phone keeps the bottom tab bar.
+       Groups open and close on their own: any number can be open at once, and the choice is remembered. */
     const q = new URLSearchParams(location.search);
-    if (q.get("nav") === "side" || b.dataset.nav === "side") {
+    if (q.get("nav") !== "dock" && b.dataset.nav !== "dock") {
       b.classList.add("nav-side");
+      let openSet; try { openSet = JSON.parse(localStorage.getItem("cw-sb-open") || "null"); } catch (e) { openSet = null; }
+      if (!Array.isArray(openSet)) openSet = ["ads"];
+      if (!special && mod.key !== "home" && !openSet.includes(mod.key)) openSet.push(mod.key);
       const sb = document.createElement("aside"); sb.className = "sb"; sb.setAttribute("aria-label", "Menu");
       const home = CW.nav[0];
       sb.innerHTML = `<a class="logo" href="01-home.html">${logo(32)}</a>
         <button class="sb-brand" aria-label="Switch brand"><span class="dot" style="background:${brand.color}">${brand.name[0]}</span><span class="col g4" style="gap:0;align-items:flex-start"><b>${brand.name}</b><small dir="auto">${brand.ar}</small></span>${icon("down", 14)}</button>
         <nav class="sb-nav"><a class="sb-mh ${!special && mod.key === "home" ? "on" : ""}" href="${home.pages[0][1]}" style="--mc:var(--m-home)"><i>${icon("home", 17)}</i>Home<kbd>G H</kbd></a>
-        ${CW.nav.slice(1).map((n) => { const open = !special && n.key === mod.key, first = n.pages.find((p) => p[1]);
-          return `<div class="sb-mod ${open ? "open" : ""}" style="--mc:var(${MOD[n.key][2]})"><a class="sb-mh" href="${first ? first[1] : "#"}"><i>${icon(MOD[n.key][0], 17)}</i>${n.label}<span class="chev">${icon("down", 14)}</span></a>
-            ${open ? `<div class="sb-pages">${n.pages.map((p) => `<a class="${p === cur ? "on" : ""} ${p[1] ? "" : "off"}" href="${p[1] || "#"}">${p[0].startsWith("Analyzers") ? `<span class="sub">Analyzers ·</span> ` : ""}${short(p[0])}<kbd>${KEYS[p[0]] || ""}</kbd></a>`).join("")}</div>` : ""}</div>`; }).join("")}</nav>
+        ${CW.nav.slice(1).map((n) => { const here = !special && n.key === mod.key;
+          return `<div class="sb-mod ${openSet.includes(n.key) ? "open" : ""} ${here ? "here" : ""}" data-k="${n.key}" style="--mc:var(${MOD[n.key][2]})"><button class="sb-mh" aria-expanded="${openSet.includes(n.key)}"><i>${icon(MOD[n.key][0], 17)}</i>${n.label}<span class="chev">${icon("down", 14)}</span></button>
+            <div class="sb-pages">${n.pages.map((p) => `<a class="${p === cur ? "on" : ""} ${p[1] ? "" : "off"}" href="${p[1] || "#"}">${p[0].startsWith("Analyzers") ? `<span class="sub">Analyzers ·</span> ` : ""}${short(p[0])}<kbd>${KEYS[p[0]] || ""}</kbd></a>`).join("")}</div></div>`; }).join("")}</nav>
         <div class="sb-foot"><span>Ad data through ${brand.adsThrough}</span><span class="row g6"><kbd>?</kbd> shortcuts</span></div>`;
       b.prepend(sb);
-      document.querySelectorAll('a[href$=".html"]').forEach((a) => a.setAttribute("href", a.getAttribute("href") + "?" + q.toString()));
+      sb.querySelectorAll(".sb-mod > .sb-mh").forEach((h) => h.addEventListener("click", () => { const m = h.parentElement, on = m.classList.toggle("open"); h.setAttribute("aria-expanded", on);
+        try { localStorage.setItem("cw-sb-open", JSON.stringify([...sb.querySelectorAll(".sb-mod.open")].map((x) => x.dataset.k))); } catch (e) {} }));
     }
+    if (q.toString()) document.querySelectorAll('a[href$=".html"]').forEach((a) => a.setAttribute("href", a.getAttribute("href") + "?" + q.toString()));
     /* A platform name standing alone in a cell or label gets its logo in front. */
     const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), hits = [];
     while (tw.nextNode()) { const n = tw.currentNode, k = pkey(n.nodeValue), el = n.parentElement;

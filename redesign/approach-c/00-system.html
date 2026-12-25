@@ -46,7 +46,7 @@ const group = (title, list) => `<div><div class="eyebrow" style="margin:14px 0 8
 const colours = [
   ["Surfaces", [["Page", "#F4F5F7", "#111318"], ["Card", "#FFFFFF", "#1A1D24"], ["Card 2 · rows, inputs", "#F7F8FA", "#20242C"], ["Card 3 · tracks", "#EEF0F4", "#282D37"]]],
   ["Lines and ink", [["Line", "#E7E9EE", "#2A2E38"], ["Line 2", "#D5D9E1", "#3A404C"], ["Ink", "#16181D", "#F2F3F5"], ["Ink 2 · labels", "#646B78", "#A3AAB8"], ["Ink 3 · hints", "#9AA1AD", "#6C7482"]]],
-  ["Accent · one per module", [["Home", "#475569", "#94A3B8"], ["Advertisements", "#6D4AFF", "#8B6FFF", "also the logo"], ["Budget", "#2F7BF6", "#5B9BFF"], ["Store", "#F2762E", "#FF8D4D"], ["Pricing", "#12A27A", "#2CC79A"], ["Admin", "#3F3F46", "#A1A1AA"]]],
+  ["Accent · one per module", [["Home", "#475569", "#94A3B8"], ["Advertisements", "#6D4AFF", "#8B6FFF"], ["Budget", "#2F7BF6", "#5B9BFF"], ["Store", "#F2762E", "#FF8D4D"], ["Pricing", "#12A27A", "#2CC79A"], ["Admin", "#3F3F46", "#A1A1AA"]]],
   ["Meaning", [["Good", "#12A27A", "#2CC79A"], ["Bad", "#E5484D", "#FF6369"], ["Ahead · pace", "#2F7BF6", "#5B9BFF", "never green"], ["Behind · pace", "#E79A1B", "#F0B042", "never red"], ["Warning", "#E79A1B", "#F0B042"]]],
   ["The five platforms", [["Instagram", "#D6409F", "#E85DB5"], ["Facebook", "#3B82F6", "#5B9BFF"], ["TikTok", "#16181D", "#E5E7EB"], ["Snapchat", "#F5C400", "#FFD84A"], ["Google", "#EA4335", "#FF6B5E"]]],
   ["Chart series", [["Series 1", "#6D4AFF", "#8B6FFF"], ["Series 2", "#2F7BF6", "#5B9BFF"], ["Series 3", "#12A27A", "#2CC79A"], ["Series 4", "#F2762E", "#FF8D4D"], ["Series 5", "#D6409F", "#E85DB5"], ["Series 6", "#E79A1B", "#F0B042"], ["Series 7", "#0EA5B7", "#3CC6D6"], ["Series 8", "#8B95A5", "#7C8696"]]],
@@ -120,15 +120,16 @@ app.innerHTML = `
 <section class="card"><div class="eyebrow">Principles</div>
   <p class="lead" style="margin-top:8px"><b>Soft, roomy, one colour per place.</b> Every module owns one accent, so the colour tells you where you are before you read.
   Numbers live in cards with one job each; tables sit in cards too, with no vertical lines and rows of about 52px.
-  The menu is a dock at the bottom centre, so the whole width belongs to the data.
+  The menu is a floating panel on the left: each module opens to its pages, and any number of modules can be open at once. On the phone it becomes a tab bar at the bottom.
+  A platform's name always follows its logo.
   Colour carries meaning only where it must: good and bad for results, <b class="ahead">blue</b> and <b class="behind">amber</b> for pace. A sign, a colour or a position speaks before a label does.</p></section>
 
-<div class="section-title">Logo <small>violet rounded square, a white four-point sparkle, the word “wizard” at weight 800</small></div>
+<div class="section-title">Logo <small>seven bars of data whose tops draw a W, from analytics blue to creative orange, and the word “wizard” at weight 800</small></div>
 <div class="vgrid">
   <div class="v6">${logoPanel("l", "On light")}</div><div class="v6">${logoPanel("d", "On dark")}</div>
   <div class="v12 card"><div class="row wrap g24"><div><div class="eyebrow" style="margin-bottom:8px">Mark</div><div class="logo">${C.logo(56, false)}</div></div><div><div class="eyebrow" style="margin-bottom:8px">Wordmark</div><div class="logo" style="font-size:34px">wizard</div></div>
     <div><div class="eyebrow" style="margin-bottom:8px">Tab icon</div><div style="background:var(--card-3);padding:10px 12px 0;border-radius:14px"><span class="browsertab">${C.logo(16, false)} Sidra · Ads · Wizard <span class="faint">${I("x", 12)}</span></span></div></div>
-    <div class="muted" style="max-width:300px;font-size:13px">Clear space is half the mark on every side. Under 24px the mark goes alone. The mark is never recoloured to a module colour.</div></div></div>
+    <div class="muted" style="max-width:300px;font-size:13px">Clear space is half the mark on every side. Under 24px the mark goes alone. The seven colours are fixed: the mark is never recoloured.</div></div></div>
 </div>
 
 <div class="section-title">Colour <small>every token in both themes, light on the left, dark on the right</small></div>

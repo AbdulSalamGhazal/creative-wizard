@@ -125,7 +125,7 @@
       <div class="card lcard">
         <div class="big">${tile2(k, 112)}</div>
         <div>
-          <h3><span class="n">${i + 7}</span>${name}</h3>
+          <h3><span class="n">${i + 7}</span>${name}${k === "wgrad" ? " " + C.chip("Approved", "green") : ""}</h3>
           <p>${say}</p>
           <div class="lrow">
             <span class="lock">${tile2(k, 36)}wizard</span>
@@ -147,7 +147,7 @@
     <div class="lgrid">${opts2.map(card2).join("")}</div>
     <h2 class="section-title" style="margin:36px 0 14px">One colour</h2>
     <div class="lgrid">${opts.map(card1).join("")}</div>
-    <p class="muted" style="margin-top:20px">The mockups still wear the first logo. Tell me the number and every page follows; I can also adjust one (thicker, a different spark, other colours) or cross two.</p>`;
+    <p class="muted" style="margin-top:20px">Number 18 was approved on 2026-12-25 and every Studio page now wears it. The others are kept as the record of what was considered.</p>`;
   C.shell();
 })();
 </script>

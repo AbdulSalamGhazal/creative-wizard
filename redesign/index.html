@@ -42,7 +42,7 @@
   .frame iframe { border: 0; transform-origin: 0 0; display: block; }
   #intro { padding: 28px 32px; overflow: auto; max-width: 1100px; }
   #intro h2 { font-size: 20px; margin: 0 0 6px; }
-  #intro .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 20px 0; }
+  #intro .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
   #intro .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
   #intro .card h3 { margin: 0 0 6px; font-size: 15px; }
   #intro .card p { margin: 0 0 12px; color: var(--ink2); }
@@ -81,7 +81,7 @@
 <script>
 (function () {
   var S = window.CW_SCREENS, A = window.CW_APPROACHES;
-  var st = { id: "", a: "a", view: "single", device: "desktop", theme: "" };
+  var st = { id: "", a: "c", view: "single", device: "desktop", theme: "" };
   location.hash.slice(1).split("&").forEach(function (kv) { var p = kv.split("="); if (p[0] in st && p[1] !== undefined) st[p[0]] = decodeURIComponent(p[1]); });
   var $ = function (q) { return document.querySelector(q); };
 
@@ -126,7 +126,7 @@
     var stage = $("#stage"), note = $("#note");
     if (!s) {
       note.style.display = "none"; $("#open").style.visibility = "hidden";
-      stage.innerHTML = '<div id="intro"><h2>Three ways Creative Wizard could look</h2>' +
+      stage.innerHTML = '<div id="intro"><h2>Studio is the approved design</h2><p><b>Approved 2026-12-25:</b> approach C · Studio, with the menu on the left (groups open independently), logo 18, and a platform\'s logo before its name. A and B were not chosen and stay here as the record. See README.md in this folder.</p>' +
         "<p>Every function of every page is kept; only the look and the layout change. Each approach is a complete system: its own menu, logo, colours, type, tables and charts. Pick one, or mix parts.</p>" +
         '<div class="cards">' + A.map(function (a) {
           return '<div class="card"><h3>' + (a.label || a.key.toUpperCase()) + " · " + a.name + "</h3><p>" + a.line + '</p><a href="#id=00-system&a=' + a.key + '&view=single">Design system →</a><a href="#id=01-home&a=' + a.key + '&view=single">Start at Home →</a></div>';

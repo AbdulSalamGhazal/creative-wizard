@@ -261,6 +261,5 @@ window.CW_SCREENS = [
 window.CW_APPROACHES = [
   { key: "a", name: "Ledger", line: "Light and editorial. Two-row top menu, no sidebar. Serif headings, hairline tables, thin directly-labelled charts.", theme: "light" },
   { key: "b", name: "Console", line: "Dark, compact, keyboard-first. Icon rail and page list, status bar. Mono figures, grid tables with in-cell bars, stepped charts.", theme: "dark" },
-  { key: "c", name: "Studio", line: "Soft and card-based, one colour per module. Floating dock menu. Large rounded type, row-card tables, filled-area charts.", theme: "light" },
-  { key: "d", label: "C2", name: "Studio, left menu", dir: "c", q: "nav=side", line: "Studio with the menu on the left instead of the dock: a floating panel, modules open to their pages. Everything else is the same.", theme: "light" },
+  { key: "c", name: "Studio · approved", line: "APPROVED 2026-12-25. Soft and card-based, one colour per module. Menu on the left, groups open independently. Large rounded type, row-card tables, filled-area charts, a platform's logo before its name.", theme: "light" },
 ];

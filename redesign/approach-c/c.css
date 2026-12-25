@@ -428,8 +428,10 @@ table.tbl { border-collapse: separate; border-spacing: 0; width: 100%; font-size
   .sb-mh:hover { background: var(--card-2); color: var(--ink); }
   .sb-mh i { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--mc) 12%, transparent); color: var(--mc); flex: none; }
   .sb-mh .chev, .sb-mh kbd { margin-left: auto; color: var(--ink-3); } .sb-mh .chev { transform: rotate(-90deg); }
+  button.sb-mh { width: 100%; border: 0; background: none; cursor: pointer; text-align: left; }
+  .sb-mod:not(.open) > .sb-pages { display: none; }
   .sb-mod.open > .sb-mh, a.sb-mh.on { color: var(--ink); }
-  .sb-mod.open > .sb-mh i, a.sb-mh.on i { background: var(--mc); color: #fff; }
+  .sb-mod.here > .sb-mh i, a.sb-mh.on i { background: var(--mc); color: #fff; }
   a.sb-mh.on { background: color-mix(in srgb, var(--mc) 10%, transparent); }
   .sb-mod.open > .sb-mh .chev { transform: none; }
   .sb-pages { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 8px 21px; padding-left: 13px; border-left: 2px solid color-mix(in srgb, var(--mc) 22%, transparent); }
@@ -441,3 +443,5 @@ table.tbl { border-collapse: separate; border-spacing: 0; width: 100%; font-size
   .sb-pages kbd { margin-left: auto; opacity: 0; font-size: 10px; } .sb-pages a:hover kbd, .sb-pages a.on kbd { opacity: 1; }
   .sb-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 8px 2px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12px; }
 }
+
+[data-theme="dark"] { --logo-tile: #262A33; --logo-edge: #3A3F4B; }
