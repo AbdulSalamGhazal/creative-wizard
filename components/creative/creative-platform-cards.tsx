@@ -4,7 +4,7 @@ import { RateChip } from "@/components/rating/rate-chip";
 import { TrendBadge } from "@/components/trends/launch-fatigue";
 import { PLATFORM_LABEL, type PlatformKey } from "@/lib/palette";
 import { METRIC_LABEL } from "@/lib/metric-labels";
-import { int, roas, usd, usd0 } from "@/lib/format";
+import { int, pct1, roas, usd, usd0 } from "@/lib/format";
 import type { RatableBlock, RatingRules } from "@/lib/rating";
 import type { FatigueAssessment } from "@/lib/launch-fatigue";
 
@@ -27,32 +27,39 @@ export interface CreativePlatformCard {
  * spend first. The cards are leaves — numbers only, no table or chart inside.
  */
 export function CreativePlatformCards({ cards }: { cards: CreativePlatformCard[] }) {
+  const total = cards.reduce((t, c) => t + c.spend, 0);
   return (
-    <div className="grid grid-cols-1 @xl/main:grid-cols-2 @5xl/main:grid-cols-4 gap-3">
+    <div className="grid grid-cols-1 gap-3 @lg/main:grid-cols-[repeat(auto-fit,minmax(11.5rem,1fr))]">
       {cards.map((c) => (
-        <Panel key={c.platform} padding="sm" className="space-y-3 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-            <span className="inline-flex items-center gap-2 text-sm font-medium text-ink whitespace-nowrap">
+        <Panel key={c.platform} className="min-w-0 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
               <PlatformLogo platform={c.platform} />
-              {PLATFORM_LABEL[c.platform]}
+              <span className="truncate">{PLATFORM_LABEL[c.platform]}</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              {c.fatigue && (
-                <TrendBadge
-                  tier={c.fatigue.assessment.tier}
-                  daysSinceLaunch={c.fatigue.daysSinceLaunch}
-                  caughtBy={c.fatigue.assessment.caughtBy}
-                />
-              )}
-              <RateChip block={c.rate.block} rules={c.rate.rules} />
-            </span>
+            <RateChip block={c.rate.block} rules={c.rate.rules} />
           </div>
-          <dl className="grid grid-cols-3 gap-x-3 gap-y-2 tabular-nums">
-            <Figure label={METRIC_LABEL.spend} value={usd0(c.spend)} />
+          <div>
+            <div className="font-display text-2xl leading-tight tabular-nums text-ink">{usd0(c.spend)}</div>
+            <div className="text-xs tabular-nums text-ink-2">{pct1(total > 0 ? c.spend / total : null, 0)} of spend</div>
+          </div>
+          <dl className="space-y-1.5 text-[13px] tabular-nums">
+            <Figure label={METRIC_LABEL.roas} value={roas(c.roas)} />
+            <Figure label={METRIC_LABEL.cpa} value={usd(c.cpa)} />
             <Figure label={METRIC_LABEL.conversions} value={int(c.conversions)} />
             <Figure label={METRIC_LABEL.revenue} value={usd0(c.conversionValue)} />
-            <Figure label={METRIC_LABEL.cpa} value={usd(c.cpa)} />
-            <Figure label={METRIC_LABEL.roas} value={roas(c.roas)} />
+            {c.fatigue && (
+              <Figure
+                label="Fatigue"
+                value={
+                  <TrendBadge
+                    tier={c.fatigue.assessment.tier}
+                    daysSinceLaunch={c.fatigue.daysSinceLaunch}
+                    caughtBy={c.fatigue.assessment.caughtBy}
+                  />
+                }
+              />
+            )}
           </dl>
         </Panel>
       ))}
@@ -60,11 +67,11 @@ export function CreativePlatformCards({ cards }: { cards: CreativePlatformCard[]
   );
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Figure({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-[11px] text-ink-2 truncate">{label}</dt>
-      <dd className="text-sm text-ink truncate">{value}</dd>
+    <div className="flex min-h-6 items-center justify-between gap-2">
+      <dt className="truncate text-ink-2">{label}</dt>
+      <dd className="shrink-0 font-semibold text-ink">{value}</dd>
     </div>
   );
 }

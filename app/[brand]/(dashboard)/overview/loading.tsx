@@ -12,7 +12,7 @@ import {
 export default function OverviewLoading() {
   return (
     <div className="space-y-6">
-      <HeaderSkeleton />
+      <HeaderSkeleton right />
       <FilterBarSkeleton />
       <DashboardMetricsSkeleton />
       <OverviewSectionSkeleton />

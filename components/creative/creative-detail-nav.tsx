@@ -30,24 +30,23 @@ export function CreativeDetailNav({
     <div className="flex items-center justify-between gap-3">
       <Link
         href={backHref}
-        className="inline-flex items-center gap-1 text-xs text-ink-3 hover:text-ink transition-colors"
+        className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink transition-colors"
       >
-        <ArrowLeft className="w-3 h-3" />
+        <ArrowLeft className="w-3.5 h-3.5" />
         Back to Library
       </Link>
 
-      <div className="inline-flex items-center rounded-md border border-line bg-surface">
-        <Pager href={prevHref} dir="prev" />
-        <span className="px-3 text-xs text-ink-2 tabular-nums border-x border-line h-8 inline-flex items-center whitespace-nowrap">
+      <div className="inline-flex items-center gap-2">
+        <span className="whitespace-nowrap text-[13px] tabular-nums text-ink-2">
           {position !== null ? (
             <>
-              <span className="text-ink font-medium">{position}</span>
-              <span className="text-ink-3"> of {int(total)}</span>
+              <span className="font-semibold text-ink">{position}</span> of {int(total)}
             </>
           ) : (
-            <span className="text-ink-3">{int(total)} total</span>
+            <>{int(total)} total</>
           )}
         </span>
+        <Pager href={prevHref} dir="prev" />
         <Pager href={nextHref} dir="next" />
       </div>
     </div>
@@ -57,7 +56,7 @@ export function CreativeDetailNav({
 function Pager({ href, dir }: { href: string | null; dir: "prev" | "next" }) {
   const Icon = dir === "prev" ? ChevronLeft : ChevronRight;
   const label = dir === "prev" ? "Previous creative" : "Next creative";
-  const base = "inline-flex items-center justify-center h-8 w-9 transition-colors";
+  const base = "inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface shadow-1 transition-colors";
   if (!href) {
     return (
       <span

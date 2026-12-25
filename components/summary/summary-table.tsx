@@ -71,6 +71,8 @@ interface Props {
    * the creative showing its split, `rows` that split (built server-side).
    */
   breakdown?: { by: RowBreakdown; open: string | null; rows: CreativeBreakdownRow[] };
+  /** The card's own controls ("Break down by"), beside its title. */
+  toolbar?: React.ReactNode;
   rows: SummaryRow[];
   platforms: string[];
   /** Identity columns to suppress (Creative name is always shown). */
@@ -205,6 +207,7 @@ export function SummaryTable({
   showRate: serverShowRate = true,
   showBlended: serverShowBlended,
   breakdown,
+  toolbar,
 }: Props) {
   const searchParams = useSearchParams();
   const by = breakdown?.by;
@@ -567,15 +570,20 @@ export function SummaryTable({
   const csvContent = rowsToCsv(rows, csvColumns);
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-end gap-1">
-        <DownloadCsvButton
-          csvContent={csvContent}
-          filename={`summary-${todayStamp()}.csv`}
-        />
+    <div className={TABLE_FRAME}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 pb-2 pt-3">
+        <h2 className="text-base font-bold tracking-tight text-ink">All creatives</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          {toolbar}
+          <DownloadCsvButton
+            csvContent={csvContent}
+            filename={`summary-${todayStamp()}.csv`}
+          />
+        </div>
       </div>
+      {/* The corner control anchors to the scroller, so it sits in the
+          table's header row and not in the card's title. */}
       <div className="relative isolate">
-      <div className={TABLE_FRAME}>
       <div className={TABLE_SCROLLER}>
       <table className="soft-table text-[13px] tabular-nums min-w-max">
         {/* Two-row header: top row = group banners; bottom = column labels.
@@ -592,7 +600,7 @@ export function SummaryTable({
               // in THIS row, and a 24px banner would make it straddle both.
               className="sticky left-0 z-30 bg-surface px-3 py-1.5 text-eyebrow text-ink-3 text-left"
             >
-              Creative
+              <span className="sr-only">Creative</span>
             </th>
             {identityCols.length > 1 && (
               <th
@@ -611,13 +619,7 @@ export function SummaryTable({
                     key={g}
                     colSpan={groupColSpan}
                     className={
-                      "px-3 py-1.5 text-eyebrow border-l border-line text-left " +
-                      (isTotal ? "text-ink-2" : "")
-                    }
-                    style={
-                      isTotal
-                        ? undefined
-                        : { color: PLATFORM_COLOR[g as keyof typeof PLATFORM_COLOR] }
+                      "px-1 py-1 text-eyebrow border-l border-line text-left text-ink"
                     }
                     title={
                       isTotal
@@ -625,7 +627,17 @@ export function SummaryTable({
                         : undefined
                     }
                   >
-                    <span className="inline-flex items-center gap-1">
+                    {/* A band in the platform's own colour spans its columns. */}
+                    <span
+                      className="flex h-8 items-center gap-1 rounded-full bg-surface-3 px-2.5"
+                      style={
+                        isTotal
+                          ? undefined
+                          : {
+                              background: `color-mix(in srgb, ${PLATFORM_COLOR[g as keyof typeof PLATFORM_COLOR]} 16%, transparent)`,
+                            }
+                      }
+                    >
                       <button
                         type="button"
                         onClick={() => moveGroup(g, -1)}
@@ -726,14 +738,13 @@ export function SummaryTable({
                             )}
                             title={r.name}
                             className={
-                              "font-mono text-ink text-xs hover:text-brand transition-colors " +
-                              // No pinned WIDTH set? Then cap it on a phone
-                              // anyway: this cell is sticky, and a sticky cell
-                              // wider than the frame stops pinning. A pinned
-                              // width keeps today's behaviour exactly.
+                              "font-semibold text-ink hover:text-module-ink transition-colors " +
+                              // No pinned WIDTH set? Then cap it: this cell is
+                              // sticky, and one 80-character name pushed every
+                              // number off the screen. Dragging widens it.
                               (w
                                 ? "block truncate"
-                                : "block max-w-[9rem] truncate sm:max-w-none")
+                                : "block max-w-[9rem] truncate sm:max-w-[17rem]")
                             }
                           >
                             {r.name}
@@ -879,7 +890,7 @@ export function SummaryTable({
                         key="name"
                         className="px-3 py-2 pl-9 sticky left-0 z-10 bg-surface-2 whitespace-nowrap text-ink-2 tabular-nums"
                       >
-                        <span className="block max-w-[9rem] truncate sm:max-w-none" dir="auto" title={splitLabel(d)}>
+                        <span className="block max-w-[9rem] truncate sm:max-w-[17rem]" dir="auto" title={splitLabel(d)}>
                           {splitLabel(d)}
                         </span>
                       </td>
@@ -935,7 +946,6 @@ export function SummaryTable({
           </tfoot>
         )}
       </table>
-      </div>
       </div>
       {/* The table's own corner control, in its header row — the toolbar's
           Columns pill is gone and so is the slim row it used to own. */}

@@ -1,10 +1,11 @@
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { panelClass } from "@/components/ui/panel";
+import { cn } from "@/lib/utils";
 import { Sparkline } from "@/components/charts/sparkline";
 import { computeDelta, type Delta } from "@/lib/period";
 import { pct, usd, signedPct } from "@/lib/format";
 import { FUNNEL_METRIC_COLOR } from "@/lib/palette";
-import { MetricCard } from "@/components/overview/metric-card";
+import { DoorLink, MetricCard } from "@/components/overview/metric-card";
 import type { DailyRatesRow, Kpis, KpisWithDelta } from "@/db/queries/performance";
 
 type RateKey = "cpm" | "ctr" | "voc" | "cvr";
@@ -29,10 +30,13 @@ export function FunnelRates({
   k,
   kd,
   daily,
+  href,
 }: {
   k: Kpis;
   kd: KpisWithDelta | null;
   daily: DailyRatesRow[];
+  /** Funnel, on the same dates; null for someone it is closed to. */
+  href: string | null;
 }) {
   // Low-traffic days produce garbage rates (1 impression → 100% CTR) that blow
   // up the autoscale and flatten every normal day. Clamp the series to its
@@ -80,51 +84,44 @@ export function FunnelRates({
   ];
 
   return (
-    <Card className="h-full flex flex-col">
-      <CardHeader>
-        <CardTitle
-          className="text-sm"
+    <section className={cn(panelClass(), "flex h-full min-w-0 flex-col gap-3")} aria-labelledby="funnel-rates">
+      <header className="flex items-center justify-between gap-3">
+        <h2
+          id="funnel-rates"
+          className="text-base font-bold tracking-tight text-ink"
           title="Google is excluded — it doesn't report funnel steps."
         >
           Funnel rates
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex-1 grid grid-cols-2 gap-3">
+        </h2>
+        {href && <DoorLink href={href} label="Funnel" />}
+      </header>
+      <div className="grid flex-1 grid-cols-1 gap-2 @xl/main:grid-cols-2 @4xl/main:grid-cols-1">
         {rates.map((r) => {
           const color = COLOR[r.key];
           return (
             // The house tile's quiet variant (R-010): nested in this card, so
-            // borderless; a narrow tile stacks the delta under the label.
+            // borderless, one under another beside the chart.
             <MetricCard
               key={r.key}
               variant="quiet"
+              size="sm"
               label={r.label}
               value={r.value}
               dot={color}
               aside={r.delta ? <Trend delta={r.delta} inverted={r.inverted} /> : null}
               hideBreakdown
-            >
-              <div className="mt-3">
-                <Sparkline
-                  values={series(r.key)}
-                  color={color}
-                  width={260}
-                  height={46}
-                  baseline="data"
-                  responsive
-                />
-              </div>
-            </MetricCard>
+              trend={<Sparkline values={series(r.key)} color={color} height={34} baseline="data" responsive />}
+            />
           );
         })}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
 function Trend({ delta, inverted }: { delta: Delta; inverted?: boolean }) {
   if (delta.mode !== "pct") {
-    return <span className="text-sm text-ink-3">—</span>;
+    return <span className="text-xs text-ink-2">—</span>;
   }
   const p = delta.pct ?? 0;
   const up = p >= 0;
@@ -132,11 +129,11 @@ function Trend({ delta, inverted }: { delta: Delta; inverted?: boolean }) {
   const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
     <span
-      className={`inline-flex items-center gap-0.5 text-sm font-semibold tabular-nums ${
+      className={`inline-flex items-center gap-0.5 text-xs font-semibold tabular-nums ${
         good ? "text-pos" : "text-neg"
       }`}
     >
-      <Icon className="w-4 h-4" />
+      <Icon className="h-3.5 w-3.5" />
       {signedPct(p)}
     </span>
   );

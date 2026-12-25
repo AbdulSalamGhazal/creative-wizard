@@ -10,10 +10,10 @@ import { updateCreativeNotes } from "@/app/actions/creative";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import { useCan } from "@/components/auth/permissions-context";
-import { panelClass } from "@/components/ui/panel";
 
 const MAX = 5000;
 
+/** The notes field of the creative's details card. */
 export function NotesPanel({
   creativeId,
   initialNotes,
@@ -58,16 +58,16 @@ export function NotesPanel({
 
   if (!editing) {
     return (
-      <div className={`${panelClass()} space-y-2`}>
+      <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-medium text-ink">Notes</h2>
+          <h2 className="text-label text-ink-2">Notes</h2>
           {canEdit && (
             <Button
               type="button"
               variant="ghost"
               size="xs"
               onClick={() => setEditing(true)}
-              className="text-ink-3 hover:text-ink"
+              className="text-ink-2 hover:text-ink"
             >
               <Edit3 className="w-3 h-3" />
               Edit
@@ -75,9 +75,9 @@ export function NotesPanel({
           )}
         </div>
         {saved ? (
-          <p className="text-sm text-ink-2 whitespace-pre-wrap">{saved}</p>
+          <p className="whitespace-pre-wrap break-words rounded-md bg-surface-2 px-3 py-2.5 text-sm text-ink" dir="auto">{saved}</p>
         ) : (
-          <p className="text-sm text-ink-3 italic">
+          <p className="text-sm text-ink-2">
             No notes yet — add hooks, variations, briefs, or links.
           </p>
         )}
@@ -86,14 +86,14 @@ export function NotesPanel({
   }
 
   return (
-    <div className={`${panelClass()} space-y-2`}>
+    <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium text-ink">Edit notes</h2>
+        <h2 className="text-label text-ink-2">Edit notes</h2>
         <span
           className={
             value.length > MAX
               ? "text-[11px] text-neg tabular-nums"
-              : "text-[11px] text-ink-3 tabular-nums"
+              : "text-[11px] text-ink-2 tabular-nums"
           }
         >
           {value.length} / {MAX}

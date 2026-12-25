@@ -1,6 +1,6 @@
 import { isoDaysBetween, monthEndIso, monthLabel, monthStartIso, platformSeriesKey, round2, TOTAL_SERIES_KEY } from "@/lib/budget";
 import type { RangeModel } from "@/lib/budget-range";
-import { explicitRange, shiftIso, type DateRangeValue } from "@/lib/date-presets";
+import { BUSINESS_TZ, explicitRange, shiftIso, type DateRangeValue } from "@/lib/date-presets";
 import { STRIP_FILTER_KEYS, VIEW_MARKER_PARAM } from "@/lib/filter-keys";
 import { monthDay } from "@/lib/format";
 import { PAGE_PERMS } from "@/lib/page-gates";
@@ -43,6 +43,14 @@ export function rangeWords({ from, to }: DateRangeValue): string {
   if (from === to) return `${monthDay(from)}, ${from.slice(0, 4)}`;
   if (from.slice(0, 4) === to.slice(0, 4)) return `${monthDay(from)} – ${monthDay(to)}`;
   return `${monthDay(from)}, ${from.slice(0, 4)} – ${monthDay(to)}, ${to.slice(0, 4)}`;
+}
+
+/** "Good morning, Salma": Home's title, by the hour where the business is. */
+export function greeting(name: string | null | undefined, now: Date = new Date()): string {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: BUSINESS_TZ, hour: "2-digit", hourCycle: "h23" }).format(now));
+  const part = hour >= 5 && hour < 12 ? "morning" : hour >= 12 && hour < 17 ? "afternoon" : "evening";
+  const first = name?.trim().split(/\s+/)[0];
+  return `Good ${part}${first ? `, ${first}` : ""}`;
 }
 
 /** What this person sees: each part opens with the page its number comes from. */

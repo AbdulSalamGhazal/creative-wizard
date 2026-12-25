@@ -9,6 +9,7 @@ import {
 } from "@/db/queries/performance";
 import { MetricCard, type BreakdownBar } from "@/components/overview/metric-card";
 import { MetricTileButton } from "@/components/overview/metric-tile-button";
+import { isoDaysBetween } from "@/lib/budget";
 import { computeDelta, deltaVsLabel } from "@/lib/period";
 import { PLATFORM_COLOR, PLATFORM_LABEL, swatchColor } from "@/lib/palette";
 import { int, intCompact, roas, usd, usd0, usdCompact } from "@/lib/format";
@@ -52,6 +53,9 @@ export async function DashboardMetrics({
   // "vs Oct 1 – Oct 7: $10,412" on each delta chip's title (R-050).
   const vs = (previous: string) =>
     kd && filters.from && filters.to ? deltaVsLabel(filters.from, filters.to, previous) : undefined;
+
+  const days = filters.from && filters.to ? isoDaysBetween(filters.from, filters.to).length : 0;
+  const below = `vs previous ${days === 1 ? "day" : `${days} days`}`;
 
   // A pinned platform's breakout — by campaign (the default) or by ad set.
   const isCampaign = dimension !== "platform";
@@ -109,8 +113,8 @@ export async function DashboardMetrics({
   return (
     <div className="space-y-3">
       {/* The tiles are the chart's metric selector (R-070): pressing one
-          plots it in "Performance over time" below. */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          plots it in the chart below. */}
+      <div className="grid grid-cols-2 @xl/main:grid-cols-3 @4xl/main:grid-cols-5 gap-3">
         <MetricTileButton metric="spend" label="Spend">
           <MetricCard
             label="Spend"
@@ -118,6 +122,7 @@ export async function DashboardMetrics({
             icon={DollarSign}
             delta={d?.spend}
             deltaVs={kd ? vs(usd0(kd.previous.spend)) : undefined}
+            deltaBelow={below}
             {...breakdown(shareBars((r) => r.spend, usdCompact))}
             empty={empty}
           />
@@ -129,6 +134,7 @@ export async function DashboardMetrics({
             icon={Target}
             delta={d?.conversions}
             deltaVs={kd ? vs(int(kd.previous.conversions)) : undefined}
+            deltaBelow={below}
             {...breakdown(shareBars((r) => r.conversions, intCompact))}
             empty={empty}
           />
@@ -140,6 +146,7 @@ export async function DashboardMetrics({
             icon={Banknote}
             delta={revenueDelta}
             deltaVs={kd ? vs(usd0(kd.previous.conversionValue)) : undefined}
+            deltaBelow={below}
             {...breakdown(shareBars((r) => r.conversionValue, usdCompact))}
             empty={empty}
           />
@@ -152,6 +159,7 @@ export async function DashboardMetrics({
             delta={d?.cpa}
             deltaInverted
             deltaVs={kd ? vs(usd(kd.previous.cpa)) : undefined}
+            deltaBelow={below}
             {...breakdown(valueBars((r) => r.cpa, usd))}
             empty={empty}
           />
@@ -163,13 +171,14 @@ export async function DashboardMetrics({
             icon={TrendingUp}
             delta={d?.roas}
             deltaVs={kd ? vs(roas(kd.previous.roas)) : undefined}
+            deltaBelow={below}
             {...breakdown(valueBars((r) => r.roas, (v) => roas(v)))}
             empty={empty}
           />
         </MetricTileButton>
       </div>
       {isCampaign && moreCount > 0 && (
-        <p className="text-[11px] text-ink-3">
+        <p className="text-[11px] text-ink-2">
           Showing the top {CAMPAIGN_LIMIT}{" "}
           {dimension === "parent_campaign" ? "campaigns" : "ad sets"} by spend · {moreCount} more
           not shown.

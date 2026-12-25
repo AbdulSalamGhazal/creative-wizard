@@ -5,6 +5,7 @@ import { buildRangeModel, type RangeModelInput } from "@/lib/budget-range";
 import { toldParts, alertKey, alertOf } from "@/lib/home-alerts";
 import {
   budgetWindow,
+  greeting,
   homeAccess,
   homeDays,
   homeRange,
@@ -277,5 +278,13 @@ describe("the alerts", () => {
     expect(at(0.12).parts[0]!.key).toBe(at(0.3).parts[0]!.key);
     expect(at(-0.12).parts[0]!.key).not.toBe(at(0.12).parts[0]!.key);
     expect(at(-0.12).text([]).title).toBe("October 2026 spend is 12% below plan");
+  });
+});
+
+describe("greeting", () => {
+  it("goes by the hour in Riyadh and the first name", () => {
+    expect(greeting("Salma Ghazal", new Date("2026-12-25T04:00:00Z"))).toBe("Good morning, Salma");
+    expect(greeting("Salma", new Date("2026-12-25T09:00:00Z"))).toBe("Good afternoon, Salma");
+    expect(greeting(null, new Date("2026-12-25T21:30:00Z"))).toBe("Good evening");
   });
 });

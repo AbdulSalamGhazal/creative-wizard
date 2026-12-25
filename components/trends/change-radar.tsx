@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { pct, roas, usd } from "@/lib/format";
 import {
   CHANGE_DROP,
+  CHANGE_TIER_TONE,
   CHANGE_WATCH,
   type ChangeAssessment,
   type ChangeMetricDelta,
@@ -37,49 +38,14 @@ export interface ChangeRadarRow {
 
 const TIER_META: Record<
   ChangeTier,
-  {
-    label: string;
-    row: string;
-    badge: string;
-    icon: React.ComponentType<{ className?: string }> | null;
-  }
+  { label: string; icon: React.ComponentType<{ className?: string }> | null }
 > = {
-  drop: {
-    label: "Big drop",
-    row: "border-neg/50 bg-neg/[0.04]",
-    badge: "border-transparent bg-neg/15 text-neg",
-    icon: AlertTriangle,
-  },
-  watch: {
-    label: "Watch",
-    row: "border-warn/40 bg-warn/[0.03]",
-    badge: "border-transparent bg-warn/20 text-warn",
-    icon: Eye,
-  },
-  gone: {
-    label: "Gone",
-    row: "border-line",
-    badge: "border-line bg-surface-2 text-ink-2",
-    icon: ArrowDownRight,
-  },
-  new: {
-    label: "New",
-    row: "border-brand/30",
-    badge: "border-transparent bg-module-soft-2 text-module-ink",
-    icon: Sparkles,
-  },
-  stable: {
-    label: "Stable",
-    row: "border-line",
-    badge: "border-line bg-surface-2 text-ink-3",
-    icon: null,
-  },
-  low: {
-    label: "Low spend",
-    row: "border-line",
-    badge: "border-line bg-surface-2 text-ink-3",
-    icon: null,
-  },
+  drop: { label: "Big drop", icon: AlertTriangle },
+  watch: { label: "Watch", icon: Eye },
+  gone: { label: "Gone", icon: ArrowDownRight },
+  new: { label: "New", icon: Sparkles },
+  stable: { label: "Stable", icon: null },
+  low: { label: "Low spend", icon: null },
 };
 
 const METRIC_LABEL: Record<ChangeMetricKey, string> = {
@@ -108,10 +74,15 @@ function fmtChange(change: number): string {
   return `${change >= 0 ? "+" : "−"}${Math.round(Math.abs(change) * 100)}%`;
 }
 
+const METRICS: ChangeMetricKey[] = ["spend", "roas", "cpa", "ctr", "cvr"];
+/** The wide layout's columns, shared by the header line and every row. */
+const COLS = "@4xl/main:grid @4xl/main:grid-cols-[minmax(0,1fr)_repeat(5,6.5rem)] @4xl/main:items-center @4xl/main:gap-x-3";
+
 /**
- * One sorted, severity-tinted list — the page IS the warning system. Each row:
- * entity identity + the metric that drove the change (left), every key metric
- * with its direction-aware delta vs the prior window (right).
+ * One sorted list — the page IS the warning system. Each row: the verdict, the
+ * entity and the metric that drove the change, then every key metric in its own
+ * column with its direction-aware delta vs the prior window. On a narrow page
+ * the columns fold into a labelled line under the name.
  */
 export function ChangeRadar({ rows }: { rows: ChangeRadarRow[] }) {
   if (rows.length === 0) {
@@ -125,99 +96,111 @@ export function ChangeRadar({ rows }: { rows: ChangeRadarRow[] }) {
   }
 
   return (
-    <div className="space-y-2">
-      {rows.map((r) => {
-        const meta = TIER_META[r.assessment.tier];
-        const TierIcon = meta.icon;
-        const isGone = r.assessment.tier === "gone";
-        const warned =
-          r.assessment.tier === "drop" || r.assessment.tier === "watch";
-        const worst = r.assessment.worst;
-        return (
-          <div
-            key={r.key}
-            className={cn(
-              "rounded-lg border bg-surface p-3.5 flex flex-wrap items-center gap-x-6 gap-y-2.5 transition-colors",
-              meta.row,
-              r.assessment.tier === "low" && "opacity-60",
-            )}
-          >
-            <div className="min-w-[240px] flex-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <Chip className={meta.badge}>
-                  {TierIcon && <TierIcon />}
-                  {meta.label}
-                </Chip>
-                {r.href ? (
-                  <Link
-                    prefetch="intent"
-                    href={r.href}
-                    title={r.label}
-                    className="text-sm font-medium text-ink hover:text-brand transition-colors truncate"
-                  >
-                    {r.label}
-                  </Link>
-                ) : (
-                  <span title={r.label} className="text-sm font-medium text-ink truncate">
-                    {r.platform && <PlatformLogo platform={r.platform} className="mr-1.5" />}
-                    {r.label}
-                  </span>
-                )}
-                {/* What drove the warning — the single loudest deterioration. */}
-                {warned && worst && worst.change !== null && (
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-0.5 text-[11px] tabular-nums whitespace-nowrap shrink-0",
-                      r.assessment.tier === "drop" ? "text-neg" : "text-warn",
-                    )}
-                  >
-                    {worst.change >= 0 ? (
-                      <ArrowUpRight className="w-3 h-3" />
-                    ) : (
-                      <ArrowDownRight className="w-3 h-3" />
-                    )}
-                    {METRIC_LABEL[worst.key]} {fmtChange(worst.change)}
-                  </span>
-                )}
-              </div>
-              <div className="text-[11px] text-ink-3 mt-1.5">
-                {isGone
-                  ? `had ${usd(r.prevSpend)} in the prior window · nothing in this one`
-                  : `${usd(r.curSpend)} spend${
-                      r.share !== null ? ` · ${pct(r.share)} of total` : ""
-                    }`}
-                {r.assessment.tier === "new" && " · no data in the prior window"}
-                {r.sub && ` · ${r.sub}`}
-              </div>
-              {/* Spend-share bar — anchors each row's weight at a glance. */}
-              {!isGone && r.share !== null && (
-                <div className="mt-1.5 h-1 max-w-[240px] rounded-full bg-surface-2 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-brand/60"
-                    style={{ width: `${Math.max(r.share * 100, 1.5)}%` }}
-                  />
-                </div>
+    <div>
+      <div aria-hidden className={cn("hidden px-3 pb-2 text-label text-ink-2", COLS)}>
+        <span>Item</span>
+        {METRICS.map((k) => (
+          <span key={k} className="text-right">
+            {METRIC_LABEL[k]}
+          </span>
+        ))}
+      </div>
+      <ul className="divide-y divide-line">
+        {rows.map((r) => {
+          const meta = TIER_META[r.assessment.tier];
+          const TierIcon = meta.icon;
+          const isGone = r.assessment.tier === "gone";
+          const warned = r.assessment.tier === "drop" || r.assessment.tier === "watch";
+          const worst = r.assessment.worst;
+          const byKey = new Map(r.assessment.metrics.map((m) => [m.key, m]));
+          return (
+            <li
+              key={r.key}
+              className={cn(
+                "space-y-2.5 px-3 py-3 transition-colors hover:bg-surface-2 @4xl/main:space-y-0",
+                COLS,
+                r.assessment.tier === "low" && "opacity-60",
               )}
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {r.assessment.metrics.map((m) => (
-                <MetricChip
-                  key={m.key}
-                  metric={m}
-                  showPrevValue={isGone}
-                  isWorst={warned && worst?.key === m.key}
-                />
-              ))}
-            </div>
-          </div>
-        );
-      })}
+            >
+              <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-x-2">
+                  <Chip tone={CHANGE_TIER_TONE[r.assessment.tier]}>
+                    {TierIcon && <TierIcon />}
+                    {meta.label}
+                  </Chip>
+                  {r.href ? (
+                    <Link
+                      prefetch="intent"
+                      href={r.href}
+                      title={r.label}
+                      dir="auto"
+                      className="min-w-0 truncate text-sm font-semibold text-ink transition-colors hover:text-module-ink"
+                    >
+                      {r.label}
+                    </Link>
+                  ) : (
+                    <span title={r.label} dir="auto" className="min-w-0 truncate text-sm font-semibold text-ink">
+                      {r.platform && <PlatformLogo platform={r.platform} className="mr-1.5" />}
+                      {r.label}
+                    </span>
+                  )}
+                  {/* What drove the warning — the single loudest deterioration. */}
+                  {warned && worst && worst.change !== null && (
+                    <span
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] font-semibold tabular-nums",
+                        r.assessment.tier === "drop" ? "text-neg" : "text-warn",
+                      )}
+                    >
+                      {worst.change >= 0 ? (
+                        <ArrowUpRight className="h-3 w-3" />
+                      ) : (
+                        <ArrowDownRight className="h-3 w-3" />
+                      )}
+                      {METRIC_LABEL[worst.key]} {fmtChange(worst.change)}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] tabular-nums text-ink-2">
+                  {/* Spend share — anchors each row's weight at a glance. */}
+                  {!isGone && r.share !== null && (
+                    <span className="h-1 w-16 overflow-hidden rounded-full bg-surface-3" aria-hidden>
+                      <span
+                        className="block h-full rounded-full bg-brand/60"
+                        style={{ width: `${Math.max(r.share * 100, 1.5)}%` }}
+                      />
+                    </span>
+                  )}
+                  <span>
+                    {isGone
+                      ? `had ${usd(r.prevSpend)} in the prior window · nothing in this one`
+                      : r.share !== null
+                        ? `${pct(r.share)} of spend`
+                        : ""}
+                    {r.assessment.tier === "new" && " · no data in the prior window"}
+                    {r.sub && ` · ${r.sub}`}
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-x-3 gap-y-2 @xl/main:grid-cols-5 @4xl/main:contents">
+                {METRICS.map((k) => {
+                  const m = byKey.get(k);
+                  return m ? (
+                    <MetricCell key={k} metric={m} showPrevValue={isGone} isWorst={warned && worst?.key === k} />
+                  ) : (
+                    <span key={k} />
+                  );
+                })}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
 
-function MetricChip({
+function MetricCell({
   metric,
   showPrevValue,
   isWorst,
@@ -229,69 +212,40 @@ function MetricChip({
 }) {
   const d = metric.deterioration;
   const severity =
-    d !== null && d >= CHANGE_DROP
-      ? "drop"
-      : d !== null && d >= CHANGE_WATCH
-        ? "watch"
-        : "none";
+    d !== null && d >= CHANGE_DROP ? "text-neg" : d !== null && d >= CHANGE_WATCH ? "text-warn" : null;
 
-  // Delta coloring: the ARROW shows the value's direction, the COLOR shows
-  // whether that direction is good (CPA falling = green ↓, ROAS falling =
-  // red ↓). Spend stays informational (muted); tiny moves stay muted too.
+  // The ARROW shows the value's direction, the COLOR whether that direction is
+  // good (CPA falling = green ↓, ROAS falling = red ↓). Spend stays
+  // informational (muted); tiny moves stay muted too.
   const change = metric.change;
-  let deltaClass = "text-ink-3";
-  if (severity === "none" && d !== null && Math.abs(d) >= 0.05) {
-    deltaClass = d < 0 ? "text-pos" : "text-neg/80";
-  }
+  let deltaClass = "text-ink-2";
+  if (d !== null && Math.abs(d) >= 0.05) deltaClass = d < 0 ? "text-pos" : "text-neg";
 
   return (
-    <span
-      className={cn(
-        "inline-flex items-baseline gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] whitespace-nowrap tabular-nums",
-        severity === "drop"
-          ? "border-neg/50 bg-neg/10"
-          : severity === "watch"
-            ? "border-warn/40 bg-warn/10"
-            : "border-line bg-surface-2/40",
-      )}
-    >
-      <span className="text-eyebrow text-ink-3">
-        {METRIC_LABEL[metric.key]}
-      </span>
-      <span
+    <div className="min-w-0 tabular-nums @4xl/main:text-right">
+      <div className="text-[11px] text-ink-2 @4xl/main:sr-only">{METRIC_LABEL[metric.key]}</div>
+      <div
         className={cn(
-          "font-semibold",
-          severity === "drop"
-            ? "text-neg"
-            : severity === "watch"
-              ? "text-warn"
-              : "text-ink",
+          "flex items-center gap-1 text-[13px] font-semibold @4xl/main:justify-end",
+          severity ?? "text-ink",
+          showPrevValue && "font-normal text-ink-2",
         )}
+        title={showPrevValue ? "In the prior window" : undefined}
       >
+        {isWorst && <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />}
         {fmtValue(metric.key, showPrevValue ? metric.prev : metric.cur)}
-      </span>
+      </div>
       {change !== null && !showPrevValue && (
-        <span
+        <div
           className={cn(
-            "inline-flex items-center gap-0.5",
-            severity === "drop"
-              ? "text-neg"
-              : severity === "watch"
-                ? "text-warn"
-                : deltaClass,
+            "flex items-center gap-0.5 text-[11px] @4xl/main:justify-end",
+            severity ?? deltaClass,
           )}
         >
-          {change >= 0 ? (
-            <ArrowUpRight className="w-2.5 h-2.5 self-center" />
-          ) : (
-            <ArrowDownRight className="w-2.5 h-2.5 self-center" />
-          )}
+          {change >= 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
           {fmtChange(change)}
-        </span>
+        </div>
       )}
-      {isWorst && (
-        <AlertTriangle className="w-3 h-3 self-center text-neg shrink-0" />
-      )}
-    </span>
+    </div>
   );
 }

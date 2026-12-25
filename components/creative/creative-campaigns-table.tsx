@@ -17,12 +17,17 @@ import { cn } from "@/lib/utils";
 import type { CampaignMixRow, MixPeriod, PlatformMixRow } from "@/db/queries/performance";
 import { periodLabel, type PeriodBreakdown } from "@/lib/row-breakdown";
 import { funnelTotals, type FunnelTotalsResult } from "@/lib/funnel-totals";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
 
 type Mode = "campaign" | "platform";
 
 interface Props {
+  /** The section's heading, with the row count beside it. */
+  title?: string;
+  /** Controls beside the "By ad set / By platform" switch. */
+  toolbar?: React.ReactNode;
   /** One row per (platform, campaign) this creative ran in. */
   campaigns: CampaignMixRow[];
   /** One row per platform (same metrics aggregated). */
@@ -203,7 +208,7 @@ const DEFAULT_HIDDEN = ["impressions", "clicks", "landingPageViews", "objective"
  * the campaign detail; totals are weighted from sums and identical in both
  * modes. Sort/mode are local (a detail table, per CLAUDE.md).
  */
-export function CreativeCampaignsTable({ campaigns, platforms, subject = "creative", split }: Props) {
+export function CreativeCampaignsTable({ campaigns, platforms, subject = "creative", split, title = "Where it runs", toolbar }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [, startNav] = useNavTransition();
@@ -237,7 +242,7 @@ export function CreativeCampaignsTable({ campaigns, platforms, subject = "creati
         render: (r) => (
           <span className="inline-flex items-center gap-1.5 min-w-0">
             <PlatformLogo platform={r.platform} />
-            <span className="shrink-0 text-eyebrow text-ink-3">
+            <span className="shrink-0 text-xs text-ink-2">
               {PLATFORM_LABEL[r.platform]}
             </span>
             <span
@@ -361,31 +366,26 @@ export function CreativeCampaignsTable({ campaigns, platforms, subject = "creati
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="inline-flex items-center rounded-md border border-line bg-surface-2 p-0.5 text-[11px]">
-          {(
-            [
-              ["campaign", "By ad set"],
-              ["platform", "By platform"],
-            ] as const
-          ).map(([k, l]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => switchMode(k)}
-              className={cn(
-                "px-2.5 h-7 rounded-sm transition-colors",
-                mode === k ? "bg-surface-3 text-ink" : "text-ink-3 hover:text-ink",
-              )}
-            >
-              {l}
-            </button>
-          ))}
+        <h3 className="flex flex-wrap items-baseline gap-x-2 text-base font-bold tracking-tight text-ink">
+          {title}
+          <span className="text-xs font-normal tabular-nums text-ink-2">
+            {mode === "campaign"
+              ? `${campaigns.length} ad set${campaigns.length === 1 ? "" : "s"}`
+              : `${platforms.length} platform${platforms.length === 1 ? "" : "s"}`}
+          </span>
+        </h3>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {toolbar}
+          <SegmentedControl
+            ariaLabel="List by ad set or by platform"
+            value={mode}
+            onChange={switchMode}
+            options={[
+              { value: "campaign", label: "By ad set" },
+              { value: "platform", label: "By platform" },
+            ]}
+          />
         </div>
-        <span className="text-[11px] text-ink-3 tabular-nums">
-          {mode === "campaign"
-            ? `${campaigns.length} ad set${campaigns.length === 1 ? "" : "s"}`
-            : `${platforms.length} platform${platforms.length === 1 ? "" : "s"}`}
-        </span>
       </div>
 
       {mode === "campaign" ? (

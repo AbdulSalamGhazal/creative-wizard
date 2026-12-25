@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   creativeDimensionSpend,
   creativeLeaderboard,
@@ -46,6 +45,7 @@ import { AngleLeaderboard } from "@/components/charts/angle-leaderboard";
 import { StatusFlowGrid } from "@/components/overview/status-flow-grid";
 import { FunnelRates } from "@/components/overview/funnel-rates";
 import { WhatChanged } from "@/components/overview/what-changed";
+import { WhatChangedSkeleton } from "@/components/overview/dashboard-skeletons";
 import {
   RatingMixBars,
   type RatingRow,
@@ -76,15 +76,18 @@ interface Props {
   /** What changed: its list level (`?dim=`) and order (`?changeSort=`). */
   changeDim: ChangeDim;
   changeSort: "worst" | "moved";
+  /** Funnel's address on these dates; null for someone it is closed to. */
+  funnelHref: string | null;
 }
 
 
 /**
  * The lower Overview block: a metric-over-time line chart (metric picker in
- * its header, broken down by platform — or campaign when pinned to one), a row
- * of three mix graphs (Product donut · Type composition · Angle leaderboard),
- * funnel rates beside spend by rating, What changed (2026-12: it replaced Top
- * movers and the Changes page), the status flow, and the top-creatives table.
+ * its header, broken down by platform — or campaign when pinned to one) with
+ * the funnel rates beside it, a row of three mix graphs (Product donut · Type
+ * composition · Angle leaderboard), What changed (2026-12: it replaced Top
+ * movers and the Changes page), the status flow beside spend by rating, and
+ * the top-creatives table.
  * Metric correlations left in 2026-12 (list 1.36).
  */
 export async function OverviewSection({
@@ -96,6 +99,7 @@ export async function OverviewSection({
   kpis: kpisPromise,
   changeDim,
   changeSort,
+  funnelHref,
 }: Props) {
   const hasRange = Boolean(filters.from && filters.to);
   // A pinned platform breaks out one level deeper — by CAMPAIGN (the default)
@@ -284,22 +288,29 @@ export async function OverviewSection({
 
   return (
     <section className="space-y-4">
-      {/* Metric over time */}
-      <MetricOverTimeChart
-        rows={otFiltered}
-        keys={keys}
-        dimension={chartDimension}
-        breakoutNoun={breakoutNoun}
-        dimensionLabel={dimensionLabel}
-        fillFrom={otGroupBounds.fillFrom}
-        fillTo={otGroupBounds.fillTo}
-      />
+      {/* Metric over time, the funnel's four rates beside it */}
+      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-12">
+        <div className="min-w-0 @4xl/main:col-span-8">
+          <MetricOverTimeChart
+            rows={otFiltered}
+            keys={keys}
+            dimension={chartDimension}
+            breakoutNoun={breakoutNoun}
+            dimensionLabel={dimensionLabel}
+            fillFrom={otGroupBounds.fillFrom}
+            fillTo={otGroupBounds.fillTo}
+          />
+        </div>
+        <div className="min-w-0 @4xl/main:col-span-4">
+          <FunnelRates k={k} kd={kd} daily={dailyRates} href={funnelHref} />
+        </div>
+      </div>
 
       {/* Three mix graphs in one row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-3">
         <Card className="h-full flex flex-col">
           <CardHeader>
-            <CardTitle className="text-sm">Product mix</CardTitle>
+            <CardTitle>Spend by product</CardTitle>
           </CardHeader>
           <CardContent className="flex-1 flex flex-col">
             <ProductMixDonut rows={productMixRows} />
@@ -310,23 +321,10 @@ export async function OverviewSection({
           series={typeSeries}
           overallLabel={typeOverallLabel}
           dimension={chartDimension}
-        breakoutNoun={breakoutNoun}
-          dimensionLabel={dimensionLabel}
-        />
-        <AngleLeaderboard rows={angleMixRows} />
-      </div>
-
-      {/* Funnel rates + spend by rating (full row, half each) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <FunnelRates k={k} kd={kd} daily={dailyRates} />
-        <RatingMixBars
-          rows={ratingRows}
-          series={ratingSeries}
-          overallLabel={typeOverallLabel}
-          dimension={chartDimension}
           breakoutNoun={breakoutNoun}
           dimensionLabel={dimensionLabel}
         />
+        <AngleLeaderboard rows={angleMixRows} title="Spend by angle" />
       </div>
 
       {/* What changed — against the window just before (list 1.16–1.26) */}
@@ -343,13 +341,27 @@ export async function OverviewSection({
       )}
 
       {/* Status flow — one diagram per platform (Google aside), or per top
-          campaign when a single platform is filtered */}
-      <StatusFlowGrid
-        scopes={statusScopes}
-        dimension={chartDimension}
-        breakoutNoun={breakoutNoun}
-        hrefs={statusHrefs}
-      />
+          campaign when a single platform is filtered — and spend by rating */}
+      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-12">
+        <div className="min-w-0 @4xl/main:col-span-7">
+          <StatusFlowGrid
+            scopes={statusScopes}
+            dimension={chartDimension}
+            breakoutNoun={breakoutNoun}
+            hrefs={statusHrefs}
+          />
+        </div>
+        <div className="min-w-0 @4xl/main:col-span-5">
+          <RatingMixBars
+            rows={ratingRows}
+            series={ratingSeries}
+            overallLabel={typeOverallLabel}
+            dimension={chartDimension}
+            breakoutNoun={breakoutNoun}
+            dimensionLabel={dimensionLabel}
+          />
+        </div>
+      </div>
 
       {/* Top creatives (title + ranking metric live in its own toolbar; the
           COLUMNS control is in the table's header row, like every table).
@@ -359,17 +371,5 @@ export async function OverviewSection({
         <TopCreativesTable rows={topRows} from={rangeFrom} to={rangeTo} />
       </AdDataGate>
     </section>
-  );
-}
-
-function WhatChangedSkeleton() {
-  return (
-    <div className="space-y-3" aria-hidden>
-      <Skeleton className="h-5 w-40" />
-      <Skeleton className="h-8 w-80 max-w-full" />
-      {Array.from({ length: 4 }, (_, i) => (
-        <Skeleton key={i} className="h-16 w-full" />
-      ))}
-    </div>
   );
 }

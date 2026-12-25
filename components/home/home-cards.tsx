@@ -1,13 +1,12 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
-import Link from "@/components/nav/link";
-import { Hero, platformLabel } from "@/components/budget/budget-shared";
-import { RangeCard, type RangeCardExtras } from "@/components/budget/range-card";
-import type { BreakdownBar } from "@/components/overview/metric-card";
+import { Calculator, MonitorPlay, Store } from "lucide-react";
+import { platformLabel } from "@/components/budget/budget-shared";
+import { Sparkline } from "@/components/charts/sparkline";
+import { MetricCard, type BreakdownBar } from "@/components/overview/metric-card";
+import { SeriesSwatch } from "@/components/platform/platform-logo";
 import { Against } from "@/components/price-structure/results/against";
-import type { RangeCardData } from "@/lib/budget-range";
-import { plural, roas as fmtRoas, sar, usd } from "@/lib/format";
+import { plural, roas as fmtRoas, sar, sar0, usd, usd0 } from "@/lib/format";
 import type { HomeTotals, HomeYesterday } from "@/lib/home";
 import { PLATFORM_COLOR, type PlatformKey } from "@/lib/palette";
 import { cn } from "@/lib/utils";
@@ -31,60 +30,124 @@ export interface CardLink {
 
 /** Each card is null when its page is closed to the viewer. */
 export interface HomeCardsProps {
-  title: string;
   totals: HomeTotals;
-  /** Budget's card, only for someone who may open Budget. */
-  plan: RangeCardData | null;
   yesterday: HomeYesterday | null;
   spend: CardLink | null;
   revenue: CardLink | null;
-  roas: { link: CardLink | null } | null;
+  /** ROAS needs both sides; it sits in the revenue card. */
+  roas: boolean;
   /** `null` figures = the brand has no live pricing setup. */
   cml: { link: CardLink; figures: HomeCmlFigures | null; yesterday: boolean } | null;
+  /** The days' own lines, for the small drawings beside the figures. */
+  trend: { spend: number[]; revenue: number[] };
 }
 
 const COLS: Record<number, string> = {
   1: "",
   2: "@2xl/main:grid-cols-2",
-  3: "@2xl/main:grid-cols-3",
-  4: "@xl/main:grid-cols-2 @5xl/main:grid-cols-4",
+  3: "@2xl/main:grid-cols-2 @4xl/main:grid-cols-3",
 };
 
-/** The brand's four numbers (list 6.2–6.7), each a door to the page it comes from. */
-export function HomeCards(props: HomeCardsProps) {
-  const { title, totals, plan, yesterday: y, spend, revenue, roas, cml } = props;
-  const count = [spend, revenue, roas, cml].filter(Boolean).length;
+/** The brand's numbers (list 6.2–6.7), each a door to the page it comes from. */
+export function HomeCards({ totals, yesterday: y, spend, revenue, roas, cml, trend }: HomeCardsProps) {
+  const count = [spend, revenue, cml].filter(Boolean).length;
+  if (count === 0) return null;
   const partial = y !== null && y.uploaded > 0 && y.uploaded < y.running ? `${y.uploaded} of ${y.running} platforms` : null;
-  // A figure in Budget's words, or bare for someone Budget is closed to.
-  const money = (metric: "spend" | "revenue" | "roas", label: string, value: string, extras: RangeCardExtras) =>
-    plan && (metric === "roas" ? plan.roas.target !== null : plan[metric].bar.plan > 0) ? (
-      <RangeCard metric={metric} title={title} card={plan} fmtSpend={usd} extras={extras} />
-    ) : (
-      <Hero {...extras} label={label} value={value} context={plan ? "no plan for this range" : <>in {title}</>} />
-    );
+  const bars = spendBars(totals);
   return (
-    <div className={cn("grid grid-cols-1 gap-3", COLS[count])}>
-      {spend &&
-        money("spend", "Spend", usd(totals.spend), {
-          aside: <PageLink {...spend} />,
-          bars: spendBars(totals),
-          footer: y && y.running > 0 && (
-            <Yesterday value={y.uploaded > 0 ? usd(y.spendUsd) : null} missing="not uploaded" note={partial} />
-          ),
-        })}
-      {revenue &&
-        money("revenue", "Revenue", sar(totals.revenue), {
-          aside: <PageLink {...revenue} />,
-          footer: y && totals.revenue !== null && <Yesterday value={y.revenueSar === null ? null : sar(y.revenueSar)} missing="no orders in yet" />,
-        })}
-      {roas &&
-        money("roas", "ROAS", fmtRoas(totals.roas), {
-          aside: roas.link && <PageLink {...roas.link} />,
-          footer: y && y.running > 0 && (
-            <Yesterday value={y.roas === null ? null : fmtRoas(y.roas)} missing="ads not all uploaded" />
-          ),
-        })}
+    <div className={cn("grid grid-cols-1 gap-4", COLS[count])}>
+      {spend && (
+        <MetricCard
+          label="Ad spend"
+          icon={MonitorPlay}
+          value={usd0(totals.spend)}
+          valueTitle={usd(totals.spend)}
+          trend={trend.spend.length > 1 && <Sparkline values={trend.spend} color="var(--m-ads)" responsive height={36} />}
+          caption={
+            y &&
+            y.running > 0 && (
+              <Yesterday value={y.uploaded > 0 ? usd0(y.spendUsd) : null} missing="not uploaded" note={partial} />
+            )
+          }
+          hideBreakdown
+          door={spend}
+        >
+          {bars.length > 0 && (
+            <ul className="mt-4 space-y-1 border-t border-line pt-3">
+              {bars.map((b) => (
+                <li key={b.key} className="flex min-h-7 items-center gap-2.5 text-[13px]">
+                  <SeriesSwatch seriesKey={b.key} label={b.label} color={b.color} />
+                  <span className="w-20 shrink-0 truncate font-medium text-ink" title={b.label}>
+                    {b.label}
+                  </span>
+                  <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-3">
+                    <span
+                      className="block h-full rounded-full"
+                      style={{ width: `${Math.max(2, b.fraction * 100)}%`, background: b.color }}
+                    />
+                  </span>
+                  <span className="min-w-16 shrink-0 text-right font-semibold tabular-nums text-ink">{b.display}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </MetricCard>
+      )}
+      {revenue && (
+        <MetricCard
+          label="Store revenue"
+          icon={Store}
+          value={sar0(totals.revenue)}
+          valueTitle={sar(totals.revenue)}
+          trend={trend.revenue.length > 1 && <Sparkline values={trend.revenue} color="var(--m-store)" responsive height={36} />}
+          caption={
+            y &&
+            totals.revenue !== null && (
+              <Yesterday value={y.revenueSar === null ? null : sar0(y.revenueSar)} missing="no orders in yet" />
+            )
+          }
+          hideBreakdown
+          door={revenue}
+        >
+          {roas && (
+            <SecondFigure
+              label="ROAS from store revenue"
+              value={fmtRoas(totals.roas)}
+              besideLabel={y && y.running > 0 ? "Yesterday" : undefined}
+              beside={y && (y.roas === null ? "ads not all uploaded" : fmtRoas(y.roas))}
+            />
+          )}
+        </MetricCard>
+      )}
       {cml && <CmlCard {...cml} />}
+    </div>
+  );
+}
+
+/** The card's second number, under a hairline: its label, and a quieter figure to compare. */
+function SecondFigure({
+  label,
+  value,
+  besideLabel,
+  beside,
+}: {
+  label: string;
+  value: string;
+  besideLabel?: string;
+  beside?: React.ReactNode;
+}) {
+  return (
+    <div className="mt-4 flex items-end justify-between gap-4 border-t border-line pt-3.5">
+      <div className="min-w-0">
+        <div className="text-label text-ink-2">{label}</div>
+        <div className="mt-1 whitespace-nowrap font-display text-3xl leading-none tabular-nums text-ink">{value}</div>
+      </div>
+      {besideLabel && beside && (
+        <div className="min-w-0 text-right">
+          <div className="text-label text-ink-2">{besideLabel}</div>
+          <div className="mt-1 text-base font-semibold leading-tight tabular-nums text-ink">{beside}</div>
+        </div>
+      )}
     </div>
   );
 }
@@ -92,67 +155,75 @@ export function HomeCards(props: HomeCardsProps) {
 const WITHHELD = { cost: "something sold has no cost", products: "an uploaded order lists no products" };
 
 function CmlCard({ link, figures: f, yesterday }: NonNullable<HomeCardsProps["cml"]>) {
-  const aside = <PageLink {...link} />;
   if (!f || !f.hasData || f.withheld) {
     return (
-      <Hero
+      <MetricCard
         label="CML"
-        aside={aside}
+        icon={Calculator}
         value={f?.withheld ? "Incomplete" : "—"}
-        context={!f ? "no live pricing setup yet" : f.withheld ? WITHHELD[f.withheld] : "no orders or ad spend in these dates"}
+        caption={!f ? "no live pricing setup yet" : f.withheld ? WITHHELD[f.withheld] : "no orders or ad spend in these dates"}
+        hideBreakdown
+        door={link}
       />
     );
   }
   return (
-    <Hero
+    <MetricCard
       label="CML"
-      aside={aside}
+      icon={Calculator}
       value={pct1(f.pct)}
-      context={<Against f={{ value: f.pct, plan: f.planPct }} kind="share" />}
-      footer={yesterday && <Yesterday value={f.yesterdayPct === null ? null : pct1(f.yesterdayPct)} missing="not complete yet" />}
+      caption={
+        <>
+          <Against f={{ value: f.pct, plan: f.planPct }} kind="share" />
+          {yesterday && (
+            <span className="block">
+              <Yesterday value={f.yesterdayPct === null ? null : pct1(f.yesterdayPct)} missing="not complete yet" />
+            </span>
+          )}
+        </>
+      }
+      hideBreakdown
+      door={link}
     >
       {f.sar !== null && (
-        <p className="mt-3 text-sm tabular-nums text-ink">
-          {money0(f.sar)} SAR{" "}
-          <span className="text-xs text-ink-3">
-            <Against f={{ value: f.sar, plan: f.planSar }} kind="money" />
-          </span>
-        </p>
+        <>
+          <SecondFigure
+            label="CML in riyals"
+            value={money0(f.sar)}
+            besideLabel={f.planSar !== null ? "Plan" : undefined}
+            beside={f.planSar !== null && money0(f.planSar)}
+          />
+          {f.planSar !== null && (
+            <p className="mt-2 text-xs text-ink-2">
+              <Against f={{ value: f.sar, plan: f.planSar }} kind="money" />
+            </p>
+          )}
+        </>
       )}
       {f.missingAds > 0 && (
         <p className="mt-2 text-xs text-ink-2">{plural(f.missingAds, "day")} without ads left out</p>
       )}
-    </Hero>
-  );
-}
-
-function PageLink({ href, label }: CardLink) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex shrink-0 items-center gap-1 rounded-sm text-xs text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-    >
-      {label}
-      <ArrowRight className="h-3 w-3" aria-hidden />
-    </Link>
+    </MetricCard>
   );
 }
 
 function Yesterday({ value, missing, note }: { value: string | null; missing: string; note?: string | null }) {
   return (
     <span className="tabular-nums">
-      Yesterday <span className="text-ink-2">{value ?? missing}</span>
+      Yesterday <span className="font-semibold text-ink">{value ?? missing}</span>
       {value !== null && note && ` · ${note}`}
     </span>
   );
 }
 
-function spendBars({ parts, spend }: HomeTotals): BreakdownBar[] {
+/** Bars against the largest part, so the biggest fills its track. */
+function spendBars({ parts }: HomeTotals): BreakdownBar[] {
+  const max = Math.max(...parts.map((p) => p.usd), 0);
   return parts.map((p) => ({
     key: p.key,
     label: p.key === "costs" ? "Extra costs" : platformLabel(p.key),
     color: p.key === "costs" ? "var(--ink-3)" : PLATFORM_COLOR[p.key as PlatformKey],
-    fraction: spend ? p.usd / spend : 0,
-    display: usd(p.usd),
+    fraction: max > 0 ? p.usd / max : 0,
+    display: usd0(p.usd),
   }));
 }

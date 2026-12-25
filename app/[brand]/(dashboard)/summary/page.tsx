@@ -233,10 +233,10 @@ export default async function SummaryPage({
         // in the sidebar get the button — the page's own gate, derived.
         rightSlot={
           NAV_ROUTE_GATES["/uploads"].some((p) => can(user, p)) ? (
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="outline">
               <Link href="/uploads">
                 <Upload className="w-4 h-4" />
-                Upload
+                Upload ads
               </Link>
             </Button>
           ) : undefined
@@ -258,20 +258,19 @@ export default async function SummaryPage({
         defaultTo={range.to}
       />
 
-      <div className="flex justify-end">
-        <ParamSwitch
-          param="by"
-          label="Break down by"
-          options={breakdownOptions(ROW_BREAKDOWNS)}
-          value={parsed.by ?? "off"}
-          defaultValue="off"
-          ariaLabel="Break a creative down by day, week, month or ad set"
-        />
-      </div>
-
       {/* A brand with no records at all gets the first-use state (R-003). */}
       <AdDataGate>
         <SummaryTable
+          toolbar={
+            <ParamSwitch
+              param="by"
+              label="Break down by"
+              options={breakdownOptions(ROW_BREAKDOWNS)}
+              value={parsed.by ?? "off"}
+              defaultValue="off"
+              ariaLabel="Break a creative down by day, week, month or ad set"
+            />
+          }
           breakdown={
             parsed.by ? { by: parsed.by, open: openId ?? null, rows: splitRows } : undefined
           }

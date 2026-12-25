@@ -30,7 +30,13 @@ import {
   dashboardFiltersSchema,
 } from "@/validators/filters";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
-import { pickFirst } from "@/lib/url";
+import { pickFirst, withDateRange } from "@/lib/url";
+import { can, requireAuth } from "@/lib/auth";
+import { NAV_ROUTE_GATES, PAGE_PERMS } from "@/lib/page-gates";
+import type { Permission } from "@/lib/permissions";
+import { Upload } from "lucide-react";
+import Link from "@/components/nav/link";
+import { Button } from "@/components/ui/button";
 import { refusePage } from "@/components/layout/access-refused";
 
 const TRAILING_DAYS_DEFAULT = 7; // every Ads page opens on the last 7 days (2026-12)
@@ -50,6 +56,8 @@ export default async function OverviewPage({
   const refused = await refusePage("/overview", "Overview");
   if (refused) return refused;
 
+  const user = await requireAuth();
+  const has = (p: Permission) => can(user, p);
   const params = await searchParams;
   const [products, angles] = await Promise.all([listProducts(), listAllAngles()]);
   // Remembered filters (D20): URL → saved preference → nothing, per key.
@@ -113,7 +121,17 @@ export default async function OverviewPage({
         rightSlot={
           // One platform picked → its breakdowns go one level deeper, and
           // this says (and switches) which level.
-          singlePlatform ? <LevelSwitch level={level} /> : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            {singlePlatform && <LevelSwitch level={level} />}
+            {NAV_ROUTE_GATES["/uploads"].some(has) && (
+              <Button asChild variant="outline">
+                <Link href="/uploads">
+                  <Upload className="h-4 w-4" />
+                  Upload ads
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       />
       <FilterStrip
@@ -143,6 +161,9 @@ export default async function OverviewPage({
           kpis={kpis}
           changeDim={changeDim}
           changeSort={changeSort}
+          funnelHref={
+            has(PAGE_PERMS["/funnel"]) ? withDateRange("/funnel", pickFirst(params.from), pickFirst(params.to)) : null
+          }
         />
       </Suspense>
     </PageShell>

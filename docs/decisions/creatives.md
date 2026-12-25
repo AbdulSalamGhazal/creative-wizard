@@ -131,6 +131,11 @@ as it stood before the restructure.*
   `angle-multi-select.tsx` (a Popover dropdown), and the launch date uses a
   Calendar popover. It is called "Launch date" everywhere (2026-12; the
   creative page said "Publish date").
+  **Layout (Studio, 2026-12-25):** ONE details card holds the fields, the notes
+  and "Status on each platform"; each platform's Terminate / Bring back opens
+  the same dialog with that platform already changed, so nothing is written
+  before Apply. Under it the Results card (dates, Excluded, five tiles, Rate),
+  then the chart, the platform cards, viewers, fatigue and where it runs.
 
 ### Priority ≠ Rate
 

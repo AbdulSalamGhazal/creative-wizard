@@ -54,6 +54,16 @@ export const CHANGE_DROP = 0.5;
  *  makes ratios swing wildly (the 630× ROAS lesson). */
 export const CHANGE_SPEND_FLOOR = 150;
 
+/** The tag's tone (a `Chip` tone), one per tier. */
+export const CHANGE_TIER_TONE = {
+  drop: "neg",
+  watch: "warn",
+  gone: "neutral",
+  new: "info",
+  stable: "pos",
+  low: "outline",
+} as const satisfies Record<ChangeTier, string>;
+
 /** Sort rank: loudest problems first. */
 export const CHANGE_TIER_ORDER: Record<ChangeTier, number> = {
   drop: 0,

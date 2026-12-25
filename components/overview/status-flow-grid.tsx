@@ -8,7 +8,7 @@ import {
 } from "@/lib/creative-status";
 import { int } from "@/lib/format";
 import Link from "@/components/nav/link";
-import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
+import { PLATFORM_LABEL } from "@/lib/palette";
 import type {
   CreativeStatusTransitions,
   StatusFlowScope,
@@ -17,10 +17,10 @@ import type {
 // SVG coordinate space (scales to its cell width via viewBox), so the 10-unit
 // labels render at 10px only when a cell is ~234px wide. The grid's columns
 // follow the CARD's width (container query), never the viewport: one column
-// until two cells fit at ≥234px (@lg, 32rem), four only from @5xl (64rem) —
+// until two cells fit at ≥234px (@lg, 32rem) —
 // a 2-up row on a phone drew the labels at ~6px (R-014, 2026-11).
 const W = 234;
-const H = 235;
+const H = 140;
 const PAD = 12;
 const LABEL_W = 70;
 const NODE_W = 11;
@@ -90,7 +90,7 @@ function StatusFlowDiagram({ data }: { data: CreativeStatusTransitions }) {
 
   if (total === 0) {
     return (
-      <div className="h-[140px] flex items-center justify-center text-ink-3 text-[11px] border border-dashed border-line rounded-md">
+      <div className="h-[140px] flex items-center justify-center text-ink-2 text-[11px] border border-dashed border-line rounded-md">
         No status changes here
       </div>
     );
@@ -129,7 +129,7 @@ function StatusFlowDiagram({ data }: { data: CreativeStatusTransitions }) {
 }
 
 /**
- * Four status-flow diagrams in one row — one per platform (Instagram / Facebook
+ * Four status-flow diagrams, two by two — one per platform (Instagram / Facebook
  * / TikTok / Snapchat) by default, or one per top-spend campaign when a single
  * platform is filtered. No all-platforms roll-up, so the "Pause → New" illusion
  * (an artifact of squashing 5 platforms into one word) can't appear.
@@ -151,16 +151,11 @@ export function StatusFlowGrid({
     dimension === "platform"
       ? PLATFORM_LABEL[key as keyof typeof PLATFORM_LABEL] ?? key
       : key;
-  const colorFor = (key: string) =>
-    dimension === "platform"
-      ? PLATFORM_COLOR[key as keyof typeof PLATFORM_COLOR] ?? "var(--ink-2)"
-      : "var(--ink-2)";
-
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
-        <CardTitle className="text-sm">Status flow</CardTitle>
-        <span className="text-[11px] text-ink-3 font-normal">
+        <CardTitle>Status flow</CardTitle>
+        <span className="text-[11px] text-ink-2 font-normal">
           {dimension === "campaign" ? `top ${breakoutNoun}s · ` : "by platform · "}
           start of period → now
         </span>
@@ -172,7 +167,7 @@ export function StatusFlowGrid({
           </div>
         ) : (
           <div className="@container">
-          <div className="grid grid-cols-1 @lg:grid-cols-2 @5xl:grid-cols-4 gap-x-4 gap-y-5">
+          <div className="grid grid-cols-1 @lg:grid-cols-2 gap-x-4 gap-y-4">
             {scopes.map((sc) => (
               <div key={sc.key} className="min-w-0">
                 {hrefs?.[sc.key] ? (
@@ -187,8 +182,7 @@ export function StatusFlowGrid({
                   </Link>
                 ) : (
                   <span
-                    className="block truncate text-xs font-semibold"
-                    style={{ color: colorFor(sc.key) }}
+                    className="block truncate text-xs font-semibold text-ink"
                     title={labelFor(sc.key)}
                   >
                     {dimension === "platform" && <PlatformLogo platform={sc.key} className="mr-1.5" />}

@@ -16,15 +16,19 @@ import {
   CreativeAnalyticsBody,
   CreativePager,
   CreativeRecordsActivity,
+  CreativeResults,
+  creativeAnalytics,
 } from "@/components/creative/creative-detail-sections";
 import {
   AnalyticsBodySkeleton,
   PagerSkeleton,
   RecordsActivitySkeleton,
+  ResultsSkeleton,
 } from "@/components/creative/creative-detail-skeletons";
 import { AnalyticsDateFilter } from "@/components/creative/analytics-date-filter";
 import { NotesPanel } from "@/components/creative/notes-panel";
 import { CommentAnchor } from "@/components/comments/comment-anchor-context";
+import { Panel } from "@/components/ui/panel";
 import { PageShell } from "@/components/layout/page-shell";
 import { refusePage } from "@/components/layout/access-refused";
 import { defaultDateRange } from "@/lib/date-presets";
@@ -155,6 +159,15 @@ export default async function CreativeDetailPage({
   ]);
   const status = statusFor(sMap, creative.id);
 
+  // ONE read for the Results card and everything under it.
+  const analytics = creativeAnalytics({
+    creativeId: creative.id,
+    range,
+    includeExcluded: inc,
+    isVideo: creative.type === "video",
+    split: rowSplitSchema.parse({ by: pickFirst(sp.by), open: pickFirst(sp.open) }),
+  });
+
   const filterCtx = buildQuery(sp, FILTER_KEYS);
   const navQuery = buildQuery(sp, [...FILTER_KEYS, "from", "to"]);
   const backHref = filterCtx ? `/library?${filterCtx}` : "/library";
@@ -175,26 +188,22 @@ export default async function CreativeDetailPage({
       </Suspense>
 
       {/* ─────────── Information ─────────── */}
-      <section className="space-y-6">
-        <CreativeDetailHeader
-          creative={creative}
-          status={status}
-          terminated={terminated}
-          allAngles={allAngles}
-          products={products}
-        />
-        <NotesPanel creativeId={creative.id} initialNotes={creative.notes} />
-      </section>
+      <CreativeDetailHeader
+        creative={creative}
+        status={status}
+        terminated={terminated}
+        allAngles={allAngles}
+        products={products}
+        notes={<NotesPanel creativeId={creative.id} initialNotes={creative.notes} />}
+      />
 
-      {/* ─────────── Analytics (body streamed) ───────────
-          No frame of its own (R-075): its KPI tiles, charts and tables are
-          cards already, and a panel around them cost a phone 16-24px a side.
-          The header row is the grouping — the campaign page's section heading
-          style (R-048), the controls on its right; the picker is the range's
-          one display (R-044). */}
-      <section className="space-y-6">
-        <div className="flex items-center justify-between gap-3 flex-wrap border-b border-line pb-3">
-          <h2 className="text-label text-ink-3">Analytics</h2>
+      {/* ─────────── Results (streamed) ───────────
+          The card holds the dates and the headline tiles; the chart, the
+          platform cards and the tables below are cards of their own, never
+          nested in it (R-075). The picker is the range's one display (R-044). */}
+      <Panel className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-bold tracking-tight text-ink">Results</h2>
           {/* Wraps: at 375px the toggle + date (322px) ran past the edge. */}
           <div className="flex flex-wrap items-center gap-2">
             {/* Into Compare with this creative as side A (R-045), and onto
@@ -215,16 +224,13 @@ export default async function CreativeDetailPage({
           </div>
         </div>
 
-        <Suspense fallback={<AnalyticsBodySkeleton />}>
-          <CreativeAnalyticsBody
-            creativeId={creative.id}
-            range={range}
-            includeExcluded={inc}
-            isVideo={creative.type === "video"}
-            split={rowSplitSchema.parse({ by: pickFirst(sp.by), open: pickFirst(sp.open) })}
-          />
+        <Suspense fallback={<ResultsSkeleton />}>
+          <CreativeResults data={analytics} />
         </Suspense>
-      </section>
+      </Panel>
+      <Suspense fallback={<AnalyticsBodySkeleton />}>
+        <CreativeAnalyticsBody data={analytics} />
+      </Suspense>
 
       {/* ─────────── Records · Activity · Danger zone (streamed) ─────────── */}
       <Suspense fallback={<RecordsActivitySkeleton />}>

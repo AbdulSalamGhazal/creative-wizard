@@ -1,4 +1,3 @@
-import { DollarSign, Target, Banknote, Receipt, TrendingUp } from "lucide-react";
 import {
   campaignMix,
   campaignMixPeriods,
@@ -13,6 +12,8 @@ import { rulesForScope } from "@/lib/rating";
 import { assessFatigue, combinePlatformFatigue } from "@/lib/launch-fatigue";
 import { RateChip } from "@/components/rating/rate-chip";
 import { InfoTip } from "@/components/ui/info-tip";
+import { PlatformLogo } from "@/components/platform/platform-logo";
+import { PLATFORM_LABEL } from "@/lib/palette";
 import {
   CreativePlatformCards,
   type CreativePlatformCard,
@@ -61,6 +62,9 @@ import { DangerZone } from "@/components/ui/callout";
 
 type Range = { from: string; to: string };
 
+/** A section's heading, above cards that stand on the page. */
+const SECTION = "text-base font-bold tracking-tight text-ink";
+
 /** Prev / next over the Library's sequence for the filters in the URL. */
 export async function CreativePager({
   name,
@@ -92,11 +96,11 @@ export async function CreativePager({
 }
 
 /**
- * Inside the Analytics card: the headline tiles (the Dashboard's five, with
- * period-over-period deltas, total-only), the over-time chart and the
- * campaigns table.
+ * Everything the results read, in ONE batch: the page starts it and hands the
+ * promise to `CreativeResults` (the tiles, inside the Results card) and
+ * `CreativeAnalyticsBody` (the chart and tables below it).
  */
-export async function CreativeAnalyticsBody({
+export async function creativeAnalytics({
   creativeId,
   range,
   includeExcluded,
@@ -193,6 +197,32 @@ export async function CreativeAnalyticsBody({
       };
     });
 
+  return {
+    kd,
+    cards,
+    groupBounds,
+    dailyRows,
+    fatigue,
+    fatigueTotal,
+    video,
+    byCampaign,
+    byPlatform,
+    openAdSet,
+    periods,
+    split,
+    range,
+    overall: {
+      block: fairTests.total.get(creativeId),
+      rules: rulesForScope(ratingConfig, "total"),
+    },
+  };
+}
+
+type Analytics = Promise<Awaited<ReturnType<typeof creativeAnalytics>>>;
+
+/** The Results card's body: the five headline tiles, then the Rate, overall and per platform. */
+export async function CreativeResults({ data }: { data: Analytics }) {
+  const { kd, cards, overall, range } = await data;
   // Revenue's delta isn't in the delta bundle, so derive it like the Dashboard does.
   const k = kd.current;
   const d = kd.delta;
@@ -201,35 +231,56 @@ export async function CreativeAnalyticsBody({
   const vs = (previous: string) =>
     deltaVsLabel(range.from, range.to, previous);
   const p = kd.previous;
+  const tile = { variant: "quiet", size: "sm", hideBreakdown: true } as const;
 
   return (
     <>
       <div className="grid grid-cols-2 @xl/main:grid-cols-3 @4xl/main:grid-cols-5 gap-3">
-        <MetricCard label="Spend" value={usd0(k.spend)} icon={DollarSign} delta={d.spend} deltaVs={vs(usd0(p.spend))} hideBreakdown />
-        <MetricCard label="Conversions" value={int(k.conversions)} icon={Target} delta={d.conversions} deltaVs={vs(int(p.conversions))} hideBreakdown />
-        <MetricCard label="Revenue" value={usd0(k.conversionValue)} icon={Banknote} delta={revenueDelta} deltaVs={vs(usd0(p.conversionValue))} hideBreakdown />
-        <MetricCard label="CPA" value={usd(k.cpa)} icon={Receipt} delta={d.cpa} deltaInverted deltaVs={vs(usd(p.cpa))} hideBreakdown />
-        <MetricCard label="ROAS" value={roas(k.roas)} icon={TrendingUp} delta={d.roas} deltaVs={vs(roas(p.roas))} hideBreakdown />
+        <MetricCard {...tile} label="Spend" value={usd0(k.spend)} delta={d.spend} deltaVs={vs(usd0(p.spend))} />
+        <MetricCard {...tile} label="Conversions" value={int(k.conversions)} delta={d.conversions} deltaVs={vs(int(p.conversions))} />
+        <MetricCard {...tile} label="Revenue" value={usd0(k.conversionValue)} delta={revenueDelta} deltaVs={vs(usd0(p.conversionValue))} />
+        <MetricCard {...tile} label="CPA" value={usd(k.cpa)} delta={d.cpa} deltaInverted deltaVs={vs(usd(p.cpa))} />
+        <MetricCard {...tile} label="ROAS" value={roas(k.roas)} delta={d.roas} deltaVs={vs(roas(p.roas))} />
       </div>
-
       {cards.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-medium text-ink">Platforms</h3>
-            {/* The creative's overall Rate, on the Ads Total's scope and the
-                default rules (4.15). */}
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-2">
-              All platforms
-              <RateChip
-                block={fairTests.total.get(creativeId)}
-                rules={rulesForScope(ratingConfig, "total")}
-              />
-            </span>
-          </div>
-          <CreativePlatformCards cards={cards} />
+        // The overall Rate, on the Ads Total's scope and the default rules
+        // (4.15), then each platform's by its own.
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-2">
+          <span className="inline-flex items-center gap-2">
+            <span className="text-label">Rate</span>
+            <RateChip block={overall.block} rules={overall.rules} />
+          </span>
+          {cards.length > 1 &&
+            cards.map((c) => (
+              <span key={c.platform} className="inline-flex items-center gap-1.5">
+                <PlatformLogo platform={c.platform} />
+                <span className="sr-only">{PLATFORM_LABEL[c.platform]}</span>
+                <RateChip block={c.rate.block} rules={c.rate.rules} />
+              </span>
+            ))}
         </div>
       )}
+    </>
+  );
+}
 
+/** Under the Results card: over time, each platform, viewers, fatigue and where it runs. */
+export async function CreativeAnalyticsBody({ data }: { data: Analytics }) {
+  const {
+    cards,
+    groupBounds,
+    dailyRows,
+    fatigue,
+    fatigueTotal,
+    video,
+    byCampaign,
+    byPlatform,
+    openAdSet,
+    periods,
+    split,
+  } = await data;
+  return (
+    <>
       <CreativePerfLineChart
         title="Performance over time"
         rows={dailyRows}
@@ -237,8 +288,17 @@ export async function CreativeAnalyticsBody({
         fillTo={groupBounds.fillTo}
       />
 
+      {cards.length > 0 && (
+        <div className="space-y-3">
+          <h3 className={SECTION}>Each platform, side by side</h3>
+          <CreativePlatformCards cards={cards} />
+        </div>
+      )}
+
+      {video && <CreativeViewers funnel={video} />}
+
       <div className="space-y-3">
-        <h3 className="inline-flex items-center gap-1 text-sm font-medium text-ink">
+        <h3 className={`inline-flex items-center gap-1.5 ${SECTION}`}>
           Fatigue
           <InfoTip label="How fatigue is read">
             ROAS in days 1–7, 8–30 and 31–90 after the launch on each platform,
@@ -261,11 +321,9 @@ export async function CreativeAnalyticsBody({
         />
       </div>
 
-      {video && <CreativeViewers funnel={video} />}
-
-      <div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-medium text-ink">Ad sets</h3>
+      <CreativeCampaignsTable
+        title="Where it runs"
+        toolbar={
           <ParamSwitch
             param="by"
             label="Break down by"
@@ -274,13 +332,11 @@ export async function CreativeAnalyticsBody({
             defaultValue="off"
             ariaLabel="Break an ad set down by day, week or month"
           />
-        </div>
-        <CreativeCampaignsTable
-          campaigns={byCampaign}
-          platforms={byPlatform}
-          split={split?.by ? { by: split.by, open: openAdSet, periods } : undefined}
-        />
-      </div>
+        }
+        campaigns={byCampaign}
+        platforms={byPlatform}
+        split={split?.by ? { by: split.by, open: openAdSet, periods } : undefined}
+      />
     </>
   );
 }
@@ -294,7 +350,7 @@ export async function CreativeAnalyticsBody({
 function CreativeViewers({ funnel }: { funnel: Awaited<ReturnType<typeof creativeVideoFunnel>> }) {
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-medium text-ink">Viewers</h3>
+      <h3 className={SECTION}>Viewers</h3>
       {funnel.v2s > 0 ? (
         <div className="grid grid-cols-1 @3xl/main:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-3">
           <div className="grid grid-cols-3 @3xl/main:grid-cols-1 gap-3">
@@ -343,7 +399,7 @@ export async function CreativeRecordsActivity({
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
               <h2 className="text-sm font-medium text-ink">Delete this creative</h2>
-              <p className="text-xs text-ink-3 mt-0.5 max-w-xl">
+              <p className="text-xs text-ink-2 mt-0.5 max-w-xl">
                 Permanently removes the creative, its angles, and all{" "}
                 {int(deletionSummary.records)} of its performance
                 records. This can&apos;t be undone and affects no other creative.

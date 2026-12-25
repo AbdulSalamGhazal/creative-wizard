@@ -31,7 +31,7 @@ export function useDashboardMetric(): [
 /**
  * A KPI tile that is also the chart's metric selector (R-070): pressing it
  * plots that metric in "Performance over time" below; the selected tile wears
- * the brand border. The tile itself (a server-rendered MetricCard) is the
+ * an accent ring. The tile itself (a server-rendered MetricCard) is the
  * child, so the tile looks exactly like every other KPI tile.
  */
 export function MetricTileButton({
@@ -62,10 +62,10 @@ export function MetricTileButton({
       onClick={() => setMetric(metric)}
       onKeyDown={onKeyDown}
       className={cn(
-        "min-w-0 cursor-pointer rounded-lg text-left [&>div]:h-full [&>div]:transition-colors",
+        "min-w-0 cursor-pointer rounded-lg text-left [&>div]:h-full [&>div]:transition-shadow",
         pressed
-          ? "[&>div]:border-brand"
-          : "hover:[&>div]:border-line-2",
+          ? "ring-2 ring-module"
+          : "hover:[&>div]:shadow-2",
       )}
     >
       {children}

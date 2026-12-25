@@ -5,9 +5,6 @@ import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "@/lib/brand-nav";
 import {
   CalendarDays,
-  Film,
-  Image as ImageIcon,
-  Layers,
   Check,
   Loader2,
   RotateCcw,
@@ -52,9 +49,11 @@ import { actionSettled } from "@/lib/router-queue";
 import { toastActionFailure } from "@/lib/action-toast";
 import { useCan } from "@/components/auth/permissions-context";
 import { creativeTypeEnum } from "@/lib/enums";
-import { ALL_PLATFORMS, PLATFORM_COLOR } from "@/lib/palette";
+import { ALL_PLATFORMS } from "@/lib/palette";
 import { isoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { panelClass } from "@/components/ui/panel";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { StagePicker } from "@/components/creative/stage-picker";
 import { PriorityControl } from "@/components/creative/priority-control";
 import type { CreativeDetail } from "@/db/queries/creatives";
@@ -71,12 +70,6 @@ const TYPE_LABEL: Record<Type, string> = {
   video: "Video",
   image: "Image",
   slides: "Slides",
-};
-
-const TYPE_ICON: Record<Type, React.ComponentType<{ className?: string }>> = {
-  video: Film,
-  image: ImageIcon,
-  slides: Layers,
 };
 
 // Local-date <-> ISO helpers (avoid UTC off-by-one on the calendar).
@@ -141,6 +134,7 @@ export function CreativeDetailHeader({
   terminated,
   allAngles,
   products,
+  notes,
 }: {
   creative: CreativeDetail;
   /** Dynamic status (general + per-platform), computed by the page. */
@@ -149,6 +143,8 @@ export function CreativeDetailHeader({
   terminated: Platform[];
   allAngles: string[];
   products: Array<{ id: string; name: string }>;
+  /** The notes field, which saves on its own. */
+  notes?: React.ReactNode;
 }) {
   const router = useRouter();
   const canEdit = useCan("creative.edit");
@@ -253,19 +249,19 @@ export function CreativeDetailHeader({
       </button>
     </span>
   ) : isPending || waiting ? (
-    <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-3">
+    <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-2">
       <Loader2 className="w-3 h-3 animate-spin" />
       Saving…
     </span>
   ) : savedOnce ? (
-    <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-3" role="status">
+    <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-2" role="status">
       <Check className="w-3 h-3" />
       Saved
     </span>
   ) : null;
 
   return (
-    <div className="@container space-y-4">
+    <div className={cn(panelClass(), "@container space-y-5")}>
       {/* Leaving before a change reached the server asks first (the house guard). */}
       <UnsavedChangesGuard
         dirty={canEdit && dirty}
@@ -276,7 +272,7 @@ export function CreativeDetailHeader({
       {/* Two columns by the BLOCK's width, not the viewport's: with the
           comment panel docked the page is narrow. A small thumbnail column so
           the fields get the width, and the block stays short (4.7). */}
-      <div className="grid grid-cols-1 @[40rem]:grid-cols-[160px_1fr] gap-5">
+      <div className="grid grid-cols-1 @[40rem]:grid-cols-[180px_1fr] gap-6">
         {/* Thumbnail + source link */}
         <div className="space-y-1.5 max-w-[260px]">
           <ThumbnailUpload
@@ -337,7 +333,7 @@ export function CreativeDetailHeader({
           </Field>
 
           {/* Product · Type · Launch date · Priority */}
-          <div className="grid grid-cols-1 @[28rem]:grid-cols-2 @[56rem]:grid-cols-4 gap-x-6 gap-y-4">
+          <div className="grid grid-cols-1 @[28rem]:grid-cols-2 @[56rem]:grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-6 gap-y-4">
             <Field label="Product" htmlFor={`${fid}-product`}>
               <Select
                 value={draft.productId}
@@ -357,29 +353,17 @@ export function CreativeDetailHeader({
               </Select>
             </Field>
 
-            <Field label="Type" htmlFor={`${fid}-type`}>
-              <Select
+            <Field label="Type">
+              <SegmentedControl
+                ariaLabel="Type"
                 value={draft.type}
-                onValueChange={(v) => set("type", v as Type)}
-                disabled={locked}
-              >
-                <SelectTrigger id={`${fid}-type`} className="h-8 text-xs w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {creativeTypeEnum.map((t) => {
-                    const Icon = TYPE_ICON[t];
-                    return (
-                      <SelectItem key={t} value={t} className="text-xs">
-                        <span className="inline-flex items-center gap-2">
-                          <Icon className="w-3 h-3" />
-                          {TYPE_LABEL[t]}
-                        </span>
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
+                onChange={(v) => set("type", v)}
+                options={creativeTypeEnum.map((t) => ({
+                  value: t,
+                  label: TYPE_LABEL[t],
+                  disabled: locked,
+                }))}
+              />
             </Field>
 
             {/* Launch date — one name everywhere (2026-12) */}
@@ -465,23 +449,24 @@ export function CreativeDetailHeader({
             </Field>
           </div>
 
-          {/* Per-platform status + termination lever */}
-          <PlatformStatusSection
-            creativeId={creative.id}
-            perPlatform={status.perPlatform}
-            terminated={terminated}
-          />
+          {notes}
         </div>
       </div>
+
+      {/* Per-platform status + termination lever */}
+      <PlatformStatusSection
+        creativeId={creative.id}
+        perPlatform={status.perPlatform}
+        terminated={terminated}
+      />
     </div>
   );
 }
 
 /**
- * Per-platform status rows + the manual Terminate / Reactivate lever. Each
- * platform with presence (it ran or is terminated) shows its derived status
- * badge and a button to flip its termination. A creative with no presence at
- * all reads "New" and shows a short note instead of controls.
+ * Status on each platform: its derived status and the manual Terminate / Bring
+ * back lever. The button opens the dialog with that platform already flipped,
+ * so nothing changes before Apply.
  */
 function PlatformStatusSection({
   creativeId,
@@ -494,50 +479,48 @@ function PlatformStatusSection({
 }) {
   const canEdit = useCan("creative.edit");
   const [open, setOpen] = useState(false);
+  const [flip, setFlip] = useState<Platform | null>(null);
 
   return (
-    <Field label="Platform status">
-      {/* All 5 platforms in one row, compact chips. */}
-      <div className="flex flex-wrap gap-2">
+    <section className="space-y-3 border-t border-line pt-4" aria-labelledby="platform-status">
+      <h2 id="platform-status" className="text-base font-bold tracking-tight text-ink">
+        Status on each platform
+      </h2>
+      <ul className="grid grid-cols-1 gap-2 @[40rem]:grid-cols-2 @[56rem]:grid-cols-3">
         {ALL_PLATFORMS.map((p) => {
-          const s = perPlatform[p];
-          const color = PLATFORM_COLOR[p];
+          const ended = terminated.includes(p);
           return (
-            <div
-              key={p}
-              className="flex items-center gap-2 rounded-md border border-line bg-surface pl-2.5 pr-3 py-1.5"
-              style={{ borderLeftColor: color, borderLeftWidth: 3 }}
-            >
-              <span style={{ color }}>
-                <PlatformName platform={p} className="text-xs font-medium" />
-              </span>
-              <StatusBadge status={s ?? "new"} />
-            </div>
+            <li key={p} className="flex min-h-11 items-center gap-3 rounded-md bg-surface-2 py-1.5 pl-3 pr-1.5">
+              <PlatformName platform={p} className="w-24 shrink-0 text-[13px] font-semibold text-ink" />
+              <StatusBadge status={perPlatform[p] ?? "new"} />
+              {canEdit && (
+                <Button
+                  type="button"
+                  variant={ended ? "outline" : "ghost"}
+                  size="xs"
+                  className="ml-auto text-ink-2 hover:text-ink"
+                  onClick={() => {
+                    setFlip(p);
+                    setOpen(true);
+                  }}
+                >
+                  {ended ? "Bring back" : "Terminate"}
+                </Button>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ul>
       {canEdit && (
-        <>
-          <div className="pt-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => setOpen(true)}
-              className="text-[11px] text-ink-3 hover:text-neg -ml-2"
-            >
-              Terminate / reactivate…
-            </Button>
-          </div>
-          <TerminationDialog
-            creativeId={creativeId}
-            terminated={terminated}
-            open={open}
-            onOpenChange={setOpen}
-          />
-        </>
+        <TerminationDialog
+          creativeId={creativeId}
+          terminated={terminated}
+          flip={flip}
+          open={open}
+          onOpenChange={setOpen}
+        />
       )}
-    </Field>
+    </section>
   );
 }
 
@@ -550,11 +533,14 @@ function PlatformStatusSection({
 function TerminationDialog({
   creativeId,
   terminated,
+  flip,
   open,
   onOpenChange,
 }: {
   creativeId: string;
   terminated: Platform[];
+  /** The platform whose button opened it: arrives already changed. */
+  flip: Platform | null;
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
@@ -564,8 +550,14 @@ function TerminationDialog({
 
   // Re-sync when the dialog (re)opens or the server state changes.
   useEffect(() => {
-    if (open) setPicked(new Set(terminated));
-  }, [open, terminated]);
+    if (!open) return;
+    const next = new Set(terminated);
+    if (flip) {
+      if (next.has(flip)) next.delete(flip);
+      else next.add(flip);
+    }
+    setPicked(next);
+  }, [open, terminated, flip]);
 
   const toggle = (p: Platform) => {
     setPicked((prev) => {

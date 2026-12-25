@@ -71,8 +71,8 @@ export function HomeBrands({ rows, see }: { rows: HomeBrandRow[]; see: HomeAcces
   const hideable = columns.filter((c) => !c.pinned).map((c) => c.key);
   const cols = useTableColumns({ tableKey: TABLE_KEYS.HOME_BRANDS, hideable, defaults: hideable });
   return (
-    <section className="space-y-2" aria-labelledby="home-brands">
-      <h2 id="home-brands" className="text-sm font-medium text-ink">
+    <section className="min-w-0 space-y-3 @4xl/main:col-span-7" aria-labelledby="home-brands">
+      <h2 id="home-brands" className="text-base font-bold tracking-tight text-ink">
         Your brands
       </h2>
       <DataTable<HomeBrandRow>

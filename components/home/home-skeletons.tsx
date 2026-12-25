@@ -1,18 +1,18 @@
-import { ChartCardSkeleton, KpiRowSkeleton } from "@/components/layout/page-skeletons";
+import { ChartCardSkeleton } from "@/components/layout/page-skeletons";
 import { panelClass } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 export function HomeAttentionSkeleton() {
   return (
-    <div className={panelClass({ padding: "none" })}>
-      <div className="border-b border-line px-4 py-2.5">
-        <Skeleton className="h-5 w-32" />
-      </div>
-      <div className="space-y-3 px-4 py-3">
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-4/5" />
-        <Skeleton className="h-4 w-3/5" />
-      </div>
+    <div className={cn(panelClass(), "min-w-0 space-y-4 @4xl/main:col-span-5")}>
+      <Skeleton className="h-5 w-36" />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex items-center gap-3">
+          <Skeleton className="h-8 w-8 rounded-sm" />
+          <Skeleton className="h-8 flex-1" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -20,10 +20,29 @@ export function HomeAttentionSkeleton() {
 export function HomeFiguresSkeleton() {
   return (
     <>
-      <KpiRowSkeleton count={4} cols="grid-cols-1 @xl/main:grid-cols-2 @5xl/main:grid-cols-4" />
-      <div className="grid gap-4 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @4xl/main:items-start">
-        <HomeAttentionSkeleton />
-        <ChartCardSkeleton />
+      <div className="grid grid-cols-1 gap-4 @2xl/main:grid-cols-2 @4xl/main:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className={cn(panelClass(), "space-y-4")}>
+            <div className="flex items-center gap-2.5">
+              <Skeleton className="h-8 w-8 rounded-sm" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+            <Skeleton className="h-10 w-40" />
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-12 @4xl/main:items-start">
+        <div className="min-w-0 @4xl/main:col-span-8">
+          <ChartCardSkeleton />
+        </div>
+        <div className={cn(panelClass(), "min-w-0 space-y-5 @4xl/main:col-span-4")}>
+          <Skeleton className="h-5 w-24" />
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-16 w-full" />
+          ))}
+        </div>
       </div>
     </>
   );

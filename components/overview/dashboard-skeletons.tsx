@@ -43,7 +43,7 @@ export function MetricCardSkeleton({ bars = 3 }: { bars?: number }) {
 export function DashboardMetricsSkeleton() {
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 @xl/main:grid-cols-3 @4xl/main:grid-cols-5 gap-3">
         {Array.from({ length: 5 }).map((_, i) => (
           <MetricCardSkeleton key={i} />
         ))}
@@ -66,35 +66,53 @@ function CardSkeleton({ body, title = "w-32" }: { body: string; title?: string }
   );
 }
 
+/** What changed: one card, a title line and its rows. */
+export function WhatChangedSkeleton() {
+  return (
+    <div className={`${panelClass()} space-y-4`} aria-hidden>
+      <div className="flex flex-wrap justify-between gap-3">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-8 w-80 max-w-full rounded-full" />
+      </div>
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Skeleton key={i} className="h-12 w-full" />
+      ))}
+    </div>
+  );
+}
+
 /**
- * The overview, section by section: the over-time chart, the three mixes,
- * funnel rates + spend by rating, What changed, the status flow, and the
- * top-creatives table — each near the height it renders at (2026-12 order;
- * the real sections vary a little with the data, the skeleton doesn't). The
- * tiles above are exact, which is what keeps the page from jumping when the
- * overview lands below them.
+ * The overview, section by section: the over-time chart beside the funnel
+ * rates, the three mixes, What changed, the status flow beside spend by
+ * rating, and the top-creatives table — each near the height it renders at.
+ * The tiles above are exact, which is what keeps the page from jumping when
+ * the overview lands below them.
  */
 export function OverviewSectionSkeleton() {
   return (
     <section className="space-y-4" aria-hidden>
-      <CardSkeleton body="h-[404px] lg:h-[302px]" title="w-44" />
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <CardSkeleton body="h-[222px] lg:h-[230px]" title="w-24" />
-        <CardSkeleton body="h-[207px] lg:h-[230px]" title="w-24" />
+      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-12">
+        <div className="@4xl/main:col-span-8">
+          <CardSkeleton body="h-[404px] sm:h-[382px]" title="w-44" />
+        </div>
+        <div className="@4xl/main:col-span-4">
+          <CardSkeleton body="h-[382px]" title="w-28" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-3">
+        <CardSkeleton body="h-[230px]" title="w-24" />
+        <CardSkeleton body="h-[230px]" title="w-24" />
         <CardSkeleton body="h-[230px]" title="w-28" />
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <CardSkeleton body="h-[155px] lg:h-[359px]" title="w-28" />
-        <CardSkeleton body="h-[351px] lg:h-[359px]" title="w-36" />
+      <WhatChangedSkeleton />
+      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-12">
+        <div className="@4xl/main:col-span-7">
+          <CardSkeleton body="h-[440px]" title="w-24" />
+        </div>
+        <div className="@4xl/main:col-span-5">
+          <CardSkeleton body="h-[351px] lg:h-[440px]" title="w-36" />
+        </div>
       </div>
-      <div className="space-y-3">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="h-8 w-80 max-w-full" />
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-16 w-full" />
-        ))}
-      </div>
-      <CardSkeleton body="h-[599px] lg:h-[491px]" title="w-24" />
       <div className={`${panelClass()} space-y-3`}>
         <Skeleton className="h-4 w-40" />
         {Array.from({ length: 8 }).map((_, i) => (

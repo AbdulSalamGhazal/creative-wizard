@@ -1,6 +1,8 @@
 import { homeBrandFigures, homeCml, homeFacts, homeMoney } from "@/db/queries/home";
 import { can, requireAuth } from "@/lib/auth";
 import { shiftIso, type DateRangeValue } from "@/lib/date-presets";
+import { latestCoverage } from "@/lib/budget";
+import { monthDay } from "@/lib/format";
 import { homeTotals, rangeWords, type HomeAccess } from "@/lib/home";
 import { factsWanted, homeItems, visibleHomeItems } from "@/lib/home-attention";
 import { PAGE_PERMS } from "@/lib/page-gates";
@@ -11,6 +13,7 @@ import { HomeAttentionList } from "./home-attention-list";
 import { HomeBrands } from "./home-brands";
 import { HomeCards, type CardLink } from "./home-cards";
 import { HomeChart } from "./home-chart";
+import { HomePlan } from "./home-plan";
 
 /**
  * Home's streamed parts. Each reads only what the viewer may open, so a number
@@ -43,13 +46,27 @@ function doors(has: Has, { from, to }: DateRangeValue) {
       [PAGE_PERMS["/store/orders"], { href: `/store/orders${dates}`, label: "Orders" }],
       [PAGE_PERMS["/budget"], budget],
     ]),
-    roas: pick([[PAGE_PERMS["/budget"], budget]]),
+    plan: budget.href,
     cml: { href: `/price-structure/results${dates}`, label: "Results" },
   };
 }
 
-/** The four numbers and the chart under them. */
-export async function HomeFigures({ range, today, see, children }: HomePartProps & { children: React.ReactNode }) {
+/** "Sidra · Dec 1 – Dec 25 · ads through Dec 24 · store through Dec 25": whose page, and how fresh. */
+export async function HomeFacts({ brand: name, range, today, see }: Omit<HomePartProps, "query"> & { brand: string }) {
+  const money = see.spend || see.revenue ? await homeMoney(await getActiveAccountId(), range, today) : null;
+  const ads = see.spend && money ? latestCoverage(money.model.coverage) : null;
+  const store = see.revenue ? (money?.model.storeHorizon ?? null) : null;
+  return (
+    <>
+      <bdi>{name}</bdi> · {rangeWords(range)}
+      {ads && <> · ads through {monthDay(ads)}</>}
+      {store && <> · store through {monthDay(store)}</>}
+    </>
+  );
+}
+
+/** The numbers, then the chart beside the plan. */
+export async function HomeFigures({ range, today, see }: HomePartProps) {
   const [user, brand] = await Promise.all([requireAuth(), getActiveAccountId()]);
   const [money, cml] = await Promise.all([
     see.spend || see.revenue ? homeMoney(brand, range, today) : null,
@@ -58,17 +75,16 @@ export async function HomeFigures({ range, today, see, children }: HomePartProps
   const links = doors((p) => can(user, p), range);
   const none = { spend: null, revenue: null, roas: null, parts: [] };
   const all = money ? homeTotals(money.model, see.plan) : none;
+  const known = (pick: "spendUsd" | "revenueSar") => (money?.days ?? []).flatMap((d) => d[pick] ?? []);
   return (
     <>
       <HomeCards
-        title={money?.month ?? rangeWords(range)}
         totals={{
           spend: see.spend ? all.spend : null,
           revenue: see.revenue ? all.revenue : null,
           roas: see.spend && see.revenue ? all.roas : null,
           parts: see.spend ? all.parts : [],
         }}
-        plan={see.plan && money ? money.model.card : null}
         yesterday={
           money?.yesterday
             ? {
@@ -81,25 +97,32 @@ export async function HomeFigures({ range, today, see, children }: HomePartProps
         }
         spend={see.spend ? links.spend : null}
         revenue={see.revenue ? links.revenue : null}
-        roas={see.spend && see.revenue ? { link: links.roas } : null}
+        roas={see.spend && see.revenue}
         cml={see.cml ? { link: links.cml, figures: cml, yesterday: range.to >= shiftIso(today, -1) } : null}
+        trend={{ spend: see.spend ? known("spendUsd") : [], revenue: see.revenue ? known("revenueSar") : [] }}
       />
-      <div className="grid gap-4 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @4xl/main:items-start">
-        {children}
-        {money && (
-          <HomeChart
-            days={money.days.map((d) => ({
-              ...d,
-              spendUsd: see.spend ? d.spendUsd : null,
-              revenueSar: see.revenue ? d.revenueSar : null,
-            }))}
-            rate={money.rate}
-            spend={see.spend}
-            revenue={see.revenue}
-            today={today}
-          />
-        )}
-      </div>
+      {money && (
+        <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-12 @4xl/main:items-start">
+          <div className={see.plan ? "min-w-0 @4xl/main:col-span-8" : "min-w-0 @4xl/main:col-span-12"}>
+            <HomeChart
+              days={money.days.map((d) => ({
+                ...d,
+                spendUsd: see.spend ? d.spendUsd : null,
+                revenueSar: see.revenue ? d.revenueSar : null,
+              }))}
+              rate={money.rate}
+              spend={see.spend}
+              revenue={see.revenue}
+              today={today}
+            />
+          </div>
+          {see.plan && (
+            <div className="min-w-0 @4xl/main:col-span-4">
+              <HomePlan title={money.month ?? rangeWords(range)} card={money.model.card} href={links.plan} />
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

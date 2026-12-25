@@ -1,5 +1,7 @@
 import { SeriesSwatch } from "@/components/platform/platform-logo";
+import { ArrowRight } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
+import Link from "@/components/nav/link";
 import { DeltaBadge } from "@/components/kpi/delta-badge";
 import type { Delta } from "@/lib/period";
 import { cn } from "@/lib/utils";
@@ -26,14 +28,15 @@ export interface BreakdownBar {
  * (measured, rounded up): a tabular digit is 0.7em, a `,` or `.` 0.41em, a `%`
  * 1.07em. One average per character let "$86,897" out of a phone's tile.
  * Because it's a `min()`, anything that already fits still renders at exactly
- * `max`.
+ * `max`. `beside` is what a drawing next to the figure takes from the width.
  */
-export function displayValueFontSize(value: string, max = "2.6rem"): string {
+export function displayValueFontSize(value: string, max = "2.6rem", beside?: string): string {
   let ems = 0;
   for (const ch of value) {
     ems += /\d/.test(ch) ? 0.7 : /[.,]/.test(ch) ? 0.41 : /\s/.test(ch) ? 0.25 : ch === "%" ? 1.07 : 0.75;
   }
-  return `min(${max}, 100cqi / ${Math.max(1, ems).toFixed(2)})`;
+  const room = beside ? `(100cqi - ${beside})` : "100cqi";
+  return `min(${max}, ${room} / ${Math.max(1, ems).toFixed(2)})`;
 }
 
 /** The tile frame, shared with its skeletons so a stream-in never jumps. */
@@ -82,6 +85,9 @@ export function MetricCard({
   size = "md",
   valueTitle,
   figure,
+  trend,
+  deltaBelow,
+  door,
   children,
 }: {
   label: string;
@@ -129,6 +135,12 @@ export function MetricCard({
    * instead of shrinking.
    */
   figure?: ReactNode;
+  /** A small line drawn beside the figure; a narrow tile drops it. */
+  trend?: ReactNode;
+  /** Put the delta under the figure, with these words after it ("vs previous 7 days"). */
+  deltaBelow?: string;
+  /** The page the figure comes from: a link at the foot of the tile. */
+  door?: { href: string; label: string };
   /** Rich content under the figure — Budget's pace bar + verdict, a sparkline. */
   children?: ReactNode;
 }) {
@@ -166,7 +178,7 @@ export function MetricCard({
             </span>
           </div>
           {aside}
-          {delta && !empty ? (
+          {delta && !empty && !deltaBelow ? (
             <DeltaBadge delta={delta} inverted={deltaInverted} vs={deltaVs} />
           ) : null}
         </div>
@@ -175,17 +187,27 @@ export function MetricCard({
             {figure}
           </div>
         ) : (
-          <div
-            className={cn(
-              "font-display leading-none tabular-nums text-ink whitespace-nowrap",
-              size === "sm" ? "mt-1.5" : "mt-2",
-            )}
-            style={{
-              fontSize: displayValueFontSize(value, size === "sm" ? "1.6rem" : "2.6rem"),
-            }}
-            title={valueTitle}
-          >
-            {value}
+          <div className={cn("flex items-end justify-between gap-3", size === "sm" ? "mt-1.5" : "mt-2 min-h-[2.6rem]")}>
+            <div
+              className="font-display leading-none tabular-nums text-ink whitespace-nowrap [--trend:0px] @min-[17rem]:[--trend:7.5rem]"
+              style={{
+                fontSize: displayValueFontSize(
+                  value,
+                  size === "sm" ? "1.6rem" : "2.6rem",
+                  trend ? "var(--trend)" : undefined,
+                ),
+              }}
+              title={valueTitle}
+            >
+              {value}
+            </div>
+            {trend && <div className="hidden w-[6.5rem] shrink-0 @min-[17rem]:block">{trend}</div>}
+          </div>
+        )}
+        {deltaBelow && delta && !empty && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <DeltaBadge delta={delta} inverted={deltaInverted} vs={deltaVs} />
+            <span className="text-[11px] text-ink-2">{deltaBelow}</span>
           </div>
         )}
         {hasCaption && <p className="mt-1.5 text-xs text-ink-2">{caption}</p>}
@@ -226,6 +248,22 @@ export function MetricCard({
         </ul>
       )}
       {footer && <div className="text-xs text-ink-2">{footer}</div>}
+      {door && <DoorLink {...door} className="mt-auto pt-1" />}
+    </div>
+  );
+}
+
+/** "Ads overview →": the page a card's figures come from, at its foot. */
+export function DoorLink({ href, label, className }: { href: string; label: string; className?: string }) {
+  return (
+    <div className={cn("flex", className)}>
+      <Link
+        href={href}
+        className="inline-flex items-center gap-1.5 rounded-sm text-[13px] font-semibold text-module-ink no-underline hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        {label}
+        <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+      </Link>
     </div>
   );
 }

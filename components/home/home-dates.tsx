@@ -2,7 +2,6 @@
 
 import { useSearchParams } from "next/navigation";
 import { DateRangePicker } from "@/components/filters/date-range-picker";
-import { FilterShell } from "@/components/filters/filter-shell";
 import { useRouter } from "@/lib/brand-nav";
 import type { DateRangeValue } from "@/lib/date-presets";
 import { useNavTransition } from "@/lib/nav-progress";
@@ -16,25 +15,19 @@ export function HomeDates({ from, to, resolved }: { from: string | null; to: str
   const sp = useSearchParams();
   const [, startNav] = useNavTransition();
   return (
-    <FilterShell
-      filters={[]}
-      tier1={({ fullWidth }) => (
-        <DateRangePicker
-          from={from}
-          to={to}
-          fallback={resolved}
-          fullWidth={fullWidth}
-          hidePresets={["lifetime"]}
-          onChange={(f, t) => {
-            const p = new URLSearchParams(sp.toString());
-            for (const [k, v] of [["from", f], ["to", t]] as const) {
-              if (v) p.set(k, v);
-              else p.delete(k);
-            }
-            startNav(() => router.push(`?${p.toString()}`, { scroll: false }));
-          }}
-        />
-      )}
+    <DateRangePicker
+      from={from}
+      to={to}
+      fallback={resolved}
+      hidePresets={["lifetime"]}
+      onChange={(f, t) => {
+        const p = new URLSearchParams(sp.toString());
+        for (const [k, v] of [["from", f], ["to", t]] as const) {
+          if (v) p.set(k, v);
+          else p.delete(k);
+        }
+        startNav(() => router.push(`?${p.toString()}`, { scroll: false }));
+      }}
     />
   );
 }

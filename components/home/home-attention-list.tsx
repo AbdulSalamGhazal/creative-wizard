@@ -1,6 +1,17 @@
 "use client";
 
-import { ArrowRight, CircleCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Calculator,
+  CircleCheck,
+  CircleDollarSign,
+  PieChart,
+  ShoppingBag,
+  Tag,
+  Upload,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "@/components/nav/link";
 import { platformLabel, toneText } from "@/components/budget/budget-shared";
 import { panelClass } from "@/components/ui/panel";
@@ -12,38 +23,55 @@ import { orderMoment } from "@/lib/order-moment";
 import { HOME_ITEM_HREF, type HomeItem } from "@/lib/home-attention";
 import { cn } from "@/lib/utils";
 
+const ICON: Record<HomeItem["kind"], LucideIcon> = {
+  orders: ShoppingBag,
+  ads: Upload,
+  cost: Tag,
+  off_plan: CircleDollarSign,
+  cml: Calculator,
+  share: PieChart,
+  tired: Zap,
+};
+
 /** What needs action now, most important first (list 6.9–6.11); each line opens the page that settles it. */
 export function HomeAttentionList({ items }: { items: HomeItem[] }) {
   return (
-    <section className={panelClass({ padding: "none" })} aria-labelledby="home-attention">
-      <header className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-        <h2 id="home-attention" className="text-sm font-medium text-ink">
+    <section className={cn(panelClass({ padding: "none" }), "min-w-0 p-2 @4xl/main:col-span-5")} aria-labelledby="home-attention">
+      <header className="flex items-center gap-2 px-3 pb-2 pt-3">
+        <h2 id="home-attention" className="text-base font-bold tracking-tight text-ink">
           Needs attention
         </h2>
-        {items.length > 0 && <span className="text-xs tabular-nums text-ink-3">{items.length}</span>}
+        {items.length > 0 && <span className="text-xs tabular-nums text-ink-2">{items.length}</span>}
       </header>
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 px-4 py-3 text-sm text-ink-2">
+        <p className="flex items-center gap-2 px-3 pb-3 pt-1 text-sm text-ink-2">
           <CircleCheck className="h-4 w-4 shrink-0 text-ink-3" aria-hidden />
           Nothing to act on right now.
         </p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul>
           {items.map((item) => {
             const { lead, detail, action } = row(item);
+            const Icon = ICON[item.kind];
             return (
               <li key={item.kind}>
                 <Link
                   href={HOME_ITEM_HREF[item.kind]}
-                  className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm transition-colors hover:bg-surface-2"
+                  className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors hover:bg-surface-2"
                 >
-                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <span className="font-medium text-ink">{lead}</span>
-                    <span className="min-w-0 text-ink-2">{detail}</span>
+                  <span
+                    aria-hidden
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-surface-3 text-ink-2"
+                  >
+                    <Icon className="h-4 w-4" />
                   </span>
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs text-ink-2">
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <span className="block font-semibold text-ink">{lead}</span>
+                    <span className="block text-[13px] text-ink-2">{detail}</span>
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-module-ink">
                     {action}
-                    <ArrowRight className="h-3 w-3" aria-hidden />
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                   </span>
                 </Link>
               </li>
