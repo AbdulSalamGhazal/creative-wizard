@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, Plus, Trash2, X } from "lucide-react";
+import { Check, Lock, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -290,10 +290,13 @@ function Toggle({
     >
       <span
         className={cn(
-          "h-3.5 w-3.5 rounded-sm border",
-          on ? "border-transparent bg-brand" : "border-line-2",
+          "flex size-[18px] shrink-0 items-center justify-center rounded-xs border-[1.5px]",
+          on ? "border-transparent bg-brand text-primary-foreground" : "border-line-2",
         )}
-      />
+        aria-hidden
+      >
+        {on && <Check className="size-3" />}
+      </span>
       {label}
     </button>
   );

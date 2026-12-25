@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "@/lib/brand-nav";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { Check, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -155,14 +155,14 @@ export function StoreUploadPanel({
         >
           <span
             className={cn(
-              "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
+              "flex size-[18px] shrink-0 items-center justify-center rounded-xs border-[1.5px]",
               upsert
                 ? "border-transparent bg-brand text-primary-foreground"
                 : "border-line-2",
             )}
             aria-hidden
           >
-            {upsert && <CheckCircle2 className="h-3 w-3" />}
+            {upsert && <Check className="size-3" />}
           </span>
           Upsert — update orders that already exist (instead of erroring)
         </button>
