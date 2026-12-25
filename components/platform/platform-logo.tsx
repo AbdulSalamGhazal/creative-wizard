@@ -57,7 +57,9 @@ export function PlatformLogo({
       style={{ background: TILE[platform], color: markColor(platform), borderRadius: "30%" }}
       aria-hidden
     >
-      <svg viewBox="0 0 24 24" className="h-[68%] w-[68%]" fill="currentColor" focusable="false">
+      {/* `size-` and `text-` in the class opt out of the menus' own icon rule,
+          which would grey the mark and stretch it to 16px. */}
+      <svg viewBox="0 0 24 24" className="size-[68%] text-inherit" fill="currentColor" focusable="false">
         <path d={PLATFORM_MARK[platform]} />
       </svg>
     </span>
