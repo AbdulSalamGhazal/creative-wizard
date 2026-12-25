@@ -1,6 +1,5 @@
 import { listAllMappings, type MappingRow } from "@/db/queries/platforms";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
-import { PlatformLogo } from "@/components/platform/platform-logo";
 import { MappingAddForm } from "@/components/platform/mapping-add-form";
 import { MappingRemoveButton } from "@/components/platform/mapping-remove-button";
 import {
@@ -12,14 +11,14 @@ import { CopyColumnNames } from "@/components/platform/copy-column-names";
 import { missingColumnNames } from "@/db/queries/brands";
 import { getActiveAccountId, listAccounts } from "@/lib/tenant";
 import { PlatformsAdmin } from "@/components/platform/platforms-admin";
+import { Chip } from "@/components/ui/chip";
 import { panelClass } from "@/components/ui/panel";
 import { MappingPlatformSwitch } from "@/components/platform/mapping-platform-switch";
 
 /**
- * The CSV-mapping surface: per-platform readiness up top (the former separate
- * "Platforms" tab, merged in during the 2026-09 IA pass) followed by the
- * per-platform header editors it summarises. Lives on the Uploads page —
- * mapping is upload configuration, so it sits with the uploads it governs.
+ * Ads settings → Column names, in the settings pattern of its sibling tabs:
+ * a card of platforms with each one's readiness, then a card with one
+ * platform's header candidates at a time.
  */
 export async function MappingsAdmin() {
   const [rows, brands, acct] = await Promise.all([
@@ -35,109 +34,95 @@ export async function MappingsAdmin() {
   });
 
   // One platform at a time (R-081): every panel renders here, the switch
-  // shows one. The tab is capped at the admin lane (max-w-4xl) like the
-  // Store's config tabs.
+  // shows one.
   const panels = ALL_PLATFORMS.map((platform) => {
-        const platformRows = rows.filter((r) => r.platform === platform);
-        const byField = groupByField(platformRows);
-        return {
-          platform,
-          label: PLATFORM_LABEL[platform],
-          node: (
-          <section key={platform} className="space-y-3">
-            <div className="flex items-center gap-2">
-              <PlatformLogo platform={platform} />
-              <h3 className="text-label text-ink-3">
-                {PLATFORM_LABEL[platform]}
-              </h3>
-            </div>
-
-            <div className={panelClass()}>
-              <MappingAddForm platform={platform} />
-            </div>
-
-            <div className={`${panelClass({ padding: "none" })} overflow-hidden`}>
-              <table className="soft-table w-full text-[13px]">
-                <thead>
-                  <tr className="text-left text-label text-ink-2">
-                    <th className="px-3 py-2 w-48">Internal field</th>
-                    <th className="px-3 py-2">Header candidates</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {FIELD_LIST.map((f) => {
-                    // A field this platform can't report is shown, but greyed
-                    // and unmappable: a header mapped here would be ignored
-                    // (the pipeline stores NULL for it by declaration).
-                    const unavailable = isFieldUnavailableOn(f.key, platform);
-                    return (
-                    <tr key={f.key} className="align-top">
-                      <td className="px-3 py-2.5">
-                        <div className={unavailable ? "text-ink-3" : "text-ink"}>
-                          {f.label}
-                        </div>
-                        <div className="text-eyebrow text-ink-3">
-                          {unavailable
-                            ? `not reported by ${PLATFORM_LABEL[platform]}`
-                            : f.required
-                              ? "required"
-                              : "optional"}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {byField[f.key]?.length ? (
-                            byField[f.key]!.map((r) => (
-                              <span
-                                key={r.id}
-                                className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-sm text-[11px] bg-surface-2 border border-line text-ink-2"
-                              >
-                                <span className="font-mono text-ink">
-                                  {r.headerName}
-                                </span>
-                                <MappingRemoveButton id={r.id} />
-                              </span>
-                            ))
-                          ) : unavailable ? (
-                            <span className="text-[11px] text-ink-3 italic">
-                              {PLATFORM_LABEL[platform]} exports don&apos;t carry
-                              this metric — rows are stored as{" "}
-                              <span className="font-mono">NULL</span>, never 0,
-                              and it&apos;s left out of blended rates.
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-ink-3 italic">
-                              No header names mapped yet — uploads won&apos;t
-                              recognize the{" "}
-                              <code className="font-mono">{f.label}</code> column
-                              until you add one.
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          ),
-        };
-      });
+    const byField = groupByField(rows.filter((r) => r.platform === platform));
+    return {
+      platform,
+      label: PLATFORM_LABEL[platform],
+      node: (
+        <>
+          <MappingAddForm platform={platform} />
+          <div
+            aria-hidden
+            className="mt-5 hidden pb-1 text-label text-ink-2 @2xl/main:grid @2xl/main:grid-cols-[12rem_minmax(0,1fr)] @2xl/main:gap-x-4"
+          >
+            <span>Internal field</span>
+            <span>Header candidates</span>
+          </div>
+          <ul
+            aria-label={`${PLATFORM_LABEL[platform]} header candidates by internal field`}
+            className="mt-3 divide-y divide-line @2xl/main:mt-0"
+          >
+            {FIELD_LIST.map((f) => {
+              // A field this platform can't report is shown but unmappable: a
+              // header mapped here would be ignored (the pipeline stores NULL
+              // for it by declaration).
+              const unavailable = isFieldUnavailableOn(f.key, platform);
+              const headers = byField[f.key] ?? [];
+              return (
+                <li
+                  key={f.key}
+                  className="grid grid-cols-1 gap-x-4 gap-y-1.5 py-2.5 @2xl/main:grid-cols-[12rem_minmax(0,1fr)]"
+                >
+                  <div className="flex flex-wrap items-baseline gap-x-2 @2xl/main:block">
+                    <div className={unavailable ? "text-[13px] text-ink-2" : "text-[13px] font-semibold text-ink"}>
+                      {f.label}
+                    </div>
+                    <div className="text-xs text-ink-2">
+                      {unavailable
+                        ? `not reported by ${PLATFORM_LABEL[platform]}`
+                        : f.required
+                          ? "required"
+                          : "optional"}
+                    </div>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    {headers.length > 0 ? (
+                      headers.map((r) => (
+                        <Chip key={r.id} className="max-w-full pr-0.5 text-ink">
+                          <span className="truncate" dir="auto" title={r.headerName}>
+                            {r.headerName}
+                          </span>
+                          <MappingRemoveButton id={r.id} headerName={r.headerName} />
+                        </Chip>
+                      ))
+                    ) : unavailable ? (
+                      <span className="text-xs text-ink-2">
+                        {PLATFORM_LABEL[platform]} exports don&apos;t carry this metric — rows are
+                        stored as NULL, never 0, and it&apos;s left out of blended rates.
+                      </span>
+                    ) : (
+                      <span className="text-xs text-ink-2">
+                        No header names mapped yet — uploads won&apos;t recognize the {f.label}{" "}
+                        column until you add one.
+                      </span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ),
+    };
+  });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <PlatformsAdmin action={<CopyColumnNames brands={sources} />} />
 
-      <MappingPlatformSwitch panels={panels} />
-
-      <p className="text-[11px] text-ink-3">
-        Adding a
-        new candidate is non-destructive — existing uploads aren&apos;t
-        affected, only future ones. Removing the last candidate for a required
-        field will make every upload for that platform fail until you add one.
-      </p>
+      <section className={panelClass()}>
+        <h2 className="text-base font-bold tracking-tight text-ink">Column names</h2>
+        <p className="mt-1 text-xs text-ink-2">
+          Adding a new candidate is non-destructive — existing uploads aren&apos;t affected, only
+          future ones. Removing the last candidate for a required field will make every upload for
+          that platform fail until you add one.
+        </p>
+        <div className="mt-4">
+          <MappingPlatformSwitch panels={panels} />
+        </div>
+      </section>
     </div>
   );
 }

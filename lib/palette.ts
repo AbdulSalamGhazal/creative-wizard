@@ -152,6 +152,22 @@ export function productColor(name: string): string {
   return PRODUCT_COLORS[hashString(name) % PRODUCT_COLORS.length]!;
 }
 
+/**
+ * `productColor` for a SET shown side by side: each name keeps its own colour
+ * unless an earlier one in the list already took it — then it moves to the next
+ * free slot, so two slices of one donut never share a colour (up to 8).
+ */
+export function productColors(names: readonly string[]): string[] {
+  const used = new Set<number>();
+  return names.map((name) => {
+    const n = PRODUCT_COLORS.length;
+    let slot = hashString(name) % n;
+    if (used.size < n) while (used.has(slot)) slot = (slot + 1) % n;
+    used.add(slot);
+    return PRODUCT_COLORS[slot]!;
+  });
+}
+
 /** Deterministic flat color for an arbitrary label (e.g. angles). */
 export function swatchColor(name: string): string {
   return PRODUCT_COLORS[hashString(name) % PRODUCT_COLORS.length]!;

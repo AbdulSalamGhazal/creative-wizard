@@ -8,7 +8,7 @@ import { removeHeaderMapping } from "@/app/actions/platform-mapping";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 
-export function MappingRemoveButton({ id }: { id: string }) {
+export function MappingRemoveButton({ id, headerName }: { id: string; headerName: string }) {
   const [isPending, startTransition] = useTransition();
   return (
     <Button
@@ -26,8 +26,9 @@ export function MappingRemoveButton({ id }: { id: string }) {
           }
         })
       }
-      className="text-ink-3 hover:text-neg w-6 h-6 p-0"
-      aria-label="Remove"
+      className="h-5 w-5 rounded-full p-0 text-ink-2 hover:text-neg"
+      aria-label={`Remove “${headerName}”`}
+      title="Remove"
     >
       <X className="w-3 h-3" />
     </Button>

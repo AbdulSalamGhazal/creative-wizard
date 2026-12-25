@@ -7,6 +7,8 @@ import {
   PLATFORM_LABEL,
   seriesColor,
   TYPE_COLOR,
+  productColor,
+  productColors,
 } from "@/lib/palette";
 import { unavailableFieldsFor } from "@/csv/platforms/types";
 import { platformEnum } from "@/db/schema";
@@ -68,4 +70,20 @@ describe("no colour map uses a colour twice", () => {
       expect(new Set(colors).size).toBe(colors.length);
     },
   );
+});
+
+describe("productColors — one donut, distinct slices", () => {
+  it("gives every product its own colour while the palette lasts", () => {
+    const names = ["Argan Oil", "Saffron Cream", "Rose Toner", "A", "B", "C", "D", "E"];
+    expect(new Set(productColors(names)).size).toBe(8);
+  });
+
+  it("keeps a product's usual colour when nothing collides", () => {
+    expect(productColors(["Argan Oil"])).toEqual([productColor("Argan Oil")]);
+  });
+
+  it("still answers past eight products", () => {
+    const names = Array.from({ length: 12 }, (_, i) => `Product ${i}`);
+    expect(productColors(names).every(Boolean)).toBe(true);
+  });
 });

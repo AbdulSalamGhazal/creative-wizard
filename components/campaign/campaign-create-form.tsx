@@ -139,7 +139,7 @@ export function CampaignCreateForm() {
         </Field>
         <Field label="Platform" htmlFor={`${fid}-network`} error={fieldErrors.network || null}>
           <Select value={network} onValueChange={pickNetwork}>
-            <SelectTrigger id={`${fid}-network`}>
+            <SelectTrigger id={`${fid}-network`} className="w-full">
               <SelectValue placeholder="Select a platform…" />
             </SelectTrigger>
             <SelectContent>

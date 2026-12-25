@@ -2,7 +2,7 @@
 
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { useMemo } from "react";
-import { productColor } from "@/lib/palette";
+import { productColors } from "@/lib/palette";
 import { usd, usdCompact, pct1 } from "@/lib/format";
 import { ChartTooltip } from "@/components/charts/chart-tooltip";
 import type { ProductMixRow } from "@/db/queries/performance";
@@ -16,11 +16,12 @@ export function ProductMixDonut({ rows }: Props) {
   const { data, total } = useMemo(() => {
     const filtered = rows.filter((r) => r.spend > 0);
     const sum = filtered.reduce((s, r) => s + r.spend, 0);
+    const colors = productColors(filtered.map((r) => r.productName));
     return {
-      data: filtered.map((r) => ({
+      data: filtered.map((r, i) => ({
         ...r,
         share: sum > 0 ? r.spend / sum : 0,
-        color: productColor(r.productName),
+        color: colors[i]!,
       })),
       total: sum,
     };
@@ -40,7 +41,7 @@ export function ProductMixDonut({ rows }: Props) {
   return (
     <div className="flex flex-col items-center gap-3 h-full">
       {/* Donut grows to fill the card height; legend below keeps full width */}
-      <div className="relative flex-1 min-h-[160px] w-full">
+      <div className="@container relative flex-1 min-h-[180px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart accessibilityLayer>
             <Pie
@@ -67,7 +68,7 @@ export function ProductMixDonut({ rows }: Props) {
           <div className="text-xs text-ink-2">
             Total spend
           </div>
-          <div className="font-display text-2xl tabular-nums text-ink mt-1">
+          <div className="font-display text-xl @[17rem]:text-2xl tabular-nums text-ink mt-1">
             {usdCompact(total)}
           </div>
         </div>

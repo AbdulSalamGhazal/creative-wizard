@@ -235,6 +235,7 @@ function PlatformOverrideEditor({
         startTransition(async () => {
           const res = await safeAction(() => clearPlatformRatingRules({ platform }));
           if (!res.ok) { toastActionFailure(res, "Couldn't reset"); return; }
+          setCustom(false);
           toast.success(`${PLATFORM_LABEL[platform]} reverted to default`);
         });
       } else {

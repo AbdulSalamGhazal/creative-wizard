@@ -4,6 +4,8 @@ import { useId, useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DisabledReason } from "@/components/ui/disabled-reason";
+import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,17 +25,17 @@ import {
   type Platform,
 } from "@/csv/platforms/types";
 
-type Field = InternalField;
-
 export function MappingAddForm({
   platform,
 }: {
   platform: Platform;
 }) {
-  const [field, setField] = useState<Field>("creative_name");
+  const [field, setField] = useState<InternalField>("creative_name");
   const [headerName, setHeaderName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
+  const fieldId = useId();
+  const headerId = useId();
   const [isPending, startTransition] = useTransition();
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -62,11 +64,11 @@ export function MappingAddForm({
   return (
     <form
       onSubmit={submit}
-      className="grid grid-cols-1 md:grid-cols-[180px_1fr_auto] gap-2 items-end"
+      className="grid grid-cols-1 items-end gap-3 @2xl/main:grid-cols-[12rem_minmax(0,1fr)_auto] @2xl/main:gap-4"
     >
-      <div>
-        <Select value={field} onValueChange={(v) => setField(v as Field)}>
-          <SelectTrigger>
+      <Field label="Internal field" htmlFor={fieldId}>
+        <Select value={field} onValueChange={(v) => setField(v as InternalField)}>
+          <SelectTrigger id={fieldId} className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -81,20 +83,25 @@ export function MappingAddForm({
             )}
           </SelectContent>
         </Select>
-      </div>
-      <Input
-        value={headerName}
-        onChange={(e) => setHeaderName(e.target.value)}
-        placeholder='Header from your CSV, e.g. "Amount spent (USD)"'
-        maxLength={255}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-      />
-      <Button type="submit" disabled={isPending || !headerName.trim()}>
-        <Plus className="w-4 h-4" />
-        Add
-      </Button>
-      <FormError id={errorId} className="md:col-span-3 text-[11px]">
+      </Field>
+      <Field label="Header" htmlFor={headerId}>
+        <Input
+          id={headerId}
+          value={headerName}
+          onChange={(e) => setHeaderName(e.target.value)}
+          placeholder='Header from your CSV, e.g. "Amount spent (USD)"'
+          maxLength={255}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+        />
+      </Field>
+      <DisabledReason disabled={!headerName.trim()} reason="Type the header first.">
+        <Button type="submit" disabled={isPending || !headerName.trim()}>
+          <Plus className="w-4 h-4" />
+          Add
+        </Button>
+      </DisabledReason>
+      <FormError id={errorId} className="text-xs @2xl/main:col-span-3">
         {error}
       </FormError>
     </form>

@@ -67,7 +67,6 @@ const HAND_ROLLED_OK: Record<string, string> = {
   "components/notifications/notification-routes-admin.tsx": "a grid of ticks: events by people",
   "components/angle/angles-table.tsx": "an admin list with inline rename/delete rows (D22)",
   "components/landing-page/landing-pages-table.tsx": "an admin list with inline edit rows (D22)",
-  "components/platform/mappings-admin.tsx": "an admin editor of header mappings (D22)",
   "components/product/products-admin.tsx": "an admin list with archive/restore rows (D22)",
   "components/budget/budget-plan-revisions.tsx": "a revision snapshot's read-only allocation list in a drawer",
   "components/store/product-costs-view.tsx": "an editable grid: products with their SKUs inline, costs typed into cells (2026-12-04)",

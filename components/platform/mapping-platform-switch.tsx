@@ -26,7 +26,7 @@ export function MappingPlatformSwitch({
   const active = panels.find((p) => p.platform === wanted)?.platform ?? panels[0]?.platform;
   if (!active) return null;
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="max-w-full overflow-x-auto">
         <SegmentedControl<Platform>
           ariaLabel="Platform"

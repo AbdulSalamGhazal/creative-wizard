@@ -481,6 +481,8 @@ as it stood before the restructure.*
   named list (`HAND_ROLLED_OK`): the grouped twins, five admin lists and five
   editors/previews — decided in D22 (move the analytics/history tables,
   exempt the admin lists and editors).
+  **2026-12-26:** Ads settings' Column names is a list of rows now, not a
+  table, so it left the list.
 
 ### The table frame stopped painting over the filter bar (2026-10-25)
 

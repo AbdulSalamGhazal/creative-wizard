@@ -217,7 +217,7 @@ export default async function AdSetsPage({
         heading={
           <ListHeading
             title="Ad sets"
-            count={int(campaigns.length)}
+            count={hasData ? int(campaigns.length) : undefined}
             beside={<CampaignViewSwitch value="adsets" />}
           >
             <ParamSwitch

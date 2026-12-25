@@ -171,6 +171,7 @@ export function ProductRowActions({
             </DialogDescription>
           </DialogHeader>
           <form
+            className="min-w-0"
             onSubmit={(e) => {
               e.preventDefault();
               savePick();

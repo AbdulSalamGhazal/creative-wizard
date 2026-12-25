@@ -97,7 +97,7 @@ export function DeleteCreativeDialog({
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="[overflow-wrap:anywhere] sm:max-w-lg">
         <DialogHeader>
           <ToneDialogTitle tone="destructive">Delete this creative?</ToneDialogTitle>
           <DialogDescription>

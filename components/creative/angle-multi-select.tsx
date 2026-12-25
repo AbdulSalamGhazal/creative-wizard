@@ -7,6 +7,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -111,7 +112,7 @@ export function AngleMultiSelect({
           </div>
           <div className="max-h-56 overflow-auto p-1">
             {options.length === 0 ? (
-              <div className="px-2 py-3 text-center text-[11px] text-ink-3">
+              <div className="px-2 py-3 text-center text-xs text-ink-2">
                 {draft.trim()
                   ? "No matches — Add puts it on this creative."
                   : "No angles yet. Type one above."}
@@ -136,7 +137,7 @@ export function AngleMultiSelect({
                     >
                       {isSel && <Check className="w-3 h-3" />}
                     </span>
-                    <span className="flex-1 text-left truncate">{angle}</span>
+                    <span className="flex-1 text-left truncate" dir="auto" title={angle}>{angle}</span>
                   </button>
                 );
               })
@@ -148,21 +149,20 @@ export function AngleMultiSelect({
       {value.length > 0 && (
         <div className="flex items-center gap-1 flex-wrap">
           {value.map((t) => (
-            <span
-              key={t}
-              className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-sm text-[11px] bg-surface-2 border border-line text-ink-2"
-            >
-              {t}
+            <Chip key={t} className="max-w-full shrink pr-1">
+              <span className="truncate" dir="auto" title={t}>
+                {t}
+              </span>
               <button
                 type="button"
                 disabled={disabled}
                 onClick={() => onChange(value.filter((x) => x !== t))}
-                className="inline-flex items-center justify-center w-4 h-4 rounded-sm hover:bg-line text-ink-3 hover:text-neg transition-colors"
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-line hover:text-neg"
                 aria-label={`Remove ${t}`}
               >
                 <X className="w-3 h-3" />
               </button>
-            </span>
+            </Chip>
           ))}
         </div>
       )}

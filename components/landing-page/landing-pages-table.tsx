@@ -7,6 +7,7 @@ import { ExternalLink, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import Link from "@/components/nav/link";
 import { Button } from "@/components/ui/button";
+import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Dialog,
   DialogClose,
@@ -214,14 +215,11 @@ export function LandingPagesTable({
                               <Pencil className="w-3 h-3" />
                               Edit
                             </Button>
-                            {/* Disabled while in use, and the title says why — the
-                                records point here and the FK has no cascade. */}
-                            <span
-                              title={
-                                locked
-                                  ? `Used by ${plural(r.records, "record")}, so it can't be deleted`
-                                  : undefined
-                              }
+                            {/* Disabled while in use: the records point here
+                                and the FK has no cascade. */}
+                            <DisabledReason
+                              disabled={locked}
+                              reason={`Used by ${plural(r.records, "record")}, so it can’t be deleted.`}
                             >
                               <Button
                                 type="button"
@@ -238,7 +236,7 @@ export function LandingPagesTable({
                               >
                                 <Trash2 className="w-3 h-3" />
                               </Button>
-                            </span>
+                            </DisabledReason>
                           </span>
                         </td>
                       )}

@@ -50,11 +50,11 @@ export function AdSetBudgetStrip({
               Used <Utilization value={fig.utilization} band={fig.band} />
             </span>
             {view.lastRecorded && (
-              <span className="tabular-nums text-ink-3">as of {isoDate(view.lastRecorded)}</span>
+              <span className="tabular-nums text-ink-2">as of {isoDate(view.lastRecorded)}</span>
             )}
           </>
         ) : (
-          <span className="text-ink-3">Not recorded yet</span>
+          <span className="text-ink-2">Not recorded yet</span>
         )}
       </div>
       <Link

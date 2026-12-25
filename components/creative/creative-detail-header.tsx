@@ -306,16 +306,22 @@ export function CreativeDetailHeader({
             }
             error={nameTrimmed === "" ? "Name can\u2019t be empty." : nameError}
           >
-            <input
+            {/* A textarea that grows, so a long name wraps and stays readable
+                on a phone; it holds one line of text (Enter commits). */}
+            <textarea
               id={`${fid}-name`}
+              rows={1}
               value={nameInput}
               onChange={(e) => {
-                setNameInput(e.target.value);
+                setNameInput(e.target.value.replace(/[\r\n]+/g, " "));
                 setNameError(null);
               }}
               onBlur={commitName}
               onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
                 if (e.key === "Escape") {
                   setNameInput(draft.name);
                   e.currentTarget.blur();
@@ -325,9 +331,9 @@ export function CreativeDetailHeader({
               placeholder="Creative name"
               dir="auto"
               className={cn(
-                "w-full bg-transparent font-display text-3xl tracking-tight text-ink",
+                "block field-sizing-content w-full resize-none bg-transparent font-display text-2xl leading-tight tracking-tight text-ink [overflow-wrap:anywhere] @[40rem]:text-3xl @[40rem]:leading-tight",
                 "border-b border-line focus:border-brand focus:outline-none pb-1 transition-colors",
-                "disabled:opacity-60",
+                "disabled:border-transparent",
               )}
             />
           </Field>

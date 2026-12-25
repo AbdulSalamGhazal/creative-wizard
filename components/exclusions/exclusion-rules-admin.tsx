@@ -387,7 +387,7 @@ export function ExclusionRulesAdmin({
                 setParentCampaignId(null);
               }}
             >
-              <SelectTrigger id="exclusion-rule-kind">
+              <SelectTrigger id="exclusion-rule-kind" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -405,7 +405,7 @@ export function ExclusionRulesAdmin({
             <Label id="exclusion-rule-target">Target</Label>
             {kind === "campaign_objective" ? (
               <Select value={objective} onValueChange={setObjective}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="Pick an objective…" />
                 </SelectTrigger>
                 <SelectContent>

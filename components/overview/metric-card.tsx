@@ -189,7 +189,11 @@ export function MetricCard({
         ) : (
           <div className={cn("flex items-end justify-between gap-3", size === "sm" ? "mt-1.5" : "mt-2 min-h-[2.6rem]")}>
             <div
-              className="font-display leading-none tabular-nums text-ink whitespace-nowrap [--trend:0px] @min-[17rem]:[--trend:7.5rem]"
+              className={cn(
+                "font-display leading-none tabular-nums text-ink whitespace-nowrap [--trend:0px]",
+                // A small figure leaves room for the line much earlier.
+                size === "sm" ? "@min-[13rem]:[--trend:7.5rem]" : "@min-[17rem]:[--trend:7.5rem]",
+              )}
               style={{
                 fontSize: displayValueFontSize(
                   value,
@@ -201,7 +205,16 @@ export function MetricCard({
             >
               {value}
             </div>
-            {trend && <div className="hidden w-[6.5rem] shrink-0 @min-[17rem]:block">{trend}</div>}
+            {trend && (
+              <div
+                className={cn(
+                  "hidden w-[6.5rem] shrink-0",
+                  size === "sm" ? "@min-[13rem]:block" : "@min-[17rem]:block",
+                )}
+              >
+                {trend}
+              </div>
+            )}
           </div>
         )}
         {deltaBelow && delta && !empty && (

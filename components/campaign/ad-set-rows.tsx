@@ -113,7 +113,7 @@ export function AdSetRows({
                   onValueChange={(objective) => patch(index, { objective })}
                   disabled={disabled}
                 >
-                  <SelectTrigger aria-label={`Ad set ${index + 1} objective`}>
+                  <SelectTrigger aria-label={`Ad set ${index + 1} objective`} className="w-full">
                     <SelectValue placeholder="Objective…" />
                   </SelectTrigger>
                   <SelectContent>

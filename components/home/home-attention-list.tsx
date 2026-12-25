@@ -87,7 +87,7 @@ function Platforms({ rows }: { rows: Array<{ platform: string; note: string }> }
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-0.5">
       {rows.map((r) => (
-        <span key={r.platform} className="inline-flex items-center gap-1.5">
+        <span key={r.platform} className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <PlatformLogo platform={r.platform} />
           {platformLabel(r.platform)} <span className="tabular-nums">{r.note}</span>
         </span>

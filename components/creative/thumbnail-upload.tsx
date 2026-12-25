@@ -182,11 +182,13 @@ export function ThumbnailUpload({ value, onChange, disabled }: Props) {
             <ImagePlus className="h-6 w-6 text-ink-3" />
           )}
           <span className="text-xs text-ink-2">
-            {uploading ? "Uploading…" : "Click or drag an image"}
+            {uploading ? "Uploading…" : disabled ? "No image" : "Click or drag an image"}
           </span>
-          <span className="text-[10px] text-ink-2">
-            PNG, JPG, WebP — auto-resized
-          </span>
+          {!disabled && (
+            <span className="text-[10px] text-ink-2">
+              PNG, JPG, WebP — auto-resized
+            </span>
+          )}
         </button>
       )}
     </div>

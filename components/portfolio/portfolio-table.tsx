@@ -44,6 +44,8 @@ export {
 } from "@/components/portfolio/portfolio-columns";
 
 const DASH = "—";
+/** The pinned name on a phone: capped so the other columns stay in reach. */
+const PHONE_NAME = "max-sm:inline-block max-sm:max-w-[10rem] max-sm:truncate max-sm:align-bottom";
 const fRatio = (v: number | null) => roas(v);
 
 
@@ -190,19 +192,24 @@ export function PortfolioTable({
         case "campaign":
           // No width cap — the (resizable) column governs how much shows, so the
           // full name is visible by default and widening reveals the rest.
+          // A phone caps it: a long pinned name covered every other column.
           // Under its campaign ("With ad sets"), an ad set drops the
           // campaign's name the row above already shows: "Broad (FB)".
           if (childrenOf && !isParentRow(r)) {
             const prefix = `${r.parentCampaign} ➤ `;
             if (r.campaign.startsWith(prefix)) {
               return (
-                <span className="text-ink" title={r.campaign}>
+                <span className={cn(PHONE_NAME, "text-ink")} title={r.campaign} dir="auto">
                   {r.campaign.slice(prefix.length)}
                 </span>
               );
             }
           }
-          return <span className="font-semibold text-ink">{r.campaign}</span>;
+          return (
+            <span className={cn(PHONE_NAME, "font-semibold text-ink")} title={r.campaign} dir="auto">
+              {r.campaign}
+            </span>
+          );
         case "parentCampaign":
           return (
             <span className="text-ink-2" dir="auto">

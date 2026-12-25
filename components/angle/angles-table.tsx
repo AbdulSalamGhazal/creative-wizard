@@ -154,10 +154,16 @@ export function AnglesTable({ rows }: { rows: AngleRow[] }) {
                           }}
                           maxLength={64}
                           autoFocus
-                          className="h-7 max-w-[220px]"
+                          className="h-7 w-full min-w-[10rem] max-w-[220px]"
                         />
                       ) : (
-                        <span className="font-semibold text-ink" dir="auto">{r.name}</span>
+                        <span
+                          className="block w-max max-w-[10rem] truncate font-semibold text-ink sm:max-w-[22rem]"
+                          dir="auto"
+                          title={r.name}
+                        >
+                          {r.name}
+                        </span>
                       )}
                     </td>
                     <td className="px-4 py-2 text-right text-ink-2">{r.usage}</td>

@@ -96,7 +96,11 @@ function ProductTable({
                     : "hover:bg-surface-2/60 transition-colors"
                 }
               >
-                <td className="px-4 py-2.5 text-left font-semibold text-ink" dir="auto">{r.name}</td>
+                <td className="px-4 py-2.5 text-left font-semibold text-ink">
+                  <span className="block w-max max-w-[10rem] truncate sm:max-w-[22rem]" dir="auto" title={r.name}>
+                    {r.name}
+                  </span>
+                </td>
                 <td className="px-4 py-2.5 text-right text-ink-2">
                   {counts.get(r.id) ?? 0}
                 </td>

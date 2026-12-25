@@ -57,7 +57,7 @@ export function AngleInput({
       />
       {allAngles.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-eyebrow text-ink-3">
+          <div className="text-eyebrow text-ink-2">
             From your library
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -71,12 +71,12 @@ export function AngleInput({
                   onClick={() => addAngle(angle)}
                   className={
                     isSelected
-                      ? "inline-flex items-center gap-1 h-6 px-2 rounded-sm text-[11px] bg-surface-2 border border-line text-ink-3 cursor-not-allowed opacity-70"
-                      : "inline-flex items-center gap-1 h-6 px-2 rounded-sm text-[11px] bg-surface border border-line text-ink-2 hover:bg-surface-2 hover:text-ink transition-colors"
+                      ? "inline-flex max-w-full items-center gap-1 h-6 px-2 rounded-full text-xs bg-surface-3 text-ink-2 cursor-not-allowed opacity-70"
+                      : "inline-flex max-w-full items-center gap-1 h-6 px-2 rounded-full text-xs bg-surface border border-line-2 text-ink-2 hover:bg-surface-2 hover:text-ink transition-colors"
                   }
                 >
-                  {!isSelected && <Plus className="w-2.5 h-2.5" />}
-                  <span>{angle}</span>
+                  {!isSelected && <Plus className="w-2.5 h-2.5 shrink-0" />}
+                  <span className="truncate" dir="auto" title={angle}>{angle}</span>
                 </button>
               );
             })}

@@ -5,7 +5,7 @@ import {
 } from "@/db/queries/platforms";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
 import { PlatformLogo } from "@/components/platform/platform-logo";
-import { int } from "@/lib/format";
+import { plural } from "@/lib/format";
 import {
   FIELD_META,
   INTERNAL_FIELDS,
@@ -31,9 +31,8 @@ const requiredFieldsFor = (p: Platform) =>
  * one is a code-level change) with each platform's CSV-mapping readiness and
  * how much data it currently holds.
  *
- * The header section of the CSV-mapping surface on the Uploads page, directly
- * above the per-platform header editors it summarises. (The old "Configure CSV
- * mapping" link went with it — it would now point at the same page.)
+ * The first card of Ads settings → Column names, directly above the
+ * per-platform header editors it summarises.
  */
 export async function PlatformsAdmin({ action }: { action?: ReactNode }) {
   const [mappings, records] = await Promise.all([
@@ -50,15 +49,18 @@ export async function PlatformsAdmin({ action }: { action?: ReactNode }) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-ink-2 text-sm">
-          A fixed set — adding a network is a code change, not a setting.
-        </p>
+    <section className={panelClass()}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 className="text-base font-bold tracking-tight text-ink">Platforms</h2>
+          <p className="mt-1 text-xs text-ink-2">
+            A fixed set — adding a network is a code change, not a setting.
+          </p>
+        </div>
         {action}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <ul className="mt-2 divide-y divide-line">
         {ALL_PLATFORMS.map((p) => {
           const mapped = mappedByPlatform.get(p) ?? new Set<InternalField>();
           const requiredFields = requiredFieldsFor(p);
@@ -66,51 +68,24 @@ export async function PlatformsAdmin({ action }: { action?: ReactNode }) {
           const requiredMapped = requiredFields.filter((f) => mapped.has(f)).length;
           const totalMapped = allFields.filter((f) => mapped.has(f)).length;
           const ready = requiredMapped === requiredFields.length;
-          const recordCount = records[p] ?? 0;
 
           return (
-            <div
-              key={p}
-              className={`${panelClass()} space-y-3`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <PlatformLogo platform={p} />
-                  <span className="text-ink font-medium">{PLATFORM_LABEL[p]}</span>
-                </div>
-                <Chip tone={ready ? "pos" : "warn"}>
-                  {ready ? "Mapping ready" : "Mapping incomplete"}
-                </Chip>
+            <li key={p} className="flex items-center justify-between gap-3 py-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <PlatformLogo platform={p} />
+                <span className="text-sm font-semibold text-ink">{PLATFORM_LABEL[p]}</span>
+                <span className="text-xs tabular-nums text-ink-2">
+                  Required fields {requiredMapped}/{requiredFields.length} · All fields{" "}
+                  {totalMapped}/{allFields.length} · {plural(records[p] ?? 0, "performance row")}
+                </span>
               </div>
-
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <div className="text-eyebrow text-ink-3">
-                    Required fields
-                  </div>
-                  <div className="text-ink tabular-nums mt-0.5">
-                    {requiredMapped}/{requiredFields.length}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-eyebrow text-ink-3">
-                    All fields
-                  </div>
-                  <div className="text-ink tabular-nums mt-0.5">
-                    {totalMapped}/{allFields.length}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-eyebrow text-ink-3">
-                    Performance rows
-                  </div>
-                  <div className="text-ink tabular-nums mt-0.5">{int(recordCount)}</div>
-                </div>
-              </div>
-            </div>
+              <Chip tone={ready ? "pos" : "warn"}>
+                {ready ? "Mapping ready" : "Mapping incomplete"}
+              </Chip>
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }

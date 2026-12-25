@@ -142,7 +142,7 @@ export function CreativeCreateForm({ products, allAngles }: Props) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Field label="Product" htmlFor={`${fid}-product`} error={fieldErrors.productId}>
           <Select value={productId} onValueChange={setProductId}>
-            <SelectTrigger id={`${fid}-product`}><SelectValue placeholder="Select a product…" /></SelectTrigger>
+            <SelectTrigger id={`${fid}-product`} className="w-full"><SelectValue placeholder="Select a product…" /></SelectTrigger>
             <SelectContent>
               {products.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
@@ -154,7 +154,7 @@ export function CreativeCreateForm({ products, allAngles }: Props) {
         </Field>
         <Field label="Type" htmlFor={`${fid}-type`} error={fieldErrors.type}>
           <Select value={type} onValueChange={(v) => setType(v as typeof type)}>
-            <SelectTrigger id={`${fid}-type`}><SelectValue placeholder="Select a type…" /></SelectTrigger>
+            <SelectTrigger id={`${fid}-type`} className="w-full"><SelectValue placeholder="Select a type…" /></SelectTrigger>
             <SelectContent>
               {TYPES.map((t) => (
                 <SelectItem key={t.value} value={t.value}>

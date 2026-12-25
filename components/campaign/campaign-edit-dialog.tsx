@@ -172,7 +172,7 @@ export function CampaignEditDialog({
               }
             >
               <Select value={platform} onValueChange={setPlatform} disabled={hasRecords}>
-                <SelectTrigger id={`${fid}-platform`}>
+                <SelectTrigger id={`${fid}-platform`} className="w-full">
                   <SelectValue placeholder="Select a platform…" />
                 </SelectTrigger>
                 <SelectContent>
@@ -186,7 +186,7 @@ export function CampaignEditDialog({
             </Field>
             <Field label="Objective" htmlFor={`${fid}-objective`}>
               <Select value={objective} onValueChange={setObjective}>
-                <SelectTrigger id={`${fid}-objective`}>
+                <SelectTrigger id={`${fid}-objective`} className="w-full">
                   <SelectValue placeholder="Select an objective…" />
                 </SelectTrigger>
                 <SelectContent>
