@@ -12,6 +12,11 @@ window.CW_SCREENS = [
     "Chart style: line, area, bars, stacked bar, pace bar, sparkline, bubble, funnel, heat grid, walk chart; legend, tooltip, axis",
   ] },
 
+  { id: "logos", title: "Logo options (Studio)", group: "Definition", only: "c", covers: "Six candidate logos for Studio, each joining creativity and analytics.", must: [
+    "Each option: the mark large, at 32 / 20 / 16 px, with the wordmark, in one colour, on dark, and in the page header",
+    "What each one says, in a line",
+  ] },
+
   { id: "01-home", title: "Home", group: "Home", phone: true, covers: "Brand dashboard: the page a brand opens on, one summary of every module.", must: [
     "Brand switcher, ⌘K search, notification bell, account menu, the whole menu",
     "Date choice: this month so far by default, yesterday as a smaller number beside each figure",
@@ -257,4 +262,5 @@ window.CW_APPROACHES = [
   { key: "a", name: "Ledger", line: "Light and editorial. Two-row top menu, no sidebar. Serif headings, hairline tables, thin directly-labelled charts.", theme: "light" },
   { key: "b", name: "Console", line: "Dark, compact, keyboard-first. Icon rail and page list, status bar. Mono figures, grid tables with in-cell bars, stepped charts.", theme: "dark" },
   { key: "c", name: "Studio", line: "Soft and card-based, one colour per module. Floating dock menu. Large rounded type, row-card tables, filled-area charts.", theme: "light" },
+  { key: "d", label: "C2", name: "Studio, left menu", dir: "c", q: "nav=side", line: "Studio with the menu on the left instead of the dock: a floating panel, modules open to their pages. Everything else is the same.", theme: "light" },
 ];

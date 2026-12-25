@@ -42,7 +42,7 @@
   .frame iframe { border: 0; transform-origin: 0 0; display: block; }
   #intro { padding: 28px 32px; overflow: auto; max-width: 1100px; }
   #intro h2 { font-size: 20px; margin: 0 0 6px; }
-  #intro .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
+  #intro .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 20px 0; }
   #intro .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
   #intro .card h3 { margin: 0 0 6px; font-size: 15px; }
   #intro .card p { margin: 0 0 12px; color: var(--ink2); }
@@ -95,12 +95,12 @@
   });
   document.querySelector("aside").addEventListener("click", function (e) { var b = e.target.closest(".screen"); if (b) { st.id = b.dataset.id; render(); } });
 
-  A.forEach(function (a) { var b = document.createElement("button"); b.dataset.v = a.key; b.innerHTML = "<b>" + a.key.toUpperCase() + "</b> · " + a.name; b.title = a.line; $("#approach").appendChild(b); });
+  A.forEach(function (a) { var b = document.createElement("button"); b.dataset.v = a.key; b.innerHTML = "<b>" + (a.label || a.key.toUpperCase()) + "</b> · " + a.name; b.title = a.line; $("#approach").appendChild(b); });
   [["#approach", "a"], ["#view", "view"], ["#device", "device"], ["#theme", "theme"]].forEach(function (p) {
     $(p[0]).addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b || b.disabled) return; st[p[1]] = b.dataset.v; render(); });
   });
 
-  function src(a, s) { return "approach-" + a + "/" + s.id + ".html?frame=1" + (st.theme ? "&theme=" + st.theme : ""); }
+  function src(k, s) { var a = A.find(function (x) { return x.key === k; }); return "approach-" + (a.dir || a.key) + "/" + s.id + ".html?frame=1" + (a.q ? "&" + a.q : "") + (st.theme ? "&theme=" + st.theme : ""); }
 
   function fit() {
     document.querySelectorAll(".frame").forEach(function (f) {
@@ -115,6 +115,7 @@
   function render() {
     var s = S.find(function (x) { return x.id === st.id; });
     if (s && st.device === "phone" && !s.phone) st.device = "desktop";
+    if (s && s.only) { st.a = s.only; st.view = "single"; }
     document.querySelectorAll(".screen").forEach(function (b) { b.setAttribute("aria-current", String(b.dataset.id === st.id)); });
     [["#approach", st.a], ["#view", st.view], ["#device", st.device], ["#theme", st.theme]].forEach(function (p) {
       document.querySelectorAll(p[0] + " button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === p[1])); });
@@ -128,7 +129,7 @@
       stage.innerHTML = '<div id="intro"><h2>Three ways Creative Wizard could look</h2>' +
         "<p>Every function of every page is kept; only the look and the layout change. Each approach is a complete system: its own menu, logo, colours, type, tables and charts. Pick one, or mix parts.</p>" +
         '<div class="cards">' + A.map(function (a) {
-          return '<div class="card"><h3>' + a.key.toUpperCase() + " · " + a.name + "</h3><p>" + a.line + '</p><a href="#id=00-system&a=' + a.key + '&view=single">Design system →</a><a href="#id=01-home&a=' + a.key + '&view=single">Start at Home →</a></div>';
+          return '<div class="card"><h3>' + (a.label || a.key.toUpperCase()) + " · " + a.name + "</h3><p>" + a.line + '</p><a href="#id=00-system&a=' + a.key + '&view=single">Design system →</a><a href="#id=01-home&a=' + a.key + '&view=single">Start at Home →</a></div>';
         }).join("") + "</div>" +
         "<p><b>How to compare.</b> Choose a screen on the left. <b>One</b> shows a single approach at full size; switch approach with <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>. <b>All three</b> puts A, B and C side by side. <kbd>↑</kbd> <kbd>↓</kbd> move through the screens. Screens marked <i>phone</i> also have a 375px version. Each approach is drawn in its own theme (A light, B dark, C light); the Theme switch shows the other one.</p>" +
         "<p><b>Coverage.</b> Above each screen, “What this screen must do” lists every function the page has today. All three versions carry every line.</p>" +
@@ -140,9 +141,9 @@
     note.style.display = ""; $("#open").style.visibility = "";
     note.innerHTML = "<summary><b>" + s.title + "</b> · " + s.covers + " <u>What this screen must do (" + s.must.length + ")</u></summary><ul>" + s.must.map(function (m) { return "<li>" + m.replace(/</g, "&lt;") + "</li>"; }).join("") + "</ul>";
     $("#open").href = src(st.a, s);
-    var which = st.view === "all" ? A : A.filter(function (a) { return a.key === st.a; });
+    var which = st.view === "all" ? A.filter(function (a) { return !a.dir; }) : A.filter(function (a) { return a.key === st.a; });
     stage.innerHTML = which.map(function (a) {
-      return '<div class="frame' + (st.device === "phone" ? " phone" : "") + '"><span class="tag">' + a.key.toUpperCase() + " · " + a.name + '</span><iframe title="' + a.name + '" src="' + src(a.key, s) + '"></iframe></div>';
+      return '<div class="frame' + (st.device === "phone" ? " phone" : "") + '"><span class="tag">' + (a.label || a.key.toUpperCase()) + " · " + a.name + '</span><iframe title="' + a.name + '" src="' + src(a.key, s) + '"></iframe></div>';
     }).join("");
     fit();
   }
@@ -150,7 +151,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var i = S.findIndex(function (x) { return x.id === st.id; });
-    if (e.key === "1" || e.key === "2" || e.key === "3") { st.a = "abc"[+e.key - 1]; st.view = "single"; render(); }
+    if (e.key >= "1" && e.key <= "4") { st.a = "abcd"[+e.key - 1]; st.view = "single"; render(); }
     else if (e.key === "ArrowDown" || e.key === "j") { st.id = S[Math.min(S.length - 1, i + 1)].id; render(); e.preventDefault(); }
     else if (e.key === "ArrowUp" || e.key === "k") { st.id = i <= 0 ? "" : S[i - 1].id; render(); e.preventDefault(); }
     else if (e.key === "s") { st.view = st.view === "all" ? "single" : "all"; render(); }

@@ -22,6 +22,8 @@
    C.rate(r)                        Good|Decent|Bad|Not rated → chip
    C.stars(n)                       priority 1–3
    C.plat(key, {sm, label})         platform mark (+ label unless label:false). key: instagram|facebook|tiktok|snapchat|google|meta
+   C.pg(key, "sm")                  the platform's logo tile alone (it goes before EVERY platform name; C.plat, platform pills,
+                                    legends and hbars add it themselves, and shell() adds it to a bare name in a cell)
    C.pcolor(key)                    "var(--p-…)" for a platform
    C.delta(v, {invert, tone})       v = fraction (0.08 → "+8%"). invert: a drop is good (costs). tone: force "ahead"|"behind"|"flat"
    C.deltaText(text, tone)          delta pill with your own text; tone good|bad|ahead|behind|flat
@@ -126,8 +128,21 @@
   const stars = (n) => `<span class="stars" title="Priority ${n} of 3">${[1, 2, 3].map((i) => `<span class="${i <= n ? "" : "o"}">${starPath}</span>`).join("")}</span>`;
   const PL = { instagram: ["IG", "Instagram"], facebook: ["FB", "Facebook"], tiktok: ["TT", "TikTok"], snapchat: ["SC", "Snapchat"], google: ["G", "Google"], meta: ["M", "Meta"] };
   const pcolor = (k) => `var(--p-${k === "meta" ? "facebook" : k})`;
+  const PG = {
+    instagram: `<rect x="4.500" y="4.500" width="15" height="15" rx="4.600" fill="none" stroke="currentColor" stroke-width="2.100"/><circle cx="12" cy="12" r="3.500" fill="none" stroke="currentColor" stroke-width="2.100"/><circle cx="16.500" cy="7.500" r="1.200" fill="currentColor"/>`,
+    facebook: `<path fill="currentColor" d="M13.600 21v-7.200h2.500l.400-3h-2.900V8.900c0-.900.300-1.500 1.600-1.500h1.500V4.700c-.300 0-1.200-.100-2.200-.100-2.200 0-3.700 1.300-3.700 3.800v2.400H8.300v3h2.500V21z"/>`,
+    tiktok: `<path fill="none" stroke="currentColor" stroke-width="2.700" stroke-linecap="round" stroke-linejoin="round" d="M13.400 4.300v10.400a3.400 3.400 0 1 1-3.100-3.400M13.400 4.300c.400 2.300 2 3.900 4.600 4.200"/>`,
+    snapchat: `<path fill="#fff" stroke="#16181D" stroke-width="1.500" stroke-linejoin="round" d="M12 3.800c2.500 0 4 1.800 4 4.200v2.200c.500.300 1.200.100 1.600.500.500.500-.300 1.100-1.300 1.500.500 1.300 1.500 2.200 2.900 2.700-.300.800-1.500.900-2.300 1.100-.200.500-.100 1-.800 1-.800 0-1.300-.300-2.100.200-.700.400-1.100 1.100-2 1.100s-1.300-.700-2-1.100c-.800-.500-1.300-.200-2.100-.200-.700 0-.600-.500-.800-1-.800-.200-2-.300-2.300-1.100 1.400-.500 2.400-1.400 2.900-2.700-1-.400-1.800-1-1.300-1.500.400-.400 1.100-.200 1.600-.500V8c0-2.400 1.500-4.200 4-4.200z"/>`,
+    google: `<path fill="none" stroke="currentColor" stroke-width="2.700" stroke-linecap="round" d="M19.300 12h-6.800M19.300 12a7.300 7.300 0 1 1-2.200-5.200"/>`,
+    meta: `<path fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" d="M4.500 14.500c0-6.500 4.200-7.500 7.500-2 3.300 5.500 7.500 4.500 7.500-2"/>`,
+  };
+  /* The platform's own logo on its colour: the small tile that goes before every platform name. */
+  const pg = (key, cls) => { const k = String(key).toLowerCase(); if (!PG[k]) return "";
+    return `<i class="pg ${cls || ""}" style="background:${pcolor(k)};${k === "tiktok" ? "color:var(--card)" : ""}"><svg viewBox="0 0 24 24" aria-hidden="true">${PG[k]}</svg></i>`; };
   const plat = (key, o) => { const k = String(key).toLowerCase(); const p = PL[k] || [k.slice(0, 2).toUpperCase(), key]; o = o || {};
-    return `<span class="plat ${o.sm ? "sm" : ""}"><i style="background:${pcolor(k)};${k === "tiktok" ? "color:var(--card)" : k === "snapchat" ? "color:#16181D" : ""}">${p[0]}</i>${o.label === false ? "" : p[1]}</span>`; };
+    return `<span class="plat ${o.sm ? "sm" : ""}">${pg(k) || `<i style="background:${pcolor(k)}">${p[0]}</i>`}${o.label === false ? "" : p[1]}</span>`; };
+  const PNAME = { instagram: "instagram", facebook: "facebook", tiktok: "tiktok", snapchat: "snapchat", google: "google", meta: "meta" };
+  const pkey = (label) => PNAME[String(label).trim().toLowerCase()];
   const pct = (v, d) => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(d ?? 0) + "%";
   const deltaText = (text, tone) => `<span class="delta ${tone || "flat"}">${text}</span>`;
   const delta = (v, o) => { o = o || {}; if (v == null) return deltaText("—", "flat");
@@ -149,7 +164,7 @@
   const field = (label, inner) => `<div class="field"><label>${label}</label>${inner}</div>`;
   const dateBar = (label, sub) => `<span class="datepill"><button aria-label="Earlier">${icon("left", 15)}</button><span>${icon("calendar", 15)}${label}${sub ? `<small>${sub}</small>` : ""}${icon("down", 13)}</span><button aria-label="Later">${icon("right", 15)}</button></span>`;
   const platPills = (on, withGoogle) => CW.platforms.filter((p) => withGoogle || p.key !== "google").map((p) =>
-    `<span class="pill plat ${!on || on.includes(p.key) ? "on" : ""}"><i class="pd" style="background:${pcolor(p.key)}"></i>${p.label}</span>`).join("");
+    `<span class="pill plat ${!on || on.includes(p.key) ? "on" : ""}">${pg(p.key, "sm")}${p.label}</span>`).join("");
   const kpi = (o) => `<div class="kpi ${o.cls || ""}"><div class="top">${o.icon ? `<span class="bubble">${icon(o.icon, 18)}</span>` : ""}<span class="label">${o.label}</span>${o.delta ? `<span class="right">${o.delta}</span>` : ""}</div>
     <div class="row between" style="align-items:flex-end"><div class="value">${o.value}${o.unit ? `<small>${o.unit}</small>` : ""}</div>${o.spark || ""}</div>${o.sub ? `<div class="yday">${o.sub}</div>` : ""}${o.extra || ""}</div>`;
   const card = (title, body, o) => { o = o || {}; return `<section class="card ${o.cls || ""}"><div class="card-head"><h3>${title}</h3>${o.sub ? `<span class="muted">${o.sub}</span>` : ""}${o.tools ? `<div class="tools">${o.tools}</div>` : ""}</div>${body}</section>`; };
@@ -247,8 +262,8 @@
   const funnel = (o) => { const max = o.steps[0][1], fmt = o.fmt || F.num; let worst = 0, wi = 1; o.steps.forEach((s, i) => { if (i) { const lost = 1 - s[1] / o.steps[i - 1][1]; if (lost > worst) { worst = lost; wi = i; } } });
     return `<div class="col g4">${o.steps.map((s, i) => `${i ? `<div class="row g8" style="padding-left:150px;font-size:12px"><span class="${i === wi ? "chip amber" : "faint"}">${i === wi ? "Biggest drop · " : ""}${((1 - s[1] / o.steps[i - 1][1]) * 100).toFixed(1)}% lost</span></div>` : ""}<div class="row"><span style="width:138px;flex:none;font-weight:700">${s[0]}</span><div class="grow"><i style="display:block;height:26px;border-radius:9px;min-width:3px;width:${Math.max(0.3, s[1] / max * 100)}%;background:color-mix(in srgb, var(--module) ${100 - i * 11}%, var(--card))"></i></div><b class="tn" style="width:90px;text-align:right">${fmt(s[1])}</b></div>`).join("")}</div>`; };
   const stack = (parts, h) => { const tot = parts.reduce((a, p) => a + p.value, 0) || 1; return `<div class="stack" style="height:${h || 16}px">${parts.filter((p) => p.value > 0).map((p) => `<i style="width:${p.value / tot * 100}%;background:${p.color}" title="${p.label}"></i>`).join("")}</div>`; };
-  const legend = (parts, plain) => `<div class="legend">${parts.map((p) => `<span class="lg ${plain ? "plain" : ""} ${p.off ? "off" : ""}"><i style="background:${p.color}"></i>${p.label}${p.value != null ? ` <b>${p.value}</b>` : ""}</span>`).join("")}</div>`;
-  const hbars = (items, o) => { o = o || {}; const max = o.max || Math.max(...items.map((i) => i.value)); return `<div class="col g4">${items.map((i) => `<div class="hbar"><span class="trunc" style="font-weight:600">${i.label}</span><span class="track"><i style="width:${i.value / max * 100}%;background:${i.color || "var(--module)"}"></i></span><span class="v">${i.right ?? (o.fmt ? o.fmt(i.value) : i.value)}</span></div>`).join("")}</div>`; };
+  const legend = (parts, plain) => `<div class="legend">${parts.map((p) => `<span class="lg ${plain ? "plain" : ""} ${p.off ? "off" : ""}">${pkey(p.label) ? pg(pkey(p.label), "sm") : `<i style="background:${p.color}"></i>`}${p.label}${p.value != null ? ` <b>${p.value}</b>` : ""}</span>`).join("")}</div>`;
+  const hbars = (items, o) => { o = o || {}; const max = o.max || Math.max(...items.map((i) => i.value)); return `<div class="col g4">${items.map((i) => `<div class="hbar"><span class="trunc" style="font-weight:600">${pkey(i.label) ? pg(pkey(i.label), "sm") + " " : ""}${i.label}</span><span class="track"><i style="width:${i.value / max * 100}%;background:${i.color || "var(--module)"}"></i></span><span class="v">${i.right ?? (o.fmt ? o.fmt(i.value) : i.value)}</span></div>`).join("")}</div>`; };
   const pace = (o) => { const max = Math.max(o.plan, o.projected || 0, o.actual) * 1.04, p = (v) => (v / max * 100).toFixed(1) + "%", tone = o.tone === "mod" ? "var(--module)" : `var(--${o.tone || "ahead"})`;
     return `<div class="pace ${o.sm ? "sm" : ""}" style="--tone:${tone}" role="img" aria-label="Pace bar"><i class="fill" style="width:${p(o.actual)}"></i>${o.projected && o.projected > o.actual ? `<i class="proj" style="left:${p(o.actual)};width:${((o.projected - o.actual) / max * 100).toFixed(1)}%"></i>` : ""}<i class="planend" style="left:${p(o.plan)}" title="Plan"></i>${o.expected != null ? `<i class="exp" style="left:${p(o.expected)}" title="Expected by now"></i>` : ""}</div>`; };
 
@@ -282,8 +297,30 @@
       const place = () => { if (innerWidth <= 760) { pop.style.left = ""; return; } const a = dock.querySelector(`[data-k="${peek}"]`).getBoundingClientRect(), cx = a.left + a.width / 2, half = 150, left = Math.min(Math.max(cx, half + 12), innerWidth - half - 12); pop.style.left = left + "px"; pop.style.setProperty("--tail", (50 + (cx - left) / 3) + "%"); };
       place(); addEventListener("resize", place);
     }
+
+    /* Left-menu variant: ?nav=side (or <body data-nav="side">). The dock and the page pills stay for the phone. */
+    const q = new URLSearchParams(location.search);
+    if (q.get("nav") === "side" || b.dataset.nav === "side") {
+      b.classList.add("nav-side");
+      const sb = document.createElement("aside"); sb.className = "sb"; sb.setAttribute("aria-label", "Menu");
+      const home = CW.nav[0];
+      sb.innerHTML = `<a class="logo" href="01-home.html">${logo(32)}</a>
+        <button class="sb-brand" aria-label="Switch brand"><span class="dot" style="background:${brand.color}">${brand.name[0]}</span><span class="col g4" style="gap:0;align-items:flex-start"><b>${brand.name}</b><small dir="auto">${brand.ar}</small></span>${icon("down", 14)}</button>
+        <nav class="sb-nav"><a class="sb-mh ${!special && mod.key === "home" ? "on" : ""}" href="${home.pages[0][1]}" style="--mc:var(--m-home)"><i>${icon("home", 17)}</i>Home<kbd>G H</kbd></a>
+        ${CW.nav.slice(1).map((n) => { const open = !special && n.key === mod.key, first = n.pages.find((p) => p[1]);
+          return `<div class="sb-mod ${open ? "open" : ""}" style="--mc:var(${MOD[n.key][2]})"><a class="sb-mh" href="${first ? first[1] : "#"}"><i>${icon(MOD[n.key][0], 17)}</i>${n.label}<span class="chev">${icon("down", 14)}</span></a>
+            ${open ? `<div class="sb-pages">${n.pages.map((p) => `<a class="${p === cur ? "on" : ""} ${p[1] ? "" : "off"}" href="${p[1] || "#"}">${p[0].startsWith("Analyzers") ? `<span class="sub">Analyzers ·</span> ` : ""}${short(p[0])}<kbd>${KEYS[p[0]] || ""}</kbd></a>`).join("")}</div>` : ""}</div>`; }).join("")}</nav>
+        <div class="sb-foot"><span>Ad data through ${brand.adsThrough}</span><span class="row g6"><kbd>?</kbd> shortcuts</span></div>`;
+      b.prepend(sb);
+      document.querySelectorAll('a[href$=".html"]').forEach((a) => a.setAttribute("href", a.getAttribute("href") + "?" + q.toString()));
+    }
+    /* A platform name standing alone in a cell or label gets its logo in front. */
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), hits = [];
+    while (tw.nextNode()) { const n = tw.currentNode, k = pkey(n.nodeValue), el = n.parentElement;
+      if (k && el && !el.closest("svg,.plat,.pill.plat,.lg,option,script,style,kbd") && !(el.querySelector && el.querySelector(".pg"))) hits.push([n, k]); }
+    hits.forEach(([n, k]) => { const t = document.createElement("template"); t.innerHTML = pg(k, "sm") + " "; n.parentNode.insertBefore(t.content, n); });
   }
 
-  window.C = { icon, logo, chip, status, rate, stars, plat, pcolor, delta, deltaText, avatar, thumb, prodColor, tipIcon, switch: sw, check, radio, seg, field, dateBar, platPills, kpi, card, table, vig, callout, pager,
+  window.C = { icon, logo, pg, chip, status, rate, stars, plat, pcolor, delta, deltaText, avatar, thumb, prodColor, tipIcon, switch: sw, check, radio, seg, field, dateBar, platPills, kpi, card, table, vig, callout, pager,
     line, spark, bars, donut, bubble, heat, walk, funnel, stack, legend, hbars, pace, shell, short, ICONS };
 })();
