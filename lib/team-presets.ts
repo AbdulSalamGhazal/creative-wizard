@@ -60,3 +60,36 @@ export function effectivePermissions(
   if (permissions === null) return new Set(presetPermissions(role));
   return new Set(permissions.filter(isPermission));
 }
+
+/** What saving the editor would send. */
+export interface AccessPayload {
+  role: RoleTier;
+  permissions: string[] | null;
+}
+
+/** `preset` + `checked` as saved access; `customTier` is the role a hand-picked
+ *  set is stored under. */
+export function accessPayload(
+  preset: AccessPreset,
+  checked: ReadonlySet<string>,
+  customTier: RoleTier,
+): AccessPayload {
+  if (preset !== "custom") return { role: preset, permissions: null };
+  return { role: customTier, permissions: [...checked].sort() };
+}
+
+/**
+ * Has the manager changed anything? Judged against what the editor OPENED with
+ * and what is stored, never the raw stored array alone: that may hold a retired
+ * key (`price_structure.view`, kept by migration 0114) or be a preset picked by
+ * hand, and the drawer then said "Unsaved changes" before anyone touched it.
+ */
+export function accessChanged(
+  payload: AccessPayload,
+  saved: { role: RoleTier; permissions: readonly string[] | null },
+): boolean {
+  const effective = effectivePermissions(saved.role, saved.permissions);
+  const same = (p: AccessPayload) => JSON.stringify(p) === JSON.stringify(payload);
+  if (same(accessPayload(presetOf(saved.role, saved.permissions), effective, saved.role))) return false;
+  return saved.permissions === null || !same({ role: saved.role, permissions: [...effective].sort() });
+}

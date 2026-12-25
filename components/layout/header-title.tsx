@@ -9,7 +9,9 @@ import { cn } from "@/lib/utils";
 /**
  * Where you are, in the header: Module › Page › the thing on it. The page is a
  * link while you are on something below it. On a phone the module is its icon
- * alone, and an entity's name is left to the page's own title.
+ * alone, and an entity's name is left to the page's own title. Below `lg` the
+ * logo and the brand switcher share the row, so an entity's module is its icon
+ * there too, and every label can shorten: the row never runs under the buttons.
  */
 export function HeaderTitle({ granted }: { granted: string[] }) {
   const pathname = usePathname();
@@ -37,7 +39,7 @@ export function HeaderTitle({ granted }: { granted: string[] }) {
           <span className="flex h-6.5 w-6.5 items-center justify-center rounded-sm bg-(--mc) text-on-module">
             <Icon className="h-3.5 w-3.5" />
           </span>
-          <span className={cn(module !== "home" && "max-sm:sr-only")}>{moduleLabel(module)}</span>
+          <span className={cn(module !== "home" && (child?.entity ? "max-lg:sr-only" : "max-sm:sr-only"))}>{moduleLabel(module)}</span>
         </span>
       )}
       {module !== "home" && (
@@ -46,7 +48,10 @@ export function HeaderTitle({ granted }: { granted: string[] }) {
           {child && canOpen ? (
             <Link
               href={page.href}
-              className={cn("text-ink-2 transition-colors hover:text-ink", child.entity && "max-sm:sr-only")}
+              className={cn(
+                "truncate text-ink-2 transition-colors hover:text-ink",
+                child.entity && "shrink-0 max-sm:sr-only",
+              )}
             >
               {page.label}
             </Link>

@@ -3,6 +3,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopBar } from "@/components/layout/top-bar";
+import { PageSlot } from "@/components/layout/page-slot";
+import { RouterNudge } from "@/components/layout/router-nudge";
 import { TabBar } from "@/components/layout/tab-bar";
 import { ServerRenderProvider } from "@/components/layout/server-render";
 import { ShellFrame } from "@/components/layout/shell-frame";
@@ -128,6 +130,7 @@ export default async function DashboardLayout({
           <ShellFrame>
             <RememberBrand slug={slug} />
             <NavProgressBar />
+            <RouterNudge />
             {/* Suspense: the menu reads useSearchParams (Budget month links). */}
             <Suspense fallback={<aside aria-hidden className={cn(menuPanelClass, "w-61")} />}>
               <Sidebar
@@ -156,7 +159,7 @@ export default async function DashboardLayout({
                   {/* The bottom padding keeps the last row clear of the phone's
                       tab bar (`--tabbar`, 0 on a desktop). */}
                   <main className="@container/main mx-auto w-full max-w-[89rem] flex-1 px-[var(--gutter)] pb-[calc(2.5rem+var(--tabbar))] pt-3">
-                    {children}
+                    <PageSlot>{children}</PageSlot>
                   </main>
                 </div>
                 {/* The docked comment panel. A sibling of the page column, so

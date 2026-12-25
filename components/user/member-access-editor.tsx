@@ -19,6 +19,8 @@ import {
   type Permission,
 } from "@/lib/permissions";
 import {
+  accessChanged,
+  accessPayload,
   classifyChecked,
   effectivePermissions,
   presetOf,
@@ -93,22 +95,8 @@ export function MemberAccessEditor({
   /** A permission the manager doesn't hold stays exactly as it is. */
   const outOfReach = (perm: Permission) => !holdsPermission(scope, perm);
 
-  const payload = useMemo(() => {
-    if (preset === "admin") return { role: "admin" as const, permissions: null };
-    if (preset === "editor") return { role: "editor" as const, permissions: null };
-    if (preset === "viewer") return { role: "viewer" as const, permissions: null };
-    return { role: customTier, permissions: [...checked].sort() };
-  }, [preset, checked, customTier]);
-
-  const initialPayload = useMemo(
-    () => ({
-      role: user.role,
-      permissions: user.permissions === null ? null : [...user.permissions].sort(),
-    }),
-    [user.role, user.permissions],
-  );
-
-  const dirty = !readOnly && JSON.stringify(payload) !== JSON.stringify(initialPayload);
+  const payload = accessPayload(preset, checked, customTier);
+  const dirty = !readOnly && accessChanged(payload, user);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   function selectPreset(p: AccessPreset) {

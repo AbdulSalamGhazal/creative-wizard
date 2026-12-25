@@ -292,6 +292,21 @@ and as-you-type name validation.
   the address's query with `useServerSearch()`. Its own clock or
   `window.location` on the first pass is a hydration error (guard:
   `server-render.test.ts`). `dateTimeLabel` is always Riyadh time.
+- **Two components in the dashboard layout work around React's own faults**
+  (2026-12-26, Next 15.5.29; both guarded by `server-render.test.ts`):
+  - `RouterNudge`: React drops a wake-up that comes in the middle of its own
+    render, so a finished answer waited for the next click. Overview's date
+    change stuck 10 times in 10 on a page at rest, before Studio too. It asks
+    React to look again once the browser is idle.
+  - `PageSlot`: in a layout or the shell, `{children}` never sits directly
+    inside an HTML element. Still arriving, they made React start that element
+    twice: error #418 on roughly one hard load in eight when several open at
+    once, and the page drawn twice. Two places had it, `<main>` and the shell's
+    outer `<div>`; which one fails depends on timing, so measure at least a
+    hundred loads before calling it gone.
+  - On a Next or React upgrade, take each out of a LOCAL PRODUCTION build and
+    measure (a dev render shows neither): load Overview, wait 1.5 s, pick a
+    date, ten times; then a hundred hard loads, six at once, counting #418.
 - **A scroller inside a sheet or a panel is `relative`:** an `sr-only` label
   is absolute, so without it the label sizes the SHEET, which then scrolls its
   own content out of sight on a keyboard move (2026-12-26).

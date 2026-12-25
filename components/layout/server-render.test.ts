@@ -40,3 +40,19 @@ describe("pageRefused: a refused page offers no comments or activity", () => {
     expect(pageRefused("/price-structure", holder("open.price_results"))).toBe(false);
   });
 });
+
+/** Both found by measuring a production build; ui-system.md has the numbers. */
+describe("the shell's two guards against React's own faults", () => {
+  const layout = readFileSync("app/[brand]/(dashboard)/layout.tsx", "utf8");
+
+  it("a navigation React forgot is finished: RouterNudge is mounted", () => {
+    expect(layout).toMatch(/<RouterNudge \/>/);
+  });
+
+  it("the page never sits directly inside an HTML element (error #418)", () => {
+    expect(layout).toMatch(/<PageSlot>\{children\}<\/PageSlot>/);
+    const bare = [...files("app").filter((f) => f.endsWith("layout.tsx")), "components/layout/shell-frame.tsx"]
+      .filter((f) => /<[a-z][^<>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?\{children\}/.test(readFileSync(f, "utf8")));
+    expect(bare).toEqual([]);
+  });
+});

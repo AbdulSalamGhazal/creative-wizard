@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ALL_PERMISSIONS, EDITOR_PRESET, VIEWER_PRESET } from "@/lib/permissions";
-import { classifyChecked, effectivePermissions, presetOf } from "@/lib/team-presets";
+import {
+  accessChanged,
+  accessPayload,
+  classifyChecked,
+  effectivePermissions,
+  presetOf,
+} from "@/lib/team-presets";
 
 describe("presetOf — how saved access reads as a badge", () => {
   it("admin is a tier, whatever the array says", () => {
@@ -32,5 +38,44 @@ describe("effectivePermissions mirrors the server's resolvePermissions", () => {
     expect(effectivePermissions("admin", null)).toEqual(new Set(ALL_PERMISSIONS));
     expect(effectivePermissions("editor", null)).toEqual(new Set(EDITOR_PRESET));
     expect(effectivePermissions("viewer", ["audit.view", "bogus"])).toEqual(new Set(["audit.view"]));
+  });
+});
+
+describe("accessChanged — is there anything to save?", () => {
+  type Saved = { role: "admin" | "editor" | "viewer"; permissions: string[] | null };
+  const opened = (u: Saved) =>
+    accessPayload(
+      presetOf(u.role, u.permissions),
+      effectivePermissions(u.role, u.permissions),
+      u.role === "admin" ? "editor" : u.role,
+    );
+
+  it("nothing, on opening any member", () => {
+    const members: Saved[] = [
+      { role: "admin", permissions: null },
+      { role: "editor", permissions: null },
+      { role: "viewer", permissions: [] },
+      { role: "editor", permissions: ["creative.edit", "audit.view"] },
+      // A retired key, which migration 0114 left in place.
+      { role: "viewer", permissions: ["price_structure.view", "open.price_lab"] },
+      // A preset picked by hand, under its own tier and another's.
+      { role: "viewer", permissions: [...VIEWER_PRESET] },
+      { role: "editor", permissions: [...VIEWER_PRESET] },
+    ];
+    for (const m of members) expect(accessChanged(opened(m), m), JSON.stringify(m)).toBe(false);
+  });
+
+  it("something, once a box, a role or the preset changes", () => {
+    const viewer: Saved = { role: "viewer", permissions: null };
+    expect(accessChanged({ role: "editor", permissions: null }, viewer)).toBe(true);
+    expect(accessChanged(accessPayload("custom", new Set(VIEWER_PRESET), "viewer"), viewer)).toBe(true);
+    const picked: Saved = { role: "viewer", permissions: ["price_structure.view", "open.price_lab"] };
+    expect(accessChanged(accessPayload("custom", new Set(["open.ads"]), "viewer"), picked)).toBe(true);
+    expect(accessChanged({ role: "admin", permissions: null }, picked)).toBe(true);
+  });
+
+  it("nothing again after a hand-picked preset was saved", () => {
+    const saved: Saved = { role: "viewer", permissions: [...VIEWER_PRESET] };
+    expect(accessChanged(accessPayload("custom", new Set(VIEWER_PRESET), "viewer"), saved)).toBe(false);
   });
 });

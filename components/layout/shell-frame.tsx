@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "@/lib/brand-nav";
+import { PageSlot } from "@/components/layout/page-slot";
 import { crumbsFor } from "@/components/layout/nav-crumbs";
 
 /**
@@ -20,7 +21,7 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
       data-module={crumbsFor(pathname).module ?? "home"}
       className="flex min-h-dvh [--tabbar:calc(4rem+env(safe-area-inset-bottom))] lg:[--tabbar:0px]"
     >
-      {children}
+      <PageSlot>{children}</PageSlot>
     </div>
   );
 }
