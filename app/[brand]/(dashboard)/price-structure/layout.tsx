@@ -7,21 +7,21 @@ import {
 } from "@/lib/price-structure-access";
 import { refusable } from "@/lib/auth";
 import { AccessRefused } from "@/components/layout/access-refused";
-import { getLastVersionId, listVersions } from "@/db/queries/price-structure";
+import { getLastVersionId, listTrials, listVersions } from "@/db/queries/price-structure";
 import { VersionProvider } from "@/components/price-structure/version-provider";
-import { HeaderSkeleton, KpiRowSkeleton } from "@/components/layout/page-skeletons";
+import { LabSkeleton } from "@/components/price-structure/lab/lab-skeleton";
 
 export const dynamic = "force-dynamic";
 
 /**
  * The Price Structure module's shell — the ONE nested layout in the app
- * (2026-11). It holds the client `VersionProvider`, so the open version, the
+ * (2026-11). It holds the client `VersionProvider`, so the open setup, the
  * edits not yet saved and the autosave timer survive a switch between the
  * module's pages (sibling navigations never re-render a layout). The brand's
- * versions are read once here — a few KB each — because the picker needs them
- * all and the Versions page summarises every one from its data.
+ * setups are read once here — a few KB each — because the setup menu lists
+ * them all and Compare reads every one's data.
  *
- * Any of the module's three grants opens it (view · edit · versions); each
+ * Any of the module's three grants opens it (view · edit · make live); each
  * page re-checks, so the sidebar's derived gate and the pages agree
  * (nav-gates.test.ts). What the member may CHANGE travels to the provider as
  * `access`, which hides or disables the controls — the actions are the gate.
@@ -37,13 +37,10 @@ export default async function PriceStructureLayout({ children }: { children: Rea
     // INSIDE this boundary (R-076): when the layout awaited it, the nearest
     // boundary was the DASHBOARD's loading.tsx, so entering the module flashed
     // a filter strip and KPI tiles it doesn't have. Now the layout returns at
-    // once and the module's own shape (the Overview, its landing page) shows.
+    // once and the module's own shape (the Lab, its landing page) shows.
     <Suspense
       fallback={
-        <div className="space-y-6">
-          <HeaderSkeleton eyebrow right />
-          <KpiRowSkeleton count={6} cols="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" />
-        </div>
+        <LabSkeleton />
       }
     >
       <VersionsLoaded userId={me.id} access={access}>
@@ -53,7 +50,7 @@ export default async function PriceStructureLayout({ children }: { children: Rea
   );
 }
 
-/** The brand's versions + the user's last-opened one, then the provider. */
+/** The brand's setups, this member's private trials and their last-opened setup, then the provider. */
 async function VersionsLoaded({
   userId,
   access,
@@ -64,9 +61,9 @@ async function VersionsLoaded({
   children: React.ReactNode;
 }) {
   const acct = await getActiveAccountId();
-  const [rows, lastOpenedId] = await Promise.all([listVersions(acct), getLastVersionId(userId, acct)]);
+  const [rows, trials, lastOpenedId] = await Promise.all([listVersions(acct), access.edit ? listTrials(acct, userId) : [], getLastVersionId(userId, acct)]);
   return (
-    <VersionProvider initialRows={rows} lastOpenedId={lastOpenedId} access={access}>
+    <VersionProvider initialRows={rows} initialTrials={trials} lastOpenedId={lastOpenedId} access={access}>
       {children}
     </VersionProvider>
   );

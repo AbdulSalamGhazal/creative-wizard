@@ -76,14 +76,15 @@ export const PERMISSION_GROUPS = [
     key: "pricing",
     label: "Pricing",
     perms: [
-      // Three grants (user decision, 2026-11-06): view opens every page
-      // read-only; edit changes the open version's document; versions
-      // manages the versions themselves. Edit and versions each imply view
+      // Three grants (user decision, 2026-11-06; the third became "Make
+      // live" 2026-12-25): view opens every page read-only; edit works in
+      // scenarios and private trials; versions changes the live setup.
+      // Edit and versions each imply view
       // (`lib/price-structure-access.ts`). None is in the editor preset —
       // granted explicitly on the Team page (admins bypass).
       { key: "price_structure.view", label: "Open Pricing (read-only)" },
-      { key: "price_structure.edit", label: "Edit products, offers, targets, plans and settings" },
-      { key: "price_structure.versions", label: "Manage versions (create, copy, import, rename, delete)" },
+      { key: "price_structure.edit", label: "Work in the Lab and Plan, save scenarios" },
+      { key: "price_structure.versions", label: "Make live (change the live setup)" },
     ],
   },
   {

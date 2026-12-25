@@ -21,7 +21,7 @@
   `name`; its Activity is its own create / edit / delete plus went-live /
   stopped from its records). **An entity gets Comments and Activity only once
   it has its own page**: angles have neither until they do. A Price
-  Structure VERSION is one (`ps_version`, every page of the module, keyed by
+  Structure VERSION is one (`ps_version`, the live setup or a scenario, on the Lab and Plan, keyed by
   `?v=`; 2026-11-07) — its thread and Activity are for the module's members
   only (`viewAnchorRefused`), and a mention of someone without a grant is
   refused (`mentionsRefusedByAnchor`). The routes are
@@ -73,7 +73,7 @@
   (`campaign.create` / `campaign.delete`) and the exclusion RULES on the
   whole campaign (`exclusion.rule_*` — a rule links its target), never an ad
   set's own edit, its own rule or a manual exclusion; a budget month — its
-  plan (`budget.update`); a Price Structure version — created, imported,
+  plan (`budget.update`); a Pricing setup — created, made live, changes applied,
   edited (one line per person per section per sitting), deleted; a landing
   page — `landing_page.*`. Uploads, rollbacks, cleanups, the other side's
   delete and an angle renamed on the Angles page are LINKED

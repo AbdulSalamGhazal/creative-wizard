@@ -17,9 +17,7 @@ import {
   Users,
   ScrollText,
   Workflow,
-  Coins,
-  Package,
-  Target,
+  FlaskConical,
   TrendingUp,
   MonitorPlay,
   DollarSign,
@@ -207,15 +205,15 @@ export const NAV_ITEMS: NavItem[] = [
   // ── Price structure ──────────────────────────────────────────────────────
   // Offer pricing → Clean Money Left → the ROAS each offer and mix needs
   // (2026-11). ONE permission opens the whole module, so every entry carries
-  // the same derived gate; Versions is reached from the page header's picker,
-  // not from here. Links carry the open version (`?v=`) like Budget's month.
+  // the same derived gate; the live setup and its scenarios are switched in the
+  // page header's menu, not here. Links carry the open one (`?v=`) like Budget's month.
   {
-    href: "/price-structure/overview",
-    keys: "po",
-    label: "Overview",
-    icon: Coins,
+    href: "/price-structure/lab",
+    keys: "pl",
+    label: "Lab",
+    icon: FlaskConical,
     group: "pricing",
-    perms: [...NAV_ROUTE_GATES["/price-structure/overview"]],
+    perms: [...NAV_ROUTE_GATES["/price-structure/lab"]],
   },
   {
     href: "/price-structure/plan",
@@ -232,22 +230,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Wallet,
     group: "pricing",
     perms: [...NAV_ROUTE_GATES["/price-structure/cml"]],
-  },
-  {
-    href: "/price-structure/products",
-    keys: "px",
-    label: "Products & offers",
-    icon: Package,
-    group: "pricing",
-    perms: [...NAV_ROUTE_GATES["/price-structure/products"]],
-  },
-  {
-    href: "/price-structure/targets",
-    keys: "pt",
-    label: "Targets",
-    icon: Target,
-    group: "pricing",
-    perms: [...NAV_ROUTE_GATES["/price-structure/targets"]],
   },
 
   // ── Admin ────────────────────────────────────────────────────────────────

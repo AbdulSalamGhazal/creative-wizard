@@ -1,5 +1,5 @@
 import { evaluateOffer, type OfferResult } from "./evaluate";
-import { overallStatus } from "./metrics";
+import { METRICS, overallStatus } from "./metrics";
 import { resolveRoasTarget, roasNeeded } from "./targets";
 import type { Offer, Product, Status, Target, VersionData } from "./types";
 
@@ -28,7 +28,8 @@ export interface Evaluated {
 
 export function evaluateAll(data: VersionData): Evaluated {
   const roasTarget = resolveRoasTarget(data.targets, data.roasTargetId);
-  const enabledTargets = data.targets.filter((t) => t.enabled);
+  // A monthly target can't be judged on one offer: volume belongs to the plan (2026-12-25).
+  const enabledTargets = data.targets.filter((t) => t.enabled && !METRICS[t.metric].monthly);
   const rows: OfferRow[] = [];
   for (const product of data.products) {
     for (const offer of product.offers) {

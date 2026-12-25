@@ -4,28 +4,31 @@ import { PRICE_STRUCTURE_PERMS } from "@/lib/page-gates";
 /**
  * What a member may do in Price Structure (2026-11-06, user decision):
  *  · `price_structure.view`     — open every page, read-only; nothing saves.
- *  · `price_structure.edit`     — change the open version's document (products,
- *                                 offers, targets, plans, actual periods, settings).
- *  · `price_structure.versions` — create, copy, import, rename and delete versions.
- * Edit and Versions each imply View. Admins hold all three. The server is the
+ *  · `price_structure.edit`     — work in the Lab and Plan: scenarios (create,
+ *                                 change, rename, delete) and a private trial
+ *                                 on the live setup.
+ *  · `price_structure.versions` — "Make live" (2026-12-25, was "Manage
+ *                                 versions"; the stored key stayed): apply
+ *                                 changes to the live setup, or choose another.
+ * Edit and Make live each imply View. Admins hold all three. The server is the
  * gate: the layout and every page need `view`, and each action checks the
  * capability it needs; the client only mirrors this to hide or disable controls.
  */
 export interface PriceStructureAccess {
   edit: boolean;
-  versions: boolean;
+  live: boolean;
 }
 
 export const VIEW_PERM = PRICE_STRUCTURE_PERMS[0];
 export const EDIT_PERM = PRICE_STRUCTURE_PERMS[1];
-export const VERSIONS_PERM = PRICE_STRUCTURE_PERMS[2];
+export const LIVE_PERM = PRICE_STRUCTURE_PERMS[2];
 
 /** The member's capabilities, or null when they may not open the module at all. */
 export function priceStructureAccess(user: Pick<SessionUser, "role" | "permissions">): PriceStructureAccess | null {
   const edit = can(user, EDIT_PERM);
-  const versions = can(user, VERSIONS_PERM);
-  if (!edit && !versions && !can(user, VIEW_PERM)) return null;
-  return { edit, versions };
+  const live = can(user, LIVE_PERM);
+  if (!edit && !live && !can(user, VIEW_PERM)) return null;
+  return { edit, live };
 }
 
 /** Signed in and allowed to open the module. Throws "Missing permission: …" otherwise. */
@@ -37,4 +40,4 @@ export async function requirePriceStructureAccess(): Promise<{ user: SessionUser
 }
 
 export const EDIT_REFUSED = `Missing permission: ${EDIT_PERM}`;
-export const VERSIONS_REFUSED = `Missing permission: ${VERSIONS_PERM}`;
+export const LIVE_REFUSED = `Missing permission: ${LIVE_PERM}`;

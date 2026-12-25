@@ -330,13 +330,14 @@ export interface AdCosts {
  * spend or a saved list over the 30 days to `today`, and the store products
  * its spend is charged to — read off Pricing's own CML computation
  * (`computeActual`), so the view can't disagree with it. The name tie needs a
- * Pricing version: the most recently opened, as Pricing opens it.
+ * Pricing setup: the live one.
  */
 export async function adCosts(sources: readonly AdSourceRow[], today: string): Promise<AdCosts> {
   const acct = await getActiveAccountId();
   const from = addDays(today, -29);
   const facts = await actualFacts(from, today);
-  const version = (await listVersions(acct))[0]?.data ?? withBrandSettings(blankVersionData(), await brandSettings(acct));
+  const setups = await listVersions(acct);
+  const version = (setups.find((v) => v.liveSince) ?? setups[0])?.data ?? withBrandSettings(blankVersionData(), await brandSettings(acct));
   const actual = computeActual(facts, version, null);
   const revenue = new Map(actual.products.map((p) => [p.key, p.revenue]));
   const byName = new Map(actual.adSharing.filter((s) => s.by === "name").map((s) => [s.productId, s]));

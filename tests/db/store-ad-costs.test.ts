@@ -34,7 +34,7 @@ import {
   setStoreProductAdLinks,
 } from "@/app/actions/store-costs";
 import { adCosts } from "@/db/queries/price-structure-actual";
-import { getVersion, insertVersion, storeProductNames, withStoreNames } from "@/db/queries/price-structure";
+import { getVersion, insertVersion, storeFacts, withStoreFacts } from "@/db/queries/price-structure";
 import { listAdSources } from "@/db/queries/store-costs";
 import { blankVersionData, newProduct } from "@/price-structure/engine/sample";
 import { PRODUCT_A, PRODUCT_B, resetAndSeed } from "./fixtures";
@@ -63,14 +63,14 @@ describe("products are named in the Store only", () => {
   it("a rename reaches the Library product picked from it, and the Pricing product", async () => {
     const s = await store("Ultra");
     expect(await pickStoreProduct({ productId: PRODUCT_A, storeProductId: s })).toEqual({ ok: true });
-    const data = { ...blankVersionData(), products: [newProduct(0, { id: s, name: "Ultra" })] };
+    const data = { ...blankVersionData(), products: [newProduct(0, { id: s, name: "Ultra", unitCost: null })] };
     const v = await insertVersion(db, ACCOUNT_A, USER, { name: "Main", notes: "", data });
 
     expect(await renameStoreProductAction({ id: s, name: "Ultra 3" })).toEqual({ ok: true });
     expect(await lib(PRODUCT_A)).toEqual({ name: "Ultra 3", slug: "ultra-3", store: s });
     expect((await getVersion(ACCOUNT_A, v.id))!.data.products[0]!.name).toBe("Ultra 3");
     // A tab opened before the rename saves the new name, not its old one.
-    expect(withStoreNames(data, await storeProductNames(ACCOUNT_A)).products[0]!.name).toBe("Ultra 3");
+    expect(withStoreFacts(data, await storeFacts(ACCOUNT_A)).products[0]!.name).toBe("Ultra 3");
   });
 
   it("a name another Library product has refuses the rename, and nothing moves", async () => {
@@ -94,7 +94,7 @@ describe("products are named in the Store only", () => {
 
   it("the Pricing product picked from a merged-away product keeps what it sold", async () => {
     const [a, b] = [await store("Ultra"), await store("Ultra 3")];
-    const p = newProduct(0, { id: a, name: "Ultra" });
+    const p = newProduct(0, { id: a, name: "Ultra", unitCost: null });
     await insertVersion(db, ACCOUNT_A, USER, { name: "Main", notes: "", data: { ...blankVersionData(), products: [p] } });
     expect(await mergeStoreProductsAction({ fromId: a, intoId: b })).toEqual({ ok: true });
     expect((await db.select({ p: storeProducts.planProductId }).from(storeProducts).where(eq(storeProducts.id, b)))[0]!.p).toBe(p.id);

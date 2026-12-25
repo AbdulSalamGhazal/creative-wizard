@@ -96,19 +96,23 @@ export function evaluateOffer(
   const units = mech.units;
   const cogs = units * unitCost;
 
-  let adSpend: number;
-  if (ov.cpaUsd !== undefined) adSpend = ov.cpaUsd * settings.usdToSar;
-  else if (ov.platformRoas !== undefined) adSpend = safeDiv(paidGross, ov.platformRoas);
-  else if (offer.adMode === "cpa") adSpend = offer.cpaUsd * settings.usdToSar;
-  else adSpend = safeDiv(paidGross, offer.platformRoas);
-
   const deliveryRate = clamp(
     ov.deliveryRate ?? offer.deliveryRateOverride ?? settings.deliveryRate,
     0.01,
     1,
   );
-  const marketing = adSpend / deliveryRate;
   const contribution = netRevenue - cogs;
+
+  let adSpend: number;
+  if (ov.cpaUsd !== undefined) adSpend = ov.cpaUsd * settings.usdToSar;
+  else if (ov.platformRoas !== undefined) adSpend = safeDiv(paidGross, ov.platformRoas);
+  else if (offer.adMode === "cpa") adSpend = offer.cpaUsd * settings.usdToSar;
+  else if (offer.adMode === "roas") adSpend = safeDiv(paidGross, offer.platformRoas);
+  // "Reach the target": all that is left after keeping the CML %; none when
+  // even no ads at all would miss it (`missesWithoutAds`).
+  else adSpend = Math.max(0, deliveryRate * (contribution - offer.targetMargin * netRevenue));
+
+  const marketing = adSpend / deliveryRate;
   const profit = contribution - marketing;
 
   const placed = offer.ordersPerMonth;
@@ -145,4 +149,14 @@ export function evaluateOffer(
       profit: delivered * profit,
     },
   };
+}
+
+/** A "Reach the target" offer whose CML % stays short even with no ads at all. */
+export function missesWithoutAds(offer: Offer, r: OfferResult): boolean {
+  return offer.adMode === "target" && r.margin < offer.targetMargin - 1e-9;
+}
+
+/** The offer with its ad cost held where it is now, whatever sets it: what goal seek moves the other levers against. */
+export function withFixedAdCost(offer: Offer, r: OfferResult): Offer {
+  return offer.adMode === "target" ? { ...offer, adMode: "cpa", cpaUsd: r.cpaUsd } : offer;
 }

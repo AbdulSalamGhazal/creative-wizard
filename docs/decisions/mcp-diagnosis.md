@@ -277,6 +277,12 @@ null while the page says "Incomplete". The ONE tool that checks a grant:
 in the app. `coverage.ts`: `price-structure` and `price-structure-actual` →
 `get_actual_cml`. Pinned by `tests/db/mcp.test.ts`.
 
+**2026-12-25 — `get_pricing_setup`.** With one live setup per brand, "what do we
+sell at, and what does it leave?" has one answer, so the setup joined the MCP
+(the user's list, 5.9): targets, products, offers and the plan of the live
+setup, or of a scenario by name. `get_actual_cml` now reads the live setup when
+no `version` is named. A member's private trial is never read.
+
 ### Security round of the system audit (2026-12-06)
 
 - **Body caps on `/api/mcp`.** The pinned SDK (1.26, held exactly by

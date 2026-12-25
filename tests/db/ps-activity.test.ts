@@ -97,7 +97,7 @@ describe("autosaves become one line per person per section per sitting", () => {
     // The tab still holds the old rates; the brand has moved on.
     const stale = structuredClone(v.data);
     stale.settings = { ...stale.settings, usdToSar: stale.settings.usdToSar + 0.05, deliveryRate: 0.5 };
-    grants = new Set(["price_structure.view", "price_structure.versions"]); // may rename, may not edit
+    grants = new Set(["price_structure.edit"]);
     const res = await saveVersion({ id: v.id, revision: v.revision, name: "Renamed", notes: v.notes, data: stale });
     expect(res.ok).toBe(true);
     expect((await editLines(v.id)).map((r) => (r.meta as { sections: string[] }).sections)).toEqual([["name"]]);

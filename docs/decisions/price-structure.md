@@ -4,18 +4,22 @@ The module that replaces the marketing team's standalone offer-pricing tool
 (2026-11): the price structure of every product and offer (customer pays →
 net revenue → COGS → marketing → **Clean Money Left**), the ROAS each offer
 and each sales mix needs for the team's targets A and B, a plan-vs-actual
-check for a past period, and complete, separate **versions** of all of it.
-Routes under `/price-structure`; its own tables (`ps_*`), actions, engine and
-component folder; three grants (view · edit · versions).
+check for a past period, and one **live setup** per brand with any number of
+saved **scenarios** beside it. Pages: **Lab** · Plan · CML (user, 2026-12-25;
+CML becomes Results, and Plan is rebuilt, in that round's step 2). Routes
+under `/price-structure`; its own tables (`ps_*`), actions, engine and
+component folder; three grants (view · edit · make live).
+
+**Words.** On screen a stored document is a *setup*: the *live setup* or a
+*scenario*. Code and tables keep `version` (`ps_versions`, `ps_version`,
+`price_structure.versions`, `?v=`), so links, comments and grants hold.
 
 **Its NAME is Pricing (user, 2026-11-08).** Every label a person reads —
 the sidebar section, page eyebrows, tab titles ("Pricing · Plan"), the
 access refusal, the Team page's permission group, the audit filter — says
 Pricing. "Price Structure" stays the module's code name (`price-structure/`,
 `ps_*`, `price_structure.*` permission keys) and its URLs (`/price-structure/…`,
-so links and comment anchors keep resolving). The Overview's per-offer table
-is still titled "Price structure": that names the table's content, not the
-module.
+so links and comment anchors keep resolving).
 
 ## Invariants
 
@@ -54,29 +58,60 @@ module.
   Versions belong to the brand (`account_id` on every read and write).
 - **Saves carry the revision they were based on.** `UPDATE … WHERE revision =
   $n` is the only write path for a document; a refused save is merged
-  three-way by section (`components/price-structure/merge.ts`) and only an
-  edit the server ALSO changed takes the server copy — never silently.
-  Creating, importing and deleting a version are audited; an autosave is
+  three-way by section (`components/price-structure/merge.ts`), and an edit
+  the server ALSO changed ASKS which to keep, theirs or mine (2026-12-25;
+  it used to take the server copy). Saving a scenario, deleting one, "Make
+  live" and "Apply to live" are audited; an autosave is
   audited as `price_structure.version_edit` ONE line per person per SECTION
   per sitting (2026-11-07, `price-structure/edit-sections.ts`: name · notes ·
   settings · products · targets · plans · actuals; a sitting is 30 minutes) —
   a save that changes only sections this person's sitting already names
   writes nothing, so the history reads "edited products, targets", never a
   line per keystroke.
-- **A version is a comment + Activity ENTITY (2026-11-07, user decision)** —
-  anchor type `ps_version`, on EVERY page of the module (Overview, Plan,
-  Products, Targets; not the Versions list), registered by the
-  `VersionProvider` for the open `?v=`, so switching version switches the
-  thread and the history; a copied version starts with an empty thread. Its
-  thread and Activity are the module's members' only (any of the three
-  grants, `viewAnchorRefused`), and mentioning someone without a grant is
-  refused out loud. Comments, the rail and Activity are HOST infrastructure,
-  like auth and the design system.
-- **The open version is this tab's `?v=`.** A bare URL opens the user's last
-  version for the brand (`ps_user_state`), then the most recently opened one;
-  a brand with none gets a Blank "Main" (user decision, 2026-11-05 — the
-  brief's sample data stays a "Start from" choice). Sidebar links inside the
-  module carry `?v=` like Budget's `?month=` (`CARRIED_PARAMS`).
+- **ONE setup is live per brand; the rest are scenarios** (user decision
+  2026-12-25). Live = the open row in `ps_live_periods` (`ended_at` NULL, a
+  partial unique index allows one). "Make live" closes it and opens another,
+  in a transaction under the brand's advisory lock, only if BOTH setups are
+  still at the revisions the preview compared; the one it replaces becomes a
+  scenario. A brand's first setup is live from the start, and the live setup
+  can't be deleted (the `NOT EXISTS` is in the DELETE itself). Each period
+  keeps the document as it went live, so a past day can be held against the
+  prices it really had; several changes in one Riyadh day are one period.
+- **The live setup is never autosaved.** What a member changes on it is a
+  private TRIAL (`ps_trials`, one per member per setup, kept between visits,
+  shown to nobody else, never on the MCP) until "Apply to live", "Save as
+  scenario" or "Undo all". `updateVersionIfRevision` refuses a live setup's
+  document in the statement, so a scenario made live a moment ago can't take
+  a late autosave: that edit becomes a trial. When the live setup moves under
+  a trial, what the member changed stays theirs and the rest follows
+  (`rebaseTrial`). Both windows list every difference in words first
+  (`price-structure/changes.ts`). A scenario saves as you type.
+- **A product's cost comes from the Store** (2026-12-25): one picked from
+  Store → Products takes its cost there on every read and save
+  (`withStoreFacts`), unless another was typed to test it (`costTyped`),
+  which the Lab says and one click drops.
+- **An offer's ad cost is set one of three ways** (`adMode`): cost per order,
+  ROAS, or "Reach the target" (`target` + `targetMargin`), where the ROAS
+  follows from the CML % and moves with the price. A target even no ads can
+  reach spends nothing and says so (`missesWithoutAds`). "What it takes"
+  moves the other levers against the ad cost as it stands (`withFixedAdCost`).
+- **Try prices is not part of the setup**: the prices a person compares stay
+  in their browser; "Use this price" is what writes. One unit at full price,
+  the same evaluation as an offer (`try-prices.ts`).
+- **A setup is a comment + Activity ENTITY (2026-11-07, user decision)** —
+  anchor type `ps_version`, on the Lab (its product and offer paths too) and
+  Plan, registered by the `VersionProvider` for the open `?v=`, so switching
+  setup switches the thread and the history; a new scenario starts with an
+  empty thread. Its thread and Activity are the module's members' only (any
+  of the three grants, `viewAnchorRefused`), and mentioning someone without a
+  grant is refused out loud. Comments, the rail and Activity are HOST
+  infrastructure, like auth and the design system.
+- **The open setup is this tab's `?v=`.** A bare URL opens the user's last
+  setup for the brand (`ps_user_state`), then the live one; the header says
+  which is open. Sidebar links inside the
+  module carry `?v=` like Budget's `?month=` (`CARRIED_PARAMS`). The old
+  Overview, Products & offers, Targets and Versions URLs 308 to the Lab,
+  keeping `?v=` and the product and offer.
 - **The module imports nothing from other modules' code or tables — except
   CML and Plan · vs actual, which READ the Store and the Ads** (2026-11-27, user
   request: "enhance the price module so it can see the data from the store
@@ -89,7 +124,7 @@ module.
   Store → Products, for the names its "Plan product" column offers
   (`brandPricingProducts`). **A product here is PICKED from Store → Products**
   (`storeProductId`, 2026-12-24) and shows its name, overlaid on every read
-  and save (`withStoreNames`); one not picked keeps its own, and a duplicate
+  and save (`withStoreFacts`); one not picked keeps its own, and a duplicate
   starts unpicked. From the
   host the module uses auth/permissions, tenancy, the design system,
   `lib/format`, the shared `readSheetRows` action, the CSV download helper,
@@ -210,35 +245,31 @@ module.
   (`withBrandSettings`): a tab opened before the rate changed still sends the
   old one, which is no edit — it refused a rename to a `versions`-only member
   and logged a "settings" line (audit, 2026-12-05).
-- **The MCP reads the CML, and only that** (user decision 2026-11-27,
-  reopening 2026-11-11): `get_actual_cml` runs the page's own facts and
-  `computeActual` against a version's active plan (named, else the one
-  the user opened last), gated on `price_structure.view`, and withholds CML
+- **The MCP reads the CML and the setup** (CML: user decision 2026-11-27,
+  reopening 2026-11-11; the setup: 2026-12-25). `get_actual_cml` runs the
+  page's own facts and `computeActual` against a setup's active plan (named,
+  else the LIVE one), gated on `price_structure.view`, and withholds CML
   exactly when the page says "Incomplete"; it carries `by_day` and
   `plan_vs_actual` (2026-12-04), the two pages' numbers, and since 2026-12-05
   their margins (`margins`, each product's `margin`, `needs_adjusting_most`,
-  `ads_uploaded` per day), read over the same days the pages read them. Versions, offers, targets and
-  plans are not a tool; `lib/mcp/price-structure-actual.ts` is a projection,
-  never new math.
+  `ads_uploaded` per day), read over the same days the pages read them.
+  `get_pricing_setup` reads one setup (live by default): targets, products,
+  offers and the plan, from the pages' own `evaluateAll` and `blend`. Both
+  files in `lib/mcp/` are projections, never new math; a trial is never read.
 - **Three grants, and the SERVER decides per action** (2026-11-06):
   `price_structure.view` opens every page read-only; `price_structure.edit`
-  changes the open version's document; `price_structure.versions` creates,
-  copies, imports, renames and deletes versions. Edit and versions each imply
+  works in scenarios (create, change, rename, delete) and private trials;
+  `price_structure.versions`, shown as "Make live" since 2026-12-25 (it was
+  "Manage versions"; the key stayed so no grant was lost), changes the live
+  setup: apply, make live, its name and note. Edit and Make live each imply
   view (`lib/price-structure-access.ts`); none is in the editor preset. The
   layout and every page need any grant (a member with none sees
-  `AccessRefused`, R-011 — tenancy-auth.md; the layout reads the versions
+  `AccessRefused`, R-011 — tenancy-auth.md; the layout reads the setups
   INSIDE its Suspense so entering the module shows its own skeleton, not the
-  Dashboard's, R-076); `saveVersion` compares the request
-  with the live row and refuses a document change without `edit` or a
-  name/notes change without `versions`; create / delete need `versions`;
-  bootstrap, open and poll need any grant. The client only mirrors this — a
-  viewer sees every field disabled (one `fieldset` per editing surface) and
-  no add/delete affordance; the save status reads "Read-only".
-- **CSV or Excel for actuals, one semantic layer**: `.csv` is split in the
-  browser by `splitCsv` (`;` when it outnumbers `,`, quotes, BOM); a workbook
-  goes through the house `readSheetRows`; both feed `parseActualRows`, which
-  owns the header search, the forgiving numbers (Arabic-Indic digits,
-  "$12,500", "12,5") and the warnings. The template is UTF-8 with BOM, CRLF.
+  Dashboard's, R-076); bootstrap, open and poll need any grant. The client
+  only mirrors this — a viewer sees every field disabled (one `fieldset` per
+  editing surface), can still try prices and open "What it takes", and the
+  save status reads "Read-only".
 - **Count metrics stay counts**: orders per month, orders in a period, units,
   days are integers at the field (`integer` NumberField) and in the schema.
 - **A card's subtitle is ONE fact; a sentence is its ⓘ** (R-058, 2026-11):
@@ -260,6 +291,19 @@ module.
   is the offer's, not a setting).
 
 ## History and rationale
+
+- **2026-12-25 — the Lab, and one live setup with scenarios** (cleanup round,
+  the user's answers to the Pricing list). Overview, Products & offers and
+  Targets answered one question ("what should I sell this at, and what does
+  it leave?") on three pages, and equal versions made it unclear which one
+  was real. Now one page, the **Lab**: products and their offers, targets on
+  top, several prices tried side by side, every offer in one table with a
+  column per target and a CSV. Dropped with the user's yes: orders per month
+  on an offer, the distance chart, the top tiles, "What it takes" over all
+  offers, sample data, and the JSON export and import (old history lines keep
+  their label). On day one the live setup is "12 Dec to 12 Jan" for Urjwan and
+  "Main" for the other brands (migration `ps_live_setup_backfill`, inserts
+  only), live since the day it was made; nothing was deleted.
 
 - **2026-11-27 — Pricing · Actual, from the store.** Once every Salla order
   carried its lines and the Store had dated Product costs, the user asked for

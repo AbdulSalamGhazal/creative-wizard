@@ -4,24 +4,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { METRIC_LIST, type MetricMeta } from "@/price-structure/engine/metrics";
 import type { MetricKey } from "@/price-structure/engine/types";
 
-/** A select over the metrics catalogue; the two monthly metrics hide without monthly volume. */
+/** A select over the metrics catalogue. The two monthly ones are left out: volume belongs to the plan (2026-12-25). */
 export function MetricSelect({
   value,
   onChange,
-  monthly,
   ariaLabel = "Metric",
   filter,
   className,
 }: {
   value: MetricKey;
   onChange: (key: MetricKey) => void;
-  /** Whether monthly metrics mean anything (Σ ordersPerMonth > 0). */
-  monthly: boolean;
   ariaLabel?: string;
   filter?: (m: MetricMeta) => boolean;
   className?: string;
 }) {
-  const options = METRIC_LIST.filter((m) => (monthly || !m.monthly) && (!filter || filter(m)));
+  const options = METRIC_LIST.filter((m) => !m.monthly && (!filter || filter(m)));
   return (
     <Select value={value} onValueChange={(v) => onChange(v as MetricKey)}>
       <SelectTrigger size="sm" className={className ?? "h-8 text-xs"} aria-label={ariaLabel}>

@@ -1,33 +1,14 @@
-import { requirePriceStructureAccess, VIEW_PERM } from "@/lib/price-structure-access";
-import { refusable } from "@/lib/auth";
-import { AccessRefused } from "@/components/layout/access-refused";
-import { versionNameFor } from "@/db/queries/price-structure";
-import { storeProductOptions } from "@/db/queries/store-costs";
-import { PageShell } from "@/components/layout/page-shell";
-import { ProductsView } from "@/components/price-structure/products/products-view";
+import { brandPermanentRedirect } from "@/lib/brand-redirect";
 
-export const dynamic = "force-dynamic";
+export const metadata = { title: "Pricing · Lab" };
 
 type Params = Promise<{ path?: string[] }>;
-type SearchParams = Promise<{ v?: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** "Products & offers · {version}" so two tabs on two versions are told apart (brief §6.0). */
-export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
-  const { v } = await searchParams;
-  const name = await versionNameFor(v);
-  return { title: name ? `Pricing · Products & offers · ${name}` : "Pricing · Products & offers" };
-}
-
-/** `/price-structure/products/:productId?/:offerId?` — the selection lives in the path. */
-export default async function Page({ params }: { params: Params }) {
-  if (!(await refusable(() => requirePriceStructureAccess()))) {
-    return <AccessRefused page="Pricing" perm={VIEW_PERM} />;
-  }
+/** Pricing · Products & offers became the Lab (2026-12-25). Old links keep their product, offer and setup. */
+export default async function Page({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { path = [] } = await params;
-  const storeProducts = await storeProductOptions();
-  return (
-    <PageShell>
-      <ProductsView productId={path[0] ?? null} offerId={path[1] ?? null} storeProducts={storeProducts} />
-    </PageShell>
-  );
+  const { v } = await searchParams;
+  const to = ["/price-structure/lab", ...path.map((p) => encodeURIComponent(decodeURIComponent(p)))].join("/");
+  return brandPermanentRedirect(`${to}${typeof v === "string" ? `?v=${encodeURIComponent(v)}` : ""}`);
 }

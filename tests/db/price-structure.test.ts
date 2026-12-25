@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ACCOUNT_A, ACCOUNT_B } from "./config";
 
 let activeAccount = ACCOUNT_A;
@@ -21,26 +23,30 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import { db } from "@/lib/db";
-import { psUserState, psVersions } from "@/db/schema";
+import { auditEvents, psLivePeriods, psTrials, psUserState, psVersions } from "@/db/schema";
 import {
   getLastVersionId,
   getVersion,
   insertVersion,
+  listTrials,
   listVersions,
   pollVersions,
   touchVersionOpened,
   updateVersionIfRevision,
 } from "@/db/queries/price-structure";
 import {
+  applyToLive,
   bootstrapVersion,
+  clearTrial,
   createVersion,
   deleteVersion,
+  makeLive,
   openVersion,
   pollVersions as pollVersionsAction,
+  saveTrial,
   saveVersion,
 } from "@/app/actions/price-structure";
 import { blankVersionData, sampleVersionData } from "@/price-structure/engine/sample";
-import { toExport } from "@/price-structure/engine/export-import";
 import { resetAndSeed } from "./fixtures";
 
 beforeAll(async () => {
@@ -51,6 +57,7 @@ beforeEach(async () => {
   activeAccount = ACCOUNT_A;
   grants = "all";
   await db.delete(psUserState);
+  await db.delete(psLivePeriods);
   await db.delete(psVersions);
 });
 
@@ -117,13 +124,14 @@ describe("optimistic concurrency", () => {
 });
 
 describe("bootstrap", () => {
-  it("creates Blank 'Main' once, and returns the existing version after that", async () => {
+  it("creates an empty, LIVE 'Main' once, and returns the existing version after that", async () => {
     const [first, second] = await Promise.all([bootstrapVersion(), bootstrapVersion()]);
     expect(first.ok && second.ok).toBe(true);
     if (!first.ok || !second.ok) return;
     expect([first.created, second.created].filter(Boolean)).toHaveLength(1);
     expect(first.version.id).toBe(second.version.id);
     expect(first.version.name).toBe("Main");
+    expect(first.version.liveSince).not.toBeNull();
     expect(first.version.data.products).toEqual([]);
     expect(first.version.data.plans).toHaveLength(1);
     expect(await listVersions(ACCOUNT_A)).toHaveLength(1);
@@ -158,39 +166,153 @@ describe("last opened", () => {
 });
 
 describe("create", () => {
-  it("copy, sample, blank and import", async () => {
-    const sample = await createVersion({ name: "", notes: "", from: { kind: "sample" } });
-    expect(sample.ok && sample.version.name).toBe("Sample data");
-    if (!sample.ok) return;
-    expect(sample.version.data.products).toHaveLength(5);
-
-    const copy = await createVersion({ name: "", notes: "", from: { kind: "copy", id: sample.version.id } });
-    expect(copy.ok && copy.version.name).toBe("Sample data (copy)");
+  it("empty, a copy, and the document on screen", async () => {
+    const source = await insertVersion(db, ACCOUNT_A, USER_ID, { name: "Base", notes: "", data: sampleVersionData() });
+    const copy = await createVersion({ name: "", notes: "", from: { kind: "copy", id: source.id } });
+    expect(copy.ok && copy.version.name).toBe("Base (copy)");
     if (!copy.ok) return;
-    expect(copy.version.data).toEqual(sample.version.data);
-    expect(copy.version.id).not.toBe(sample.version.id);
+    expect(copy.version.data).toEqual(source.data);
+    expect(copy.version.id).not.toBe(source.id);
+    expect(copy.version.liveSince).toBeNull();
 
     const blank = await createVersion({ name: "Ramadan", notes: "x", from: { kind: "blank" } });
     expect(blank.ok && blank.version.name).toBe("Ramadan");
 
-    const payload = JSON.parse(JSON.stringify(toExport("Exported", sampleVersionData(), new Date())));
-    const imported = await createVersion({
-      name: "",
-      notes: "",
-      from: { kind: "import", payload, fileName: "price-structure-main-2026-11-05.json" },
-    });
-    expect(imported.ok && imported.version.name).toBe("price-structure-main-2026-11-05");
-    if (!imported.ok) return;
-    expect(imported.version.data.products).toHaveLength(5);
+    const doc = { ...source.data, products: source.data.products.slice(0, 2) };
+    const saved = await createVersion({ name: "White Friday", notes: "why", from: { kind: "document", data: doc } });
+    expect(saved.ok && saved.version.data.products).toHaveLength(2);
 
-    const bad = await createVersion({ name: "", notes: "", from: { kind: "import", payload: { nope: 1 }, fileName: "x.json" } });
+    const bad = await createVersion({ name: "", notes: "", from: { kind: "document", data: { nope: 1 } } });
     expect(bad.ok).toBe(false);
-    expect(!bad.ok && bad.error).toBe("This file does not look like a Price Structure export.");
 
-    // A copy of another brand's version is refused.
+    // A copy of another brand's setup is refused.
     activeAccount = ACCOUNT_B;
-    const stolen = await createVersion({ name: "", notes: "", from: { kind: "copy", id: sample.version.id } });
-    expect(stolen.ok).toBe(false);
+    expect((await createVersion({ name: "", notes: "", from: { kind: "copy", id: source.id } })).ok).toBe(false);
+  });
+});
+
+/** An empty brand's live setup, plus a scenario beside it. */
+async function liveAndScenario() {
+  const boot = await bootstrapVersion();
+  if (!boot.ok) throw new Error(boot.error);
+  const scenario = await insertVersion(db, ACCOUNT_A, USER_ID, { name: "Ramadan", notes: "", data: sampleVersionData() });
+  return { live: boot.version, scenario };
+}
+const at = (v: { id: string; revision: number }) => ({ id: v.id, revision: v.revision });
+
+describe("the live setup (2026-12-25)", () => {
+  it("Make live swaps the two and keeps the past; the old live one becomes a scenario", async () => {
+    const { live, scenario } = await liveAndScenario();
+    const res = await makeLive({ ...at(scenario), replaces: at(live) });
+    expect(res.ok && res.version.liveSince).toBeTruthy();
+    const all = await listVersions(ACCOUNT_A);
+    expect(all.filter((v) => v.liveSince).map((v) => v.id)).toEqual([scenario.id]);
+    const periods = await db.select().from(psLivePeriods).where(eq(psLivePeriods.accountId, ACCOUNT_A));
+    expect(periods).toHaveLength(2);
+    expect(periods.filter((p) => p.endedAt === null).map((p) => p.versionId)).toEqual([scenario.id]);
+    // The one it replaced can be deleted now, and its past stays by name.
+    expect((await deleteVersion({ id: live.id })).ok).toBe(true);
+    const past = await db.select().from(psLivePeriods).where(eq(psLivePeriods.name, "Main"));
+    expect(past).toHaveLength(1);
+    expect(past[0]!.versionId).toBeNull();
+  });
+
+  it("refuses when either setup moved since the preview, and hands back what is there", async () => {
+    const { live, scenario } = await liveAndScenario();
+    const stale = await makeLive({ id: scenario.id, revision: 9, replaces: at(live) });
+    expect(!stale.ok && stale.moved?.length).toBe(2);
+    expect((await makeLive({ ...at(scenario), replaces: null })).ok).toBe(false);
+    expect((await getVersion(ACCOUNT_A, live.id))!.liveSince).not.toBeNull();
+  });
+
+  it("can't be deleted, and an autosave can't write its document", async () => {
+    const { live } = await liveAndScenario();
+    expect((await deleteVersion({ id: live.id })).ok).toBe(false);
+    const data = { ...live.data, plans: live.data.plans.map((p) => ({ ...p, ordersPerDay: 9 })) };
+    const save = await saveVersion({ ...at(live), name: live.name, notes: "", data });
+    expect(!save.ok && "nowLive" in save && save.nowLive?.id).toBe(live.id);
+    // The statement itself refuses too: a scenario made live a moment ago takes no late autosave.
+    expect(await updateVersionIfRevision(ACCOUNT_A, live.id, live.revision, { name: "x", notes: "", data }, USER_ID)).toBeNull();
+    // Its name and note can change.
+    expect((await saveVersion({ ...at(live), name: "December", notes: "n", data: live.data })).ok).toBe(true);
+  });
+
+  it("another brand's setup can't go live here", async () => {
+    const { live } = await liveAndScenario();
+    const foreign = await insertVersion(db, ACCOUNT_B, USER_ID, { name: "B", notes: "", data: blankVersionData() });
+    expect((await makeLive({ ...at(foreign), replaces: at(live) })).ok).toBe(false);
+    expect((await listVersions(ACCOUNT_B))[0]!.liveSince).toBeNull();
+  });
+});
+
+describe("the deploy backfill", () => {
+  it("gives each brand one live setup — the agreed name, else the last opened — and changes nothing else", async () => {
+    const put = async (acct: string, name: string, openedAt: string) => {
+      const v = await insertVersion(db, acct, USER_ID, { name, notes: "", data: blankVersionData() });
+      await db.update(psVersions).set({ openedAt: new Date(openedAt) }).where(eq(psVersions.id, v.id));
+      return v.id;
+    };
+    const agreed = await put(ACCOUNT_A, "12 Dec to 12 Jan", "2026-12-11T00:00:00Z");
+    await put(ACCOUNT_A, "Main", "2026-12-20T00:00:00Z");
+    await put(ACCOUNT_B, "Old", "2026-11-01T00:00:00Z");
+    const latest = await put(ACCOUNT_B, "Main", "2026-12-01T00:00:00Z");
+    const before = await db.select().from(psVersions).orderBy(psVersions.id);
+    const file = readFileSync(path.join(process.cwd(), "db/migrations/0112_ps_live_setup_backfill.sql"), "utf8");
+    await db.execute(sql.raw(file));
+    await db.execute(sql.raw(file));
+    const live = await db.select().from(psLivePeriods);
+    expect(live.map((l) => l.versionId).sort()).toEqual([agreed, latest].sort());
+    expect(live.find((l) => l.versionId === agreed)!.startedAt).toEqual(before.find((v) => v.id === agreed)!.createdAt);
+    expect(await db.select().from(psVersions).orderBy(psVersions.id)).toEqual(before);
+  });
+});
+
+describe("a trial on the live setup (2026-12-25)", () => {
+  it("is this member's own, survives the visit, and goes with Undo all", async () => {
+    const { live } = await liveAndScenario();
+    const data = sampleVersionData();
+    expect(await saveTrial({ versionId: live.id, base: live.data, data })).toEqual({ ok: true });
+    const mine = await listTrials(ACCOUNT_A, USER_ID);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.data.products).toHaveLength(5);
+    expect(await listTrials(ACCOUNT_A, "22222222-2222-2222-2222-222222222222")).toEqual([]);
+    expect(await listTrials(ACCOUNT_B, USER_ID)).toEqual([]);
+    expect((await getVersion(ACCOUNT_A, live.id))!.data.products).toEqual([]);
+    expect(await clearTrial({ id: live.id })).toEqual({ ok: true });
+    expect(await listTrials(ACCOUNT_A, USER_ID)).toEqual([]);
+  });
+
+  it("Apply to live writes it, drops the trial, records it once and keeps one period for the day", async () => {
+    const { live } = await liveAndScenario();
+    const data = sampleVersionData();
+    await saveTrial({ versionId: live.id, base: live.data, data });
+    const res = await applyToLive({ ...at(live), data });
+    expect(res.ok && res.version.data.products).toHaveLength(5);
+    expect(res.ok && res.version.revision).toBe(live.revision + 1);
+    expect(await listTrials(ACCOUNT_A, USER_ID)).toEqual([]);
+    const periods = await db.select().from(psLivePeriods).where(eq(psLivePeriods.accountId, ACCOUNT_A));
+    expect(periods).toHaveLength(1);
+    expect((periods[0]!.data as { products: unknown[] }).products).toHaveLength(5);
+    const lines = await db.select().from(auditEvents).where(eq(auditEvents.action, "price_structure.live_apply"));
+    expect(lines).toHaveLength(1);
+    // Applied on a revision that moved: refused, with the setups as they are.
+    const again = await applyToLive({ ...at(live), data });
+    expect(!again.ok && again.moved?.length).toBe(2);
+  });
+
+  it("changes applied on a later day open a new period, so a past day keeps its prices", async () => {
+    const { live } = await liveAndScenario();
+    await db.update(psLivePeriods).set({ startedAt: new Date(Date.now() - 3 * 86_400_000) });
+    expect((await applyToLive({ ...at(live), data: sampleVersionData() })).ok).toBe(true);
+    const periods = await db.select().from(psLivePeriods).orderBy(psLivePeriods.startedAt);
+    expect(periods.map((p) => p.endedAt === null)).toEqual([false, true]);
+    expect((periods[0]!.data as { products: unknown[] }).products).toHaveLength(0);
+  });
+
+  it("refuses a trial on another brand's setup", async () => {
+    const foreign = await insertVersion(db, ACCOUNT_B, USER_ID, { name: "B", notes: "", data: blankVersionData() });
+    expect((await saveTrial({ versionId: foreign.id, base: foreign.data, data: foreign.data })).ok).toBe(false);
+    expect(await db.select().from(psTrials)).toEqual([]);
   });
 });
 
@@ -210,50 +332,51 @@ describe("poll", () => {
   });
 });
 
-describe("the three grants (2026-11-06)", () => {
-  const seed = () => insertVersion(db, ACCOUNT_A, USER_ID, { name: "Main", notes: "", data: sampleVersionData() });
+describe("the three grants (2026-11-06; the third is Make live since 2026-12-25)", () => {
+  const edited = (d: ReturnType<typeof sampleVersionData>) => ({ ...d, plans: d.plans.map((p) => ({ ...p, ordersPerDay: 250 })) });
+  const setup = async () => {
+    grants = "all";
+    return liveAndScenario();
+  };
 
-  it("a viewer opens, polls and bootstraps, but saves and creates nothing", async () => {
+  it("a viewer opens, polls and bootstraps, but changes nothing", async () => {
     grants = new Set(["price_structure.view"]);
     const boot = await bootstrapVersion();
     expect(boot.ok && boot.created).toBe(true);
     if (!boot.ok) return;
-    const v = boot.version;
-    expect((await openVersion({ id: v.id })).ok).toBe(true);
-    const changed = { ...v.data, plans: v.data.plans.map((p) => ({ ...p, ordersPerDay: 250 })) };
-    const save = await saveVersion({ id: v.id, revision: v.revision, name: v.name, notes: v.notes, data: changed });
-    expect(save.ok).toBe(false);
+    const live = boot.version;
+    expect((await openVersion({ id: live.id })).ok).toBe(true);
+    const s = await insertVersion(db, ACCOUNT_A, USER_ID, { name: "S", notes: "", data: sampleVersionData() });
+    const save = await saveVersion({ ...at(s), name: s.name, notes: "", data: edited(s.data) });
     expect(!save.ok && save.error).toBe("Missing permission: price_structure.edit");
-    const rename = await saveVersion({ id: v.id, revision: v.revision, name: "Renamed", notes: v.notes, data: v.data });
-    expect(!rename.ok && rename.error).toBe("Missing permission: price_structure.versions");
+    expect((await saveVersion({ ...at(live), name: "Renamed", notes: "", data: live.data })).ok).toBe(false);
+    expect((await saveTrial({ versionId: live.id, base: live.data, data: live.data })).ok).toBe(false);
     expect((await createVersion({ name: "", notes: "", from: { kind: "blank" } })).ok).toBe(false);
-    expect((await deleteVersion({ id: v.id })).ok).toBe(false);
-    expect((await getVersion(ACCOUNT_A, v.id))?.revision).toBe(1);
+    expect((await deleteVersion({ id: s.id })).ok).toBe(false);
+    expect((await makeLive({ ...at(s), replaces: at(live) })).ok).toBe(false);
+    expect((await applyToLive({ ...at(live), data: s.data })).ok).toBe(false);
   });
 
-  it("an editor changes the document but not the version's name", async () => {
+  it("an editor works in scenarios and trials, and never touches the live setup", async () => {
+    const { live, scenario } = await setup();
     grants = new Set(["price_structure.edit"]);
-    const v = await seed();
-    const changed = { ...v.data, plans: v.data.plans.map((p) => ({ ...p, ordersPerDay: 250 })) };
-    const save = await saveVersion({ id: v.id, revision: 1, name: v.name, notes: v.notes, data: changed });
-    expect(save.ok).toBe(true);
-    const rename = await saveVersion({ id: v.id, revision: 2, name: "Renamed", notes: "", data: changed });
+    expect((await saveVersion({ ...at(scenario), name: "Renamed", notes: "n", data: edited(scenario.data) })).ok).toBe(true);
+    expect((await saveTrial({ versionId: live.id, base: live.data, data: scenario.data })).ok).toBe(true);
+    const made = await createVersion({ name: "Mine", notes: "", from: { kind: "copy", id: live.id } });
+    expect(made.ok && (await deleteVersion({ id: made.version.id })).ok).toBe(true);
+    const rename = await saveVersion({ ...at(live), name: "Renamed", notes: "", data: live.data });
     expect(!rename.ok && rename.error).toBe("Missing permission: price_structure.versions");
-    expect((await createVersion({ name: "", notes: "", from: { kind: "copy", id: v.id } })).ok).toBe(false);
+    const apply = await applyToLive({ ...at(live), data: scenario.data });
+    expect(!apply.ok && apply.error).toBe("Missing permission: price_structure.versions");
+    expect((await makeLive({ id: scenario.id, revision: 2, replaces: at(live) })).ok).toBe(false);
   });
 
-  it("a version manager renames, copies and deletes, but leaves the document alone", async () => {
+  it("Make live alone changes the live setup, not a scenario", async () => {
+    const { live, scenario } = await setup();
     grants = new Set(["price_structure.versions"]);
-    const v = await seed();
-    const rename = await saveVersion({ id: v.id, revision: 1, name: "Renamed", notes: "why", data: v.data });
-    expect(rename.ok).toBe(true);
-    const changed = { ...v.data, plans: v.data.plans.map((p) => ({ ...p, ordersPerDay: 250 })) };
-    const edit = await saveVersion({ id: v.id, revision: 2, name: "Renamed", notes: "why", data: changed });
-    expect(!edit.ok && edit.error).toBe("Missing permission: price_structure.edit");
-    const copy = await createVersion({ name: "", notes: "", from: { kind: "copy", id: v.id } });
-    expect(copy.ok).toBe(true);
-    if (!copy.ok) return;
-    expect((await deleteVersion({ id: copy.version.id })).ok).toBe(true);
+    const save = await saveVersion({ ...at(scenario), name: scenario.name, notes: "", data: edited(scenario.data) });
+    expect(!save.ok && save.error).toBe("Missing permission: price_structure.edit");
+    expect((await makeLive({ ...at(scenario), replaces: at(live) })).ok).toBe(true);
   });
 
   it("no grant at all is refused everywhere", async () => {

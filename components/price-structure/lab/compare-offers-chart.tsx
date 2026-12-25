@@ -21,13 +21,11 @@ export function CompareOffersChart({
   targets,
   metric,
   onMetric,
-  monthly,
 }: {
   rows: readonly OfferRow[];
   targets: readonly Target[];
   metric: MetricKey;
   onMetric: (m: MetricKey) => void;
-  monthly: boolean;
 }) {
   const meta = METRICS[metric];
   const data = useMemo(
@@ -57,7 +55,7 @@ export function CompareOffersChart({
     <SectionCard
       title="Compare offers"
       info={meta.description}
-      actions={<MetricSelect value={metric} onChange={onMetric} monthly={monthly} ariaLabel="Compare offers by" />}
+      actions={<MetricSelect value={metric} onChange={onMetric} ariaLabel="Compare offers by" />}
     >
       <div style={{ height: Math.max(120, data.length * 26 + 36) }} role="img" aria-label={`${meta.label} per offer`}>
         <ResponsiveContainer width="100%" height="100%">

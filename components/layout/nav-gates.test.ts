@@ -44,10 +44,9 @@ function pageAccess(perms: readonly string[]): Record<string, boolean> {
     "/ads-settings": ADS_SETTINGS_TABS.some((t) => passes(t.perm, has)),
     "/admin/users": has(TEAM_GATE),
     "/admin/audit": has(AUDIT_GATE),
-    // Price structure: one gate, five sidebar entries (Versions has none —
-    // it is reached from the version bar).
+    // Pricing: one gate for every entry.
     ...Object.fromEntries(
-      PRICE_STRUCTURE_ROUTES.filter((r) => !r.endsWith("/versions")).map((r) => [
+      PRICE_STRUCTURE_ROUTES.map((r) => [
         r,
         PRICE_STRUCTURE_PERMS.some(has),
       ]),
@@ -79,7 +78,7 @@ describe("every gated nav item reads its page's gates", () => {
     // The module's layout gates every page under it, and each page re-checks.
     expect(src("app/[brand]/(dashboard)/price-structure/layout.tsx")).toContain("requirePriceStructureAccess()");
     for (const route of PRICE_STRUCTURE_ROUTES) {
-      const dir = route === "/price-structure/products" ? `${route}/[[...path]]` : route;
+      const dir = route === "/price-structure/lab" ? `${route}/[[...path]]` : route;
       expect(src(`app/[brand]/(dashboard)${dir}/page.tsx`), route).toContain("requirePriceStructureAccess()");
     }
   });

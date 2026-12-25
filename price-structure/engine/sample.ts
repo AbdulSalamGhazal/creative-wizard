@@ -30,6 +30,7 @@ export function baseOffer(partial: Partial<Offer> & Pick<Offer, "name" | "mechan
     adMode: "cpa",
     cpaUsd: 20,
     platformRoas: 4,
+    targetMargin: 0.4,
     deliveryRateOverride: null,
     ordersPerMonth: 0,
     notes: "",
@@ -103,14 +104,14 @@ export function blankVersionData(): VersionData {
   };
 }
 
-/** The "+ Add" product (brief §6.2): a Store product with one full-price offer. */
-export function newProduct(colorSlot: number, from: { id: string; name: string }): Product {
+/** The "+ Add" product (brief §6.2): a Store product, at its Store cost, with one full-price offer. */
+export function newProduct(colorSlot: number, from: { id: string; name: string; unitCost: number | null }): Product {
   return {
     id: newId(),
     name: from.name,
     storeProductId: from.id,
     sku: "",
-    unitCost: 50,
+    unitCost: from.unitCost ?? 0,
     price: 199,
     colorSlot,
     offers: [baseOffer({ name: "Full price", mechanic: { kind: "percent", qty: 1, pct: 0 } })],

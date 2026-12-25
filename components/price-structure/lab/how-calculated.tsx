@@ -8,6 +8,18 @@ import { money2, num2, pct1, pct2, roas2, targetText } from "@/price-structure/f
 import { Num } from "../num";
 import { SectionCard } from "../section-card";
 
+/** Where the offer's ad spend per placed order comes from. */
+function adSpendExpr(offer: Offer, usdToSar: number, ratePct: string): string {
+  switch (offer.adMode) {
+    case "cpa":
+      return `cost per order $${num2(offer.cpaUsd)} × ${num2(usdToSar)}`;
+    case "roas":
+      return `customer pays ÷ ROAS ${roas2(offer.platformRoas)}`;
+    case "target":
+      return `what is left after keeping ${pct1(offer.targetMargin)}: ${ratePct} delivered × (net revenue − COGS − ${pct1(offer.targetMargin)} × net revenue)`;
+  }
+}
+
 /**
  * "How it's calculated" (brief §6.2): name · expression · value, one row per
  * step of the evaluation, so a number can always be traced to its inputs.
@@ -32,7 +44,7 @@ export function HowCalculated({ product, offer, data }: { product: Product; offe
     { name: "COGS", expr: `${r.units} × ${money2(product.unitCost)}`, value: <Num value={r.cogs} kind="money2" /> },
     {
       name: "Ad spend / placed order",
-      expr: offer.adMode === "cpa" ? `CPA $${num2(offer.cpaUsd)} × ${num2(s.usdToSar)}` : `customer pays ÷ ROAS ${roas2(offer.platformRoas)}`,
+      expr: adSpendExpr(offer, s.usdToSar, ratePct),
       value: <Num value={r.adSpend} kind="money2" />,
     },
     { name: "Marketing / delivered", expr: `ad spend ÷ ${ratePct} delivered`, value: <Num value={r.marketing} kind="money2" /> },

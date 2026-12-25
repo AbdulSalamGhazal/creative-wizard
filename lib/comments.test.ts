@@ -151,8 +151,8 @@ describe("an entity gets comments only on its own page (2026-11-07)", () => {
     expect(isEntityRoute("/campaigns/meta/Camp-One")).toBe(true);
     expect(isEntityRoute("/budget")).toBe(true);
     expect(isEntityRoute("/landing-pages/ramadan")).toBe(true);
-    // A Price Structure version, on every page of the module (2026-11-07).
-    for (const page of ["", "/overview", "/plan", "/products", "/targets"]) {
+    // A Pricing setup, on the Lab and Plan (2026-11-07, 2026-12-25).
+    for (const page of ["", "/lab", "/lab/p1", "/lab/p1/o1", "/plan"]) {
       expect(isEntityRoute(`/price-structure${page}`)).toBe(true);
     }
   });
@@ -173,7 +173,7 @@ describe("an entity gets comments only on its own page (2026-11-07)", () => {
       "/uploads",
       "/activity",
       "/library/Ad-One/extra",
-      "/price-structure/versions",
+      "/price-structure/cml",
       "/landing-pages",
       "/landing-pages/ramadan/extra",
     ]) {

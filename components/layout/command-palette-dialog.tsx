@@ -8,7 +8,6 @@ import {
   Clock,
   EyeOff,
   Hash,
-  History,
   Link2,
   Images,
   MessagesSquare,
@@ -42,7 +41,6 @@ import {
   LANDING_PAGES_TABS,
   LIBRARY_TABS,
   NAV_ROUTE_GATES,
-  PRICE_STRUCTURE_GATE,
   UPLOAD_ADS_ACTIONS,
   UPLOAD_ORDERS_TABS,
   type Gate,
@@ -102,8 +100,6 @@ const EXTRA_PAGES: Array<{
     exclusions: EyeOff,
     columns: Settings,
   }),
-  // Versions has no sidebar entry (the page header's picker leads there).
-  { href: "/price-structure/versions", label: "Pricing · Versions", icon: History, perm: PRICE_STRUCTURE_GATE },
   // The user-level pages the bell footer and the avatar menu lead to — open to
   // every member and otherwise unreachable by search (R-001 / A3-20).
   { href: "/notifications", label: "Notifications", icon: Bell },

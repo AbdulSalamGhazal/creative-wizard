@@ -1,11 +1,11 @@
 import { brandRedirect } from "@/lib/brand-redirect";
 
-/** The module's index is its Overview; the open version travels along. */
+/** The module's index is the Lab; the open setup travels along. */
 export default async function PriceStructureIndex({
   searchParams,
 }: {
   searchParams: Promise<{ v?: string }>;
 }) {
   const { v } = await searchParams;
-  return brandRedirect(v ? `/price-structure/overview?v=${encodeURIComponent(v)}` : "/price-structure/overview");
+  return brandRedirect(v ? `/price-structure/lab?v=${encodeURIComponent(v)}` : "/price-structure/lab");
 }

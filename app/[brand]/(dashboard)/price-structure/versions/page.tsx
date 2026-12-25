@@ -1,28 +1,11 @@
-import { requirePriceStructureAccess, VIEW_PERM } from "@/lib/price-structure-access";
-import { refusable } from "@/lib/auth";
-import { AccessRefused } from "@/components/layout/access-refused";
-import { versionNameFor } from "@/db/queries/price-structure";
-import { PageShell } from "@/components/layout/page-shell";
-import { VersionsView } from "@/components/price-structure/versions/versions-view";
+import { brandPermanentRedirect } from "@/lib/brand-redirect";
 
-export const dynamic = "force-dynamic";
+export const metadata = { title: "Pricing · Lab" };
 
-type SearchParams = Promise<{ v?: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** "Versions · {version}" so two tabs on two versions are told apart (brief §6.0). */
-export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+/** Pricing · Versions became the setup menu in the Lab's header (2026-12-25). Old bookmarks land there, the open setup kept. */
+export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const { v } = await searchParams;
-  const name = await versionNameFor(v);
-  return { title: name ? `Pricing · Versions · ${name}` : "Pricing · Versions" };
-}
-
-export default async function Page() {
-  if (!(await refusable(() => requirePriceStructureAccess()))) {
-    return <AccessRefused page="Pricing" perm={VIEW_PERM} />;
-  }
-  return (
-    <PageShell>
-      <VersionsView />
-    </PageShell>
-  );
+  return brandPermanentRedirect(`/price-structure/lab${typeof v === "string" ? `?v=${encodeURIComponent(v)}` : ""}`);
 }

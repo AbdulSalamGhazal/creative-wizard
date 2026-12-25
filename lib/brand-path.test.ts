@@ -111,8 +111,8 @@ describe("where switching brand lands", () => {
       href: "/mesbah/landing-pages?tab=pages",
       moved: { what: "landing page", section: "Landing pages" },
     });
-    expect(switchTarget("mesbah", "/price-structure/products/p1/o1", "?v=x").href).toBe(
-      "/mesbah/price-structure/products",
+    expect(switchTarget("mesbah", "/price-structure/lab/p1/o1", "?v=x").href).toBe(
+      "/mesbah/price-structure/lab",
     );
   });
 

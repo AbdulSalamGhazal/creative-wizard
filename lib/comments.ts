@@ -114,7 +114,7 @@ export function anchorPathFor(
   // and it is read in "All comments" itself (2026-11-07).
   if (type === "view") return null;
   if (type === "budget_month") return `/budget?month=${id}`;
-  if (type === "ps_version") return name === null ? null : `/price-structure/overview?v=${encodeURIComponent(id)}`;
+  if (type === "ps_version") return name === null ? null : `/price-structure/lab?v=${encodeURIComponent(id)}`;
   // A landing page is addressed by its CODE (unique per brand, locked once
   // records use it) — the caller passes the code as `name`.
   if (type === "landing_page") return name === null ? null : `/landing-pages/${encodeURIComponent(name)}`;
@@ -366,10 +366,9 @@ const ENTITY_ROUTE_PATTERNS: ReadonlyArray<RegExp> = [
   /^\/campaigns\/[^/]+\/[^/]+$/,
   /^\/landing-pages\/[^/]+$/,
   /^\/budget$/,
-  // A Price Structure VERSION (the open one is `?v=`) — every page of the
-  // module shows it, so the thread follows across them. Not the Versions
-  // list: that page is about all of them.
-  /^\/price-structure(\/(overview|plan|products|targets))?$/,
+  // A Pricing SETUP (the open one is `?v=`): the Lab (its product and offer
+  // sit in the path) and Plan show it, so the thread follows across them.
+  /^\/price-structure(\/(plan|lab(\/[^/]+){0,2}))?$/,
 ];
 
 export function isEntityRoute(pathname: string): boolean {

@@ -14,7 +14,7 @@ import {
   storeOrders,
   storeSourceMappings,
 } from "@/db/schema";
-import { insertVersion } from "@/db/queries/price-structure";
+import { insertVersion, listVersions, makeVersionLive, upsertTrial } from "@/db/queries/price-structure";
 import { sampleVersionData } from "@/price-structure/engine/sample";
 import { eq } from "drizzle-orm";
 import {
@@ -601,7 +601,7 @@ describe("get_actual_cml — Pricing · Actual on the MCP (2026-11-27)", () => {
     expect(refused.content[0]!.text).toContain("price_structure.view");
     const none = await call(viewer, {});
     expect(none.isError).toBe(true);
-    expect(none.content[0]!.text).toContain("no Pricing version");
+    expect(none.content[0]!.text).toContain("no Pricing setup");
   });
 
   it("reads the page's own computation: CML withheld while incomplete, the version by name", async () => {
@@ -637,5 +637,29 @@ describe("get_actual_cml — Pricing · Actual on the MCP (2026-11-27)", () => {
     const unknown = await call(viewer, { version: "nope" });
     expect(unknown.isError).toBe(true);
     expect(unknown.content[0]!.text).toContain("Base");
+  });
+
+  it("get_pricing_setup reads the LIVE setup by default, a scenario by name, and never a trial", async () => {
+    const read = (user: SessionUser, args: Record<string, unknown>) =>
+      runWithMcpActor({ user, tokenId: "t" }, () => loadTools().get("get_pricing_setup")!(args, {}));
+    expect((await read(noPricing, {})).isError).toBe(true);
+    const all = await listVersions(ACCOUNT_A);
+    const base = all.find((v) => v.name === "Base")!;
+    const second = all.find((v) => v.name === "Second")!;
+    await makeVersionLive(ACCOUNT_A, RESTRICTED_ID, { ...second, replaces: null });
+    await upsertTrial(ACCOUNT_A, RESTRICTED_ID, second.id, second.data, { ...second.data, products: [] });
+
+    const live = parse(await read(viewer, {}));
+    expect(live.setup).toMatchObject({ name: "Second", live: true });
+    expect(live.products).toHaveLength(second.data.products.length);
+    expect(live.setups).toHaveLength(2);
+    // The brief's Ultra 3 at 15% off (§11.1): cost 90, 71.2 SAR left.
+    const offer = live.products[0].offers.find((o: { name: string }) => o.name === "15% off");
+    expect(offer.customer_pays_incl_vat).toBe(297.5);
+    expect(live.plan.orders).toBeGreaterThan(0);
+    expect(live.plan.mix.reduce((n: number, m: { share_of_orders: number }) => n + m.share_of_orders, 0)).toBeCloseTo(1, 2);
+    expect(parse(await read(viewer, { setup: "base" })).setup.id).toBe(base.id);
+    // The CML tool follows the live setup too.
+    expect(parse(await call(viewer, { from: "2026-06-01", to: "2026-06-30" })).version.name).toBe("Second");
   });
 });

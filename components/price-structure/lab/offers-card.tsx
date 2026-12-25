@@ -45,6 +45,7 @@ export function OffersCard({
       cpaUsd: first?.cpaUsd ?? 20,
       platformRoas: first?.platformRoas ?? 4,
       adMode: first?.adMode ?? "cpa",
+      targetMargin: first?.targetMargin ?? 0.4,
     });
     onChangeOffers((offers) => [...offers, offer]);
     onSelect(offer.id);

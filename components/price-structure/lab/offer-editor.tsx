@@ -1,13 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowDown, ArrowUp, CopyPlus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CopyPlus, Crosshair, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { evaluateOffer } from "@/price-structure/engine/evaluate";
+import { evaluateOffer, missesWithoutAds } from "@/price-structure/engine/evaluate";
 import { convertMechanic, MECHANIC_KIND_LABEL, MECHANIC_KINDS, mechanicText } from "@/price-structure/engine/mechanics";
 import { METRICS, statusAgainst } from "@/price-structure/engine/metrics";
 import { isRoasTargetMetric, resolveRoasTarget, roasNeeded } from "@/price-structure/engine/targets";
@@ -18,6 +18,7 @@ import { Field, NumberField } from "../fields";
 import { Num } from "../num";
 import { StatusBadge } from "../status-badge";
 import { Chip } from "@/components/ui/chip";
+import { WhatItTakesDialog } from "./what-it-takes";
 
 /**
  * One offer's editor block (brief §6.2): header (number, name, mechanic chip,
@@ -51,11 +52,12 @@ export function OfferEditor({
   onDelete: () => void;
   readOnly?: boolean;
 }) {
-  const ids = { name: useId(), type: useId(), coupon: useId(), cpa: useId(), roas: useId(), orders: useId(), own: useId(), rate: useId() };
+  const ids = { name: useId(), type: useId(), coupon: useId(), cpa: useId(), roas: useId(), target: useId(), own: useId(), rate: useId() };
   const [confirm, setConfirm] = useState(false);
+  const [takes, setTakes] = useState(false);
   const settings = data.settings;
   const r = evaluateOffer(product, offer, settings);
-  const enabled = data.targets.filter((t) => t.enabled);
+  const enabled = data.targets.filter((t) => t.enabled && !METRICS[t.metric].monthly);
   const roasTarget = resolveRoasTarget(data.targets, data.roasTargetId);
   const needed =
     roasTarget && isRoasTargetMetric(roasTarget.metric)
@@ -71,6 +73,12 @@ export function OfferEditor({
   const setKind = (kind: MechanicKind) => onChange((o) => ({ ...o, mechanic: convertMechanic(o.mechanic, kind, product.price) }));
   const setAdMode = (mode: AdMode) => {
     if (mode === offer.adMode) return;
+    if (mode === "target") {
+      // From here the ad cost follows the price: start at the CML % target A, when there is one.
+      const a = data.targets.find((t) => t.enabled && t.metric === "margin")?.a ?? offer.targetMargin;
+      onChange((o) => ({ ...o, adMode: "target", targetMargin: Math.min(0.95, Math.max(0, a)) }));
+      return;
+    }
     // Switching converts the value so the ad spend stays the same.
     if (mode === "roas") {
       const roas = r.adSpend > 0 ? Math.round((r.paidGross / r.adSpend) * 100) / 100 : offer.platformRoas;
@@ -102,6 +110,7 @@ export function OfferEditor({
           aria-label="Offer name"
           dir="auto"
           value={offer.name}
+          disabled={readOnly}
           onChange={(e) => set("name", e.target.value)}
           placeholder="Offer name"
           className="h-7 min-w-0 flex-1 basis-40 rounded-md border border-transparent bg-transparent px-1 text-sm font-medium text-ink outline-none transition-colors hover:border-line focus:border-brand"
@@ -140,7 +149,7 @@ export function OfferEditor({
 
       <div className="mt-3 grid gap-4 @4xl/editor:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {/* ── Inputs ─────────────────────────────────────────────────────── */}
-        <div className="grid gap-3 @md/editor:grid-cols-2">
+        <fieldset disabled={readOnly} className="grid min-w-0 content-start gap-3 @md/editor:grid-cols-2">
           <Field label="Offer type" htmlFor={ids.type} className="@md/editor:col-span-2">
             <Select value={m.kind} onValueChange={(v) => setKind(v as MechanicKind)}>
               <SelectTrigger id={ids.type} size="sm" className="h-8 w-full text-xs">
@@ -208,32 +217,44 @@ export function OfferEditor({
               </Field>
             </>
           )}
-          <Field label="Extra coupon / general discount" hint="On top of the offer" htmlFor={ids.coupon}>
+          <Field label="Extra coupon / general discount" hint="On top of the offer" htmlFor={ids.coupon} className="@md/editor:col-span-2">
             <NumberField id={ids.coupon} value={offer.couponDiscount} pct unit="%" min={0} max={100} onChange={(v) => set("couponDiscount", v)} />
           </Field>
-          <Field label="Orders / month" hint="Placed orders, optional" htmlFor={ids.orders}>
-            <NumberField id={ids.orders} value={offer.ordersPerMonth} integer min={0} onChange={(v) => set("ordersPerMonth", v)} />
-          </Field>
           <div className="space-y-1 @md/editor:col-span-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-ink-2">Ad cost input</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-ink-2">Ad cost</span>
               <SegmentedControl<AdMode>
-                ariaLabel="Ad cost input"
+                ariaLabel="Ad cost"
                 value={offer.adMode}
                 onChange={setAdMode}
                 options={[
-                  { value: "cpa", label: "CPA $" },
-                  { value: "roas", label: "ROAS" },
+                  { value: "cpa", label: "Per order", disabled: readOnly },
+                  { value: "roas", label: "ROAS", disabled: readOnly },
+                  { value: "target", label: "Reach the target", disabled: readOnly },
                 ]}
               />
             </div>
             {offer.adMode === "cpa" ? (
-              <Field label="CPA per placed order" hint={`= ${money2(offer.cpaUsd * settings.usdToSar)} SAR`} htmlFor={ids.cpa}>
+              <Field label="Cost per placed order" hint={`= ${money2(offer.cpaUsd * settings.usdToSar)} SAR`} htmlFor={ids.cpa}>
                 <NumberField id={ids.cpa} value={offer.cpaUsd} unit="$" min={0} onChange={(v) => set("cpaUsd", v)} />
               </Field>
-            ) : (
+            ) : offer.adMode === "roas" ? (
               <Field label="Platform ROAS" hint="As the ad platform reports it" htmlFor={ids.roas}>
                 <NumberField id={ids.roas} value={offer.platformRoas} unit="×" min={0.01} onChange={(v) => set("platformRoas", v)} />
+              </Field>
+            ) : (
+              <Field
+                label="CML to reach"
+                hint={
+                  missesWithoutAds(offer, r) ? (
+                    <span className="text-neg">Out of reach: with no ads at all it keeps {pct1(r.margin)}.</span>
+                  ) : (
+                    `= ROAS ${roas2(r.platformRoas)}, ${usd2(r.cpaUsd)} per placed order`
+                  )
+                }
+                htmlFor={ids.target}
+              >
+                <NumberField id={ids.target} value={offer.targetMargin} pct unit="%" min={0} max={95} onChange={(v) => set("targetMargin", v)} />
               </Field>
             )}
           </div>
@@ -268,10 +289,11 @@ export function OfferEditor({
               {offer.notes}
             </p>
           )}
-        </div>
+        </fieldset>
 
         {/* ── Results ────────────────────────────────────────────────────── */}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 self-start rounded-md border border-line bg-surface p-3 text-xs @6xl/editor:grid-cols-3">
+        <div className="space-y-2 self-start">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-md border border-line bg-surface p-3 text-xs @6xl/editor:grid-cols-3">
           <Result label="Customer pays" title="What the customer pays for the order, incl. VAT, after all discounts."><Num value={r.paidGross} kind="money2" /></Result>
           <Result label="Net revenue" title="Customer pays minus VAT."><Num value={r.netRevenue} kind="money2" /></Result>
           <Result label="CML" title="Clean Money Left: net revenue − COGS − marketing."><Num value={r.profit} kind="money2" /></Result>
@@ -283,15 +305,19 @@ export function OfferEditor({
           <Result label="Ad cost %" title="marketing ÷ net revenue = 1 ÷ accountant ROAS."><Num value={r.adCostPct} kind="pct2" /></Result>
           <Result
             label="ROAS for A / B"
-            title={needed ? `Platform ROAS needed for ${needed.text}` : "Set a CML target on the Targets page"}
+            title={needed ? `Platform ROAS needed for ${needed.text}` : "Turn on a CML target at the top of the page"}
           >
             {needed ? <span className="tabular-nums">{roas2(needed.a.roas)} / {roas2(needed.b.roas)}</span> : "—"}
           </Result>
-          <Result label="Max CPA for A / B" title={needed ? `CPA per placed order allowed for ${needed.text}` : "Set a CML target on the Targets page"}>
+          <Result label="Most per order for A / B" title={needed ? `The most one placed order may cost in ads for ${needed.text}` : "Turn on a CML target at the top of the page"}>
             {needed ? <span className="tabular-nums">{usd2(needed.a.maxCpaUsd)} / {usd2(needed.b.maxCpaUsd)}</span> : "—"}
           </Result>
           <Result label="COGS %" title="Product cost ÷ net revenue."><Num value={r.cogsPct} kind="pct2" /></Result>
         </dl>
+        <Button type="button" size="xs" variant="ghost" className="text-brand hover:text-brand" onClick={() => setTakes(true)}>
+          <Crosshair aria-hidden /> What it takes to reach the target
+        </Button>
+        </div>
       </div>
       <ConfirmDialog
         open={confirm}
@@ -301,10 +327,11 @@ export function OfferEditor({
             Delete &ldquo;<span dir="auto">{offer.name}</span>&rdquo;?
           </>
         }
-        description="Its share in every plan and its orders in every actual period go with it."
+        description="Its share in the plan goes with it."
         confirmLabel="Delete offer"
         onConfirm={onDelete}
       />
+      <WhatItTakesDialog open={takes} onOpenChange={setTakes} product={product} offer={offer} data={data} />
     </section>
   );
 }

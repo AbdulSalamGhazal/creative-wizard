@@ -132,7 +132,7 @@ export const ANCHOR_ICONS: Readonly<Record<CommentAnchorType, NavIcon>> = {
   campaign: navIcon("/ad-sets"),
   parent_campaign: navIcon("/campaigns"),
   budget_month: navIcon("/budget"),
-  ps_version: navIcon("/price-structure/overview"),
+  ps_version: navIcon("/price-structure/lab"),
   // Landing pages have their own page (its All pages tab holds the registry).
   landing_page: navIcon("/library"),
   view: LayoutDashboard,

@@ -110,12 +110,9 @@ export const PRICE_STRUCTURE_GATE: readonly Permission[] = PRICE_STRUCTURE_PERMS
 
 /** The module's routes, one sidebar entry each (Versions is reached from the picker). */
 export const PRICE_STRUCTURE_ROUTES = [
-  "/price-structure/overview",
+  "/price-structure/lab",
   "/price-structure/plan",
   "/price-structure/cml",
-  "/price-structure/products",
-  "/price-structure/targets",
-  "/price-structure/versions",
 ] as const;
 
 /**
@@ -135,12 +132,9 @@ export const NAV_ROUTE_GATES = {
   "/ads-settings": gatePermissions(ADS_SETTINGS_TABS.map((t) => t.perm)),
   "/admin/users": [TEAM_GATE],
   "/admin/audit": [AUDIT_GATE],
-  "/price-structure/overview": [...PRICE_STRUCTURE_PERMS],
+  "/price-structure/lab": [...PRICE_STRUCTURE_PERMS],
   "/price-structure/plan": [...PRICE_STRUCTURE_PERMS],
   "/price-structure/cml": [...PRICE_STRUCTURE_PERMS],
-  "/price-structure/products": [...PRICE_STRUCTURE_PERMS],
-  "/price-structure/targets": [...PRICE_STRUCTURE_PERMS],
-  "/price-structure/versions": [...PRICE_STRUCTURE_PERMS],
 } as const satisfies Record<string, readonly Permission[]>;
 
 /**
@@ -160,12 +154,9 @@ export const PAGE_REFUSAL_GATES = {
   "/admin/users": [TEAM_GATE],
   "/admin/audit": [AUDIT_GATE],
   // Every Price Structure page refuses a member holding none of its three grants.
-  "/price-structure/overview": [PRICE_STRUCTURE_GATE],
+  "/price-structure/lab": [PRICE_STRUCTURE_GATE],
   "/price-structure/plan": [PRICE_STRUCTURE_GATE],
   "/price-structure/cml": [PRICE_STRUCTURE_GATE],
-  "/price-structure/products": [PRICE_STRUCTURE_GATE],
-  "/price-structure/targets": [PRICE_STRUCTURE_GATE],
-  "/price-structure/versions": [PRICE_STRUCTURE_GATE],
 } as const satisfies Record<string, readonly Gate[]>;
 
 /** The routes in `PAGE_REFUSAL_GATES` that refuse a holder of `has`. */

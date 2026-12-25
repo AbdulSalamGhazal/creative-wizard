@@ -154,6 +154,10 @@ export const AUDIT_ACTIONS = {
   // section per sitting (`newEditSections`, lib/price-structure-edits.ts),
   // never one per autosave (2026-11-07).
   PS_VERSION_EDIT: "price_structure.version_edit",
+  // The live setup (2026-12-25): another setup made live, or changes applied
+  // to the live one. `meta.changes` = how many things changed.
+  PS_LIVE_SET: "price_structure.live_set",
+  PS_LIVE_APPLY: "price_structure.live_apply",
   // Pricing · Actual (2026-11-27): a SKU, SKU-quantity or Library product
   // mapped to (or cleared from) a Pricing product or offer. Per brand.
   PS_MAPPING_UPDATE: "price_structure.mapping_update",
@@ -389,10 +393,12 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "comment.delete": "Deleted a comment",
   "comment.restore": "Restored a comment",
   "notify.routes_update": "Updated notification routing",
-  "price_structure.version_create": "Created a price version",
-  "price_structure.version_import": "Imported a price version",
-  "price_structure.version_delete": "Deleted a price version",
-  "price_structure.version_edit": "Edited the price version",
+  "price_structure.version_create": "Saved a pricing scenario",
+  "price_structure.version_import": "Imported a pricing setup",
+  "price_structure.version_delete": "Deleted a pricing scenario",
+  "price_structure.version_edit": "Edited the pricing setup",
+  "price_structure.live_set": "Made a pricing setup live",
+  "price_structure.live_apply": "Changed the live pricing setup",
   "price_structure.mapping_update": "Changed the Pricing mapping",
   "account.create": "Created brand",
   "account.rename": "Renamed brand",

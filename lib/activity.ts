@@ -37,7 +37,7 @@ export const ANCHOR_TYPE_LABEL: Record<CommentAnchorType, string> = {
   campaign: "Ad sets",
   parent_campaign: "Campaigns",
   budget_month: "Budget",
-  ps_version: "Price versions",
+  ps_version: "Pricing setups",
   landing_page: "Landing pages",
   view: "Old page comments",
 };
@@ -53,7 +53,7 @@ export const ANCHOR_FALLBACK_LABEL: Record<CommentAnchorType, string> = {
   campaign: "Deleted ad set",
   parent_campaign: "Deleted campaign",
   budget_month: "Budget month",
-  ps_version: "Deleted price version",
+  ps_version: "Deleted pricing setup",
   landing_page: "Deleted landing page",
   view: "Retired page",
 };

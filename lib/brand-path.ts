@@ -162,8 +162,8 @@ const DETAIL_ROUTES: { re: RegExp; list: string; what: string; section: string }
     section: "Landing pages",
   },
   {
-    re: /^\/price-structure\/products\/.+$/,
-    list: "/price-structure/products",
+    re: /^\/price-structure\/lab\/.+$/,
+    list: "/price-structure/lab",
     what: "product",
     section: "Pricing",
   },

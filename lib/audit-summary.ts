@@ -225,6 +225,12 @@ export function metaSummary(row: AuditSummaryInput): string | null {
       const sections = (m.sections as string[] | undefined) ?? [];
       return sections.length ? sections.join(", ") : null;
     }
+    case "price_structure.live_set":
+    case "price_structure.live_apply": {
+      const n = m.changes as number | undefined;
+      const was = m.was as string | null | undefined;
+      return join([was ? `instead of ${fmtVal(was)}` : null, n ? plural(n, "change") : null]);
+    }
     case "price_structure.mapping_update": {
       // { what: "sku" | "offer" | "ads", key, count?, quantity?, price?, to: name | null }
       // count (2026-12-01) = a batch: many SKUs / Library products mapped at once.
@@ -257,7 +263,8 @@ export function metaSummary(row: AuditSummaryInput): string | null {
       const from = m.from as string | undefined;
       const n = m.products as number | undefined;
       return join([
-        from && from !== "bootstrap" ? `from ${from}` : null,
+        // Older rows carry other words (a sample, a file): they read as they are.
+        from === "document" ? "from unapplied changes" : from === "blank" ? "empty" : from === "copy" ? "a copy" : from && from !== "bootstrap" ? `from ${from}` : null,
         n !== undefined ? plural(n, "product") : null,
       ]);
     }

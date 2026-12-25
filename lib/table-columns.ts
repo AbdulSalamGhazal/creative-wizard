@@ -109,16 +109,14 @@ export const TABLE_KEYS = {
   LANDING_PAGE_CREATIVES: "landing-page-creatives",
 
   // ── Price Structure (2026-11) ──────────────────────────────────────────
-  /** Price structure → Overview, the per-offer table. */
+  /** Pricing → Lab, every offer in one table (the Overview's, its columns kept). */
   PS_OVERVIEW: "ps-overview",
-  /** Price structure → Targets, every offer against every target. */
-  PS_TARGET_MATRIX: "ps-target-matrix",
-  /** Price structure → Targets → What it takes (both views). */
+  /** Pricing → Lab → What it takes, one offer. */
   PS_WHAT_IT_TAKES: "ps-what-it-takes",
   /** Price structure → Plan, the breakdown table. */
   PS_PLAN_BREAKDOWN: "ps-plan-breakdown",
-  /** Price structure → Versions, the all-versions table. */
-  PS_VERSIONS: "ps-versions",
+  /** Pricing → the setup menu → Compare setups. */
+  PS_COMPARE: "ps-compare",
   /** Pricing → Actual, open orders by payment method. */
   PS_ACTUAL_OPEN: "ps-actual-open",
   /** Pricing → Actual, how we sold: product and what it sold as. */

@@ -1,16 +1,28 @@
 import { cache } from "react";
-import { and, desc, eq, gte, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
-import { accounts, auditEvents, psUserState, psVersions, storeProducts, users } from "@/db/schema";
+import {
+  accounts,
+  auditEvents,
+  psLivePeriods,
+  psTrials,
+  psUserState,
+  psVersions,
+  storeProductCosts,
+  storeProducts,
+  users,
+} from "@/db/schema";
 import { parseUsdToSar } from "@/db/queries/fx";
 import { parseDeliveryRate } from "@/db/queries/delivery-rate";
 import { getActiveAccountId } from "@/lib/tenant";
+import { BUSINESS_TZ, todayIso } from "@/lib/date-presets";
 import { versionDataSchema } from "@/price-structure/schema";
 import { FIXED_VAT, type VersionData } from "@/price-structure/engine/types";
 
 /**
- * Price Structure versions — the query layer. Every read injects the active
+ * Pricing setups (`ps_versions`: one is live, the rest are scenarios) — the
+ * query layer. Every read injects the active
  * brand's `account_id`; every write stamps it. The jsonb document is parsed
  * through the module's Zod schema on the way OUT as well as in: a row the
  * schema rejects is reported and skipped, never handed to the engine.
@@ -32,6 +44,8 @@ export interface VersionSummary {
    */
   createdByName: string | null;
   updatedByName: string | null;
+  /** When this setup last went live, if it is the brand's live one; null for a scenario. */
+  liveSince: string | null;
 }
 
 export interface VersionRow extends VersionSummary {
@@ -43,8 +57,9 @@ type RawRow = typeof psVersions.$inferSelect;
 interface Names {
   createdByName: string | null;
   updatedByName: string | null;
+  liveSince: Date | null;
 }
-const NO_NAMES: Names = { createdByName: null, updatedByName: null };
+const NO_NAMES: Names = { createdByName: null, updatedByName: null, liveSince: null };
 
 const summaryOf = (
   r: Pick<RawRow, "id" | "name" | "notes" | "revision" | "createdAt" | "openedAt" | "updatedAt">,
@@ -59,6 +74,7 @@ const summaryOf = (
   updatedAt: r.updatedAt.toISOString(),
   createdByName: names.createdByName,
   updatedByName: names.updatedByName,
+  liveSince: names.liveSince?.toISOString() ?? null,
 });
 
 /** What the BRAND decides for every version (2026-12-05) — never the document. */
@@ -67,8 +83,8 @@ export interface BrandSettings {
   deliveryRate: number;
 }
 
-/** Store product id → its name today: what a product picked from the Store is called. */
-type StoreNames = Readonly<Record<string, string>>;
+/** Store product id → its name and unit cost today: what a product picked from the Store is called and costs. */
+export type StoreFacts = Readonly<Record<string, { name: string; cost: number | null }>>;
 
 /**
  * Parse a stored row; null (and a log line) when the document fails the schema.
@@ -78,13 +94,13 @@ type StoreNames = Readonly<Record<string, string>>;
  * is always Saudi 15% with prices including it — so every version, old ones
  * included, computes at what Configuration says, whatever it stored.
  */
-function rowOf(r: RawRow, brand: BrandSettings, names: Names = NO_NAMES, store: StoreNames = {}): VersionRow | null {
+function rowOf(r: RawRow, brand: BrandSettings, names: Names = NO_NAMES, store: StoreFacts = {}): VersionRow | null {
   const parsed = versionDataSchema.safeParse(r.data);
   if (!parsed.success) {
     console.error(`[price-structure] version ${r.id} has an invalid document:`, parsed.error.issues[0]);
     return null;
   }
-  return { ...summaryOf(r, names), data: withStoreNames(withBrandSettings(parsed.data, brand), store) };
+  return { ...summaryOf(r, names), data: withStoreFacts(withBrandSettings(parsed.data, brand), store) };
 }
 
 /**
@@ -102,24 +118,53 @@ export function withBrandSettings(data: VersionData, brand: BrandSettings): Vers
 
 /**
  * Products picked from the Store carry its name (2026-12-24: products are
- * named on Store → Products only), so a rename there reads everywhere at once.
- * A Store product that is gone leaves the name the document kept.
+ * named on Store → Products only) and its unit cost (2026-12-25), so a change
+ * there reads everywhere at once. A cost typed in the Lab to test one
+ * (`costTyped`) stays; a Store product that is gone, or that has no cost,
+ * leaves what the document kept.
  */
-export function withStoreNames(data: VersionData, store: StoreNames): VersionData {
-  if (!data.products.some((p) => p.storeProductId && (store[p.storeProductId] ?? p.name) !== p.name)) return data;
+export function withStoreFacts(data: VersionData, store: StoreFacts): VersionData {
   return {
     ...data,
-    products: data.products.map((p) => ({ ...p, name: (p.storeProductId && store[p.storeProductId]) || p.name })),
+    products: data.products.map((p) => {
+      const s = p.storeProductId ? store[p.storeProductId] : undefined;
+      if (!s) return p;
+      return { ...p, name: s.name || p.name, unitCost: p.costTyped || s.cost === null ? p.unitCost : s.cost };
+    }),
   };
 }
 
-const storeNamesOf = (acct: SQL) => sql<StoreNames | null>`(
-  SELECT jsonb_object_agg(sp.id, sp.name) FROM ${storeProducts} sp WHERE sp.account_id = ${acct})`;
+/**
+ * A Store product's unit cost today: the cost entered on the product, else the
+ * plain average of its SKUs' own costs (a product costed SKU by SKU).
+ */
+const storeCostToday = (today: string) => sql`COALESCE(
+  (SELECT c.unit_cost_sar FROM ${storeProductCosts} c
+    WHERE c.store_product_id = sp.id AND c.effective_from <= ${today}
+    ORDER BY c.effective_from DESC LIMIT 1),
+  (SELECT ROUND(AVG(x.cost), 2) FROM (
+    SELECT DISTINCT ON (c.product_key) c.unit_cost_sar AS cost
+    FROM store_product_skus k
+    JOIN ${storeProductCosts} c ON c.account_id = k.account_id AND c.product_key = k.sku AND c.effective_from <= ${today}
+    WHERE k.store_product_id = sp.id
+    ORDER BY c.product_key, c.effective_from DESC) x))`;
 
-/** The brand's Store products by id, for a save to name its products with. */
-export async function storeProductNames(acct: string): Promise<StoreNames> {
-  const rows = await db.select({ id: storeProducts.id, name: storeProducts.name }).from(storeProducts).where(eq(storeProducts.accountId, acct));
-  return Object.fromEntries(rows.map((r) => [r.id, r.name]));
+const storeFactsOf = (acct: SQL) => sql<StoreFacts | null>`(
+  SELECT jsonb_object_agg(sp.id, jsonb_build_object('name', sp.name, 'cost', ${storeCostToday(todayIso())}))
+  FROM ${storeProducts} sp WHERE sp.account_id = ${acct})`;
+
+/** The brand's Store products by id, for a save to name and cost its products with. */
+export async function storeFacts(acct: string): Promise<StoreFacts> {
+  const [row] = await db.select({ facts: storeFactsOf(sql`${accounts.id}`) }).from(accounts).where(eq(accounts.id, acct));
+  return row?.facts ?? {};
+}
+
+/** The Store products a Pricing product is picked from: id, name and unit cost today, by name. */
+export async function storeProductChoices(): Promise<Array<{ id: string; name: string; unitCost: number | null }>> {
+  const facts = await storeFacts(await getActiveAccountId());
+  return Object.entries(facts)
+    .map(([id, f]) => ({ id, name: f.name, unitCost: f.cost }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // The two people a version names: PK joins off columns the row already carries;
@@ -132,7 +177,7 @@ const WITH_NAMES = {
   updatedByName: updater.name,
   rate: accounts.usdToSarRate,
   deliveryRate: accounts.deliveryRate,
-  storeNames: storeNamesOf(sql`${psVersions.accountId}`),
+  liveSince: psLivePeriods.startedAt,
 };
 
 const brandOf = (r: { rate: string | null; deliveryRate: string | null }): BrandSettings => ({
@@ -150,18 +195,19 @@ export async function brandSettings(acct: string): Promise<BrandSettings> {
   return brandOf(brand ?? { rate: null, deliveryRate: null });
 }
 
-/** `psVersions` with its creator's and last saver's names, and the brand's rates. */
+/** `psVersions` with its creator's and last saver's names, the brand's rates and Store products, and whether it is live. */
 function selectWithNames(exec: Exec) {
   return exec
-    .select(WITH_NAMES)
+    .select({ ...WITH_NAMES, storeFacts: storeFactsOf(sql`${psVersions.accountId}`) })
     .from(psVersions)
     .innerJoin(accounts, eq(accounts.id, psVersions.accountId))
     .leftJoin(creator, eq(creator.id, psVersions.createdBy))
-    .leftJoin(updater, eq(updater.id, psVersions.updatedBy));
+    .leftJoin(updater, eq(updater.id, psVersions.updatedBy))
+    .leftJoin(psLivePeriods, and(eq(psLivePeriods.versionId, psVersions.id), isNull(psLivePeriods.endedAt)));
 }
 
-const namedRowOf = (r: { v: RawRow; rate: string; deliveryRate: string; storeNames: StoreNames | null } & Names) =>
-  rowOf(r.v, brandOf(r), r, r.storeNames ?? {});
+const namedRowOf = (r: { v: RawRow; rate: string; deliveryRate: string; storeFacts: StoreFacts | null } & Names) =>
+  rowOf(r.v, brandOf(r), r, r.storeFacts ?? {});
 
 const byOpened = [desc(psVersions.openedAt), desc(psVersions.createdAt)];
 
@@ -224,9 +270,10 @@ export async function insertVersion(
 }
 
 /**
- * The brand's first version, created ONCE even when two tabs ask at the same
- * moment: the transaction takes a brand-wide advisory lock before counting.
- * Returns the existing most-recent version when one already exists.
+ * The brand's first setup, created ONCE and live from the start, even when
+ * two tabs ask at the same moment: the transaction takes a brand-wide advisory
+ * lock before counting. A brand that has setups gets its live one back (the
+ * most recently opened one goes live if none is).
  */
 export async function bootstrapVersion(
   acct: string,
@@ -234,17 +281,22 @@ export async function bootstrapVersion(
   make: () => { name: string; notes: string; data: VersionData },
 ): Promise<{ version: VersionRow; created: boolean }> {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${acct}))`);
+    await lockBrand(tx, acct);
     const existing = await listVersions(acct, tx);
-    if (existing[0]) return { version: existing[0], created: false };
-    return { version: await insertVersion(tx, acct, userId, make()), created: true };
+    const live = existing.find((v) => v.liveSince);
+    if (live) return { version: live, created: false };
+    const row = existing[0] ?? (await insertVersion(tx, acct, userId, make()));
+    await openLivePeriod(tx, acct, userId, row);
+    return { version: (await getVersion(acct, row.id, tx))!, created: existing.length === 0 };
   });
 }
 
 /**
  * Save a version IF the caller's revision is still the live one. Returns the
  * saved row, or null when someone else saved first (the action then fetches
- * the live row and hands it back as a conflict).
+ * the stored row and hands it back as a conflict). A LIVE setup's document is
+ * never written here — only its name and notes: the `NOT EXISTS` is in the
+ * statement, so a scenario made live a moment ago can't take a late autosave.
  */
 export async function updateVersionIfRevision(
   acct: string,
@@ -252,29 +304,161 @@ export async function updateVersionIfRevision(
   revision: number,
   patch: { name: string; notes: string; data: VersionData },
   userId: string,
+  { documentToo }: { documentToo: boolean } = { documentToo: true },
 ): Promise<VersionRow | null> {
+  const notLive = sql`NOT EXISTS (SELECT 1 FROM ${psLivePeriods} lp WHERE lp.version_id = ${psVersions.id} AND lp.ended_at IS NULL)`;
   const [row] = await db
     .update(psVersions)
     .set({
       name: patch.name,
       notes: patch.notes,
-      data: patch.data,
+      ...(documentToo ? { data: patch.data } : {}),
       revision: sql`${psVersions.revision} + 1`,
       updatedBy: userId,
       updatedAt: new Date(),
     })
-    .where(and(eq(psVersions.accountId, acct), eq(psVersions.id, id), eq(psVersions.revision, revision)))
+    .where(and(eq(psVersions.accountId, acct), eq(psVersions.id, id), eq(psVersions.revision, revision), documentToo ? notLive : undefined))
     .returning();
-  if (!row) return null;
-  return rowOf(row, await brandSettings(acct));
+  return row ? getVersion(acct, id) : null;
 }
 
+/** Delete a scenario. False when it is gone — or live: the `NOT EXISTS` is in the statement. */
 export async function deleteVersion(acct: string, id: string): Promise<boolean> {
   const rows = await db
     .delete(psVersions)
-    .where(and(eq(psVersions.accountId, acct), eq(psVersions.id, id)))
+    .where(
+      and(
+        eq(psVersions.accountId, acct),
+        eq(psVersions.id, id),
+        sql`NOT EXISTS (SELECT 1 FROM ${psLivePeriods} lp WHERE lp.version_id = ${psVersions.id} AND lp.ended_at IS NULL)`,
+      ),
+    )
     .returning({ id: psVersions.id });
   return rows.length > 0;
+}
+
+// ── The live setup (2026-12-25) ─────────────────────────────────────────────
+
+const lockBrand = (tx: Exec, acct: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${acct}))`);
+
+/**
+ * Make `row` the brand's live setup as of now: close the open period, open a
+ * new one holding the document. Several changes to the SAME live setup in one
+ * day (Riyadh) are one period — a day is judged by what it ended with.
+ */
+async function openLivePeriod(
+  tx: Exec,
+  acct: string,
+  userId: string,
+  row: { id: string; name: string; data: VersionData },
+): Promise<void> {
+  const now = new Date();
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: BUSINESS_TZ }).format(d);
+  const [open] = await tx
+    .select({ id: psLivePeriods.id, versionId: psLivePeriods.versionId, startedAt: psLivePeriods.startedAt })
+    .from(psLivePeriods)
+    .where(and(eq(psLivePeriods.accountId, acct), isNull(psLivePeriods.endedAt)));
+  if (open && open.versionId === row.id && day(open.startedAt) === day(now)) {
+    await tx.update(psLivePeriods).set({ name: row.name, data: row.data, setBy: userId }).where(eq(psLivePeriods.id, open.id));
+    return;
+  }
+  if (open) await tx.update(psLivePeriods).set({ endedAt: now }).where(eq(psLivePeriods.id, open.id));
+  await tx.insert(psLivePeriods).values({ accountId: acct, versionId: row.id, name: row.name, data: row.data, startedAt: now, setBy: userId });
+}
+
+/**
+ * "Make live". Null when the setup is gone; "moved" when either setup is no
+ * longer the one the preview compared; `was` is the setup it replaces.
+ */
+export async function makeVersionLive(
+  acct: string,
+  userId: string,
+  { id, revision, replaces }: { id: string; revision: number; replaces: { id: string; revision: number } | null },
+): Promise<{ version: VersionRow; was: VersionRow | null } | "moved" | null> {
+  return db.transaction(async (tx) => {
+    await lockBrand(tx, acct);
+    const all = await listVersions(acct, tx);
+    const row = all.find((v) => v.id === id);
+    if (!row) return null;
+    const was = all.find((v) => v.liveSince) ?? null;
+    if (was?.id === id) return { version: row, was: null };
+    if (row.revision !== revision || was?.id !== replaces?.id || was?.revision !== replaces?.revision) return "moved";
+    await openLivePeriod(tx, acct, userId, row);
+    return { version: (await getVersion(acct, id, tx))!, was };
+  });
+}
+
+/**
+ * "Apply to live": write a document onto the live setup IF the caller's
+ * revision still stands and the setup is still the live one, open its new
+ * period, and drop the member's trial — in one transaction. Null = refused.
+ */
+export async function applyToLive(
+  acct: string,
+  userId: string,
+  id: string,
+  revision: number,
+  data: VersionData,
+): Promise<VersionRow | null> {
+  return db.transaction(async (tx) => {
+    await lockBrand(tx, acct);
+    const before = await getVersion(acct, id, tx);
+    if (!before?.liveSince) return null;
+    const [row] = await tx
+      .update(psVersions)
+      .set({ data, revision: sql`${psVersions.revision} + 1`, updatedBy: userId, updatedAt: new Date() })
+      .where(and(eq(psVersions.accountId, acct), eq(psVersions.id, id), eq(psVersions.revision, revision)))
+      .returning({ id: psVersions.id });
+    if (!row) return null;
+    await openLivePeriod(tx, acct, userId, { id, name: before.name, data });
+    await tx.delete(psTrials).where(and(eq(psTrials.userId, userId), eq(psTrials.versionId, id)));
+    return getVersion(acct, id, tx);
+  });
+}
+
+// ── A member's private trials ───────────────────────────────────────────────
+
+export interface TrialRow {
+  versionId: string;
+  base: VersionData;
+  data: VersionData;
+}
+
+/** This member's trials in the brand; a stored document the schema rejects is dropped, never shown. */
+export async function listTrials(acct: string, userId: string): Promise<TrialRow[]> {
+  const [rows, brand, store] = await Promise.all([
+    db
+      .select({ versionId: psTrials.versionId, base: psTrials.base, data: psTrials.data })
+      .from(psTrials)
+      .where(and(eq(psTrials.accountId, acct), eq(psTrials.userId, userId))),
+    brandSettings(acct),
+    storeFacts(acct),
+  ]);
+  return rows.flatMap((r) => {
+    const base = versionDataSchema.safeParse(r.base);
+    const data = versionDataSchema.safeParse(r.data);
+    if (!base.success || !data.success) return [];
+    const read = (d: VersionData) => withStoreFacts(withBrandSettings(d, brand), store);
+    return [{ versionId: r.versionId, base: read(base.data), data: read(data.data) }];
+  });
+}
+
+/** Keep the member's trial on a setup; the setup must be the brand's (tenancy rule 4). */
+export async function upsertTrial(acct: string, userId: string, versionId: string, base: VersionData, data: VersionData): Promise<boolean> {
+  const [own] = await db.select({ id: psVersions.id }).from(psVersions).where(and(eq(psVersions.accountId, acct), eq(psVersions.id, versionId)));
+  if (!own) return false;
+  await db
+    .insert(psTrials)
+    .values({ accountId: acct, userId, versionId, base, data })
+    .onConflictDoUpdate({
+      target: [psTrials.userId, psTrials.versionId],
+      set: { base: sql`excluded.base`, data: sql`excluded.data`, updatedAt: new Date() },
+    });
+  return true;
+}
+
+export async function deleteTrial(acct: string, userId: string, versionId: string): Promise<void> {
+  await db.delete(psTrials).where(and(eq(psTrials.accountId, acct), eq(psTrials.userId, userId), eq(psTrials.versionId, versionId)));
 }
 
 /** Stamp `opened_at` and remember the version as this user's last for the brand. */

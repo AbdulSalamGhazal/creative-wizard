@@ -111,7 +111,7 @@ export function PlanView({ actual }: { actual: PlanActualInput }) {
           hint="A plan splits daily orders across products and offers; add some first."
           action={
             <Button asChild size="sm">
-              <Link href={`/price-structure/products${v ? `?v=${v}` : ""}`}>Add your first product</Link>
+              <Link href={`/price-structure/lab${v ? `?v=${v}` : ""}`}>Add your first product</Link>
             </Button>
           }
         />
@@ -184,7 +184,7 @@ export function PlanView({ actual }: { actual: PlanActualInput }) {
             target ? (
               `For ${short} ${formatMetric(target.metric, target.a)} / ${formatMetric(target.metric, target.b)}`
             ) : (
-              <Link href={`/price-structure/targets${v ? `?v=${v}` : ""}`} className="text-brand hover:underline">
+              <Link href={`/price-structure/lab${v ? `?v=${v}` : ""}`} className="text-brand hover:underline">
                 Set a CML target
               </Link>
             )

@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { METRIC_KEYS, type VersionData } from "./engine/types";
+import { AD_MODES, METRIC_KEYS, type VersionData } from "./engine/types";
 
 /**
  * The Zod schema of a version document — the ONE gate between the outside
- * world (an autosave body, a JSON import, a jsonb column read back) and the
+ * world (an autosave body, a jsonb column read back) and the
  * engine's `VersionData`. Lenient where an older export may lack a field the
  * brief calls optional (`sku`, `notes`, `couponDiscount`, …); strict on shape.
  *
@@ -41,9 +41,10 @@ export const offerSchema = z.object({
   name: z.string().max(200),
   mechanic: mechanicSchema,
   couponDiscount: fraction.default(0),
-  adMode: z.enum(["cpa", "roas"]).default("cpa"),
+  adMode: z.enum(AD_MODES).default("cpa"),
   cpaUsd: nonNeg.default(0),
   platformRoas: num.min(0.01).default(4),
+  targetMargin: num.min(0).max(0.95).default(0.4),
   deliveryRateOverride: num.min(0.01).max(1).nullable().default(null),
   ordersPerMonth: z.number().int().min(0).default(0),
   notes: text.default(""),
@@ -55,6 +56,7 @@ export const productSchema = z.object({
   storeProductId: z.string().uuid().optional(),
   sku: z.string().max(200).default(""),
   unitCost: nonNeg,
+  costTyped: z.boolean().optional(),
   price: nonNeg,
   colorSlot: z.number().int().min(0).max(7).default(0),
   offers: z.array(offerSchema),

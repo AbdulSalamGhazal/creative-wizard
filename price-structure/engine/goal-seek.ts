@@ -1,4 +1,4 @@
-import { evaluateOffer, type OfferResult, type Overrides } from "./evaluate";
+import { evaluateOffer, withFixedAdCost, type OfferResult, type Overrides } from "./evaluate";
 import { meets, METRICS, metricValue } from "./metrics";
 import type { MetricKey, Offer, Product, Settings } from "./types";
 
@@ -79,7 +79,7 @@ const ITERATIONS = 80;
 
 export function goalSeek(
   product: Product,
-  offer: Offer,
+  asOffered: Offer,
   settings: Settings,
   lever: LeverKey,
   metric: MetricKey,
@@ -87,7 +87,8 @@ export function goalSeek(
 ): GoalSeekResult {
   const meta = METRICS[metric];
   const sign = meta.higherIsBetter ? 1 : -1;
-  const base = evaluateOffer(product, offer, settings);
+  const base = evaluateOffer(product, asOffered, settings);
+  const offer = withFixedAdCost(asOffered, base);
   const now = leverNow(lever, product, base);
   const g = (x: number) => sign * (metricValue(evaluateOffer(product, offer, settings, { [lever]: x }), metric) - target);
 

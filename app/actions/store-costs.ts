@@ -68,6 +68,7 @@ const STALE = "That product no longer exists. Reload to see the latest.";
 function revalidateSafe() {
   try {
     revalidatePath("/store/products");
+    revalidatePath("/price-structure/lab");
     revalidatePath("/price-structure/cml");
     revalidatePath("/price-structure/plan");
     // Its products carry these names (2026-12-24).

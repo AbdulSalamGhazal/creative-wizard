@@ -2346,6 +2346,60 @@ export const psUserState = pgTable(
   }),
 );
 
+/**
+ * Which setup was LIVE for a brand, and when (2026-12-25). The open row
+ * (`ended_at` NULL, one per brand) IS the live setup; closing it and opening
+ * another is "Make live". Applying changes to the live setup opens a new row
+ * too, so a past day can be held against the prices it really had: `data` is
+ * the document as it went live. A deleted scenario keeps its past
+ * (`version_id` SET NULL, `name` kept); the live one can't be deleted.
+ */
+export const psLivePeriods = pgTable(
+  "ps_live_periods",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: accountId(),
+    versionId: uuid("version_id").references(() => psVersions.id, { onDelete: "set null" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    data: jsonb("data").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    setBy: uuid("set_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => ({
+    accountStartedIdx: index("ps_live_periods_account_started_idx").on(t.accountId, t.startedAt.desc()),
+    oneOpenPerAccount: uniqueIndex("ps_live_periods_one_open_idx").on(t.accountId).where(sql`${t.endedAt} IS NULL`),
+    versionIdx: index("ps_live_periods_version_idx").on(t.versionId),
+  }),
+);
+
+/**
+ * A member's private TRIAL on a setup (2026-12-25): changes to the live setup
+ * stay here, seen by nobody else, until "Apply to live", "Save as scenario" or
+ * "Undo all". `base` is the setup the trial started from, so changes others
+ * put live meanwhile can be told from the member's own.
+ */
+export const psTrials = pgTable(
+  "ps_trials",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: accountId(),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => psVersions.id, { onDelete: "cascade" }),
+    base: jsonb("base").notNull(),
+    data: jsonb("data").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    userVersionIdx: uniqueIndex("ps_trials_user_version_idx").on(t.userId, t.versionId),
+    accountUserIdx: index("ps_trials_account_user_idx").on(t.accountId, t.userId),
+  }),
+);
+
 // Pricing · Actual's three mapping tables (ps_sku_mappings,
 // ps_sku_offer_mappings, ps_ad_product_mappings, 2026-11-27) were dropped on
 // 2026-12-02 (user decision): CML needs no mapping, and the sales mix is read

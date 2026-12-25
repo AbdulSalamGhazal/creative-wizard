@@ -4,8 +4,8 @@ import type { VersionData } from "@/price-structure/engine/types";
  * The three-way merge behind autosave (brief §7): when a save is refused
  * because another tab or person saved first, the client re-applies its own
  * pending edits ON TOP of the server copy — but only where the server copy is
- * untouched since the client's base. Anything else takes the server copy and
- * says so. Pure, so the rule is testable without a browser.
+ * untouched since the client's base. Anything else is a real clash, and the
+ * person is asked which one to keep (2026-12-25). Pure, so the rule is testable without a browser.
  *
  * Edits are addressed by SECTION, not by array index: a product is found by
  * its id wherever it sits, so a reorder in one tab doesn't make a CPA edit in
@@ -95,8 +95,10 @@ export function deepEqual(a: unknown, b: unknown): boolean {
     const bb = b as unknown[];
     return a.length === bb.length && a.every((x, i) => deepEqual(x, bb[i]));
   }
-  const ka = Object.keys(a as object);
-  const kb = Object.keys(b as object);
+  // An optional field set to `undefined` is the same as one left out.
+  const keys = (o: object) => Object.keys(o).filter((k) => (o as Record<string, unknown>)[k] !== undefined);
+  const ka = keys(a as object);
+  const kb = keys(b as object);
   if (ka.length !== kb.length) return false;
   return ka.every((k) => deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
@@ -104,8 +106,8 @@ export function deepEqual(a: unknown, b: unknown): boolean {
 export type MergeOutcome =
   /** Every pending section was untouched on the server: here is server + ours. */
   | { kind: "reapplied"; doc: VersionDoc }
-  /** The server changed something we also changed: take the server copy. */
-  | { kind: "server"; conflicting: string[] };
+  /** The server changed something we also changed: ask. */
+  | { kind: "clash"; conflicting: string[] };
 
 /**
  * `base` is the last copy the server acknowledged, `local` the client's
@@ -119,8 +121,46 @@ export function mergeOnConflict(
   paths: readonly string[],
 ): MergeOutcome {
   const conflicting = paths.filter((p) => !deepEqual(sectionGet(base, p), sectionGet(server, p)));
-  if (conflicting.length > 0) return { kind: "server", conflicting };
+  if (conflicting.length > 0) return { kind: "clash", conflicting };
   let doc = server;
   for (const p of paths) doc = sectionSet(doc, p, sectionGet(local, p));
   return { kind: "reapplied", doc };
+}
+
+/** The sections of a document that differ between two copies — what a save, a trial or a rebase has to carry. */
+export function changedPaths(before: VersionData, after: VersionData): string[] {
+  const out: string[] = [];
+  if (!deepEqual(before.targets, after.targets)) out.push("data.targets");
+  if (before.roasTargetId !== after.roasTargetId) out.push("data.roasTargetId");
+  if (before.activePlanId !== after.activePlanId) out.push("data.activePlanId");
+  for (const list of LISTED) {
+    const a = before[list] as ReadonlyArray<{ id: string }>;
+    const b = after[list] as ReadonlyArray<{ id: string }>;
+    const ids = new Set([...a, ...b].map((x) => x.id));
+    for (const id of ids) {
+      if (!deepEqual(a.find((x) => x.id === id), b.find((x) => x.id === id))) out.push(`data.${list}.${id}`);
+    }
+    if (!deepEqual(a.map((x) => x.id), b.map((x) => x.id))) out.push(`data.${list}.order`);
+  }
+  return out;
+}
+
+/**
+ * A member's trial carried onto a live setup that moved underneath it: what
+ * they changed stays theirs, everything they didn't touch follows the live
+ * one. Nothing is asked here — "Apply to live" lists every difference from
+ * the live setup before anything is written.
+ */
+export function rebaseTrial(base: VersionData, trial: VersionData, live: VersionData): VersionData {
+  const mine: VersionDoc = { name: "", notes: "", data: trial };
+  let doc: VersionDoc = { name: "", notes: "", data: live };
+  for (const p of changedPaths(base, trial)) doc = sectionSet(doc, p, sectionGet(mine, p));
+  return doc.data;
+}
+
+/** "Keep mine" after a clash: the server's copy with this tab's sections on top. */
+export function keepMine(local: VersionDoc, server: VersionDoc, paths: readonly string[]): VersionDoc {
+  let doc = server;
+  for (const p of paths) doc = sectionSet(doc, p, sectionGet(local, p));
+  return doc;
 }

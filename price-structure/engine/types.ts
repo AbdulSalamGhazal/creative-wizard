@@ -41,7 +41,13 @@ export type Mechanic =
 
 export type MechanicKind = Mechanic["kind"];
 
-export type AdMode = "cpa" | "roas";
+/**
+ * How an offer's ad cost is set: a cost per placed order, a platform ROAS, or
+ * the CML % to end at ("Reach the target", 2026-12-25), where the ad cost is
+ * whatever is left and follows the price.
+ */
+export const AD_MODES = ["cpa", "roas", "target"] as const;
+export type AdMode = (typeof AD_MODES)[number];
 
 export interface Offer {
   id: string;
@@ -55,9 +61,11 @@ export interface Offer {
   cpaUsd: number;
   /** Platform ROAS (adMode = 'roas'), ≥ 0.01. */
   platformRoas: number;
+  /** The CML % to end at (adMode = 'target'), 0–0.95. */
+  targetMargin: number;
   /** null = use settings.deliveryRate (the brand's rate). */
   deliveryRateOverride: number | null;
-  /** Optional placed orders/month, integer ≥ 0 (Overview monthly tiles). */
+  /** Kept for old documents only: volume lives in the plan (2026-12-25). */
   ordersPerMonth: number;
   notes: string;
 }
@@ -70,8 +78,12 @@ export interface Product {
   storeProductId?: string;
   /** Optional. */
   sku: string;
-  /** SAR, ≥ 0. */
+  /**
+   * SAR, ≥ 0. The Store's cost for a product picked from it (every read puts
+   * it in, 2026-12-25), unless `costTyped`: a cost typed here to test one.
+   */
   unitCost: number;
+  costTyped?: boolean;
   /** SAR list price of ONE unit, ≥ 0 (incl. VAT when pricesIncludeVat). */
   price: number;
   /** 0–7, index into the 8-colour categorical palette. */
