@@ -168,8 +168,8 @@ function usePages(granted: string[]) {
 const PALETTE_LOOK = cn(
   "gap-0 border-line bg-surface shadow-3 sm:max-w-[36rem]",
   "[&_[data-slot=command]]:bg-transparent",
-  "[&_[data-slot=command-input-wrapper]]:h-14 [&_[data-slot=command-input-wrapper]]:border-line [&_[data-slot=command-input-wrapper]]:px-4",
-  "[&_[data-slot=command-input]]:text-base [&_[data-slot=command-input]]:font-semibold",
+  "[&_[data-slot=command-input-wrapper]]:h-14 [&_[data-slot=command-input-wrapper]]:border-line [&_[data-slot=command-input-wrapper]]:pl-4 [&_[data-slot=command-input-wrapper]]:pr-12",
+  "[&_[data-slot=command-input]]:text-base [&_[data-slot=command-input]]:font-semibold [&_[data-slot=command-input]]:text-ellipsis",
   "[&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:!font-bold [&_[cmdk-group-heading]]:!text-ink-3",
   "[&_[data-slot=command-separator]]:hidden",
   "[&_[data-slot=command-item]]:gap-2.5 [&_[data-slot=command-item]]:rounded-md [&_[data-slot=command-item]]:!px-2.5 [&_[data-slot=command-item]]:!py-2.5 [&_[data-slot=command-item]]:font-semibold",
