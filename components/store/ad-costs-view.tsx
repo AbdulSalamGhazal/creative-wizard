@@ -42,7 +42,7 @@ export function AdCostsView({ costs, canEdit }: { costs: AdCosts; canEdit: boole
           Pricing&rsquo;s Results uses it when a product&rsquo;s ad spend is taken from Advertising. By default Results shares ads by revenue.
         </InfoTip>
       </p>
-      <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+      <ul className="divide-y divide-line rounded-lg bg-surface shadow-1">
         {costs.rows.map((r) => (
           <li key={r.id} className="px-4 py-3">
             {editing === r.id ? (

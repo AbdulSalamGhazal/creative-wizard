@@ -45,7 +45,7 @@ export default async function OauthConsentPage({
     return (
       <div className="w-full max-w-sm space-y-6">
       <AuthBrandHeader />
-      <div className="w-full rounded-lg border border-neg/30 bg-neg/5 p-4">
+      <div className="w-full rounded-lg bg-neg/10 p-4">
         <h1 className="text-sm font-medium text-ink">This request can’t be approved</h1>
         <p className="mt-2 text-xs text-ink-2">
           {check.kind === "page_error" ? check.detail : check.description}

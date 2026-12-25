@@ -14,7 +14,7 @@ export default function Loading() {
           <Skeleton className="h-8 w-72 rounded-md" />
         </div>
         <Skeleton className="h-12 w-full rounded-lg" />
-        <div className="space-y-3 rounded-lg border border-line bg-surface p-4">
+        <div className="space-y-3 rounded-lg bg-surface shadow-1 p-4">
           <div className="flex items-center justify-between">
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-3 w-20" />
@@ -28,7 +28,7 @@ export default function Loading() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {[0, 1].map((i) => (
-            <div key={i} className="space-y-3 rounded-lg border border-line bg-surface p-3">
+            <div key={i} className="space-y-3 rounded-lg bg-surface shadow-1 p-3">
               <div className="flex items-center justify-between">
                 <Skeleton className="h-4 w-28" />
                 <Skeleton className="h-4 w-32" />

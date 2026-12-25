@@ -51,8 +51,8 @@ export function ParamSwitch<T extends string>({
   };
 
   return (
-    <div className={cn("flex shrink-0 items-center gap-2", className)}>
-      <span className="text-xs text-ink-3" aria-hidden>
+    <div className={cn("flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5", className)}>
+      <span className="text-xs text-ink-2" aria-hidden>
         {label}
       </span>
       <SegmentedControl ariaLabel={ariaLabel} options={options} value={value} onChange={onChange} />

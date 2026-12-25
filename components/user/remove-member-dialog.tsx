@@ -107,7 +107,7 @@ export function RemoveMemberDialog({
 
         <div className="space-y-3">
           {/* What stays — attributed to them, untouched. */}
-          <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3">
+          <div className="space-y-2 rounded-lg bg-surface-2 p-3">
             <div className="flex items-baseline justify-between">
               <span className="text-xs text-ink-2">Work that stays, in their name</span>
               {kept ? (

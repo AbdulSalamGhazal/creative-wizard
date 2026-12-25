@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FilterSearch } from "@/components/filters/filter-pill";
+import { FilterSearch, pillClass } from "@/components/filters/filter-pill";
 import { FilterShell } from "@/components/filters/filter-shell";
 import { PhoneOverflow } from "@/components/filters/phone-overflow";
 import { PlatformsPill } from "@/components/filters/platforms-pill";
@@ -220,14 +220,11 @@ export function LibraryFilterBar({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className={cn(
-            "inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface px-3 text-xs text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink",
-            fullWidth && "w-full justify-between",
-          )}
+          className={pillClass(false, fullWidth ? "w-full justify-between" : undefined)}
         >
           <span className="inline-flex min-w-0 items-center gap-2">
-            <span className="shrink-0 text-ink-3">Sort</span>
-            <span className="truncate text-ink">{SORT_LABEL[sort]}</span>
+            <span className="shrink-0">Sort</span>
+            <span className="truncate font-semibold text-ink">{SORT_LABEL[sort]}</span>
           </span>
           <ChevronDown className="h-3 w-3 shrink-0 text-ink-3" />
         </button>
@@ -246,14 +243,14 @@ export function LibraryFilterBar({
   );
 
   const viewToggle = (
-    <div className="inline-flex h-8 shrink-0 items-center rounded-md border border-line bg-surface p-0.5">
+    <div className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-surface-3 p-[3px]">
       <button
         type="button"
         onClick={() => setView("grid")}
         aria-label="Grid view"
         className={cn(
-          "inline-flex h-7 items-center justify-center rounded-sm px-2 transition-colors",
-          view === "grid" ? "bg-surface-3 text-ink" : "text-ink-3 hover:text-ink",
+          "inline-flex h-[30px] items-center justify-center rounded-full px-3 transition-colors",
+          view === "grid" ? "bg-surface text-ink shadow-xs" : "text-ink-2 hover:text-ink",
         )}
       >
         <LayoutGrid className="h-3.5 w-3.5" />
@@ -263,8 +260,8 @@ export function LibraryFilterBar({
         onClick={() => setView("table")}
         aria-label="Table view"
         className={cn(
-          "inline-flex h-7 items-center justify-center rounded-sm px-2 transition-colors",
-          view === "table" ? "bg-surface-3 text-ink" : "text-ink-3 hover:text-ink",
+          "inline-flex h-[30px] items-center justify-center rounded-full px-3 transition-colors",
+          view === "table" ? "bg-surface text-ink shadow-xs" : "text-ink-2 hover:text-ink",
         )}
       >
         <TableIcon className="h-3.5 w-3.5" />

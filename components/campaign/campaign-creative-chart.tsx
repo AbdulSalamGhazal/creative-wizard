@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import {
   CartesianGrid,
-  Line,
-  LineChart,
+  Area,
+  ComposedChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { areaFill, areaFills, useFillId } from "@/components/charts/area-fill";
 import { intCompact, pct, pct1, roas, usd, usdCompact, monthDay } from "@/lib/format";
 import { seriesColor } from "@/lib/palette";
 import { MetricPicker } from "@/components/charts/metric-picker";
@@ -246,6 +247,7 @@ export function CampaignCreativeChart({
       }
     return out;
   }, [data, lineSpecs]);
+  const fillId = useFillId();
   const fit = useChartFit(yValues);
 
   const header = (inFull: boolean, toggleExpand: () => void) => (
@@ -283,27 +285,29 @@ export function CampaignCreativeChart({
 
   const chart = (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart accessibilityLayer data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+      <ComposedChart accessibilityLayer data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
         <XAxis
           dataKey="date"
           tickFormatter={(d: string) => monthDay(d)}
           tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-          stroke="var(--line-2)"
+          axisLine={false} tickLine={false}
           tickMargin={6}
           minTickGap={24}
         />
         <YAxis
           tickFormatter={axisFmt(meta.kind)}
           tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-          stroke="var(--line-2)"
+          axisLine={false} tickLine={false}
           width={48}
           domain={fit.clip ? [0, fit.cap] : undefined}
           allowDataOverflow={fit.clip}
         />
         <Tooltip cursor={CHART_CURSOR} content={<ChartTip visible={lineSpecs} kind={meta.kind} metricLabel={meta.label} />} />
-        {lineSpecs.map((c) => (
-          <Line
+        {areaFills(fillId, lineSpecs.map((c) => c.color))}
+        {lineSpecs.map((c, i) => (
+          <Area
+            fill={areaFill(fillId, i, lineSpecs.length)}
             key={c.creativeId}
             type="monotone"
             dataKey={c.creativeId}
@@ -316,7 +320,7 @@ export function CampaignCreativeChart({
             isAnimationActive={false}
           />
         ))}
-      </LineChart>
+      </ComposedChart>
     </ResponsiveContainer>
   );
 

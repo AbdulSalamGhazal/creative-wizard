@@ -10,6 +10,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { pillClass } from "@/components/filters/filter-pill";
 import { cn } from "@/lib/utils";
 import {
   METRIC_COLUMN_KEYS,
@@ -133,16 +134,11 @@ export function MetricFilterControl({ platforms }: Props) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={cn(
-            "inline-flex items-center gap-2 h-8 px-3 rounded-md border text-xs transition-colors",
-            conditions.length > 0
-              ? "border-brand/50 text-ink bg-brand-soft"
-              : "border-line text-ink-2 bg-surface hover:bg-surface-2 hover:text-ink",
-          )}
+          className={pillClass(conditions.length > 0)}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
-          <span className="text-ink-3">Metric filters</span>
-          <span className="text-ink">
+          <span>Metric filters</span>
+          <span className="font-semibold">
             {conditions.length === 0
               ? "None"
               : `${conditions.length} rule${conditions.length === 1 ? "" : "s"}`}
@@ -272,7 +268,7 @@ export function MetricFilterControl({ platforms }: Props) {
               type="button"
               onClick={addCondition}
               disabled={draftValue.trim() === "" || !Number.isFinite(Number(draftValue))}
-              className="inline-flex items-center gap-1 h-8 px-3 rounded-md border border-brand/50 bg-brand-soft text-xs text-ink hover:bg-brand/15 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-module-soft-2 text-xs font-semibold text-module-ink hover:bg-module-soft transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Plus className="w-3.5 h-3.5" />
               Add

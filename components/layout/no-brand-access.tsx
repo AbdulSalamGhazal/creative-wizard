@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 export function NoBrandAccess({ name }: { name: string }) {
   return (
     <div className="min-h-screen flex items-center justify-center px-6">
-      <div className="w-full max-w-md rounded-lg border border-line bg-surface p-8 text-center">
+      <div className="w-full max-w-md rounded-lg bg-surface shadow-1 p-8 text-center">
         <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-surface-2 text-ink-3">
           <LockKeyhole className="h-5 w-5" />
         </div>

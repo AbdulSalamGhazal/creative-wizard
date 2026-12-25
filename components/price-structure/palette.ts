@@ -33,9 +33,9 @@ export const STATUS_META: Record<
   Status,
   { label: string; short: string; icon: string; chip: string; text: string }
 > = {
-  b: { label: "Hits B", short: "B", icon: "✓", chip: "bg-pos text-on-fill-strong", text: "text-pos" },
-  a: { label: "Hits A", short: "A", icon: "◐", chip: "bg-warn text-on-fill-strong", text: "text-warn" },
-  miss: { label: "Misses A", short: "Miss", icon: "✕", chip: "bg-neg text-on-fill", text: "text-neg" },
+  b: { label: "Hits B", short: "B", icon: "✓", chip: "bg-pos/15 text-pos", text: "text-pos" },
+  a: { label: "Hits A", short: "A", icon: "◐", chip: "bg-warn/20 text-warn", text: "text-warn" },
+  miss: { label: "Misses A", short: "Miss", icon: "✕", chip: "bg-neg/15 text-neg", text: "text-neg" },
 };
 
 /** The marks on the ROAS ladder. */

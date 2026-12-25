@@ -44,13 +44,13 @@ const TIER_META: Record<
   drop: {
     label: "Big drop",
     row: "border-neg/50 bg-neg/[0.04]",
-    badge: "border-neg/40 bg-neg/10 text-neg",
+    badge: "border-transparent bg-neg/15 text-neg",
     icon: AlertTriangle,
   },
   watch: {
     label: "Watch",
     row: "border-warn/40 bg-warn/[0.03]",
-    badge: "border-warn/40 bg-warn/10 text-warn",
+    badge: "border-transparent bg-warn/20 text-warn",
     icon: Eye,
   },
   gone: {
@@ -62,7 +62,7 @@ const TIER_META: Record<
   new: {
     label: "New",
     row: "border-brand/30",
-    badge: "border-brand/40 bg-brand-soft text-ink",
+    badge: "border-transparent bg-module-soft-2 text-module-ink",
     icon: Sparkles,
   },
   stable: {

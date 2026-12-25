@@ -22,9 +22,9 @@ export function panelClass({
   tone?: "surface" | "sunken";
 } = {}): string {
   return cn(
-    "rounded-lg border border-line",
-    tone === "sunken" ? "bg-surface-2" : "bg-surface",
-    padding === "md" ? "p-4" : padding === "sm" ? "p-3" : null,
+    "rounded-lg",
+    tone === "sunken" ? "bg-surface-2" : "bg-surface shadow-1",
+    padding === "md" ? "p-4 sm:p-5" : padding === "sm" ? "p-3" : null,
   );
 }
 

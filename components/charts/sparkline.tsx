@@ -120,7 +120,7 @@ export function Sparkline({
           d={comparePath}
           fill="none"
           stroke={compareColor}
-          strokeWidth={1.1}
+          strokeWidth={1.5}
           strokeDasharray="3 2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -132,7 +132,7 @@ export function Sparkline({
           d={linePath}
           fill="none"
           stroke={color}
-          strokeWidth={1.4}
+          strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
           vectorEffect={responsive ? "non-scaling-stroke" : undefined}

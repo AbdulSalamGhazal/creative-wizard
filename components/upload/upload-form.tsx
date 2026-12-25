@@ -199,7 +199,7 @@ export function UploadForm() {
   // ---- Render ----
   if (stage.kind === "committed") {
     return (
-      <div className="rounded-lg border border-pos/30 bg-pos/5 px-6 py-8 text-center">
+      <div className="rounded-lg bg-pos/10 px-6 py-8 text-center">
         <div className="w-12 h-12 rounded-full bg-pos/15 border border-pos/30 mx-auto flex items-center justify-center">
           <Check className="w-5 h-5 text-pos" />
         </div>
@@ -270,7 +270,7 @@ export function UploadForm() {
               click anywhere on it flips the mode. */}
           <label
             className={cn(
-              "w-full flex items-start gap-3 rounded-lg border border-line bg-surface px-3.5 py-3 text-left transition-colors",
+              "w-full flex items-start gap-3 rounded-lg bg-surface shadow-1 px-3.5 py-3 text-left transition-colors",
               busy || stage.kind === "valid"
                 ? "opacity-60 cursor-not-allowed"
                 : "cursor-pointer hover:bg-surface-2/60",

@@ -96,7 +96,7 @@ export function DeleteBrandDialog({
         {/* `pb-2`: the sticky DialogFooter rides 8px up over what sits above it. */}
         <div className="space-y-3 pb-2">
           {summary ? (
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-lg border border-line bg-surface-2 p-3 text-xs sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs sm:grid-cols-2">
               {lines.map(([label, value]) => (
                 <div key={label} className="flex items-baseline justify-between gap-3">
                   <dt className="text-ink-2">{label}</dt>

@@ -12,10 +12,10 @@ import { panelClass } from "@/components/ui/panel";
 /** In-flow sticky filter-bar placeholder (summary / campaigns / library). */
 export function FilterBarSkeleton() {
   return (
-    <div className="mx-[calc(var(--gutter)*-1)] px-[var(--gutter)] py-3 border-b border-line">
+    <div className="mx-[calc(var(--gutter)*-1)] px-[var(--gutter)] py-3">
       <div className="flex items-center gap-2 flex-wrap">
         {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className="h-8 w-28 rounded-md" />
+          <Skeleton key={i} className="h-9 w-28 rounded-full" />
         ))}
       </div>
     </div>
@@ -33,9 +33,9 @@ interface HeaderSkeletonProps {
 /** The in-page tab row (Library, Upload ads, Upload orders). */
 export function TabRowSkeleton({ tabs = 2 }: { tabs?: number }) {
   return (
-    <div className="flex items-center gap-4 border-b border-line pb-2">
+    <div className="flex items-center gap-1.5">
       {Array.from({ length: tabs }).map((_, i) => (
-        <Skeleton key={i} className="h-4 w-20" />
+        <Skeleton key={i} className="h-10 w-24 rounded-full" />
       ))}
     </div>
   );
@@ -60,10 +60,10 @@ export function HeaderSkeleton({
           </div>
         )}
         {eyebrow && <Skeleton className="h-3 w-20 mb-2" />}
-        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-9 w-64" />
         {subtitle && <Skeleton className="h-3 w-72 mt-2" />}
       </div>
-      {right && <Skeleton className="h-8 w-48 rounded-md" />}
+      {right && <Skeleton className="h-9 w-48 rounded-full" />}
     </div>
   );
 }
@@ -114,10 +114,12 @@ export function TableSkeleton({
 }) {
   return (
     <div className={`${panelClass({ padding: "none" })} overflow-hidden`}>
-      <div className="h-9 border-b border-line bg-surface-2/40" />
-      <div className="divide-y divide-line">
+      <div className="flex h-11 items-center px-5">
+        <Skeleton className="h-3 w-40" />
+      </div>
+      <div className="px-2 pb-2">
         {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="px-3 py-2.5">
+          <div key={i} className="flex h-11 items-center border-t border-line px-3">
             <Skeleton className={wide ? "h-5 w-full" : "h-5 w-3/4"} />
           </div>
         ))}
@@ -148,10 +150,10 @@ export function FormSkeleton({
       {Array.from({ length: fields }).map((_, i) => (
         <div key={i} className="space-y-1.5">
           <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-10 w-full rounded-md" />
         </div>
       ))}
-      <Skeleton className="h-9 w-32 rounded-md" />
+      <Skeleton className="h-10 w-32 rounded-md" />
     </div>
   );
 }

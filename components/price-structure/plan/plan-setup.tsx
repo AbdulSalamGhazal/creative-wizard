@@ -56,7 +56,7 @@ export function PlanSetup({
     }));
 
   return (
-    <div className="flex flex-wrap items-start gap-x-6 gap-y-3 rounded-lg border border-line bg-surface p-3">
+    <div className="flex flex-wrap items-start gap-x-6 gap-y-3 rounded-lg bg-surface shadow-1 p-3">
       <Field label="Dates" htmlFor={ids.dates} hint={dates ? `${days} ${days === 1 ? "day" : "days"}` : extrasExist ? "30 days. Extra costs need dates." : "30 days"}>
         <PlanDates id={ids.dates} value={dates} disabled={readOnly} onChange={(r) => onChange((p) => ({ ...p, from: r?.from, to: r?.to }))} />
       </Field>

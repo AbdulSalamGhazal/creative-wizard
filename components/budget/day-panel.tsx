@@ -109,7 +109,7 @@ const DASH = <span className="text-ink-3">—</span>;
  * lines; 19px = the cell's 16px inset + the dot's centre.
  */
 const STAGE_RULE =
-  "relative pl-4 before:absolute before:inset-y-0 before:left-[19px] before:border-l before:border-line-strong";
+  "relative pl-4 before:absolute before:inset-y-0 before:left-[19px] before:border-l before:border-line-2";
 
 /**
  * The day beside Daily's calendar (rebuilt 2026-12-06): ONE table — Planned ·

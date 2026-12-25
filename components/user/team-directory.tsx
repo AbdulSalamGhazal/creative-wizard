@@ -206,7 +206,7 @@ export function TeamDirectory({
           size="sm"
         />
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+        <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface shadow-1">
           {shown.map((m) => (
             <MemberRow
               key={m.id}

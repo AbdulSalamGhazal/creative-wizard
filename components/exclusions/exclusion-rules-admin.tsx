@@ -379,7 +379,7 @@ export function ExclusionRulesAdmin({
           hint="A rule keeps everything matching an ad set objective, a campaign, an ad set, or a creative out of every aggregate — including future uploads — until you deactivate it."
         />
       ) : (
-        <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+        <div className="divide-y divide-line rounded-lg bg-surface shadow-1">
           {rules.map((r) => (
             <div key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">

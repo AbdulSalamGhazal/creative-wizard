@@ -1172,7 +1172,7 @@ function Legend({
     // Capped to the pane (minus the search box above it) so a tall legend —
     // the Rate lens adds a block — scrolls instead of sliding under search.
     <div
-      className="w-56 overflow-y-auto overflow-x-hidden rounded-lg border border-line bg-surface p-3 text-[11px] text-ink-2 shadow-lg"
+      className="w-56 overflow-y-auto overflow-x-hidden rounded-lg bg-surface shadow-1 p-3 text-[11px] text-ink-2 shadow-lg"
       style={{ maxHeight: paneHeight > 0 ? Math.max(160, paneHeight - 72) : undefined }}
     >
       <div className="mb-2 flex items-center justify-between">

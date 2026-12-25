@@ -20,7 +20,7 @@ export default function Loading() {
         </div>
         <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="space-y-3 rounded-lg border border-line bg-surface px-4 py-3">
+            <div key={i} className="space-y-3 rounded-lg bg-surface shadow-1 px-4 py-3">
               <Skeleton className="h-3 w-16" />
               <Skeleton className="h-9 w-32" />
               <Skeleton className="h-3 w-40" />

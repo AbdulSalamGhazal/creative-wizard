@@ -68,7 +68,7 @@ export function ApiTokenManager({ tokens }: { tokens: TokenRow[] }) {
             >
               <div className="min-w-0">
                 <div className="truncate text-sm text-ink">{t.name}</div>
-                <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-ink-3">
+                <div className="flex flex-wrap items-center gap-2 font-code text-xs text-ink-3">
                   <span>{t.prefix}…</span>
                   <span className="font-sans">· created {t.createdAt}</span>
                   <span className="font-sans">
@@ -173,7 +173,7 @@ function CreateTokenDialog({
               </DialogDescription>
             </DialogHeader>
             <div className="flex items-center gap-2 rounded-md border border-line bg-surface-2 px-3 py-2">
-              <code className="min-w-0 flex-1 truncate font-mono text-xs text-ink">
+              <code className="min-w-0 flex-1 truncate font-code text-xs text-ink">
                 {secret}
               </code>
               <Button
@@ -191,7 +191,7 @@ function CreateTokenDialog({
                 {copied ? "Copied" : "Copy"}
               </Button>
             </div>
-            <div className="flex items-start gap-2 rounded-md border border-warn/30 bg-warn/5 px-3 py-2 text-xs text-ink-2">
+            <div className="flex items-start gap-2 rounded-md bg-warn/15 px-3.5 py-2.5 text-xs text-ink-2">
               <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
               Treat it like a password — it can read all your brands&apos; data.
             </div>
@@ -222,7 +222,7 @@ function CreateTokenDialog({
                 required
               />
               {error && (
-                <p className="rounded-md border border-neg/30 bg-neg/5 px-3 py-2 text-xs text-ink">
+                <p className="rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-ink">
                   {error}
                 </p>
               )}

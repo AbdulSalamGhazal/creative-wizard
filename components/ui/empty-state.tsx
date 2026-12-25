@@ -60,20 +60,21 @@ export function EmptyState({
   const shownHint = kind ? EMPTY_HINTS[kind] : hint;
   return (
     <div
+      data-slot="empty-state"
       className={cn(
-        "rounded-lg border border-dashed border-line bg-surface px-6 text-center",
+        "rounded-lg bg-surface px-6 text-center shadow-1",
         PAD[size],
         className,
       )}
     >
       {icon && (
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface-2 text-ink-2">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-module-soft-2 text-module-ink">
           {icon}
         </div>
       )}
-      <p className="text-sm text-ink-2">{title}</p>
+      <p className="text-base font-bold tracking-tight text-ink">{title}</p>
       {shownHint && (
-        <div className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-ink-2">{shownHint}</div>
+        <div className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-ink-2">{shownHint}</div>
       )}
       {((kind && buttons) || action) && (
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 empty:hidden">

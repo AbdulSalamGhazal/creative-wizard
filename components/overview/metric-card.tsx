@@ -29,7 +29,7 @@ export interface BreakdownBar {
  * `max`: every value that wasn't clipping is pixel-identical, at every width.
  */
 export function displayValueFontSize(value: string, max = "2.6rem"): string {
-  const ems = Math.max(1, value.length) * 0.42;
+  const ems = Math.max(1, value.length) * 0.6;
   return `min(${max}, 100cqi / ${ems.toFixed(2)})`;
 }
 
@@ -41,8 +41,8 @@ export function metricCardFrame(
   return cn(
     // Radius scale (R-089): a tile is lg, a tile nested in a card is md.
     "@container min-w-0 flex flex-col",
-    variant === "quiet" ? "rounded-md bg-surface-2/60" : "rounded-lg border border-line bg-surface",
-    size === "sm" ? "p-3 gap-2.5" : "p-4 gap-3.5",
+    variant === "quiet" ? "rounded-md bg-surface-2" : "rounded-lg bg-surface shadow-1",
+    size === "sm" ? "p-3.5 gap-2.5" : "p-4 gap-3.5 sm:p-5",
   );
 }
 
@@ -57,7 +57,7 @@ export function metricCardFrame(
  * - `variant="quiet"` is the borderless `surface-2` fill for a tile nested
  *   INSIDE a card (the Dashboard's Funnel rates).
  * - `size="sm"` is the inline stat (tighter padding, smaller figure).
- * - The label is always `text-label text-ink-3`; the value is always sized
+ * - The label is always `text-label text-ink-2`; the value is always sized
  *   through `displayValueFontSize`, so it never leaves the tile at 375px.
  */
 export function MetricCard({
@@ -140,7 +140,7 @@ export function MetricCard({
             the chip under the label — EVERY narrow tile, so the values in a
             row stay level; a wider one keeps them side by side. */}
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 @max-[12rem]:flex-col @max-[12rem]:items-start">
-          <div className="flex min-w-0 max-w-full items-center gap-1.5 text-label text-ink-3">
+          <div className="flex min-w-0 max-w-full items-center gap-2 text-label text-ink-2">
             {dot ? (
               <span
                 aria-hidden
@@ -148,7 +148,12 @@ export function MetricCard({
                 style={{ background: dot }}
               />
             ) : Icon ? (
-              <Icon className="h-3.5 w-3.5 shrink-0 @max-[12rem]:hidden" />
+              <span
+                aria-hidden
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-module-soft-2 text-module-ink @max-[12rem]:hidden"
+              >
+                <Icon className="h-4 w-4" />
+              </span>
             ) : null}
             {/* A narrow tile gives the icon's room to the words and wraps what
                 still doesn't fit: "ORDERS PER D…" named nothing, and a phone
@@ -180,13 +185,13 @@ export function MetricCard({
             {value}
           </div>
         )}
-        {hasCaption && <p className="mt-1 text-xs text-ink-3">{caption}</p>}
+        {hasCaption && <p className="mt-1.5 text-xs text-ink-2">{caption}</p>}
         {children}
       </div>
 
       {/* Breakdown */}
       {hideBreakdown ? null : bars.length === 0 ? (
-        <p className="text-xs text-ink-3 italic">{emptyText}</p>
+        <p className="text-xs text-ink-2">{emptyText}</p>
       ) : (
         <ul className="space-y-1.5">
           {bars.map((b) => (
@@ -199,12 +204,12 @@ export function MetricCard({
                   hold label + bar + value: the bar goes and the label
                   truncates, so the value stays inside the tile. */}
               <span
-                className="truncate text-ink-3 w-[4.5rem] min-w-0"
+                className="truncate text-ink-2 w-[4.5rem] min-w-0"
                 title={b.label}
               >
                 {b.label}
               </span>
-              <span className="h-1.5 flex-1 rounded-full bg-surface-2 overflow-hidden @max-[9rem]:hidden">
+              <span className="h-1.5 flex-1 rounded-full bg-surface-3 overflow-hidden @max-[9rem]:hidden">
                 <span
                   className="block h-full rounded-full"
                   style={{
@@ -220,7 +225,7 @@ export function MetricCard({
           ))}
         </ul>
       )}
-      {footer && <div className="text-[11px] text-ink-3">{footer}</div>}
+      {footer && <div className="text-xs text-ink-2">{footer}</div>}
     </div>
   );
 }

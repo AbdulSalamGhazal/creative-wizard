@@ -2,13 +2,14 @@
 
 import {
   CartesianGrid,
-  Line,
-  LineChart,
+  Area,
+  ComposedChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { areaFill, areaFills, useFillId } from "@/components/charts/area-fill";
 import { useMemo, useState } from "react";
 import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
 import { int, intCompact, monthDay, pct, roas, usd, usdCompact } from "@/lib/format";
@@ -210,6 +211,7 @@ export function CreativePerfLineChart({
       }
     return out;
   }, [data, lineSpecs]);
+  const fillId = useFillId();
   const fit = useChartFit(yValues);
 
   return (
@@ -259,19 +261,19 @@ export function CreativePerfLineChart({
             <div className={plotClass(inFull, "lg") + " relative"}>
               <ChartFitToggle fit={fit} />
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart accessibilityLayer data={data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+                <ComposedChart accessibilityLayer data={data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
                   <XAxis
                     dataKey="date"
                     tickFormatter={(d: string) => monthDay(d)}
                     tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
+                    axisLine={false} tickLine={false}
                     tickMargin={6}
                   />
                   <YAxis
                     tickFormatter={(v: number) => metric.axis(v)}
                     tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
+                    axisLine={false} tickLine={false}
                     width={56}
                     domain={fit.clip ? [0, fit.cap] : undefined}
                     allowDataOverflow={fit.clip}
@@ -286,8 +288,10 @@ export function CreativePerfLineChart({
                       />
                     }
                   />
-                  {lineSpecs.map((l) => (
-                    <Line
+                  {areaFills(fillId, lineSpecs.map((l) => l.color))}
+                  {lineSpecs.map((l, i) => (
+                    <Area
+                      fill={areaFill(fillId, i, lineSpecs.length)}
                       key={l.id}
                       type="monotone"
                       dataKey={l.id}
@@ -299,7 +303,7 @@ export function CreativePerfLineChart({
                       isAnimationActive={false}
                     />
                   ))}
-                </LineChart>
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}

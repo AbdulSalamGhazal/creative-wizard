@@ -3,13 +3,14 @@
 import { useMemo, useState } from "react";
 import {
   CartesianGrid,
-  Line,
-  LineChart,
+  Area,
+  ComposedChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { areaFill, areaFills, useFillId } from "@/components/charts/area-fill";
 import { MetricPicker } from "@/components/charts/metric-picker";
 import { SeriesLegend } from "@/components/charts/series-legend";
 import { ChartHeader, ChartShell, ExpandButton, SmoothToggle, GroupToggle, plotClass } from "@/components/charts/chart-shell";
@@ -248,6 +249,7 @@ export function MetricOverTimeChart({
       }
     return out;
   }, [display, lineSpecs]);
+  const fillId = useFillId();
   const fit = useChartFit(yValues);
 
   return (
@@ -302,19 +304,19 @@ export function MetricOverTimeChart({
             <div className={plotClass(inFull, "lg") + " relative"}>
               <ChartFitToggle fit={fit} />
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart accessibilityLayer data={display} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+                <ComposedChart accessibilityLayer data={display} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
                   <XAxis
                     dataKey="date"
                     tickFormatter={(d: string) => monthDay(d)}
                     tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
+                    axisLine={false} tickLine={false}
                     tickMargin={6}
                   />
                   <YAxis
                     tickFormatter={(v: number) => axisFormat(metric, v)}
                     tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
+                    axisLine={false} tickLine={false}
                     width={56}
                     domain={fit.clip ? [0, fit.cap] : undefined}
                     allowDataOverflow={fit.clip}
@@ -329,8 +331,10 @@ export function MetricOverTimeChart({
                       />
                     }
                   />
-                  {lineSpecs.map((l) => (
-                    <Line
+                  {areaFills(fillId, lineSpecs.map((l) => l.color))}
+                  {lineSpecs.map((l, i) => (
+                    <Area
+                      fill={areaFill(fillId, i, lineSpecs.length)}
                       key={l.id}
                       type="monotone"
                       dataKey={l.id}
@@ -342,7 +346,7 @@ export function MetricOverTimeChart({
                       isAnimationActive={false}
                     />
                   ))}
-                </LineChart>
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}

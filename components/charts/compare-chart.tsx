@@ -2,13 +2,14 @@
 
 import {
   CartesianGrid,
-  Line,
-  LineChart,
+  Area,
+  ComposedChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { areaFill, areaFills, useFillId } from "@/components/charts/area-fill";
 import { type ReactNode, useMemo, useState } from "react";
 import { usd, roas, pct, int, usdCompact, intCompact, monthDay } from "@/lib/format";
 import { seriesColor } from "@/lib/palette";
@@ -129,6 +130,7 @@ export function CompareChart({
       }
     return out;
   }, [data, shownSides]);
+  const fillId = useFillId();
   const fit = useChartFit(yValues);
 
   return (
@@ -172,13 +174,13 @@ export function CompareChart({
             <div className={plotClass(inFull, "lg") + " relative"}>
               <ChartFitToggle fit={fit} />
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart accessibilityLayer
+                <ComposedChart accessibilityLayer
                   data={data}
                   margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
                 >
                   <CartesianGrid
                     stroke="var(--line)"
-                    strokeDasharray="3 3"
+                    strokeDasharray="3 5"
                     vertical={false}
                   />
                   <XAxis
@@ -187,7 +189,7 @@ export function CompareChart({
                       align ? `D${d}` : monthDay(String(d))
                     }
                     tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
+                    axisLine={false} tickLine={false}
                     tickMargin={6}
                   />
                   <YAxis
@@ -204,7 +206,7 @@ export function CompareChart({
                           : intCompact(v)
                     }
                     tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
+                    axisLine={false} tickLine={false}
                     width={56}
                     domain={fit.clip ? [0, fit.cap] : undefined}
                     allowDataOverflow={fit.clip}
@@ -266,8 +268,10 @@ export function CompareChart({
                       );
                     }}
                   />
-                  {shownSides.map((c) => (
-                    <Line
+                  {areaFills(fillId, shownSides.map((c) => colorById.get(c.id) ?? seriesColor(0)))}
+                  {shownSides.map((c, i) => (
+                    <Area
+                      fill={areaFill(fillId, i, shownSides.length)}
                       key={c.id}
                       type="monotone"
                       dataKey={c.id}
@@ -283,7 +287,7 @@ export function CompareChart({
                       isAnimationActive={false}
                     />
                   ))}
-                </LineChart>
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}

@@ -88,7 +88,7 @@ export function ConsentForm({
       </ul>
 
       {error && (
-        <p className="mt-3 rounded-md border border-neg/30 bg-neg/5 px-3 py-2 text-xs text-neg">
+        <p className="mt-3 rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-neg">
           {error}
         </p>
       )}
@@ -114,7 +114,7 @@ export function ConsentForm({
       </div>
 
       <p className="mt-3 text-[11px] text-ink-3">
-        You’ll be returned to <span className="font-mono">{host}</span>.
+        You’ll be returned to <span className="font-code">{host}</span>.
       </p>
     </div>
   );

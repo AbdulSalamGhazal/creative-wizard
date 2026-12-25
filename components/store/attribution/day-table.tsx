@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { useTableColumns } from "@/components/ui/use-table-columns";
-import { TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
+import { TABLE_FRAME, TABLE_SCROLLER, TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import {
   DataTable,
@@ -492,7 +492,7 @@ function NoDataInRange() {
  * 1366px desktop without horizontal scroll.
  */
 const CELL = "px-1.5 py-1.5 text-right tabular-nums";
-const SUB = "px-1.5 py-1 text-right text-label font-medium";
+const SUB = "px-1.5 py-1 text-right text-label";
 
 function ByPlatformTable({
   rows,
@@ -557,11 +557,12 @@ function ByPlatformTable({
     <div className="relative isolate">
     {/* The house frame (R-079): a vertical scroller too, so the grouped
         header and the totals footer actually stick on a long range. */}
-    <div className="max-h-[70vh] overflow-auto rounded-lg border border-line bg-surface">
-      <table className="w-full min-w-[720px] border-collapse text-xs tabular-nums">
+    <div className={TABLE_FRAME}>
+    <div className={TABLE_SCROLLER}>
+      <table className="w-full soft-table min-w-[720px] text-[13px] tabular-nums">
         <thead className="sticky top-0 z-20 bg-surface">
           {/* Group banners */}
-          <tr className="border-b border-line">
+          <tr>
             <th
               rowSpan={2}
               className="sticky left-0 z-30 bg-surface px-1.5 py-1.5 text-left text-label text-ink-3"
@@ -571,7 +572,7 @@ function ByPlatformTable({
             {leadingCount > 0 && (
               <th
                 colSpan={leadingCount}
-                className="h-8 border-l border-line px-1.5 py-1.5 text-center text-label text-ink-3"
+                className="border-l border-line px-1.5 py-1.5 text-center text-label text-ink-3"
               >
                 Store
               </th>
@@ -580,8 +581,8 @@ function ByPlatformTable({
               <th
                 key={p}
                 colSpan={4}
-                // h-8: the banner row hosts the corner control (see TableCorner).
-                className="h-8 border-l border-line px-1.5 py-1.5 text-center text-label"
+                // The banner row hosts the corner control (see TableCorner).
+                className="border-l border-line px-1.5 py-1.5 text-center text-label"
                 style={{ color: PLATFORM_COLOR[p] }}
               >
                 <span className="inline-flex items-center gap-1">
@@ -592,7 +593,7 @@ function ByPlatformTable({
             ))}
           </tr>
           {/* Sub-labels */}
-          <tr className="border-b border-line text-ink-3">
+          <tr className="text-ink-2">
             {show("store_total") && (
               <th className={cn(SUB, "border-l border-line")}>Total</th>
             )}
@@ -605,10 +606,10 @@ function ByPlatformTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody>
           {rows.map((r) => (
-            <tr key={r.day} className="hover:bg-surface-2/50">
-              <td className="sticky left-0 z-10 bg-surface px-1.5 py-1.5 text-left">
+            <tr key={r.day} className="group">
+              <td className="sticky left-0 z-10 bg-surface group-hover:bg-surface-2 px-1.5 py-1.5 text-left">
                 <DayCell day={r.day} isLag={lag(r.day)} />
               </td>
               {show("store_total") && (
@@ -634,9 +635,9 @@ function ByPlatformTable({
             </tr>
           ))}
         </tbody>
-        <tfoot className="sticky bottom-0 z-20 bg-surface-2">
-          <tr className="border-t border-line font-semibold">
-            <td className="sticky left-0 z-30 bg-surface-2 px-1.5 py-1.5 text-left text-ink-3">
+        <tfoot className="sticky bottom-0 z-20">
+          <tr>
+            <td className="sticky left-0 z-30 px-1.5 py-1.5 text-left text-ink-3">
               <TotalLabel />
             </td>
             {/* Every footer figure below is computed from the range SUMS, not
@@ -664,6 +665,7 @@ function ByPlatformTable({
           </tr>
         </tfoot>
       </table>
+    </div>
     </div>
     {/* In the header's FIRST row (the group banners), not a row of its own. */}
     <TableCorner>{control}</TableCorner>

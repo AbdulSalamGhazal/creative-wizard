@@ -112,11 +112,11 @@ export function PictureSection({
                     data={points as PicturePoint[]}
                     margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
                   >
-                    <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+                    <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
                     <XAxis
                       dataKey="label"
                       tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                      stroke="var(--line-2)"
+                      axisLine={false} tickLine={false}
                       tickMargin={6}
                       interval="preserveStartEnd"
                       minTickGap={16}
@@ -124,7 +124,7 @@ export function PictureSection({
                     <YAxis
                       tickFormatter={(v: number) => intCompact(v)}
                       tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                      stroke="var(--line-2)"
+                      axisLine={false} tickLine={false}
                       width={44}
                       allowDecimals={false}
                     />

@@ -113,7 +113,7 @@ export function FilterShell({
     // screen — and the chips row is one sideways-scrolling line. Secondary
     // view/table controls fold into a ⋯ menu (`PhoneOverflow`). From sm up the
     // bar is unchanged. Full-bleed through the page gutter token (R-037).
-    <div className="relative z-10 mx-[calc(var(--gutter)*-1)] space-y-2 border-b border-line bg-background/95 px-[var(--gutter)] py-3 backdrop-blur sm:sticky sm:top-14">
+    <div className="relative z-10 mx-[calc(var(--gutter)*-1)] space-y-2 bg-background/45 px-[var(--gutter)] py-3 backdrop-blur-xl sm:sticky sm:top-14">
       <div className="flex flex-wrap items-center gap-2">
         {tier1?.({ fullWidth: false })}
         {/* ZERO-DEF PAGES (Attribution): the same bar
@@ -137,7 +137,7 @@ export function FilterShell({
           {chips.map((chip) => (
             <span
               key={chip.key}
-              className="inline-flex h-6 max-w-[16rem] shrink-0 items-center gap-1 rounded-md border border-brand/40 bg-brand-soft pl-2 pr-1 text-[11px] text-ink"
+              className="inline-flex h-7 max-w-[16rem] shrink-0 items-center gap-1 rounded-full bg-module-soft-2 pl-3 pr-1 text-xs font-medium text-module-ink"
             >
               <span className="truncate" title={chip.label}>
                 {chip.label}
@@ -147,7 +147,7 @@ export function FilterShell({
                 onClick={chip.onRemove}
                 aria-label={`Remove filter ${chip.label}`}
                 // A 16px ×: on touch an invisible ::after makes it a 32px target (R-036).
-                className="relative shrink-0 rounded-sm p-0.5 text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']"
+                className="relative shrink-0 rounded-full p-1 transition-colors hover:bg-module/20 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -156,7 +156,7 @@ export function FilterShell({
           <button
             type="button"
             onClick={clear}
-            className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[11px] text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs text-ink-2 transition-colors hover:bg-surface-3 hover:text-ink"
           >
             <X className="h-3 w-3" />
             Clear filters
@@ -220,16 +220,16 @@ function FilterDialog({
           type="button"
           aria-label={count > 0 ? `${title}, ${count} active` : title}
           className={cn(
-            "inline-flex h-8 items-center gap-2 rounded-md border px-3 text-xs transition-colors",
+            "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
             count > 0
-              ? "border-brand/50 bg-brand-soft text-ink"
+              ? "border-transparent bg-module-soft-2 font-semibold text-module-ink"
               : "border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink",
           )}
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
           <span>{title}</span>
           {count > 0 && (
-            <span className="inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-medium tabular-nums text-primary-foreground">
+            <span className="inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold tabular-nums text-primary-foreground">
               {count}
             </span>
           )}
@@ -302,7 +302,7 @@ function FilterDialog({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="inline-flex h-8 items-center rounded-md bg-brand px-3 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                  className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                 >
                   Done
                 </button>
@@ -442,7 +442,7 @@ function FilterDetail({ def, onBack }: { def: FilterDef; onBack: () => void }) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Search ${def.label.toLowerCase()}…`}
                 aria-label={`Search ${def.label}`}
-                className="h-8 w-full rounded-md border border-line bg-surface pl-7 pr-3 text-xs text-ink outline-none placeholder:text-ink-3 focus:border-brand"
+                className="h-9 w-full rounded-md border border-line bg-surface-2 pl-8 pr-3 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:border-brand"
               />
             </div>
           )}
@@ -496,7 +496,7 @@ function OptionList({
           <label
             key={o.value}
             className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-xs transition-colors",
+              "flex cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-2 text-[13px] transition-colors",
               o.disabled ? "cursor-not-allowed opacity-50" : "hover:bg-surface-2",
             )}
           >
@@ -504,7 +504,7 @@ function OptionList({
               checked={checked}
               disabled={o.disabled}
               onCheckedChange={() => toggle(o.value)}
-              className="h-3.5 w-3.5"
+              className="size-4"
             />
             {o.dot && (
               <span

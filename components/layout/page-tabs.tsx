@@ -58,7 +58,7 @@ export function PageTabs({
       ref={scrollerRef}
       className="relative overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      <div className="flex w-full min-w-max items-center gap-1 border-b border-line">
+      <div className="flex w-full min-w-max items-center gap-1.5">
         {tabs.map((t) => {
           const isActive = t.key === active;
           return (
@@ -87,15 +87,18 @@ export function PageTabs({
               className={
                 // Inset focus ring: the row scrolls sideways, so an outer
                 // ring is clipped to two stray vertical bars.
-                "relative shrink-0 whitespace-nowrap px-3 py-2 text-sm transition-colors -mb-px border-b-2 focus-visible:-outline-offset-2 " +
+                "relative inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:-outline-offset-2 sm:h-10 " +
                 (isActive
-                  ? "border-brand text-ink"
-                  : "border-transparent text-ink-2 hover:text-ink")
+                  ? "border-transparent bg-ink text-surface"
+                  : "border-line bg-surface text-ink-2 hover:text-ink")
               }
             >
               {t.label}
               {t.count !== undefined && (
-                <span className="ml-1.5 text-xs tabular-nums text-ink-3">
+                <span className={
+                    "ml-2 rounded-full px-1.5 py-0.5 text-xs leading-none tabular-nums " +
+                    (isActive ? "bg-surface/20" : "bg-surface-3")
+                  }>
                   {t.count.toLocaleString("en-US")}
                 </span>
               )}

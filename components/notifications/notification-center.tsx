@@ -217,7 +217,7 @@ export function NotificationCenter({
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-surface shadow-1 px-3 py-2">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
           <Input
@@ -270,7 +270,7 @@ export function NotificationCenter({
           {days.map((day) => (
             <section key={day.day} className="space-y-1.5">
               <h3 className="text-label text-ink-3">{day.label}</h3>
-              <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+              <ul className="divide-y divide-line rounded-lg bg-surface shadow-1">
                 {day.items.map((item) => {
                   const first = item.rows[0]!;
                   const isOpen = expanded.has(item.key);

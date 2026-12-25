@@ -90,7 +90,7 @@ export function RollbackButton({
           </DialogDescription>
         </DialogHeader>
         {error && (
-          <div className="rounded-md border border-neg/30 bg-neg/5 px-3 py-2 text-xs text-ink">
+          <div className="rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-ink">
             {error}
           </div>
         )}

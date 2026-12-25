@@ -57,14 +57,14 @@ export async function MappingsAdmin() {
             </div>
 
             <div className={`${panelClass({ padding: "none" })} overflow-hidden`}>
-              <table className="w-full text-xs">
+              <table className="soft-table w-full text-[13px]">
                 <thead>
-                  <tr className="text-left text-label text-ink-2 border-b border-line bg-surface-2/40">
-                    <th className="font-medium px-3 py-2 w-48">Internal field</th>
-                    <th className="font-medium px-3 py-2">Header candidates</th>
+                  <tr className="text-left text-label text-ink-2">
+                    <th className="px-3 py-2 w-48">Internal field</th>
+                    <th className="px-3 py-2">Header candidates</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <tbody>
                   {FIELD_LIST.map((f) => {
                     // A field this platform can't report is shown, but greyed
                     // and unmappable: a header mapped here would be ignored

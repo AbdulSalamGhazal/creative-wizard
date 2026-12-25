@@ -55,7 +55,7 @@ export function DashboardMetricsSkeleton() {
 /** A Card with a title row and a body of the given height. */
 function CardSkeleton({ body, title = "w-32" }: { body: string; title?: string }) {
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-line bg-surface py-4">
+    <div className="flex flex-col gap-4 rounded-lg bg-surface shadow-1 py-4">
       <div className="px-4">
         <Skeleton className={`h-4 ${title}`} />
       </div>

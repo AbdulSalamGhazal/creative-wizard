@@ -56,7 +56,7 @@ export function ProductList({
           </StoreProductPicker>
         )}
       </div>
-      <nav aria-label="Products" className="hidden self-start rounded-lg border border-line bg-surface lg:block">
+      <nav aria-label="Products" className="hidden self-start rounded-lg bg-surface shadow-1 lg:block">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
           <span className="text-label text-ink-3">Products</span>
           {onAdd && (

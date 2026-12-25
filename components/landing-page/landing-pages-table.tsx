@@ -108,28 +108,28 @@ export function LandingPagesTable({
           {/* `relative` makes this scroll box the containing block for the
               sr-only labels inside the table — without it they are positioned
               against the page and widen it at 375px. */}
-          <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
-            <table className="w-full text-xs tabular-nums">
+          <div className="relative overflow-x-auto rounded-lg bg-surface shadow-1">
+            <table className="soft-table w-full text-[13px] tabular-nums">
               <thead>
-                <tr className="text-left text-label text-ink-2 border-b border-line bg-surface-2/40">
-                  <th className="font-medium px-3 py-2.5">Landing page</th>
-                  <th className="font-medium px-3 py-2.5">Product</th>
-                  <th className="font-medium px-3 py-2.5">Code</th>
-                  <th className="font-medium px-3 py-2.5">Link</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Creatives</th>
-                  <th className="font-medium px-3 py-2.5">Added</th>
+                <tr className="text-left text-label text-ink-2">
+                  <th className="px-3 py-2.5">Landing page</th>
+                  <th className="px-3 py-2.5">Product</th>
+                  <th className="px-3 py-2.5">Code</th>
+                  <th className="px-3 py-2.5">Link</th>
+                  <th className="px-3 py-2.5 text-right">Creatives</th>
+                  <th className="px-3 py-2.5">Added</th>
                   {canManage && (
-                    <th className="font-medium px-3 py-2.5 text-right">
+                    <th className="px-3 py-2.5 text-right">
                       <span className="sr-only">Actions</span>
                     </th>
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {rows.map((r) => {
                   const locked = canManage && r.records > 0;
                   return (
-                    <tr key={r.id} className="hover:bg-surface-2/60 transition-colors">
+                    <tr key={r.id}>
                       <td className="px-3 py-2">
                         {/* Its own page: results by platform, campaign and creative. */}
                         <Link

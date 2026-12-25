@@ -414,7 +414,7 @@ export function PlanCurveEditor({
                 className={cn(
                   "block rounded-t-sm",
                   isLater(day)
-                    ? "border-b-2 border-dotted border-line-strong"
+                    ? "border-b-2 border-dotted border-line-2"
                     : w === 0
                       ? "bg-line-2"
                       : isOn ? "bg-brand" : w > 1 ? "bg-brand/70" : "bg-ink-3/50",

@@ -115,11 +115,11 @@ export function DailyChart({ model }: { model: ResultsModel }) {
       >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart accessibilityLayer data={rows} stackOffset="sign" margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="day" tickFormatter={(d: string) => dayLabel(d)} tick={{ fill: "var(--ink-3)", fontSize: 10 }} stroke="var(--line-2)" minTickGap={16} />
+            <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
+            <XAxis dataKey="day" tickFormatter={(d: string) => dayLabel(d)} tick={{ fill: "var(--ink-3)", fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={16} />
             <YAxis
               tick={{ fill: "var(--ink-3)", fontSize: 10 }}
-              stroke="var(--line-2)"
+              axisLine={false} tickLine={false}
               width={44}
               tickFormatter={(v: number) => `${Math.round(v * 100)}%`}
               allowDataOverflow
@@ -159,7 +159,7 @@ export function DailyChart({ model }: { model: ResultsModel }) {
               }}
             />
             {(show === "cml" ? (["cml"] as const) : (["cml", "marketing", "extra", "cogs"] as const)).map((part) => (
-              <Bar key={part} dataKey={part} stackId="day" isAnimationActive={false} stroke="var(--surface)" strokeWidth={show === "shares" ? 1 : 0} radius={show === "cml" ? [2, 2, 0, 0] : 0}>
+              <Bar key={part} dataKey={part} stackId="day" isAnimationActive={false} stroke="var(--surface)" strokeWidth={show === "shares" ? 1 : 0} radius={show === "cml" ? [6, 6, 0, 0] : 0}>
                 {rows.map((d) => {
                   const color = part === "extra" ? EXTRA_COLOR : part === "cml" && (d.cml ?? 0) < 0 ? "var(--neg)" : PART_COLOR[part];
                   return d.adsUploaded ? (

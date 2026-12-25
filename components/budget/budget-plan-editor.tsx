@@ -1243,7 +1243,7 @@ export function BudgetPlanEditor({
           )}
 
           {/* ── 1. Targets ─────────────────────────────────────────────── */}
-          <section className="space-y-3 rounded-lg border border-line bg-surface p-4">
+          <section className="space-y-3 rounded-lg bg-surface shadow-1 p-4">
             <h3 className="text-sm font-medium text-ink">
               {keepsDays ? `Targets for ${openSpan}` : "Targets"}
             </h3>
@@ -1330,7 +1330,7 @@ export function BudgetPlanEditor({
           </section>
 
           {/* ── 2 + 3. Platform shares → objective shares ──────────────── */}
-          <section className="space-y-3 rounded-lg border border-line bg-surface p-4">
+          <section className="space-y-3 rounded-lg bg-surface shadow-1 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-medium text-ink">Split the budget</h3>
               <div className="flex flex-wrap items-center gap-2">
@@ -1593,7 +1593,7 @@ export function BudgetPlanEditor({
           {hasPlan ? (
             <>
               {/* 1. The targets strip */}
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-line bg-surface px-4 py-3 text-sm">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-surface shadow-1 px-4 py-3 text-sm">
                 <span className="inline-flex items-center gap-2">
                   <span className="text-label text-ink-3">Total budget</span>
                   <span className="tabular-nums text-ink">{fmtSpend(fullTotal)}</span>
@@ -1664,7 +1664,7 @@ export function BudgetPlanEditor({
                     <li
                       key={p.platform}
                       id={platformAnchorId(p.platform)}
-                      className="flex scroll-mt-24 flex-col gap-3 rounded-lg border border-line bg-surface-2/50 p-3"
+                      className="flex scroll-mt-24 flex-col gap-3 rounded-lg bg-surface-2 p-3"
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                         <span className="inline-flex items-center gap-2 text-sm font-medium text-ink">
@@ -2014,7 +2014,7 @@ function CompositionBar({
     .map((s) => `${s.label} ${fmt(s.amount)} (${pct1(share(s.amount) / 100)})`)
     .join(", ")}`;
   return (
-    <section className="space-y-2 rounded-lg border border-line bg-surface p-4">
+    <section className="space-y-2 rounded-lg bg-surface shadow-1 p-4">
       <div role="img" aria-label={words} title={words} className="flex h-7 w-full gap-0.5">
         {segments.map((s) => {
           const pct = share(s.amount);

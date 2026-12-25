@@ -11,12 +11,12 @@ import { cn } from "@/lib/utils";
  * border, tone/5 fill, px-3 py-2, text-xs (`md` = text-sm, for a flow's
  * blocking error). The text stays `text-ink`; the tone is the frame.
  */
-const calloutVariants = cva("rounded-md border px-3 py-2 text-ink", {
+const calloutVariants = cva("rounded-md px-3.5 py-2.5 text-ink", {
   variants: {
     tone: {
-      neg: "border-neg/30 bg-neg/5",
-      warn: "border-warn/30 bg-warn/5",
-      info: "border-line bg-surface-2/60",
+      neg: "bg-neg/10",
+      warn: "bg-warn/15",
+      info: "bg-module-soft",
     },
     size: { sm: "text-xs", md: "text-sm" },
   },
@@ -40,7 +40,7 @@ function DangerZone({ className, ...props }: React.ComponentProps<"section">) {
   return (
     <section
       data-slot="danger-zone"
-      className={cn("rounded-lg border border-neg/30 bg-neg/5 p-4 md:p-5", className)}
+      className={cn("rounded-lg bg-neg/10 p-4 sm:p-5", className)}
       {...props}
     />
   );

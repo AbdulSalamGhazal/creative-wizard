@@ -15,7 +15,7 @@ export const CHART_CURSOR = { stroke: "var(--ink-3)", strokeDasharray: "3 3" };
  * is `secondary`; a single combined "Group" line is `emphasis`. Every <Line>
  * reads it, so a series weighs the same on every page.
  */
-export const CHART_STROKE = { primary: 2, secondary: 1.5, emphasis: 2.25 } as const;
+export const CHART_STROKE = { primary: 2.5, secondary: 2, emphasis: 3 } as const;
 
 /**
  * The one Recharts custom-tooltip surface — the frosted popover card that every
@@ -33,7 +33,7 @@ export function ChartTooltip({
   return (
     <div
       className={cn(
-        "rounded-md border border-line bg-popover/95 backdrop-blur px-3 py-2 text-xs shadow-lg",
+        "rounded-md border border-line bg-popover px-3.5 py-2.5 text-xs shadow-2",
         className,
       )}
     >

@@ -21,7 +21,7 @@ export function FormError({
     return null;
   }
   return (
-    <p id={id} role="alert" className={cn("text-xs text-neg", className)}>
+    <p id={id} role="alert" className={cn("text-xs font-medium text-neg", className)}>
       {children}
     </p>
   );

@@ -10,7 +10,7 @@ export function Kbd({ children, className }: { children: React.ReactNode; classN
   return (
     <kbd
       className={cn(
-        "inline-flex min-w-5 items-center justify-center rounded-sm border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink",
+        "inline-flex min-w-5 items-center justify-center rounded-xs bg-surface-3 px-1.5 py-1 text-[11px] font-semibold leading-none text-ink-2",
         className,
       )}
     >

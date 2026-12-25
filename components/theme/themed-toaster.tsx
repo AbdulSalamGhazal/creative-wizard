@@ -15,14 +15,17 @@ export function ThemedToaster() {
   return (
     <Toaster
       theme={sonnerTheme}
-      position="bottom-right"
+      position="top-center"
+      // Under the header, never over it.
+      offset={{ top: 72 }}
+      mobileOffset={{ top: 64 }}
       toastOptions={{
         classNames: {
-          toast: "!bg-surface !border-line !text-ink",
-          title: "!text-ink",
-          description: "!text-ink-2",
-          actionButton: "!bg-brand !text-primary-foreground",
-          cancelButton: "!bg-surface-2 !text-ink-2",
+          toast: "!rounded-xl !border-transparent !bg-ink !text-surface !shadow-2",
+          title: "!font-semibold !text-surface",
+          description: "!text-surface/75",
+          actionButton: "!h-7 !rounded-full !bg-surface/20 !px-3 !font-semibold !text-surface",
+          cancelButton: "!h-7 !rounded-full !bg-transparent !px-3 !text-surface/75",
         },
       }}
     />

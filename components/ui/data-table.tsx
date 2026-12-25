@@ -7,7 +7,7 @@ import { RowSplitToggle } from "@/components/ui/row-split-toggle";
 import { cn } from "@/lib/utils";
 import { int } from "@/lib/format";
 import { DownloadCsvButton } from "@/components/ui/download-csv-button";
-import { TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
+import { TABLE_FRAME, TABLE_SCROLLER, TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
 import { rowsToCsv, type CsvColumn } from "@/lib/csv-export";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -405,7 +405,6 @@ export function DataTable<T>({
     );
   }
 
-  const border = (i: number) => (i > 0 ? "border-l border-line" : "");
   const pinnedCls = (col: DataColumn<T>, extra: string) =>
     col.pinned ? `sticky left-0 ${extra}` : "";
 
@@ -427,9 +426,9 @@ export function DataTable<T>({
           id={detail ? undefined : rowId?.(r)}
           onClick={clickable && onRowClick ? () => onRowClick(r) : undefined}
           className={cn(
-            "group hover:bg-surface-2/60 transition-colors",
+            "group",
             clickable && "cursor-pointer",
-            detail && "bg-surface-2/30",
+            detail && "[&>td]:bg-surface-2",
             !detail && rowClassName?.(r),
           )}
         >
@@ -461,14 +460,13 @@ export function DataTable<T>({
                 key={c.key}
                 style={styleFor(c.key)}
                 className={cn(
-                  "px-3 py-2 whitespace-nowrap text-ink-2 overflow-hidden text-ellipsis",
+                  "px-3 py-1.5 whitespace-nowrap text-ink-2 overflow-hidden text-ellipsis",
                   c.align === "right" ? "text-right tabular-nums" : "text-left",
-                  border(i),
                   pinnedCls(
                     c,
                     detail
-                      ? "z-10 bg-surface-2 group-hover:bg-surface-2"
-                      : "z-10 bg-surface group-hover:bg-surface-2/60",
+                      ? "z-10 bg-surface-2"
+                      : "z-10 bg-surface group-hover:bg-surface-2",
                   ),
                 )}
               >
@@ -508,10 +506,12 @@ export function DataTable<T>({
           only order the table against ITSELF, and the frame as a whole stays
           under the page's sticky filter bar when the page scrolls it there. */}
       <div className="relative isolate">
-      <div className="relative rounded-lg border border-line bg-surface overflow-auto max-h-[70vh]">
-      <table className={cn(minWidthClass, "w-full text-xs tabular-nums", evenColumns && "@min-[72rem]/main:table-fixed")}>
+      {/* The card pads the scroller, so the rows' rounded ends sit inside it. */}
+      <div className={TABLE_FRAME}>
+      <div className={TABLE_SCROLLER}>
+      <table className={cn(minWidthClass, "soft-table w-full text-[13px] tabular-nums", evenColumns && "@min-[72rem]/main:table-fixed")}>
         <thead className="sticky top-0 z-20 bg-surface">
-          <tr className="text-label text-ink-2 border-b border-line bg-surface-2/40">
+          <tr className="text-label text-ink-2">
             {cols.map((c, i) => {
               const canReorder = !c.pinned && Boolean(onReorder);
               return (
@@ -531,14 +531,13 @@ export function DataTable<T>({
                   onDragOver={canReorder ? (e) => e.preventDefault() : undefined}
                   onDrop={canReorder ? () => onDrop(c.key) : undefined}
                   className={cn(
-                    "group/th relative font-medium px-3 py-2 whitespace-nowrap bg-surface-2/40",
+                    "group/th relative px-3 whitespace-nowrap bg-surface",
                     c.align === "right" ? "text-right" : "text-left",
-                    border(i),
                     // Room for the corner control at rest (scrolled right, the
                     // button's own backdrop does the work instead).
                     i === cols.length - 1 &&
                       (columnsControl && csvControl ? "pr-[4.5rem]" : corner && "pr-10"),
-                    pinnedCls(c, "z-30 bg-surface-2"),
+                    pinnedCls(c, "z-30 bg-surface"),
                   )}
                 >
                   <span
@@ -557,7 +556,7 @@ export function DataTable<T>({
                           dragKey.current = null;
                         }}
                         title="Drag to reorder"
-                        className="cursor-grab active:cursor-grabbing text-ink-3/0 group-hover/th:text-ink-3 hover:!text-ink transition-colors"
+                        className="absolute left-0 top-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing text-ink-3/0 group-hover/th:text-ink-3 hover:!text-ink transition-colors"
                       >
                         <GripVertical className="w-3 h-3" />
                       </span>
@@ -600,21 +599,20 @@ export function DataTable<T>({
             })}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody>
           {shown.map((r) => renderRow(r, 0, false))}
         </tbody>
         {showTotals && (
           <tfoot className="sticky bottom-0 z-10 bg-surface">
-            <tr className="border-t-2 border-line text-ink font-medium">
+            <tr className="text-ink">
               {cols.map((c, i) => (
                 <td
                   key={c.key}
                   style={styleFor(c.key)}
                   className={cn(
-                    "px-3 py-2.5 whitespace-nowrap bg-surface",
+                    "px-3 whitespace-nowrap",
                     c.align === "right" ? "text-right tabular-nums" : "text-left",
-                    border(i),
-                    pinnedCls(c, "z-20 bg-surface"),
+                    pinnedCls(c, "z-20"),
                   )}
                 >
                   {c.total ? c.total() : null}
@@ -625,6 +623,7 @@ export function DataTable<T>({
         )}
       </table>
       </div>
+      </div>
       {corner}
       </div>
       {hiddenCount > 0 && (
@@ -634,7 +633,7 @@ export function DataTable<T>({
           <button
             type="button"
             onClick={() => setRevealed((n) => n + (pageSize ?? 0))}
-            className="inline-flex h-8 items-center rounded-md border border-line bg-surface px-3 text-xs text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-4 text-[13px] font-semibold text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
           >
             Show {int(Math.min(hiddenCount, pageSize ?? 0))} more
             <span className="ml-1.5 tabular-nums text-ink-3">· {int(sorted.length)} total</span>

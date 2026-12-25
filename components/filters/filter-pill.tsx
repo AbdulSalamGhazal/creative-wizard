@@ -20,8 +20,8 @@ import { useRegisterResolvedView } from "@/lib/filter-scope";
  */
 
 const pillBase =
-  "inline-flex items-center gap-2 h-8 px-3 rounded-md border text-xs transition-colors";
-const pillActive = "border-brand/50 text-ink bg-brand-soft";
+  "inline-flex items-center gap-2 h-9 px-3.5 rounded-full border text-[13px] font-medium transition-colors";
+const pillActive = "border-transparent bg-module-soft-2 font-semibold text-module-ink";
 const pillIdle =
   "border-line text-ink-2 bg-surface hover:bg-surface-2 hover:text-ink";
 
@@ -66,10 +66,10 @@ export function FilterPill({
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <Icon className="w-3.5 h-3.5 shrink-0" />
-            <span className="text-ink-3 shrink-0">{label}</span>
-            <span className="text-ink truncate">{value}</span>
+            <span className={cn("shrink-0", !active && "text-ink-2")}>{label}</span>
+            <span className={cn("truncate font-semibold", !active && "text-ink")}>{value}</span>
           </span>
-          <ChevronDown className="w-3 h-3 text-ink-3 shrink-0" />
+          <ChevronDown className="w-3 h-3 shrink-0 opacity-60" />
         </button>
       </DropdownMenuTrigger>
       {children()}
@@ -105,8 +105,8 @@ export function ExcludedToggle({
         pillBase,
         "shrink-0 whitespace-nowrap",
         on
-          ? "border-warn/40 text-warn bg-warn/10"
-          : "border-line text-ink-3 hover:text-ink hover:bg-surface-2",
+          ? "border-transparent bg-warn/20 text-warn"
+          : "border-line bg-surface text-ink-2 hover:text-ink hover:bg-surface-2",
         fullWidth && "w-full justify-center",
       )}
     >
@@ -140,8 +140,8 @@ export function CompareToggle({
         pillBase,
         "shrink-0 whitespace-nowrap",
         on
-          ? "border-brand/40 text-brand bg-brand-soft"
-          : "border-line text-ink-3 hover:text-ink hover:bg-surface-2",
+          ? "border-transparent bg-module-soft-2 font-semibold text-module-ink"
+          : "border-line bg-surface text-ink-2 hover:text-ink hover:bg-surface-2",
         fullWidth && "w-full justify-center",
       )}
     >
@@ -168,14 +168,14 @@ export function FilterSearch({
 }) {
   return (
     <div className={cn("relative", fullWidth ? "w-full" : "w-full sm:w-auto")}>
-      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-3 pointer-events-none" />
+      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-3 pointer-events-none" />
       <input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         className={cn(
-          "h-8 pl-8 pr-3 rounded-md border border-line bg-surface text-xs text-ink",
+          "h-9 pl-9 pr-4 rounded-full border border-line bg-surface text-[13px] text-ink",
           "placeholder:text-ink-3 outline-none focus:border-brand",
           fullWidth ? "w-full" : "w-full sm:w-64",
         )}

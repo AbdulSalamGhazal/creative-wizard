@@ -47,9 +47,10 @@ export function ProductMixDonut({ rows }: Props) {
               data={data}
               dataKey="spend"
               nameKey="productName"
-              innerRadius="62%"
+              innerRadius="66%"
               outerRadius="92%"
-              paddingAngle={1.5}
+              paddingAngle={2}
+              cornerRadius={6}
               stroke="var(--surface)"
               strokeWidth={2}
               isAnimationActive
@@ -76,7 +77,7 @@ export function ProductMixDonut({ rows }: Props) {
         {data.map((d) => (
           <li key={d.productId} className="flex items-center gap-2 min-w-0">
             <span
-              className="w-2.5 h-2.5 rounded-sm shrink-0"
+              className="w-2.5 h-2.5 rounded-full shrink-0"
               style={{ background: d.color }}
             />
             <span className="text-ink-2 flex-1 truncate" title={d.productName}>
@@ -115,7 +116,7 @@ function DonutTooltip({
     <ChartTooltip>
       <div className="flex items-center gap-2 mb-1">
         <span
-          className="w-2 h-2 rounded-sm shrink-0"
+          className="w-2 h-2 rounded-full shrink-0"
           style={{ background: entry.color }}
         />
         <span className="text-ink">{entry.productName}</span>

@@ -83,7 +83,7 @@ export function Calendar({
                 c.state === "no_plan" && "bg-surface-2",
                 // Today before its upload reads as the plan it is waiting on,
                 // like the days after it — only a PAST unreported day is dashed.
-                c.state === "not_reported" && !c.upcoming && "border border-dashed border-line-strong",
+                c.state === "not_reported" && !c.upcoming && "border border-dashed border-line-2",
                 c.upcoming && (c.unplanned ? "border border-dotted border-line" : "border border-line"),
                 selected && "ring-2 ring-ink",
               )}
@@ -116,9 +116,9 @@ export function Calendar({
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
         <Key className="bg-ahead/25" label="over plan" />
         <Key className="bg-behind/25" label="under plan" />
-        <Key className="border border-dashed border-line-strong" label="not reported yet" />
+        <Key className="border border-dashed border-line-2" label="not reported yet" />
         <Key className="border border-line" label="planned" />
-        {grid.some((c) => c.unplanned) && <Key className="border border-dotted border-line-strong" label="not planned yet" />}
+        {grid.some((c) => c.unplanned) && <Key className="border border-dotted border-line-2" label="not planned yet" />}
         {grid.some((c) => costOn(c.date) > 0) && (
           <Key className="scale-50 rounded-full bg-brand" label="extra cost" />
         )}
@@ -212,11 +212,11 @@ export function DeviationBars({
                   if (date) onPick(date);
                 }}
               >
-                <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
                 <XAxis
                   dataKey="label"
                   tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                  stroke="var(--line-2)"
+                  axisLine={false} tickLine={false}
                   tickMargin={6}
                   interval="preserveStartEnd"
                   minTickGap={12}
@@ -224,12 +224,12 @@ export function DeviationBars({
                 <YAxis
                   width={56}
                   tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                  stroke="var(--line-2)"
+                  axisLine={false} tickLine={false}
                   tickFormatter={(v: number) => compact(spendBack(v, toDisplay))}
                 />
                 <ReferenceLine y={0} stroke="var(--ink-3)" strokeWidth={1} />
                 <Tooltip cursor={CHART_CURSOR} content={tip} />
-                <Bar dataKey="delta" isAnimationActive={false} radius={2} className="cursor-pointer">
+                <Bar dataKey="delta" isAnimationActive={false} radius={6} className="cursor-pointer">
                   {data.map((p) => (
                     <Cell
                       key={p.date}

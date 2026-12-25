@@ -107,7 +107,7 @@ export function TableColumnsControl({
             title="Columns"
             aria-label={`Columns (${shown} of ${movable.length} shown)`}
             className={cn(
-              "relative inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink",
+              "relative inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-3 hover:text-ink",
               open && "bg-surface-2 text-ink",
             )}
           >
@@ -258,6 +258,11 @@ export function TableColumnsControl({
   );
 }
 
+/** The house table frame: a card, and the scroller inside it. Every table that
+ *  isn't a `DataTable` uses the pair, with the `soft-table` class on its table element. */
+export const TABLE_FRAME = "rounded-lg bg-surface px-2 pb-2 pt-1 shadow-1";
+export const TABLE_SCROLLER = "relative max-h-[70vh] overflow-auto";
+
 /**
  * THE CONTROL'S HOME: the table's own top-right corner, floating INSIDE the
  * header row and costing ZERO vertical pixels (2026-10 — it used to own a slim
@@ -283,8 +288,8 @@ export function TableColumnsControl({
  */
 export function TableCorner({ children }: { children: React.ReactNode }) {
   return (
-    <div className="pointer-events-none absolute right-0 top-0 z-40 flex h-8 items-center pr-1">
-      <div className="pointer-events-auto rounded-md bg-surface-2/85 backdrop-blur-sm">
+    <div className="pointer-events-none absolute right-1 top-1 z-40 flex h-10 items-center pr-1.5">
+      <div className="pointer-events-auto rounded-md bg-surface/90 backdrop-blur-sm">
         {children}
       </div>
     </div>

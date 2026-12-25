@@ -77,7 +77,7 @@ export function Field({
         <Label
           id={labelId}
           htmlFor={htmlFor}
-          className={size === "sm" ? "text-xs" : undefined}
+          className="text-xs font-semibold text-ink-2"
         >
           {label}
         </Label>
@@ -98,11 +98,11 @@ export function Field({
       {labelRow}
       {control}
       {hasError ? (
-        <FormError id={noteId} className="text-[11px]">
+        <FormError id={noteId} className="text-xs">
           {error}
         </FormError>
       ) : hasNote ? (
-        <p id={noteId} className="text-[11px] text-ink-3">
+        <p id={noteId} className="text-xs text-ink-2">
           {hint}
         </p>
       ) : null}

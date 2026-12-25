@@ -66,7 +66,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex flex-wrap items-center gap-0.5 rounded-md border border-line bg-surface-2 p-0.5 text-[11px]",
+        "inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-surface-3 p-[3px] text-xs font-medium",
         className,
       )}
     >
@@ -88,11 +88,11 @@ export function SegmentedControl<T extends string>({
           className={cn(
             // On touch the 28px option's hit box grows 8px up and down only, so
             // neighbours never overlap (R-036).
-            "relative px-2.5 h-7 rounded-sm transition-colors whitespace-nowrap pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2 pointer-coarse:after:content-['']",
-            value === o.value ? "bg-surface-3 text-ink" : "text-ink-3 hover:text-ink",
+            "relative px-3 h-7 rounded-full transition-colors whitespace-nowrap pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2 pointer-coarse:after:content-['']",
+            value === o.value ? "bg-surface font-semibold text-ink shadow-xs" : "text-ink-2 hover:text-ink",
             // An unavailable option stays readable but visibly out of reach —
             // hiding it would leave the reader wondering where it went.
-            o.disabled && "cursor-not-allowed opacity-40 hover:text-ink-3",
+            o.disabled && "cursor-not-allowed opacity-40 hover:text-ink-2",
           )}
         >
           {o.label}

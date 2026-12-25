@@ -175,7 +175,7 @@ export function BulkCreativeImport({ products }: Props) {
       </div>
 
       {preview?.notices && preview.notices.length > 0 && (
-        <ul className="space-y-1 rounded-lg border border-line bg-surface-2 p-3 text-xs text-ink-2">
+        <ul className="space-y-1 rounded-lg bg-surface-2 p-3 text-xs text-ink-2">
           {preview.notices.map((n) => (
             <li key={n}>{n}</li>
           ))}
@@ -185,19 +185,19 @@ export function BulkCreativeImport({ products }: Props) {
       {/* Preview */}
       {preview?.ok && preview.rows.length > 0 && (
         <div className="space-y-3">
-          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-            <table className="w-full text-xs tabular-nums">
+          <div className="overflow-x-auto rounded-lg bg-surface shadow-1">
+            <table className="soft-table w-full text-[13px] tabular-nums">
               <thead>
-                <tr className="text-left text-eyebrow text-ink-3 border-b border-line">
-                  <th className="font-medium px-3 py-2 w-10">Row</th>
-                  <th className="font-medium px-3 py-2 w-8"></th>
-                  <th className="font-medium px-3 py-2">Name</th>
-                  <th className="font-medium px-3 py-2">Product</th>
-                  <th className="font-medium px-3 py-2">Type</th>
-                  <th className="font-medium px-3 py-2">Angles / issue</th>
+                <tr className="text-left text-label text-ink-2">
+                  <th className="px-3 py-2 w-10">Row</th>
+                  <th className="px-3 py-2 w-8"></th>
+                  <th className="px-3 py-2">Name</th>
+                  <th className="px-3 py-2">Product</th>
+                  <th className="px-3 py-2">Type</th>
+                  <th className="px-3 py-2">Angles / issue</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {shownRows.map((r) => (
                   <tr key={r.rowNumber} className={r.ok ? "" : "bg-neg/[0.04]"}>
                     <td className="px-3 py-2 text-ink-3">{r.rowNumber}</td>

@@ -118,7 +118,7 @@ export function DeleteParentCampaignDialog({
             it — here, the type-to-confirm input's lower edge. */}
         <div className="space-y-3 pb-2">
           {/* What gets deleted */}
-          <div className="rounded-lg border border-line bg-surface-2 p-3 space-y-2.5">
+          <div className="rounded-lg bg-surface-2 p-3 space-y-2.5">
             <div className="flex items-baseline justify-between">
               <span className="text-xs text-ink-2">Ad sets</span>
               <span className="font-display text-2xl tabular-nums text-ink leading-none">

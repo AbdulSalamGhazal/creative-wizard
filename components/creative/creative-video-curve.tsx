@@ -42,13 +42,13 @@ export function CreativeVideoCurve({ funnel }: { funnel: VideoFunnel }) {
           <div className={inFull ? "flex-1 min-h-0" : "h-56"}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart accessibilityLayer data={data} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
-                <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="stage" tick={{ fill: "var(--ink-3)", fontSize: 11 }} stroke="var(--line-2)" />
+                <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
+                <XAxis dataKey="stage" tick={{ fill: "var(--ink-3)", fontSize: 11 }} axisLine={false} tickLine={false} />
                 <YAxis
                   tickFormatter={(v) => `${v}%`}
                   domain={[0, 100]}
                   tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                  stroke="var(--line-2)"
+                  axisLine={false} tickLine={false}
                   width={40}
                 />
                 <Tooltip

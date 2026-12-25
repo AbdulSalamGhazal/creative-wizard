@@ -111,7 +111,7 @@ export function ThumbnailUpload({ value, onChange, disabled }: Props) {
       />
 
       {shown ? (
-        <div className="group relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-line bg-surface-2">
+        <div className="group relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-surface-2">
           {/* Plain img: works with object URLs (instant preview) and blob URLs
               without next/image remote config; the card/detail use next/image. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}

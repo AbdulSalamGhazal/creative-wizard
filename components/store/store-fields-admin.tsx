@@ -59,7 +59,7 @@ export function StoreFieldsAdmin({ fields }: { fields: StoreField[] }) {
       <div className={panelClass()}>
         <NewFieldForm />
       </div>
-      <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+      <div className="divide-y divide-line rounded-lg bg-surface shadow-1">
         {ordered.map((f) => (
           <FieldRow key={f.id} field={f} />
         ))}
@@ -366,7 +366,7 @@ function NewFieldForm() {
         <Plus className="h-3.5 w-3.5" />
         Add field
       </Button>
-      {error && <div className="rounded-md border border-neg/30 bg-neg/5 px-3 py-2 text-xs text-ink">{error}</div>}
+      {error && <div className="rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-ink">{error}</div>}
     </form>
   );
 }

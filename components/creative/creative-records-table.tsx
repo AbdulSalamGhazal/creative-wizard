@@ -444,7 +444,7 @@ export function CreativeRecordsTable({ rows, title = "Records in these dates" }:
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors hover:bg-surface-2/50"
+        className="flex w-full items-center justify-between gap-3 rounded-lg bg-surface shadow-1 px-3 py-2.5 transition-colors hover:bg-surface-2/50"
       >
         <span className="inline-flex items-center gap-2 text-sm font-medium text-ink">
           <ChevronRight

@@ -24,8 +24,8 @@ export function ToneDialogTitle({
       <span
         aria-hidden
         className={cn(
-          "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
-          tone === "destructive" ? "bg-neg/10 text-neg" : "bg-warn/15 text-warn",
+          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md",
+          tone === "destructive" ? "bg-neg/15 text-neg" : "bg-warn/20 text-warn",
         )}
       >
         <Icon className="h-4 w-4" />

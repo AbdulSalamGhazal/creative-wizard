@@ -177,34 +177,34 @@ export function AccountsAdmin({
         <FormError className="mt-2">{addError}</FormError>
       </div>
 
-      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-xs">
+      <div className="relative overflow-x-auto rounded-lg bg-surface shadow-1">
+        <table className="soft-table w-full text-[13px]">
           <thead>
-            <tr className="text-left text-label text-ink-2 border-b border-line bg-surface-2/40">
-              <th className="font-medium px-3 py-2.5">Brand</th>
-              <th className="font-medium px-3 py-2.5 whitespace-nowrap">Salla · last order</th>
-              <th className="font-medium px-3 py-2.5 whitespace-nowrap">Last ads upload</th>
-              <th className="font-medium px-3 py-2.5">
+            <tr className="text-left text-label text-ink-2">
+              <th className="px-3 py-2.5">Brand</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Salla · last order</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Last ads upload</th>
+              <th className="px-3 py-2.5">
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   USD → SAR
                   <InfoTip label="About the USD to SAR rate">{USD_SAR_INFO}</InfoTip>
                 </span>
               </th>
-              <th className="font-medium px-3 py-2.5">
+              <th className="px-3 py-2.5">
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   Delivery rate
                   <InfoTip label="About the delivery rate">{DELIVERY_INFO}</InfoTip>
                 </span>
               </th>
-              <th className="font-medium px-3 py-2.5 text-right"></th>
+              <th className="px-3 py-2.5 text-right"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {accounts.map((r) => {
               const editing = editingId === r.id;
               const isActive = r.id === activeId;
               return (
-                <tr key={r.id} className="hover:bg-surface-2/60 transition-colors">
+                <tr key={r.id}>
                   <td className="px-3 py-2">
                     <span className="flex items-center gap-2.5">
                     <BrandStyleControl brand={r} />

@@ -98,14 +98,14 @@ export function AngleScatter({
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
             <ScatterChart accessibilityLayer margin={{ top: 12, right: 16, left: 4, bottom: 8 }}>
-              <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" />
               <XAxis
                 type="number"
                 dataKey="x"
                 name="Spend"
                 tickFormatter={(v) => usdCompact(v)}
                 tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                stroke="var(--line-2)"
+                axisLine={false} tickLine={false}
               />
               <YAxis
                 type="number"
@@ -113,7 +113,7 @@ export function AngleScatter({
                 name={y.label}
                 tickFormatter={y.tick}
                 tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                stroke="var(--line-2)"
+                axisLine={false} tickLine={false}
                 width={56}
               />
               <ZAxis type="number" dataKey="z" range={[50, 460]} />

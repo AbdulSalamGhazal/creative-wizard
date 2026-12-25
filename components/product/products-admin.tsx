@@ -76,17 +76,17 @@ function ProductTable({
   return (
     <div>
       <h3 className="text-sm font-medium text-ink mb-2">{title}</h3>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full text-xs tabular-nums">
+      <div className="overflow-x-auto rounded-lg bg-surface shadow-1">
+        <table className="soft-table w-full text-[13px] tabular-nums">
           <thead>
-            <tr className="text-left text-label text-ink-2 border-b border-line bg-surface-2/40">
-              <th className="font-medium px-3 py-2.5">Name</th>
-              <th className="font-medium px-3 py-2.5 text-right">Creatives</th>
-              <th className="hidden sm:table-cell font-medium px-3 py-2.5">Created</th>
-              <th className="font-medium px-3 py-2.5 text-right"></th>
+            <tr className="text-left text-label text-ink-2">
+              <th className="px-3 py-2.5">Name</th>
+              <th className="px-3 py-2.5 text-right">Creatives</th>
+              <th className="hidden sm:table-cell px-3 py-2.5">Created</th>
+              <th className="px-3 py-2.5 text-right"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {rows.map((r) => (
               <tr
                 key={r.id}

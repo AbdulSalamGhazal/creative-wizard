@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Maximize2, X } from "lucide-react";
+import { panelClass } from "@/components/ui/panel";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 /**
@@ -42,7 +43,7 @@ export function ChartShell({
 
   return (
     <>
-      <div role="figure" aria-label={summary} className="rounded-lg border border-line bg-surface p-4">
+      <div role="figure" aria-label={summary} className={panelClass()}>
         <p className="sr-only">{summary}</p>
         {children({ inFull: false, expanded, toggleExpand })}
         {legend && <div className="mt-3">{legend}</div>}
@@ -55,7 +56,7 @@ export function ChartShell({
         <DialogContent
           showCloseButton={false}
           aria-describedby={undefined}
-          className="flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none flex-col gap-0 border-line bg-surface p-4 shadow-2xl sm:max-w-none sm:h-[calc(100dvh-3rem)] sm:w-[calc(100vw-3rem)]"
+          className="flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none flex-col gap-0 p-4 sm:p-6 sm:max-w-none sm:h-[calc(100dvh-3rem)] sm:w-[calc(100vw-3rem)]"
         >
           <DialogTitle className="sr-only">{ariaLabel ?? "Chart"}</DialogTitle>
           {expanded && children({ inFull: true, expanded, toggleExpand })}
@@ -98,7 +99,7 @@ export function ChartHeader({
 }) {
   return (
     <div className="flex items-center gap-3 flex-wrap mb-2">
-      <h3 className="text-sm font-medium text-ink shrink-0">{title}</h3>
+      <h3 className="text-base font-bold tracking-tight text-ink shrink-0">{title}</h3>
       {picker}
       {controls && (
         <div className="ml-auto flex items-center gap-2">{controls}</div>
@@ -121,7 +122,7 @@ export function ExpandButton({
       onClick={onClick}
       aria-label={inFull ? "Close expanded view" : "Expand to full screen"}
       title={inFull ? "Close (Esc)" : "Expand"}
-      className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-line text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors"
+      className="h-8 w-8 inline-flex items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-surface-3 transition-colors"
     >
       {inFull ? <X className="w-4 h-4" /> : <Maximize2 className="w-3.5 h-3.5" />}
     </button>
@@ -143,9 +144,9 @@ export function SmoothToggle({
       aria-pressed={on}
       title="Smooth out day-to-day noise (7-day moving average)"
       className={
-        "h-7 px-2.5 rounded-md border text-[11px] font-medium transition-colors " +
+        "h-8 px-3 rounded-full border text-xs font-semibold transition-colors " +
         (on
-          ? "border-brand/50 bg-brand-soft text-ink"
+          ? "border-transparent bg-module-soft-2 text-module-ink"
           : "border-line text-ink-2 hover:text-ink hover:bg-surface-2")
       }
     >
@@ -169,9 +170,9 @@ export function GroupToggle({
       aria-pressed={on}
       title="Combine the shown series into a single total line"
       className={
-        "h-7 px-2.5 rounded-md border text-[11px] font-medium transition-colors " +
+        "h-8 px-3 rounded-full border text-xs font-semibold transition-colors " +
         (on
-          ? "border-brand/50 bg-brand-soft text-ink"
+          ? "border-transparent bg-module-soft-2 text-module-ink"
           : "border-line text-ink-2 hover:text-ink hover:bg-surface-2")
       }
     >

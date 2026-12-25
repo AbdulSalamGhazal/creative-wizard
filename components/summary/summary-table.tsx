@@ -37,7 +37,7 @@ import { AngleChips } from "@/components/creative/angle-chips";
 import { ExternalCell } from "@/components/creative/external-cell";
 import { StatusSquare } from "@/components/creative/status-badge";
 import { DownloadCsvButton } from "@/components/ui/download-csv-button";
-import { TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
+import { TABLE_FRAME, TABLE_SCROLLER, TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import {
@@ -573,13 +573,14 @@ export function SummaryTable({
         />
       </div>
       <div className="relative isolate">
-      <div className="max-h-[70vh] overflow-auto rounded-lg border border-line bg-surface">
-      <table className="text-xs tabular-nums min-w-max">
+      <div className={TABLE_FRAME}>
+      <div className={TABLE_SCROLLER}>
+      <table className="soft-table text-[13px] tabular-nums min-w-max">
         {/* Two-row header: top row = group banners; bottom = column labels.
             The whole <thead> is sticky so it stays frozen while the body
             scrolls; an opaque background keeps rows from showing through. */}
         <thead className="sticky top-0 z-20 bg-surface">
-          <tr className="border-b border-line bg-surface-2/40">
+          <tr>
             {/* The Creative (name) banner pins left; the remaining identity
                 columns share a blank banner so the per-column labels in the
                 next row still align under it. */}
@@ -587,7 +588,7 @@ export function SummaryTable({
               style={widthStyle("name")}
               // `h-8` matches a DataTable header row: the corner control floats
               // in THIS row, and a 24px banner would make it straddle both.
-              className="sticky left-0 z-30 h-8 bg-surface-2 px-3 py-1.5 text-eyebrow text-ink-3 text-left"
+              className="sticky left-0 z-30 bg-surface px-3 py-1.5 text-eyebrow text-ink-3 text-left"
             >
               Creative
             </th>
@@ -647,7 +648,7 @@ export function SummaryTable({
                 );
               })}
           </tr>
-          <tr className="border-b border-line text-left text-label text-ink-3">
+          <tr className="text-left text-label text-ink-2">
             {identityCols.map((c) => {
               const resizable = RESIZABLE_IDENTITY.has(c.key);
               return (
@@ -683,10 +684,10 @@ export function SummaryTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody>
           {rows.map((r) => (
             <Fragment key={r.creativeId}>
-            <tr className="group hover:bg-surface-3 transition-colors">
+            <tr className="group">
               {/* Identity — render only the visible columns */}
               {identityCols.map((c) => {
                 const w = RESIZABLE_IDENTITY.has(c.key) ? widths[c.key] : undefined;
@@ -699,7 +700,7 @@ export function SummaryTable({
                         key="name"
                         style={style}
                         className={cn(
-                          "px-3 py-2 sticky left-0 z-10 bg-surface group-hover:bg-surface-3 group-hover:[box-shadow:inset_3px_0_0_var(--brand)]",
+                          "px-3 py-2 sticky left-0 z-10 bg-surface group-hover:bg-surface-2",
                           nowrap,
                         )}
                       >
@@ -868,7 +869,7 @@ export function SummaryTable({
                 set, muted, with no verdict (a Rate judges the whole range). */}
             {breakdown?.open === r.creativeId &&
               breakdown.rows.map((d) => (
-                <tr key={`${r.creativeId}:${d.key}`} className="bg-surface-2/30">
+                <tr key={`${r.creativeId}:${d.key}`} className="[&>td]:bg-surface-2">
                   {identityCols.map((c) =>
                     c.key === "name" ? (
                       <td
@@ -903,12 +904,12 @@ export function SummaryTable({
         </tbody>
         {rows.length > 0 && (
           <tfoot>
-            <tr className="border-t-2 border-line">
+            <tr>
               {identityCols.map((c, i) => (
                 <td
                   key={`foot-${c.key}`}
                   className={cn(
-                    "sticky bottom-0 z-10 bg-surface-2 px-3 py-2 text-ink font-semibold whitespace-nowrap",
+                    "sticky bottom-0 z-10 px-3 py-2 text-ink whitespace-nowrap",
                     // The name (Totals) cell pins left too, so it stays in the
                     // bottom-left corner during horizontal scroll.
                     i === 0 && "left-0 z-20",
@@ -931,6 +932,7 @@ export function SummaryTable({
           </tfoot>
         )}
       </table>
+      </div>
       </div>
       {/* The table's own corner control, in its header row — the toolbar's
           Columns pill is gone and so is the slim row it used to own. */}
@@ -1310,10 +1312,10 @@ function FooterCells({
     <>
       {showRate && (
         <>
-          <td className="sticky bottom-0 z-10 bg-surface-2 px-2 py-2 text-center border-l border-line text-ink-3">
+          <td className="sticky bottom-0 z-10 px-2 py-2 text-center border-l border-line text-ink-3">
             —
           </td>
-          <td className="sticky bottom-0 z-10 bg-surface-2 px-3 py-2 text-center whitespace-nowrap text-ink-3">
+          <td className="sticky bottom-0 z-10 px-3 py-2 text-center whitespace-nowrap text-ink-3">
             —
           </td>
         </>
@@ -1324,7 +1326,7 @@ function FooterCells({
           <td
             key={`foot.${scope}.${m.key}`}
             className={
-              "sticky bottom-0 z-10 bg-surface-2 px-3 py-2 text-right whitespace-nowrap tabular-nums font-semibold " +
+              "sticky bottom-0 z-10 px-3 py-2 text-right whitespace-nowrap tabular-nums font-semibold " +
               (muted ? "text-ink-2 " : "text-ink ") +
               (mi === 0 && !showRate ? "border-l border-line" : "")
             }

@@ -130,11 +130,11 @@ function ActionIcon({ action }: { action: AuditAction }) {
 function categoryColor(category: AuditEntityType): string {
   switch (category) {
     case "creative":
-      return "border-brand/40 text-brand bg-brand/10";
+      return "border-transparent text-brand bg-brand/15";
     case "upload":
-      return "border-pos/40 text-pos bg-pos/10";
+      return "border-transparent text-pos bg-pos/15";
     case "exclusion":
-      return "border-warn/40 text-warn bg-warn/10";
+      return "border-transparent text-warn bg-warn/20";
     case "user":
       return "border-line-2 text-ink-2 bg-surface-2";
     case "product":
@@ -144,7 +144,7 @@ function categoryColor(category: AuditEntityType): string {
     case "auth":
       return "border-line-2 text-ink-3 bg-surface-2";
     case "account":
-      return "border-brand/40 text-brand bg-brand/10";
+      return "border-transparent text-brand bg-brand/15";
     default:
       return "border-line-2 text-ink-3 bg-surface-2";
   }

@@ -65,7 +65,7 @@ export function ValidationReport<E extends ReportEntry>({
   ]);
 
   return (
-    <div className="rounded-lg border border-neg/30 bg-neg/5 overflow-hidden">
+    <div className="rounded-lg bg-neg/10 overflow-hidden">
       <div className="px-4 py-3 border-b border-neg/20 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ink">
           <AlertTriangle className="w-4 h-4 shrink-0 text-neg" />

@@ -66,18 +66,18 @@ export function BudgetChart({ days }: { days: readonly BudgetDay[] }) {
                 data={data}
                 margin={{ top: 10, right: 12, left: 0, bottom: 4 }}
               >
-                <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
                 <XAxis
                   dataKey="date"
                   tickFormatter={(d: string) => monthDay(d)}
                   tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                  stroke="var(--line-2)"
+                  axisLine={false} tickLine={false}
                   minTickGap={24}
                 />
                 <YAxis
                   tickFormatter={(v: number) => usdCompact(v)}
                   tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                  stroke="var(--line-2)"
+                  axisLine={false} tickLine={false}
                   width={52}
                 />
                 <Tooltip
@@ -102,7 +102,7 @@ export function BudgetChart({ days }: { days: readonly BudgetDay[] }) {
                 />
                 <Bar
                   hide={!shown.has("spend")}
-                  dataKey="spend" fill="var(--brand)" fillOpacity={0.7} radius={[2, 2, 0, 0]} />
+                  dataKey="spend" fill="var(--brand)" fillOpacity={0.7} radius={[6, 6, 0, 0]} />
                 <Line
                   hide={!shown.has("budget")}
                   type="stepAfter"

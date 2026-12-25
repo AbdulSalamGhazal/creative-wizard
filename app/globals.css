@@ -282,7 +282,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* 8 chips · 12 buttons, inputs, nested tiles · 20 cards · 28 dialogs */
+  /* 6 checkboxes, keys · 8 small marks · 12 buttons, inputs, nested tiles · 20 cards · 28 dialogs */
+  --radius-xs: 0.375rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1.25rem;
@@ -410,13 +411,72 @@ body::before {
   letter-spacing: 0.01em;
 }
 
-/* Toasts clear the docked comment panel (R-086, 2026-11). At >= 1280px the
-   panel docks as a 380px column beside the 3rem rail, its composer at the
-   bottom right — exactly where Sonner's bottom-right stack landed, so an Undo
-   toast covered Send for 8s. While the dock is in the page the stack sits to
-   its left (dock + rail + 1rem). */
-body:has([data-comment-dock]) [data-sonner-toaster][data-x-position="right"] {
-  right: calc(380px + 3rem + 1rem);
+/* Tables: rows are soft bars. Cells carry the hairline and the hover fill, so
+   the row can have rounded ends; the last row's total is a tinted bar. A
+   pinned cell must be OPAQUE at rest, on hover and in the total. */
+@layer components {
+  .soft-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .soft-table > thead > tr > th {
+    height: 2.5rem;
+    font-weight: 700;
+  }
+  .soft-table > tbody > tr > :is(td, th) {
+    height: 2.75rem;
+    border-top: 1px solid var(--line);
+  }
+  .soft-table > tbody:first-of-type > tr:first-child > :is(td, th) {
+    border-top-color: transparent;
+  }
+  .soft-table > tbody > tr:hover > :is(td, th) {
+    background-color: var(--surface-2);
+  }
+  .soft-table > tbody > tr:hover > :first-child,
+  .soft-table > tfoot > tr > :first-child {
+    border-start-start-radius: var(--radius-md);
+    border-end-start-radius: var(--radius-md);
+  }
+  .soft-table > tbody > tr:hover > :last-child,
+  .soft-table > tfoot > tr > :last-child {
+    border-start-end-radius: var(--radius-md);
+    border-end-end-radius: var(--radius-md);
+  }
+  .soft-table > tfoot > tr > :is(td, th) {
+    height: 2.75rem;
+    background-color: var(--module-soft);
+    font-weight: 700;
+  }
+  .soft-table > tbody > tr:hover > :is(td, th),
+  .soft-table > tbody > tr:hover + tr > :is(td, th) {
+    border-top-color: transparent;
+  }
+}
+
+/* An empty state is a card on the page, and only its words inside one. */
+.shadow-1 [data-slot="empty-state"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Loading placeholders: a slow sheen, still when motion is reduced. */
+@layer components {
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface-3), var(--surface-2) 50%, var(--surface-3));
+    background-size: 200% 100%;
+    animation: skeleton-sheen 1.4s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton {
+      animation: none;
+    }
+  }
+}
+@keyframes skeleton-sheen {
+  to {
+    background-position: -200% 0;
+  }
 }
 
 /* The notification bell's arrival nudge — ONE brief shake when the unread

@@ -394,7 +394,7 @@ export function BudgetPlanRevisions({
           )}
 
           {selected && (
-            <div className="space-y-3 rounded-lg border border-line bg-surface p-3">
+            <div className="space-y-3 rounded-lg bg-surface shadow-1 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-medium text-ink">
                   Saved {when(selected.createdAt)}

@@ -61,12 +61,12 @@ const TIER_META: Record<
 > = {
   fatigued: {
     row: "bg-neg/[0.04]",
-    badge: "border-neg/40 bg-neg/10 text-neg",
+    badge: "border-transparent bg-neg/15 text-neg",
     icon: TrendingDown,
   },
   improving: {
     row: "bg-pos/[0.03]",
-    badge: "border-pos/40 bg-pos/10 text-pos",
+    badge: "border-transparent bg-pos/15 text-pos",
     icon: TrendingUp,
   },
   holding: {
@@ -76,7 +76,7 @@ const TIER_META: Record<
   },
   new: {
     row: "",
-    badge: "border-brand/40 bg-brand-soft text-ink",
+    badge: "border-transparent bg-module-soft-2 text-module-ink",
     icon: Sparkles,
   },
   low: {

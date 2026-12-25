@@ -33,7 +33,7 @@ export function PagerSkeleton({ backHref }: { backHref?: string }) {
 /** One headline tile without a breakdown (the detail page's tiles). */
 function TileSkeleton() {
   return (
-    <div className="min-w-0 rounded-lg border border-line bg-surface p-4 flex flex-col gap-3.5">
+    <div className="min-w-0 rounded-lg bg-surface shadow-1 p-4 flex flex-col gap-3.5">
       <div>
         <div className="flex h-[17px] items-center justify-between gap-2">
           <Skeleton className="h-3.5 w-20" />
@@ -93,7 +93,7 @@ export function AnalyticsBodySkeleton({ tiles = 5 }: { tiles?: 5 | 7 } = {}) {
       {/* Fatigue: per platform + all platforms */}
       <div>
         <Skeleton className="h-4 w-20 mb-3" />
-        <div className="rounded-lg border border-line bg-surface overflow-hidden">
+        <div className="rounded-lg bg-surface shadow-1 overflow-hidden">
           <div className="h-9 border-b border-line bg-surface-2/40" />
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="px-3 py-3 border-b border-line last:border-b-0">
@@ -104,7 +104,7 @@ export function AnalyticsBodySkeleton({ tiles = 5 }: { tiles?: 5 | 7 } = {}) {
       </div>
       <div>
         <Skeleton className="h-4 w-24 mb-3" />
-        <div className="h-[185px] lg:h-[200px] rounded-lg border border-line bg-surface overflow-hidden">
+        <div className="h-[185px] lg:h-[200px] rounded-lg bg-surface shadow-1 overflow-hidden">
           <div className="h-9 border-b border-line bg-surface-2/40" />
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="px-3 py-2.5 border-b border-line last:border-b-0">

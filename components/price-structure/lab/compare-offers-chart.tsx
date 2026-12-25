@@ -60,15 +60,14 @@ export function CompareOffersChart({
       <div style={{ height: Math.max(120, data.length * 26 + 36) }} role="img" aria-label={`${meta.label} per offer`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart accessibilityLayer data={data} layout="vertical" margin={{ top: 4, right: 24, left: 0, bottom: 0 }} barCategoryGap={4}>
-            <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" horizontal={false} />
-            <XAxis type="number" tick={{ fill: "var(--ink-3)", fontSize: 10 }} stroke="var(--line-2)" tickFormatter={(v: number) => fmt(v)} />
+            <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" horizontal={false} />
+            <XAxis type="number" tick={{ fill: "var(--ink-3)", fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => fmt(v)} />
             <YAxis
               type="category"
               dataKey="label"
               tick={{ fill: "var(--ink-2)", fontSize: 10 }}
-              stroke="var(--line-2)"
+              axisLine={false} tickLine={false}
               width={120}
-              tickLine={false}
               interval={0}
             />
             <Tooltip
@@ -89,7 +88,7 @@ export function CompareOffersChart({
               <ReferenceLine key={`${t.id}-a`} x={t.a} stroke="var(--warn)" strokeDasharray="4 3" label={{ value: `A ${fmt(t.a)}`, position: "insideTopRight", fill: "var(--warn)", fontSize: 10 }} />,
               <ReferenceLine key={`${t.id}-b`} x={t.b} stroke="var(--pos)" strokeDasharray="4 3" label={{ value: `B ${fmt(t.b)}`, position: "insideBottomRight", fill: "var(--pos)", fontSize: 10 }} />,
             ])}
-            <Bar dataKey="value" isAnimationActive={false} radius={[0, 2, 2, 0]}>
+            <Bar dataKey="value" isAnimationActive={false} radius={[0, 6, 6, 0]}>
               {data.map((d) => (
                 <Cell key={d.key} fill={d.color} />
               ))}

@@ -54,10 +54,10 @@ export function SeriesLegend({
             aria-pressed={on}
             title={`${it.label} · Click to ${on ? "hide" : "show"} · Alt-click to show only this`}
             className={cn(
-              "inline-flex items-center gap-1.5 h-6 px-2 rounded-md border text-[11px] max-w-[14rem] transition-colors",
+              "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-medium max-w-[14rem] transition-colors",
               on
-                ? "border-line bg-surface-2 text-ink"
-                : "border-line text-ink-3 hover:text-ink line-through opacity-60",
+                ? "bg-surface-2 text-ink hover:bg-surface-3"
+                : "bg-surface-2 text-ink-2 hover:text-ink line-through opacity-60",
             )}
           >
             <span
@@ -74,7 +74,7 @@ export function SeriesLegend({
           onClick={onShowAll}
           aria-label="Show all series"
           title="Show all series"
-          className="inline-flex items-center h-6 px-2 rounded-md border border-line text-[11px] text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors"
+          className="inline-flex items-center h-7 px-2.5 rounded-full border border-line text-xs font-medium text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors"
         >
           Show all
         </button>

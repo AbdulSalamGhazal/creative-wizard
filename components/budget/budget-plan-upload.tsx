@@ -465,7 +465,7 @@ export function BudgetPlanUpload({
                   </div>
 
                   {/* ── 5. Totals — the wrong-currency tripwire ─────────── */}
-                  <dl className="space-y-1 rounded-lg border border-line bg-surface-2/50 p-3 text-xs">
+                  <dl className="space-y-1 rounded-lg bg-surface-2 p-3 text-xs">
                     <Line label="Allocated" value={totals.allocated} rate={rate} />
                     <Line
                       label="Reserve"

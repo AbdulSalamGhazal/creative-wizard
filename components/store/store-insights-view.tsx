@@ -697,13 +697,13 @@ export function StoreInsightsView({
                   >
                     <CartesianGrid
                       stroke="var(--line)"
-                      strokeDasharray="3 3"
+                      strokeDasharray="3 5"
                       vertical={false}
                     />
                     <XAxis
                       dataKey="label"
                       tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                      stroke="var(--line-2)"
+                      axisLine={false} tickLine={false}
                       tickMargin={6}
                       interval="preserveStartEnd"
                       minTickGap={16}
@@ -714,7 +714,7 @@ export function StoreInsightsView({
                       yAxisId="orders"
                       tickFormatter={(v: number) => intCompact(v)}
                       tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                      stroke="var(--line-2)"
+                      axisLine={false} tickLine={false}
                       width={48}
                     />
                     <YAxis
@@ -722,7 +722,7 @@ export function StoreInsightsView({
                       orientation="right"
                       tickFormatter={(v: number) => sarCompact(v)}
                       tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                      stroke="var(--line-2)"
+                      axisLine={false} tickLine={false}
                       width={64}
                     />
                     <Tooltip
@@ -768,14 +768,14 @@ export function StoreInsightsView({
                         yAxisId="orders"
                         dataKey="orders"
                         fill={ORDERS_COLOR}
-                        radius={[2, 2, 0, 0]}
+                        radius={[6, 6, 0, 0]}
                         isAnimationActive={false}
                       />
                     )}
                     {shown.has("revenue") && (
                       <Line
                         yAxisId="revenue"
-                        type="linear"
+                        type="monotone"
                         dataKey="revenue"
                         stroke={REVENUE_COLOR}
                         strokeWidth={CHART_STROKE.primary}
@@ -789,7 +789,7 @@ export function StoreInsightsView({
                     {compare && shown.has("prevOrders") && (
                       <Line
                         yAxisId="orders"
-                        type="linear"
+                        type="monotone"
                         dataKey="prevOrders"
                         stroke={ORDERS_COLOR}
                         strokeWidth={CHART_STROKE.secondary}
@@ -802,7 +802,7 @@ export function StoreInsightsView({
                     {compare && shown.has("prevRevenue") && (
                       <Line
                         yAxisId="revenue"
-                        type="linear"
+                        type="monotone"
                         dataKey="prevRevenue"
                         stroke={REVENUE_COLOR}
                         strokeWidth={CHART_STROKE.secondary}

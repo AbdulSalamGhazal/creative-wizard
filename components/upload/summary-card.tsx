@@ -44,7 +44,7 @@ export function SummaryCard({
   const landing = summary.landingPages ?? [];
   const budgetChanges = summary.budgetChanges ?? [];
   return (
-    <div className="rounded-lg border border-pos/30 bg-pos/5 overflow-hidden">
+    <div className="rounded-lg bg-pos/10 overflow-hidden">
       <div className="px-4 py-3 border-b border-pos/20 flex items-center gap-2">
         <CheckCircle2 className="w-4 h-4 text-pos" />
         <div className="text-sm text-ink">
@@ -54,13 +54,13 @@ export function SummaryCard({
 
       {isUpsert && (
         <div className="px-4 pt-4 -mb-1 flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-pos/30 bg-pos/10 px-2 py-1 text-pos tabular-nums">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-pos/15 px-2 py-1 text-pos tabular-nums">
             <span className="font-display text-sm leading-none">
               {int(summary.newRows ?? 0)}
             </span>
             new
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-brand/30 bg-brand/10 px-2 py-1 text-brand tabular-nums">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-brand/15 px-2 py-1 text-brand tabular-nums">
             <span className="font-display text-sm leading-none">
               {int(summary.updatedRows ?? 0)}
             </span>

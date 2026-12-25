@@ -67,7 +67,7 @@ export function ConnectClaude() {
         <Step n={1}>
           <p>In Claude, open Settings → Connectors and add a custom connector with this address:</p>
           <div className="mt-1.5 flex min-w-0 items-center gap-2">
-            <code className="min-w-0 truncate rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-xs text-ink">
+            <code className="min-w-0 truncate rounded-md border border-line bg-surface-2 px-2 py-1 font-code text-xs text-ink">
               {MCP_URL}
             </code>
             <CopyButton label="the address" text={MCP_URL} />
@@ -99,7 +99,7 @@ export function TokenSnippets() {
   return (
     <Panel className="space-y-4">
       <p className="text-xs text-ink-2">
-        Replace <code className="font-mono text-ink">YOUR_TOKEN</code> with a token from above.
+        Replace <code className="font-code text-ink">YOUR_TOKEN</code> with a token from above.
       </p>
       {SNIPPETS.map((s) => (
         <div key={s.label} className="space-y-1.5">

@@ -10,7 +10,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
         // App surface tokens + the rounded-lg / p-4 (16px) card system baked
         // in, so call sites stop repeating `bg-surface border-line`. Horizontal
         // padding lives on CardHeader/Content/Footer (px-4); Card owns py-4.
-        "flex flex-col gap-4 rounded-lg border border-line bg-surface py-4 text-card-foreground",
+        "flex flex-col gap-4 rounded-lg bg-surface py-5 shadow-1 text-card-foreground",
         className
       )}
       {...props}
@@ -23,7 +23,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-4 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-4",
+        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-5 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-4",
         className
       )}
       {...props}
@@ -35,7 +35,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("leading-none text-sm font-medium text-ink", className)}
+      className={cn("text-base leading-tight font-bold tracking-tight text-ink", className)}
       {...props}
     />
   )
@@ -68,7 +68,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn("px-4", className)}
+      className={cn("px-5", className)}
       {...props}
     />
   )
@@ -78,7 +78,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-footer"
-      className={cn("flex items-center px-4 [.border-t]:pt-4", className)}
+      className={cn("flex items-center px-5 [.border-t]:pt-4", className)}
       {...props}
     />
   )

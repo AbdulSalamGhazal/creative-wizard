@@ -14,7 +14,7 @@ export default function TeamLoading() {
         <Skeleton className="ml-auto h-8 w-20 rounded-md" />
       </div>
       {/* Member rows */}
-      <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="divide-y divide-line overflow-hidden rounded-lg bg-surface shadow-1">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="flex items-center gap-3 px-3 py-2.5">
             <Skeleton className="h-8 w-8 shrink-0 rounded-full" />

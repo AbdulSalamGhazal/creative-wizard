@@ -64,7 +64,7 @@ export function DisabledReason({
       <PopoverContent
         align="start"
         sideOffset={6}
-        className="w-64 px-3 py-2 text-xs leading-relaxed text-ink-2"
+        className="w-64 rounded-md px-3 py-2 text-xs leading-relaxed text-ink-2"
       >
         {reason}
       </PopoverContent>

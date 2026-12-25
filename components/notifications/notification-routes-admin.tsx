@@ -49,11 +49,11 @@ export function NotificationRoutesAdmin({
   };
 
   return (
-    <div className="relative isolate overflow-x-auto rounded-lg border border-line bg-surface">
-      <table className="w-full text-xs">
+    <div className="relative isolate overflow-x-auto rounded-lg bg-surface shadow-1">
+      <table className="soft-table w-full text-[13px]">
         <thead>
-          <tr className="border-b border-line bg-surface-2">
-            <th scope="col" className="sticky left-0 z-10 min-w-40 bg-surface-2 px-3 py-2.5 text-left text-label font-medium text-ink-2">
+          <tr>
+            <th scope="col" className="sticky left-0 z-10 min-w-40 bg-surface px-3 py-2.5 text-left text-label font-medium text-ink-2">
               Event
             </th>
             {members.map((m) => (
@@ -68,7 +68,7 @@ export function NotificationRoutesAdmin({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody>
           {EVENT_TYPES.map((event) => (
             <tr key={event.key}>
               <th scope="row" title={event.description} className="sticky left-0 z-10 bg-surface px-3 py-2.5 text-left font-normal text-ink">

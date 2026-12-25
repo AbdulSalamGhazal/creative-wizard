@@ -2,15 +2,16 @@
 
 import { useMemo, useState } from "react";
 import {
+  Area,
   CartesianGrid,
-  Line,
-  LineChart,
+  ComposedChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import type { TooltipProps } from "recharts";
+import { areaFill, areaFills, useFillId } from "@/components/charts/area-fill";
 import { ChartHeader, ChartShell, ExpandButton, plotClass } from "@/components/charts/chart-shell";
 import { CHART_CURSOR, CHART_STROKE, ChartTooltip } from "@/components/charts/chart-tooltip";
 import { SeriesLegend } from "@/components/charts/series-legend";
@@ -58,6 +59,7 @@ export function TrendLines({
   /** Shown when no bucket has a value. */
   emptyText: string;
 }) {
+  const fillId = useFillId();
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const shown = useMemo(
     () => new Set(series.filter((s) => !hidden.has(s.key)).map((s) => s.key)),
@@ -102,16 +104,16 @@ export function TrendLines({
               />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart
+                <ComposedChart
                   accessibilityLayer
                   data={points as TrendPoint[]}
                   margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
                 >
-                  <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
                   <XAxis
                     dataKey="label"
                     tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
+                    axisLine={false} tickLine={false}
                     tickMargin={6}
                     interval="preserveStartEnd"
                     minTickGap={16}
@@ -119,7 +121,7 @@ export function TrendLines({
                   <YAxis
                     tickFormatter={axisFormat}
                     tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                    stroke="var(--line-2)"
+                    axisLine={false} tickLine={false}
                     width={44}
                     domain={[0, "auto"]}
                   />
@@ -150,8 +152,11 @@ export function TrendLines({
                       );
                     }}
                   />
-                  {visible.map((s) => (
-                    <Line
+                  {areaFills(fillId, visible.map((s) => s.color))}
+                  {visible.map((s, i) => (
+                    <Area
+                      fill={areaFill(fillId, i, visible.length)}
+                      connectNulls={false}
                       key={s.key}
                       type="monotone"
                       dataKey={(d: TrendPoint) => d.values[s.key] ?? null}
@@ -180,7 +185,7 @@ export function TrendLines({
                       }}
                     />
                   ))}
-                </LineChart>
+                </ComposedChart>
               </ResponsiveContainer>
             )}
           </div>

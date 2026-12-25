@@ -98,20 +98,20 @@ export function TypePlatformChart({ rows }: { rows: TypeRollupRow[] }) {
       <div className="h-72">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart accessibilityLayer data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+            <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
             <XAxis
               dataKey="platform"
               tickFormatter={(p: string) =>
                 PLATFORM_LABEL[p as keyof typeof PLATFORM_LABEL] ?? p
               }
               tick={{ fill: "var(--ink-2)", fontSize: 11 }}
-              stroke="var(--line-2)"
+              axisLine={false} tickLine={false}
               tickMargin={8}
             />
             <YAxis
               tickFormatter={(v: number) => m.axis(v)}
               tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-              stroke="var(--line-2)"
+              axisLine={false} tickLine={false}
               width={56}
             />
             <Tooltip
@@ -124,7 +124,7 @@ export function TypePlatformChart({ rows }: { rows: TypeRollupRow[] }) {
                 dataKey={t}
                 name={TYPE_LABEL[t]}
                 fill={TYPE_COLOR[t]}
-                radius={[3, 3, 0, 0]}
+                radius={[6, 6, 0, 0]}
                 maxBarSize={46}
                 isAnimationActive
                 animationDuration={650}

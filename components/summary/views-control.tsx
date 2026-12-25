@@ -1,5 +1,6 @@
 "use client";
 
+import { pillClass } from "@/components/filters/filter-pill";
 import { useCallback, useRef, useState } from "react";
 import { useNavTransition } from "@/lib/nav-progress";
 import { useSearchParams } from "next/navigation";
@@ -206,16 +207,11 @@ export function ViewsControl({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={cn(
-            "inline-flex items-center gap-2 h-8 px-3 rounded-md border text-xs transition-colors",
-            activeView
-              ? "border-brand/50 text-ink bg-brand-soft"
-              : "border-line text-ink-2 bg-surface hover:bg-surface-2 hover:text-ink",
-          )}
+          className={pillClass(!!activeView)}
         >
           <Bookmark className="w-3.5 h-3.5" />
-          <span className="text-ink-3">View</span>
-          <span className="text-ink max-w-[140px] truncate">
+          <span>View</span>
+          <span className={cn("max-w-[140px] truncate font-semibold", !activeView && "text-ink")}>
             {activeView ? activeView.name : "Unsaved"}
           </span>
         </button>
@@ -337,7 +333,7 @@ export function ViewsControl({
               type="button"
               onClick={save}
               disabled={isPending || name.trim() === ""}
-              className="inline-flex items-center gap-1 h-8 px-3 rounded-md border border-brand/50 bg-brand-soft text-xs text-ink hover:bg-brand/15 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-module-soft-2 text-xs font-semibold text-module-ink hover:bg-module-soft transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Plus className="w-3.5 h-3.5" />
               Save

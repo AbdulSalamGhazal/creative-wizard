@@ -51,11 +51,11 @@ export function OfferWaterfall({ product, offer, data }: { product: Product; off
       <div style={{ height: 240 }} role="img" aria-label={`Customer pays ${money2(r.paidGross)} SAR, net revenue ${money2(r.netRevenue)}, CML ${money2(r.profit)}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart accessibilityLayer data={steps} margin={{ top: 20, right: 8, left: 0, bottom: 0 }} barCategoryGap={8}>
-            <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="name" tick={{ fill: "var(--ink-3)", fontSize: 10 }} stroke="var(--line-2)" interval={0} tickLine={false} />
+            <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
+            <XAxis dataKey="name" tick={{ fill: "var(--ink-3)", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
             <YAxis
               tick={{ fill: "var(--ink-3)", fontSize: 10 }}
-              stroke="var(--line-2)"
+              axisLine={false} tickLine={false}
               tickFormatter={(v: number) => money0(v)}
               width={44}
               domain={[floor, "auto"]}
@@ -75,7 +75,7 @@ export function OfferWaterfall({ product, offer, data }: { product: Product; off
               }}
             />
             <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} />
-            <Bar dataKey="value" stackId="w" isAnimationActive={false} radius={[2, 2, 0, 0]}>
+            <Bar dataKey="value" stackId="w" isAnimationActive={false} radius={[6, 6, 0, 0]}>
               {steps.map((s) => (
                 <Cell key={s.name} fill={s.color} />
               ))}

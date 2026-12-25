@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { areaFill, areaFills, useFillId } from "@/components/charts/area-fill";
 import type { TooltipProps } from "recharts";
 import { ChartHeader, ChartShell, ExpandButton, plotClass } from "@/components/charts/chart-shell";
 import { CHART_CURSOR, ChartTooltip, CHART_STROKE } from "@/components/charts/chart-tooltip";
@@ -73,6 +74,7 @@ export function StoreInsightsPaymentSection({
   const [metric, setMetric] = useState<PayMetric>("delivery");
   // A day holds few COD orders, so a day's rate jumps: weeks read first.
   const [groupBy, setGroupBy] = useState<GroupBy>("week");
+  const fillId = useFillId();
   const [shown, setShown] = useState<Set<string>>(() => new Set(PAY_KINDS));
 
   const totals = useMemo(
@@ -210,16 +212,16 @@ export function StoreInsightsPaymentSection({
                 />
                 <div className={plotClass(inFull, "md")}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart
+                    <ComposedChart
                       accessibilityLayer
                       data={points}
                       margin={{ top: 12, right: 12, left: 0, bottom: 0 }}
                     >
-                      <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+                      <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
                       <XAxis
                         dataKey="label"
                         tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                        stroke="var(--line-2)"
+                        axisLine={false} tickLine={false}
                         tickMargin={6}
                         interval="preserveStartEnd"
                         minTickGap={16}
@@ -230,7 +232,7 @@ export function StoreInsightsPaymentSection({
                           isRate(metric) ? `${Math.round(v * 100)}%` : sarCompact(v)
                         }
                         tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-                        stroke="var(--line-2)"
+                        axisLine={false} tickLine={false}
                         width={isRate(metric) ? 48 : 64}
                       />
                       <Tooltip
@@ -258,10 +260,12 @@ export function StoreInsightsPaymentSection({
                           );
                         }}
                       />
-                      {PAY_KINDS.filter((k) => shown.has(k)).map((k) => (
-                        <Line
+                      {areaFills(fillId, PAY_KINDS.filter((k) => shown.has(k)).map((k) => COLOR[k]))}
+                      {PAY_KINDS.filter((k) => shown.has(k)).map((k, i) => (
+                        <Area
+                          fill={areaFill(fillId, i, shown.size)}
                           key={k}
-                          type="linear"
+                          type="monotone"
                           dataKey={k}
                           stroke={COLOR[k]}
                           strokeWidth={CHART_STROKE.primary}
@@ -271,7 +275,7 @@ export function StoreInsightsPaymentSection({
                           isAnimationActive={false}
                         />
                       ))}
-                    </LineChart>
+                    </ComposedChart>
                   </ResponsiveContainer>
                 </div>
               </div>

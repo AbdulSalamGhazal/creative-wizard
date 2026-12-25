@@ -92,9 +92,9 @@ export function FunnelStages({
             onClick={() => setCompare((v) => !v)}
             aria-pressed={compare}
             className={cn(
-              "h-7 px-2.5 rounded-md border text-[11px] font-medium transition-colors shrink-0",
+              "h-8 px-3 rounded-full border text-xs font-semibold transition-colors shrink-0",
               compare
-                ? "border-brand/50 bg-brand-soft text-ink"
+                ? "border-transparent bg-module-soft-2 text-module-ink"
                 : "border-line text-ink-2 hover:text-ink hover:bg-surface-2",
             )}
           >

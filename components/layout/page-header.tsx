@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 
 interface PageHeaderProps {
-  /** Small uppercase kicker above the title (e.g. "Admin"). */
+  /** Small line above the title (e.g. "Admin"). */
   eyebrow?: string;
   /** Back link rendered above the title. One canonical size everywhere. */
   backLink?: { href: string; label: string };
@@ -58,7 +58,7 @@ export function PageHeader({
   const h1 = (
     <h1
       className={
-        "font-display text-2xl sm:text-3xl lg:text-4xl tracking-tight break-words" +
+        "font-display text-2xl leading-tight sm:text-3xl break-words" +
         (clampTitle ? " line-clamp-2" : "")
       }
       title={clampTitle ? title : undefined}
@@ -74,14 +74,14 @@ export function PageHeader({
         {backLink && (
           <Link
             href={backLink.href}
-            className="inline-flex items-center gap-1 text-xs text-ink-3 hover:text-ink transition-colors mb-2"
+            className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink transition-colors mb-2"
           >
             <ArrowLeft className="w-3 h-3" />
             {backLink.label}
           </Link>
         )}
         {eyebrow && (
-          <div className="text-eyebrow text-ink-3 mb-1">
+          <div className="text-eyebrow text-module-ink mb-1">
             {eyebrow}
           </div>
         )}

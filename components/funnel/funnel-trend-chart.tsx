@@ -107,9 +107,9 @@ export function FunnelTrendChart({
             aria-pressed={compare}
             title="Overlay the prior period (dashed)"
             className={cn(
-              "h-7 px-2.5 rounded-md border text-[11px] font-medium transition-colors",
+              "h-8 px-3 rounded-full border text-xs font-semibold transition-colors",
               compare
-                ? "border-brand/50 bg-brand-soft text-ink"
+                ? "border-transparent bg-module-soft-2 text-module-ink"
                 : "border-line text-ink-2 hover:text-ink hover:bg-surface-2",
             )}
           >
@@ -133,12 +133,12 @@ export function FunnelTrendChart({
   const chart = (
     <ResponsiveContainer width="100%" height="100%">
       <LineChart accessibilityLayer data={displayData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" vertical={false} />
+        <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
         <XAxis
           dataKey="date"
           tickFormatter={(d: string) => monthDay(d)}
           tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-          stroke="var(--line-2)"
+          axisLine={false} tickLine={false}
           tickMargin={6}
           minTickGap={24}
         />
@@ -148,7 +148,7 @@ export function FunnelTrendChart({
           allowDataOverflow={fixedAxis}
           tickFormatter={(v: number) => pct1(v, 0)}
           tick={{ fill: "var(--ink-3)", fontSize: 11 }}
-          stroke="var(--line-2)"
+          axisLine={false} tickLine={false}
           width={44}
         />
         <Tooltip cursor={CHART_CURSOR} content={<FunnelTip visible={visible} compare={compare} />} />

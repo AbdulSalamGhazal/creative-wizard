@@ -186,7 +186,7 @@ export function CleanupTool({ products, creatives, campaigns, parentCampaigns }:
   const confirmed = confirmMatches(confirmText, "DELETE", true);
 
   return (
-    <div className="rounded-lg border border-neg/30 bg-neg/[0.03] p-4 space-y-4">
+    <div className="rounded-lg bg-neg/10 p-4 space-y-4">
       <div className="flex items-center gap-2">
         <AlertTriangle className="w-4 h-4 text-neg" />
         <h2 className="text-sm font-medium text-ink">Clean up records</h2>

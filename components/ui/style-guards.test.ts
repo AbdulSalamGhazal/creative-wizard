@@ -52,29 +52,36 @@ describe("design-system spellings", () => {
     expect(rogue, "use bg-brand / bg-brand-soft / text-primary-foreground").toEqual([]);
   });
 
-  it("corners come from the four-step scale tied to --radius (R-089)", () => {
-    // sm = chips, swatches, checkboxes · md = inputs, buttons, menus, nested
-    // tiles · lg = cards, tiles, tables, dialogs · full = avatars, dots. A bare
-    // `rounded` is Tailwind's fixed 4px and escapes --radius; xl and arbitrary
-    // values are retired.
+  it("corners come from the scale in globals.css (R-089)", () => {
+    // xs 6 = checkboxes, keys · sm 8 = small marks, menu rows · md 12 =
+    // buttons, inputs, nested tiles, table bars · lg 20 = cards, tables, menus ·
+    // xl 28 = dialogs, sheets, toasts · full = chips, pills, avatars, dots. A
+    // bare `rounded` is Tailwind's fixed 4px and escapes the scale; 2xl and
+    // arbitrary values are not in it.
     const rogue = offenders(
       (b) =>
         /\s/.test(b.trim()) &&
-        /(^|[\s:])rounded(-(t|b|l|r|s|e|tl|tr|bl|br))?(\s|$)|(^|[\s:])rounded(-[a-z]{1,2})?-(xl|2xl|3xl|\[)/.test(b),
+        /(^|[\s:!])rounded(-(t|b|l|r|s|e|tl|tr|bl|br))?(\s|$)|(^|[\s:!])rounded(-[a-z]{1,2})?-(2xl|3xl|4xl|\[)/.test(b),
     );
-    expect(rogue, "use rounded-sm / -md / -lg / -full").toEqual([]);
+    expect(rogue, "use rounded-xs / -sm / -md / -lg / -xl / -full").toEqual([]);
   });
 
-  it("an uppercase micro-label is text-label or text-eyebrow, never hand-rolled (R-051)", () => {
-    // text-label = table header / field caption (11px, 0.14em); text-eyebrow =
-    // kicker / tag (10px, 0.18em). A tag that needs a box is a <Chip>.
-    const rogue = offenders((b) => /(^|\s)uppercase(\s|$)/.test(b) && /(^|\s)text-\[\d+px\]/.test(b));
-    expect(rogue, "use text-label / text-eyebrow").toEqual([]);
+  it("a card is lifted, not outlined: no line border around a white card", () => {
+    const rogue = offenders((b) => /rounded-lg border border-line bg-surface(\s|$)/.test(b));
+    expect(rogue, "use panelClass() / <Panel> (or rounded-lg bg-surface shadow-1)").toEqual([]);
+  });
+
+  it("nothing is set in capitals: a micro-label is text-label or text-eyebrow (R-051)", () => {
+    // Both are 12px bold in sentence case: text-label = table header / field
+    // caption, text-eyebrow = the line over a title. A boxed tag is a <Chip>.
+    const rogue = offenders((b) => /(^|\s)uppercase(\s|$)/.test(b) && /\s/.test(b.trim())).filter(
+      (o) => !o.startsWith("components/layout/brand-wordmark.tsx"), // the logo's own lettering
+    );
+    expect(rogue, "use text-label / text-eyebrow, in sentence case").toEqual([]);
   });
 
   it("informational small text is ink-2, never ink-3 (R-038)", () => {
-    // ink-3 measures 2.9–3.8:1 on Midnight / Frost / Paper surfaces — below
-    // 4.5:1 for small text. It stays for decoration (icons, separators,
+    // ink-3 measures about 3.7:1 on a white card — below 4.5:1 for small text. It stays for decoration (icons, separators,
     // placeholders); 9–10px text and anything on surface-3 take ink-2.
     const rogue = offenders(
       (b) =>
