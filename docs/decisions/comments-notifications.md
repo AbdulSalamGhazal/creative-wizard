@@ -34,7 +34,7 @@
   derived from the nav), lead nowhere (`anchorPathFor("view")` is null), and a
   link to one — like a link to a comment whose creative or campaign is gone —
   lands on `/activity?comment=<id>`, that comment on its own.
-- **THE RAIL (2026-11-07).** On an entity's page, a thin column at the right
+- **THE RAIL (2026-11-07).** On an entity's page, a thin floating pill at the right
   edge holds two buttons — Comments and Activity (the entity's history), with
   NO count badge (user decision, 2026-11-07: "we don't need an indicator of
   how many comments"; the bell no longer asks for a per-page count) — and each toggles its face of the ONE panel (`PanelToggles`,
