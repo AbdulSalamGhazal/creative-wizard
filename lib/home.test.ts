@@ -223,6 +223,10 @@ describe("what needs action now", () => {
     expect(item).toMatchObject({ kind: "share", platforms: [{ platform: "instagram", actual: 0.625, plan: 0.5 }, { platform: "tiktok" }] });
   });
 
+  it("names a product once, however many store items carry its name", () => {
+    expect(homeItems(facts({ uncosted: ["خاتم", "ساعة", "خاتم"] }))).toEqual([{ kind: "cost", products: ["خاتم", "ساعة"] }]);
+  });
+
   it("orders them by weight, shows five at most, and only what the person can open", () => {
     const all = homeItems(
       facts({

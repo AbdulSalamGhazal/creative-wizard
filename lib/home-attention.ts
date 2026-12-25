@@ -143,7 +143,7 @@ export function homeItems(facts: HomeFacts): HomeItem[] {
   return [
     ordersStopped(facts),
     adsMissing(facts),
-    facts.uncosted.length > 0 ? ({ kind: "cost", products: [...facts.uncosted] } as const) : null,
+    facts.uncosted.length > 0 ? ({ kind: "cost", products: [...new Set(facts.uncosted)] } as const) : null,
     offPlan(facts),
     facts.cml && facts.cml.pct < facts.cml.target ? ({ kind: "cml", ...facts.cml } as const) : null,
     farShare(facts),
