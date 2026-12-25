@@ -12,7 +12,7 @@ window.CW_SCREENS = [
     "Chart style: line, area, bars, stacked bar, pace bar, sparkline, bubble, funnel, heat grid, walk chart; legend, tooltip, axis",
   ] },
 
-  { id: "logos", title: "Logo options (Studio)", group: "Definition", only: "c", covers: "Six candidate logos for Studio, each joining creativity and analytics.", must: [
+  { id: "logos", title: "Logo options (Studio)", group: "Definition", only: "c", covers: "Twelve candidate logos for Studio, six in colour and six in one colour, each joining creativity and analytics.", must: [
     "Each option: the mark large, at 32 / 20 / 16 px, with the wordmark, in one colour, on dark, and in the page header",
     "What each one says, in a line",
   ] },

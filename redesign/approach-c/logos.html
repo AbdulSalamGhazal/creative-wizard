@@ -59,9 +59,28 @@
     ["hat", "The peak", "A chart peak that is also a wizard's hat, with a spark beside it. The most playful."],
   ];
 
-  app.innerHTML = `
-    <div class="page-head"><div><h1>Logo options</h1><div class="sub">Six candidates for Studio. Each joins the two halves of Wizard: a spark for creativity, a chart for analytics.</div></div></div>
-    <div class="lgrid">${opts.map(([k, name, say], i) => `
+  /* ── In colour: creativity warm, analytics cool ── */
+  const P = { v: "#6D4AFF", v2: "#9B85FF", o: "#F2762E", a: "#FFB020", b: "#2F7BF6", g: "#12A27A", p: "#E5488F" };
+  let gid = 0;
+  const bg = (d) => d ? `<rect width="48" height="48" rx="15" fill="#262A33"/>` : `<rect x=".750" y=".750" width="46.500" height="46.500" rx="14.500" fill="#fff" stroke="#E3E5EA" stroke-width="1.500"/>`;
+  const G2 = {
+    warm: (d) => { const c = d ? P.v2 : P.v; return bg(d) + `<rect x="9" y="29" width="7.500" height="10" rx="2.600" fill="${c}" opacity=".45"/><rect x="20.200" y="22" width="7.500" height="17" rx="2.600" fill="${c}" opacity=".72"/><rect x="31.500" y="20" width="7.500" height="19" rx="2.600" fill="${c}"/>` + spark(35.200, 10.500, 7.500, d ? P.a : P.o); },
+    venn: (d) => bg(d) + `<circle cx="18.500" cy="24" r="12" fill="${P.o}"/><circle cx="29.500" cy="24" r="12" fill="${d ? P.v2 : P.v}"/><path d="M24 13.330A12 12 0 0 1 24 34.670A12 12 0 0 1 24 13.330Z" fill="#3A1FA8"/>` + spark(24, 24, 6, "#fff"),
+    grad: () => { const id = "lg" + (++gid); return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${P.v}"/><stop offset=".6" stop-color="${P.p}"/><stop offset="1" stop-color="${P.o}"/></linearGradient></defs><rect width="48" height="48" rx="15" fill="url(#${id})"/>` + G.w("#fff"); },
+    mods: (d) => bg(d) + [[8, 8, P.b], [17, 13, P.o], [26, 18, P.g], [35, 23, d ? P.v2 : P.v]].map(([x, h, c]) => `<rect x="${x}" y="${40 - h}" width="6.500" height="${h}" rx="2.400" fill="${c}"/>`).join("") + spark(38.200, 9.500, 6, P.a),
+    wand2: (d) => { const id = "lg" + (++gid); return bg(d) + `<defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${P.b}"/><stop offset="1" stop-color="${d ? P.v2 : P.v}"/></linearGradient></defs><path d="M9 37 18.500 27.500 24.500 32 33 19.500" fill="none" stroke="url(#${id})" stroke-width="4.400" stroke-linecap="round" stroke-linejoin="round"/>` + spark(36, 13.500, 8.500, d ? P.a : P.o); },
+    ring2: (d) => bg(d) + `<circle cx="24" cy="24" r="14" fill="none" stroke="${d ? P.v2 : P.v}" stroke-width="6"/><path d="M24 10a14 14 0 0 1 14 14" fill="none" stroke="${P.o}" stroke-width="6"/>` + spark(24, 24, 7, P.o),
+  };
+  const tile2 = (k, s, d) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">${G2[k](d)}</svg>`;
+  const opts2 = [
+    ["warm", "Warm spark, cool bars", "Option 1 in two colours: the bars are the analytics (violet), the spark is the idea (orange)."],
+    ["venn", "The overlap", "Two circles, creativity and analytics, and the spark sits where they meet. Says “two parts, one system” most directly."],
+    ["grad", "Gradient W", "Option 3 on a violet-to-orange blend: the cool analytics side warms into the creative side."],
+    ["mods", "Four bars", "One bar per module in its own colour (Budget, Store, Pricing, Ads), rising to a spark. Ties the logo to the colour-per-module idea."],
+    ["wand2", "Two-tone wand", "Option 2 with a blue-to-violet trend line and an orange spark at its tip."],
+    ["ring2", "Share ring", "Option 5 as a real chart: a ring with one orange slice, and the spark in the middle."],
+  ];
+  const card1 = ([k, name, say], i) => `
       <div class="card lcard">
         <div class="big">${tile(k, 112)}</div>
         <div>
@@ -78,8 +97,32 @@
           </div>
           <div class="hdmock">${tile(k, 30)}wizard<span class="t">Advertisements › Ads</span><span class="tab">${tile(k, 14)} Ads · Wizard</span></div>
         </div>
-      </div>`).join("")}</div>
-    <p class="muted" style="margin-top:20px">The mockups still wear the first logo. Tell me the number and every page follows; I can also adjust one (thicker, a different spark, another colour) or cross two.</p>`;
+      </div>`;
+  const card2 = ([k, name, say], i) => `
+      <div class="card lcard">
+        <div class="big">${tile2(k, 112)}</div>
+        <div>
+          <h3><span class="n">${i + 7}</span>${name}</h3>
+          <p>${say}</p>
+          <div class="lrow">
+            <span class="lock">${tile2(k, 36)}wizard</span>
+            <span class="sizes"><span>${tile2(k, 32)}<small>32</small></span><span>${tile2(k, 20)}<small>20</small></span><span>${tile2(k, 16)}<small>16</small></span></span>
+          </div>
+          <div class="lrow">
+            <span class="swatch dark">${tile2(k, 30, true)}wizard</span>
+            <span class="swatch mono">${tile2(k, 30)}wizard</span>
+          </div>
+          <div class="hdmock">${tile2(k, 30)}wizard<span class="t">Advertisements › Ads</span><span class="tab">${tile2(k, 14)} Ads · Wizard</span></div>
+        </div>
+      </div>`;
+
+  app.innerHTML = `
+    <div class="page-head"><div><h1>Logo options</h1><div class="sub">Twelve candidates for Studio. Each joins the two halves of Wizard: a spark for creativity, a chart for analytics.</div></div></div>
+    <h2 class="section-title" style="margin:0 0 14px">In colour · creativity warm, analytics cool</h2>
+    <div class="lgrid">${opts2.map(card2).join("")}</div>
+    <h2 class="section-title" style="margin:36px 0 14px">One colour</h2>
+    <div class="lgrid">${opts.map(card1).join("")}</div>
+    <p class="muted" style="margin-top:20px">The mockups still wear the first logo. Tell me the number and every page follows; I can also adjust one (thicker, a different spark, other colours) or cross two.</p>`;
   C.shell();
 })();
 </script>
