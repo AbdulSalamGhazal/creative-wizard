@@ -1,14 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "@/components/nav/link";
 import { useSearchParams } from "next/navigation";
 import { usePathname } from "@/lib/brand-nav";
-import {
-  PanelLeftClose,
-  PanelLeftOpen,
-  ChevronRight,
-} from "lucide-react";
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   homeNavItem,
@@ -17,14 +13,19 @@ import {
   qualifiedNavLabel,
   sectionForPath,
   type NavItem,
+  type NavSectionKey,
 } from "@/components/layout/nav-items";
-import {
-  useNavLinkProps,
-  type NavLinkProps,
-} from "@/components/layout/use-nav-link";
-import { useOpenSection } from "@/components/layout/use-open-section";
-import { NavSectionToggle } from "@/components/layout/nav-section-toggle";
+import { useNavLinkProps, type NavLinkProps } from "@/components/layout/use-nav-link";
+import { useOpenGroups } from "@/components/layout/use-open-groups";
 import { formatKeys } from "@/components/layout/nav-shortcuts";
+import { menuPanelClass } from "@/components/layout/shell-styles";
+import { moduleHue } from "@/components/layout/nav-crumbs";
+import { AccountSwitcher } from "@/components/layout/account-switcher";
+import { LogoMark } from "@/components/layout/logo-mark";
+import { BrandWordmark } from "@/components/layout/brand-wordmark";
+import { Kbd } from "@/components/ui/kbd";
+import { openShortcutSheet } from "@/lib/shortcut-sheet";
+import type { BrandStyle } from "@/lib/brand-style";
 
 const STORAGE_KEY = "sidebar-collapsed";
 
@@ -33,7 +34,22 @@ function withKeys(label: string, keys: string | undefined): string {
   return keys ? `${label} (${formatKeys(keys)})` : label;
 }
 
-export function Sidebar({ granted }: { granted: string[] }) {
+interface Props {
+  granted: string[];
+  userId: string;
+  accounts: BrandStyle[];
+  activeAccountId: string;
+  /** The groups this person left open, read from their cookie on the server. */
+  openGroups: NavSectionKey[] | null;
+}
+
+/**
+ * The Studio menu (approved 2026-12-25): a floating panel holding the logo,
+ * the brand switcher, Home, then one group per module that opens to its pages.
+ * Groups open independently and the choice is remembered (`nav-open.ts`). Each
+ * module keeps its own hue (`--mc`) wherever it is named.
+ */
+export function Sidebar({ granted, userId, accounts, activeAccountId, openGroups }: Props) {
   const pathname = usePathname();
   // Budget links carry the current ?month= — the href is progressive
   // enhancement (hence the <Suspense> the layout wraps this in for
@@ -54,7 +70,7 @@ export function Sidebar({ granted }: { granted: string[] }) {
     }
   }, []);
 
-  const toggle = () =>
+  const toggleCollapsed = () =>
     setCollapsed((c) => {
       const next = !c;
       try {
@@ -67,87 +83,164 @@ export function Sidebar({ granted }: { granted: string[] }) {
 
   const home = homeNavItem(granted);
   const sections = navSections(granted);
-  // The accordion: one section open at a time (2026-11-08). The collapsed
-  // icon rail ignores it — it has no headers to click, so every icon shows.
-  const [openSection, toggleSection] = useOpenSection(sections, pathname);
+  const [open, toggle] = useOpenGroups(sections, pathname, userId, openGroups);
   const currentSection = sectionForPath(sections, pathname);
+
+  // With several groups open the list can be longer than the panel: keep the
+  // current page in view by moving the LIST only (never `scrollIntoView`, which
+  // moves the window too: `PageTabs`).
+  const listRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    const here = list?.querySelector('[aria-current="page"]');
+    if (!list || !here) return;
+    const frame = list.getBoundingClientRect();
+    const row = here.getBoundingClientRect();
+    if (row.top < frame.top) list.scrollTop -= frame.top - row.top + 40;
+    else if (row.bottom > frame.bottom) list.scrollTop += row.bottom - frame.bottom + 40;
+  }, [pathname, collapsed]);
+
+  const logo = (
+    <>
+      <LogoMark className="h-8 w-8" />
+      {!collapsed && <BrandWordmark className="text-xl leading-none" />}
+    </>
+  );
+  const logoClass = cn("flex items-center gap-2.5 rounded-md", collapsed ? "justify-center" : "px-1.5");
 
   return (
     <aside
+      aria-label="Menu"
       className={cn(
-        // Sticks below the (also-sticky) top bar; scrolls internally on short
-        // viewports while the page content scrolls past it.
-        "hidden lg:flex flex-col shrink-0 border-r border-line py-6",
-        "sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-y-auto",
-        "transition-[width] duration-200 ease-out",
-        collapsed ? "w-16 px-2" : "w-56 px-4",
+        menuPanelClass,
+        "gap-3.5 pb-3 pt-4 transition-[width] duration-200 ease-out",
+        collapsed ? "w-16 px-2" : "w-61 px-3",
       )}
     >
-      <nav className={cn("w-full", collapsed ? "space-y-5" : "space-y-1")}>
-        {home && (
-          <NavLink
-            item={home}
-            link={linkProps(home)}
-            active={isActive(pathname, home.href)}
-            collapsed={collapsed}
-            railTitle={home.label}
-            lead
-          />
+      {home ? (
+        <Link href={home.href} aria-label="Wizard home" className={logoClass}>
+          {logo}
+        </Link>
+      ) : (
+        <div className={logoClass}>{logo}</div>
+      )}
+
+      <AccountSwitcher
+        accounts={accounts}
+        activeId={activeAccountId}
+        look={collapsed ? "mark" : "panel"}
+      />
+
+      <nav
+        ref={listRef}
+        aria-label="Pages"
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          collapsed ? "space-y-1" : "space-y-0.5",
         )}
-        {sections.map((section, si) => {
-          const listId = `sidebar-section-${section.key}`;
-          const open = collapsed || openSection === section.key;
-          return (
-            <div
-              key={section.key}
+      >
+        {home &&
+          (collapsed ? (
+            <RailLink
+              item={home}
+              link={linkProps(home)}
+              active={isActive(pathname, home.href)}
+              title={home.label}
+              module="home"
+            />
+          ) : (
+            <Link
+              {...linkProps(home)}
+              title={withKeys(home.label, home.keys)}
+              aria-current={isActive(pathname, home.href) ? "page" : undefined}
+              style={moduleHue("home")}
               className={cn(
-                "space-y-0.5",
-                // Design A: a rule between sections (the rail draws its own).
-                !collapsed && (si > 0 || home) && "border-t border-line pt-1",
+                headClass,
+                isActive(pathname, home.href) && "bg-(--mc)/10 text-ink hover:bg-(--mc)/10",
               )}
             >
-              {!collapsed ? (
-                <NavSectionToggle
-                  icon={section.icon}
-                  label={section.label}
-                  open={open}
-                  current={currentSection === section.key}
-                  controls={listId}
-                  onToggle={() => toggleSection(section.key)}
+              <HeadIcon icon={home.icon} here={isActive(pathname, home.href)} />
+              <span className="flex-1">{home.label}</span>
+              <Kbd className={keyHintClass}>{formatKeys(home.keys!)}</Kbd>
+            </Link>
+          ))}
+
+        {sections.map((section) => {
+          const here = currentSection === section.key;
+          if (collapsed) {
+            return (
+              <div key={section.key} className="space-y-1 border-t border-line pt-1">
+                {section.items.map((item) => (
+                  <RailLink
+                    key={item.label}
+                    item={item}
+                    link={item.children ? { href: item.href } : linkProps(item)}
+                    active={
+                      item.children
+                        ? item.children.some((c) => isActive(pathname, c.href))
+                        : isActive(pathname, item.href, item.exact)
+                    }
+                    // Section-qualified: two "Plan"s were indistinguishable
+                    // by tooltip (R-088).
+                    title={qualifiedNavLabel(section, item.label)}
+                    module={section.key}
+                  />
+                ))}
+              </div>
+            );
+          }
+          const listId = `menu-group-${section.key}`;
+          const isOpen = open.includes(section.key);
+          return (
+            <div key={section.key} style={moduleHue(section.key)}>
+              <button
+                type="button"
+                onClick={() => toggle(section.key)}
+                aria-expanded={isOpen}
+                aria-controls={listId}
+                className={cn(headClass, "w-full text-left", isOpen && "text-ink")}
+              >
+                <HeadIcon icon={section.icon} here={here} />
+                <span className="flex-1">{section.label}</span>
+                {here && !isOpen && <span className="sr-only">(current page)</span>}
+                <ChevronDown
+                  aria-hidden
+                  className={cn(
+                    "h-3.5 w-3.5 shrink-0 text-ink-3 transition-transform duration-150",
+                    !isOpen && "-rotate-90",
+                  )}
                 />
-              ) : (
-                // The rail has no eyebrows: a 1px rule says where one section
-                // ends and the next begins (R-088).
-                (si > 0 || home) && (
-                  <div className="mx-2 mb-2 border-t border-line" aria-hidden />
-                )
-              )}
-              {open && (
+              </button>
+              {isOpen && (
                 <div
                   id={listId}
-                  className={cn("space-y-0.5", !collapsed && "pb-2 pl-3")}
+                  className="mb-2 ml-[21px] mt-0.5 space-y-px border-l-2 border-(--mc)/20 pl-3"
                 >
-                  {section.items.map((item) =>
-                    item.children ? (
-                      <NavGroup
-                        key={item.label}
-                        item={item}
-                        pathname={pathname}
-                        collapsed={collapsed}
-                        railTitle={qualifiedNavLabel(section, item.label)}
-                      />
-                    ) : (
-                      <NavLink
-                        key={item.href}
-                        item={item}
-                        link={linkProps(item)}
-                        active={isActive(pathname, item.href, item.exact)}
-                        collapsed={collapsed}
-                        // Section-qualified in the rail: two "Overview"s and two
-                        // "Plan"s were indistinguishable by tooltip (R-088).
-                        railTitle={qualifiedNavLabel(section, item.label)}
-                      />
-                    ),
+                  {section.items.flatMap((item) =>
+                    item.children
+                      ? item.children.map((c) => (
+                          <PageLink
+                            key={c.href}
+                            link={{ href: c.href }}
+                            label={c.label}
+                            hub={item.label}
+                            title={`${item.label} · ${c.label}`}
+                            keys={c.keys}
+                            active={isActive(pathname, c.href)}
+                            near={here}
+                          />
+                        ))
+                      : [
+                          <PageLink
+                            key={item.href}
+                            link={linkProps(item)}
+                            label={item.label}
+                            title={qualifiedNavLabel(section, item.label)}
+                            keys={item.keys}
+                            active={isActive(pathname, item.href, item.exact)}
+                            near={here}
+                          />,
+                        ],
                   )}
                 </div>
               )}
@@ -155,169 +248,139 @@ export function Sidebar({ granted }: { granted: string[] }) {
           );
         })}
       </nav>
-      <div className="mt-auto pt-4 border-t border-line w-full">
+
+      <div
+        className={cn(
+          "flex items-center border-t border-line pt-2 text-xs text-ink-2",
+          collapsed ? "justify-center" : "justify-between",
+        )}
+      >
         <button
           type="button"
-          onClick={toggle}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          onClick={toggleCollapsed}
+          title={collapsed ? "Expand menu" : "Collapse menu"}
+          aria-label={collapsed ? "Expand menu" : "Collapse menu"}
           aria-pressed={collapsed}
-          className={cn(
-            "flex items-center gap-3 px-3 py-2 rounded-md text-sm w-full transition-colors",
-            "text-ink-2 hover:bg-surface-2 hover:text-ink",
-            collapsed && "justify-center",
-          )}
+          className={footButtonClass}
         >
-          {collapsed ? (
-            <PanelLeftOpen className="w-4 h-4 shrink-0" />
-          ) : (
-            <PanelLeftClose className="w-4 h-4 shrink-0" />
-          )}
-          {!collapsed && <span>Collapse</span>}
+          {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          {!collapsed && "Collapse"}
         </button>
+        {!collapsed && (
+          <button type="button" onClick={openShortcutSheet} className={footButtonClass}>
+            <Kbd>?</Kbd> shortcuts
+          </button>
+        )}
       </div>
     </aside>
   );
 }
 
-function NavLink({
-  item,
-  link,
-  active,
-  collapsed,
-  railTitle,
-  lead = false,
+const footButtonClass =
+  "flex h-8 items-center gap-1.5 rounded-md px-2 transition-colors hover:bg-surface-2 hover:text-ink";
+
+/** Home and the group headers: one line, one look. */
+const headClass =
+  "group flex h-10 items-center gap-2.5 rounded-md pl-1.5 pr-2.5 text-sm font-bold text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink";
+
+/** A page's keys, shown where the pointer or the page is. */
+const keyHintClass =
+  "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-[current=page]:opacity-100";
+
+/** A module's icon on its own hue: tinted, or solid where the page is. */
+function HeadIcon({
+  icon: Icon,
+  here,
 }: {
-  item: NavItem;
-  link: NavLinkProps;
-  active: boolean;
-  collapsed: boolean;
-  /** The tooltip in the collapsed rail — section-qualified where needed. */
-  railTitle: string;
-  /** Home: a line of its own beside the section headers, in their weight. */
-  lead?: boolean;
+  icon: React.ComponentType<{ className?: string }>;
+  here: boolean;
 }) {
-  const Icon = item.icon;
   return (
-    <Link
-      href={link.href}
-      onClick={link.onClick}
-      // The tooltip carries the page's shortcut, open or collapsed (2026-11-22).
-      title={withKeys(railTitle, item.keys)}
-      aria-label={collapsed ? railTitle : undefined}
-      aria-current={active ? "page" : undefined}
+    <span
       className={cn(
-        "relative flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
-        collapsed && "justify-center",
-        active
-          ? "bg-surface-2 text-ink"
-          : "text-ink-2 hover:bg-surface-2 hover:text-ink",
-        lead && "font-medium text-ink",
+        "flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-sm",
+        here ? "bg-(--mc) text-on-module" : "bg-(--mc)/12 text-(--mc)",
       )}
     >
-      {active && (
-        <span
-          className="absolute -left-3 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-sm bg-brand"
-          aria-hidden
-        />
+      <Icon className="h-4 w-4" />
+    </span>
+  );
+}
+
+function PageLink({
+  link,
+  label,
+  hub,
+  title,
+  keys,
+  active,
+  near,
+}: {
+  link: NavLinkProps;
+  label: string;
+  /** The hub the page belongs to ("Analyzers"), named quietly before it. */
+  hub?: string;
+  title: string;
+  keys: string | undefined;
+  active: boolean;
+  /** In the group of the page showing. */
+  near: boolean;
+}) {
+  return (
+    <Link
+      {...link}
+      // Any number of groups can be open: only the current one prepares its
+      // pages ahead, the rest when pointed at.
+      prefetch={near ? undefined : "intent"}
+      title={withKeys(title, keys)}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-md pl-2.5 pr-2 text-sm font-semibold transition-colors",
+        active
+          ? "bg-(--mc)/12 font-bold text-module-ink"
+          : "text-ink-2 hover:bg-surface-2 hover:text-ink",
       )}
-      <Icon className="w-4 h-4 shrink-0" />
-      {!collapsed && <span>{item.label}</span>}
+    >
+      <span className="min-w-0 flex-1 truncate">
+        {hub && <span className="font-medium text-ink-3">{hub} · </span>}
+        {label}
+      </span>
+      {/* A hub's page has no room for both: its keys are in the tooltip. */}
+      {keys && !hub && (
+        <Kbd className={cn(keyHintClass, "text-[10px]")}>{formatKeys(keys)}</Kbd>
+      )}
     </Link>
   );
 }
 
-function NavGroup({
+/** A page in the collapsed panel: its icon, its name on hover. */
+function RailLink({
   item,
-  pathname,
-  collapsed,
-  railTitle,
+  link,
+  active,
+  title,
+  module,
 }: {
   item: NavItem;
-  pathname: string;
-  collapsed: boolean;
-  railTitle: string;
+  link: NavLinkProps;
+  active: boolean;
+  title: string;
+  module: NavSectionKey | "home";
 }) {
   const Icon = item.icon;
-  const children = item.children ?? [];
-  const anyActive = children.some((c) => isActive(pathname, c.href));
-  const [open, setOpen] = useState(anyActive);
-
-  // Auto-open when the user navigates into one of the section's pages.
-  useEffect(() => {
-    if (anyActive) setOpen(true);
-  }, [anyActive]);
-
-  // Collapsed rail has no room for the sub-list — fall back to a plain icon
-  // link that jumps to the section's first page.
-  if (collapsed) {
-    return (
-      <Link
-        href={item.href}
-        title={railTitle}
-        aria-label={railTitle}
-        className={cn(
-          "relative flex items-center justify-center px-3 py-2 rounded-md text-sm transition-colors",
-          anyActive
-            ? "bg-surface-2 text-ink"
-            : "text-ink-2 hover:bg-surface-2 hover:text-ink",
-        )}
-      >
-        <Icon className="w-4 h-4 shrink-0" />
-      </Link>
-    );
-  }
-
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className={cn(
-          "flex items-center gap-3 px-3 py-2 rounded-md text-sm w-full transition-colors",
-          anyActive
-            ? "text-ink"
-            : "text-ink-2 hover:bg-surface-2 hover:text-ink",
-        )}
-      >
-        <Icon className="w-4 h-4 shrink-0" />
-        <span className="flex-1 text-left">{item.label}</span>
-        <ChevronRight
-          className={cn(
-            "w-3.5 h-3.5 shrink-0 text-ink-3 transition-transform",
-            open && "rotate-90",
-          )}
-        />
-      </button>
-      {open && (
-        <div className="mt-0.5 space-y-0.5">
-          {children.map((c) => {
-            const active = isActive(pathname, c.href);
-            return (
-              <Link
-                key={c.href}
-                href={c.href}
-                title={withKeys(`${item.label} · ${c.label}`, c.keys)}
-                className={cn(
-                  "relative flex items-center rounded-md text-sm transition-colors py-1.5 pl-10 pr-3",
-                  active
-                    ? "bg-surface-2 text-ink"
-                    : "text-ink-2 hover:bg-surface-2 hover:text-ink",
-                )}
-              >
-                {active && (
-                  <span
-                    className="absolute -left-3 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-sm bg-brand"
-                    aria-hidden
-                  />
-                )}
-                {c.label}
-              </Link>
-            );
-          })}
-        </div>
+    <Link
+      {...link}
+      title={withKeys(title, item.keys)}
+      aria-label={title}
+      aria-current={active ? "page" : undefined}
+      style={moduleHue(module)}
+      className={cn(
+        "mx-auto flex h-9 w-9 items-center justify-center rounded-md transition-colors",
+        active ? "bg-(--mc) text-on-module" : "text-ink-2 hover:bg-(--mc)/12 hover:text-(--mc)",
       )}
-    </div>
+    >
+      <Icon className="h-4 w-4" />
+    </Link>
   );
 }

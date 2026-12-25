@@ -39,6 +39,7 @@ import { useMinuteTick } from "@/lib/use-minute-tick";
 import { NotificationAvatar } from "@/components/notifications/notification-avatar";
 import { ALL_COMMENTS_TITLE } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
+import { shellButtonClass } from "@/components/layout/shell-styles";
 
 interface FeedItem {
   id: string;
@@ -352,13 +353,13 @@ export function NotificationBell({
             : "Notifications"
         }
         className={cn(
-          "relative inline-flex h-8 w-8 items-center justify-center rounded-md border border-line text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink",
+          shellButtonClass,
           shake && "bell-shake",
         )}
       >
         <Bell className="h-4 w-4" />
         {badge && (
-          <span className="tabular-nums absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-brand px-1 text-[10px] font-medium leading-4 text-primary-foreground">
+          <span className="tabular-nums absolute -right-1 -top-1 min-w-4 rounded-full bg-neg px-1 text-[10px] font-bold leading-4 text-on-fill ring-2 ring-surface">
             {badge}
           </span>
         )}

@@ -34,6 +34,9 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { homeNavItem, navSections, qualifiedNavLabel } from "@/components/layout/nav-items";
+import { formatKeys } from "@/components/layout/nav-shortcuts";
+import { Kbd } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
 import { useNavTransition } from "@/lib/nav-progress";
 import type { Permission } from "@/lib/permissions";
 import {
@@ -120,15 +123,19 @@ function usePages(granted: string[]) {
       href: string;
       label: string;
       icon: React.ComponentType<{ className?: string }>;
+      /** Its module and keys, printed at the row's end. */
+      where?: string;
     }> = [];
+    const where = (module: string, keys: string | undefined) =>
+      [module, keys && formatKeys(keys)].filter(Boolean).join(" · ");
     const home = homeNavItem(granted);
-    if (home) out.push({ href: home.href, label: home.label, icon: home.icon });
+    if (home) out.push({ href: home.href, label: home.label, icon: home.icon, where: where("", home.keys) });
     for (const section of navSections(granted)) {
       for (const item of section.items) {
         // A hub item (Analyzers) is not itself a page — offer its children.
         if (item.children) {
           for (const c of item.children) {
-            out.push({ href: c.href, label: `${item.label} · ${c.label}`, icon: item.icon });
+            out.push({ href: c.href, label: `${item.label} · ${c.label}`, icon: item.icon, where: where(section.label, c.keys) });
           }
           continue;
         }
@@ -138,6 +145,7 @@ function usePages(granted: string[]) {
           // — the same rule as the collapsed rail's tooltips.
           label: qualifiedNavLabel(section, item.label),
           icon: item.icon,
+          where: where(section.label, item.keys),
         });
       }
     }
@@ -152,6 +160,21 @@ function usePages(granted: string[]) {
     return out;
   }, [granted]);
 }
+
+/**
+ * Studio's palette over the shared `CommandDialog`: a wide floating card, quiet
+ * bold group names, rounded rows on a soft grey, names at one size.
+ */
+const PALETTE_LOOK = cn(
+  "gap-0 border-line bg-surface shadow-3 sm:max-w-[36rem]",
+  "[&_[data-slot=command]]:bg-transparent",
+  "[&_[data-slot=command-input-wrapper]]:h-14 [&_[data-slot=command-input-wrapper]]:border-line [&_[data-slot=command-input-wrapper]]:px-4",
+  "[&_[data-slot=command-input]]:text-base [&_[data-slot=command-input]]:font-semibold",
+  "[&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:!font-bold [&_[cmdk-group-heading]]:!text-ink-3",
+  "[&_[data-slot=command-separator]]:hidden",
+  "[&_[data-slot=command-item]]:gap-2.5 [&_[data-slot=command-item]]:rounded-md [&_[data-slot=command-item]]:!px-2.5 [&_[data-slot=command-item]]:!py-2.5 [&_[data-slot=command-item]]:font-semibold",
+  "[&_[data-slot=command-item][data-selected=true]]:bg-surface-2 [&_[data-slot=command-item]_svg]:!h-4 [&_[data-slot=command-item]_svg]:!w-4",
+);
 
 /**
  * The ⌘K palette's dialog — cmdk and the two lists. Loaded lazily (W2-8,
@@ -200,9 +223,9 @@ export function CommandPaletteDialog({
   };
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange}>
+    <CommandDialog open={open} onOpenChange={onOpenChange} className={PALETTE_LOOK}>
       <CommandInput placeholder="Jump to a page, creative, campaign or ad set…" />
-      <CommandList>
+      <CommandList className="max-h-[min(26rem,60dvh)] py-1">
         <CommandEmpty>No matches.</CommandEmpty>
         <CommandGroup heading="Pages">
           {PAGES.map((p) => {
@@ -210,7 +233,10 @@ export function CommandPaletteDialog({
             return (
               <CommandItem key={p.href} value={p.label} onSelect={() => go(p.href)}>
                 <Icon className="w-3.5 h-3.5" />
-                {p.label}
+                <span className="min-w-0 truncate">{p.label}</span>
+                {p.where && (
+                  <span className="ml-auto shrink-0 text-xs text-ink-3 max-sm:hidden">{p.where}</span>
+                )}
               </CommandItem>
             );
           })}
@@ -250,8 +276,8 @@ export function CommandPaletteDialog({
                   onSelect={() => go(`/library/${encodeURIComponent(c.name)}`)}
                 >
                   <Images className="w-3.5 h-3.5" />
-                  <span className="font-mono text-xs">{c.name}</span>
-                  <span className="ml-auto text-[11px] text-ink-3">{c.productName}</span>
+                  <span dir="auto" className="min-w-0 truncate">{c.name}</span>
+                  <span className="ml-auto shrink-0 text-xs text-ink-3">{c.productName}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -270,8 +296,8 @@ export function CommandPaletteDialog({
                   value={`campaign ${c.name} ${AD_NETWORK_LABEL[c.network]}`}
                   onSelect={() => go(campaignPath(c.network, c.name))}
                 >
-                  <span className="min-w-0 truncate text-xs">{c.name}</span>
-                  <span className="ml-auto shrink-0 text-[11px] text-ink-3">
+                  <span dir="auto" className="min-w-0 truncate">{c.name}</span>
+                  <span className="ml-auto shrink-0 text-xs text-ink-3">
                     {AD_NETWORK_LABEL[c.network]}
                   </span>
                 </CommandItem>
@@ -291,8 +317,8 @@ export function CommandPaletteDialog({
                   onSelect={() => go(adSetPath(c.name))}
                 >
                   <PlatformDot platform={c.platform} size="sm" />
-                  <span className="min-w-0 truncate text-xs">{c.name}</span>
-                  <span className="ml-auto shrink-0 text-[11px] text-ink-3">
+                  <span dir="auto" className="min-w-0 truncate">{c.name}</span>
+                  <span className="ml-auto shrink-0 text-xs text-ink-3">
                     {PLATFORM_LABEL[c.platform]}
                   </span>
                 </CommandItem>
@@ -311,8 +337,8 @@ export function CommandPaletteDialog({
                   onSelect={() => go(savedViewHref(SAVED_VIEW_PATH[v.page]!, v.query, v.id))}
                 >
                   <Bookmark className="w-3.5 h-3.5" />
-                  <span className="min-w-0 truncate text-xs">{v.name}</span>
-                  <span className="ml-auto shrink-0 text-[11px] text-ink-3">
+                  <span dir="auto" className="min-w-0 truncate">{v.name}</span>
+                  <span className="ml-auto shrink-0 text-xs text-ink-3">
                     {SAVED_VIEW_PAGE_LABEL[v.page]}
                   </span>
                 </CommandItem>
@@ -321,6 +347,19 @@ export function CommandPaletteDialog({
           </>
         )}
       </CommandList>
+      {/* The keys that work here. A phone has none of them. */}
+      <div className="hidden items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-ink-2 sm:flex">
+        <span className="flex items-center gap-1.5">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd> move
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Kbd>↵</Kbd> open
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Kbd>esc</Kbd> close
+        </span>
+      </div>
     </CommandDialog>
   );
 }

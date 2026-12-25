@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { COMMENT_PARAM, isEntityRoute, type CommentAnchor } from "@/lib/comments";
 import { RailLabel, RailLinkGroup, railItemClass } from "@/components/layout/rail-links";
+import { shellButtonClass } from "@/components/layout/shell-styles";
 
 /**
  * The comment panel's EAGER half (W2-7 + W2-8, 2026-10): the shared state, the
@@ -248,9 +249,8 @@ export function PanelToggles({
   const rail = orientation === "vertical";
   const button = (face: PanelMode) =>
     cn(
-      railItemClass,
-      open && mode === face ? "border-line bg-surface-2 text-ink" : "border-transparent",
-      orientation === "horizontal" && !(open && mode === face) && "border-line",
+      rail ? railItemClass : shellButtonClass,
+      open && mode === face && "bg-module-soft-2 text-module-ink hover:bg-module-soft-2 hover:text-module-ink",
     );
   // In the phone top bar the two buttons squeezed the brand switcher to
   // "Ur…" (R-060): below sm they fold into ONE menu; from sm up, unchanged.
@@ -259,7 +259,7 @@ export function PanelToggles({
   return (
     <div
       className={cn(
-        "flex items-center gap-2",
+        "flex items-center gap-1.5",
         orientation === "vertical" && "flex-col",
         className,
       )}
@@ -274,8 +274,9 @@ export function PanelToggles({
               aria-label="Comments and activity"
               title="Comments and activity"
               className={cn(
-                "relative inline-flex h-8 w-8 items-center justify-center rounded-md border border-line text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink sm:hidden",
-                active && "bg-surface-2 text-ink",
+                shellButtonClass,
+                "sm:hidden",
+                active && "bg-module-soft-2 text-module-ink",
               )}
             >
               {active === "activity" ? (
@@ -345,9 +346,9 @@ export function EntityRail() {
   return (
     <aside
       aria-label="Comments and activity"
-      className="sticky top-14 z-20 hidden h-[calc(100vh-3.5rem)] w-12 shrink-0 self-start border-l border-line bg-surface lg:block"
+      className="sticky top-16 z-20 mr-3 mt-2 hidden w-12 shrink-0 self-start rounded-full bg-surface py-2 shadow-1 lg:block"
     >
-      <PanelToggles orientation="vertical" className="pt-3" />
+      <PanelToggles orientation="vertical" />
       <RailLinkGroup />
     </aside>
   );
@@ -471,9 +472,9 @@ export function CommentDock({
         aria-label={mode === "activity" ? "Activity" : "Comments"}
         // globals.css moves the toast stack left of the dock while it is open.
         data-comment-dock=""
-        // Sticky under the 3.5rem top bar with its OWN scroll, so the panel
+        // A card, sticky under the 3.5rem header with its OWN scroll, so the panel
         // stays put while the page scrolls beside it.
-        className="sticky top-14 flex h-[calc(100vh-3.5rem)] w-[380px] shrink-0 flex-col self-start border-l border-line bg-surface"
+        className="sticky top-16 mb-3 mr-3 mt-2 flex h-[calc(100dvh-4.75rem)] w-[368px] shrink-0 flex-col self-start overflow-hidden rounded-lg bg-surface shadow-1"
       >
         {body(false)}
       </aside>

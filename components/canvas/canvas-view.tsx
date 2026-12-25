@@ -518,7 +518,7 @@ export function CanvasView({
       <div
         ref={frameRef}
         className="relative flex h-[calc(100dvh-17rem)] min-h-[320px] sm:min-h-[420px] overflow-hidden rounded-lg border border-line bg-background"
-        style={frameTop === null ? undefined : { height: `calc(100dvh - ${frameTop}px - 1.5rem)` }}
+        style={frameTop === null ? undefined : { height: `calc(100dvh - ${frameTop}px - 1.5rem - var(--tabbar, 0px))` }}
       >
         <div className="h-full min-w-0 flex-1">
         <CanvasFlow

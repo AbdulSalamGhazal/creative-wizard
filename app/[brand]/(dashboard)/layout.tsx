@@ -1,8 +1,13 @@
 import { Suspense } from "react";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopBar } from "@/components/layout/top-bar";
+import { TabBar } from "@/components/layout/tab-bar";
+import { ShellFrame } from "@/components/layout/shell-frame";
+import { menuPanelClass } from "@/components/layout/shell-styles";
+import { navOpenCookieName, parseNavOpen } from "@/components/layout/nav-open";
+import { cn } from "@/lib/utils";
 import { NavProgressBar } from "@/components/layout/nav-progress-bar";
 import { auth, grantedPermissions } from "@/lib/auth";
 import { canModerateComments } from "@/lib/comments";
@@ -97,6 +102,17 @@ export default async function DashboardLayout({
   // key — no page has to thread a prop, and a NEW table needs no page edit.
   const tablePrefs = await resolveTablePrefs(TABLE_KEY_LIST);
 
+  const brands = accounts.map((a) => ({
+    id: a.id,
+    slug: a.slug,
+    name: a.name,
+    color: a.color,
+    logoUrl: a.logoUrl,
+  }));
+  // The menu groups this person left open (nav-open.ts): read here so the menu
+  // paints right the first time.
+  const openGroups = parseNavOpen((await cookies()).get(navOpenCookieName(user.id))?.value);
+
   return (
     <PermissionsProvider granted={granted}>
       <TablePrefsProvider prefs={tablePrefs}>
@@ -107,57 +123,62 @@ export default async function DashboardLayout({
         {/* What the rail links to below its divider — an entity page registers
             its Compare and Canvas destinations (2026-11-21). */}
         <RailLinksProvider>
-          <div className="min-h-screen flex flex-col">
+          <ShellFrame>
             <RememberBrand slug={slug} />
             <NavProgressBar />
-            <TopBar
-              user={user}
-              accounts={accounts.map((a) => ({
-                id: a.id,
-                slug: a.slug,
-                name: a.name,
-                color: a.color,
-                logoUrl: a.logoUrl,
-              }))}
-              activeAccountId={acct}
-              granted={granted}
-              toastScope={toastScope}
-            />
-            <div className="flex flex-1">
-              {/* Suspense: Sidebar reads useSearchParams (Budget month links). */}
-              <Suspense
-                fallback={
-                  <aside className="hidden lg:block w-56 shrink-0 border-r border-line" />
-                }
-              >
-                <Sidebar granted={granted} />
-              </Suspense>
-              {/* `min-w-0` lets this column shrink to the available width instead
-               *  of being forced to its content's intrinsic width — so wide
-               *  children (e.g. the Summary table) scroll within their own
-               *  overflow-x container rather than pushing the whole page to
-               *  scroll horizontally. */}
-              <div className="flex-1 min-w-0 flex flex-col">
-                <main className="@container/main flex-1 px-[var(--gutter)] py-6">{children}</main>
+            {/* Suspense: the menu reads useSearchParams (Budget month links). */}
+            <Suspense fallback={<aside aria-hidden className={cn(menuPanelClass, "w-61")} />}>
+              <Sidebar
+                granted={granted}
+                userId={user.id}
+                accounts={brands}
+                activeAccountId={acct}
+                openGroups={openGroups}
+              />
+            </Suspense>
+            {/* `min-w-0` lets this column shrink to the available width instead
+             *  of being forced to its content's intrinsic width — so wide
+             *  children (e.g. the Summary table) scroll within their own
+             *  overflow-x container rather than pushing the whole page to
+             *  scroll horizontally. */}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <TopBar
+                user={user}
+                accounts={brands}
+                activeAccountId={acct}
+                granted={granted}
+                toastScope={toastScope}
+              />
+              <div className="flex flex-1">
+                <div className="flex min-w-0 flex-1 flex-col">
+                  {/* The bottom padding keeps the last row clear of the phone's
+                      tab bar (`--tabbar`, 0 on a desktop). */}
+                  <main className="@container/main mx-auto w-full max-w-[89rem] flex-1 px-[var(--gutter)] pb-[calc(2.5rem+var(--tabbar))] pt-3">
+                    {children}
+                  </main>
+                </div>
+                {/* The docked comment panel. A sibling of the page column, so
+                  opening it SQUEEZES the page (which is flex-1 min-w-0) instead
+                  of covering it; below xl it renders as an overlay instead. */}
+                <Suspense fallback={null}>
+                  <CommentDock
+                    currentUserId={user.id}
+                    currentUserName={user.name}
+                    currentUserAvatarUrl={user.avatarUrl}
+                    canModerate={canModerateComments(user)}
+                  />
+                </Suspense>
+                {/* The rail — Comments and Activity, then the entity's "open
+                    elsewhere" links, on an entity's own page only, at the far
+                    right so its buttons never move when the panel opens beside
+                    it (2026-11-07, links 2026-11-21). */}
+                <EntityRail />
               </div>
-              {/* The docked comment panel. A sibling of the page column, so
-                opening it SQUEEZES the page (which is flex-1 min-w-0) instead
-                of covering it; below lg it renders as an overlay instead. */}
-              <Suspense fallback={null}>
-                <CommentDock
-                  currentUserId={user.id}
-                  currentUserName={user.name}
-                  currentUserAvatarUrl={user.avatarUrl}
-                  canModerate={canModerateComments(user)}
-                />
-              </Suspense>
-              {/* The rail — Comments and Activity, then the entity's "open
-                  elsewhere" links, on an entity's own page only, at the far
-                  right so its buttons never move when the panel opens beside
-                  it (2026-11-07, links 2026-11-21). */}
-              <EntityRail />
             </div>
-          </div>
+            <Suspense fallback={null}>
+              <TabBar granted={granted} />
+            </Suspense>
+          </ShellFrame>
         </RailLinksProvider>
         </CommentPanelProvider>
       </CommentAnchorProvider>

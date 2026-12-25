@@ -2,9 +2,12 @@ import Link from "@/components/nav/link";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
+import { saidByHeader } from "@/components/layout/nav-crumbs";
+import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
-  /** Small line above the title (e.g. "Admin"). */
+  /** Small kicker above the title. One naming the page's own module ("Admin")
+   *  is heard, not drawn: the shell's header already shows it. */
   eyebrow?: string;
   /** Back link rendered above the title. One canonical size everywhere. */
   backLink?: { href: string; label: string };
@@ -53,8 +56,7 @@ export function PageHeader({
   rightSlot,
   clampTitle = false,
 }: PageHeaderProps) {
-  // The title follows the frame (R-030, 2026-11): 36px display type is right
-  // for "Dashboard" on a desktop, not for a 327px phone column.
+  // The title follows the frame (R-030): 30px on a desktop, 24px on a phone.
   const h1 = (
     <h1
       className={
@@ -69,19 +71,19 @@ export function PageHeader({
     </h1>
   );
   return (
-    <div className="flex items-end justify-between flex-wrap gap-3">
+    <div className="flex items-end justify-between flex-wrap gap-4">
       <div className="min-w-0">
         {backLink && (
           <Link
             href={backLink.href}
             className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink transition-colors mb-2"
           >
-            <ArrowLeft className="w-3 h-3" />
+            <ArrowLeft className="w-3.5 h-3.5" />
             {backLink.label}
           </Link>
         )}
         {eyebrow && (
-          <div className="text-eyebrow text-module-ink mb-1">
+          <div className={cn("text-eyebrow text-module-ink mb-1", saidByHeader(eyebrow) && "sr-only")}>
             {eyebrow}
           </div>
         )}

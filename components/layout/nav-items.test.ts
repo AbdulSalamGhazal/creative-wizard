@@ -64,7 +64,7 @@ describe("visibleNavItems", () => {
   });
 });
 
-describe("the nav's order and the accordion's default section (2026-11-08)", () => {
+describe("the nav's order and the current page's section", () => {
   it("sections read Advertisements · Budget · Store · Pricing · Admin", () => {
     expect(NAV_SECTIONS.map((s) => s.label)).toEqual([
       "Advertisements",

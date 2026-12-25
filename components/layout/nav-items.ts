@@ -32,7 +32,7 @@ import { NAV_ROUTE_GATES, PAGE_PERMS, type PageRoute } from "@/lib/page-gates";
 
 /**
  * Single source of truth for the app's navigation. Consumed by both the desktop
- * Sidebar (lg+) and the mobile Sheet nav (below lg) so the two can never drift.
+ * Sidebar (lg+) and the phone's tab bar (below lg) so the two can never drift.
  * Keep this data-only (no JSX) so either surface can render it.
  *
  * The nav is grouped into labeled SECTIONS (see `NAV_SECTIONS`):
@@ -342,8 +342,8 @@ export function qualifiedNavLabel(
 }
 
 /**
- * The section the current page lives in — the one the accordion opens by
- * default. Checks every item and every hub child (the hub's own href is just
+ * The section the current page lives in — the group the menu opens on
+ * arrival. Checks every item and every hub child (the hub's own href is just
  * its first child's). `null` for a page outside the nav (Notifications, a
  * creative's detail page under no item…), where the caller falls back to the
  * first section.

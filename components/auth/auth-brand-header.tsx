@@ -10,12 +10,12 @@ import { BrandWordmark } from "@/components/layout/brand-wordmark";
  */
 export function AuthBrandHeader({ kicker }: { kicker?: ReactNode }) {
   return (
-    <div className="text-center space-y-2">
-      <LogoMark className="h-16 w-auto mx-auto" />
-      <div>
-        <BrandWordmark className="text-4xl" />
-        {kicker && <div className="text-label text-ink-3 mt-2">{kicker}</div>}
+    <div className="space-y-3 text-center">
+      <div className="flex items-center justify-center gap-3">
+        <LogoMark className="h-12 w-12" />
+        <BrandWordmark className="text-3xl leading-none" />
       </div>
+      {kicker && <div className="text-sm text-ink-2">{kicker}</div>}
     </div>
   );
 }

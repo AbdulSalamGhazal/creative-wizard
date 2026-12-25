@@ -9,7 +9,6 @@ import { useCan } from "@/components/auth/permissions-context";
 import { PAGE_PERMS } from "@/lib/page-gates";
 import { brandHref, usePathname } from "@/lib/brand-nav";
 import { entityShareHref } from "@/lib/comments";
-import { cn } from "@/lib/utils";
 
 /**
  * The rail's "open this elsewhere" links (2026-11-21, user-approved): an
@@ -67,7 +66,7 @@ export function useRailLinks(): RailLinkHrefs | null {
 
 /** One rail button's frame — the panel toggles and the links share it. */
 export const railItemClass =
-  "group relative inline-flex h-8 w-8 items-center justify-center rounded-md border text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink";
+  "group relative inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-surface-3 hover:text-ink";
 
 /**
  * A rail button's NAME, shown to its left on hover and on keyboard focus
@@ -108,10 +107,10 @@ export function RailLinkGroup() {
   };
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="flex flex-col items-center gap-1.5">
       <div aria-hidden className="my-1 w-5 border-t border-line" />
       {links?.compare && (
-        <Link href={links.compare} aria-label="Compare" className={cn(railItemClass, "border-transparent")}>
+        <Link href={links.compare} aria-label="Compare" className={railItemClass}>
           <GitCompare className="h-4 w-4" />
           <RailLabel>Compare</RailLabel>
         </Link>
@@ -120,7 +119,7 @@ export function RailLinkGroup() {
         <Link
           href={links.canvas}
           aria-label="Open in Canvas"
-          className={cn(railItemClass, "border-transparent")}
+          className={railItemClass}
         >
           <Workflow className="h-4 w-4" />
           <RailLabel>Open in Canvas</RailLabel>
@@ -130,7 +129,7 @@ export function RailLinkGroup() {
         type="button"
         onClick={copy}
         aria-label="Copy link"
-        className={cn(railItemClass, "border-transparent")}
+        className={railItemClass}
       >
         <Link2 className="h-4 w-4" />
         <RailLabel>Copy link</RailLabel>

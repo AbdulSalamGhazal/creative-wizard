@@ -160,10 +160,10 @@ export function UserMenu({ user, toastScope }: Props) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="relative rounded-full transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+            className="relative shrink-0 rounded-full transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
             aria-label="Account menu"
           >
-            <UserAvatar name={user.name} src={user.avatarUrl} size="md" />
+            <UserAvatar name={user.name} src={user.avatarUrl} size="lg" className="h-9 w-9" />
             {photo.busy && (
               <span className="absolute inset-0 flex items-center justify-center rounded-full bg-background/60">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-ink" />

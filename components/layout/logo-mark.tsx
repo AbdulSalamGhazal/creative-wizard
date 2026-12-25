@@ -1,24 +1,39 @@
-import Image from "next/image";
 import { cn } from "@/lib/utils";
 
+/** Seven bars of data whose tops draw a W: heights on a 48-unit tile, and the
+ *  run of colour from analytics blue to creative orange. */
+const BARS = [
+  [28, "#2F7BF6"],
+  [18, "#4C63FA"],
+  [9, "#6D4AFF"],
+  [17, "#A54AE0"],
+  [9, "#E5488F"],
+  [18, "#EC5F5C"],
+  [28, "#F2762E"],
+] as const;
+
 /**
- * WIZARD brand logomark — the full-colour `public/logo.webp` (transparent
- * background, trimmed to the artwork; intrinsic 300×165, 2.6× its largest use),
- * shown at its original colours. `unoptimized` is deliberate — the file is
- * already cut to size, and it loads first on every page, so keep it small (the
- * 385 px PNG it replaced was 108 KB, 2026-12-14). Callers size it by HEIGHT (`h-10 w-auto` in the top bar, `h-16` on
- * sign-in); `object-contain` keeps the aspect so it never distorts.
+ * The Wizard mark (logo 18, approved 2026-12-25; drawn in
+ * `redesign/approach-c/logos.html`). The bars are artwork and keep their
+ * colours in both themes; the tile behind them follows the theme.
+ * `app/icon.png` is this same drawing on a white tile, 256 px. Decorative:
+ * the wordmark or the link around it carries the name. Size it with `h-* w-*`.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <Image
-      src="/logo.webp"
-      alt=""
-      width={300}
-      height={165}
-      priority
-      unoptimized
-      className={cn("object-contain", className)}
-    />
+    <svg viewBox="0 0 48 48" aria-hidden className={cn("shrink-0", className)}>
+      <rect
+        x="0.75"
+        y="0.75"
+        width="46.5"
+        height="46.5"
+        rx="14.5"
+        strokeWidth="1.5"
+        className="fill-surface stroke-line-2 dark:fill-surface-3"
+      />
+      {BARS.map(([height, fill], i) => (
+        <rect key={fill} x={5.5 + i * 5.5} y={38 - height} width="4" height={height} rx="2" fill={fill} />
+      ))}
+    </svg>
   );
 }

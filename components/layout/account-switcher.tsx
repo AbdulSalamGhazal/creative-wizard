@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -17,14 +17,19 @@ import { switchTarget, type SwitchTarget } from "@/lib/brand-path";
 import { currentAppPathname, useRouter } from "@/lib/brand-nav";
 import { useNavTransition } from "@/lib/nav-progress";
 import { isPlainClick } from "@/lib/shallow-url";
+import { cn } from "@/lib/utils";
 
 interface Props {
   accounts: BrandStyle[];
   activeId: string;
+  /** `panel`: the menu's card with the name. `mark`: the brand's picture alone
+   *  (the phone's header, the collapsed menu). */
+  look?: "panel" | "mark";
 }
 
 /**
- * Brand switcher in the top bar (2026-11: the brand is in the URL, per TAB).
+ * Brand switcher: a card in the menu, a round button in the phone's header
+ * (2026-12-25). The brand is in the URL, per TAB (2026-11).
  * Each brand is a real LINK to the same page under that brand's address, so
  * switching moves only THIS tab, and ⌘/middle-click opens the other brand in
  * a new tab beside it. On a page that only exists in the current brand (a
@@ -32,7 +37,7 @@ interface Props {
  * instead, and a toast says why (`switchTarget`, lib/brand-path.ts).
  * Membership is checked server-side; only allowed brands are listed.
  */
-export function AccountSwitcher({ accounts, activeId }: Props) {
+export function AccountSwitcher({ accounts, activeId, look = "panel" }: Props) {
   const router = useRouter();
   const [pending, startNav] = useNavTransition();
   const [open, setOpen] = useState(false);
@@ -83,20 +88,31 @@ export function AccountSwitcher({ accounts, activeId }: Props) {
           type="button"
           title="Switch brand"
           aria-label={`Brand: ${active.name}. Switch brand`}
-          // `min-w-0` lets the trigger shrink when the top bar runs out of
-          // room: the brand NAME truncates instead of the bar overflowing.
-          className="flex min-w-0 items-center gap-1.5 rounded-md border border-line py-1 pl-1 pr-2 text-xs font-medium text-ink-2 hover:text-ink hover:bg-surface-2 transition"
+          className={cn(
+            "flex shrink-0 items-center transition-colors",
+            look === "mark"
+              ? "mx-auto h-9 w-9 justify-center rounded-full bg-surface shadow-1"
+              : "w-full gap-2.5 rounded-md bg-surface-2 p-2 pr-2.5 text-left text-sm font-bold text-ink hover:bg-surface-3",
+          )}
         >
-          <BrandMark brand={active} size="md" />
-          {/* A floor under the name (R-060): the brand is the most
-              consequential context in the app, so a crowded phone bar may
-              truncate it but never to "Ur…". The chevron is the first to go
-              below sm — the bordered pill already reads as a control. */}
-          <span className="min-w-[2.75rem] max-w-[140px] truncate">{active.name}</span>
-          {pending ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+          {look === "mark" ? (
+            pending ? (
+              <Loader2 className="h-4 w-4 animate-spin text-ink-2" />
+            ) : (
+              <BrandMark brand={active} size="lg" className="h-6.5 w-6.5 rounded-full" />
+            )
           ) : (
-            <ChevronsUpDown className="hidden w-3.5 h-3.5 shrink-0 opacity-60 sm:block" />
+            <>
+              <BrandMark brand={active} size="lg" className="h-8 w-8 rounded-sm text-sm" />
+              <span dir="auto" className="min-w-0 flex-1 truncate">
+                {active.name}
+              </span>
+              {pending ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ink-3" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+              )}
+            </>
           )}
         </button>
       </DropdownMenuTrigger>

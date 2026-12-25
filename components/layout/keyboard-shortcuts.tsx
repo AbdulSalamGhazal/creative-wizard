@@ -125,7 +125,7 @@ export function KeyboardShortcuts({ granted }: { granted: string[] }) {
         <div
           aria-hidden
           data-screenshot-exclude
-          className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-[var(--gutter)] pointer-events-none"
+          className="fixed inset-x-0 bottom-[calc(1rem+var(--tabbar,0px))] z-50 flex justify-center px-[var(--gutter)] pointer-events-none"
         >
           <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-line bg-popover px-4 py-2.5 text-xs text-ink-2 shadow-md">
             <span className="flex items-center gap-1.5 font-medium text-ink">

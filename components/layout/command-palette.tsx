@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Search } from "lucide-react";
 import { Kbd } from "@/components/ui/kbd";
+import { shellButtonClass } from "@/components/layout/shell-styles";
+import { cn } from "@/lib/utils";
 import type { CreativeOption } from "@/db/queries/creatives";
 import type { PaletteCampaign } from "@/db/queries/campaign";
 import type { PaletteParentCampaign } from "@/db/queries/parent-campaign";
@@ -174,11 +176,11 @@ export function CommandPalette({ accountId, granted, showTrigger = true }: Props
             onClick={() => setOpen(true)}
             onPointerEnter={preload}
             onFocus={preload}
-            className="hidden md:flex items-center gap-2 text-xs text-ink-2 px-3 h-8 rounded-md border border-line bg-surface min-w-[260px] hover:bg-surface-2 transition-colors"
+            className="hidden h-9 w-56 items-center gap-2 rounded-full bg-surface pl-3.5 pr-2 text-sm text-ink-3 shadow-1 transition-colors hover:text-ink-2 md:flex"
             aria-label="Open command palette"
           >
-            <Search className="w-3.5 h-3.5 text-ink-3" />
-            <span className="text-ink-3">Search creatives, pages…</span>
+            <Search className="h-4 w-4 shrink-0" />
+            <span className="truncate">Search or jump to…</span>
             <Kbd className="ml-auto">⌘K</Kbd>
           </button>
           {/* Below md: the same dialog behind an icon (R-001). */}
@@ -189,7 +191,7 @@ export function CommandPalette({ accountId, granted, showTrigger = true }: Props
             onFocus={preload}
             aria-label="Search"
             title="Search"
-            className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-md border border-line text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+            className={cn(shellButtonClass, "md:hidden")}
           >
             <Search className="h-4 w-4" />
           </button>
