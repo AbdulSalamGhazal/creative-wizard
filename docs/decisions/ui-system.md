@@ -276,7 +276,10 @@ and as-you-type name validation.
 - **A table is soft bars in a card:** `TABLE_FRAME` + `TABLE_SCROLLER` +
   `.soft-table` — hairlines between rows, a rounded hover bar, no vertical
   lines (a column-GROUP edge may keep one), a tinted total row. Pinned cells
-  stay opaque (`bg-surface group-hover:bg-surface-2`).
+  stay opaque (`bg-surface group-hover:bg-surface-2`). A table's title and
+  tools go INSIDE its card through `DataTable`'s `heading`, which also holds the
+  empty state; the grouped-header twins do it with `TABLE_HEADING` above
+  `TABLE_ANCHOR`. Never a card around the table for them.
 - **Notices are `<Callout>`** (neg / warn / info), a tint with no border; delete sections are
   `<DangerZone>` (components/ui/callout.tsx) (R-106).
 - **Forms:** one `Field` (components/ui/field.tsx; `size="sm"` in dense

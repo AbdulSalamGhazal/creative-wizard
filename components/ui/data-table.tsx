@@ -7,7 +7,14 @@ import { RowSplitToggle } from "@/components/ui/row-split-toggle";
 import { cn } from "@/lib/utils";
 import { int } from "@/lib/format";
 import { DownloadCsvButton } from "@/components/ui/download-csv-button";
-import { TABLE_FRAME, TABLE_SCROLLER, TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
+import {
+  TABLE_ANCHOR,
+  TABLE_FRAME,
+  TABLE_HEADING,
+  TABLE_SCROLLER,
+  TableColumnsControl,
+  TableCorner,
+} from "@/components/ui/table-columns-control";
 import { rowsToCsv, type CsvColumn } from "@/lib/csv-export";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -168,6 +175,7 @@ export function DataTable<T>({
   evenColumns = false,
   csvFileName,
   pageSize,
+  heading,
   empty,
   subRows,
   expansion,
@@ -217,6 +225,9 @@ export function DataTable<T>({
    * Sort, totals and the CSV still cover every row; only the DOM is capped.
    */
   pageSize?: number;
+  /** The table's title and tools, drawn INSIDE its card above the header row
+   *  (never wrap the table in a card for them). Stays when there are no rows. */
+  heading?: React.ReactNode;
   empty?: React.ReactNode;
   /**
    * Rows nested under a row (2026-12, Campaigns "With ad sets"): drawn right
@@ -390,7 +401,25 @@ export function DataTable<T>({
     </TableCorner>
   );
 
+  const headingRow = heading && <div className={TABLE_HEADING}>{heading}</div>;
+
   if (rows.length === 0) {
+    const emptyState = empty ?? <EmptyState title="No rows." />;
+    if (headingRow) {
+      // The heading's card holds the empty state, which drops its own shadow:
+      // a card is a leaf.
+      return (
+        <div className="relative isolate">
+          <div className={TABLE_FRAME}>
+            {headingRow}
+            <div className={cn(TABLE_ANCHOR, "[&_[data-slot=empty-state]]:shadow-none")}>
+              {corner}
+              <div className="px-3 pb-3">{emptyState}</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
     // The control still renders with no rows: somebody who filtered a column
     // out of sight must be able to bring it back without first finding data.
     return (
@@ -398,9 +427,7 @@ export function DataTable<T>({
         {/* No header to float over — the control still has to be reachable, so
             it hangs from the top-right of the empty state's own box. */}
         {corner}
-        {empty ?? (
-          <EmptyState title="No rows." />
-        )}
+        {emptyState}
       </div>
     );
   }
@@ -499,7 +526,7 @@ export function DataTable<T>({
   return (
     <div className="space-y-2">
       {/* The corner control floats in the table's own header row — see
-          `TableCorner`. The wrapper is what it is positioned against, so it
+          `TableCorner`. `TABLE_ANCHOR` is what it is positioned against, so it
           holds the right edge while the table scrolls sideways under it.
           `isolate` makes the frame its own stacking context: the z-indexes
           inside it (pinned cells, sticky header/footer, the corner's z-40)
@@ -508,6 +535,8 @@ export function DataTable<T>({
       <div className="relative isolate">
       {/* The card pads the scroller, so the rows' rounded ends sit inside it. */}
       <div className={TABLE_FRAME}>
+      {headingRow}
+      <div className={TABLE_ANCHOR}>
       <div className={TABLE_SCROLLER}>
       <table className={cn(minWidthClass, "soft-table w-full text-[13px] tabular-nums", evenColumns && "@min-[72rem]/main:table-fixed")}>
         <thead className="sticky top-0 z-20 bg-surface">
@@ -623,8 +652,9 @@ export function DataTable<T>({
         )}
       </table>
       </div>
-      </div>
       {corner}
+      </div>
+      </div>
       </div>
       {hiddenCount > 0 && (
         // Progressive reveal (R-029): the rows past the page are kept out of

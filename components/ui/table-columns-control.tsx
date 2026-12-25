@@ -265,6 +265,12 @@ export function TableColumnsControl({
  *  isn't a `DataTable` uses the pair, with the `soft-table` class on its table element. */
 export const TABLE_FRAME = "rounded-lg bg-surface px-2 pb-2 pt-1 shadow-1";
 export const TABLE_SCROLLER = "relative max-h-[70vh] overflow-auto";
+/** The card's title and tools, inside the frame and above the anchor. */
+export const TABLE_HEADING = "flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pb-2 pt-3";
+/** What `TableCorner` is positioned against: the scroller, stretched back over
+ *  the frame's side and top padding. So the control sits in the header row
+ *  whether or not a heading is above it. */
+export const TABLE_ANCHOR = "relative -mx-2 -mt-1 px-2 pt-1";
 
 /**
  * THE CONTROL'S HOME: the table's own top-right corner, floating INSIDE the
