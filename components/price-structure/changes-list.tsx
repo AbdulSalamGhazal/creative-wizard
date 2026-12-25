@@ -11,7 +11,7 @@ export function ChangesList({ changes, fromLabel, toLabel }: { changes: readonly
   }
   if (groups.length === 0) return <p className="text-xs text-ink-2">Nothing you can see changes.</p>;
   return (
-    <div className="max-h-[50vh] space-y-3 overflow-y-auto pr-1" tabIndex={0} role="region" aria-label="Changes">
+    <div className="relative max-h-[50vh] space-y-3 overflow-y-auto pr-1" tabIndex={0} role="region" aria-label="Changes">
       {groups.map((g) => (
         <section key={g.where}>
           <h3 className="text-xs font-medium text-ink">

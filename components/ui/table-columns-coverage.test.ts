@@ -72,7 +72,6 @@ const HAND_ROLLED_OK: Record<string, string> = {
   "components/budget/budget-plan-revisions.tsx": "a revision snapshot's read-only allocation list in a drawer",
   "components/store/product-costs-view.tsx": "an editable grid: products with their SKUs inline, costs typed into cells (2026-12-04)",
   "components/store/store-insights-sections.tsx": "the weekday × hour grid of orders: shaded cells, not data rows (2026-12-24)",
-  "components/price-structure/lab/price-tryout.tsx": "Try prices: an editor — each row is a price typed into its own cell (2026-12-25)",
   "components/store/order-products-sheet.tsx": "one order's read-only product lines in a drawer, a receipt with its total",
   "components/budget/budget-plan-upload.tsx": "the parsed sheet's preview before it is saved",
   "components/budget/day-panel.tsx": "Daily's one-day panel: GROUPED rows (a platform, its bar, its stages, its results) — nothing to sort or hide (2026-12-06)",
