@@ -19,7 +19,7 @@ const ROW = "grid grid-cols-[minmax(0,1fr)_5.25rem_5.75rem] items-center gap-2 p
 const WIDE = "hidden text-right tabular-nums @2xl/mix:block";
 
 /**
- * "Sales mix": how the plan's orders split over products, then offers. Every
+ * "Who sells what" (the sales mix): how the plan's orders split over products, then offers. Every
  * row takes a share OR a number of orders; typing one works the other out,
  * and a typed number holds whatever the total. An EDITOR grid, hand-rolled by
  * decision (D22).
@@ -64,7 +64,7 @@ export function SalesMix({
         max={100}
         size="xs"
         ariaLabel={`${name}: share`}
-        className={row.fixed ? "text-ink-3" : undefined}
+        className={row.fixed ? "text-ink-2" : undefined}
         onChange={(n) => onChange((pl) => setShare(pl, of, id, n))}
       />
       <NumberField
@@ -72,7 +72,7 @@ export function SalesMix({
         min={0}
         size="xs"
         ariaLabel={`${name}: orders ${perLabel}`}
-        className={row.fixed ? "font-medium" : "text-ink-3"}
+        className={row.fixed ? "font-medium" : "text-ink-2"}
         onChange={(n) => onChange((pl) => setOrders(pl, of, id, n / mult, row.share))}
       />
     </>
@@ -80,11 +80,12 @@ export function SalesMix({
 
   return (
     <SectionCard
-      title="Sales mix"
+      title="Who sells what"
+      subtitle={perLabel}
       info="Type a share, or a number of orders. A typed number holds when the total changes; the shares split what is left. An offer's share is within its product."
       actions={
         readOnly ? undefined : (
-          <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => onChange((pl) => splitEvenly(pl, products))}>
+          <Button type="button" size="sm" variant="outline" onClick={() => onChange((pl) => splitEvenly(pl, products))}>
             Split evenly
           </Button>
         )
@@ -119,7 +120,7 @@ export function SalesMix({
           <Callout tone="warn" className="flex flex-wrap items-center justify-between gap-2">
             <span>Shares don&apos;t add up to 100%. Until they do, the plan scales them.</span>
             {!readOnly && (
-              <Button type="button" size="xs" variant="outline" onClick={() => onChange((pl) => normaliseShares(pl, products, target))}>
+              <Button type="button" size="sm" variant="outline" onClick={() => onChange((pl) => normaliseShares(pl, products, target))}>
                 Make them 100%
               </Button>
             )}
@@ -136,7 +137,7 @@ export function SalesMix({
               </Link>
             ) : (
               !readOnly && (
-                <Button type="button" size="xs" variant="outline" onClick={() => onChange((pl) => splitOffersEvenly(pl, p))}>
+                <Button type="button" size="sm" variant="outline" onClick={() => onChange((pl) => splitOffersEvenly(pl, p))}>
                   Split between its offers
                 </Button>
               )
@@ -148,8 +149,8 @@ export function SalesMix({
             The typed orders come to {num2(Math.round(mix.typedInstead * 10) / 10)} a day, not {num2(target)}. The plan uses the typed ones.
           </Callout>
         )}
-        <div className="overflow-hidden rounded-md border border-line">
-          <div className={cn(ROW, "border-b border-line bg-surface-2/40 text-label text-ink-3")}>
+        <div className="-mx-2">
+          <div className={cn(ROW, "border-b border-line text-label text-ink-2")}>
             <span>Product / offer</span>
             <span className="text-right">Share</span>
             <span className="text-right">Orders</span>
@@ -161,7 +162,7 @@ export function SalesMix({
             const b = blend(result.lines.filter((l) => l.product.id === p.id), settings);
             return (
               <div key={p.id} className="border-b border-line last:border-b-0">
-                <div className={cn(ROW, "bg-surface-2/20")}>
+                <div className={cn(ROW, "pt-2")}>
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="size-2 shrink-0 rounded-full" style={{ background: productColor(p.colorSlot) }} aria-hidden />
                     <span className="truncate font-medium text-ink" dir="auto" title={p.name}>
@@ -191,7 +192,7 @@ export function SalesMix({
               </div>
             );
           })}
-          <div className={cn(ROW, "border-t border-line bg-surface-2/40 font-medium")}>
+          <div className={cn(ROW, "rounded-md bg-surface-2 py-2 font-semibold")}>
             <span>Total</span>
             <span className={cn("pr-2 text-right tabular-nums", mix.off ? "text-warn" : "text-ink")}>{pct1(mix.sum)}</span>
             <span className="pr-2 text-right tabular-nums text-ink">{num2(Math.round(placed * mult * 10) / 10)}</span>
@@ -211,14 +212,14 @@ function OtherProducts({ plan, cml, onChange, readOnly }: { plan: Plan; cml: num
   if (!other) {
     if (readOnly) return null;
     return (
-      <Button type="button" size="sm" variant="ghost" className="h-8 text-xs" onClick={() => onChange((p) => ({ ...p, other: { revenue: 0, margin: 0.4 } }))}>
+      <Button type="button" size="sm" variant="ghost" onClick={() => onChange((p) => ({ ...p, other: { revenue: 0, margin: 0.4 } }))}>
         <Plus aria-hidden /> Other products
       </Button>
     );
   }
   const set = (patch: Partial<typeof other>) => onChange((p) => ({ ...p, other: { ...other, ...patch } }));
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border border-line px-2 py-1.5 text-xs">
+    <div className="flex flex-wrap items-center gap-2 rounded-md bg-surface-2 p-3 text-xs">
       <span className="font-medium text-ink">Other products</span>
       <NumberField ariaLabel="Other products: revenue incl. VAT, whole plan" unit="SAR" min={0} size="xs" value={other.revenue} wrapperClassName="w-32" onChange={(revenue) => set({ revenue })} />
       <span className="text-ink-2">incl. VAT, whole plan, at</span>

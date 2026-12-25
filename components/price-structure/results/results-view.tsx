@@ -1,29 +1,33 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Banknote, Coins, Megaphone, Package, Percent, Receipt } from "lucide-react";
+import { Banknote, Coins, Megaphone, Package, Percent, Receipt, Wallet } from "lucide-react";
 import Link from "@/components/nav/link";
 import { DateRangePicker } from "@/components/filters/date-range-picker";
 import { FilterShell } from "@/components/filters/filter-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { MetricCard } from "@/components/overview/metric-card";
+import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useRouter } from "@/lib/brand-nav";
 import type { DateRangeValue } from "@/lib/date-presets";
 import { useNavTransition } from "@/lib/nav-progress";
 import { deltaVsLabel } from "@/lib/period";
+import { cn } from "@/lib/utils";
 import type { Figure, PlanAgainst, ResultsModel } from "@/price-structure/actual/results";
 import { int0, money0, pct1, pp1, signedPct1, usd0 } from "@/price-structure/format";
 import { PART_LABEL } from "../palette";
+import { LeadFigure, SectionCard } from "../section-card";
 import { DailyChart } from "./daily-chart";
 import { dayLabel, daysText } from "./days";
 import { Against, type Kind } from "./against";
 import { PeriodTable } from "./period-table";
 import { ProductResults } from "./product-results";
-import { StoreMoney } from "./store-money";
-import { WhyGap } from "./why-gap";
+import { OpenOrdersSection, StoreTotal } from "./store-money";
+import { explainsGap, WhyGap } from "./why-gap";
 
 /**
  * Pricing · Results (2026-12-25; was CML and Plan · vs actual): what the
@@ -60,7 +64,7 @@ export function ResultsView({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Pricing"
         title="Results"
@@ -82,6 +86,7 @@ export function ResultsView({
             ]}
           />
         )}
+        notes={model.hasData && model.setups.length > 0 ? <PlannedBy setups={model.setups} /> : undefined}
       />
       {!model.hasData ? (
         <EmptyState size="lg" title="No orders or ad spend in these dates" hint="Choose other dates." />
@@ -98,76 +103,107 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
   return (
     <>
       <Notices model={model} />
-      {/* The two that lead, each on its own half; the four that explain them under. */}
-      <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-2">
-        <MetricCard
-          label="CML"
-          icon={Percent}
-          value={model.withheld ? "Incomplete" : pct1(f.cmlPct.value)}
-          caption={<Against f={f.cmlPct} kind="share" />}
-          footer={<Before f={f.cmlPct} kind="share" title={prev(pct1(f.cmlPct.prev))} />}
-          hideBreakdown
-        />
-        <MetricCard
-          label="Net revenue"
-          icon={Banknote}
-          value={`${money0(f.netRevenue.value)} SAR`}
-          caption={<Against f={f.netRevenue} kind="money" />}
-          footer={<Before f={f.netRevenue} kind="money" title={prev(money0(f.netRevenue.prev))} />}
-          hideBreakdown
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-3 @4xl/main:grid-cols-4">
-        <MetricCard
-          size="sm"
-          label="COGS"
-          icon={Package}
-          value={pct1(f.cogsPct.value)}
-          caption={<Against f={f.cogsPct} kind="share" lowerIsBetter />}
-          footer={<Before f={f.cogsPct} kind="share" title={prev(pct1(f.cogsPct.prev))} />}
-          hideBreakdown
-        />
-        <MetricCard
-          size="sm"
-          label={PART_LABEL.marketing}
-          icon={Megaphone}
-          value={pct1(f.adPct.value)}
-          caption={<Against f={f.adPct} kind="share" lowerIsBetter />}
-          footer={
-            <>
-              <Before f={f.adPct} kind="share" title={prev(pct1(f.adPct.prev))} />
-              <span className="block tabular-nums">
-                {usd0(model.adSpendUsd)}
-                {(f.extraPct.value ?? 0) > 0 && ` · extra costs ${pct1(f.extraPct.value)}`}
-              </span>
-            </>
-          }
-          hideBreakdown
-        />
-        <MetricCard
-          size="sm"
-          label="CML"
-          icon={Coins}
-          value={model.withheld ? "Incomplete" : f.cml.value === null ? "—" : `${money0(f.cml.value)} SAR`}
-          caption={<Against f={f.cml} kind="money" />}
-          footer={<Before f={f.cml} kind="money" title={prev(money0(f.cml.prev))} />}
-          hideBreakdown
-        />
-        <MetricCard
-          size="sm"
-          label="Orders"
-          icon={Receipt}
-          value={int0(f.orders.value)}
-          caption={<Against f={f.orders} kind="count" />}
-          footer={<Before f={f.orders} kind="count" title={prev(int0(f.orders.prev))} />}
-          hideBreakdown
-        />
+      <div className="grid gap-4 @4xl/main:grid-cols-12">
+        <SectionCard className={cn("min-w-0", model.withheld ? "@4xl/main:col-span-8" : "@4xl/main:col-span-12")} title="What was really kept" contentClassName="space-y-3">
+          {/* The two that lead, then the five that explain them. */}
+          <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-2">
+            <LeadFigure>
+              <MetricCard
+                variant="quiet"
+                label="Real CML"
+                icon={Percent}
+                value={model.withheld ? "Incomplete" : pct1(f.cmlPct.value)}
+                caption={<Against f={f.cmlPct} kind="share" />}
+                footer={<Before f={f.cmlPct} kind="share" title={prev(pct1(f.cmlPct.prev))} />}
+                hideBreakdown
+              />
+            </LeadFigure>
+            <LeadFigure>
+              <MetricCard
+                variant="quiet"
+                label="Net revenue"
+                icon={Banknote}
+                value={`${money0(f.netRevenue.value)} SAR`}
+                caption={<Against f={f.netRevenue} kind="money" />}
+                footer={<Before f={f.netRevenue} kind="money" title={prev(money0(f.netRevenue.prev))} />}
+                hideBreakdown
+              />
+            </LeadFigure>
+          </div>
+          <div className={cn("grid grid-cols-2 gap-3 [&>:last-child]:col-span-2 @2xl/main:grid-cols-3", !model.withheld && "@4xl/main:grid-cols-5 @4xl/main:[&>:last-child]:col-span-1")}>
+            <MetricCard
+              size="sm"
+              variant="quiet"
+              label="COGS"
+              icon={Package}
+              value={pct1(f.cogsPct.value)}
+              caption={<Against f={f.cogsPct} kind="share" lowerIsBetter />}
+              footer={<Before f={f.cogsPct} kind="share" title={prev(pct1(f.cogsPct.prev))} />}
+              hideBreakdown
+            />
+            <MetricCard
+              size="sm"
+              variant="quiet"
+              label={PART_LABEL.marketing}
+              icon={Megaphone}
+              value={pct1(f.adPct.value)}
+              caption={<Against f={f.adPct} kind="share" lowerIsBetter />}
+              footer={
+                <>
+                  <Before f={f.adPct} kind="share" title={prev(pct1(f.adPct.prev))} />
+                  <span className="block tabular-nums">{usd0(model.adSpendUsd)}</span>
+                </>
+              }
+              hideBreakdown
+            />
+            <MetricCard
+              size="sm"
+              variant="quiet"
+              label="Extra costs"
+              icon={Wallet}
+              value={pct1(f.extraPct.value)}
+              caption={<Against f={f.extraPct} kind="share" lowerIsBetter />}
+              footer={<Before f={f.extraPct} kind="share" title={prev(pct1(f.extraPct.prev))} />}
+              hideBreakdown
+            />
+            <MetricCard
+              size="sm"
+              variant="quiet"
+              label="CML"
+              icon={Coins}
+              value={model.withheld ? "Incomplete" : f.cml.value === null ? "—" : `${money0(f.cml.value)} SAR`}
+              caption={<Against f={f.cml} kind="money" />}
+              footer={<Before f={f.cml} kind="money" title={prev(money0(f.cml.prev))} />}
+              hideBreakdown
+            />
+            <MetricCard
+              size="sm"
+              variant="quiet"
+              label="Orders"
+              icon={Receipt}
+              value={int0(f.orders.value)}
+              caption={<Against f={f.orders} kind="count" />}
+              footer={<Before f={f.orders} kind="count" title={prev(int0(f.orders.prev))} />}
+              hideBreakdown
+            />
+          </div>
+        </SectionCard>
+        {model.withheld && <HeldBack w={model.withheld} />}
       </div>
       <DailyChart model={model} />
       <PeriodTable model={model} />
       <ProductResults model={model} canEdit={canEdit} />
-      <WhyGap model={model} />
-      <StoreMoney model={model} />
+      <div className="grid items-start gap-4 @4xl/main:grid-cols-12">
+        {explainsGap(model) && (
+          <div className="min-w-0 @4xl/main:col-span-7">
+            <WhyGap model={model} />
+          </div>
+        )}
+        <div className={cn("min-w-0", explainsGap(model) ? "@4xl/main:col-span-5" : "@4xl/main:col-span-12")}>
+          <StoreTotal model={model} />
+        </div>
+      </div>
+      <OpenOrdersSection model={model} />
     </>
   );
 }
@@ -185,31 +221,12 @@ function Before({ f, kind, title }: { f: Figure; kind: Kind; title: string }) {
 }
 
 function Notices({ model }: { model: ResultsModel }) {
-  const w = model.withheld;
   return (
     <>
-      {w && (
-        <Callout tone="warn" size="md">
-          CML waits for the cost of{" "}
-          {w.units > 0 ? (
-            <>
-              <Names names={w.products} />.{" "}
-              <Link href="/store/products" className="text-brand hover:underline">
-                Add the cost
-              </Link>
-            </>
-          ) : (
-            <>
-              {int0(w.ordersWithoutProducts)} uploaded {w.ordersWithoutProducts === 1 ? "order that lists" : "orders that list"} no products. Choose
-              dates inside the Salla feed.
-            </>
-          )}
-        </Callout>
-      )}
       {model.missingAds.length > 0 && (
         <Callout tone="warn" size="md">
           No ads uploaded for {daysText(model.missingAds)}: CML and the percentages leave {model.missingAds.length === 1 ? "it" : "them"} out.{" "}
-          <Link href="/uploads" className="text-brand hover:underline">
+          <Link href="/uploads" className="text-module-ink hover:underline">
             Upload ads
           </Link>
         </Callout>
@@ -217,28 +234,60 @@ function Notices({ model }: { model: ResultsModel }) {
       {model.setups.length === 0 ? (
         <Callout tone="info" size="md">
           Nothing was planned for these dates.{" "}
-          <Link href="/price-structure/plan" className="text-brand hover:underline">
+          <Link href="/price-structure/plan" className="text-module-ink hover:underline">
             Open the plan
           </Link>
         </Callout>
-      ) : (
-        <p className="text-xs text-ink-2">
-          Plan:{" "}
-          {model.setups.map((s, i) => (
-            <span key={`${s.name}${s.from}`}>
-              {i > 0 && ", "}
-              <bdi>{s.name}</bdi>
-              {model.setups.length > 1 && ` (${dayLabel(s.from)} – ${dayLabel(s.to)})`}
-            </span>
-          ))}
-        </p>
-      )}
+      ) : null}
       {model.notInPlan.length > 0 && (
         <Callout tone="info" size="md">
           Sold, but not in the plan: <Names names={model.notInPlan} />.
         </Callout>
       )}
     </>
+  );
+}
+
+/** Which setup was the plan, and when, under the dates. */
+function PlannedBy({ setups }: { setups: ResultsModel["setups"] }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
+      Plan
+      {setups.map((s) => (
+        <Chip key={`${s.name}${s.from}`} tone="brand" className="max-w-full tabular-nums">
+          <bdi className="truncate">{s.name}</bdi>
+          {setups.length > 1 && ` ${dayLabel(s.from)} – ${dayLabel(s.to)}`}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
+/** CML is not shown while a sold unit has no cost: which, and the way to add it, beside the figures. */
+function HeldBack({ w }: { w: NonNullable<ResultsModel["withheld"]> }) {
+  return (
+    <SectionCard
+      className="min-w-0 @4xl/main:col-span-4"
+      title="CML is held back"
+      info="A margin with a missing cost would look better than it is, so none is shown."
+      contentClassName="flex flex-1 flex-col gap-4"
+    >
+      {w.units > 0 ? (
+        <>
+          <p className="text-sm text-ink-2">
+            It waits for the cost of <span className="font-semibold text-ink"><Names names={w.products} /></span>.
+          </p>
+          <Button asChild size="sm" className="self-start">
+            <Link href="/store/products">Add the cost</Link>
+          </Button>
+        </>
+      ) : (
+        <p className="text-sm text-ink-2">
+          It waits for the cost of {int0(w.ordersWithoutProducts)} uploaded {w.ordersWithoutProducts === 1 ? "order that lists" : "orders that list"} no
+          products. Choose dates inside the Salla feed.
+        </p>
+      )}
+    </SectionCard>
   );
 }
 

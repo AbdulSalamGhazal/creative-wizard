@@ -72,12 +72,12 @@ export function HowCalculated({ product, offer, data }: { product: Product; offe
   }
 
   return (
-    <SectionCard title="How it's calculated" subtitle={`${pct2(r.margin)} CML on this offer`}>
+    <SectionCard title="How it's calculated" subtitle={<><bdi>{offer.name}</bdi> · {pct2(r.margin)} CML</>}>
       <dl className="divide-y divide-line text-xs">
         {rows.map((row) => (
           <div key={row.name} className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto] items-baseline gap-x-3 py-1.5">
-            <dt className="text-ink-2">{row.name}</dt>
-            <dd className="min-w-0 break-words text-ink-3 tabular-nums">{row.expr}</dd>
+            <dt className="font-semibold text-ink">{row.name}</dt>
+            <dd className="min-w-0 break-words text-ink-2 tabular-nums">{row.expr}</dd>
             <dd className="text-right text-ink">{row.value}</dd>
           </div>
         ))}

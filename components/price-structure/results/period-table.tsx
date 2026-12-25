@@ -9,7 +9,7 @@ import { TABLE_KEYS } from "@/lib/table-columns";
 import { sumDays, type PeriodSum, type ResultDay, type ResultsModel } from "@/price-structure/actual/results";
 import { int0, money0, pct1 } from "@/price-structure/format";
 import { PART_LABEL } from "../palette";
-import { SectionCard } from "../section-card";
+import { TableTitle } from "../section-card";
 import { useViewPref } from "../view-prefs";
 import { GapPts } from "./gap";
 
@@ -84,30 +84,26 @@ export function PeriodTable({ model }: { model: ResultsModel }) {
   const cols = useTableColumns({ tableKey: TABLE_KEYS.PS_RESULTS_PERIODS, hideable, defaults: hideable, defaultHidden: ["extra", "planCml"] });
 
   return (
-    <SectionCard
-      title="Over time"
-      subtitle="SAR before VAT"
-      actions={
-        <SegmentedControl<PeriodBreakdown>
-          ariaLabel="Break down by"
-          value={by}
-          onChange={setBy}
-          options={PERIOD_BREAKDOWNS.map((value) => ({ value, label: ROW_BREAKDOWN_LABEL[value] }))}
-        />
+    <DataTable<Row>
+      heading={
+        <TableTitle title={`Breakdown by ${ROW_BREAKDOWN_LABEL[by].toLowerCase()}`} subtitle="SAR before VAT">
+          <SegmentedControl<PeriodBreakdown>
+            ariaLabel="Break down by"
+            value={by}
+            onChange={setBy}
+            options={PERIOD_BREAKDOWNS.map((value) => ({ value, label: ROW_BREAKDOWN_LABEL[value] }))}
+          />
+        </TableTitle>
       }
-      contentClassName="px-0"
-    >
-      <DataTable<Row>
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.key}
-        showTotals={rows.length > 1}
-        minWidthClass="min-w-[640px]"
-        csvFileName={`results-by-${by}`}
-        pageSize={31}
-        empty={<span className="text-xs text-ink-2">These dates haven&rsquo;t come yet.</span>}
-        {...cols.tableProps}
-      />
-    </SectionCard>
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.key}
+      showTotals={rows.length > 1}
+      minWidthClass="min-w-[640px]"
+      csvFileName={`results-by-${by}`}
+      pageSize={31}
+      empty={<span className="text-xs text-ink-2">These dates haven&rsquo;t come yet.</span>}
+      {...cols.tableProps}
+    />
   );
 }

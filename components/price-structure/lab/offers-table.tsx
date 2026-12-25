@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "@/components/nav/link";
+import { ListHeading } from "@/components/creative/list-heading";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { DownloadCsvButton } from "@/components/ui/download-csv-button";
 import { useTableColumns } from "@/components/ui/use-table-columns";
@@ -19,7 +20,6 @@ import { formatMetric, money0, targetText } from "@/price-structure/format";
 import { MetricSelect } from "../metric-select";
 import { Num, type NumKind } from "../num";
 import { productColor, STATUS_META } from "../palette";
-import { SectionCard } from "../section-card";
 import { StatusBadge } from "../status-badge";
 
 export type CostView = "pct" | "sar";
@@ -232,23 +232,25 @@ export function OffersTable({
   ];
 
   return (
-    <SectionCard
-      title={
-        <span className="inline-flex items-center gap-2">
-          All offers
-          <InfoTip label="Column definitions">
-            <ul className="space-y-1">
-              <li>Money is SAR per delivered order; percentages are of net revenue.</li>
-              <li><b>CML</b>: Clean Money Left, net revenue − COGS − marketing.</li>
-              <li><b>Platform ROAS</b>: what the ad platform shows.</li>
-              <li><b>Acct. ROAS</b>: net revenue ex VAT from delivered orders ÷ ad spend.</li>
-              {roasTarget && <li><b>ROAS for A / B</b>: platform ROAS needed for {targetA} / {targetB}.</li>}
-            </ul>
-          </InfoTip>
-        </span>
-      }
-      actions={
-        <>
+    <DataTable<Row>
+      heading={
+        <ListHeading
+          title={
+            <span className="inline-flex items-center gap-2">
+              All offers
+              <InfoTip label="Column definitions">
+                <ul className="space-y-1">
+                  <li>Money is SAR per delivered order; percentages are of net revenue.</li>
+                  <li><b>CML</b>: Clean Money Left, net revenue − COGS − marketing.</li>
+                  <li><b>Platform ROAS</b>: what the ad platform shows.</li>
+                  <li><b>Acct. ROAS</b>: net revenue ex VAT from delivered orders ÷ ad spend.</li>
+                  {roasTarget && <li><b>ROAS for A / B</b>: platform ROAS needed for {targetA} / {targetB}.</li>}
+                </ul>
+              </InfoTip>
+            </span>
+          }
+          count={offers.length}
+        >
           <SegmentedControl<Grouping>
             ariaLabel="Table order"
             value={grouping}
@@ -269,19 +271,15 @@ export function OffersTable({
             ]}
           />
           <DownloadCsvButton csvContent={rowsToCsv(offers, fileCols)} filename={`${fileName}.csv`} />
-        </>
+        </ListHeading>
       }
-      contentClassName="px-0"
-    >
-      <DataTable<Row>
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.key}
-        onRowClick={(r) => onOpen(...idsOf(r))}
-        rowClassName={(r) => (r.kind === "product" ? "bg-surface-2/40" : "")}
-        minWidthClass="min-w-[1100px]"
-        {...cols.tableProps}
-      />
-    </SectionCard>
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.key}
+      onRowClick={(r) => onOpen(...idsOf(r))}
+      rowClassName={(r) => (r.kind === "product" ? "bg-surface-2/40" : "")}
+      minWidthClass="min-w-[1100px]"
+      {...cols.tableProps}
+    />
   );
 }

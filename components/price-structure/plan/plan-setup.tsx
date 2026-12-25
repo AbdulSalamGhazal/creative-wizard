@@ -1,6 +1,5 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { planDates, planDays, type PlanResult } from "@/price-structure/engine/plan";
 import type { Plan, PlanAds, PlanGoal } from "@/price-structure/engine/types";
@@ -12,32 +11,52 @@ import { PlanDates } from "./plan-dates";
 export type Per = "plan" | "day" | "week" | "month";
 export const PER_OPTIONS: readonly Per[] = ["plan", "day", "week", "month"];
 
+/** The plan's dates in the setup row, with how many days they are. */
+export function PlanPeriod({ plan, onChange, extrasExist, readOnly }: { plan: Plan; onChange: (fn: (p: Plan) => Plan) => void; /** Budget holds extra costs a plan with no dates can't count. */ extrasExist: boolean; readOnly: boolean }) {
+  const dates = planDates(plan);
+  const days = planDays(plan);
+  return (
+    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <PlanDates value={dates} disabled={readOnly} onChange={(r) => onChange((p) => ({ ...p, from: r?.from, to: r?.to }))} />
+      <span className="text-xs tabular-nums text-ink-2">{dates ? `${days} ${days === 1 ? "day" : "days"}` : extrasExist ? "30 days. Extra costs need dates." : "30 days"}</span>
+    </span>
+  );
+}
+
+/** What the page's numbers cover: the right end of the setup row. */
+export function PerSwitch({ per, onPer, dated }: { per: Per; onPer: (p: Per) => void; dated: boolean }) {
+  return (
+    <SegmentedControl<Per>
+      ariaLabel="Show numbers for"
+      value={per}
+      onChange={onPer}
+      options={[
+        ...(dated ? [{ value: "plan" as const, label: "Whole plan" }] : []),
+        { value: "day", label: "Day" },
+        { value: "week", label: "Week" },
+        { value: "month", label: dated ? "30 days" : "Month" },
+      ]}
+    />
+  );
+}
+
 /**
- * What the plan starts from: its dates, the orders (or the revenue to reach),
- * and what sets the ad spend (each offer's own ad cost, or the CML to end at).
- * Switching a start point carries today's numbers over, so nothing jumps.
+ * What the plan starts from, at the head of its figures: the orders (or the
+ * revenue to reach), and what sets the ad spend (each offer's own ad cost, or
+ * the CML to end at). Switching a start point carries today's numbers over, so
+ * nothing jumps.
  */
 export function PlanSetup({
   plan,
   result,
-  per,
-  onPer,
   onChange,
-  extrasExist,
   readOnly,
-  actions,
 }: {
   plan: Plan;
   result: PlanResult;
-  per: Per;
-  onPer: (p: Per) => void;
   onChange: (fn: (p: Plan) => Plan) => void;
-  /** Budget holds extra costs a plan with no dates can't count. */
-  extrasExist: boolean;
   readOnly: boolean;
-  actions?: ReactNode;
 }) {
-  const ids = { dates: useId(), goal: useId(), ads: useId() };
   const dates = planDates(plan);
   const days = planDays(plan);
   const goalBy: PlanGoal = plan.goalBy ?? "orders";
@@ -56,10 +75,7 @@ export function PlanSetup({
     }));
 
   return (
-    <div className="flex flex-wrap items-start gap-x-6 gap-y-3 rounded-lg bg-surface shadow-1 p-3">
-      <Field label="Dates" htmlFor={ids.dates} hint={dates ? `${days} ${days === 1 ? "day" : "days"}` : extrasExist ? "30 days. Extra costs need dates." : "30 days"}>
-        <PlanDates id={ids.dates} value={dates} disabled={readOnly} onChange={(r) => onChange((p) => ({ ...p, from: r?.from, to: r?.to }))} />
-      </Field>
+    <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
       <Field
         label="Start from"
         hint={
@@ -101,20 +117,6 @@ export function PlanSetup({
           )}
         </div>
       </Field>
-      <Field label="Show">
-        <SegmentedControl<Per>
-          ariaLabel="Show numbers for"
-          value={per}
-          onChange={onPer}
-          options={[
-            ...(dates ? [{ value: "plan" as const, label: "Whole plan" }] : []),
-            { value: "day", label: "Day" },
-            { value: "week", label: "Week" },
-            { value: "month", label: dates ? "30 days" : "Month" },
-          ]}
-        />
-      </Field>
-      {actions && <div className="ml-auto flex items-center gap-2 self-center">{actions}</div>}
     </div>
   );
 }

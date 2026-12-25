@@ -19,7 +19,7 @@ export function RoasTargetPicker() {
   return (
     <Select value={current?.id ?? ""} disabled={!access.edit} onValueChange={(id) => updateData("data.roasTargetId", (d) => ({ ...d, roasTargetId: id }))}>
       <SelectTrigger size="sm" className="h-8 text-xs" aria-label="Which target drives ROAS for A / B">
-        <span className="text-ink-3">ROAS for A / B:</span>
+        <span className="text-ink-2">ROAS for A / B:</span>
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="end">

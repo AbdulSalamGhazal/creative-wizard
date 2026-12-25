@@ -78,7 +78,7 @@ export function CompareOffersChart({
                 return (
                   <ChartTooltip>
                     <div className="font-medium text-ink" dir="auto">{d.label}</div>
-                    <div className="text-ink-3" dir="auto">{d.product}</div>
+                    <div className="text-ink-2" dir="auto">{d.product}</div>
                     <div className="mt-1 tabular-nums text-ink">{meta.short} {fmt(d.raw)}</div>
                   </ChartTooltip>
                 );
@@ -96,7 +96,7 @@ export function CompareOffersChart({
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-3">
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2">
         {products.map((p) => (
           <span key={p.name} className="inline-flex items-center gap-1">
             <span className="size-2 rounded-full" style={{ background: p.color }} aria-hidden />

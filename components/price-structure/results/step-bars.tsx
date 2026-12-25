@@ -35,11 +35,11 @@ export function StepBars({ bars, signed = false }: { bars: readonly StepBar[]; s
   const pct = (x: number) => ((x - min) / width) * 100;
 
   return (
-    <ul className="space-y-1.5" aria-label="Waterfall">
+    <ul className="@container/steps space-y-2" aria-label="Waterfall">
       {spans.map(({ b, lo, hi }) => (
         <li
           key={b.key}
-          className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm @md/main:grid-cols-[11rem_minmax(0,1fr)_7rem]"
+          className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm @lg/steps:grid-cols-[11rem_minmax(0,1fr)_7rem]"
           title={b.title}
         >
           <span className={cn("truncate", b.strong ? "font-medium" : "text-ink-2")}>{b.label}</span>

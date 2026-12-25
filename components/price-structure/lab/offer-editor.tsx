@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowDown, ArrowUp, CopyPlus, Crosshair, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CopyPlus, GripVertical, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -18,12 +18,12 @@ import { Field, NumberField } from "../fields";
 import { Num } from "../num";
 import { StatusBadge } from "../status-badge";
 import { Chip } from "@/components/ui/chip";
-import { WhatItTakesDialog } from "./what-it-takes";
 
 /**
- * One offer's editor block (brief §6.2): header (number, name, mechanic chip,
- * a status badge per enabled target, ↑ ↓ Duplicate Delete), inputs on the
- * left, the results grid on the right. Clicking or focusing inside selects it.
+ * One offer (Studio, 2026-12-26). Closed it is a row: its name, a status per
+ * enabled target, what the customer pays, its CML and its ROAS; a click opens
+ * it. Open it is the editor: the inputs, then the results under them. One is
+ * open at a time.
  */
 export function OfferEditor({
   index,
@@ -35,6 +35,7 @@ export function OfferEditor({
   onSelect,
   onChange,
   onMove,
+  onDrag,
   onDuplicate,
   onDelete,
   readOnly = false,
@@ -48,13 +49,14 @@ export function OfferEditor({
   onSelect: () => void;
   onChange: (fn: (o: Offer) => Offer) => void;
   onMove: (delta: number) => void;
+  /** The handle is being dragged, or was let go. */
+  onDrag: (on: boolean) => void;
   onDuplicate: () => void;
   onDelete: () => void;
   readOnly?: boolean;
 }) {
   const ids = { name: useId(), type: useId(), coupon: useId(), cpa: useId(), roas: useId(), target: useId(), own: useId(), rate: useId() };
   const [confirm, setConfirm] = useState(false);
-  const [takes, setTakes] = useState(false);
   const settings = data.settings;
   const r = evaluateOffer(product, offer, settings);
   const enabled = data.targets.filter((t) => t.enabled && !METRICS[t.metric].monthly);
@@ -92,19 +94,64 @@ export function OfferEditor({
   const m = offer.mechanic;
   const text = mechanicText(m);
 
+  const statuses = enabled.map((t) => (
+    <span key={t.id} className="inline-flex items-center gap-1 text-xs text-ink-2">
+      {METRICS[t.metric].short}
+      <StatusBadge
+        status={statusAgainst(r, t)}
+        compact
+        title={`${METRICS[t.metric].label}: A ${formatMetric(t.metric, t.a)}, B ${formatMetric(t.metric, t.b)}`}
+      />
+    </span>
+  ));
+  // The ↑ ↓ of the open offer are the keyboard's way to do the same.
+  const handle = !readOnly && count > 1 && (
+    <span
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        onDrag(true);
+      }}
+      onDragEnd={() => onDrag(false)}
+      title="Drag to reorder"
+      aria-hidden
+      className="cursor-grab text-ink-3 active:cursor-grabbing"
+    >
+      <GripVertical className="size-4" />
+    </span>
+  );
+
+  if (!selected) {
+    return (
+      <section id={`offer-${offer.id}`} aria-label={`Offer ${index + 1}: ${offer.name}`} className="flex items-center gap-1 rounded-md bg-surface-2 pl-2 transition-colors hover:bg-surface-3">
+        {handle}
+        <button
+          type="button"
+          aria-expanded={false}
+          onClick={onSelect}
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+        >
+          <span className="min-w-0 max-w-full truncate text-sm font-semibold text-ink" title={text} dir="auto">
+            {offer.name || "Offer"}
+          </span>
+          {statuses}
+          <span className="ml-auto text-xs tabular-nums text-ink-2">
+            {money2(r.paidGross)} SAR · CML <span className={r.margin < 0 ? "text-neg" : undefined}>{pct1(r.margin)}</span> · ROAS {roas2(r.platformRoas)}
+          </span>
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section
       id={`offer-${offer.id}`}
       aria-label={`Offer ${index + 1}: ${offer.name}`}
-      onClick={onSelect}
-      onFocusCapture={onSelect}
-      className={cn(
-        "rounded-lg border bg-surface-2/30 p-3 transition-colors",
-        selected ? "border-brand/60 ring-1 ring-brand/30" : "border-line",
-      )}
+      tabIndex={-1}
+      className="space-y-4 rounded-md bg-surface p-3 outline-none ring-2 ring-module @lg/editor:p-4"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="tabular-nums text-xs text-ink-3">{index + 1}</span>
+        {handle}
         <input
           id={ids.name}
           aria-label="Offer name"
@@ -113,44 +160,31 @@ export function OfferEditor({
           disabled={readOnly}
           onChange={(e) => set("name", e.target.value)}
           placeholder="Offer name"
-          className="h-7 min-w-0 flex-1 basis-40 rounded-md border border-transparent bg-transparent px-1 text-sm font-medium text-ink outline-none transition-colors hover:border-line focus:border-brand"
+          className="h-8 min-w-0 flex-1 basis-40 rounded-md border border-transparent bg-transparent px-1 text-base font-bold text-ink outline-none transition-colors hover:border-line focus:border-brand"
         />
         <Chip title="Mechanic">{text}</Chip>
-        {enabled.map((t) => {
-          const s = statusAgainst(r, t);
-          return (
-            <span key={t.id} className="inline-flex items-center gap-1 text-[11px] text-ink-3">
-              {METRICS[t.metric].short}
-              <StatusBadge
-                status={s}
-                compact
-                title={`${METRICS[t.metric].label}: A ${formatMetric(t.metric, t.a)}, B ${formatMetric(t.metric, t.b)}`}
-              />
-            </span>
-          );
-        })}
+        {statuses}
         {!readOnly && (
-        <span className="ml-auto flex items-center gap-0.5 pointer-coarse:gap-2">
-          <Button type="button" size="icon-xs" variant="ghost" aria-label="Move up" disabled={index === 0} onClick={() => onMove(-1)}>
-            <ArrowUp aria-hidden />
-          </Button>
-          <Button type="button" size="icon-xs" variant="ghost" aria-label="Move down" disabled={index === count - 1} onClick={() => onMove(1)}>
-            <ArrowDown aria-hidden />
-          </Button>
-          <Button type="button" size="icon-xs" variant="ghost" aria-label="Duplicate offer" title="Duplicate" onClick={onDuplicate}>
-            <CopyPlus aria-hidden />
-          </Button>
-          <Button type="button" size="icon-xs" variant="ghost" aria-label="Delete offer" title="Delete" className="text-neg hover:text-neg" onClick={() => setConfirm(true)}>
-            <Trash2 aria-hidden />
-          </Button>
-        </span>
+          <span className="ml-auto flex items-center gap-1 pointer-coarse:gap-2">
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Move up" title="Move up" disabled={index === 0} onClick={() => onMove(-1)}>
+              <ArrowUp aria-hidden />
+            </Button>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Move down" title="Move down" disabled={index === count - 1} onClick={() => onMove(1)}>
+              <ArrowDown aria-hidden />
+            </Button>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Duplicate offer" title="Duplicate" onClick={onDuplicate}>
+              <CopyPlus aria-hidden />
+            </Button>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Delete offer" title="Delete" className="text-neg hover:text-neg" onClick={() => setConfirm(true)}>
+              <Trash2 aria-hidden />
+            </Button>
+          </span>
         )}
       </div>
 
-      <div className="mt-3 grid gap-4 @4xl/editor:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {/* ── Inputs ─────────────────────────────────────────────────────── */}
-        <fieldset disabled={readOnly} className="grid min-w-0 content-start gap-3 @md/editor:grid-cols-2">
-          <Field label="Offer type" htmlFor={ids.type} className="@md/editor:col-span-2">
+        <fieldset disabled={readOnly} className="grid min-w-0 grid-cols-2 items-start gap-3 @lg/editor:grid-cols-4">
+          <Field label="Offer type" htmlFor={ids.type} className="col-span-2">
             <Select value={m.kind} onValueChange={(v) => setKind(v as MechanicKind)}>
               <SelectTrigger id={ids.type} size="sm" className="h-8 w-full text-xs">
                 <SelectValue />
@@ -202,7 +236,7 @@ export function OfferEditor({
               <Field label="Get">
                 <NumberField value={m.get} integer min={1} ariaLabel="Get" onChange={(v) => setMechanic((x) => ({ ...(x as typeof m), get: v }))} />
               </Field>
-              <Field label="Off the extra units %" className="@md/editor:col-span-2">
+              <Field label="Off the extra units %" className="col-span-2">
                 <NumberField value={m.pct} pct unit="%" min={0} max={100} ariaLabel="Off the extra units %" onChange={(v) => setMechanic((x) => ({ ...(x as typeof m), pct: v }))} />
               </Field>
             </>
@@ -217,11 +251,11 @@ export function OfferEditor({
               </Field>
             </>
           )}
-          <Field label="Extra coupon / general discount" hint="On top of the offer" htmlFor={ids.coupon} className="@md/editor:col-span-2">
+          <Field label="Extra coupon / general discount" hint="On top of the offer" htmlFor={ids.coupon} className="col-span-2">
             <NumberField id={ids.coupon} value={offer.couponDiscount} pct unit="%" min={0} max={100} onChange={(v) => set("couponDiscount", v)} />
           </Field>
-          <div className="space-y-1 @md/editor:col-span-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="col-span-2 space-y-1.5 @lg/editor:col-span-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="text-xs text-ink-2">Ad cost</span>
               <SegmentedControl<AdMode>
                 ariaLabel="Ad cost"
@@ -235,11 +269,11 @@ export function OfferEditor({
               />
             </div>
             {offer.adMode === "cpa" ? (
-              <Field label="Cost per placed order" hint={`= ${money2(offer.cpaUsd * settings.usdToSar)} SAR`} htmlFor={ids.cpa}>
+              <Field label="Cost per placed order" hint={`= ${money2(offer.cpaUsd * settings.usdToSar)} SAR`} htmlFor={ids.cpa} className="max-w-xs">
                 <NumberField id={ids.cpa} value={offer.cpaUsd} unit="$" min={0} onChange={(v) => set("cpaUsd", v)} />
               </Field>
             ) : offer.adMode === "roas" ? (
-              <Field label="Platform ROAS" hint="As the ad platform reports it" htmlFor={ids.roas}>
+              <Field label="Platform ROAS" hint="As the ad platform reports it" htmlFor={ids.roas} className="max-w-xs">
                 <NumberField id={ids.roas} value={offer.platformRoas} unit="×" min={0.01} onChange={(v) => set("platformRoas", v)} />
               </Field>
             ) : (
@@ -253,12 +287,13 @@ export function OfferEditor({
                   )
                 }
                 htmlFor={ids.target}
+                className="max-w-xs"
               >
                 <NumberField id={ids.target} value={offer.targetMargin} pct unit="%" min={0} max={95} onChange={(v) => set("targetMargin", v)} />
               </Field>
             )}
           </div>
-          <div className="space-y-1 @md/editor:col-span-2">
+          <div className="col-span-2 space-y-1">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor={ids.own} className="text-xs text-ink-2">
                 Own delivery rate for this offer
@@ -281,44 +316,37 @@ export function OfferEditor({
                 onChange={(v) => set("deliveryRateOverride", v)}
               />
             ) : (
-              <p className="text-[11px] text-ink-3">Using the brand&rsquo;s rate {pct1(settings.deliveryRate)}</p>
+              <p className="text-xs text-ink-2">Using the brand&rsquo;s rate {pct1(settings.deliveryRate)}</p>
             )}
           </div>
           {offer.notes && (
-            <p className="rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] text-ink-2 @md/editor:col-span-2" dir="auto">
+            <p className="col-span-2 rounded-md bg-surface-2 px-3 py-2 text-xs text-ink-2 @lg/editor:col-span-4" dir="auto">
               {offer.notes}
             </p>
           )}
         </fieldset>
 
         {/* ── Results ────────────────────────────────────────────────────── */}
-        <div className="space-y-2 self-start">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-md border border-line bg-surface p-3 text-xs @6xl/editor:grid-cols-3">
-          <Result label="Customer pays" title="What the customer pays for the order, incl. VAT, after all discounts."><Num value={r.paidGross} kind="money2" /></Result>
-          <Result label="Net revenue" title="Customer pays minus VAT."><Num value={r.netRevenue} kind="money2" /></Result>
-          <Result label="CML" title="Clean Money Left: net revenue − COGS − marketing."><Num value={r.profit} kind="money2" /></Result>
-          <Result label="CML %" title="CML ÷ net revenue."><Num value={r.margin} kind="pct2" /></Result>
+        <dl className="grid grid-cols-2 gap-2 @md/editor:grid-cols-3 @xl/editor:grid-cols-5">
+          <Result big label="Customer pays" title="What the customer pays for the order, incl. VAT, after all discounts."><Num value={r.paidGross} kind="money2" /></Result>
+          <Result big label="Net revenue" title="Customer pays minus VAT."><Num value={r.netRevenue} kind="money2" /></Result>
+          <Result big label="CML" title="Clean Money Left: net revenue − COGS − marketing."><Num value={r.profit} kind="money2" /></Result>
+          <Result big label="CML %" title="CML ÷ net revenue."><Num value={r.margin} kind="pct2" /></Result>
+          <Result big label="Platform ROAS" title="What the ad platform shows: customer pays ÷ ad spend per placed order."><Num value={r.platformRoas} kind="roas" /></Result>
+        </dl>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @md/editor:grid-cols-3 @xl/editor:grid-cols-4">
           <Result label="CML / unit" title="CML ÷ units in the order."><Num value={r.profitPerUnit} kind="money2" /></Result>
           <Result label="Effective discount" title="List price − customer pays, as a share of list."><Num value={r.discount} kind="pct1" /></Result>
-          <Result label="Platform ROAS" title="What the ad platform shows: customer pays ÷ ad spend per placed order."><Num value={r.platformRoas} kind="roas" /></Result>
-          <Result label="Accountant ROAS" title="Net revenue (ex VAT, delivered) ÷ marketing."><Num value={r.accountantRoas} kind="roas" /></Result>
+          <Result label="COGS %" title="Product cost ÷ net revenue."><Num value={r.cogsPct} kind="pct2" /></Result>
           <Result label="Ad cost %" title="marketing ÷ net revenue = 1 ÷ accountant ROAS."><Num value={r.adCostPct} kind="pct2" /></Result>
-          <Result
-            label="ROAS for A / B"
-            title={needed ? `Platform ROAS needed for ${needed.text}` : "Turn on a CML target at the top of the page"}
-          >
+          <Result label="Accountant ROAS" title="Net revenue (ex VAT, delivered) ÷ marketing."><Num value={r.accountantRoas} kind="roas" /></Result>
+          <Result label="ROAS for A / B" title={needed ? `Platform ROAS needed for ${needed.text}` : NO_TARGET}>
             {needed ? <span className="tabular-nums">{roas2(needed.a.roas)} / {roas2(needed.b.roas)}</span> : "—"}
           </Result>
-          <Result label="Most per order for A / B" title={needed ? `The most one placed order may cost in ads for ${needed.text}` : "Turn on a CML target at the top of the page"}>
+          <Result label="Most per order for A / B" title={needed ? `The most one placed order may cost in ads for ${needed.text}` : NO_TARGET}>
             {needed ? <span className="tabular-nums">{usd2(needed.a.maxCpaUsd)} / {usd2(needed.b.maxCpaUsd)}</span> : "—"}
           </Result>
-          <Result label="COGS %" title="Product cost ÷ net revenue."><Num value={r.cogsPct} kind="pct2" /></Result>
         </dl>
-        <Button type="button" size="xs" variant="ghost" className="text-brand hover:text-brand" onClick={() => setTakes(true)}>
-          <Crosshair aria-hidden /> What it takes to reach the target
-        </Button>
-        </div>
-      </div>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
@@ -331,17 +359,17 @@ export function OfferEditor({
         confirmLabel="Delete offer"
         onConfirm={onDelete}
       />
-      <WhatItTakesDialog open={takes} onOpenChange={setTakes} product={product} offer={offer} data={data} />
     </section>
   );
 }
 
-function Result({ label, title, children }: { label: string; title: string; children: React.ReactNode }) {
+const NO_TARGET = "Turn on a CML target above";
+
+function Result({ label, title, big = false, children }: { label: string; title: string; big?: boolean; children: React.ReactNode }) {
   return (
-    <div className="min-w-0" title={title}>
-      <dt className="text-[11px] leading-tight text-ink-3">{label}</dt>
-      <dd className="text-sm text-ink">{children}</dd>
+    <div className={cn("min-w-0", big && "rounded-md bg-module-soft px-3 py-2.5")} title={title}>
+      <dt className="text-xs leading-tight text-ink-2">{label}</dt>
+      <dd className={cn("text-ink", big ? "mt-1 text-lg font-bold leading-tight tracking-tight" : "text-sm font-semibold")}>{children}</dd>
     </div>
   );
 }
-

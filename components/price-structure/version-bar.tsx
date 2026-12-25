@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, CircleCheckBig, Columns3, CopyPlus, Eye, Loader2, Pencil, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,20 +15,22 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { VersionRow } from "@/db/queries/price-structure";
 import { toastActionFailure } from "@/lib/action-toast";
+import { monthDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ClashDialog, CompareDialog, DeleteScenarioDialog, MakeLiveDialog, NewScenarioDialog, RenameDialog } from "./setup-dialogs";
+import { SetupBarSkeleton } from "./lab/lab-skeleton";
 import { useVersion, type SaveState } from "./version-provider";
 
 type Window = "new" | "rename" | "delete" | "live" | "compare";
 
 /**
- * The module's header control (2026-12-25): which setup is open, live or a
- * scenario, and everything done to one. Sits in every page header's right
- * slot beside the save status. There is no Settings button (2026-12-05): VAT
- * is fixed at 15% with prices including it, and the USD → SAR and delivery
- * rates are the brand's, set on Admin → Brands.
+ * The module's setup row (2026-12-25): which setup is open, live or a
+ * scenario, and everything done to one, then the save status. Under the title
+ * of the Lab and Plan, which add their own controls to it. There is no
+ * Settings button (2026-12-05): VAT is fixed at 15% with prices including it,
+ * and the USD → SAR and delivery rates are the brand's, set on Admin → Brands.
  */
-export function VersionBar() {
+export function SetupBar({ children, tools }: { children?: ReactNode; tools?: ReactNode }) {
   const { access, versions, open, stored, live, saveState, switchTo, create, retry } = useVersion();
   const [window, setWindow] = useState<Window | null>(null);
   const scenarios = versions.filter((v) => v.id !== live?.id);
@@ -46,6 +48,9 @@ export function VersionBar() {
     toast.success(`Saved “${res.version.name}”`);
     switchTo(res.version.id);
   };
+
+  // The tab is still settling on a setup: no name to show, nothing to say about saving.
+  if (!open) return <SetupBarSkeleton />;
 
   const item = (v: VersionRow) => (
     <DropdownMenuItem key={v.id} onSelect={() => v.id !== open?.id && switchTo(v.id)} className="items-start text-xs">
@@ -65,34 +70,27 @@ export function VersionBar() {
   );
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      {access.edit || access.live ? (
-        <SaveStatus state={saveState} onRetry={retry} />
-      ) : (
-        <span className="inline-flex items-center gap-1 text-[11px] text-ink-3" title="You can open every page; editing needs the Edit permission.">
-          <Eye className="size-3" aria-hidden /> Read-only
-        </span>
-      )}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" size="sm" variant="outline" className="h-8 max-w-[18rem] text-xs" aria-label={`Setup: ${open?.name ?? ""}${isLive ? ", live" : ""}`}>
+          <Button type="button" variant="secondary" className="max-w-full rounded-full pl-2 pr-4 sm:max-w-[22rem]" aria-label={`Setup: ${open?.name ?? ""}${isLive ? ", live" : ""}`}>
             {isLive ? <Chip tone="pos">Live</Chip> : <Chip>Scenario</Chip>}
             <span className="truncate" dir="auto">
               {open?.name ?? "Setup"}
             </span>
-            <ChevronDown className="text-ink-3" aria-hidden />
+            <ChevronDown className="opacity-60" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-2rem))]">
+        <DropdownMenuContent align="start" className="w-[min(18rem,calc(100vw-2rem))]">
           {live && (
             <>
-              <DropdownMenuLabel className="text-[11px] font-normal text-ink-3">Live</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-[11px] font-normal text-ink-2">Live</DropdownMenuLabel>
               {item(live)}
             </>
           )}
           {scenarios.length > 0 && (
             <>
-              <DropdownMenuLabel className="text-[11px] font-normal text-ink-3">Scenarios</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-[11px] font-normal text-ink-2">Scenarios</DropdownMenuLabel>
               {scenarios.map(item)}
             </>
           )}
@@ -110,7 +108,7 @@ export function VersionBar() {
           {stored && (mayRename || access.edit || (access.live && !isLive)) && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="truncate text-[11px] font-normal text-ink-3" dir="auto">
+              <DropdownMenuLabel className="truncate text-[11px] font-normal text-ink-2" dir="auto">
                 {stored.name}
               </DropdownMenuLabel>
               {!isLive && access.live && (
@@ -137,6 +135,26 @@ export function VersionBar() {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {children}
+      {stored && (isLive || stored.updatedByName) && (
+        <span className="hidden text-xs text-ink-2 @3xl/main:inline">
+          {isLive && `live since ${monthDay(stored.liveSince!.slice(0, 10))}`}
+          {isLive && stored.updatedByName && " · "}
+          {stored.updatedByName && (
+            <>
+              saved by <bdi>{stored.updatedByName}</bdi>
+            </>
+          )}
+        </span>
+      )}
+      {access.edit || access.live ? (
+        <SaveStatus state={saveState} onRetry={retry} />
+      ) : (
+        <span className="inline-flex items-center gap-1 text-xs text-ink-2" title="You can open every page; editing needs the Edit permission.">
+          <Eye className="size-3.5" aria-hidden /> Read-only
+        </span>
+      )}
+      {tools && <div className="ml-auto flex flex-wrap items-center gap-2">{tools}</div>}
       <NewScenarioDialog {...show("new")} />
       <RenameDialog {...show("rename")} />
       <DeleteScenarioDialog {...show("delete")} />
@@ -147,10 +165,25 @@ export function VersionBar() {
   );
 }
 
+/** "Compare setups" as the Lab's own button; the setup menu holds it on every page. */
+export function CompareSetupsButton() {
+  const { versions } = useVersion();
+  const [open, setOpen] = useState(false);
+  if (versions.length < 2) return null;
+  return (
+    <>
+      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+        <Columns3 aria-hidden /> Compare setups
+      </Button>
+      <CompareDialog open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
 const STATUS: Record<SaveState, { text: string; icon: React.ReactNode; className: string }> = {
-  saved: { text: "Saved", icon: <Check className="size-3" aria-hidden />, className: "text-ink-3" },
-  dirty: { text: "Saving…", icon: <Loader2 className="size-3 animate-spin" aria-hidden />, className: "text-ink-3" },
-  saving: { text: "Saving…", icon: <Loader2 className="size-3 animate-spin" aria-hidden />, className: "text-ink-3" },
+  saved: { text: "Saved", icon: <Check className="size-3" aria-hidden />, className: "text-ink-2" },
+  dirty: { text: "Saving…", icon: <Loader2 className="size-3 animate-spin" aria-hidden />, className: "text-ink-2" },
+  saving: { text: "Saving…", icon: <Loader2 className="size-3 animate-spin" aria-hidden />, className: "text-ink-2" },
   retrying: {
     text: "Couldn't save, retrying",
     icon: <RefreshCw className="size-3 animate-spin" aria-hidden />,
@@ -172,14 +205,14 @@ function SaveStatus({ state, onRetry }: { state: SaveState; onRetry: () => void 
       <button
         type="button"
         onClick={onRetry}
-        className={cn("inline-flex items-center gap-1 text-[11px] underline-offset-2 hover:underline", meta.className)}
+        className={cn("inline-flex items-center gap-1 text-xs underline-offset-2 hover:underline", meta.className)}
       >
         {content} · retry
       </button>
     );
   }
   return (
-    <span role="status" aria-live="polite" className={cn("inline-flex items-center gap-1 text-[11px]", meta.className)}>
+    <span role="status" aria-live="polite" className={cn("inline-flex items-center gap-1 text-xs", meta.className)}>
       {content}
     </span>
   );

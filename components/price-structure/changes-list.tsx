@@ -25,7 +25,7 @@ export function ChangesList({ changes, fromLabel, toLabel }: { changes: readonly
                 </span>
                 <span className="inline-flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 tabular-nums">
                   <span className="sr-only">{fromLabel}</span>
-                  <span className="break-words text-ink-3" dir="auto">{c.from}</span>
+                  <span className="break-words text-ink-2" dir="auto">{c.from}</span>
                   <ArrowRight className="size-3 shrink-0 self-center text-ink-3" aria-hidden />
                   <span className="sr-only">{toLabel}</span>
                   <span className="break-words text-ink" dir="auto">{c.to}</span>

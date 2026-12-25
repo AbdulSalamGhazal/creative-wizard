@@ -28,21 +28,21 @@ export interface RiyalRow {
 export function RiyalBars({ rows, mode, className }: { rows: readonly RiyalRow[]; mode: "pct" | "sar"; className?: string }) {
   const maxSar = Math.max(1, ...rows.map((r) => Math.max(r.netRevenue, sumPositive(r))));
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("@container/riyal space-y-2.5 @md/riyal:space-y-1.5", className)}>
       {rows.map((row) => {
         const denom = mode === "pct" ? Math.max(sumPositive(row), 1e-9) : maxSar;
         return (
-          <div key={row.key} className="flex items-center gap-2.5">
-            <div className="w-36 shrink-0 text-right text-[11px] leading-tight sm:w-44">
+          <div key={row.key} className="flex flex-col gap-1 @md/riyal:flex-row @md/riyal:items-center @md/riyal:gap-2.5">
+            <div className="flex min-w-0 items-baseline gap-2 text-xs leading-tight @md/riyal:block @md/riyal:w-44 @md/riyal:shrink-0 @md/riyal:text-right">
               <span className={cn("inline-flex max-w-full items-center justify-end gap-1.5", row.emphasis ? "font-medium text-ink" : "text-ink-2")}>
                 {row.color && <span className="size-2 shrink-0 rounded-full" style={{ background: row.color }} aria-hidden />}
                 <span className="truncate" dir="auto" title={row.label}>
                   {row.label}
                 </span>
               </span>
-              {row.sublabel && <span className="block truncate text-[10px] text-ink-2">{row.sublabel}</span>}
+              {row.sublabel && <span className="block min-w-0 truncate text-[11px] text-ink-2">{row.sublabel}</span>}
             </div>
-            <div className={cn("flex h-6 flex-1 overflow-hidden rounded-md bg-surface-2", row.emphasis && "h-7")} role="img" aria-label={ariaOf(row)}>
+            <div className={cn("flex h-6 w-full overflow-hidden rounded-md bg-surface-2", row.emphasis && "h-7", "@md/riyal:w-auto @md/riyal:flex-1")} role="img" aria-label={ariaOf(row)}>
               {segments(row).map(({ part, sar, label, color }) => {
                 if (!(sar > 0)) return null;
                 const frac = sar / denom;
@@ -62,7 +62,7 @@ export function RiyalBars({ rows, mode, className }: { rows: readonly RiyalRow[]
           </div>
         );
       })}
-      <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-[11px] text-ink-3">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-ink-2">
         {PARTS.map((part) => (
           <span key={part} className="inline-flex items-center gap-1">
             <span className="size-2 rounded-sm" style={{ background: PART_COLOR[part] }} aria-hidden />

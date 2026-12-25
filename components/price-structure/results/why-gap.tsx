@@ -1,4 +1,5 @@
 import Link from "@/components/nav/link";
+import { cn } from "@/lib/utils";
 import type { BridgeStep } from "@/price-structure/actual/engine";
 import type { ResultsModel } from "@/price-structure/actual/results";
 import { money0 } from "@/price-structure/format";
@@ -39,6 +40,8 @@ const BECAUSE: Partial<Record<BridgeStep["key"], [worse: string, better: string]
   notInPlan: ["products outside the plan lost money", "products outside the plan sold"],
 };
 
+const TITLE = "From the plan to what happened";
+
 /** The biggest step that pushed the same way as the whole gap. */
 function biggestReason(steps: readonly BridgeStep[]): { gap: number; step: BridgeStep | null } {
   const at = (k: BridgeStep["key"]) => steps.find((s) => s.key === k)?.value ?? 0;
@@ -47,16 +50,18 @@ function biggestReason(steps: readonly BridgeStep[]): { gap: number; step: Bridg
   return { gap, step: same.sort((a, b) => Math.abs(b.value) - Math.abs(a.value))[0] ?? null };
 }
 
+/** Whether this card has something to say: no plan and a missing cost are said elsewhere. */
+export const explainsGap = (model: ResultsModel) => model.bridgeUnavailable !== "no-plan" && model.bridgeUnavailable !== "incomplete";
+
 /** From the plan's CML to the real one, step by step, the biggest reason said first. */
 export function WhyGap({ model }: { model: ResultsModel }) {
-  // Why there is none is already said: no plan, a missing cost, or no ads yet.
-  if (model.bridgeUnavailable === "no-plan" || model.bridgeUnavailable === "incomplete") return null;
+  if (!explainsGap(model)) return null;
   if (!model.bridge) {
     return (
-      <SectionCard title="Why it differs from the plan">
+      <SectionCard title={TITLE}>
         <p className="text-sm text-ink-2">
           Nothing sold the way the plan sells it.{" "}
-          <Link href="/price-structure/lab" className="text-brand hover:underline">
+          <Link href="/price-structure/lab" className="text-module-ink hover:underline">
             Check the products&rsquo; Store links in the Lab
           </Link>
         </p>
@@ -75,13 +80,15 @@ export function WhyGap({ model }: { model: ResultsModel }) {
     strong: s.key === "actual",
   }));
   return (
-    <SectionCard title="Why it differs from the plan" subtitle="SAR">
-      <p className="mb-3 text-sm text-ink">
+    <SectionCard title={TITLE} subtitle="CML in SAR">
+      <p className="mb-4 text-base font-semibold text-ink">
         {Math.round(gap) === 0 ? (
           "CML is on plan."
         ) : (
           <>
-            CML is <span className="font-medium tabular-nums">{money0(Math.abs(gap))} SAR</span> {gap < 0 ? "under" : "over"} the plan
+            CML is <span className={cn("tabular-nums", gap < 0 ? "text-behind" : "text-ahead")}>
+              {money0(Math.abs(gap))} SAR {gap < 0 ? "under" : "over"} the plan
+            </span>
             {because && step && (
               <>
                 , mostly because {because} (<span className="tabular-nums">{step.value > 0 ? "+" : ""}{money0(step.value)}</span>)

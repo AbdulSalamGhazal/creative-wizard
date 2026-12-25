@@ -3,13 +3,15 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Banknote, Coins, Gauge, Megaphone, Package, Percent, Target as TargetIcon } from "lucide-react";
+import { Banknote, Boxes, Coins, Gauge, Megaphone, Package, PackageCheck, Target as TargetIcon } from "lucide-react";
 import Link from "@/components/nav/link";
 import { MetricCard } from "@/components/overview/metric-card";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { cn } from "@/lib/utils";
 import { blend, roasFor } from "@/price-structure/engine/blend";
 import { METRICS } from "@/price-structure/engine/metrics";
 import { computePlan, planDates, planExtraPerDay, planOf, planSells } from "@/price-structure/engine/plan";
@@ -21,11 +23,12 @@ import { LADDER_COLOR, productColor } from "../palette";
 import { PsPageHeader } from "../ps-page-header";
 import { RiyalBars, type RiyalRow } from "../riyal-bars";
 import { RoasTargetPicker } from "../roas-target-picker";
-import { SectionCard } from "../section-card";
+import { LeadFigure, SectionCard } from "../section-card";
 import { useVersion } from "../version-provider";
 import { useViewPref } from "../view-prefs";
 import { PlanBreakdown } from "./plan-breakdown";
-import { PER_OPTIONS, PlanSetup, type Per } from "./plan-setup";
+import { PlanBodySkeleton } from "./plan-skeleton";
+import { PER_OPTIONS, PerSwitch, PlanPeriod, PlanSetup, type Per } from "./plan-setup";
 import { RoasLadder, type LadderMark } from "./roas-ladder";
 import { CommitToBudget, BudgetDrift, type BudgetSide } from "./commit-to-budget";
 import { SalesMix } from "./sales-mix";
@@ -50,7 +53,14 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
     [updateData, planId],
   );
 
-  if (!version || !data) return <PsPageHeader title="Plan" info={INTRO} />;
+  if (!version || !data) {
+    return (
+      <>
+        <PsPageHeader title="Plan" info={INTRO} />
+        <PlanBodySkeleton />
+      </>
+    );
+  }
   const labHref = `/price-structure/lab${v ? `?v=${v}` : ""}`;
   if (data.products.length === 0) {
     return (
@@ -123,9 +133,14 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
 
   return (
     <>
-      <PsPageHeader title="Plan" info={INTRO} />
+      <PsPageHeader
+        title="Plan"
+        info={INTRO}
+        action={<CommitToBudget budget={budget} plan={plan} result={result} usdToSar={s.usdToSar} />}
+        bar={<PlanPeriod plan={plan} onChange={setPlan} extrasExist={extras.length > 0} readOnly={!access.edit} />}
+        tools={<PerSwitch per={per} onPer={setPer} dated={dates !== null} />}
+      />
       <OtherPlans data={data} current={plan} setupName={version.name} />
-      <PlanSetup plan={plan} result={result} per={per} onPer={setPer} onChange={setPlan} extrasExist={extras.length > 0} readOnly={!access.edit} actions={<CommitToBudget budget={budget} plan={plan} result={result} usdToSar={s.usdToSar} />} />
       <BudgetDrift budget={budget} plan={plan} result={result} usdToSar={s.usdToSar} />
       {result.outOfReach && (
         <Callout tone="neg" size="md">
@@ -137,88 +152,101 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
           This mix brings {money0(b.gross * result.days)} SAR, not {money0(plan.revenueGoal ?? 0)}: every order is typed. Give a product a share instead.
         </Callout>
       )}
-      {/* The two targets lead, with what they leave beside them. */}
-      <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-3">
-        <MetricCard
-          label={`Revenue ${perLabel}`}
-          value={`${money0(b.gross * mult)} SAR`}
-          icon={Banknote}
-          hideBreakdown
-          caption="incl. VAT"
-          footer={<span className="tabular-nums">Net revenue {money0(b.netRevenue * mult)}</span>}
-        />
-        <MetricCard
-          label={`Ad spend ${perLabel}`}
-          value={usd0((b.adSpend / s.usdToSar) * mult)}
-          icon={Megaphone}
-          hideBreakdown
-          caption={<span className="tabular-nums">{money0(b.adSpend * mult)} SAR</span>}
-          footer={<span className="tabular-nums">{sells ? `${usd2(b.cpaUsd)} per order · ${pct1(b.marketingPct)} of net revenue` : "—"}</span>}
-        />
-        <MetricCard
-          label="CML"
-          value={sells ? pct1(b.margin) : "—"}
-          icon={Percent}
-          hideBreakdown
-          caption="of net revenue"
-          footer={<span className="tabular-nums">{sells ? `COGS ${pct1(b.cogsPct)}${result.extra > 0 ? ` · extra costs ${pct1(result.extraPct)}` : ""}` : "—"}</span>}
-        />
+      <div className="grid items-start gap-4 @4xl/main:grid-cols-12">
+        <SectionCard className="min-w-0 @4xl/main:col-span-8" title="What the plan asks for" subtitle={perLabel} contentClassName="space-y-4">
+          <PlanSetup plan={plan} result={result} onChange={setPlan} readOnly={!access.edit} />
+          {/* The two targets lead, the six numbers behind them under. */}
+          <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-2">
+            <LeadFigure>
+              <MetricCard
+                variant="quiet"
+                label="Revenue target"
+                value={`${money0(b.gross * mult)} SAR`}
+                icon={Banknote}
+                hideBreakdown
+                caption="incl. VAT"
+                footer={<span className="tabular-nums">Net revenue {money0(b.netRevenue * mult)}</span>}
+              />
+            </LeadFigure>
+            <LeadFigure>
+              <MetricCard
+                variant="quiet"
+                label="Spend target"
+                value={usd0((b.adSpend / s.usdToSar) * mult)}
+                icon={Megaphone}
+                hideBreakdown
+                aside={
+                  <Chip tone={sells && b.margin < 0 ? "neg" : "brand"} className="tabular-nums" title="CML ÷ net revenue">
+                    CML {sells ? pct1(b.margin) : "—"}
+                  </Chip>
+                }
+                caption={<span className="tabular-nums">{money0(b.adSpend * mult)} SAR</span>}
+                footer={<span className="tabular-nums">{sells ? `${usd2(b.cpaUsd)} per order · ${pct1(b.marketingPct)} of net revenue` : "—"}</span>}
+              />
+            </LeadFigure>
+          </div>
+          <div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-3">
+            <MetricCard size="sm" variant="quiet" label="Orders" value={num2(Math.round(b.orders * mult * 10) / 10)} icon={Package} hideBreakdown />
+            <MetricCard size="sm" variant="quiet" label="Delivered" value={money0(b.delivered * mult)} icon={PackageCheck} hideBreakdown />
+            <MetricCard size="sm" variant="quiet" label="Units" value={money0(b.units * mult)} icon={Boxes} hideBreakdown />
+            <MetricCard
+              size="sm"
+              variant="quiet"
+              label="CML"
+              value={`${money0(b.profit * mult)} SAR`}
+              icon={Coins}
+              hideBreakdown
+              footer={
+                result.extra > 0 ? (
+                  <Link href="/budget/costs" className="tabular-nums hover:text-ink hover:underline">
+                    after {money0(result.extra * mult)} extra costs
+                  </Link>
+                ) : undefined
+              }
+            />
+            <MetricCard size="sm" variant="quiet" label="Blended ROAS" value={sells ? roas2(b.platformRoas) : "—"} icon={Gauge} hideBreakdown footer={sells ? <span className="tabular-nums">Accountant {roas2(b.accountantRoas)}</span> : undefined} />
+            <MetricCard
+              size="sm"
+              variant="quiet"
+              label="ROAS needed, A / B"
+              value={target && sells ? `${roas2(roasA)} / ${roas2(roasB)}` : "—"}
+              icon={TargetIcon}
+              hideBreakdown
+              footer={
+                target ? (
+                  `${short} ${formatMetric(target.metric, target.a)} / ${formatMetric(target.metric, target.b)}`
+                ) : (
+                  <Link href={labHref} className="text-module-ink hover:underline">
+                    Set a CML target
+                  </Link>
+                )
+              }
+            />
+          </div>
+        </SectionCard>
+        {sells && (
+          <div className="min-w-0 space-y-4 @4xl/main:col-span-4">
+            <RiyalCard rows={riyalRows} />
+            <RoasLadder
+              title="ROAS ladder"
+              info="The ROAS the ad platforms report for the whole account. Below target A the plan misses it."
+              actions={<RoasTargetPicker />}
+              marks={marks}
+              targetA={target ? roasA : null}
+            />
+          </div>
+        )}
       </div>
-      <div className="grid grid-cols-2 gap-3 @4xl/main:grid-cols-4">
-        <MetricCard
-          size="sm"
-          label={`CML ${perLabel}`}
-          value={`${money0(b.profit * mult)} SAR`}
-          icon={Coins}
-          hideBreakdown
-          footer={
-            result.extra > 0 ? (
-              <Link href="/budget/costs" className="tabular-nums hover:text-ink hover:underline">
-                after {money0(result.extra * mult)} extra costs
-              </Link>
-            ) : undefined
-          }
-        />
-        <MetricCard
-          size="sm"
-          label={`Orders ${perLabel}`}
-          value={num2(Math.round(b.orders * mult * 10) / 10)}
-          icon={Package}
-          hideBreakdown
-          footer={<span className="tabular-nums">{`${money0(b.delivered * mult)} delivered · ${money0(b.units * mult)} units`}</span>}
-        />
-        <MetricCard size="sm" label="Blended ROAS" value={sells ? roas2(b.platformRoas) : "—"} icon={Gauge} hideBreakdown footer={sells ? <span className="tabular-nums">Accountant {roas2(b.accountantRoas)}</span> : undefined} />
-        <MetricCard
-          size="sm"
-          label="ROAS needed, A / B"
-          value={target && sells ? `${roas2(roasA)} / ${roas2(roasB)}` : "—"}
-          icon={TargetIcon}
-          hideBreakdown
-          footer={
-            target ? (
-              `${short} ${formatMetric(target.metric, target.a)} / ${formatMetric(target.metric, target.b)}`
-            ) : (
-              <Link href={labHref} className="text-brand hover:underline">
-                Set a CML target
-              </Link>
-            )
-          }
-        />
+      <div className="grid items-start gap-4 @4xl/main:grid-cols-12">
+        <div className={cn("min-w-0", sells ? "@4xl/main:col-span-5" : "@4xl/main:col-span-12")}>
+          <SalesMix plan={plan} products={data.products} settings={s} result={result} mult={mult} perLabel={perLabel} onChange={setPlan} readOnly={!access.edit} />
+        </div>
+        {sells && (
+          <div className="min-w-0 @4xl/main:col-span-7">
+            <PlanBreakdown result={result} products={data.products} settings={s} mult={mult} perLabel={perLabel} />
+          </div>
+        )}
       </div>
-      <SalesMix plan={plan} products={data.products} settings={s} result={result} mult={mult} perLabel={perLabel} onChange={setPlan} readOnly={!access.edit} />
-      {sells && (
-        <>
-          <PlanBreakdown result={result} products={data.products} settings={s} mult={mult} perLabel={perLabel} />
-          <RiyalCard rows={riyalRows} />
-          <RoasLadder
-            title="ROAS ladder"
-            info="The ROAS the ad platforms report for the whole account. Below target A the plan misses it."
-            actions={<RoasTargetPicker />}
-            marks={marks}
-            targetA={target ? roasA : null}
-          />
-        </>
-      )}
     </>
   );
 }
@@ -250,10 +278,10 @@ function OtherPlans({ data, current, setupName }: { data: VersionData; current: 
             This setup also holds the plan &ldquo;<bdi>{p.name}</bdi>&rdquo;. A setup has one plan now.
           </span>
           <span className="flex gap-2">
-            <Button type="button" size="xs" variant="outline" disabled={busy} onClick={() => void save(p)}>
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void save(p)}>
               Save as scenario
             </Button>
-            <Button type="button" size="xs" variant="ghost" disabled={busy} onClick={() => drop(p.id)}>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => drop(p.id)}>
               Remove
             </Button>
           </span>

@@ -93,7 +93,7 @@ so links and comment anchors keep resolving).
 - **An offer's ad cost is set one of three ways** (`adMode`): cost per order,
   ROAS, or "Reach the target" (`target` + `targetMargin`), where the ROAS
   follows from the CML % and moves with the price. A target even no ads can
-  reach spends nothing and says so (`missesWithoutAds`). "What it takes"
+  reach spends nothing and says so (`missesWithoutAds`). "What would it take"
   moves the other levers against the ad cost as it stands (`withFixedAdCost`).
 - **Try prices is not part of the setup**: the prices a person compares stay
   in their browser; "Use this price" is what writes. One unit at full price,
@@ -228,11 +228,12 @@ so links and comment anchors keep resolving).
   `pricingResults` → `price-structure/actual/results.ts`; user decisions
   2026-12-25). It merges CML and Plan · vs actual: CML % and net revenue
   first, the plan beside each figure (better blue, worse amber), COGS and
-  marketing shares, CML SAR and orders; CML % by day with the plan dashed;
-  a table by day, week or month; the products; "Why it differs from the plan",
-  one sentence naming the biggest reason that pushed the same way, over the
-  steps from the planned CML to the real one; and one closed section for VAT,
-  lost and open orders. It has no setup picker.
+  marketing shares, extra costs, CML SAR and orders; CML % by day with the
+  plan dashed; a table by day, week or month; the products; "From the plan to
+  what happened", one sentence naming the biggest reason that pushed the same
+  way, over the steps from the planned CML to the real one, beside the steps
+  from the store's total to net revenue; and one closed section for open
+  orders. It has no setup picker.
   - **Each day is held against the setup that was LIVE that day**
     (`ps_live_periods`; days before the first record use the first one), over
     that setup's own plan dates; "Current plan" (`?against=now`) reads the
@@ -294,7 +295,7 @@ so links and comment anchors keep resolving).
   INSIDE its Suspense so entering the module shows its own skeleton, not the
   Dashboard's, R-076); bootstrap, open and poll need any grant. The client
   only mirrors this — a viewer sees every field disabled (one `fieldset` per
-  editing surface), can still try prices and open "What it takes", and the
+  editing surface), can still try prices and read "What would it take", and the
   save status reads "Read-only".
 - **Count metrics stay counts**: orders per month, orders in a period, units,
   days are integers at the field (`integer` NumberField) and in the schema.
@@ -316,7 +317,27 @@ so links and comment anchors keep resolving).
   stores. An offer's own "delivery rate for this offer" override stays (it
   is the offer's, not a setting).
 
+- **How the pages are arranged** (Studio, 2026-12-26; drawings 17–19 in
+  `redesign/approach-c/`). Every page: `PsPageHeader` (title, one action), the
+  setup row (`SetupBar`: the setup pill, the page's own controls, the save
+  status), then the trial strip. **Lab**: products and the price-to-CML
+  waterfall on the left; targets, tried prices and offers on the right, the
+  open offer editing in place; then all offers, the riyal bars beside Compare
+  offers, How it's calculated beside What would it take. On a phone the
+  waterfall follows the offers. **Plan**: what the plan asks for (two lead
+  figures, six quiet ones) beside the riyal bars and the ROAS ladder; who
+  sells what beside the per-offer table; Commit to Budget is the header's
+  action. **Results**: What was really kept, with "CML is held back" beside it
+  while a cost is missing; then the chart, the two tables and the two walks.
+  A tab still settling on its setup shows the page's body skeleton
+  (`LabBodySkeleton`, `PlanBodySkeleton`), the same one its `loading.tsx` uses.
+
 ## History and rationale
+
+- **2026-12-26 — the Studio arrangement.** Layout only: no figure, action,
+  grant or URL changed. "What it takes" was a window and is now the drawn
+  card; the tried prices are cards, not a table; opening an offer moves the
+  keyboard into its editor, since the row that was pressed is replaced by it.
 
 - **2026-12-25 (step 2) — Results, a dated plan, Commit to Budget.** CML and
   Plan · vs actual answered one question from two pages, and the plan was a

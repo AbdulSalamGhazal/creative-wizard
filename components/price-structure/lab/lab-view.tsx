@@ -19,17 +19,20 @@ import { StoreProductPicker } from "@/components/store/store-product-picker";
 import { productColor } from "../palette";
 import { RiyalBars, type RiyalRow } from "../riyal-bars";
 import { SectionCard } from "../section-card";
+import { CompareSetupsButton } from "../version-bar";
 import { useVersion } from "../version-provider";
 import { useViewPref } from "../view-prefs";
 import { CompareOffersChart } from "./compare-offers-chart";
 import { HowCalculated } from "./how-calculated";
+import { LabBodySkeleton } from "./lab-skeleton";
 import { OfferWaterfall } from "./offer-waterfall";
 import { OffersCard } from "./offers-card";
 import { orderedOffers, OffersTable, type CostView, type Grouping } from "./offers-table";
 import { PriceTryout } from "./price-tryout";
-import { ProductCard, type StoreProduct } from "./product-card";
+import { ProductDetails, type StoreProduct } from "./product-card";
 import { ProductList } from "./product-list";
 import { TargetsEditor } from "./targets-editor";
+import { WhatItTakes } from "./what-it-takes";
 
 const BASE = "/price-structure/lab";
 const INFO = "Try prices and offers and see at once what is left and how much you can spend on ads. Money is per delivered order.";
@@ -43,8 +46,9 @@ const showOffer = (offerId: string) =>
 
 /**
  * The Lab (2026-12-25): Overview, Products & offers and Targets on one page.
- * Targets first, then one product (its cost, prices tried side by side, its
- * offers and how a number is made), then every offer of the setup together.
+ * Since Studio (2026-12-26): the products beside the targets, the prices tried
+ * side by side and the offers; then every offer of the setup together, and how
+ * the open one is made.
  * The selection lives in the PATH (`/lab/:productId/:offerId`), so a link
  * lands on an offer; changing it here is a presentation-only shallow push
  * (D12): the data is already in the tab.
@@ -225,8 +229,10 @@ export function LabView({
 
   return (
     <>
-      <PsPageHeader title="Lab" info={INFO} />
-      {!version || !evaluated ? null : products.length === 0 ? (
+      <PsPageHeader title="Lab" info={INFO} action={<CompareSetupsButton />} />
+      {!version || !evaluated ? (
+        <LabBodySkeleton />
+      ) : products.length === 0 ? (
         <EmptyState
           title="No products yet"
           hint={access.edit ? "Pick one from Store. Its name and cost come with it; you set the price and the offers." : "Someone with the Edit permission adds the first product."}
@@ -242,34 +248,51 @@ export function LabView({
         />
       ) : (
         <>
-          <TargetsEditor />
-          <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
-            <ProductList
-              products={products}
-              selectedId={product?.id ?? null}
-              onSelect={(pid) => select(pid, products.find((p) => p.id === pid)?.offers[0]?.id)}
-              onAdd={access.edit ? (o) => pick(o.id) : null}
-              addable={free}
-            />
+          {/* Wide: the products (and what the open offer leaves) beside the
+              editor. Narrow: one column, that picture after the offers. */}
+          <div className="grid items-start gap-4 @4xl/main:grid-cols-12">
+            <div className="contents @4xl/main:col-span-5 @4xl/main:flex @4xl/main:flex-col @4xl/main:gap-4">
+              <div className="order-1 min-w-0">
+                <ProductList
+                  products={products}
+                  selectedId={product?.id ?? null}
+                  storeProducts={storeProducts}
+                  onSelect={(pid) => select(pid, products.find((p) => p.id === pid)?.offers[0]?.id)}
+                  onAdd={access.edit ? (o) => pick(o.id) : null}
+                  addable={free}
+                  onChange={patchProduct}
+                  onRemove={deleteProduct}
+                  readOnly={readOnly}
+                >
+                  {product && (
+                    <ProductDetails
+                      key={product.id}
+                      product={product}
+                      index={products.indexOf(product)}
+                      count={products.length}
+                      storeProducts={storeProducts}
+                      free={free}
+                      onChange={(fn) => patchProduct(product.id, fn)}
+                      onMove={(delta) => moveProduct(product.id, delta)}
+                      onDuplicate={() => duplicateProduct(product)}
+                      readOnly={readOnly}
+                    />
+                  )}
+                </ProductList>
+              </div>
+              {product && offer && (
+                <div className="order-3 min-w-0">
+                  <OfferWaterfall product={product} offer={offer} data={version.data} />
+                </div>
+              )}
+            </div>
             {/* The editor column is a size container (R-019): its grids key to ITS
-                width, not the viewport's — the product list beside it (and the
+                width, not the viewport's — the products beside it (and the
                 comment dock) take room the viewport breakpoints never saw. */}
-            <div className="@container/editor min-w-0 space-y-4">
+            <div className="@container/editor order-2 min-w-0 space-y-4 @4xl/main:col-span-7">
+              <TargetsEditor />
               {product && (
                 <>
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    index={products.indexOf(product)}
-                    count={products.length}
-                    storeProducts={storeProducts}
-                    free={free}
-                    onChange={(fn) => patchProduct(product.id, fn)}
-                    onMove={(delta) => moveProduct(product.id, delta)}
-                    onDuplicate={() => duplicateProduct(product)}
-                    onDelete={() => deleteProduct(product)}
-                    readOnly={readOnly}
-                  />
                   <PriceTryout
                     key={`prices-${product.id}`}
                     product={product}
@@ -286,12 +309,6 @@ export function LabView({
                     onDeleteOffer={(oid) => deleteOffer(product.id, oid)}
                     readOnly={readOnly}
                   />
-                  {offer && (
-                    <div className="grid gap-4 @5xl/main:grid-cols-2">
-                      <OfferWaterfall product={product} offer={offer} data={version.data} />
-                      <HowCalculated product={product} offer={offer} data={version.data} />
-                    </div>
-                  )}
                 </>
               )}
             </div>
@@ -313,13 +330,25 @@ export function LabView({
                 }}
                 fileName={`${version.name} offers`}
               />
-              <div className="grid gap-4 @5xl/main:grid-cols-2">
-                <SectionCard title="Where each riyal goes" subtitle={costView === "pct" ? "Share of net revenue per offer" : "SAR per delivered order"}>
+              <div className="grid gap-4 @4xl/main:grid-cols-12">
+                <SectionCard className="min-w-0 @4xl/main:col-span-7" title="Where each riyal goes" subtitle={costView === "pct" ? "Share of net revenue per offer" : "SAR per delivered order"}>
                   <RiyalBars rows={riyalRows} mode={costView} />
                 </SectionCard>
-                <CompareOffersChart rows={evaluated.rows} targets={version.data.targets} metric={metric} onMetric={setMetric} />
+                <div className="grid min-w-0 @4xl/main:col-span-5">
+                  <CompareOffersChart rows={evaluated.rows} targets={version.data.targets} metric={metric} onMetric={setMetric} />
+                </div>
               </div>
             </>
+          )}
+          {product && offer && (
+            <div className="grid items-start gap-4 @4xl/main:grid-cols-2">
+              <div className="min-w-0">
+                <HowCalculated product={product} offer={offer} data={version.data} />
+              </div>
+              <div className="min-w-0">
+                <WhatItTakes product={product} offer={offer} data={version.data} />
+              </div>
+            </div>
           )}
         </>
       )}

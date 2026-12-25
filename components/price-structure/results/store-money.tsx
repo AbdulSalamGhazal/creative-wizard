@@ -7,17 +7,14 @@ import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import type { ResultsModel } from "@/price-structure/actual/results";
 import { int0, money0, pct1 } from "@/price-structure/format";
-import { SectionCard } from "../section-card";
+import { SectionCard, TableTitle } from "../section-card";
 import { StepBars, type StepBar } from "./step-bars";
 
 /** A deduction as a step: 0 stays 0 (never "−0"). */
 const neg = (v: number) => (v === 0 ? 0 : -v);
 
-/**
- * Closed at the foot of the page: only what nothing above says — the store's
- * total down to net revenue (VAT, lost orders), and the orders still open.
- */
-export function StoreMoney({ model }: { model: ResultsModel }) {
+/** The store's total down to net revenue: what VAT, the lost orders and the open ones took. */
+export function StoreTotal({ model }: { model: ResultsModel }) {
   const s = model.store;
   const bars: StepBar[] = [
     { key: "total", label: "Store total", value: s.storeTotalInclVat, kind: "total" },
@@ -27,13 +24,18 @@ export function StoreMoney({ model }: { model: ResultsModel }) {
     { key: "net", label: "Net revenue", value: s.netRevenue, kind: "total", strong: true },
   ];
   return (
-    <CollapsibleSection title="VAT, lost and open orders" subtitle={`${int0(s.counts.lost)} lost, ${int0(s.openTotal.open)} open`}>
-      <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-2">
-        <SectionCard title="From the store total to net revenue" subtitle="SAR">
-          <StepBars bars={bars} />
-        </SectionCard>
-        <OpenOrders store={s} />
-      </div>
+    <SectionCard title="From the store's total to net revenue" subtitle="SAR">
+      <StepBars bars={bars} />
+    </SectionCard>
+  );
+}
+
+/** Closed at the foot of the page: the orders still open, day by day. */
+export function OpenOrdersSection({ model }: { model: ResultsModel }) {
+  const s = model.store;
+  return (
+    <CollapsibleSection title="Open orders" subtitle={`${int0(s.openTotal.open)} open, ${int0(s.counts.lost)} lost`}>
+      <OpenOrders store={s} />
     </CollapsibleSection>
   );
 }
@@ -64,21 +66,21 @@ function OpenOrders({ store }: { store: ResultsModel["store"] }) {
   const hideable = columns.filter((c) => !c.pinned).map((c) => c.key);
   const cols = useTableColumns({ tableKey: TABLE_KEYS.PS_ACTUAL_OPEN, hideable, defaults: hideable, defaultHidden: OPEN_DEFAULT_HIDDEN });
   return (
-    <SectionCard
-      title="Open orders"
-      subtitle={`Held to ${pct1(store.deliveryRate)} delivered`}
-      info="Each order day is held to the brand's delivery rate (Admin → Brands), counted in orders. The orders it has already lost count toward it; only the rest is expected to fail, spread evenly over the day's open orders."
-      contentClassName="px-0"
-    >
-      <DataTable<Row>
-        columns={columns}
-        rows={store.open}
-        rowKey={(o) => o.day}
-        showTotals={store.open.length > 1}
-        pageSize={31}
-        empty={<span className="text-xs text-ink-2">Every order is closed.</span>}
-        {...cols.tableProps}
-      />
-    </SectionCard>
+    <DataTable<Row>
+      heading={
+        <TableTitle
+          title="Open orders"
+          subtitle={`Held to ${pct1(store.deliveryRate)} delivered`}
+          info="Each order day is held to the brand's delivery rate (Admin → Brands), counted in orders. The orders it has already lost count toward it; only the rest is expected to fail, spread evenly over the day's open orders."
+        />
+      }
+      columns={columns}
+      rows={store.open}
+      rowKey={(o) => o.day}
+      showTotals={store.open.length > 1}
+      pageSize={31}
+      empty={<span className="text-xs text-ink-2">Every order is closed.</span>}
+      {...cols.tableProps}
+    />
   );
 }

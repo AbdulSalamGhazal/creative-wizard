@@ -15,6 +15,8 @@ export interface LadderMark {
 
 interface Placed extends LadderMark {
   x: number;
+  /** The label's centre: over its mark, held inside the card. */
+  labelX: number;
   /** 0 = nearest the track; negative rows sit above, positive below. */
   row: number;
 }
@@ -53,15 +55,16 @@ export function RoasLadder({ title, subtitle, info, actions, marks, targetA }: {
       const text = `${m.label} ${roas2(m.value)}`;
       const w = text.length * CHAR_W + 8;
       const start = Math.max(0, Math.min(width - w, x - w / 2));
+      const labelX = start + w / 2;
       // Try rows nearest the track first: above, below, above+1, below+1, …
       for (const row of [-1, 1, -2, 2, -3, 3]) {
         const end = rows.get(row) ?? -Infinity;
         if (start >= end + LABEL_GAP) {
           rows.set(row, start + w);
-          return { ...m, x, row };
+          return { ...m, x, labelX, row };
         }
       }
-      return { ...m, x, row: 3 };
+      return { ...m, x, labelX, row: 3 };
     });
   }, [drawable, axis, width]);
 
@@ -96,7 +99,7 @@ export function RoasLadder({ title, subtitle, info, actions, marks, targetA }: {
               <span className="absolute size-3 -translate-x-1/2 rounded-full border-2 border-surface" style={{ left: m.x, top: trackTop - 2, background: m.color }} />
               <span
                 className={cn("absolute whitespace-nowrap text-[11px] tabular-nums", "-translate-x-1/2")}
-                style={{ left: Math.max(40, Math.min(width - 40, m.x)), top: labelTop, color: m.color }}
+                style={{ left: m.labelX, top: labelTop, color: m.color }}
                 title={`${m.label} ${roasX(m.value)}`}
               >
                 {m.label} {roas2(m.value)}
@@ -106,7 +109,7 @@ export function RoasLadder({ title, subtitle, info, actions, marks, targetA }: {
         })}
       </div>
       {unreachable.length > 0 && (
-        <p className="mt-2 text-[11px] text-ink-3">Out of reach with this mix: {unreachable.map((m) => m.label).join(", ")}</p>
+        <p className="mt-2 text-xs text-ink-2">Out of reach with this mix: {unreachable.map((m) => m.label).join(", ")}</p>
       )}
     </SectionCard>
   );

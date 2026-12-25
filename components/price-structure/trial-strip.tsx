@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { Chip } from "@/components/ui/chip";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { describeChanges } from "@/price-structure/changes";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -25,29 +27,44 @@ export function TrialStrip() {
   const count = `${n} change${n === 1 ? "" : "s"}`;
   const live = stored.liveSince !== null;
   return (
-    <Callout tone="warn" className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="min-w-0 flex-1 basis-40 text-ink">
-        <span className="font-medium tabular-nums">{count}</span> only you see
-        {!live && <span className="text-ink-2"> · this setup is a scenario now</span>}
+    <Callout tone="info" size="md" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-md bg-module-soft-2 text-module-ink">
+          <Sparkles className="size-4" />
+        </span>
+        <span className="font-semibold text-ink">Your trial</span>
+        <Chip tone="warn" className="tabular-nums">
+          {count}, only you see {n === 1 ? "it" : "them"}
+        </Chip>
+        {!live && <span className="text-xs text-ink-2">This setup is a scenario now</span>}
       </span>
-      <span className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="xs" variant="ghost" onClick={() => setWindow("see")}>
+      {/* The first of them in words; "See changes" lists the rest. */}
+      <span className="hidden min-w-0 flex-1 basis-40 truncate text-xs text-ink-2 @4xl/main:block">
+        {changes.slice(0, 2).map((c, i) => (
+          <span key={c.key}>
+            {i > 0 && " · "}
+            <bdi>{c.where}</bdi>, <bdi>{c.what}</bdi> <bdi>{c.from}</bdi> → <bdi>{c.to}</bdi>
+          </span>
+        ))}
+      </span>
+      <span className="ml-auto flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" variant="ghost" onClick={() => setWindow("see")}>
           See changes
         </Button>
-        <Button type="button" size="xs" variant="ghost" onClick={() => setWindow("undo")}>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setWindow("undo")}>
           Undo all
         </Button>
-        <Button type="button" size="xs" variant="outline" onClick={() => setWindow("save")}>
+        <Button type="button" size="sm" variant="outline" onClick={() => setWindow("save")}>
           Save as scenario
         </Button>
         {live ? (
           <DisabledReason disabled={!access.live} reason="Changing the live setup needs the Make live permission.">
-            <Button type="button" size="xs" disabled={!access.live} onClick={() => setWindow("apply")}>
+            <Button type="button" size="sm" disabled={!access.live} onClick={() => setWindow("apply")}>
               Apply to live
             </Button>
           </DisabledReason>
         ) : (
-          <Button type="button" size="xs" onClick={() => void keepTrial()}>
+          <Button type="button" size="sm" onClick={() => void keepTrial()}>
             Save into this scenario
           </Button>
         )}

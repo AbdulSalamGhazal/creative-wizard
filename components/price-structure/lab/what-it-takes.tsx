@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ListHeading } from "@/components/creative/list-heading";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -12,6 +13,7 @@ import { goalSeek, LEVERS, leverNow, type GoalSeekResult, type LeverKey, type Le
 import { METRICS, metricValue } from "@/price-structure/engine/metrics";
 import type { Offer, Product, Target, VersionData } from "@/price-structure/engine/types";
 import { formatMetric, money2, pct1, pp1, roas2, signedPct1, usd2 } from "@/price-structure/format";
+import { SectionCard } from "../section-card";
 
 function leverValue(meta: LeverMeta, v: number): string {
   switch (meta.unit) {
@@ -28,8 +30,8 @@ function leverValue(meta: LeverMeta, v: number): string {
 
 /** A solved cell: "≥ value" / "≤ value", then "✓ already" or the change from now (brief §5.7). */
 function GoalCell({ result, meta }: { result: GoalSeekResult; meta: LeverMeta }) {
-  if (result.kind === "always") return <span className="text-ink-3">Met at any value</span>;
-  if (result.kind === "unreachable") return <span className="text-ink-3">Not reachable</span>;
+  if (result.kind === "always") return <span className="text-ink-2">Met at any value</span>;
+  if (result.kind === "unreachable") return <span className="text-ink-2">Not reachable</span>;
   const arrow = result.direction === "gte" ? "≥" : "≤";
   let note: string | null = null;
   if (result.alreadyMet) note = "✓ already";
@@ -44,46 +46,42 @@ function GoalCell({ result, meta }: { result: GoalSeekResult; meta: LeverMeta })
 }
 
 /**
- * "What it takes" for ONE offer (2026-12-25; it was a card of the Targets
- * page): how far each thing must move, alone, for the offer to reach a target.
+ * "What would it take" for the open offer (a card beside the calculation since
+ * Studio, 2026-12-26; it was a window): how far each thing must move, alone,
+ * for the offer to reach a target.
  */
-export function WhatItTakesDialog({
-  open,
-  onOpenChange,
-  product,
-  offer,
-  data,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  product: Product;
-  offer: Offer;
-  data: VersionData;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">{open && <Body product={product} offer={offer} data={data} />}</DialogContent>
-    </Dialog>
-  );
-}
-
-function Body({ product, offer, data }: { product: Product; offer: Offer; data: VersionData }) {
+export function WhatItTakes({ product, offer, data }: { product: Product; offer: Offer; data: VersionData }) {
   const [targetId, setTargetId] = useState("");
   const targets = data.targets.filter((t) => !METRICS[t.metric].monthly);
   const target = targets.find((t) => t.id === targetId) ?? targets.find((t) => t.enabled) ?? targets[0] ?? null;
-  const now = target ? formatMetric(target.metric, metricValue(evaluateOffer(product, offer, data.settings), target.metric)) : "";
+  if (!target) {
+    return (
+      <SectionCard title={TITLE} subtitle={<bdi>{offer.name}</bdi>}>
+        <p className="text-xs text-ink-2">Add a target above to see how far each number must move to reach it.</p>
+      </SectionCard>
+    );
+  }
+  const now = formatMetric(target.metric, metricValue(evaluateOffer(product, offer, data.settings), target.metric));
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>
-          What it takes: <span dir="auto">{product.name} · {offer.name}</span>
-        </DialogTitle>
-        <DialogDescription>
-          {target ? `${METRICS[target.metric].label} is ${now} now. Any one of these changes is enough on its own.` : "Add a target at the top of the page first."}
-        </DialogDescription>
-      </DialogHeader>
-      {target && (
-        <>
+    <LeverTable
+      data={data}
+      product={product}
+      offer={offer}
+      target={target}
+      heading={
+        <ListHeading
+          title={
+            <span className="inline-flex items-center gap-1.5">
+              {TITLE}
+              <InfoTip label="About this card">Any one of these changes is enough on its own.</InfoTip>
+            </span>
+          }
+          count={
+            <>
+              <bdi>{offer.name}</bdi> · {METRICS[target.metric].short} {now} now
+            </>
+          }
+        >
           {targets.length > 1 && (
             <Select value={target.id} onValueChange={setTargetId}>
               <SelectTrigger size="sm" className="h-8 w-fit text-xs" aria-label="Target">
@@ -99,12 +97,13 @@ function Body({ product, offer, data }: { product: Product; offer: Offer; data: 
               </SelectContent>
             </Select>
           )}
-          <LeverTable data={data} product={product} offer={offer} target={target} />
-        </>
-      )}
-    </>
+        </ListHeading>
+      }
+    />
   );
 }
+
+const TITLE = "What would it take";
 
 interface LeverRow {
   key: LeverKey;
@@ -114,7 +113,7 @@ interface LeverRow {
   b: GoalSeekResult;
 }
 
-function LeverTable({ data, product, offer, target }: { data: VersionData; product: Product; offer: Offer; target: Target }) {
+function LeverTable({ data, product, offer, target, heading }: { data: VersionData; product: Product; offer: Offer; target: Target; heading: ReactNode }) {
   const items = useMemo<LeverRow[]>(() => {
     const r = evaluateOffer(product, offer, data.settings);
     return LEVERS.map((l) => ({
@@ -133,5 +132,5 @@ function LeverTable({ data, product, offer, target }: { data: VersionData; produ
   ];
   const hideable = columns.filter((c) => !c.pinned).map((c) => c.key);
   const cols = useTableColumns({ tableKey: TABLE_KEYS.PS_WHAT_IT_TAKES, hideable, defaults: hideable });
-  return <DataTable<LeverRow> columns={columns} rows={items} rowKey={(r) => r.key} minWidthClass="min-w-[600px]" {...cols.tableProps} />;
+  return <DataTable<LeverRow> heading={heading} columns={columns} rows={items} rowKey={(r) => r.key} minWidthClass="min-w-[520px]" {...cols.tableProps} />;
 }

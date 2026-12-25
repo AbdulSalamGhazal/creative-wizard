@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { setAdShareMode } from "@/app/actions/price-results";
 import Link from "@/components/nav/link";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
@@ -14,7 +14,7 @@ import { TABLE_KEYS } from "@/lib/table-columns";
 import type { OtherResult, ProductResult, ResultsModel } from "@/price-structure/actual/results";
 import { int0, money0, pct1 } from "@/price-structure/format";
 import { PART_COLOR, PART_LABEL, productColor } from "../palette";
-import { SectionCard } from "../section-card";
+import { SectionCard, TableTitle } from "../section-card";
 import { useViewPref } from "../view-prefs";
 import { GapCount, GapMoney, GapPts } from "./gap";
 import { Swatch } from "./swatch";
@@ -47,32 +47,35 @@ const dot = (p: ProductResult) => (p.colorSlot === null ? "var(--ink-3)" : produ
 export function ProductResults({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
   const [view, setView] = useViewPref<"table" | "bars">("results.products", "table", ["table", "bars"]);
   const known = model.withheld === null;
-  return (
-    <SectionCard
-      title="By product"
-      subtitle={canEdit ? undefined : model.adShareMode === "revenue" ? "Ads shared by revenue" : "Ads from Advertising"}
-      info="The small number is the distance from the plan. An order with two products counts once in each. By revenue: every product carries ad spend in proportion to its net revenue. From Advertising: each product carries what was spent on its own ads (Store → Products → Ad costs)."
-      actions={
-        <>
-          {canEdit && <AdShareSwitch mode={model.adShareMode} />}
-          {known && (
-            <SegmentedControl<"table" | "bars">
-              ariaLabel="Show products as"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "table", label: "Table" },
-                { value: "bars", label: "Bars" },
-              ]}
-            />
-          )}
-        </>
-      }
-      contentClassName={view === "bars" && known ? undefined : "px-0"}
-    >
-      {view === "bars" && known ? <Bars products={model.products} /> : <ProductTable model={model} known={known} />}
-    </SectionCard>
+  const about = {
+    title: "By product",
+    subtitle: canEdit ? undefined : model.adShareMode === "revenue" ? "Ads shared by revenue" : "Ads from Advertising",
+    info: "Open a product to see how it really sold. The small number is the distance from the plan. An order with two products counts once in each. By revenue: every product carries ad spend in proportion to its net revenue. From Advertising: each product carries what was spent on its own ads (Store → Products → Ad costs).",
+  };
+  const tools = (
+    <>
+      {canEdit && <AdShareSwitch mode={model.adShareMode} />}
+      {known && (
+        <SegmentedControl<"table" | "bars">
+          ariaLabel="Show products as"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "table", label: "Table" },
+            { value: "bars", label: "Bars" },
+          ]}
+        />
+      )}
+    </>
   );
+  if (view === "bars" && known) {
+    return (
+      <SectionCard {...about} actions={tools}>
+        <Bars products={model.products} />
+      </SectionCard>
+    );
+  }
+  return <ProductTable model={model} known={known} heading={<TableTitle {...about}>{tools}</TableTitle>} />;
 }
 
 /** How ad spend is shared between products: the brand's one choice, for everyone. */
@@ -100,7 +103,7 @@ function AdShareSwitch({ mode }: { mode: AdShareMode }) {
   );
 }
 
-function ProductTable({ model, known }: { model: ResultsModel; known: boolean }) {
+function ProductTable({ model, known, heading }: { model: ResultsModel; known: boolean; heading: ReactNode }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const rows = useMemo<Row[]>(
     () => [
@@ -249,6 +252,7 @@ function ProductTable({ model, known }: { model: ResultsModel; known: boolean })
 
   return (
     <DataTable<Row>
+      heading={heading}
       columns={columns}
       rows={rows}
       rowKey={(r) => r.key}

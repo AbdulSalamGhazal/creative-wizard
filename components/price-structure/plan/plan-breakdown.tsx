@@ -10,7 +10,7 @@ import type { Product, Settings } from "@/price-structure/engine/types";
 import { DASH, money0, num2, pct1, pct2, roas2, usd0 } from "@/price-structure/format";
 import { Num } from "../num";
 import { productColor } from "../palette";
-import { SectionCard } from "../section-card";
+import { TableTitle } from "../section-card";
 
 /** Extra costs sell nothing; other products are sold with no orders or ads of their own. */
 const offered = (r: Row) => r.kind === "product" || r.kind === "offer";
@@ -70,9 +70,9 @@ export function PlanBreakdown({ result, products, settings, mult, perLabel }: { 
         label: "Product / offer",
         pinned: true,
         render: (r) => (
-          <span className={r.kind === "offer" ? "block truncate pl-5 text-ink-2" : "inline-flex items-center gap-2 font-medium text-ink"} dir="auto">
+          <span className={r.kind === "offer" ? "block truncate pl-5 text-ink-2" : "inline-flex max-w-full items-center gap-2 font-medium text-ink"}>
             {r.color && <span className="size-2 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden />}
-            <span className="truncate">{r.label}</span>
+            <span className="truncate" dir="auto">{r.label}</span>
           </span>
         ),
         total: () => "Total",
@@ -106,17 +106,22 @@ export function PlanBreakdown({ result, products, settings, mult, perLabel }: { 
   });
 
   return (
-    <SectionCard title="By product and offer" subtitle={perLabel} info="Revenue is what customers pay, incl. VAT. Every percentage is of net revenue: delivered orders, before VAT." contentClassName="px-0">
-      <DataTable<Row>
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.key}
-        rowClassName={(r) => (r.kind === "offer" ? "" : "bg-surface-2/40")}
-        showTotals={rows.length > 0}
-        minWidthClass="min-w-[960px]"
-        empty={<span className="text-xs text-ink-3">No orders planned.</span>}
-        {...cols.tableProps}
-      />
-    </SectionCard>
+    <DataTable<Row>
+      heading={
+        <TableTitle
+          title="Per product and offer"
+          subtitle={perLabel}
+          info="Revenue is what customers pay, incl. VAT. Every percentage is of net revenue: delivered orders, before VAT."
+        />
+      }
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.key}
+      rowClassName={(r) => (r.kind === "offer" ? "" : "bg-surface-2/40")}
+      showTotals={rows.length > 0}
+      minWidthClass="min-w-[960px]"
+      empty={<span className="text-xs text-ink-2">No orders planned.</span>}
+      {...cols.tableProps}
+    />
   );
 }

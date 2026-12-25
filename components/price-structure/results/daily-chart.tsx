@@ -53,8 +53,8 @@ export function DailyChart({ model }: { model: ResultsModel }) {
 
   return (
     <SectionCard
-      title="By day"
-      subtitle="Share of net revenue"
+      title="CML over time"
+      subtitle="Share of net revenue, by day"
       actions={
         <>
           <Select value={product ? product.key : ALL} onValueChange={setProductKey}>
@@ -136,7 +136,7 @@ export function DailyChart({ model }: { model: ResultsModel }) {
                   <ChartTooltip>
                     <div className="font-medium text-ink">{dayLabel(d.day, true)}</div>
                     {product && (
-                      <div className="text-ink-3" dir="auto">
+                      <div className="text-ink-2" dir="auto">
                         {product.name}
                       </div>
                     )}

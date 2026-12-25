@@ -47,7 +47,7 @@ export function OfferWaterfall({ product, offer, data }: { product: Product; off
   const floor = Math.min(0, r.profit);
 
   return (
-    <SectionCard title="From customer price to Clean Money Left" subtitle="SAR per delivered order">
+    <SectionCard title="From customer price to CML" subtitle={<bdi>{offer.name}</bdi>} info="Clean Money Left, SAR per delivered order.">
       <div style={{ height: 240 }} role="img" aria-label={`Customer pays ${money2(r.paidGross)} SAR, net revenue ${money2(r.netRevenue)}, CML ${money2(r.profit)}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart accessibilityLayer data={steps} margin={{ top: 20, right: 8, left: 0, bottom: 0 }} barCategoryGap={8}>
@@ -69,7 +69,7 @@ export function OfferWaterfall({ product, offer, data }: { product: Product; off
                   <ChartTooltip>
                     <div className="mb-0.5 font-medium text-ink">{s.name}</div>
                     <div className="tabular-nums text-ink">{s.total ? "" : "− "}{money2(s.value)} SAR</div>
-                    <div className="text-ink-3">{r.netRevenue > 0 ? pct1(s.value / r.netRevenue) : "—"} of net revenue</div>
+                    <div className="text-ink-2">{r.netRevenue > 0 ? pct1(s.value / r.netRevenue) : "—"} of net revenue</div>
                   </ChartTooltip>
                 );
               }}

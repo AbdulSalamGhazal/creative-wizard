@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
-import { Plus, X } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { Check, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { cn } from "@/lib/utils";
 import { METRICS } from "@/price-structure/engine/metrics";
 import { resolveRoasTarget } from "@/price-structure/engine/targets";
 import { priceOutcomes } from "@/price-structure/engine/try-prices";
@@ -47,114 +48,94 @@ export function PriceTryout({
   const save = (next: readonly number[]) => setRaw(next.join(","));
   const target = resolveRoasTarget(data.targets, data.roasTargetId);
   const cols = useMemo(() => priceOutcomes(product, data.settings, target, parse(raw, product.price)), [product, data.settings, target, raw]);
-  const head = "sticky left-0 z-10 min-w-[5.75rem] bg-surface py-1.5 pr-1 sm:min-w-28 sm:pr-3 text-left text-xs font-normal text-ink-2";
-  const cell = "px-1 sm:px-2 py-1.5 text-right align-top text-sm tabular-nums text-ink";
 
   return (
     <SectionCard
       title="Try prices"
-      subtitle="One unit at full price"
+      subtitle="SAR, one unit at full price"
       info="The most one placed order may cost in ads, and the platform ROAS that equals, so each price still reaches your target."
       actions={
         prices.length < MAX_PRICES ? (
-          <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => save([...prices, Math.round((prices[prices.length - 1] ?? 0) * 1.1)])}>
+          <Button type="button" size="sm" variant="outline" onClick={() => save([...prices, Math.round((prices[prices.length - 1] ?? 0) * 1.1)])}>
             <Plus aria-hidden /> Add a price
           </Button>
         ) : undefined
       }
     >
-      <div className="relative isolate overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr>
-              <th scope="col" className={head}>
-                Price, SAR
-              </th>
-              {prices.map((p, i) => (
-                <th key={i} scope="col" className="min-w-[6.5rem] px-1 py-1.5 sm:min-w-[7.5rem] sm:px-2 font-normal">
-                  <span className="flex items-center justify-end gap-1">
-                    {prices.length > 1 && (
-                      <Button type="button" size="icon-xs" variant="ghost" aria-label={`Remove price ${money2(p)}`} title="Remove" onClick={() => save(prices.filter((_, j) => j !== i))}>
-                        <X aria-hidden />
-                      </Button>
-                    )}
-                    <NumberField value={p} min={0} ariaLabel={`Price ${i + 1}`} className="w-[4.5rem] sm:w-20" onChange={(v) => save(prices.map((x, j) => (j === i ? v : x)))} />
-                  </span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line border-t border-line">
-            <tr>
-              <th scope="row" className={head}>
-                Left before ads, SAR
-              </th>
-              {cols.map((c, i) => (
-                <td key={i} className={cell} title="Net revenue minus COGS, per delivered order">
+      <ul className="grid grid-cols-2 gap-3 @lg/editor:grid-cols-3">
+        {prices.map((p, i) => {
+          const c = cols[i]!;
+          const now = p === product.price;
+          return (
+            <li key={i} className={cn("flex min-w-0 flex-col gap-3 rounded-md p-3 @lg/editor:p-4", now ? "bg-module-soft ring-2 ring-module" : "bg-surface-2")}>
+              <div className="flex h-6 items-center justify-between gap-1">
+                <span className="truncate text-label text-ink-2">Price {i + 1}</span>
+                {now ? (
+                  <Chip tone="brand" size="sm" className="@max-[24rem]/editor:hidden">
+                    <Check aria-hidden /> In use
+                  </Chip>
+                ) : null}
+                {prices.length > 1 && (
+                  <Button type="button" size="icon-xs" variant="ghost" aria-label={`Remove price ${money2(p)}`} title="Remove" onClick={() => save(prices.filter((_, j) => j !== i))}>
+                    <X aria-hidden />
+                  </Button>
+                )}
+              </div>
+              <NumberField value={p} min={0} ariaLabel={`Price ${i + 1}`} className="h-11 bg-surface text-left text-2xl font-bold" onChange={(v) => save(prices.map((x, j) => (j === i ? v : x)))} />
+              <dl className="flex-1 space-y-2 text-xs">
+                <Line label="Left before ads" title="Net revenue minus COGS, SAR per delivered order">
                   <span className={c.left < 0 ? "text-neg" : undefined}>{money2(c.left)}</span>
-                  <span className="block text-[11px] text-ink-2">{pct1(c.leftPct)}</span>
-                </td>
-              ))}
-            </tr>
-            {target &&
-              (["a", "b"] as const).map((k) => (
-                <tr key={k}>
-                  <th scope="row" className={head}>
-                    Most per order for {k.toUpperCase()}
-                    <span className="block text-[11px] tabular-nums text-ink-3">
-                      {METRICS[target.metric].short} {formatMetric(target.metric, target[k])}
-                    </span>
-                  </th>
-                  {cols.map((c, i) => {
+                  <Sub>{pct1(c.leftPct)}</Sub>
+                </Line>
+                {target &&
+                  (["a", "b"] as const).map((k) => {
                     const room = c[k];
                     return (
-                      <td key={i} className={cell}>
+                      <Line key={k} label={`Most per order, ${k.toUpperCase()}`} title={`The most one placed order may cost in ads for ${METRICS[target.metric].short} ${formatMetric(target.metric, target[k])}`}>
                         {room && Number.isFinite(room.maxCpaUsd) ? (
                           <>
-                            <span title="The most one placed order may cost in ads">{usd2(room.maxCpaUsd)}</span>
-                            <span className="block text-[11px] text-ink-2" title="The platform ROAS needed">
-                              ROAS {roas2(room.roas)}
-                            </span>
+                            {usd2(room.maxCpaUsd)}
+                            <Sub>ROAS {roas2(room.roas)}</Sub>
                           </>
                         ) : (
-                          <span className="text-xs text-neg">Out of reach</span>
+                          <span className="font-medium text-neg">Out of reach</span>
                         )}
-                      </td>
+                      </Line>
                     );
                   })}
-                </tr>
-              ))}
-            {!readOnly && (
-              <tr>
-                <th scope="row" className={head}>
-                  <span className="sr-only">Use a price</span>
-                </th>
-                {prices.map((p, i) => (
-                  <td key={i} className="px-1 py-2 text-right sm:px-2">
-                    {p === product.price ? (
-                      <Chip>Price now</Chip>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        onClick={() => {
-                          // The prices being compared stay put when the product's own price moves.
-                          save(prices);
-                          onUse(p);
-                        }}
-                      >
-                        Use this price
-                      </Button>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      {!target && <p className="mt-2 text-xs text-ink-2">Turn on a CML target at the top of the page to see what each price lets you spend on ads.</p>}
+              </dl>
+              {!readOnly && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={now ? "outline" : "secondary"}
+                  disabled={now}
+                  className="w-full"
+                  onClick={() => {
+                    // The prices being compared stay put when the product's own price moves.
+                    save(prices);
+                    onUse(p);
+                  }}
+                >
+                  {now ? "Price now" : "Use this price"}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {!target && <p className="mt-2 text-xs text-ink-2">Turn on a CML target above to see what each price lets you spend on ads.</p>}
     </SectionCard>
   );
 }
+
+function Line({ label, title, children }: { label: string; title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-2" title={title}>
+      <dt className="leading-5 text-ink-2">{label}</dt>
+      <dd className="ml-auto text-right text-sm font-semibold tabular-nums text-ink">{children}</dd>
+    </div>
+  );
+}
+
+const Sub = ({ children }: { children: ReactNode }) => <span className="block text-[11px] font-medium text-ink-2">{children}</span>;

@@ -17,7 +17,7 @@ const lastOfMonth = (iso: string) => shiftIso(`${shiftIso(`${iso.slice(0, 7)}-01
 const nextMonth = (iso: string) => shiftIso(lastOfMonth(iso), 1);
 
 /** The plan's real dates ("12 Dec to 12 Jan"): forward-looking, so its own picker and not the pages' range filter. */
-export function PlanDates({ id, value, onChange, disabled }: { id?: string; value: PlanRange | null; onChange: (next: PlanRange | null) => void; disabled?: boolean }) {
+export function PlanDates({ value, onChange, disabled }: { value: PlanRange | null; onChange: (next: PlanRange | null) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   // A range half-picked in the calendar: the plan keeps its dates until the second day.
   const [start, setStart] = useState<string | null>(null);
@@ -42,10 +42,10 @@ export function PlanDates({ id, value, onChange, disabled }: { id?: string; valu
       }}
     >
       <PopoverTrigger asChild>
-        <Button id={id} type="button" size="sm" variant="outline" className="h-8 justify-start text-xs font-normal" disabled={disabled} {...calendarIntent}>
+        <Button type="button" variant="outline" aria-label={value ? `Plan dates: ${dayLabel(value.from)} – ${dayLabel(value.to)}` : "Choose the plan's dates"} className="rounded-full font-medium" disabled={disabled} {...calendarIntent}>
           <CalendarDays aria-hidden />
           <span className="tabular-nums">{value ? `${dayLabel(value.from)} – ${dayLabel(value.to)}` : "Choose dates"}</span>
-          <ChevronDown className="ml-auto text-ink-3" aria-hidden />
+          <ChevronDown className="text-ink-3" aria-hidden />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto space-y-2 p-3">

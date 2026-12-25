@@ -65,7 +65,7 @@ export function CommitToBudget(props: Props) {
   if (match?.same) {
     return (
       <Link href={`/budget/plan?month=${match.month}`} title="Budget holds this plan's revenue and ad spend" className="rounded-full">
-        <Chip tone="outline">In Budget</Chip>
+        <Chip tone="pos" size="md">In Budget</Chip>
       </Link>
     );
   }
@@ -83,7 +83,7 @@ export function CommitToBudget(props: Props) {
   return (
     <>
       <DisabledReason disabled={reason !== null} reason={reason ?? ""}>
-        <Button type="button" size="sm" disabled={reason !== null} onClick={() => setShown(true)}>
+        <Button type="button" disabled={reason !== null} onClick={() => setShown(true)}>
           <Wallet aria-hidden />
           Commit to Budget
         </Button>
@@ -178,14 +178,19 @@ function CommitDialog({
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Commit to Budget</DialogTitle>
+          <DialogTitle className="flex items-center gap-3">
+            <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-md bg-module-soft-2 text-module-ink">
+              <Wallet className="size-4.5" />
+            </span>
+            Commit to Budget
+          </DialogTitle>
           <DialogDescription>
             {preview
               ? `${monthDay(preview.from)} – ${monthDay(preview.to)}: ${money0(preview.total.revenueSar)} SAR revenue, ${usd0(preview.total.spendUsd)} ad spend.`
               : "Reading what Budget holds now."}
           </DialogDescription>
         </DialogHeader>
-        <div className="min-w-0 divide-y divide-line">
+        <div className="min-w-0 space-y-3">
           {preview
             ? preview.months.map((m) => (
                 <MonthRow key={m.month} month={m} rest={rest[m.month] ?? "keep"} onRest={(r) => setRest((all) => ({ ...all, [m.month]: r }))} disabled={saving} />
@@ -221,8 +226,8 @@ function MonthRow({
   const after = rest === "keep" ? m.keep : m.empty;
   const others = m.totalDays - (m.toDay - m.fromDay + 1);
   return (
-    <section aria-label={monthLabel(m.month)} className="space-y-2 py-3 first:pt-0">
-      <h3 className="text-sm font-medium text-ink">
+    <section aria-label={monthLabel(m.month)} className="space-y-3 rounded-md bg-surface-2 p-4">
+      <h3 className="text-sm font-bold text-ink">
         {monthLabel(m.month)}
         {others > 0 && (
           <span className="font-normal tabular-nums text-ink-2">
