@@ -42,10 +42,10 @@ import {
   ReserveVerdict,
   Verdict,
   anchorWords,
-  keepSwitchFocus,
   platformLabel,
   toneText,
 } from "@/components/budget/budget-shared";
+import { keepSwitchFocus } from "@/lib/switch-focus";
 import { panelClass } from "@/components/ui/panel";
 import type { RangeReserve } from "@/lib/budget-range";
 import type { CostSeries } from "@/lib/budget-costs";
@@ -961,7 +961,7 @@ function BoardTable({
         csv: (r) => money(projectionOf(r)),
         render: (r) => {
           const p = projectionOf(r);
-          return <span className="tabular-nums text-ink-3">{p === null ? "—" : fmt(p)}</span>;
+          return <span className="tabular-nums text-ink-2">{p === null ? "—" : fmt(p)}</span>;
         },
       },
       {
@@ -973,7 +973,7 @@ function BoardTable({
         csv: (r) => money(neededOf(r)),
         render: (r) => {
           const n = neededOf(r);
-          return <span className="tabular-nums text-ink-3">{n === null ? "—" : fmt(n)}</span>;
+          return <span className="tabular-nums text-ink-2">{n === null ? "—" : fmt(n)}</span>;
         },
       },
       // Platform-reported results (2026-11-14): figures, no verdict.
@@ -1043,7 +1043,7 @@ function BoardTable({
         render: (r) => {
           const v = remainingOf(r);
           return (
-            <span className="tabular-nums text-ink-3">
+            <span className="tabular-nums text-ink-2">
               {v === null ? "—" : `${v < 0 ? "\u2212" : ""}${fmt(Math.abs(v))}`}
             </span>
           );
@@ -1062,7 +1062,7 @@ function BoardTable({
         },
         render: (r) => {
           const v = usedOf(r);
-          return <span className="tabular-nums text-ink-3">{v === null ? "—" : pct1(v)}</span>;
+          return <span className="tabular-nums text-ink-2">{v === null ? "—" : pct1(v)}</span>;
         },
       },
       {
@@ -1073,7 +1073,7 @@ function BoardTable({
         sortValue: (r) => r.through,
         csv: (r) => r.through,
         render: (r) => (
-          <span className="tabular-nums text-ink-3">{r.through ?? "—"}</span>
+          <span className="tabular-nums text-ink-2">{r.through ?? "—"}</span>
         ),
       },
     ];
@@ -1111,7 +1111,7 @@ function BoardTable({
       }
       csvFileName={`budget-pacing-board-${from}-to-${to}-${group}-${currency.toLowerCase()}`}
       empty={
-        <p className="text-sm text-ink-3">
+        <p className="text-sm text-ink-2">
           Nothing matches these filters — clear one to see the board again.
         </p>
       }

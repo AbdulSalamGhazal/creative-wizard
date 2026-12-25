@@ -120,7 +120,7 @@ export function Calendar({
                 ) : c.state === "no_plan" ? (
                   <span className="text-ink">{compact(c.actual ?? 0)}</span>
                 ) : c.upcoming ? (
-                  <span className="text-ink-3">{c.plan > 0 ? compact(c.plan) : c.unplanned ? "—" : ""}</span>
+                  <span className="text-ink-2">{c.plan > 0 ? compact(c.plan) : c.unplanned ? "—" : ""}</span>
                 ) : (
                   <span className="text-ink-3">—</span>
                 )}
@@ -206,7 +206,7 @@ export function DeviationBars({
             <Delta delta={c.delta} deviation={c.deviation} fmt={fmt} />
           </>
         ) : (
-          <p className="text-ink-3">{c.state === "not_reported" ? "not reported yet" : "no verdict"}</p>
+          <p className="text-ink-2">{c.state === "not_reported" ? "not reported yet" : "no verdict"}</p>
         )}
       </ChartTooltip>
     );
@@ -326,7 +326,7 @@ export function DayTable({
         sortValue: (c) => c.date,
         csv: (c) => c.date,
         render: (c) => <span className="tabular-nums">{c.date}</span>,
-        total: () => <span className="text-ink-3">Total</span>,
+        total: () => <span className="text-ink-2">Total</span>,
       },
       {
         key: "plan",
@@ -347,7 +347,7 @@ export function DayTable({
         csv: (c) => money(c.actual),
         render: (c) =>
           c.actual === null ? (
-            <span className="text-xs text-ink-3">
+            <span className="text-xs text-ink-2">
               {c.state === "future" ? "" : "not reported"}
             </span>
           ) : (

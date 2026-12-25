@@ -378,7 +378,13 @@ export function CompareDialog({ open: shown, onOpenChange }: DialogProps) {
           <DialogTitle>Compare setups</DialogTitle>
           <DialogDescription>Each setup&rsquo;s own plan over 30 days, and its price for one unit in SAR.</DialogDescription>
         </DialogHeader>
-        {shown && <CompareTable />}
+        {/* A grid item's own minimum is its content: without `min-w-0` the wide
+            table made the WINDOW scroll sideways on a phone, title and all. */}
+        {shown && (
+          <div className="min-w-0">
+            <CompareTable />
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

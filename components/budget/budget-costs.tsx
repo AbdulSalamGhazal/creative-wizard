@@ -26,10 +26,10 @@ import type { CostWindow, ExtraCostRow } from "@/db/queries/budget-costs";
 import {
   CurrencyToggle,
   formatSpend,
-  keepSwitchFocus,
   platformLabel,
   useBudgetCurrency,
 } from "@/components/budget/budget-shared";
+import { keepSwitchFocus } from "@/lib/switch-focus";
 import { STATUS_LABEL } from "@/components/budget/extra-cost-words";
 import { useExtraCosts } from "@/components/budget/use-extra-costs";
 import { CostsTable, MonthsTable } from "@/components/budget/budget-cost-tables";

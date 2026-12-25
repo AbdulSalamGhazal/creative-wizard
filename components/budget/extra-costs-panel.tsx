@@ -90,7 +90,7 @@ export function ExtraCostsPanel({
                   )}
                 </div>
                 <div className="shrink-0 text-right text-sm tabular-nums">
-                  <p className={cn("text-ink", cancelled && "text-ink-3 line-through")}>
+                  <p className={cn("text-ink", cancelled && "text-ink-2 line-through")}>
                     {fmtSpend(costUsd(cost, inMonth, rate))}
                   </p>
                   {inMonth !== total && (

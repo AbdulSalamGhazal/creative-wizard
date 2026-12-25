@@ -15,8 +15,8 @@ import { NumberField } from "../fields";
 import { productColor } from "../palette";
 import { SectionCard } from "../section-card";
 
-const ROW = "grid grid-cols-[minmax(0,1fr)_5.25rem_5.75rem] items-center gap-2 px-2 py-1 text-xs @2xl/mix:grid-cols-[minmax(0,1fr)_6rem_7rem_5rem_5rem]";
-const WIDE = "hidden text-right tabular-nums @2xl/mix:block";
+const ROW = "grid grid-cols-[minmax(0,1fr)_5.25rem_5.75rem] items-center gap-2 px-2 py-1 text-xs @md/mix:grid-cols-[minmax(0,1fr)_5.25rem_5.75rem_3rem_3.25rem] @2xl/mix:grid-cols-[minmax(0,1fr)_6rem_7rem_5rem_5rem]";
+const WIDE = "hidden text-right tabular-nums @md/mix:block";
 
 /**
  * "Who sells what" (the sales mix): how the plan's orders split over products, then offers. Every

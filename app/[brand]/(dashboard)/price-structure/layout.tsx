@@ -10,7 +10,7 @@ import { getLastVersionId, listTrials, listVersions } from "@/db/queries/price-s
 import { plannedExtraDays } from "@/db/queries/price-structure-actual";
 import { shiftIso, todayIso } from "@/lib/date-presets";
 import { VersionProvider } from "@/components/price-structure/version-provider";
-import { LabSkeleton } from "@/components/price-structure/lab/lab-skeleton";
+import { ModuleSkeleton } from "@/components/price-structure/module-skeleton";
 
 export const dynamic = "force-dynamic";
 
@@ -37,11 +37,9 @@ export default async function PriceStructureLayout({ children }: { children: Rea
     // INSIDE this boundary (R-076): when the layout awaited it, the nearest
     // boundary was the DASHBOARD's loading.tsx, so entering the module flashed
     // a filter strip and KPI tiles it doesn't have. Now the layout returns at
-    // once and the module's own shape (the Lab, its landing page) shows.
+    // once and the shape of the page being opened shows.
     <Suspense
-      fallback={
-        <LabSkeleton />
-      }
+      fallback={<ModuleSkeleton />}
     >
       <VersionsLoaded userId={me.id} access={access}>
         {children}

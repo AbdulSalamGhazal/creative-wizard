@@ -284,7 +284,7 @@ export function BudgetPlanUpload({
                 <Download className="h-3.5 w-3.5" />
                 Download template
               </Button>
-              <p className="min-w-0 flex-1 basis-48 text-[11px] text-ink-3">
+              <p className="min-w-0 flex-1 basis-48 text-[11px] text-ink-2">
                 {isDaily
                   ? `Prefilled with ${monthLabel(month)}'s days exactly as planned.`
                   : `Prefilled with ${monthLabel(month)}'s plan spread across its days by the plan curve — a ready-shaped start.`}{" "}
@@ -297,7 +297,7 @@ export function BudgetPlanUpload({
                 same types and 4 MB cap. What happens to the file is unchanged
                 — a CSV is parsed here, a workbook goes to readSheetRows. */}
             <div className="space-y-1" role="group" aria-labelledby="plan-file-label">
-              <span id="plan-file-label" className="text-label text-ink-3">
+              <span id="plan-file-label" className="text-label text-ink-2">
                 Plan file (.csv or .xlsx)
               </span>
               <Dropzone file={file} onFile={(f) => void onFile(f)} disabled={isPending} />
@@ -312,7 +312,7 @@ export function BudgetPlanUpload({
                 <ul className="max-h-48 space-y-0.5 overflow-y-auto">
                   {issues.map((i, k) => (
                     <li key={`${i.cell}-${k}`} className="text-[11px] text-ink-2">
-                      <span className="tabular-nums text-ink-3">{i.cell}</span> — {i.message}
+                      <span className="tabular-nums text-ink-2">{i.cell}</span> — {i.message}
                     </li>
                   ))}
                 </ul>
@@ -323,7 +323,7 @@ export function BudgetPlanUpload({
               <>
                 {/* ── 3. The revenue link (typed, never in the sheet) ───── */}
                 <div className="space-y-1">
-                  <span className="text-label text-ink-3">Revenue target</span>
+                  <span className="text-label text-ink-2">Revenue target</span>
                   <div className="flex flex-wrap items-center gap-2">
                     <UnitInput
                       unit="SAR"
@@ -334,7 +334,7 @@ export function BudgetPlanUpload({
                       wrapperClassName="w-44"
                       aria-label="Revenue target in SAR"
                     />
-                    <span aria-hidden className="text-ink-3">
+                    <span aria-hidden className="text-ink-2">
                       ⇄
                     </span>
                     <UnitInput
@@ -347,7 +347,7 @@ export function BudgetPlanUpload({
                       aria-label="Target ROAS"
                     />
                   </div>
-                  <span className="block text-[11px] text-ink-3">
+                  <span className="block text-[11px] text-ink-2">
                     Either one fills the other, through the sheet&rsquo;s {usd(spend)} and the brand&rsquo;s
                     USD → SAR rate. The ROAS is what&rsquo;s kept: each day&rsquo;s revenue
                     target is that day&rsquo;s spend × ROAS.
@@ -369,7 +369,7 @@ export function BudgetPlanUpload({
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <h3 className="text-sm font-medium text-ink">What this would change</h3>
-                    <span className="text-[11px] text-ink-3">
+                    <span className="text-[11px] text-ink-2">
                       {staged.fileName} ·{" "}
                       {cellsChanged === 0
                         ? "no day cell moves"
@@ -388,7 +388,7 @@ export function BudgetPlanUpload({
                   <div className="-mx-1 overflow-x-auto px-1">
                     <table className="w-full min-w-[34rem] text-xs">
                       <thead>
-                        <tr className="text-left text-ink-3">
+                        <tr className="text-left text-ink-2">
                           <th className="py-1 font-normal">Month total</th>
                           {BUDGET_OBJECTIVES.map((o) => (
                             <th key={o} className="py-1 text-right font-normal">
@@ -401,7 +401,7 @@ export function BudgetPlanUpload({
                       <tbody className="divide-y divide-line">
                         {diff.rows.length === 0 && (
                           <tr>
-                            <td colSpan={BUDGET_OBJECTIVES.length + 2} className="py-2 text-ink-3">
+                            <td colSpan={BUDGET_OBJECTIVES.length + 2} className="py-2 text-ink-2">
                               No spend on either side.
                             </td>
                           </tr>
@@ -422,17 +422,17 @@ export function BudgetPlanUpload({
                                 key={c.objective}
                                 className={cn(
                                   "py-1 text-right tabular-nums whitespace-nowrap",
-                                  c.change === "same" ? "text-ink-3" : "text-ink",
+                                  c.change === "same" ? "text-ink-2" : "text-ink",
                                 )}
                               >
                                 {c.change === "same" ? (
                                   c.next === 0 ? "—" : usd(c.next)
                                 ) : (
                                   <span className="inline-flex items-baseline gap-1">
-                                    <span className="text-ink-3 line-through">
+                                    <span className="text-ink-2 line-through">
                                       {c.prev === 0 ? "—" : usd(c.prev)}
                                     </span>
-                                    <span aria-hidden className="text-ink-3">
+                                    <span aria-hidden className="text-ink-2">
                                       →
                                     </span>
                                     <span className="text-ink">
@@ -453,7 +453,7 @@ export function BudgetPlanUpload({
 
                   {/* The day grain, at a glance — the same bars the tab draws. */}
                   <div className="space-y-1">
-                    <span className="text-label text-ink-3">Planned spend per day</span>
+                    <span className="text-label text-ink-2">Planned spend per day</span>
                     <PlanDayBars
                       values={dayTotals}
                       label={(v) => usd(v)}
@@ -476,19 +476,19 @@ export function BudgetPlanUpload({
                       <dt className="font-medium text-ink">Total budget</dt>
                       <dd className="tabular-nums text-ink">
                         {usd(totals.total)}{" "}
-                        <span className="text-ink-3">· {sar(round2(totals.total * rate))}</span>
+                        <span className="text-ink-2">· {sar(round2(totals.total * rate))}</span>
                       </dd>
                     </div>
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                       <dt className="text-ink-2">Revenue target</dt>
                       <dd className="tabular-nums text-ink-2">
                         {targetRevenue === null ? "—" : sar(targetRevenue)}{" "}
-                        <span className="text-ink-3">
+                        <span className="text-ink-2">
                           · ROAS {roas(targetRoas)}
                         </span>
                       </dd>
                     </div>
-                    <p className="text-[11px] text-ink-3">
+                    <p className="text-[11px] text-ink-2">
                       Both currencies are shown on purpose: if the sheet held SAR figures,
                       the USD column is what would be stored. {monthLabel(month)} has spent{" "}
                       {usd(data.actualSpendByCombo.reduce((s, c) => s + c.actualSpend, 0))} so
@@ -496,14 +496,14 @@ export function BudgetPlanUpload({
                     </p>
                   </dl>
 
-                  <p className="text-[11px] text-ink-3">
+                  <p className="text-[11px] text-ink-2">
                     The sheet carries money, not a curve — the month&rsquo;s day weights are
                     left exactly as they are, dormant while it is planned day by day.
                   </p>
                 </div>
 
                 <label className="block space-y-1">
-                  <span className="text-label text-ink-3">Revision note</span>
+                  <span className="text-label text-ink-2">Revision note</span>
                   <Input
                     value={note}
                     onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
@@ -548,7 +548,7 @@ export function BudgetPlanUpload({
 function RowMark({ change }: { change: PlanChange }) {
   if (change === "same") return null;
   return (
-    <span className="rounded-sm bg-surface-2 px-1 text-eyebrow text-ink-3">
+    <span className="rounded-sm bg-surface-2 px-1 text-eyebrow text-ink-2">
       {change === "added" ? "new" : change === "removed" ? "dropped" : "changed"}
     </span>
   );
@@ -569,10 +569,10 @@ function Line({
     <div className="flex flex-wrap items-baseline justify-between gap-x-3">
       <dt className="text-ink-2">
         {label}
-        {was !== undefined && <span className="ml-1.5 tabular-nums text-ink-3 line-through">{usd(was)}</span>}
+        {was !== undefined && <span className="ml-1.5 tabular-nums text-ink-2 line-through">{usd(was)}</span>}
       </dt>
       <dd className="tabular-nums text-ink-2">
-        {usd(value)} <span className="text-ink-3">· {sar(round2(value * rate))}</span>
+        {usd(value)} <span className="text-ink-2">· {sar(round2(value * rate))}</span>
       </dd>
     </div>
   );

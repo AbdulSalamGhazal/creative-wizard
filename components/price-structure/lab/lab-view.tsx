@@ -32,7 +32,7 @@ import { PriceTryout } from "./price-tryout";
 import { ProductDetails, type StoreProduct } from "./product-card";
 import { ProductList } from "./product-list";
 import { TargetsEditor } from "./targets-editor";
-import { WhatItTakes } from "./what-it-takes";
+import { WhatItTakes, WHAT_IT_TAKES_ID } from "./what-it-takes";
 
 const BASE = "/price-structure/lab";
 const INFO = "Try prices and offers and see at once what is left and how much you can spend on ads. Money is per delivered order.";
@@ -345,7 +345,7 @@ export function LabView({
               <div className="min-w-0">
                 <HowCalculated product={product} offer={offer} data={version.data} />
               </div>
-              <div className="min-w-0">
+              <div id={WHAT_IT_TAKES_ID} tabIndex={-1} className="min-w-0 rounded-lg outline-none">
                 <WhatItTakes product={product} offer={offer} data={version.data} />
               </div>
             </div>

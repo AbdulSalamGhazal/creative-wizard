@@ -26,7 +26,7 @@ const CHAR_W = 6.2;
 
 /**
  * The ROAS ladder (brief §6.4): a horizontal track (×) with marks — Target A
- * (amber), Target B (green), Baked-in (brand), and on the Actual page the
+ * (amber), Target B (green), Baked-in (ink), and on the Actual page the
  * plan mix, actual and Meta-reported ROAS. Left of target A is shaded red.
  * Labels alternate above and below the track and climb to extra rows when
  * they would overlap. Marks that are infinite or ≤ 0 are listed underneath.
@@ -98,8 +98,8 @@ export function RoasLadder({ title, subtitle, info, actions, marks, targetA }: {
               <span className="absolute w-0.5 rounded-full" style={{ left: m.x - 1, top: lineTop, height: Math.max(0, lineH), background: m.color }} />
               <span className="absolute size-3 -translate-x-1/2 rounded-full border-2 border-surface" style={{ left: m.x, top: trackTop - 2, background: m.color }} />
               <span
-                className={cn("absolute whitespace-nowrap text-[11px] tabular-nums", "-translate-x-1/2")}
-                style={{ left: m.labelX, top: labelTop, color: m.color }}
+                className={cn("absolute whitespace-nowrap text-[11px] tabular-nums text-ink-2", "-translate-x-1/2")}
+                style={{ left: m.labelX, top: labelTop }}
                 title={`${m.label} ${roasX(m.value)}`}
               >
                 {m.label} {roas2(m.value)}

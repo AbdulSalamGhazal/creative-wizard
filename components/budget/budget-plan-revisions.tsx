@@ -335,7 +335,10 @@ export function BudgetPlanRevisions({
     if (r?.readable && !snapshots[r.id]) void loadSnapshot(r.id);
     setOpen(true);
   };
-  if (listed.length === 0) return null;
+  // Nothing saved and nothing planned: the page's own empty state says it all.
+  const hasPlan =
+    current.allocations.length > 0 || current.reserveSpendUsd > 0 || current.plannedRevenueSar !== null;
+  if (listed.length === 0 && !hasPlan) return null;
 
   return (
     <Sheet open={open} onOpenChange={(o) => !isPending && setOpen(o)}>
@@ -344,13 +347,21 @@ export function BudgetPlanRevisions({
           <h2 id="plan-revisions" className={CARD_TITLE}>
             Revisions
           </h2>
-          <span className="text-xs tabular-nums text-ink-2">{int(listed.length)}</span>
+          {listed.length > 0 && (
+            <span className="text-xs tabular-nums text-ink-2">{int(listed.length)}</span>
+          )}
           {listed.length > CARD_ROWS && (
             <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => openAt(null)}>
               See all
             </Button>
           )}
         </header>
+        {listed.length === 0 && (
+          <p className="px-3 pb-3 text-[13px] text-ink-2">
+            No revisions yet. Every save, copy and restore records one, so you can compare and roll
+            back later.
+          </p>
+        )}
         <ul>
           {listed.slice(0, CARD_ROWS).map((r) => (
             <li key={r.id}>
@@ -446,7 +457,7 @@ export function BudgetPlanRevisions({
                 </p>
               ) : !snapshot ? (
                 loadFailedId === selected.id ? (
-                  <p className="text-xs text-ink-3">
+                  <p className="text-xs text-ink-2">
                     Couldn&rsquo;t load this revision{" "}
                     <span aria-hidden>·</span>{" "}
                     <button
@@ -485,7 +496,7 @@ export function BudgetPlanRevisions({
                   {/* The snapshot, read-only */}
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="text-left text-ink-3">
+                      <tr className="text-left text-ink-2">
                         <th className="py-1 font-normal">Platform · stage</th>
                         <th className="py-1 text-right font-normal">Planned (USD)</th>
                       </tr>
@@ -493,7 +504,7 @@ export function BudgetPlanRevisions({
                     <tbody className="divide-y divide-line">
                       {snapshot.allocations.length === 0 && (
                         <tr>
-                          <td colSpan={2} className="py-2 text-ink-3">
+                          <td colSpan={2} className="py-2 text-ink-2">
                             No allocations in this revision.
                           </td>
                         </tr>
@@ -531,9 +542,9 @@ export function BudgetPlanRevisions({
 
                   {/* What restoring would change */}
                   <div className="border-t border-line pt-2">
-                    <h4 className="text-label text-ink-3">Vs the current plan</h4>
+                    <h4 className="text-label text-ink-2">Vs the current plan</h4>
                     {diff?.identical ? (
-                      <p className="mt-1 text-xs text-ink-3">
+                      <p className="mt-1 text-xs text-ink-2">
                         Identical — restoring would change nothing.
                       </p>
                     ) : (

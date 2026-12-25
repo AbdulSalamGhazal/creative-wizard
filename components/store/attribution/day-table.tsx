@@ -1,5 +1,6 @@
 "use client";
 
+import { keepSwitchFocus } from "@/lib/switch-focus";
 import { useMemo, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useTableColumns } from "@/components/ui/use-table-columns";
@@ -151,7 +152,7 @@ export function DayTable({
           className={cn(
             "tabular-nums",
             bold && "font-semibold",
-            !readable ? "text-ink-3" : reconDeltaTone(pct) === "warn" ? "text-warn" : "text-ink-2",
+            readable && reconDeltaTone(pct) === "warn" ? "text-warn" : "text-ink-2",
           )}
           title={readable ? undefined : `Only ${store} store orders — too few to read a % of`}
         >
@@ -169,7 +170,7 @@ export function DayTable({
         sortValue: (r) => r.day,
         csv: (r) => r.day,
         total: () => (
-          <TotalLabel className="text-ink-3" suffix={`${int(channelRows.length)} days`} />
+          <TotalLabel className="text-ink-2" suffix={`${int(channelRows.length)} days`} />
         ),
       },
       {
@@ -206,9 +207,9 @@ export function DayTable({
         label: "Unmapped",
         align: "right",
         sortable: true,
-        render: (r) => <span className="tabular-nums text-ink-3">{int(r.unmapped)}</span>,
+        render: (r) => <span className="tabular-nums text-ink-2">{int(r.unmapped)}</span>,
         sortValue: (r) => r.unmapped,
-        total: () => <span className="tabular-nums font-semibold text-ink-3">{int(t.unmapped)}</span>,
+        total: () => <span className="tabular-nums font-semibold text-ink-2">{int(t.unmapped)}</span>,
       });
     }
     cols.push(
@@ -382,7 +383,11 @@ export function DayTable({
       <SegmentedControl<Mode>
         ariaLabel="Day table view"
         value={mode}
-        onChange={setMode}
+        onChange={(m) => {
+          // Each mode is its own table, so the switch is redrawn with it.
+          keepSwitchFocus("Day table view");
+          setMode(m);
+        }}
         options={[
           { value: "channel", label: "By channel" },
           { value: "platform", label: "By platform" },
@@ -472,7 +477,7 @@ function PctCell({
   return (
     <span
       className={cn(
-        !readable ? "text-ink-3" : reconDeltaTone(pct) === "warn" ? "text-warn" : "text-ink-3",
+        readable && reconDeltaTone(pct) === "warn" ? "text-warn" : "text-ink-2",
         className,
       )}
       title={readable ? undefined : `Only ${store} store orders — too few to read a % of`}
@@ -573,14 +578,14 @@ function ByPlatformTable({
                 <tr>
                   <th
               rowSpan={2}
-              className="sticky left-0 z-30 bg-surface px-1.5 py-1.5 text-left text-label text-ink-3"
+              className="sticky left-0 z-30 bg-surface px-1.5 py-1.5 text-left text-label text-ink-2"
             >
                     Day
                   </th>
                   {leadingCount > 0 && (
                   <th
                 colSpan={leadingCount}
-                className="border-l border-line px-1.5 py-1.5 text-center text-label text-ink-3"
+                className="border-l border-line px-1.5 py-1.5 text-center text-label text-ink-2"
               >
                     Store
                   </th>
@@ -626,7 +631,7 @@ function ByPlatformTable({
                     </td>
               )}
                     {show("unattributed") && (
-                    <td className={cn(CELL, "text-ink-3")}>{intCompact(r.unattributed)}</td>
+                    <td className={cn(CELL, "text-ink-2")}>{intCompact(r.unattributed)}</td>
               )}
                     {show("unattributed_pct") && (
                     <td className={CELL}>
@@ -645,7 +650,7 @@ function ByPlatformTable({
               </tbody>
               <tfoot className="sticky bottom-0 z-20">
                 <tr>
-                  <td className="sticky left-0 z-30 px-1.5 py-1.5 text-left text-ink-3">
+                  <td className="sticky left-0 z-30 px-1.5 py-1.5 text-left text-ink-2">
                     <TotalLabel />
                   </td>
                   {/* Every footer figure below is computed from the range SUMS, not
@@ -656,7 +661,7 @@ function ByPlatformTable({
                   </td>
             )}
                   {show("unattributed") && (
-                  <td className={cn(CELL, "text-ink-3")}>{intCompact(totals.unattributed)}</td>
+                  <td className={cn(CELL, "text-ink-2")}>{intCompact(totals.unattributed)}</td>
             )}
                   {show("unattributed_pct") && (
                   <td className={CELL}>

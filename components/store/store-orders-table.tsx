@@ -166,7 +166,7 @@ export function StoreOrdersTable({
         ),
         csv: (r) => r.orderId,
         total: () => (
-          <span className="text-ink-3">
+          <span className="text-ink-2">
             {int(total)} order{total === 1 ? "" : "s"}
           </span>
         ),

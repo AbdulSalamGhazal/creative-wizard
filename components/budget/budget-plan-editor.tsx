@@ -587,6 +587,13 @@ export function BudgetPlanEditor({
     );
 
   const togglePlatform = (platform: string) => {
+    // A platform switched on opens its stages and keeps them open: without this
+    // they folded away under the typist the moment their shares reached 100%.
+    setOpenPlatforms((cur) =>
+      draft.platformShares[platform] === undefined
+        ? [...cur.filter((p) => p !== platform), platform]
+        : cur.filter((p) => p !== platform),
+    );
     setDraft((d) => {
       const next = { ...d.platformShares };
       const objectives = { ...d.objectiveShares };
@@ -1923,7 +1930,7 @@ export function BudgetPlanEditor({
             </DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1.5">
-              <span className="text-label text-ink-3">Copy from</span>
+              <span className="text-label text-ink-2">Copy from</span>
               <Select value={copyFrom} onValueChange={setCopyFrom}>
                 <SelectTrigger className="h-9 w-full" aria-label="Month to copy from">
                   <SelectValue placeholder="Pick a month…" />
@@ -2085,7 +2092,7 @@ function CompositionBar({
               className={cn(
                 "@container flex min-w-0 items-center justify-center overflow-hidden rounded-md text-[10px] font-medium",
                 s.reserve
-                  ? "border border-dashed border-line-2 text-ink-3"
+                  ? "border border-dashed border-line-2 text-ink-2"
                   : "text-[var(--background)]",
               )}
               style={{ width: `${pct}%`, background: s.color ?? undefined }}

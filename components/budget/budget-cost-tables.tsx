@@ -115,7 +115,7 @@ export function CostsTable({
         <span
           className={cn(
             "block max-w-[9rem] truncate font-medium text-ink sm:max-w-[16rem]",
-            !live(c) && "text-ink-3 line-through",
+            !live(c) && "text-ink-2 line-through",
           )}
           dir="auto"
           title={c.name}
@@ -123,7 +123,7 @@ export function CostsTable({
           {c.name}
         </span>
       ),
-      total: () => <span className="text-ink-3">Total</span>,
+      total: () => <span className="text-ink-2">Total</span>,
     },
     {
       key: "status",
@@ -169,7 +169,7 @@ export function CostsTable({
       sortValue: planned,
       csv: (c) => money(planned(c)),
       render: (c) => (
-        <span className={cn("tabular-nums", !live(c) && "text-ink-3 line-through")}>{fmt(planned(c))}</span>
+        <span className={cn("tabular-nums", !live(c) && "text-ink-2 line-through")}>{fmt(planned(c))}</span>
       ),
       total: () => <span className="tabular-nums">{fmt(sum(planned))}</span>,
     },
@@ -188,7 +188,7 @@ export function CostsTable({
         if (value === null) return DASH;
         return (
           <span
-            className={cn("tabular-nums", c.paid === null && "text-ink-3")}
+            className={cn("tabular-nums", c.paid === null && "text-ink-2")}
             title={c.paid === null ? "As planned" : undefined}
           >
             {fmt(value)}
@@ -318,7 +318,7 @@ export function MonthsTable({
       csv: (r) => r.month,
       href: (r) => `/budget/plan?month=${r.month}`,
       render: (r) => <span className="whitespace-nowrap">{monthLabel(r.month)}</span>,
-      total: () => <span className="text-ink-3">Total</span>,
+      total: () => <span className="text-ink-2">Total</span>,
     },
     {
       key: "count",

@@ -62,7 +62,7 @@ export const paidFromText = (cost: ExtraCost): string =>
 
 /** The platforms as dots with one name, the split in the hover and for a reader. */
 export function CostPlatforms({ cost }: { cost: ExtraCost }) {
-  if (cost.platforms.length === 0) return <span className="text-ink-3">No platform</span>;
+  if (cost.platforms.length === 0) return <span className="text-ink-2">No platform</span>;
   const words = whereText(cost);
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={words}>

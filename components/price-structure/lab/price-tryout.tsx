@@ -71,7 +71,7 @@ export function PriceTryout({
               <div className="flex h-6 items-center justify-between gap-1">
                 <span className="truncate text-label text-ink-2">Price {i + 1}</span>
                 {now ? (
-                  <Chip tone="brand" size="sm" className="@max-[24rem]/editor:hidden">
+                  <Chip tone="brand" size="sm" className={cn(!readOnly && "@max-[24rem]/editor:hidden")}>
                     <Check aria-hidden /> In use
                   </Chip>
                 ) : null}
@@ -91,7 +91,7 @@ export function PriceTryout({
                   (["a", "b"] as const).map((k) => {
                     const room = c[k];
                     return (
-                      <Line key={k} label={`Most per order, ${k.toUpperCase()}`} title={`The most one placed order may cost in ads for ${METRICS[target.metric].short} ${formatMetric(target.metric, target[k])}`}>
+                      <Line key={k} label={`Most per order, ${k.toUpperCase()}`} note={`${METRICS[target.metric].short} ${formatMetric(target.metric, target[k])}`} title={`The most one placed order may cost in ads for ${METRICS[target.metric].short} ${formatMetric(target.metric, target[k])}`}>
                         {room && Number.isFinite(room.maxCpaUsd) ? (
                           <>
                             {usd2(room.maxCpaUsd)}
@@ -129,10 +129,13 @@ export function PriceTryout({
   );
 }
 
-function Line({ label, title, children }: { label: string; title: string; children: ReactNode }) {
+function Line({ label, note, title, children }: { label: string; note?: string; title: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-2" title={title}>
-      <dt className="leading-5 text-ink-2">{label}</dt>
+      <dt className="leading-5 text-ink-2">
+        {label}
+        {note && <span className="block text-[11px] leading-4 tabular-nums">{note}</span>}
+      </dt>
       <dd className="ml-auto text-right text-sm font-semibold tabular-nums text-ink">{children}</dd>
     </div>
   );

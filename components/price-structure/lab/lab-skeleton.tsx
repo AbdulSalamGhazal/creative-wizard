@@ -1,4 +1,4 @@
-import { HeaderSkeleton, TableSkeleton } from "@/components/layout/page-skeletons";
+import { ChartCardSkeleton, HeaderSkeleton, TableSkeleton } from "@/components/layout/page-skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** The setup row under a Pricing page's title: the setup menu, then the page's own controls. */
@@ -17,11 +17,13 @@ export function LabBodySkeleton() {
   return (
     <>
       <div className="grid items-start gap-4 @4xl/main:grid-cols-12">
-        <Skeleton className="h-96 rounded-lg @4xl/main:col-span-5" />
+        <div className="@4xl/main:col-span-5">
+          <ChartCardSkeleton height="h-80" />
+        </div>
         <div className="space-y-4 @4xl/main:col-span-7">
-          <Skeleton className="h-48 w-full rounded-lg" />
-          <Skeleton className="h-80 w-full rounded-lg" />
-          <Skeleton className="h-96 w-full rounded-lg" />
+          <ChartCardSkeleton height="h-32" />
+          <ChartCardSkeleton height="h-64" />
+          <ChartCardSkeleton height="h-80" />
         </div>
       </div>
       <TableSkeleton rows={6} />

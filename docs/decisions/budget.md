@@ -770,10 +770,13 @@ as it stood before the restructure.*
       Discard · Save plan) with what blocks the save, and its fixes, beneath it.
     - Plan: targets beside the reserve and the extra costs, then ONE "Split by
       platform" card. In edit mode a platform's stages open on demand, and an
-      unfinished stage split is held open because it is what stops the save.
+      unfinished stage split is held open because it is what stops the save. A
+      platform just switched on stays open, also once its split reaches 100%.
     - The Revisions button is now a card at the foot of Plan (the last five
-      saves); a row opens the drawer on itself. No card until there is a save.
-    - Daily ends in one card: the reserve left, and the month's extra costs.
+      saves); a row opens the drawer on itself. A plan with no saved version says
+      so in the card; no plan at all, no card.
+    - Daily ends in one card: the reserve left, and the month's extra costs with
+      their total, spent of planned.
     - Extra costs: Add cost is the header action; Costs / By month sits in the
       table's heading.
   - **THE PLAN TOOLBAR — the pattern for action-heavy tabs (2026-09, user-

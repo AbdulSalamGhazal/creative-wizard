@@ -42,7 +42,8 @@ export const STATUS_META: Record<
 export const LADDER_COLOR = {
   targetA: "var(--warn)",
   targetB: "var(--pos)",
-  baked: "var(--brand)",
+  // Not the accent: Pricing's accent is green, and so is target B.
+  baked: "var(--ink)",
   planMix: "var(--series-5)",
   actual: "var(--ink)",
   meta: "var(--series-6)",

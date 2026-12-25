@@ -94,6 +94,7 @@ function RankedList({
       </div>
       {rows.map((r) => {
         const muted = r.value === null || r.value === OTHER_VALUE;
+        const label = labelOf(r);
         return (
           <div
             key={r.value ?? "__blank__"}
@@ -105,9 +106,18 @@ function RankedList({
               dir="auto"
               // `dir="auto"` shapes an Arabic value right; the column still
               // reads from the left like every other label in it.
-              className={cn("truncate text-left", muted ? "text-ink-2" : "text-ink")}
+              className={cn("min-w-0 text-left", muted ? "text-ink-2" : "text-ink")}
             >
-              {labelOf(r)}
+              <span className="block truncate" title={typeof label === "string" ? label : undefined}>
+                {label}
+              </span>
+              {/* Too narrow for the bar's own column: it runs under the name. */}
+              <span className="mt-1 block h-1 rounded-full bg-surface-2 @md:hidden" dir="ltr" aria-hidden>
+                <span
+                  className="block h-full rounded-full bg-brand"
+                  style={{ width: `${(r.orders / max) * 100}%` }}
+                />
+              </span>
             </span>
             <span role="cell" className="flex items-center justify-end gap-2">
               <span className="relative hidden h-1.5 w-10 shrink-0 rounded-full bg-surface-2 @md:block" aria-hidden>

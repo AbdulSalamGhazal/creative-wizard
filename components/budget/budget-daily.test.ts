@@ -350,3 +350,15 @@ describe("Daily — a past month's aria anchor names the REAL last day of data (
     }
   });
 });
+
+describe("the month's extra costs card", () => {
+  it("carries their total: spent of planned", () => {
+    const html = daily({
+      coverage: { tiktok: "2026-10-22" },
+      series: { spend: onPlan("tiktok", "2026-10-22"), days: noRevenue },
+      plans: [plan(["tiktok"])],
+      costs: [cost()],
+    });
+    expect(text(html)).toMatch(/\$300(\.00)? of \$500(\.00)? spent/);
+  });
+});

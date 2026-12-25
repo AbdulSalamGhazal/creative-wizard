@@ -291,7 +291,7 @@ function Toggle({
       <span
         className={cn(
           "h-3.5 w-3.5 rounded-sm border",
-          on ? "border-transparent bg-brand" : "border-line",
+          on ? "border-transparent bg-brand" : "border-line-2",
         )}
       />
       {label}

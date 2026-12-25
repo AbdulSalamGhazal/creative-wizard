@@ -446,6 +446,7 @@
   - Insights: tiles 4 + 3 (no profit tile, see above); the trend beside COD vs
     prepaid; COD over time beside the lost orders by city; products; the
     section cards by threes; hours beside pairs; Break down by, with the CSV.
+    A ranked list keeps its share bar in a narrow card: it goes under the name.
   - Attribution: each table owns its switch, Mappings and CSV.
   - Products: search, filters, Show SKUs and a visible **New product** button in
     the "All products" card; the rest stays in its ⋯ menu.

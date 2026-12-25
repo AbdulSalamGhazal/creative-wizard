@@ -595,7 +595,7 @@ function SplitField({
           );
         })}
       </div>
-      {draft.keys.length === 0 && none && <p className="text-xs text-ink-3">{none}</p>}
+      {draft.keys.length === 0 && none && <p className="text-xs text-ink-2">{none}</p>}
       {draft.keys.length > 0 && (draft.keys.length > 1 || leftOf) && (
         <div className="space-y-1.5 rounded-md border border-line p-2">
           {draft.keys.map((key) => {
@@ -610,7 +610,7 @@ function SplitField({
                 </span>
                 <span className="inline-flex items-center gap-2">
                   {left !== null && (
-                    <span className={cn("text-[11px] tabular-nums", short ? "text-warn" : "text-ink-3")}>
+                    <span className={cn("text-[11px] tabular-nums", short ? "text-warn" : "text-ink-2")}>
                       {usd(left)} left
                     </span>
                   )}
@@ -653,7 +653,7 @@ function SplitField({
               />
               {draft.typed && (
                 <span className="inline-flex items-center gap-2">
-                  <span className={cn("text-[11px] tabular-nums", parts ? "text-ink-3" : "text-warn")}>
+                  <span className={cn("text-[11px] tabular-nums", parts ? "text-ink-2" : "text-warn")}>
                     {draft.unit === "pct" ? `${sum}% of 100%` : `${sum} of ${whole} ${currency}`}
                   </span>
                   <Button type="button" variant="outline" size="xs" onClick={() => onChange({ ...draft, typed: null })}>

@@ -141,7 +141,7 @@ export function PlatformSection({
             )}
             {num(
               score0(r.score),
-              r.score === null ? "w-8 text-ink-3" : "w-8 font-medium text-ink",
+              r.score === null ? "w-8 text-ink-2" : "w-8 font-medium text-ink",
               r.score === null
                 ? noScoreReason(r)
                 : `${int(r.scoreUtm)} UTM orders for ${int(r.scoreClaimed)} claimed, to ${monthDay(r.scoreTo)}`,
@@ -195,7 +195,7 @@ export function PlatformSection({
           num(
             signedPct(r.deltaPct),
             !reconPctReadable(r.utm)
-              ? "text-ink-3"
+              ? "text-ink-2"
               : reconDeltaTone(r.deltaPct) === "warn"
                 ? "text-warn"
                 : undefined,

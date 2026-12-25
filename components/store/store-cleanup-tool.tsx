@@ -169,7 +169,7 @@ export function StoreCleanupTool({ batches }: { batches: CleanupBatch[] }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className={pillClass(batchId !== null)}>
-              <span className="text-ink-3">Batch</span>
+              <span className="text-ink-2">Batch</span>
               <span className="text-ink max-w-[180px] truncate">{batchLabel}</span>
               <ChevronDown className="w-3 h-3 text-ink-3 shrink-0" />
             </button>

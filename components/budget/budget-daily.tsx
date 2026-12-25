@@ -41,10 +41,10 @@ import {
   BudgetMonthBar,
   CurrencyToggle,
   formatSpend,
-  keepSwitchFocus,
   platformLabel,
   useBudgetCurrency,
 } from "@/components/budget/budget-shared";
+import { keepSwitchFocus } from "@/lib/switch-focus";
 import { AttentionList } from "@/components/budget/attention-list";
 import { DayPanel } from "@/components/budget/day-panel";
 import { Calendar, DayTable, DeviationBars } from "@/components/budget/day-views";
@@ -383,6 +383,7 @@ export function BudgetDaily({
         <ReserveAndCosts
           reserve={whole.reserve}
           costs={costs}
+          costTotal={whole.costs.total}
           month={month}
           today={today}
           rate={rate}

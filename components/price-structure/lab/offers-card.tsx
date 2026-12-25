@@ -49,7 +49,7 @@ export function OffersCard({
       targetMargin: first?.targetMargin ?? 0.4,
     });
     onChangeOffers((offers) => [...offers, offer]);
-    onSelect(offer.id);
+    open(offer.id);
   };
 
   const move = (id: string, delta: number) =>
@@ -87,13 +87,13 @@ export function OffersCard({
       const copy: Offer = { ...src, id: newId(), name: `${src.name} (copy)` };
       const next = [...offers];
       next.splice(i + 1, 0, copy);
-      queueMicrotask(() => onSelect(copy.id));
+      queueMicrotask(() => open(copy.id));
       return next;
     });
 
   const patch = (id: string, fn: (o: Offer) => Offer) => onChangeOffers((offers) => offers.map((o) => (o.id === id ? fn(o) : o)));
 
-  // The row that was clicked becomes the editor, and the one that was open
+  // The row that was clicked (or the offer just added or copied) becomes the editor, and the one that was open
   // closes above it: the keyboard goes on inside it, and it stays in sight.
   const opened = useRef<string | null>(null);
   const open = (id: string) => {
@@ -107,7 +107,7 @@ export function OffersCard({
     if (!el) return;
     el.focus({ preventScroll: true });
     const top = el.getBoundingClientRect().top;
-    if (top < 96) window.scrollTo({ top: top + window.scrollY - 96, behavior: "smooth" });
+    if (top < 96 || top > window.innerHeight - 200) window.scrollTo({ top: top + window.scrollY - 96, behavior: "smooth" });
   }, [selectedOfferId]);
 
   return (

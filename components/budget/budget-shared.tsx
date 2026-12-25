@@ -233,20 +233,6 @@ export function BudgetMonthBar({
   );
 }
 
-/**
- * A view switch drawn inside the card it changes is drawn again with it: when
- * the switch holds the keyboard, put it back on the option just chosen.
- */
-export function keepSwitchFocus(ariaLabel: string) {
-  const group = document.activeElement?.closest('[role="radiogroup"]');
-  if (group?.getAttribute("aria-label") !== ariaLabel) return;
-  requestAnimationFrame(() =>
-    document
-      .querySelector<HTMLElement>(`[role="radiogroup"][aria-label="${ariaLabel}"] [aria-checked="true"]`)
-      ?.focus(),
-  );
-}
-
 /** A Budget card's title: the house 16px heading, one place for the pages' cards. */
 export const CARD_TITLE = "text-base font-bold tracking-tight text-ink";
 
@@ -268,6 +254,13 @@ export function FactTile({
   );
 }
 
+/** What a verdict SHOWS reads as zero, so it says "on track" / "on target". */
+function readsOnTrack(bar: TrackerBar, fmt: (v: number) => string, variant: "pace" | "target" = "pace"): boolean {
+  return variant === "target"
+    ? fmt(Math.abs(bar.delta)) === fmt(0) || pctReadsZero(bar.deviation)
+    : paceReadsOnTrack(bar);
+}
+
 /** A verdict on its direction's tint: a card's header, never a table cell. */
 export function VerdictPill({
   bar,
@@ -279,7 +272,9 @@ export function VerdictPill({
   variant?: "pace" | "target";
 }) {
   if (bar.deviation === null) return null;
-  const tone = pacingTone(bar.deviation);
+  // Tinted only when the verdict inside says a direction: "on track" on a blue
+  // pill contradicted itself.
+  const tone = readsOnTrack(bar, fmt, variant) ? MUTED_TONE : pacingTone(bar.deviation);
   const tint =
     tone.direction === "ahead" ? "bg-ahead/15" : tone.direction === "behind" ? "bg-behind/15" : "bg-surface-3";
   return (
@@ -291,7 +286,7 @@ export function VerdictPill({
 
 // ── The tone, as classes (2026-10-19) ───────────────────────────────────────
 // The DIRECTION picks the colour, the strength picks the tint: strong is the
-// token, faint is the same token at 70% (never a second hex), muted is ink-3.
+// token, faint is the same token at 70% (never a second hex), muted is ink-2.
 // Every literal is spelled out so Tailwind's scanner sees it.
 const TONE_TEXT = {
   ahead: { strong: "text-ahead", faint: "text-ahead/70" },
@@ -299,7 +294,7 @@ const TONE_TEXT = {
 } as const;
 
 /** The text colour for a tone; `muted` is what a no-verdict reads in. */
-export function toneText(tone: PacingTone, muted = "text-ink-3"): string {
+export function toneText(tone: PacingTone, muted = "text-ink-2"): string {
   return tone.direction === "muted" ? muted : TONE_TEXT[tone.direction][tone.strength];
 }
 
@@ -593,7 +588,7 @@ export function Amounts({
   className?: string;
 }) {
   return (
-    <p className={cn("mt-1 text-[11px] text-ink-3", className)}>
+    <p className={cn("mt-1 text-[11px] text-ink-2", className)}>
       <span className="tabular-nums text-ink">{fmt(bar.actual)}</span> of{" "}
       <span className="tabular-nums text-ink-2">{fmt(bar.plan)}</span>
     </p>
@@ -632,13 +627,9 @@ export function Verdict({
   // Zero is judged by what will be SHOWN: whole dollars or a percent that
   // rounds to 0% on a pace bar (the shared `paceReadsOnTrack`), the ratio's
   // own formatted precision on a target.
-  const onTrack =
-    variant === "target"
-      ? fmt(Math.abs(bar.delta)) === fmt(0) || pctReadsZero(bar.deviation)
-      : paceReadsOnTrack(bar);
-  if (onTrack) {
+  if (readsOnTrack(bar, fmt, variant)) {
     return (
-      <span className={cn("tabular-nums text-ink-3", size)}>
+      <span className={cn("tabular-nums text-ink-2", size)}>
         {variant === "target" ? "on target" : "on track"}
       </span>
     );
@@ -684,7 +675,7 @@ export function ReserveAmounts({
   className?: string;
 }) {
   return (
-    <p className={cn("mt-1 text-[11px] text-ink-3", className)}>
+    <p className={cn("mt-1 text-[11px] text-ink-2", className)}>
       <span className="tabular-nums text-ink">{fmt(used)}</span>
       {reserve > 0 && (
         <>
@@ -722,7 +713,7 @@ export function ReserveVerdict({
       </span>
     );
   }
-  return <span className="tabular-nums text-xs text-ink-3">{fmt(reserve - used)} left</span>;
+  return <span className="tabular-nums text-xs text-ink-2">{fmt(reserve - used)} left</span>;
 }
 
 /**

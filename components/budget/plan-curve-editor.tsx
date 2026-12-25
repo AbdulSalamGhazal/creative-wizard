@@ -470,7 +470,7 @@ export function PlanCurveEditor({
               aria-label={dayText(day)}
               onPointerEnter={() => setHoverDay(day)}
               onPointerLeave={() => setHoverDay(null)}
-              className="flex h-12 min-w-0 flex-col justify-between rounded-md bg-surface-2 px-1 py-1 text-ink-3 @2xl/curve:h-14 @2xl/curve:px-1.5"
+              className="flex h-12 min-w-0 flex-col justify-between rounded-md bg-surface-2 px-1 py-1 text-ink-2 @2xl/curve:h-14 @2xl/curve:px-1.5"
             >
               <span className="text-[10px] leading-none">{day}</span>
               <span className="truncate text-right text-[11px] leading-none tabular-nums @2xl/curve:text-sm">
@@ -513,7 +513,7 @@ export function PlanCurveEditor({
             className={cn(
               "flex h-12 min-w-0 flex-col justify-between rounded-md border px-1 py-1 text-left transition-colors @2xl/curve:h-14 @2xl/curve:px-1.5",
               isLater(day)
-                ? "border-dotted border-line text-ink-3"
+                ? "border-dotted border-line text-ink-2"
                 : w === 0
                 ? "border-dashed border-line-2 text-ink-2"
                 : w > 1

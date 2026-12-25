@@ -23,6 +23,7 @@ import { CostPlatforms, CostStatusChip, spanText } from "@/components/budget/ext
 export function ReserveAndCosts({
   reserve,
   costs,
+  costTotal,
   month,
   today,
   rate,
@@ -30,6 +31,8 @@ export function ReserveAndCosts({
 }: {
   reserve: RangeReserve;
   costs: readonly ExtraCost[];
+  /** The month's extra costs, spent so far of planned. */
+  costTotal: { actual: number; plan: number };
   month: string;
   today: string;
   rate: number;
@@ -90,6 +93,12 @@ export function ReserveAndCosts({
         <div className="min-w-0">
           <header className="flex flex-wrap items-center justify-between gap-2">
             <h2 className={CARD_TITLE}>Extra costs</h2>
+            {costTotal.plan > 0 && (
+              <p className="mr-auto text-xs text-ink-2">
+                <span className="font-semibold tabular-nums text-ink">{fmt(costTotal.actual)}</span> of{" "}
+                <span className="tabular-nums">{fmt(costTotal.plan)}</span> spent
+              </p>
+            )}
             <DoorLink href="/budget/costs" label="All extra costs" />
           </header>
           <ul className="mt-2 divide-y divide-line">
@@ -102,7 +111,7 @@ export function ReserveAndCosts({
                 <li key={c.id} className="flex items-center gap-3 py-2.5 text-sm last:pb-0">
                   <span className="min-w-0 flex-1">
                     <span
-                      className={cn("block truncate text-left font-semibold text-ink", cancelled && "text-ink-3 line-through")}
+                      className={cn("block truncate text-left font-semibold text-ink", cancelled && "text-ink-2 line-through")}
                       dir="auto"
                       title={c.name}
                     >
@@ -115,7 +124,7 @@ export function ReserveAndCosts({
                   </span>
                   <CostStatusChip cost={c} today={today} />
                   <span
-                    className={cn("shrink-0 font-semibold tabular-nums text-ink", cancelled && "text-ink-3 line-through")}
+                    className={cn("shrink-0 font-semibold tabular-nums text-ink", cancelled && "text-ink-2 line-through")}
                   >
                     {fmt(costUsd(c, inMonth, rate))}
                   </span>

@@ -331,8 +331,22 @@ so links and comment anchors keep resolving).
   while a cost is missing; then the chart, the two tables and the two walks.
   A tab still settling on its setup shows the page's body skeleton
   (`LabBodySkeleton`, `PlanBodySkeleton`), the same one its `loading.tsx` uses.
+  The layout's own wait shows the shape of the page being OPENED
+  (`ModuleSkeleton`), never the Lab's for all three.
+- **A product row opens on a CLICK, never on focus** (2026-12-26): tabbing
+  through the prices must not change the page or fill the browser's history.
 
 ## History and rationale
+
+- **2026-12-26 (finishing pass) — what the new arrangement had dropped.** Back:
+  ROAS and CML per row in Who sells what (they needed a card wider than the page
+  ever gave; the two lower cards are now halves), COGS % and the extra costs' %
+  on Plan, the target's value under each tried price, the mechanic on a closed
+  offer, "What it takes" from the open offer (now a jump to its card), the
+  "Add it" link for a viewer. "This plan" on the ROAS ladder is ink: the accent
+  is green here, and so is target B. Compare setups scrolls its TABLE on a
+  phone, never the window (a dialog's grid child needs `min-w-0`); a product's
+  name takes two lines, and below 21rem of card the list is a picker.
 
 - **2026-12-26 — the Studio arrangement.** Layout only: no figure, action,
   grant or URL changed. "What it takes" was a window and is now the drawn

@@ -17,7 +17,7 @@ import type { StoreProduct } from "./product-card";
 
 /** One template for the header and the rows: name, price, cost, remove. A narrow card drops the name, which its select shows. */
 const ROW =
-  "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_1.5rem] gap-2 px-2 @xs/products:grid-cols-[minmax(0,1fr)_5.25rem_5.25rem_1.5rem]";
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_1.5rem] gap-2 px-2 @[21rem]/products:grid-cols-[minmax(0,1fr)_5.25rem_5.25rem_1.5rem]";
 const link = "text-module-ink hover:underline";
 
 /**
@@ -51,7 +51,9 @@ export function ProductList({
   readOnly?: boolean;
   children?: ReactNode;
 }) {
+  // The product stays named while the window closes.
   const [removing, setRemoving] = useState<Product | null>(null);
+  const [asking, setAsking] = useState(false);
   return (
     <SectionCard
       title="Products"
@@ -68,7 +70,7 @@ export function ProductList({
       }
       contentClassName="@container/products space-y-1 px-3"
     >
-      <div className="px-2 pb-2 @xs/products:hidden">
+      <div className="px-2 pb-2 @[21rem]/products:hidden">
         <Select value={selectedId ?? ""} onValueChange={onSelect}>
           <SelectTrigger className="w-full" aria-label="Product">
             <SelectValue placeholder="Product…" />
@@ -86,29 +88,29 @@ export function ProductList({
         </Select>
       </div>
       <div className={cn(ROW, "text-label text-ink-2")} aria-hidden>
-        <span className="hidden @xs/products:block">Product</span>
+        <span className="hidden @[21rem]/products:block">Product</span>
         <span>Price, SAR</span>
         <span>Cost, SAR</span>
         <span />
       </div>
-      <ul className="space-y-1">
+      <ul aria-label="Products" className="space-y-1 overflow-y-auto @[21rem]/products:max-h-[70vh]">
         {products.map((p) => {
           const active = p.id === selectedId;
           return (
             <li
               key={p.id}
-              onFocusCapture={() => !active && onSelect(p.id)}
-              className={cn(ROW, "items-start rounded-md py-2 transition-colors", active ? "bg-module-soft" : "hidden hover:bg-surface-2 @xs/products:grid")}
+              // A click anywhere in the row opens it; tabbing through the numbers does not.
+              onClick={() => !active && onSelect(p.id)}
+              className={cn(ROW, "items-start rounded-md py-2 transition-colors", active ? "bg-module-soft" : "hidden hover:bg-surface-2 @[21rem]/products:grid")}
             >
               <button
                 type="button"
-                onClick={() => onSelect(p.id)}
                 aria-current={active ? "true" : undefined}
-                className="hidden min-h-8 min-w-0 items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-brand/50 @xs/products:flex"
+                className="hidden min-h-8 min-w-0 items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-brand/50 @[21rem]/products:flex"
               >
                 <span className="h-8 w-2 shrink-0 rounded-full" style={{ background: productColor(p.colorSlot) }} aria-hidden />
                 <span className="min-w-0">
-                  <span dir="auto" className="block truncate text-left text-[13px] font-semibold text-ink" title={p.name}>
+                  <span dir="auto" className="line-clamp-2 break-words text-left text-[13px] leading-tight font-semibold text-ink" title={p.name}>
                     {p.name || "Product"}
                   </span>
                   <span className="block text-xs tabular-nums text-ink-2">
@@ -128,7 +130,12 @@ export function ProductList({
               {readOnly ? (
                 <span />
               ) : (
-                <Button type="button" size="icon-xs" variant="ghost" className="mt-1" aria-label={`Remove ${p.name}`} title="Remove" onClick={() => setRemoving(p)}>
+                <Button type="button" size="icon-xs" variant="ghost" className="mt-1" aria-label={`Remove ${p.name}`} title="Remove" onClick={(e) => {
+                    e.stopPropagation();
+                    setRemoving(p);
+                    setAsking(true);
+                  }}
+                >
                   <X aria-hidden />
                 </Button>
               )}
@@ -138,8 +145,8 @@ export function ProductList({
       </ul>
       {children}
       <ConfirmDialog
-        open={removing !== null}
-        onOpenChange={(on) => !on && setRemoving(null)}
+        open={asking}
+        onOpenChange={setAsking}
         title={
           <>
             Remove &ldquo;<span dir="auto">{removing?.name}</span>&rdquo;?
@@ -203,7 +210,7 @@ function Cost({
           picked && (
             <>
               none in Store
-              {act && (
+              {active && (
                 <Link href="/store/products" className={cn(link, "block")}>
                   Add it
                 </Link>

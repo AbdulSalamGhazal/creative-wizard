@@ -83,13 +83,7 @@ export function StoreInsightsPaymentCard({
       id="ins-cod"
       className={className}
       title="COD vs prepaid"
-      info={
-        <>
-          Prepaid is every order paid online: cards, wallets and instalments. Delivery rate =
-          delivered ÷ (delivered + cancelled + returned + on the way), so the newest weeks read low
-          until their orders arrive. SAR lost is the value of cancelled and returned orders.
-        </>
-      }
+      info="Prepaid is every order paid online: cards, wallets and instalments. Delivery rate = delivered ÷ (delivered + cancelled + returned + on the way), so the newest weeks read low until their orders arrive. SAR lost is the value of cancelled and returned orders."
     >
       {all === 0 ? (
         <p className="py-2 text-sm text-ink-2">No order in this range says how it was paid.</p>
@@ -278,7 +272,7 @@ export function StoreInsightsPaymentDetail({
                                     className="h-2 w-2 rounded-full"
                                     style={{ background: e.color }}
                                   />
-                                  <span className="text-ink-3">
+                                  <span className="text-ink-2">
                                     {PAY_KIND_LABEL[e.dataKey as PayKind]}
                                   </span>
                                   <span className="ml-auto tabular-nums text-ink">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowDown, ArrowUp, CopyPlus, GripVertical, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CopyPlus, Crosshair, GripVertical, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -17,6 +17,7 @@ import { ConfirmDialog } from "../confirm-dialog";
 import { Field, NumberField } from "../fields";
 import { Num } from "../num";
 import { StatusBadge } from "../status-badge";
+import { showWhatItTakes } from "./what-it-takes";
 import { Chip } from "@/components/ui/chip";
 
 /**
@@ -134,6 +135,7 @@ export function OfferEditor({
           <span className="min-w-0 max-w-full truncate text-sm font-semibold text-ink" title={text} dir="auto">
             {offer.name || "Offer"}
           </span>
+          {text !== offer.name && <span className="text-xs text-ink-2">{text}</span>}
           {statuses}
           <span className="ml-auto text-xs tabular-nums text-ink-2">
             {money2(r.paidGross)} SAR · CML <span className={r.margin < 0 ? "text-neg" : undefined}>{pct1(r.margin)}</span> · ROAS {roas2(r.platformRoas)}
@@ -347,6 +349,9 @@ export function OfferEditor({
             {needed ? <span className="tabular-nums">{usd2(needed.a.maxCpaUsd)} / {usd2(needed.b.maxCpaUsd)}</span> : "—"}
           </Result>
         </dl>
+        <Button type="button" size="sm" variant="ghost" className="-ml-2" onClick={showWhatItTakes}>
+          <Crosshair aria-hidden /> What it takes to reach the target
+        </Button>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}

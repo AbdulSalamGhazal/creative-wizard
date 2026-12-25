@@ -165,7 +165,7 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
                 icon={Banknote}
                 hideBreakdown
                 caption="incl. VAT"
-                footer={<span className="tabular-nums">Net revenue {money0(b.netRevenue * mult)}</span>}
+                footer={<span className="tabular-nums">Net revenue {money0(b.netRevenue * mult)}{sells && ` · COGS ${pct1(b.cogsPct)}`}</span>}
               />
             </LeadFigure>
             <LeadFigure>
@@ -177,7 +177,7 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
                 hideBreakdown
                 aside={
                   <Chip tone={sells && b.margin < 0 ? "neg" : "brand"} className="tabular-nums" title="CML ÷ net revenue">
-                    CML {sells ? pct1(b.margin) : "—"}
+                    CML {sells ? `${pct1(b.margin)} of net` : "—"}
                   </Chip>
                 }
                 caption={<span className="tabular-nums">{money0(b.adSpend * mult)} SAR</span>}
@@ -199,7 +199,7 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
               footer={
                 result.extra > 0 ? (
                   <Link href="/budget/costs" className="tabular-nums hover:text-ink hover:underline">
-                    after {money0(result.extra * mult)} extra costs
+                    after {money0(result.extra * mult)} extra costs{sells && ` (${pct1(result.extraPct)})`}
                   </Link>
                 ) : undefined
               }
@@ -238,11 +238,11 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
         )}
       </div>
       <div className="grid items-start gap-4 @4xl/main:grid-cols-12">
-        <div className={cn("min-w-0", sells ? "@4xl/main:col-span-5" : "@4xl/main:col-span-12")}>
+        <div className={cn("min-w-0", sells ? "@4xl/main:col-span-6" : "@4xl/main:col-span-12")}>
           <SalesMix plan={plan} products={data.products} settings={s} result={result} mult={mult} perLabel={perLabel} onChange={setPlan} readOnly={!access.edit} />
         </div>
         {sells && (
-          <div className="min-w-0 @4xl/main:col-span-7">
+          <div className="min-w-0 @4xl/main:col-span-6">
             <PlanBreakdown result={result} products={data.products} settings={s} mult={mult} perLabel={perLabel} />
           </div>
         )}

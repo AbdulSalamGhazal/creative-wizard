@@ -104,6 +104,15 @@ export function WhatItTakes({ product, offer, data }: { product: Product; offer:
 }
 
 const TITLE = "What would it take";
+export const WHAT_IT_TAKES_ID = "what-it-takes";
+
+/** From the open offer to this card, at the foot of the page. */
+export function showWhatItTakes() {
+  const el = document.getElementById(WHAT_IT_TAKES_ID);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 96, behavior: "smooth" });
+}
 
 interface LeverRow {
   key: LeverKey;

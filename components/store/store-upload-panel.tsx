@@ -151,14 +151,14 @@ export function StoreUploadPanel({
             setUpsert((v) => !v);
             if (stage.s !== "idle") setStage({ s: "idle" });
           }}
-          className="flex items-center gap-2 text-xs text-ink-2 hover:text-ink disabled:opacity-60"
+          className="flex items-center gap-2 text-left text-xs text-ink-2 hover:text-ink disabled:opacity-60"
         >
           <span
             className={cn(
               "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
               upsert
                 ? "border-transparent bg-brand text-primary-foreground"
-                : "border-line",
+                : "border-line-2",
             )}
             aria-hidden
           >

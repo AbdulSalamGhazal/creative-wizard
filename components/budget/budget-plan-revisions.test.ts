@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { diffPlans, type CurrentPlan } from "@/components/budget/budget-plan-revisions";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, prefetch: () => {} }),
+  usePathname: () => "/budget/plan",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/app/actions/budget", () => ({}));
+
+import { BudgetPlanRevisions, diffPlans, type CurrentPlan } from "@/components/budget/budget-plan-revisions";
 import type { BudgetPlanSnapshot } from "@/validators/budget";
 
 const snapshot = (over: Partial<BudgetPlanSnapshot> = {}): BudgetPlanSnapshot => ({
@@ -132,3 +142,23 @@ describe("diffPlans — the plan's MODE, day cells and target ROAS count (W1-13)
   });
 });
 
+
+describe("the Revisions card", () => {
+  const card = (plan: CurrentPlan) =>
+    renderToStaticMarkup(
+      createElement(BudgetPlanRevisions, {
+        month: "2026-10",
+        revisions: [],
+        first: null,
+        current: plan,
+        canManage: true,
+        brand: "brand-a",
+      }),
+    );
+  it("says so when a plan has no saved version yet", () => {
+    expect(card(current())).toContain("No revisions yet");
+  });
+  it("stays away while the month has no plan", () => {
+    expect(card(current({ allocations: [], reserveSpendUsd: 0, plannedRevenueSar: null }))).toBe("");
+  });
+});

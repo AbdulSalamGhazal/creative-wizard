@@ -59,7 +59,8 @@ export function StoreConnectionLine({ status }: { status: StoreConnectionStatus 
       <StatusDot color={DOT[state]} label={STATE_WORD[state]} dotOnly />
       <span className="sr-only">{STATE_WORD[state]}.</span>
       <span className="font-bold text-ink">
-        {state === "delayed" ? "Salla is delayed" : "Salla is connected"}
+        {/* A failed catch-up is said on its own beside orders still arriving. */}
+        {state === "delayed" && !status.lastPullError ? "Salla is delayed" : "Salla is connected"}
       </span>
       <span className={state === "delayed" ? "text-warn" : undefined}>{parts.join(" · ")}</span>
       <InfoTip label="About the Salla connection">

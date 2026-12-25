@@ -693,7 +693,7 @@ export function StoreInsightsView({
             />
                 <div className={plotClass(inFull, "lg")}>
                   {empty ? (
-                    <div className="flex h-full items-center justify-center text-sm text-ink-3">
+                    <div className="flex h-full items-center justify-center text-sm text-ink-2">
                       No orders in this range.
                     </div>
               ) : (
@@ -752,7 +752,7 @@ export function StoreInsightsView({
                                     className="h-2 w-2 rounded-full"
                                     style={{ background: entry.color }}
                                   />
-                                  <span className="text-ink-3">
+                                  <span className="text-ink-2">
                                     {isRevenue ? "Revenue" : "Orders"}
                                     {before ? " before" : ""}
                                   </span>
