@@ -1,6 +1,7 @@
 -- A grant per page (2026-12-25). Opening a page used to be free, so a member
 -- whose permissions were picked by hand keeps every page; Pricing's three
--- pages go to whoever held one of its grants. Presets (NULL) need nothing.
+-- pages go to whoever held one of its grants. Presets (NULL) need nothing, and
+-- a removed member stays exactly as they left.
 UPDATE "users" SET "permissions" = ARRAY(
   SELECT DISTINCT p FROM unnest(
     "permissions"
@@ -17,7 +18,7 @@ UPDATE "users" SET "permissions" = ARRAY(
     END
   ) AS p
 )
-WHERE "permissions" IS NOT NULL AND "role" <> 'admin';
+WHERE "permissions" IS NOT NULL AND "role" <> 'admin' AND "removed_at" IS NULL;
 --> statement-breakpoint
 -- What a brand's admins are told about by default, for the brands that already
 -- exist. "mesbah-temp" is about to be deleted by its owner.

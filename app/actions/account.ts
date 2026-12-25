@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { requireAuth, requirePermission } from "@/lib/auth";
-import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
+import { AUDIT_ACTIONS, logAudit, writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { accounts, userAccounts, storeOrderFields } from "@/db/schema";
 import { coreFieldRows, systemRequiredFieldRows } from "@/store/fields";
@@ -195,18 +195,24 @@ export async function deleteAccount(input: unknown): Promise<ActionResult> {
     if (target.name.trim() !== parsed.data.name) return { ok: false, error: "The name doesn't match." };
 
     const summary = await brandDeletionSummary(id);
-    const gone = await db.transaction((tx) => deleteBrand(tx, id));
+    // One transaction with its log line: a brand never vanishes unrecorded.
+    const gone = await db.transaction(async (tx) => {
+      const row = await deleteBrand(tx, id);
+      if (row) {
+        await writeAudit(tx, {
+          action: AUDIT_ACTIONS.ACCOUNT_DELETE,
+          entityType: "account",
+          entityId: id,
+          entityLabel: target.name,
+          actorUserId: user.id,
+          accountId: here,
+          meta: { slug: target.slug, ...summary },
+        });
+      }
+      return row;
+    });
     if (!gone) return { ok: false, error: "That brand is already gone." };
     if (gone.logoUrl) await discardImage(gone.logoUrl, "brand-logos");
-    await logAudit({
-      action: AUDIT_ACTIONS.ACCOUNT_DELETE,
-      entityType: "account",
-      entityId: id,
-      entityLabel: target.name,
-      actorUserId: user.id,
-      accountId: here,
-      meta: { slug: target.slug, ...summary },
-    });
     revalidatePath("/", "layout");
     return { ok: true };
   } catch (err) {
