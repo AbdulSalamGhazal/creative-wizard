@@ -1,28 +1,30 @@
 import { PageShell } from "@/components/layout/page-shell";
-import { Skeleton } from "@/components/ui/skeleton";
 import { HeaderSkeleton } from "@/components/layout/page-skeletons";
+import { panelClass } from "@/components/ui/panel";
+import { Skeleton } from "@/components/ui/skeleton";
 
-/** Mirrors the Team directory: toolbar, then one row per member. */
+/** Mirrors Team: header with Invite, search and status, then the members' table. */
 export default function TeamLoading() {
   return (
-    <PageShell width="admin">
-      <HeaderSkeleton eyebrow subtitle />
-      {/* Toolbar: search · status · Invite */}
+    <PageShell>
+      <HeaderSkeleton subtitle right />
       <div className="flex flex-wrap items-center gap-2">
-        <Skeleton className="h-8 flex-1 basis-56 rounded-md" />
-        <Skeleton className="h-8 w-64 rounded-md" />
-        <Skeleton className="ml-auto h-8 w-20 rounded-md" />
+        <Skeleton className="h-9 w-full rounded-full sm:w-64" />
+        <Skeleton className="h-9 w-64 rounded-full" />
       </div>
-      {/* Member rows */}
-      <div className="divide-y divide-line overflow-hidden rounded-lg bg-surface shadow-1">
+      <div className={`${panelClass({ padding: "none" })} px-2 pb-2 pt-1`}>
+        <div className="flex h-10 items-center px-3">
+          <Skeleton className="h-3 w-20" />
+        </div>
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-3 px-3 py-2.5">
+          <div key={i} className="flex h-14 items-center gap-3 border-t border-line px-3">
             <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
             <div className="min-w-0 flex-1 space-y-1.5">
               <Skeleton className="h-3.5 w-40 max-w-full" />
-              <Skeleton className="h-3 w-64 max-w-full" />
+              <Skeleton className="h-3 w-56 max-w-full" />
             </div>
-            <Skeleton className="hidden h-3 w-16 md:block" />
+            <Skeleton className="hidden h-6 w-16 rounded-full @xl/main:block" />
+            <Skeleton className="hidden h-3 w-32 @3xl/main:block" />
             <Skeleton className="h-8 w-8 rounded-md" />
           </div>
         ))}

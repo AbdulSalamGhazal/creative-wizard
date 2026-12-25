@@ -36,6 +36,14 @@ export function memberAbilities(member: TeamMember, isSelf: boolean, scope: Mana
   };
 }
 
+const PRESET_TONE = { admin: "brand", editor: "info", viewer: "neutral", custom: "warn" } as const;
+
+/** The access preset as a tag — the row and the drawer header. */
+export function PresetChip({ member }: { member: TeamMember }) {
+  const preset = presetOf(member.role, member.permissions);
+  return <Chip tone={PRESET_TONE[preset]}>{PRESET_LABEL[preset]}</Chip>;
+}
+
 /** "All brands" or the brand names, for the row and the drawer header. */
 export function brandsSummary(member: TeamMember, brands: BrandOption[]): string {
   if (member.role === "admin" || member.allAccounts) return "All brands";
@@ -43,12 +51,17 @@ export function brandsSummary(member: TeamMember, brands: BrandOption[]): string
   return names.length === 0 ? "No brands" : names.join(", ");
 }
 
+/** The list's columns, shared by its captions and every row. */
+export const MEMBER_GRID =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 @xl/main:grid-cols-[minmax(0,1fr)_6rem_13rem] @3xl/main:grid-cols-[minmax(0,2fr)_6rem_minmax(0,1fr)_8rem_13rem]";
+
 /**
  * One member of the Team page (D4, 2026-11-06): who they are, what they are
  * (the preset badge), where (brands), when they were last in, and the ⋯ menu
- * of everything the guard allows. The row itself opens the drawer. A list
- * row rather than a `DataTable`: a directory of people has five short facts
- * and no sorting, totals or export to offer, and it must stack on a phone.
+ * of everything the guard allows. The whole row opens the drawer (the name is
+ * its button). A list row rather than a `DataTable`: a directory of
+ * people has five short facts and no sorting, totals or export to offer. On a
+ * narrow page the role, brands and last sign-in fold under the name.
  */
 export function MemberRow({
   member,
@@ -67,69 +80,91 @@ export function MemberRow({
 }) {
   const status = memberStatus({ deactivatedAt: member.deactivatedAt, removedAt: null });
   const deactivated = status === "deactivated";
-  const preset = presetOf(member.role, member.permissions);
   const can = memberAbilities(member, isSelf, scope);
   const anyAction = can.password || can.sessions || can.status || can.remove;
   const neverSignedIn = member.lastSignInAt === null;
 
+  const lastSeen = (
+    <span
+      className={cn("tabular-nums", neverSignedIn && "text-ink-2")}
+      title={
+        neverSignedIn
+          ? `Added ${isoDate(member.createdAt)}, has not signed in yet`
+          : `Last sign-in ${dateTimeLabel(member.lastSignInAt)}`
+      }
+    >
+      {neverSignedIn ? "Never signed in" : relativeTime(member.lastSignInAt)}
+    </span>
+  );
+
   return (
     <li
       className={cn(
-        "group flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-surface-2/60",
-        deactivated && "opacity-60",
+        MEMBER_GRID,
+        "cursor-pointer border-t border-line px-3 py-2.5 text-[13px] text-ink transition-colors hover:bg-surface-2",
       )}
+      onClick={() => onOpen(member.id)}
     >
-      <button
-        type="button"
-        onClick={() => onOpen(member.id)}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 rounded-md"
-        aria-label={`Open ${member.name}`}
-      >
-        <UserAvatar name={member.name} src={member.avatarUrl} size="lg" />
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-sm font-medium text-ink">{member.name}</span>
-            {isSelf && (
-              <Chip>You</Chip>
-            )}
-            <Chip tone={preset === "admin" ? "brand" : "outline"}>{PRESET_LABEL[preset]}</Chip>
-            {deactivated && <Chip tone="warn">Deactivated</Chip>}
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-ink-3">
-            <span className="truncate font-mono">{member.email}</span>
-            <span className="hidden sm:inline" aria-hidden>
-              ·
-            </span>
-            <span className="truncate" title={brandsSummary(member, brands)}>
-              {brandsSummary(member, brands)}
-            </span>
-          </div>
-        </div>
-        {/* Last sign-in: a fact, right-aligned; "Never" is the pending state. */}
-        <div
-          className="hidden w-28 shrink-0 text-right text-xs tabular-nums md:block"
-          title={
-            neverSignedIn
-              ? `Added ${isoDate(member.createdAt)} — has not signed in yet`
-              : `Last sign-in ${dateTimeLabel(member.lastSignInAt)}`
-          }
+      <div className={cn("min-w-0", deactivated && "opacity-60")}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen(member.id);
+          }}
+          className="flex w-full min-w-0 items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+          aria-label={`Open ${member.name}`}
         >
-          {neverSignedIn ? (
-            <span className="text-ink-3">Never signed in</span>
-          ) : (
-            <span className="text-ink-2">{relativeTime(member.lastSignInAt)}</span>
-          )}
-        </div>
-      </button>
+          <UserAvatar name={member.name} src={member.avatarUrl} size="lg" />
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-sm font-semibold text-ink" dir="auto">
+                {member.name}
+              </span>
+              {isSelf && <Chip>You</Chip>}
+            </span>
+            <span className="block truncate text-xs text-ink-2" title={member.email}>
+              {member.email}
+            </span>
+            <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2 @3xl/main:hidden">
+              <span className="inline-flex gap-1 @xl/main:hidden">
+                <PresetChip member={member} />
+                {deactivated && <Chip tone="warn">Deactivated</Chip>}
+              </span>
+              <span className="min-w-0 truncate">{brandsSummary(member, brands)}</span>
+              {lastSeen}
+            </span>
+          </span>
+        </button>
+      </div>
+      <div className={cn("hidden @xl/main:block", deactivated && "opacity-60")}>
+        <PresetChip member={member} />
+      </div>
+      <div className={cn("hidden min-w-0 truncate @3xl/main:block", deactivated && "opacity-60")}>
+        {brandsSummary(member, brands)}
+      </div>
+      <div
+        className={cn(
+          "hidden whitespace-nowrap @3xl/main:block",
+          deactivated && "opacity-60",
+        )}
+      >
+        {lastSeen}
+      </div>
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+        {deactivated && (
+          <Chip tone="warn" className="hidden @xl/main:inline-flex">
+            Deactivated
+          </Chip>
+        )}
         {deactivated && can.status && (
           <Button
             type="button"
             size="xs"
             variant="outline"
             onClick={() => onDialog("reactivate", member)}
-            className="hidden sm:inline-flex"
+            className="hidden @xl/main:inline-flex"
           >
             <UserCheck className="h-3 w-3" />
             Reactivate

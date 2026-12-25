@@ -11,7 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { Callout } from "@/components/ui/callout";
+import { Field } from "@/components/ui/field";
 import { adminSetPassword } from "@/app/actions/user";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
@@ -80,8 +81,7 @@ export function AdminSetPasswordDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="set-pwd">New password</Label>
+          <Field label="New password" htmlFor="set-pwd">
             <PasswordField
               id="set-pwd"
               value={password}
@@ -89,12 +89,8 @@ export function AdminSetPasswordDialog({
               disabled={isPending}
               minLength={PASSWORD_MIN_LENGTH}
             />
-          </div>
-          {error && (
-            <div className="rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-ink">
-              {error}
-            </div>
-          )}
+          </Field>
+          {error && <Callout role="alert">{error}</Callout>}
           <DialogFooter>
             <Button
               type="button"

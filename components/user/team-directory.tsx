@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Search, UserPlus, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { panelClass } from "@/components/ui/panel";
+import { FilterSearch } from "@/components/filters/filter-pill";
+import { PageHeader } from "@/components/layout/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { EmptyState } from "@/components/ui/empty-state";
-import { MemberRow } from "@/components/user/member-row";
+import { MEMBER_GRID, MemberRow } from "@/components/user/member-row";
 import { MemberDrawer } from "@/components/user/member-drawer";
 import { InviteMemberDialog } from "@/components/user/invite-member-dialog";
 import { AdminSetPasswordDialog } from "@/components/user/admin-set-password-dialog";
@@ -18,6 +20,7 @@ import type { BrandOption } from "@/components/user/user-brands-section";
 import { setUserStatus } from "@/app/actions/user";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
+import { cn } from "@/lib/utils";
 import { holdsBrand, type ManagerScope } from "@/lib/team-guard";
 import type { MemberDialog, TeamMember } from "@/lib/team-member";
 
@@ -50,6 +53,9 @@ export function TeamDirectory({
   brands,
   scope,
   initialMemberId,
+  subtitle,
+  info,
+  infoLabel,
 }: {
   members: TeamMember[];
   meId: string;
@@ -57,6 +63,10 @@ export function TeamDirectory({
   scope: ManagerScope;
   /** From `?member=` on the server render, so a deep link opens the drawer. */
   initialMemberId: string | null;
+  /** The page header's own lines; it is drawn here because Invite sits in it. */
+  subtitle: string;
+  info: ReactNode;
+  infoLabel: string;
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -147,29 +157,28 @@ export function TeamDirectory({
 
   return (
     <>
-      {/* Toolbar: search, status, invite. Wraps on a phone. */}
+      <PageHeader
+        eyebrow="Admin"
+        title="Team"
+        subtitle={subtitle}
+        info={info}
+        infoLabel={infoLabel}
+        rightSlot={
+          <Button type="button" onClick={() => setInviteOpen(true)}>
+            <UserPlus />
+            Invite
+          </Button>
+        }
+      />
+
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 basis-56">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name or email"
-            aria-label="Search members"
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
+        <FilterSearch value={query} onChange={setQuery} placeholder="Name or email" />
         <SegmentedControl
           options={statusOptions}
           value={status}
           onChange={setStatus}
           ariaLabel="Member status"
         />
-        <Button type="button" size="sm" onClick={() => setInviteOpen(true)} className="ml-auto">
-          <UserPlus className="h-3.5 w-3.5" />
-          Invite
-        </Button>
       </div>
 
       {shown.length === 0 ? (
@@ -206,19 +215,28 @@ export function TeamDirectory({
           size="sm"
         />
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface shadow-1">
-          {shown.map((m) => (
-            <MemberRow
-              key={m.id}
-              member={m}
-              isSelf={m.id === meId}
-              brands={brands}
-              scope={scope}
-              onOpen={open}
-              onDialog={onDialog}
-            />
-          ))}
-        </ul>
+        <div className={panelClass({ padding: "none" })}>
+          {/* Column captions for the eye; each fact reads on its own in a row. */}
+          <div aria-hidden className={cn(MEMBER_GRID, "mx-2 px-3 py-2.5 text-label text-ink-2")}>
+            <span>Member</span>
+            <span className="hidden @xl/main:block">Role</span>
+            <span className="hidden @3xl/main:block">Brands</span>
+            <span className="hidden @3xl/main:block">Last sign-in</span>
+          </div>
+          <ul className="px-2 pb-2">
+            {shown.map((m) => (
+              <MemberRow
+                key={m.id}
+                member={m}
+                isSelf={m.id === meId}
+                brands={brands}
+                scope={scope}
+                onOpen={open}
+                onDialog={onDialog}
+              />
+            ))}
+          </ul>
+        </div>
       )}
 
       <MemberDrawer

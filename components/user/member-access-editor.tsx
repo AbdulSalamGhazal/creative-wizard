@@ -1,16 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Minus } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DisabledReason } from "@/components/ui/disabled-reason";
+import { pillClass } from "@/components/filters/filter-pill";
+import { NAV_SECTIONS } from "@/components/layout/nav-items";
+import { panelClass } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import {
   ALL_PERMISSIONS,
@@ -41,8 +39,8 @@ import {
 import type { TeamMember } from "@/lib/team-member";
 
 /**
- * WHAT a member may do — the preset selector and the permission grid, with a
- * dirty Save/Discard bar (2026-07; the drawer's first section since D4). It
+ * WHAT a member may do — the role cards and one tile per module (the pages it
+ * opens as pills, what it changes as ticks), with a dirty Save/Discard bar (2026-07; the drawer's first section since D4). It
  * was the body of the old per-member card; the identity header, the password
  * button and the brands moved to the drawer around it.
  *
@@ -87,11 +85,11 @@ export function MemberAccessEditor({
   // Below admin, an admin's access is read-only.
   const adminOffLimits = !scope.isAdmin && user.role === "admin";
   const readOnly = isSelf || adminOffLimits;
-  /** A preset is offered when choosing it is allowed — or it is the saved one. */
-  const presetOffered = (p: AccessPreset) =>
-    p === initialPreset ||
-    p === "custom" ||
-    teamGuard(scope, { kind: "access", target: saved, role: p, permissions: null }) === null;
+  /** Why a preset can't be chosen, or null: the saved one and Custom always can. */
+  const presetRefusal = (p: AccessPreset) =>
+    p === initialPreset || p === "custom"
+      ? null
+      : teamGuard(scope, { kind: "access", target: saved, role: p, permissions: null });
   /** A permission the manager doesn't hold stays exactly as it is. */
   const outOfReach = (perm: Permission) => !holdsPermission(scope, perm);
 
@@ -151,104 +149,113 @@ export function MemberAccessEditor({
 
   return (
     <section aria-labelledby="member-access-heading" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="member-access-heading" className="text-label text-ink-3">
-          Access
-        </h3>
-        <div className="w-[200px] min-w-0 max-w-full shrink">
-          <Select
-            value={preset}
-            onValueChange={(v) => selectPreset(v as AccessPreset)}
-            disabled={readOnly}
-          >
-            <SelectTrigger
-              aria-label="Access preset"
-              className="h-8 w-full min-w-0 text-xs [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:truncate"
-            >
-              {/* The trigger shows the name alone; the description is the list's. */}
-              <SelectValue>{PRESET_LABEL[preset]}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(PRESET_LABEL) as AccessPreset[])
-                .filter(presetOffered)
-                .map((p) => (
-                  <SelectItem key={p} value={p} className="text-xs">
-                    <span className="flex flex-col">
-                      <span>{PRESET_LABEL[p]}</span>
-                      <span className="text-[10px] text-ink-2">{PRESET_DESCRIPTION[p]}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      <h3 id="member-access-heading" className="text-label text-ink-2">
+        Role
+      </h3>
 
       {readOnly && (
-        <p className="text-xs text-ink-3">
+        <p className="text-xs text-ink-2">
           {isSelf
             ? "You can't change your own access."
             : "Only an admin can change an admin's access."}
         </p>
       )}
 
-      <div className="divide-y divide-line">
-        {PERMISSION_GROUPS.map((group) => {
-          const row = (perm: { key: Permission; label: string }, name = perm.label) => {
-            // Out of reach = the manager doesn't hold it; it stays as is.
-            const unheld = !isAdmin && !readOnly && outOfReach(perm.key);
-            return (
-              <PermissionCheck
-                key={perm.key}
-                label={perm.label}
-                name={name}
-                state={checked.has(perm.key)}
-                locked={isAdmin || readOnly || unheld}
-                unheld={unheld}
-                onToggle={() => set([perm.key], !checked.has(perm.key))}
-              />
-            );
-          };
-          const pages: readonly { key: Permission; label: string }[] = group.pages;
-          const open = pages.filter((p) => checked.has(p.key)).length;
-          const reachable = pages.filter((p) => !outOfReach(p.key));
-          const all = pages.length > 0 && open === pages.length;
-          return (
-            <div key={group.key} role="group" aria-label={group.label} className="space-y-1 py-3 first:pt-0">
-              {pages.length === 0 ? (
-                <div className="px-2 text-xs font-medium text-ink">{group.label}</div>
-              ) : (
-                // The whole module in one tick.
-                <PermissionCheck
-                  strong
-                  label={group.label}
-                  name={`Open every ${group.label} page`}
-                  state={all ? true : open > 0 ? "mixed" : false}
-                  locked={isAdmin || readOnly || reachable.length === 0}
-                  unheld={!isAdmin && !readOnly && reachable.length === 0}
-                  onToggle={() => set(pages.map((p) => p.key), !all)}
-                />
-              )}
-              <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-                {pages.length > 0 && (
-                  <div className="pl-6">
-                    <div className="px-2 pb-0.5 text-[11px] text-ink-2">Can open</div>
-                    {pages.map((p) => row(p, `Open ${group.label} · ${p.label}`))}
-                  </div>
-                )}
-                <div className={pages.length > 0 ? "pl-6 sm:pl-0" : "sm:col-span-2"}>
-                  {pages.length > 0 && <div className="px-2 pb-0.5 text-[11px] text-ink-2">Can change</div>}
-                  {group.perms.map((p) => row(p))}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+      <div role="radiogroup" aria-labelledby="member-access-heading" className="grid gap-2 sm:grid-cols-2">
+        {(Object.keys(PRESET_LABEL) as AccessPreset[]).map((p) => (
+          <RoleCard
+            key={p}
+            preset={p}
+            name={`role-${user.id}`}
+            checked={preset === p}
+            disabled={readOnly}
+            refusal={readOnly ? null : presetRefusal(p)}
+            onChoose={() => selectPreset(p)}
+          />
+        ))}
       </div>
 
+      <h3 className="flex items-baseline gap-2 pt-3 text-label text-ink-2">
+        Permissions
+        <span className="font-medium tabular-nums">
+          {checked.size} of {ALL_PERMISSIONS.length} on
+        </span>
+      </h3>
+
+      {PERMISSION_GROUPS.map((group) => {
+        const pages: readonly { key: Permission; label: string }[] = group.pages;
+        const perms: readonly { key: Permission; label: string }[] = group.perms;
+        const open = pages.filter((p) => checked.has(p.key)).length;
+        const reachable = pages.filter((p) => !outOfReach(p.key));
+        const all = pages.length > 0 && open === pages.length;
+        const on = open + perms.filter((p) => checked.has(p.key)).length;
+        const Icon = NAV_SECTIONS.find((n) => n.key === group.key)?.icon;
+        // Out of reach = the manager doesn't hold it; it stays as is.
+        const state = (perm: Permission) => {
+          const unheld = !isAdmin && !readOnly && outOfReach(perm);
+          return {
+            on: checked.has(perm),
+            locked: isAdmin || readOnly || unheld,
+            unheld,
+            onToggle: () => set([perm], !checked.has(perm)),
+          };
+        };
+        return (
+          <div
+            key={group.key}
+            role="group"
+            aria-label={group.label}
+            className={panelClass({ padding: "none", tone: "sunken" }) + " p-3.5"}
+          >
+            <div className="flex min-h-7 items-center gap-2.5">
+              {Icon && <Icon className="h-4 w-4 shrink-0 text-ink-2" />}
+              <span className="text-sm font-bold text-ink">{group.label}</span>
+              <span className="ml-auto text-xs font-semibold tabular-nums text-ink-2">
+                {on} of {pages.length + perms.length}
+              </span>
+              {/* The whole module's pages in one press. */}
+              {pages.length > 0 && !isAdmin && !readOnly && reachable.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="text-module-ink"
+                  aria-label={all ? `Close every ${group.label} page` : `Open every ${group.label} page`}
+                  onClick={() => set(pages.map((p) => p.key), !all)}
+                >
+                  {all ? "Clear" : "Open all"}
+                </Button>
+              )}
+            </div>
+            {pages.length > 0 && (
+              <>
+                <div className="pb-1.5 pt-2.5 text-xs font-semibold text-ink-2">Can open</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {pages.map((p) => (
+                    <PagePill
+                      key={p.key}
+                      label={p.label}
+                      name={`Open ${group.label} · ${p.label}`}
+                      {...state(p.key)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="pb-1.5 pt-3 text-xs font-semibold text-ink-2">Can change</div>
+            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+              {perms.map((p) => (
+                <PermissionCheck key={p.key} label={p.label} {...state(p.key)} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+
+      {/* Stays at the foot of the drawer while the long grid scrolls. */}
       {dirty && (
-        <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2/50 px-3 py-2">
-          <span className="text-xs text-ink-2">Unsaved changes</span>
+        <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 rounded-md bg-surface px-3.5 py-2.5 shadow-2">
+          <span className="text-xs font-semibold text-ink-2">Unsaved changes</span>
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={discard} disabled={isPending}>
               Discard
@@ -263,61 +270,111 @@ export function MemberAccessEditor({
   );
 }
 
-/**
- * One tick in the grid. The visual is a custom checkbox (the inner span is
- * aria-hidden), so the semantics are stated here, and it is named EXPLICITLY:
- * left to name-from-content, the label in its own span read as an unnamed
- * checkbox in the accessibility tree.
- */
-function PermissionCheck({
-  label,
+/** One role to choose — a native radio, so arrow keys and focus are the browser's. */
+function RoleCard({
+  preset,
   name,
-  state,
-  locked,
-  unheld,
-  strong = false,
-  onToggle,
+  checked,
+  disabled,
+  refusal,
+  onChoose,
 }: {
-  label: string;
+  preset: AccessPreset;
   name: string;
-  state: boolean | "mixed";
+  checked: boolean;
+  disabled: boolean;
+  /** Why this manager can't choose it: printed in the card. */
+  refusal: string | null;
+  onChoose: () => void;
+}) {
+  const locked = disabled || refusal !== null;
+  return (
+    <label
+      className={cn(
+        "flex items-start gap-2.5 rounded-md p-3.5 transition-colors has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50",
+        checked ? "bg-module-soft outline-2 -outline-offset-2 outline-module" : "bg-surface-2",
+        locked ? "cursor-not-allowed" : "cursor-pointer",
+        !locked && !checked && "hover:bg-surface-3",
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        value={preset}
+        checked={checked}
+        disabled={locked}
+        onChange={onChoose}
+        aria-describedby={`${name}-${preset}`}
+        className="mt-0.5 size-[18px] shrink-0 accent-module focus:outline-none"
+      />
+      <span className="min-w-0">
+        <span className={cn("block text-sm font-bold", locked && !checked ? "text-ink-2" : "text-ink")}>
+          {PRESET_LABEL[preset]}
+        </span>
+        <span id={`${name}-${preset}`} className="block text-xs leading-snug text-ink-2">
+          {PRESET_DESCRIPTION[preset]}
+          {refusal && (
+            <span className="mt-1 flex items-start gap-1">
+              <Lock className="mt-0.5 h-3 w-3 shrink-0" />
+              {refusal}
+            </span>
+          )}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+interface TickProps {
+  label: string;
+  on: boolean;
   locked: boolean;
   /** The manager doesn't hold it themselves: shown as it is, not theirs to change. */
   unheld: boolean;
-  strong?: boolean;
   onToggle: () => void;
-}) {
-  const on = state !== false;
+}
+
+const UNHELD = "You don't have this permission yourself.";
+
+/** A page this member can open: a pill, tinted while on. */
+function PagePill({ label, name, on, locked, unheld, onToggle }: TickProps & { name: string }) {
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={state}
-      aria-label={unheld ? `${name} (you don't have this permission yourself)` : name}
-      onClick={onToggle}
-      disabled={locked}
-      title={unheld ? "You don't have this permission yourself." : undefined}
-      className={cn(
-        "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors",
-        locked ? "cursor-default" : "hover:bg-surface-2",
-        unheld && "opacity-50",
-      )}
-    >
-      <span
-        className={cn(
-          "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
-          on ? "border-transparent bg-brand text-primary-foreground" : "border-line",
-          locked && "opacity-70",
-        )}
-        aria-hidden
+    <DisabledReason disabled={unheld} reason={UNHELD}>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={on}
+        aria-label={name}
+        onClick={onToggle}
+        disabled={locked}
+        className={pillClass(on, cn("h-8 px-3", locked && "cursor-default", unheld && "opacity-60"))}
       >
-        {state === "mixed" ? (
-          <Minus className="h-3 w-3" strokeWidth={3} />
-        ) : (
-          on && <Check className="h-3 w-3" strokeWidth={3} />
+        {unheld ? <Lock className="h-3 w-3" /> : on && <Check className="h-3 w-3" strokeWidth={3} />}
+        {label}
+      </button>
+    </DisabledReason>
+  );
+}
+
+/** Something this member can change: a tick, with the reason under a locked one. */
+function PermissionCheck({ label, on, locked, unheld, onToggle }: TickProps) {
+  return (
+    <label className={cn("flex items-start gap-2 text-[13px]", locked ? "cursor-default" : "cursor-pointer")}>
+      <Checkbox
+        checked={on}
+        onCheckedChange={onToggle}
+        disabled={locked}
+        aria-label={unheld ? `${label} (${UNHELD})` : label}
+      />
+      <span className={cn("min-w-0 leading-[18px]", on ? "text-ink" : "text-ink-2")}>
+        {label}
+        {unheld && (
+          <span className="flex items-start gap-1 text-[11px] leading-snug text-ink-2">
+            <Lock className="mt-px h-2.5 w-2.5 shrink-0" />
+            You don&rsquo;t have this yourself
+          </span>
         )}
       </span>
-      <span className={cn(strong ? "font-medium text-ink" : "text-ink-2", on && "text-ink")}>{label}</span>
-    </button>
+    </label>
   );
 }

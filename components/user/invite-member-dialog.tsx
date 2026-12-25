@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { Check, Copy, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,14 +24,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import { inviteUser } from "@/app/actions/user";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 import { generateStarterPassword } from "@/lib/starter-password";
 import { PRESET_DESCRIPTION, PRESET_LABEL } from "@/lib/team-presets";
-import type { BrandOption } from "@/components/user/user-brands-section";
+import { BrandChecklist, type BrandOption } from "@/components/user/user-brands-section";
 import { PasswordField } from "@/components/user/password-field";
 import { holdsEveryBrand, teamGuard, type ManagerScope } from "@/lib/team-guard";
 import { roleEnum, type RoleTier } from "@/lib/enums";
@@ -189,14 +191,14 @@ export function InviteMemberDialog({
                 channel; they can change the password from their account menu.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-1 rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-xs">
+            <div className="space-y-2 rounded-md bg-module-soft px-3.5 py-3 text-sm font-semibold">
               <div className="flex items-center gap-2">
-                <span className="w-16 shrink-0 font-sans text-ink-3">Email</span>
-                <span className="min-w-0 flex-1 truncate text-ink">{handed.email}</span>
+                <span className="w-16 shrink-0 text-xs font-semibold text-ink-2">Email</span>
+                <span className="min-w-0 flex-1 select-all truncate text-ink">{handed.email}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-16 shrink-0 font-sans text-ink-3">Password</span>
-                <span className="min-w-0 flex-1 truncate text-ink">{handed.password}</span>
+                <span className="w-16 shrink-0 text-xs font-semibold text-ink-2">Password</span>
+                <span className="min-w-0 flex-1 select-all truncate text-ink">{handed.password}</span>
               </div>
             </div>
             <DialogFooter className="sm:justify-between">
@@ -219,8 +221,7 @@ export function InviteMemberDialog({
             </DialogHeader>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-name">Name</Label>
+              <Field label="Name" htmlFor="invite-name">
                 <Input
                   id="invite-name"
                   value={name}
@@ -230,9 +231,8 @@ export function InviteMemberDialog({
                   required
                   autoFocus
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-email">Email</Label>
+              </Field>
+              <Field label="Email" htmlFor="invite-email">
                 <Input
                   id="invite-email"
                   type="email"
@@ -242,12 +242,11 @@ export function InviteMemberDialog({
                   autoComplete="off"
                   required
                 />
-              </div>
+              </Field>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-access">Starting access</Label>
+              <Field label="Starting access" htmlFor="invite-access">
                 <Select value={role} onValueChange={(v) => setRole(v as RoleTier)}>
                   <SelectTrigger id="invite-access" className="w-full">
                     {/* The trigger shows the name alone; the description is the list's. */}
@@ -264,9 +263,8 @@ export function InviteMemberDialog({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="invite-password">Starter password</Label>
+              </Field>
+              <Field label="Starter password" htmlFor="invite-password">
                 <PasswordField
                   id="invite-password"
                   value={password}
@@ -274,81 +272,34 @@ export function InviteMemberDialog({
                   disabled={isPending}
                   minLength={PASSWORD_MIN_LENGTH}
                 />
-              </div>
+              </Field>
             </div>
 
             {/* The brand toggles are several buttons — the label names them as a group. */}
             <div className="space-y-1.5" role="group" aria-labelledby="invite-brands">
-              <Label id="invite-brands">Brands</Label>
+              <Label id="invite-brands" className="text-xs font-semibold text-ink-2">Brands</Label>
               {brandsLocked ? (
-                <p className="text-xs text-ink-3">Admins can always see every brand.</p>
+                <p className="text-xs text-ink-2">Admins can always see every brand.</p>
               ) : (
                 <>
                   {everyBrand && (
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={allAccounts}
-                      onClick={() => setAllAccounts((v) => !v)}
-                      className="flex items-center gap-2 text-xs text-ink-2 hover:text-ink"
-                    >
-                      <span
-                        className={cn(
-                          "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
-                          allAccounts
-                            ? "border-transparent bg-brand text-primary-foreground"
-                            : "border-line",
-                        )}
-                        aria-hidden
-                      >
-                        {allAccounts && <Check className="h-3 w-3" strokeWidth={3} />}
-                      </span>
+                    <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-ink">
+                      <Checkbox
+                        checked={allAccounts}
+                        onCheckedChange={(v) => setAllAccounts(v === true)}
+                        aria-label="All brands, including brands created later"
+                      />
                       All brands, including brands created later
-                    </button>
+                    </label>
                   )}
                   {!allAccounts && (
-                    <div className="grid gap-1 pt-1 sm:grid-cols-2">
-                      {brands.map((b) => {
-                        const on = accountIds.has(b.id);
-                        return (
-                          <button
-                            key={b.id}
-                            type="button"
-                            role="checkbox"
-                            aria-checked={on}
-                            // Named explicitly — the brand name sits in its own span.
-                            aria-label={b.name}
-                            onClick={() => toggleBrand(b.id)}
-                            className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-surface-2"
-                          >
-                            <span
-                              className={cn(
-                                "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
-                                on
-                                  ? "border-transparent bg-brand text-primary-foreground"
-                                  : "border-line",
-                              )}
-                              aria-hidden
-                            >
-                              {on && <Check className="h-3 w-3" strokeWidth={3} />}
-                            </span>
-                            <span className={cn("truncate text-ink-2", on && "text-ink")}>
-                              {b.name}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <BrandChecklist brands={brands} checked={accountIds} onToggle={toggleBrand} />
                   )}
                 </>
               )}
             </div>
 
-            {error && (
-              <div className="rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-ink">
-                {error}
-              </div>
-            )}
+            {error && <Callout role="alert">{error}</Callout>}
 
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={close} disabled={isPending}>

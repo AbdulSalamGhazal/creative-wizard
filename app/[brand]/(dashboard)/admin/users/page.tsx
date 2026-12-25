@@ -7,7 +7,6 @@ import { TeamDirectory } from "@/components/user/team-directory";
 import type { TeamMember } from "@/lib/team-member";
 import type { RoleTier } from "@/lib/enums";
 import { PageShell } from "@/components/layout/page-shell";
-import { PageHeader } from "@/components/layout/page-header";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +19,8 @@ interface Props {
 /**
  * Team — the single place to add people and manage what they can do (D4,
  * 2026-11-06). A directory: search, status, one row per member; a row opens
- * the drawer with their access, brands, security and danger zone; Invite is
- * the toolbar's one button. Deactivated members stay listed (dimmed, badged,
+ * the drawer with their access, brands and security; Invite is the page's one
+ * button. Deactivated members stay listed (dimmed, badged,
  * last); removed members are gone from here for good.
  *
  * Below admin, a manager works within their own access (`teamGuard`, D1): the
@@ -66,10 +65,8 @@ export default async function TeamAdminPage({ searchParams }: Props) {
     .join(" · ");
 
   return (
-    <PageShell width="admin">
-      <PageHeader
-        eyebrow="Admin"
-        title="Team"
+    <PageShell>
+      <TeamDirectory
         subtitle={subtitle}
         info={
           scope.isAdmin ? (
@@ -84,12 +81,14 @@ export default async function TeamAdminPage({ searchParams }: Props) {
           )
         }
         infoLabel={scope.isAdmin ? "About access" : "What you can change"}
-      />
-
-      <TeamDirectory
         members={members}
         meId={me.id}
-        brands={brands.map((b) => ({ id: b.id, name: b.name }))}
+        brands={brands.map((b) => ({
+          id: b.id,
+          name: b.name,
+          color: b.color,
+          logoUrl: b.logoUrl,
+        }))}
         scope={scope}
         initialMemberId={member && members.some((m) => m.id === member) ? member : null}
       />

@@ -13,7 +13,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
+import { TABLE_FRAME, TABLE_HEADING } from "@/components/ui/table-columns-control";
+import { ListHeading } from "@/components/creative/list-heading";
 import { StatusDot } from "@/components/ui/status-dot";
 import { DeleteBrandDialog } from "@/components/account/delete-brand-dialog";
 import { dateTimeLabel, relativeTime } from "@/lib/format";
@@ -134,50 +137,11 @@ export function AccountsAdmin({
 
   return (
     <div className="space-y-4">
-      <div className={panelClass()}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            add();
-          }}
-          className="flex flex-col gap-2 sm:flex-row sm:items-center"
-        >
-          <Input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="New brand name"
-            aria-label="New brand name"
-            maxLength={120}
-            className="sm:flex-1"
-          />
-          <div className="flex items-center gap-2">
-            <Select value={from} onValueChange={setFrom}>
-              <SelectTrigger aria-label="Start from" className="min-w-0 flex-1 sm:w-52">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={EMPTY}>Start empty</SelectItem>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    Start from {a.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <InfoTip label="What a new brand starts with">
-              Starting from a brand copies its column names, rate rules, active window, dollar rate
-              and delivery rate. Never its products, ads or orders.
-            </InfoTip>
-          </div>
-          <Button type="submit" disabled={isPending || !newName.trim()}>
-            <Plus className="w-4 h-4" />
-            Create brand
-          </Button>
-        </form>
-        <FormError className="mt-2">{addError}</FormError>
-      </div>
-
-      <div className="relative overflow-x-auto rounded-lg bg-surface shadow-1">
+      <div className={TABLE_FRAME}>
+        <div className={TABLE_HEADING}>
+          <ListHeading title="All brands" count={accounts.length} />
+        </div>
+        <div className="relative overflow-x-auto">
         <table className="soft-table w-full text-[13px]">
           <thead>
             <tr className="text-left text-label text-ink-2">
@@ -196,7 +160,9 @@ export function AccountsAdmin({
                   <InfoTip label="About the delivery rate">{DELIVERY_INFO}</InfoTip>
                 </span>
               </th>
-              <th className="px-3 py-2.5 text-right"></th>
+              <th className="px-3 py-2.5">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -226,7 +192,7 @@ export function AccountsAdmin({
                       />
                     ) : (
                       <span className="flex flex-col items-start gap-0.5">
-                        <span className="inline-flex items-center gap-2 text-ink">
+                        <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
                           {r.name}
                           {isActive && <Chip tone="brand">Current</Chip>}
                         </span>
@@ -334,7 +300,66 @@ export function AccountsAdmin({
             })}
           </tbody>
         </table>
+        </div>
       </div>
+
+      <div className={panelClass()}>
+        <ListHeading title="New brand" />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+          className="mt-3 grid gap-3 @3xl/main:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @3xl/main:items-end"
+        >
+          <Field label="Name" htmlFor="new-brand-name">
+            <Input
+              id="new-brand-name"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="New brand name"
+              maxLength={120}
+              aria-invalid={addError ? true : undefined}
+              aria-describedby={addError ? "new-brand-error" : undefined}
+            />
+          </Field>
+          <Field
+            label="Start from"
+            htmlFor="new-brand-from"
+            tip={
+              <InfoTip label="What a new brand starts with">
+                Starting from a brand copies its column names, rate rules, active window, dollar rate
+                and delivery rate. Never its products, ads or orders.
+              </InfoTip>
+            }
+          >
+            {/* The box keeps Radix's hidden native select out of the field's spacing. */}
+            <div>
+              <Select value={from} onValueChange={setFrom}>
+                <SelectTrigger id="new-brand-from" className="w-full min-w-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={EMPTY}>Start empty</SelectItem>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      Start from {a.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </Field>
+          <Button type="submit" disabled={isPending || !newName.trim()}>
+            <Plus className="w-4 h-4" />
+            Create brand
+          </Button>
+        </form>
+        <FormError id="new-brand-error" className="mt-2">
+          {addError}
+        </FormError>
+      </div>
+
       {deleting && (
         <DeleteBrandDialog key={deleting.id} brand={deleting} onClose={() => setDeleting(null)} />
       )}

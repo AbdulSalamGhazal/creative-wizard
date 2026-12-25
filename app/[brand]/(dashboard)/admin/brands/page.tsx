@@ -30,7 +30,7 @@ export default async function BrandsPage() {
     brandActivity(ids),
   ]);
   return (
-    <PageShell width="admin">
+    <PageShell>
       <PageHeader eyebrow="Admin" title="Brands" />
       <AccountsAdmin
         accounts={list.map((a) => ({
