@@ -99,15 +99,15 @@ Do not introduce a new dependency without a one-line justification in the PR des
 - Tabular figures (`font-variant-numeric: tabular-nums`) on every number in tables.
 - USD formatting: `Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })`.
 - Dates: ISO format in tables, friendlier formats in chart tooltips and headers.
-- **The design protocol (user-approved 2026-11-07, UI/UX audit) binds every
-  UI change** — the full list is in `docs/decisions/ui-system.md` under "The
+- **The design protocol ("Studio", user-approved 2026-12-25) binds every UI
+  change** — the full list is in `docs/decisions/ui-system.md` under "The
   design protocol". Its sharpest lines: a tag is `Chip`, a KPI tile is
-  `MetricCard`, a card frame is `Panel`/`panelClass` and is a leaf (no frame
-  around a table, chart or tiles), a notice is `Callout`, a form field is
-  `Field` + `FormError`, a disabled control explains itself through
-  `DisabledReason`; text on a solid fill uses the `on-fill` tokens; radius is
-  sm/md/lg/full only; small informational text is `ink-2`; `tabular-nums`
-  (no `.num`); one `--gutter`; grids on dock-hosting pages key to
+  `MetricCard`, a card is `Panel`/`panelClass` (white, `shadow-1`, NO border)
+  and is a leaf, a notice is `Callout`, a field is `Field` + `FormError`, a
+  disabled control explains itself through `DisabledReason`; the accent is the
+  page's `module` colour, `text-pos/neg/warn` for meaning; radius is
+  xs/sm/md/lg/xl/full only; no capitals; small informational text is `ink-2`;
+  `tabular-nums`; one `--gutter`; grids on dock-hosting pages key to
   `@container/main`; a gated page refuses in the shell (`AccessRefused`);
   ⌘K opens at every width. `components/ui/style-guards.test.ts` and
   `components/keyboard-access.test.ts` pin the mechanical half — fix the
@@ -520,8 +520,8 @@ this map is still a rule you broke.
 
 - Use the shared primitives; extend, never fork.
 - Every route: `PageShell`, a tailored `loading.tsx`, a `metadata.title`, 375px.
-- The design protocol (2026-11-07): Chip · MetricCard · Panel · Callout · Field —
-  extend them; the style guards pin tokens, radius, ink and tabular figures.
+- The design protocol (Studio, 2026-12-25): Chip · MetricCard · Panel · Callout · Field —
+  extend them; the style guards pin tokens, radius, cards, ink and capitals.
 - Any route/search-param change goes through `useNavTransition` — a shallow
   presentation param (sort, column toggle) is history-API only, no render.
 - One render per action; every action call through `safeAction`.

@@ -46,10 +46,10 @@
   (lib/format) shows a timestamp's day in `BUSINESS_TZ` (KSA) — the UTC day
   put a batch uploaded at 00:47 KSA under the previous date — and returns a
   `YYYY-MM-DD` calendar date untouched, so a stored day never shifts.
-- Four themes on ONE axis (Midnight · Contrast · Frost · Paper); every data
-  colour is a CSS var with a light-theme override.
-- **Every theme declares its `color-scheme`** (`dark` in `:root`, so Midnight
-  and Contrast; `light` in the `.frost, .paper` block) so native chrome —
+- Two themes on ONE axis (light, the default · dark); every colour is a CSS var
+  set in both.
+- **Every theme declares its `color-scheme`** (`light` in `:root`, `dark` in
+  `.dark`) so native chrome —
   scrollbars, date/number pickers, `<select>` menus — follows the theme
   (2026-10-31; before it, every dark theme drew light scrollbars and a
   near-black calendar glyph on a dark field).
@@ -61,11 +61,10 @@
   scroll box (the `PageTabs` row) insets its ring (`-outline-offset-2`), or
   the box clips it to two stray bars.
 - Text on a series/avatar fill follows the fill's lightness: the series vars
-  are 400-level (light) on the dark themes and 600-level on Frost/Paper, so
+  are light in the dark theme and deep in the light one, so
   `UserAvatar` initials are `text-white dark:text-background` (a former
   member's "?" sits on `surface-3`, so it takes `text-ink-2`) — and so are
-  Spend by rating's in-segment percentages on the pos/warn/neg fills, the
-  rule RATING_META's badges already followed.
+  Spend by rating's in-segment percentages on the pos/warn/neg fills.
 - ONE UI font; there is no font switcher.
 - Every route renders `PageShell` + `PageHeader`, ships a tailored
   `loading.tsx`, sets a `metadata.title`, and works at 375px.
@@ -201,10 +200,10 @@
   lexically by `app/actions/action-calls.test.ts`: every reference to an
   imported action in a client file sits inside `safeAction(…)`.
 
-### The design protocol (user-approved 2026-11-07, UI/UX audit)
+### The design protocol (Studio, user-approved 2026-12-25)
 
-Every line below was approved row by row in the 2026-11 UI/UX audit (the
-R-ids). They bind every new surface and every edit to an old one. A rule
+The look is "Studio" (`redesign/approach-c/00-system.html` is the picture of
+it). The R-ids are the lines of the 2026-11 UI/UX audit that still hold. They bind every new surface and every edit to an old one. A rule
 pinned by a test names it; `components/ui/style-guards.test.ts` (Agent 1's
 guards) and `components/keyboard-access.test.ts` fail the suite on a
 regression. **Not adopted** (held for discussion, so NOT rules): a `KpiGrid`
@@ -213,41 +212,51 @@ DataTable min-width derived from visible columns, eyebrows on every Ads page,
 and as-you-type name validation.
 
 **Colour, type, shape**
-- **Tokens by their utility only:** `bg-brand-soft`, `bg-brand-glow`,
-  `bg-brand`, `text-primary-foreground`. Never `[var(--…)]` when a utility
-  exists (R-090, guard).
-- **Text on a solid status or series fill uses an on-fill token:**
-  `text-on-fill` (neg, series/product fills), `text-on-fill-strong` (the pale
-  pos/warn fills), `text-on-fill-muted` (the ink-3 "N/A" fill). Never a
-  literal hex or `text-white` on a fill. Each pair is ≥4.5:1 in all four
-  themes (R-006).
+- **Tokens by their utility only:** `bg-module`, `bg-module-soft`,
+  `text-module-ink`, `bg-surface-2`. Never `[var(--…)]` when a utility exists
+  (R-090, guard).
+- **One accent per module.** The shell sets `data-module` once
+  (home · ads · budget · store · pricing · admin) and `--module` follows, so
+  `brand`, `primary`, focus rings, active pills and links take the page's
+  colour. Never name a module's own colour in a page; `bg-m-*` is for the nav.
+- **A meaning has a FILL and a TEXT colour.** `bg-pos` / `bg-neg` / `bg-warn` /
+  `bg-ahead` / `bg-behind` are the vivid fills; the same name after `text-` is
+  a darker mix that reads on white. A tag or notice is the pair on a tint:
+  `bg-neg/15 text-neg`, `bg-warn/20 text-warn`.
+- **Text on a SOLID fill uses an on-fill token:** `text-on-module` on the
+  accent, `text-on-fill` (neg, series/product fills), `text-on-fill-strong`
+  (pos/warn), `text-on-fill-muted` (ink-3). Never a literal hex (R-006).
 - **One meaning per hue:** platform hues mean platforms. A breakdown INSIDE
   one platform (the Budget plan's objectives) uses shades of that platform's
-  hue, never another platform's colour (R-064, budget.md).
+  hue, never another platform's colour (R-064, budget.md). Pacing is ahead
+  blue, behind amber, never green or red.
+- **Weights run one step up:** `font-normal` is 500, medium 600, semibold 700,
+  bold 800. Big numbers and page titles are bold.
 - **Tabular figures are `tabular-nums`.** There is no `.num` class (R-091,
   guard).
-- **Micro-labels are `text-label` (headers, captions, tile labels) or
-  `text-eyebrow` (page kicker) only**, never a hand-rolled `uppercase
-  tracking-*`. `cn()` treats both as sizes, so a text colour after them no
-  longer erases them (R-051, guard).
-- **Card and chart titles are `text-sm font-medium text-ink`** (the
-  `CardTitle` default). `text-label text-ink-3` is only for a group heading
-  above a grid of cards (R-052).
+- **Nothing is set in capitals.** `text-label` (headers, captions, tile
+  labels) and `text-eyebrow` (the line over a title) are 12px bold sentence
+  case; `cn()` treats both as sizes (R-051, guard).
+- **Card and chart titles are the `CardTitle` default.** `text-label` is only
+  for a group heading above a grid of cards (R-052).
 - **Informational text at 12px or smaller is `text-ink-2`.** `ink-3` is for
   decoration or duplicated text only, and never on `surface-3` (R-038, guard).
-- **Radius scale:** `rounded-sm` for chips, swatches and checkboxes;
-  `rounded-md` for inputs, buttons, menus, callouts and nested tiles;
-  `rounded-lg` for cards, tiles, tables and dialogs; `rounded-full` for
-  avatars, dots and count badges. Inner ≤ outer. No bare `rounded`, no
-  `rounded-xl`, no `rounded-[Npx]` (R-089, R-119, guard).
+- **Radius scale:** `rounded-xs` 6 (checkboxes, swatches); `sm` 8 (small
+  buttons, menu items); `md` 12 (buttons, inputs, callouts, nested tiles);
+  `lg` 20 (cards, tables, menus); `xl` 28 (dialogs, sheets); `full` (chips,
+  pills, tabs, avatars). Inner ≤ outer. No bare `rounded`, no `2xl`+, no
+  `rounded-[Npx]` (R-089, R-119, guard).
+- **Depth is a shadow, not a line:** `shadow-1` cards, `shadow-2` menus,
+  `shadow-3` dialogs. A hairline (`border-line`) only divides things INSIDE a
+  card. A white card never also has a border (guard).
 - **Spacing:** 24px between page sections, 16px between cards and as a card
   grid's gap, 12px inside a tile row (R-092).
-- **A page h1 is `text-2xl sm:text-3xl lg:text-4xl`.** A long entity title
-  passes `clampTitle` (two lines and a `title`) (R-030).
+- **A page h1 is `text-2xl sm:text-3xl`.** A long entity title passes
+  `clampTitle` (two lines and a `title`) (R-030).
 
 **Primitives (use them; extend, never fork)**
-- **A tag is `<Chip>`** (components/ui/chip.tsx): `rounded-sm`, md 20px with
-  11px text, sm 16px with 10px text, sentence case, never `uppercase`.
+- **A tag is `<Chip>`** (components/ui/chip.tsx): a tinted pill, md 24px with
+  12px text, sm 20px with 11px text, sentence case.
   `Badge` is only for sentence-length header chips. Entity status stays
   `StatusDot`; every period delta is `DeltaBadge`, which carries its baseline
   (`vs`, from `deltaVsLabel`) as a title and sr-only text (R-005, R-050).
@@ -255,11 +264,20 @@ and as-you-type name validation.
   `variant="quiet"` nested in a card, `size="sm"` for inline stats, a `figure`
   slot for a composed value. Skeletons use `metricCardFrame`. A per-platform
   breakdown renders only when ≥2 parts contribute (R-010, R-110, R-120).
-- **One card frame: `Panel` / `panelClass`** (components/ui/panel.tsx), p-4
-  for a card body and p-3 for nested or sunken, never p-5. **A card is a
+- **One card frame: `Panel` / `panelClass`** (components/ui/panel.tsx): white,
+  `rounded-lg`, `shadow-1`, 20px inside (16px on a phone), 12px nested; a
+  sunken tile is `surface-2` with no shadow. **A card is a
   leaf:** never wrap a DataTable frame, a ChartShell or MetricCards in another
   bordered container (R-034, R-075).
-- **Notices are `<Callout>`** (neg / warn / info); delete sections are
+- **A button is `Button`:** 40px (sm 32, xs 24), one primary per view in the
+  accent; `secondary` is the soft accent, `outline` the white one. A filter, a
+  toggle or a view choice in a bar is a 36px pill (`pillClass`), tinted when it
+  is on; a choice of one is `SegmentedControl`; page tabs are ink pills.
+- **A table is soft bars in a card:** `TABLE_FRAME` + `TABLE_SCROLLER` +
+  `.soft-table` — hairlines between rows, a rounded hover bar, no vertical
+  lines (a column-GROUP edge may keep one), a tinted total row. Pinned cells
+  stay opaque (`bg-surface group-hover:bg-surface-2`).
+- **Notices are `<Callout>`** (neg / warn / info), a tint with no border; delete sections are
   `<DangerZone>` (components/ui/callout.tsx) (R-106).
 - **Forms:** one `Field` (components/ui/field.tsx; `size="sm"` in dense
   grids), and a form's inline failure is `FormError` (`role="alert"`),
@@ -299,6 +317,10 @@ and as-you-type name validation.
   name on hover/focus; the phone keeps an in-page button. Inline editing,
   the page's data controls and destructive actions stay in the page.
   → comments-notifications.md, "The rail has TWO groups".
+- **Chart marks:** a trend is a smooth 2.5px curve with a gradient under it
+  (`components/charts/area-fill.tsx`; more than three curves keep lines only),
+  bars have 6px ends, a share is a donut, the grid is dashed and horizontal,
+  axes have no lines, and the legend is pills. Curves never cross a gap.
 - **Charts:** plot height through `plotClass(inFull, "lg" | "md")` (lg for a
   primary over-time chart, md in cards), line weight through `CHART_STROKE`,
   every chart root has `accessibilityLayer`, and `ChartShell` requires a
@@ -307,7 +329,8 @@ and as-you-type name validation.
   (`fillDailyGaps`; Compare: `compareChartRows`, a break). A chart's metric, Smooth and Group live in
   shallow URL params through `useChartView(prefix)`; the Dashboard's tiles
   and chart share the `ot` prefix (R-022, R-023, R-101, R-102, R-070).
-- **Toasts never cover the docked comment panel** (R-086).
+- **Toasts are an ink pill at the top centre**, under the header, so they never
+  cover the docked comment panel (R-086).
 
 **Page anatomy and copy**
 - **A tabbed page keeps its own name as the h1** (R-113). **Header first,
@@ -386,53 +409,33 @@ and as-you-type name validation.
 *Moved verbatim from CLAUDE.md (2026-10). Line references are to the file
 as it stood before the restructure.*
 
-### Theming — one axis, four themes
+### Theming — one axis, two themes
 
-<!-- was CLAUDE.md L642–673 -->
-
-- **Theming = one axis, FOUR THEMES** — two dark (**Midnight** default /
-  **Contrast**) + two light (**Frost** cool blue-white / **Paper** warm cream).
-  (2026-07: slimmed from eight — Slate/Carbon/Ocean/Sand/Rose were deleted and
-  Paper added so the two light options read differently.) Each theme also sets
-  its own accent (`--brand` / `--brand-2` + matching `--primary-foreground`), so
-  the dominant UI color changes per theme; only the platform + pos/neg/warn
-  chart colors stay shared. Managed by next-themes (`attribute="class"`,
-  `storageKey="cw-theme"`, `defaultTheme="midnight"`, `enableSystem={false}`) →
-  `class="<theme>"` on `<html>`. Midnight is the base palette in `:root`; every
-  other theme is a `.<name>` class that overrides the surface/ink/line scale
-  (the two light themes also re-tune pos/neg/warn + popover + the data-viz vars).
-  Brand magenta and the four platform colors are shared so the charts look
-  consistent — only the chrome re-tones. The `dark:` variant matches ONLY the
-  dark classes (`.midnight, .contrast`); the light themes (Frost / Paper) are
-  excluded so shadcn renders its light base styles there.
-  - **Data-viz on light themes:** the grouped `.frost, .paper` block in
-    `app/globals.css` overrides every series/product/type var (and tiktok +
-    snapchat) with the ~600-level darker sibling so lines/swatches stay legible
-    on white (verify new light data colors here).
-  - **To add a theme:** add a `.<name>` palette override (+ pos/neg/warn +
-    popover + the light-viz vars if light), add the name to `THEMES` in
-    layout.tsx, add it to `@custom-variant dark` **only if dark**, add it to the
-    `ok` valid-set in layout.tsx's stale-theme migration script, add an entry in
-    theme-toggle.tsx (swatches mirror globals.css), and (if light) to
-    `LIGHT_THEMES` in themed-toaster.tsx. Verify brand-on-surface and body
-    ink-on-surface hit AA.
-  - **Stale-theme migration:** a pre-paint inline script in layout.tsx maps any
-    stored `cw-theme` that no longer exists BEFORE next-themes reads it —
-    slate/carbon/ocean → midnight, sand/rose → frost, anything unknown →
-    midnight (else the dangling class would silently render Midnight tokens
-    while `dark:` no longer matched → broken mix). The same script drops the
-    now-dead `cw-font` key.
+- **Light is the default and `:root`; dark is `.dark`** (Studio, 2026-12-25,
+  replacing Midnight / Contrast / Frost / Paper). next-themes
+  (`attribute="class"`, `storageKey="cw-theme"`, `defaultTheme="light"`,
+  `enableSystem={false}`) puts the class on `<html>`; `dark:` matches `.dark`.
+- **A new colour is set in both blocks** of `app/globals.css` and looked at in
+  both. The dark data colours are lighter siblings of the light ones, never
+  the same hex.
+- **The module accent is `:root:has([data-module="…"])`**, so a dialog
+  portalled out of the page still takes the page's colour.
+- **Old choices are mapped before paint** by the inline script in
+  `app/layout.tsx`: frost, paper, sand, rose → light; midnight, contrast,
+  slate, carbon, ocean → dark; anything else → light.
 
 ### One UI font
 
 <!-- was CLAUDE.md L674–679 -->
 
 - **ONE UI font — no font switcher.** Plus Jakarta Sans is the only UI font
-  (`--ff-jakarta`, which `--font-ui`/`--font-sans` point straight at);
-  Instrument Serif is the display/heading font (`--font-display`); IBM Plex Mono
-  is the mono. (2026-07: the old `data-font` axis with Inter / Space Grotesk was
-  removed — dead vars, the `[data-font]` selectors, the `cw-font` key, and the
-  ThemeToggle font section all deleted.)
+  (`--ff-jakarta`), for headings and numbers too: `font-display` and
+  `font-mono` are the same face. Arabic letters fall to Tajawal
+  (`--ff-arabic`). Real code — a token, a config snippet — is `font-code`.
+  (Studio, 2026-12-25, dropped Instrument Serif and IBM Plex Mono. 2026-07:
+  the old `data-font` axis with Inter / Space Grotesk was removed — dead vars,
+  the `[data-font]` selectors, the `cw-font` key, and the ThemeToggle font
+  section all deleted.)
 
 ### Screenshot to clipboard
 
@@ -513,12 +516,11 @@ as it stood before the restructure.*
   - **Data-viz colors are theme-aware CSS vars, driven from `lib/palette.ts`.**
     Series/product/type/platform colors are now `var(--series-N)` /
     `var(--product-N)` / `var(--type-*)` / `var(--instagram|facebook|tiktok|
-    snapchat)` — NOT hex literals. `:root` holds the dark (400-level) values;
-    the grouped `.frost, .paper` block in `app/globals.css` overrides each
-    with a ~600-level darker sibling so charts stay legible on white. Recharts
+    snapchat)` — NOT hex literals. `:root` holds the light values and `.dark` in
+    `app/globals.css` a lighter sibling of each. Recharts
     resolves `var()` in `fill`/`stroke`, and inline `style` resolves it too, so
     consumers just read the palette exports. Any NEW data color = a CSS var with
-    a light-theme override (verify on Midnight + Frost + Paper + Contrast).
+    a dark value (verify on both).
   - **`FUNNEL_METRIC_COLOR`** (lib/palette) is the single color-per-funnel-metric
     map (cpm/ctr/voc/atcRate/apRate/purchaseRate/cvr) — the dashboard funnel-rates
     card and the /funnel tiles + trend chart all read it; none collides with a
@@ -558,23 +560,20 @@ as it stood before the restructure.*
     tooltip surface (frosted popover); pass `className` for a width cap. Its
     sibling **`CHART_CURSOR`** is the one hover cursor for line, composed and
     scatter charts (`cursor={CHART_CURSOR}`: a dashed `--ink-3` rule — Recharts'
-    default is a fixed `#ccc`, glaring on Midnight and faint on Frost); bar
+    default is a fixed `#ccc`); bar
     charts keep the `{ fill: "var(--surface-2)" }` band (2026-10-31).
-  - **shadcn `Card` is retheme'd** to `bg-surface`/`border-line`/`rounded-lg` +
-    the p-4 (16px) padding system — DON'T re-add `className="bg-surface
-    border-line"`. It and the hand-rolled `rounded-lg p-4` panels are now one
-    system.
-  - **Two micro-label tokens** in globals.css: `text-eyebrow` (10px/0.18em) and
-    `text-label` (11px/0.14em). Use these, not ad-hoc `text-[10/11px] uppercase
-    tracking-[…]`. Snap arbitrary `text-[12/13px]` to `text-xs`.
+  - **shadcn `Card` is the same card as `Panel`** — don't restyle it at a call
+    site.
+  - **Two micro-label tokens** in globals.css: `text-eyebrow` and `text-label`
+    (see the design protocol). Snap arbitrary `text-[12/13px]` to `text-xs`.
   - **`lib/metric-labels.ts` (`METRIC_LABEL`)** is the single source for metric
     column labels (Impr./Conv./Revenue …) — tables read it, never re-spell.
   - **`lib/format` additions:** `monthDay()` (UTC "Mon D"), `usdCompact`/
     `intCompact` (no private per-chart `Intl` copies). Dash (`—`) means NULL
     only — a real `0` renders as `0`/`$0` (usd/int already do this).
   - **Forms:** shadcn `Select` + `Label` via a local `Field` helper (model:
-    `creative-create-form`). Form-level errors render INLINE in the bordered
-    banner (`rounded-md border border-neg/30 bg-neg/5 …`); toasts are for
+    `creative-create-form`). Form-level errors render INLINE through
+    `FormError`; toasts are for
     row/background mutations only (curly `“…”` quotes). Real `<form onSubmit>`
     so Enter submits; never put `disabled` on an `asChild` `<Link>`.
   - **New surfaces MUST use the shared primitives** — PageHeader/PageShell,
@@ -583,7 +582,7 @@ as it stood before the restructure.*
     DeltaBadge, DownloadCsvButton, `lib/format` (incl. `roas()`/`monthDay`),
     `lib/palette` (incl. `FUNNEL_METRIC_COLOR`), `lib/metric-labels`
     (`METRIC_LABEL`) — never a hand-rolled local variant. Any new color is a CSS
-    var with light-theme overrides verified on Midnight/Frost/Contrast; any new
+    var with a value in both themes; any new
     page ships its own tailored `loading.tsx` and works at 375px. If a primitive
     doesn't fit, EXTEND it — don't fork it.
   - **DEFERRED, then DONE:** `campaign-funnel-table.tsx` (330 loc, own sort +

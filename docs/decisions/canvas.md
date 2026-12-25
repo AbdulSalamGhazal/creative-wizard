@@ -219,7 +219,7 @@ as it stood before the restructure.*
     Never a hairball, never a silent truncation.
   - **Theming:** React Flow's chrome is re-pointed at the app's tokens through
     its `--xy-*` CSS variables (canvas = `--background`, minimap/controls =
-    `--surface`, edges via the platform vars), so all four themes hold. The
+    `--surface`, edges via the platform vars), so both themes hold. The
     top-bar screenshot button captures the canvas faithfully — React Flow
     renders DOM + SVG, and `modern-screenshot` handles both (verified).
   - **C2 (DONE, 2026-09): the VIEW SWITCHER — Network · By campaign · By
@@ -300,7 +300,7 @@ as it stood before the restructure.*
     scroll sideways) and where overrides live (Ads settings › Rate rules).
     The legend is now capped to the pane height and scrolls: with the Rate
     block it slid under the search box.
-  - **Contrast (measured in the app, four themes):** at the network's 0.85 live
+  - **Contrast (measured in the app, on the four themes before Studio):** at the network's 0.85 live
     opacity, Good / Decent / N/A measured 2.7–3.0:1 on Frost and Paper; at full
     opacity every Rate token clears 3.4:1 everywhere, so a live Rate line draws
     at 1 (paused lines keep their deliberate dashed 0.45). *Not fixed, found

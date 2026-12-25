@@ -5,7 +5,7 @@
 > the full bar and where each line came from.
 >
 > **Scope: quality of the experience, NOT colour or theming.** Palette, tokens
-> and the four themes are settled and live in `docs/decisions/ui-system.md`.
+> and the two themes are settled and live in `docs/decisions/ui-system.md`.
 > Nothing here invites a visual redesign.
 
 ## Invariants
@@ -191,7 +191,7 @@ behind each one.
   renders in TIMES — every width measured in one is then measured in the wrong
   font, and Times is narrower than Plus Jakarta Sans, so a layout defect reads
   as SMALLER than it is (this hid a 298px pinned cell inside a 291px frame).
-  Point `--font-ui` / `--font-mono` / `--font-display` at the webfonts the rig
+  Point `--ff-jakarta` and `--ff-arabic` at the webfonts the rig
   already loads before trusting a single pixel, and check
   `getComputedStyle(el).fontFamily` once per rig. A measurement governed by a
   `max-width` is font-independent and can be trusted either way.
