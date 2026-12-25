@@ -23,7 +23,9 @@ import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { TABLE_FRAME, TABLE_HEADING } from "@/components/ui/table-columns-control";
 import { Textarea } from "@/components/ui/textarea";
+import { StoreHeading } from "@/components/store/store-card";
 import { Dropzone } from "@/components/upload/dropzone";
 import { int, sarBare, usd0 } from "@/lib/format";
 import { safeAction } from "@/lib/action-failure";
@@ -188,12 +190,12 @@ export function ProductCostsView({
   const pickedList = [...picked];
   const empty = products.length === 0 && unassigned.length === 0;
 
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 basis-56">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-2" aria-hidden />
-          <Input
+  const heading = (
+    <>
+      <StoreHeading title="All products" />
+      <div className="relative min-w-0 flex-1 basis-56 @3xl/main:max-w-xs">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ink-2" aria-hidden />
+        <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -201,8 +203,8 @@ export function ProductCostsView({
             aria-label="Search product or SKU"
             className="h-8 pl-8 text-sm"
           />
-        </div>
-        <SegmentedControl
+      </div>
+      <SegmentedControl
           ariaLabel="Which products"
           value={show}
           onChange={setShow}
@@ -213,15 +215,22 @@ export function ProductCostsView({
             ...(counts.unassigned > 0 ? [{ value: "unassigned" as const, label: `Unassigned ${counts.unassigned}` }] : []),
           ]}
         />
-        <Button
+      <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={() => setExpanded(allOpen ? new Set() : new Set(products.map((p) => p.id)))}
           disabled={products.length === 0}
         >
-          {allOpen ? "Collapse all" : "Show SKUs"}
-        </Button>
+        {allOpen ? "Collapse all" : "Show SKUs"}
+      </Button>
+      <div className="ml-auto flex items-center gap-2">
+        {canEdit && (
+          <Button type="button" size="sm" onClick={() => setCreating(true)}>
+            <Plus className="size-3.5" />
+            New product
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="outline" size="icon-sm" aria-label="More actions">
@@ -229,12 +238,6 @@ export function ProductCostsView({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {canEdit && (
-              <DropdownMenuItem onSelect={() => setCreating(true)}>
-                <Plus className="size-3.5" />
-                New product
-              </DropdownMenuItem>
-            )}
             {canEdit && (
               <DropdownMenuItem onSelect={() => setBulkOpen(true)}>
                 <Upload className="size-3.5" />
@@ -248,10 +251,14 @@ export function ProductCostsView({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+    </>
+  );
 
+  return (
+    <div className="space-y-3">
       {canEdit && pickedList.length > 0 && (
         <div
-          className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-md border border-brand/40 bg-surface px-3 py-2 text-sm shadow-sm"
+          className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-lg bg-surface px-4 py-2 text-sm shadow-2"
           role="region"
           aria-label="Move the selected SKUs"
         >
@@ -266,28 +273,33 @@ export function ProductCostsView({
       )}
 
       {empty ? (
-        <EmptyState
+        <div className={cn(TABLE_FRAME, "[&_[data-slot=empty-state]]:shadow-none")}>
+          <div className={TABLE_HEADING}>{heading}</div>
+          <EmptyState
           size="lg"
           title={needle || show !== "all" ? "Nothing matches" : "No products yet"}
           hint={needle || show !== "all" ? "Try another name, SKU or filter." : "Products appear here once Salla orders with products arrive."}
         />
+        </div>
       ) : (
-        <div className="isolate overflow-x-auto rounded-lg border border-line">
-          <table className="w-full table-fixed border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line text-left text-xs text-ink-2">
-                <th className="w-8 py-2 pl-3 font-normal" aria-label="Open or select" />
-                <th className="py-2 pr-3 font-normal">Product · SKU</th>
-                <th className="w-32 py-2 pr-3 text-right font-normal">Unit cost (SAR)</th>
-                <th className="hidden w-44 py-2 pr-3 font-normal @lg/main:table-cell">Ads from</th>
-                {planProducts && <th className="hidden w-44 py-2 pr-3 font-normal @3xl/main:table-cell">Plan product</th>}
-                <th className="hidden w-24 py-2 pr-3 text-right font-normal @lg/main:table-cell">Sold 30d</th>
-                <th className="hidden w-32 py-2 pr-3 text-right font-normal @3xl/main:table-cell">Sales 30d</th>
-                <th className="w-10 py-2 pr-2" aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((p) => {
+        <div className={cn(TABLE_FRAME, "isolate")}>
+          <div className={TABLE_HEADING}>{heading}</div>
+          <div className="overflow-x-auto">
+            <table className="w-full table-fixed border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-xs text-ink-2">
+                  <th className="w-8 py-2 pl-3 font-normal" aria-label="Open or select" />
+                  <th className="py-2 pr-3 font-normal">Product · SKU</th>
+                  <th className="w-32 py-2 pr-3 text-right font-normal">Unit cost (SAR)</th>
+                  <th className="hidden w-44 py-2 pr-3 font-normal @lg/main:table-cell">Ads from</th>
+                  {planProducts && <th className="hidden w-44 py-2 pr-3 font-normal @3xl/main:table-cell">Plan product</th>}
+                  <th className="hidden w-24 py-2 pr-3 text-right font-normal @lg/main:table-cell">Sold 30d</th>
+                  <th className="hidden w-32 py-2 pr-3 text-right font-normal @3xl/main:table-cell">Sales 30d</th>
+                  <th className="w-10 py-2 pr-2" aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((p) => {
                 const open = isOpen(p);
                 return (
                   <Fragment key={p.id}>
@@ -360,7 +372,7 @@ export function ProductCostsView({
                   </Fragment>
                 );
               })}
-              {unassigned.length > 0 && (
+                {unassigned.length > 0 && (
                 <>
                   <tr className="border-b border-line bg-warn/5">
                     <td />
@@ -386,12 +398,13 @@ export function ProductCostsView({
                   ))}
                 </>
               )}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       {canEdit && (
-        <p className="text-xs text-ink-2">
+        <p className="px-1 text-xs text-ink-2">
           Type a cost and press Enter. It applies to every order. Paste a column of costs from a spreadsheet into a cell to fill the cells below it.
         </p>
       )}

@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SourceAssignmentSelect } from "@/components/store/source-assignment-select";
 import { int, pct1 } from "@/lib/format";
+import { STORE_CARD_TITLE } from "@/components/store/store-card";
 import { panelClass } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import { UNMAPPED_SOURCE } from "@/store/sources";
@@ -56,7 +57,7 @@ export function SourceFixes({
     <>
       <div className={cn(panelClass(), "min-w-0")}>
         <div className="mb-3 flex min-w-0 items-center gap-2">
-          <h3 className="shrink-0 text-sm font-medium text-ink">Unmapped values</h3>
+          <h3 className={cn(STORE_CARD_TITLE, "shrink-0")}>Unmapped values</h3>
           <InfoTip label="About unmapped values">
             A source nobody mapped counts for no platform. Map it to its
             platform, or to “Not an ad platform” for direct, messaging and other
@@ -75,12 +76,12 @@ export function SourceFixes({
           )}
         </div>
         {unmapped.length === 0 ? (
-          <p className="flex items-center gap-1.5 text-xs text-ink-3">
+          <p className="flex items-center gap-1.5 text-xs text-ink-2">
             <Check className="h-3.5 w-3.5" aria-hidden />
             Every source value in range is mapped.
           </p>
         ) : (
-          <ul className="divide-y divide-line rounded-md border border-line">
+          <ul className="divide-y divide-line rounded-md bg-surface-2">
             {unmapped.map((r) => (
               // The row WRAPS: the value is the one cell that must read, so on a
               // phone the select drops to its own line instead of squeezing it.
@@ -92,7 +93,7 @@ export function SourceFixes({
                   {r.value}
                 </span>
                 <span className="tabular-nums shrink-0 text-xs text-ink-2">{int(r.orders)}</span>
-                <span className="tabular-nums w-12 shrink-0 text-right text-[11px] text-ink-3">
+                <span className="tabular-nums w-12 shrink-0 text-right text-xs text-ink-2">
                   {pct1(share(r.orders, totalOrders))}
                 </span>
                 {canConfig && (
@@ -111,7 +112,7 @@ export function SourceFixes({
 
       <div className={cn(panelClass(), "min-w-0")}>
         <div className="mb-3 flex items-center gap-2">
-          <h3 className="text-sm font-medium text-ink">Spelling variants</h3>
+          <h3 className={STORE_CARD_TITLE}>Spelling variants</h3>
           <InfoTip label="About spelling variants">
             Values that differ only in case, spacing or punctuation split one source
             into several rows. Map each to the same platform, or fix the links so one
@@ -119,7 +120,7 @@ export function SourceFixes({
           </InfoTip>
         </div>
         {variants.length === 0 ? (
-          <p className="flex items-center gap-1.5 text-xs text-ink-3">
+          <p className="flex items-center gap-1.5 text-xs text-ink-2">
             <Check className="h-3.5 w-3.5" aria-hidden />
             No near-duplicate values in range.
           </p>
@@ -130,7 +131,7 @@ export function SourceFixes({
                 {g.members.map((m) => (
                   <span
                     key={m.value}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line px-2 py-0.5 text-xs"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-xs"
                     title={`${m.value} · ${utmBucketLabel(m.bucket)}`}
                   >
                     <span
@@ -139,10 +140,10 @@ export function SourceFixes({
                       aria-hidden
                     />
                     <span className="truncate font-mono text-ink">{m.value}</span>
-                    <span className="tabular-nums text-ink-3">{int(m.orders)}</span>
+                    <span className="tabular-nums text-ink-2">{int(m.orders)}</span>
                   </span>
                 ))}
-                <span className={cn("ml-auto text-[11px]", g.sameBucket ? "sr-only" : "text-warn")}>
+                <span className={cn("ml-auto text-xs", g.sameBucket ? "sr-only" : "text-warn")}>
                   {g.sameBucket ? "Mapped alike" : "Mapped differently"}
                 </span>
               </li>

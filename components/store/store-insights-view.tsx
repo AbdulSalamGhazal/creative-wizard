@@ -15,7 +15,8 @@ import {
 import type { TooltipProps } from "recharts";
 import { Coins, Download, PackageCheck, Receipt, RotateCcw, ShoppingBag, Undo2, Wallet } from "lucide-react";
 import { CompareToggle } from "@/components/filters/filter-pill";
-import { StoreInsightsPaymentSection } from "@/components/store/store-insights-payment";
+import { StoreInsightsPaymentCard, StoreInsightsPaymentDetail } from "@/components/store/store-insights-payment";
+import { StoreCard, StoreHeading } from "@/components/store/store-card";
 import { StoreInsightsSections } from "@/components/store/store-insights-sections";
 import { addDays, computeDelta, dayCount, deltaVsLabel } from "@/lib/period";
 import type {
@@ -69,7 +70,6 @@ import {
 import type { StoreInsightsDay } from "@/db/queries/store-insights";
 import type { BreakdownValue } from "@/lib/store-insights";
 import { EmptyState } from "@/components/ui/empty-state";
-import { panelClass } from "@/components/ui/panel";
 
 type GroupBy = "day" | "week" | "month";
 
@@ -548,7 +548,7 @@ export function StoreInsightsView({
       />
 
       {/* KPIs — deltas only while the comparison toggle is on. */}
-      <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4 @6xl/main:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-12 @3xl/main:[&>*]:col-span-3 @3xl/main:[&>*:nth-child(n+5)]:col-span-4">
         <MetricCard
           label="Orders"
           value={empty ? "—" : int(totals.orders)}
@@ -624,8 +624,8 @@ export function StoreInsightsView({
             ))
           }
         />
-        {/* The seventh tile fills the last row of the two-column layout. */}
-        <div className="col-span-2 grid @3xl/main:col-span-1">
+        {/* Seven tiles: four then three on a desktop, the last one full width on a phone. */}
+        <div className="col-span-2 grid">
           <MetricCard
             label="Returning"
             value={pct1(returningShare)}
@@ -642,8 +642,9 @@ export function StoreInsightsView({
         </div>
       </div>
 
-      {/* Trend */}
-      <ChartShell
+      <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-12">
+        <div className="grid min-w-0 @5xl/main:col-span-8">
+          <ChartShell
         ariaLabel="Orders and revenue over the range" summary="Orders and revenue (SAR) per day over the range"
         legend={
           <SeriesLegend
@@ -670,9 +671,9 @@ export function StoreInsightsView({
           />
         }
       >
-        {({ inFull, toggleExpand }) => (
-          <div className={inFull ? "flex h-full flex-col" : undefined}>
-            <ChartHeader
+            {({ inFull, toggleExpand }) => (
+              <div className={inFull ? "flex h-full flex-col" : undefined}>
+                <ChartHeader
               title="Orders and revenue"
               controls={
                 <>
@@ -690,11 +691,11 @@ export function StoreInsightsView({
                 </>
               }
             />
-            <div className={plotClass(inFull, "md")}>
-              {empty ? (
-                <div className="flex h-full items-center justify-center text-sm text-ink-3">
-                  No orders in this range.
-                </div>
+                <div className={plotClass(inFull, "lg")}>
+                  {empty ? (
+                    <div className="flex h-full items-center justify-center text-sm text-ink-3">
+                      No orders in this range.
+                    </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart accessibilityLayer
@@ -821,13 +822,15 @@ export function StoreInsightsView({
                   </ComposedChart>
                 </ResponsiveContainer>
               )}
-            </div>
-          </div>
+                </div>
+              </div>
         )}
-      </ChartShell>
-
-      {/* The decision sections — the same filtered orders as the tiles. */}
-      <StoreInsightsPaymentSection payment={payment} from={resolvedRange.from} to={resolvedRange.to} />
+          </ChartShell>
+        </div>
+        {/* The decision sections — the same filtered orders as the tiles. */}
+        <StoreInsightsPaymentCard payment={payment} className="@5xl/main:col-span-4" />
+        <StoreInsightsPaymentDetail payment={payment} from={resolvedRange.from} to={resolvedRange.to} />
+      </div>
 
       <StoreInsightsSections
         lenses={sections.lenses}
@@ -841,38 +844,37 @@ export function StoreInsightsView({
       />
 
       {/* The explorer: any groupable field, never a personal or ID-like one. */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="shrink-0 text-sm font-medium text-ink">Break down by</h2>
-          {dimensions.length > 0 && dimension && (
-            <MetricPicker
-              ariaLabel="Break down by"
-              options={dimensions.map((d) => ({ value: d.key, label: d.label }))}
-              value={dimension.key}
-              onChange={(key) => update((p) => p.set("by", key))}
-            />
-          )}
-          {dimension && breakdown.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="ml-auto"
-              onClick={exportCsv}
-            >
-              <Download className="h-3.5 w-3.5" />
-              CSV
-            </Button>
-          )}
-        </div>
-
-        {!dimension ? (
-          <p className={`${panelClass({ padding: "none" })} p-6 text-sm text-ink-3`}>
+      {!dimension ? (
+        <StoreCard id="ins-breakdown" title="Break down by">
+          <p className="text-sm text-ink-2">
             This brand has no analyzable order field yet. Add one in Upload
             orders → Order fields.
           </p>
-        ) : (
-          <>
-            <DataTable
+        </StoreCard>
+      ) : (
+        <div className="space-y-2">
+          <DataTable
+              heading={
+                <>
+                  <StoreHeading title="Break down by">
+                    {breakdown.length > 0 && (
+                      <Button variant="outline" size="sm" onClick={exportCsv}>
+                        <Download className="h-3.5 w-3.5" />
+                        CSV
+                      </Button>
+                    )}
+                  </StoreHeading>
+                  {/* Its own line: a brand's fields can fill it. */}
+                  <div className="w-full">
+                    <MetricPicker
+                      ariaLabel="Break down by"
+                      options={dimensions.map((d) => ({ value: d.key, label: d.label }))}
+                      value={dimension.key}
+                      onChange={(key) => update((p) => p.set("by", key))}
+                    />
+                  </div>
+                </>
+              }
               columns={columns}
               {...cols.tableProps}
               rows={rows}
@@ -895,16 +897,15 @@ export function StoreInsightsView({
                 />
               }
             />
-            {foldedRow && (
-              <p className="text-xs text-ink-3">
-                Showing the top {TOP_VALUE_LIMIT} values by orders;{" "}
-                {int(foldedRow.foldedCount)} more are folded into “Other”. The CSV
-                exports every value{totalValues > breakdown.length ? " the scan returned" : ""}.
-              </p>
+          {foldedRow && (
+          <p className="px-1 text-xs text-ink-2">
+            Showing the top {TOP_VALUE_LIMIT} values by orders;{" "}
+            {int(foldedRow.foldedCount)} more are folded into “Other”. The CSV
+            exports every value{totalValues > breakdown.length ? " the scan returned" : ""}.
+          </p>
             )}
-          </>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

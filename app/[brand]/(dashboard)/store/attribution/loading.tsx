@@ -13,7 +13,7 @@ export default function StoreAttributionLoading() {
       <FilterBarSkeleton />
       {/* The page's own shape: the picture's tiles and bars, the platforms
           table with its chart, the no-UTM line, the sources table. */}
-      <KpiRowSkeleton count={4} cols="grid-cols-2 lg:grid-cols-4" />
+      <KpiRowSkeleton count={4} cols="grid-cols-2 @3xl/main:grid-cols-4" />
       <ChartCardSkeleton height="h-40" />
       <TableSkeleton rows={5} wide />
       <ChartCardSkeleton />

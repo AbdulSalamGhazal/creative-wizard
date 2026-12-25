@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import {
   Sheet,
@@ -19,13 +20,16 @@ import { orderProfit, type OrderProfit } from "@/store/order-profit";
 import { regularLineTotal } from "@/store/sale-price";
 import { STORE_SOURCE_FIELD_KEY } from "@/store/fields";
 import { STORE_CHANNEL_FIELD_KEY } from "@/store/channels";
-import { int, isoDate, sarBare } from "@/lib/format";
+import { int, isoDate, sar, sarBare } from "@/lib/format";
 import type { CustomerOrder, StoreOrderItem, StoreOrderRow } from "@/db/queries/store";
 import {
   ORDER_STATUS_FIELD_KEY,
+  orderSourceLabel,
   orderStatusLabel,
   orderStatusTone,
 } from "@/store/order-status";
+
+const SECTION_TITLE = "mb-2 text-xs font-bold text-ink-2";
 
 /** "Ultra 3 ×1" + how many more lines — the Orders table's Products cell. */
 export function productsSummary(items: StoreOrderItem[] | undefined): {
@@ -44,7 +48,7 @@ export function productsSummary(items: StoreOrderItem[] | undefined): {
  * the Salla feed last sent them (incl. VAT, SAR); what the lines don't cover
  * (shipping, COD fee, discounts) is the difference to the total paid, shown
  * only when there is one. A line sold below its regular price shows the
- * regular total struck through above it (incl. VAT, like the line). An
+ * regular total struck through under it (incl. VAT, like the line). An
  * uploaded order carries no lines and says so.
  */
 export function OrderProductsSheet({
@@ -81,72 +85,73 @@ export function OrderProductsSheet({
       >
         {order && (
           <>
-            <SheetHeader className="border-b border-line pr-12">
-              <SheetTitle className="font-mono">Order {order.orderId}</SheetTitle>
-              <SheetDescription className="flex flex-wrap items-center gap-2 tabular-nums">
-                <span>
-                  {isoDate(order.orderDate)}
-                  {order.orderTime && ` ${order.orderTime}`}
-                </span>
+            <SheetHeader className="gap-1 px-5 pb-3 pt-5 pr-12">
+              <div className="flex flex-wrap items-center gap-2">
+                <SheetTitle className="text-xl font-bold tracking-tight tabular-nums">
+                  Order {order.orderId}
+                </SheetTitle>
                 {statusSlug && <Chip tone={orderStatusTone(statusSlug)}>{orderStatusLabel(statusSlug)}</Chip>}
+              </div>
+              <SheetDescription className="text-xs tabular-nums">
+                {isoDate(order.orderDate)}
+                {order.orderTime && ` ${order.orderTime}`} · {orderSourceLabel(order.fromFeed)}
               </SheetDescription>
             </SheetHeader>
 
-            <div className="px-4 py-3">
+            <section className="px-5 pb-4 text-sm">
+              <h3 className={SECTION_TITLE}>Products</h3>
               {items.length === 0 ? (
-                <p className="text-sm text-ink-2">
+                <p className="text-ink-2">
                   {order.fromFeed
                     ? "Salla sent no products for this order."
                     : "Uploaded orders don’t carry their products."}
                 </p>
               ) : (
-                <table className="w-full text-sm tabular-nums">
-                  <thead>
-                    <tr className="text-xs text-ink-2">
-                      <th className="py-1 text-left font-normal">Product</th>
-                      <th className="py-1 text-right font-normal">Qty</th>
-                      <th className="py-1 pl-3 text-right font-normal">Total (SAR)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((l, i) => (
-                      <tr key={i} className="border-t border-line align-top">
-                        <td className="py-2 pr-3">
-                          <div dir="auto" className="break-words">
-                            {l.name ?? l.sku ?? "—"}
-                          </div>
-                          {l.sku && l.name && (
-                            <div className="font-mono text-xs text-ink-2">{l.sku}</div>
-                          )}
-                        </td>
-                        <td className="py-2 text-right">{l.quantity}</td>
-                        <td className="py-2 text-right">
-                          <RegularPrice line={l} />
-                          {l.lineTotal === null ? "—" : sarBare(l.lineTotal)}
+                <>
+                  <table className="w-full tabular-nums">
+                    <thead className="sr-only">
+                      <tr>
+                        <th>Product and quantity</th>
+                        <th>Total (SAR)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((l, i) => (
+                        <tr key={i} className="align-top">
+                          <td className="pb-2.5 pr-3">
+                            <div dir="auto" className="break-words text-left font-semibold text-ink">
+                              {l.name ?? l.sku ?? "—"}
+                            </div>
+                            <div className="break-words text-xs text-ink-2">
+                              {l.sku && l.name && `${l.sku} · `}×{l.quantity}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap pb-2.5 text-right font-semibold">
+                            {l.lineTotal === null ? "—" : sarBare(l.lineTotal)}
+                            <RegularPrice line={l} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="border-t border-line">
+                      {other !== 0 && (
+                        <tr className="text-ink-2">
+                          <td className="pt-3">Shipping, fees and discounts</td>
+                          <td className="pt-3 text-right">{sarBare(other)}</td>
+                        </tr>
+                      )}
+                      <tr className="align-baseline font-bold text-ink">
+                        <td className={other !== 0 ? "pt-1.5" : "pt-3"}>Total paid</td>
+                        <td className={cn("text-right text-base", other !== 0 ? "pt-1.5" : "pt-3")}>
+                          {sar(order.totalAmount)}
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    {other !== 0 && (
-                      <tr className="border-t border-line-2 text-ink-2">
-                        <td className="py-2" colSpan={2}>
-                          Shipping, fees and discounts
-                        </td>
-                        <td className="py-2 text-right">{sarBare(other)}</td>
-                      </tr>
-                    )}
-                    <tr className={other !== 0 ? "" : "border-t border-line-2"}>
-                      <td className="py-2 font-semibold" colSpan={2}>
-                        Total paid
-                      </td>
-                      <td className="py-2 text-right font-semibold">{sarBare(order.totalAmount)}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                    </tfoot>
+                  </table>
+                  <ProfitLines profit={profit} />
+                </>
               )}
-              {items.length > 0 && <ProfitLines profit={profit} />}
-            </div>
+            </section>
             <OrderFacts order={order} />
             <CustomerOrders key={order.id} order={order} onLeave={onClose} />
           </>
@@ -167,77 +172,51 @@ function OrderFacts({ order }: { order: StoreOrderRow }) {
   const email = text("email");
   const delivered = text("delivered_date");
   const link = "text-brand underline-offset-2 hover:underline";
-  const groups: Array<{ title: string; facts: Array<[string, ReactNode]> }> = [
-    {
-      title: "Customer",
-      facts: [
-        ["Name", text("customer_name")],
-        [
-          "Phone",
-          phone && (
-            <a href={`tel:${phone}`} className={link} dir="ltr">
-              {phone}
-            </a>
-          ),
-        ],
-        [
-          "Email",
-          email && (
-            <a href={`mailto:${email}`} className={link}>
-              {email}
-            </a>
-          ),
-        ],
-        ["City", text("city")],
-        ["Country", text("country")],
-      ],
-    },
-    {
-      title: "Payment",
-      facts: [
-        ["Method", text("payment_method")],
-        ["COD or prepaid", text("payment_type")],
-        ["Coupon", text("coupon_code")],
-      ],
-    },
-    {
-      title: "Shipping",
-      facts: [
-        ["Company", text("shipping_company")],
-        ["Tracking", text("tracking_number")],
-        ["Delivered", delivered && isoDate(delivered)],
-      ],
-    },
-    {
-      title: "Source",
-      facts: [
-        ["UTM source", text(STORE_SOURCE_FIELD_KEY)],
-        ["Channel", text(STORE_CHANNEL_FIELD_KEY)],
-      ],
-    },
+  const facts: Array<[string, ReactNode]> = [
+    ["Customer", text("customer_name")],
+    [
+      "Phone",
+      phone && (
+        <a href={`tel:${phone}`} className={link} dir="ltr">
+          {phone}
+        </a>
+      ),
+    ],
+    [
+      "Email",
+      email && (
+        <a href={`mailto:${email}`} className={link}>
+          {email}
+        </a>
+      ),
+    ],
+    ["City", text("city")],
+    ["Country", text("country")],
+    ["Payment", text("payment_method")],
+    ["COD or prepaid", text("payment_type")],
+    ["Coupon", text("coupon_code")],
+    ["Shipping", text("shipping_company")],
+    ["Tracking", text("tracking_number")],
+    ["Delivered", delivered && isoDate(delivered)],
+    ["UTM source", text(STORE_SOURCE_FIELD_KEY)],
+    ["Channel", text(STORE_CHANNEL_FIELD_KEY)],
   ];
-  const shown = groups
-    .map((g) => ({ ...g, facts: g.facts.filter(([, v]) => v !== null && v !== "") }))
-    .filter((g) => g.facts.length > 0);
+  const shown = facts.filter(([, v]) => v !== null && v !== "");
   if (shown.length === 0) return null;
   return (
-    <div className="grid gap-x-6 gap-y-4 border-t border-line px-4 py-3 text-sm sm:grid-cols-2">
-      {shown.map((g) => (
-        <section key={g.title} className="min-w-0">
-          <h3 className="mb-1.5 font-medium text-ink">{g.title}</h3>
-          <dl className="space-y-1">
-            {g.facts.map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-3">
-                <dt className="shrink-0 text-ink-2">{label}</dt>
-                <dd dir="auto" className="min-w-0 break-words text-right tabular-nums">
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
-    </div>
+    <section className="border-t border-line px-5 py-4 text-sm">
+      <h3 className={SECTION_TITLE}>Customer and delivery</h3>
+      <dl className="space-y-1.5">
+        {shown.map(([label, value]) => (
+          <div key={label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3">
+            <dt className="text-ink-2">{label}</dt>
+            <dd dir="auto" className="min-w-0 break-words text-left tabular-nums text-ink">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -269,8 +248,8 @@ function CustomerOrders({ order, onLeave }: { order: StoreOrderRow; onLeave: () 
   // Nothing says who placed it, so there is nothing to look for.
   if (!known) return null;
   return (
-    <section className="border-t border-line px-4 py-3 text-sm" aria-busy={state.at === "loading"}>
-      <h3 className="mb-1.5 font-medium text-ink">
+    <section className="border-t border-line px-5 py-4 text-sm" aria-busy={state.at === "loading"}>
+      <h3 className={SECTION_TITLE}>
         Customer&rsquo;s other orders
         {state.at === "ready" && state.total > 0 && (
           <span className="ml-1.5 font-normal tabular-nums text-ink-2">{int(state.total)}</span>
@@ -289,22 +268,29 @@ function CustomerOrders({ order, onLeave }: { order: StoreOrderRow; onLeave: () 
         <p className="text-ink-2">This is their only order.</p>
       ) : (
         <>
-          <ul className="divide-y divide-line tabular-nums">
+          <ul className="space-y-2 tabular-nums">
             {state.orders.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-                <Link
-                  prefetch="intent"
-                  href={`/store/orders?q=${encodeURIComponent(o.orderId)}&from=${o.orderDate}&to=${o.orderDate}`}
-                  onClick={onLeave}
-                  className="text-brand underline-offset-2 hover:underline"
-                  title={`Order ${o.orderId}`}
-                >
-                  {isoDate(o.orderDate)}
-                </Link>
-                {o.status && (
-                  <Chip tone={orderStatusTone(o.status)}>{orderStatusLabel(o.status)}</Chip>
-                )}
-                <span className="ml-auto">SAR {sarBare(o.totalAmount)}</span>
+              <li
+                key={o.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-surface-2 px-3 py-2"
+              >
+                <span className="min-w-0">
+                  <Link
+                    prefetch="intent"
+                    href={`/store/orders?q=${encodeURIComponent(o.orderId)}&from=${o.orderDate}&to=${o.orderDate}`}
+                    onClick={onLeave}
+                    className="block truncate font-semibold text-ink underline-offset-2 hover:underline"
+                  >
+                    {o.orderId}
+                  </Link>
+                  <span className="block text-xs text-ink-2">{isoDate(o.orderDate)}</span>
+                </span>
+                <span className="ml-auto flex items-center gap-3">
+                  {o.status && (
+                    <Chip tone={orderStatusTone(o.status)}>{orderStatusLabel(o.status)}</Chip>
+                  )}
+                  <span className="font-semibold">{sar(o.totalAmount)}</span>
+                </span>
               </li>
             ))}
           </ul>
@@ -324,10 +310,9 @@ function RegularPrice({ line }: { line: StoreOrderItem }) {
   const regular = regularLineTotal(line);
   if (regular === null) return null;
   return (
-    <div className="text-xs text-ink-2">
+    <div className="text-xs font-normal text-ink-2">
       <span className="sr-only">Regular price </span>
       <s>{sarBare(regular)}</s>
-      <span className="sr-only">, sold at </span>
     </div>
   );
 }
@@ -335,7 +320,7 @@ function RegularPrice({ line }: { line: StoreOrderItem }) {
 function ProfitLines({ profit }: { profit: OrderProfit }) {
   if (profit.costed === 0) {
     return (
-      <p className="mt-3 border-t border-line pt-3 text-sm text-ink-2">
+      <p className="mt-3 rounded-md bg-surface-2 px-3 py-2.5 text-ink-2">
         <Link href="/store/products" className="text-brand underline-offset-2 hover:underline">
           Add product costs
         </Link>{" "}
@@ -344,33 +329,28 @@ function ProfitLines({ profit }: { profit: OrderProfit }) {
     );
   }
   return (
-    <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm tabular-nums">
-      <div className="flex justify-between gap-3 text-ink-2">
-        <dt>
+    <dl className="mt-3 grid grid-cols-2 gap-3 rounded-md bg-pos/10 px-3.5 py-3 tabular-nums">
+      <div className="min-w-0">
+        <dt className="text-xs text-ink-2">
           Product cost
-          {profit.costed < profit.lines && (
-            <span>
-              {" "}
-              ({profit.costed} of {profit.lines} products)
-            </span>
-          )}
+          {profit.costed < profit.lines && ` (${profit.costed} of ${profit.lines} products)`}
         </dt>
-        <dd>{sarBare(profit.cost)}</dd>
+        <dd className="mt-0.5 text-base font-bold text-ink">{sar(profit.cost)}</dd>
       </div>
-      <div className="flex justify-between gap-3">
-        <dt className="inline-flex items-center gap-1 font-semibold">
+      <div className="min-w-0">
+        <dt className="flex items-center gap-1 text-xs text-ink-2">
           Gross profit
           <InfoTip label="About gross profit">
             Product sales before VAT minus product cost. Shipping and COD fees are not included.
           </InfoTip>
         </dt>
-        <dd className="font-semibold">
+        <dd className="mt-0.5 text-base font-bold text-ink">
           {profit.grossProfit === null ? (
-            <Link href="/store/products" className="font-normal text-brand underline-offset-2 hover:underline">
+            <Link href="/store/products" className="text-sm font-normal text-brand underline-offset-2 hover:underline">
               Add the missing costs
             </Link>
           ) : (
-            sarBare(profit.grossProfit)
+            sar(profit.grossProfit)
           )}
         </dd>
       </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "@/lib/brand-nav";
-import { CheckCircle2, Loader2, UploadCloud } from "lucide-react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,8 @@ import { useNavTransition } from "@/lib/nav-progress";
 import { safeAction } from "@/lib/action-failure";
 import { actionSettled } from "@/lib/router-queue";
 import { toastActionFailure } from "@/lib/action-toast";
+import { Chip } from "@/components/ui/chip";
+import { STORE_CARD_TITLE } from "@/components/store/store-card";
 import { panelClass } from "@/components/ui/panel";
 
 type Stage =
@@ -126,13 +128,11 @@ export function StoreUploadPanel({
   }
 
   return (
-    <div className={`${panelClass()} space-y-3`}>
-      <div className="flex items-center gap-2 text-sm font-medium text-ink">
-        <UploadCloud className="h-4 w-4 text-ink-3" />
-        Upload orders
-      </div>
+    <div className="space-y-4">
+      <div className={`${panelClass()} space-y-3`}>
+        <h2 className={STORE_CARD_TITLE}>Upload orders</h2>
 
-      <Dropzone
+        <Dropzone
         file={file}
         onFile={(f) => {
           setFile(f);
@@ -141,7 +141,7 @@ export function StoreUploadPanel({
         disabled={busy}
       />
 
-      {file && canUpsert && (
+        {file && canUpsert && (
         <button
           type="button"
           role="checkbox"
@@ -168,27 +168,15 @@ export function StoreUploadPanel({
         </button>
       )}
 
-      {stage.s === "invalid" && (
-        <ValidationReport
-          filename="order-upload-errors"
-          errors={stage.report.errors}
-          warnings={stage.report.warnings}
-        />
-      )}
-
-      {(stage.s === "valid" || stage.s === "committing") && (
-        <div className="rounded-md border border-line bg-surface-2 px-4 py-3 text-sm">
+        {(stage.s === "valid" || stage.s === "committing") && (
+        <div className="rounded-md bg-surface-2 px-4 py-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-sm bg-pos/10 px-2 py-0.5 text-xs text-pos">
-              {int(stage.report.summary.newCount)} new
-            </span>
+            <Chip tone="pos">{int(stage.report.summary.newCount)} new</Chip>
             {stage.report.summary.upsert && (
-              <span className="rounded-sm bg-brand/10 px-2 py-0.5 text-xs text-ink-2">
-                {int(stage.report.summary.updatedCount)} updated
-              </span>
+              <Chip tone="info">{int(stage.report.summary.updatedCount)} updated</Chip>
             )}
-            <span className="text-ink-3">
-              · {plural(stage.report.summary.total, "row")} valid
+            <span className="text-ink-2">
+              {plural(stage.report.summary.total, "row")} valid
             </span>
           </div>
           {/* Upsert PATCHES attributes: a field with no column in this file
@@ -196,7 +184,7 @@ export function StoreUploadPanel({
               alternative reading ("my values were wiped") is the scary one. */}
           {stage.report.summary.upsert &&
             stage.report.summary.absentFieldLabels.length > 0 && (
-              <p className="mt-1.5 text-[11px] text-ink-3">
+              <p className="mt-1.5 text-xs text-ink-2">
                 {int(stage.report.summary.absentFieldLabels.length)} configured
                 field
                 {stage.report.summary.absentFieldLabels.length === 1 ? "" : "s"}{" "}
@@ -209,7 +197,7 @@ export function StoreUploadPanel({
           {/* Orders the Salla feed already delivered: stated plainly, since
               the file changes nothing the feed carries on them. */}
           {stage.report.summary.syncedCount > 0 && (
-            <p className="mt-1.5 text-[11px] text-ink-3">
+            <p className="mt-1.5 text-xs text-ink-2">
               {int(stage.report.summary.syncedCount)} already synced from Salla
               — only columns Salla doesn&apos;t send are applied to them.
             </p>
@@ -218,7 +206,7 @@ export function StoreUploadPanel({
               plenty of orders genuinely have neither. Deliberately neutral:
               plain text, no warn tint, no icon. */}
           {stage.report.summary.blankCounts.length > 0 && (
-            <p className="mt-1.5 text-[11px] text-ink-3">
+            <p className="mt-1.5 text-xs text-ink-2">
               {int(stage.report.summary.total)} rows ·{" "}
               {stage.report.summary.blankCounts
                 .map((b) => `${int(b.count)} without a ${b.label.toLowerCase()}`)
@@ -226,7 +214,7 @@ export function StoreUploadPanel({
             </p>
           )}
           {stage.report.summary.ignoredColumns.length > 0 && (
-            <p className="mt-1.5 text-[11px] text-ink-3">
+            <p className="mt-1.5 text-xs text-ink-2">
               Ignored columns:{" "}
               <span className="font-mono">
                 {stage.report.summary.ignoredColumns.join(", ")}
@@ -236,25 +224,25 @@ export function StoreUploadPanel({
         </div>
       )}
 
-      <div className="flex items-center gap-2">
-        {stage.s === "valid" || stage.s === "committing" ? (
-          <>
-            <Button type="button" size="sm" onClick={onCommit} disabled={busy}>
-              {stage.s === "committing" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        <div className="flex items-center gap-2">
+          {stage.s === "valid" || stage.s === "committing" ? (
+            <>
+              <Button type="button" size="sm" onClick={onCommit} disabled={busy}>
+                {stage.s === "committing" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : null}
-              Confirm import
-            </Button>
-            <Button
+                Confirm import
+              </Button>
+              <Button
               type="button"
               size="sm"
               variant="ghost"
               onClick={() => setStage({ s: "idle" })}
               disabled={busy}
             >
-              Cancel
-            </Button>
-          </>
+                Cancel
+              </Button>
+            </>
         ) : (
           <Button type="button" size="sm" onClick={onValidate} disabled={!file || busy}>
             {stage.s === "validating" ? (
@@ -263,7 +251,16 @@ export function StoreUploadPanel({
             Validate
           </Button>
         )}
+        </div>
       </div>
+      {/* Its own card, under the upload one: a card never holds a card. */}
+      {stage.s === "invalid" && (
+      <ValidationReport
+        filename="order-upload-errors"
+        errors={stage.report.errors}
+        warnings={stage.report.warnings}
+      />
+    )}
     </div>
   );
 }

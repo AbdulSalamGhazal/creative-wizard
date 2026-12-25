@@ -3,6 +3,8 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { AlertTriangle, ChevronDown, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { DangerZone } from "@/components/ui/callout";
+import { STORE_CARD_TITLE } from "@/components/store/store-card";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -136,11 +138,11 @@ export function StoreCleanupTool({ batches }: { batches: CleanupBatch[] }) {
   const confirmed = confirmMatches(confirmText, "DELETE", true);
 
   return (
-    <div className="rounded-lg bg-neg/10 p-4 space-y-4">
+    <DangerZone className="space-y-4" aria-labelledby="store-cleanup-title">
       <div className="flex items-center gap-2">
         <AlertTriangle className="w-4 h-4 text-neg" />
-        <h2 className="text-sm font-medium text-ink">Clean up orders</h2>
-        <span className="text-[11px] text-ink-3">
+        <h2 id="store-cleanup-title" className={STORE_CARD_TITLE}>Clean up orders</h2>
+        <span className="text-xs text-ink-2">
           Permanent · audit-logged
         </span>
       </div>
@@ -193,7 +195,7 @@ export function StoreCleanupTool({ batches }: { batches: CleanupBatch[] }) {
                 className="flex items-center gap-2"
               >
                 <span className="font-mono text-xs truncate">{b.fileName}</span>
-                <span className="ml-auto text-[11px] text-ink-3 tabular-nums shrink-0">
+                <span className="ml-auto text-xs text-ink-2 tabular-nums shrink-0">
                   {isoDate(b.uploadedAt)}
                 </span>
               </DropdownMenuItem>
@@ -224,14 +226,14 @@ export function StoreCleanupTool({ batches }: { batches: CleanupBatch[] }) {
       </div>
 
       {!hasFilter && (
-        <p className="text-[11px] text-ink-3">
+        <p className="text-xs text-ink-2">
           Select at least one filter to preview.
         </p>
       )}
 
       {/* Preview + confirm */}
       {preview && (
-        <div className="rounded-md border border-line bg-surface p-3 space-y-3">
+        <div className="rounded-md bg-surface p-3 space-y-3">
           {preview.orders === 0 ? (
             <p className="text-sm text-ink-2">Nothing matches that selection.</p>
           ) : (
@@ -239,16 +241,16 @@ export function StoreCleanupTool({ batches }: { batches: CleanupBatch[] }) {
               <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
                 <span className="text-ink">
                   <span className="tabular-nums font-semibold">{int(preview.orders)}</span>{" "}
-                  <span className="text-ink-3">
+                  <span className="text-ink-2">
                     order{preview.orders === 1 ? "" : "s"}
                   </span>
                 </span>
                 <span className="text-ink">
                   <span className="tabular-nums">{sar(preview.sumTotal)}</span>{" "}
-                  <span className="text-ink-3">total</span>
+                  <span className="text-ink-2">total</span>
                 </span>
                 {preview.from && preview.to && (
-                  <span className="text-ink-3 tabular-nums text-xs">
+                  <span className="text-ink-2 tabular-nums text-xs">
                     {preview.from} → {preview.to}
                   </span>
                 )}
@@ -276,7 +278,7 @@ export function StoreCleanupTool({ batches }: { batches: CleanupBatch[] }) {
           )}
         </div>
       )}
-    </div>
+    </DangerZone>
   );
 }
 

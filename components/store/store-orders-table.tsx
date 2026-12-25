@@ -19,6 +19,7 @@ import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import type { StoreOrderItem, StoreOrderRow } from "@/db/queries/store";
 import { OrderProductsSheet, productsSummary } from "@/components/store/order-products-sheet";
+import { StoreHeading } from "@/components/store/store-card";
 import type { StoreField } from "@/store/fields";
 import { FEED_FIELDS_HIDDEN_BY_DEFAULT } from "@/store/feed-fields";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -51,6 +52,7 @@ function Stamp({ iso }: { iso: string | null }) {
 }
 
 export function StoreOrdersTable({
+  title,
   rows,
   itemsByOrder = {},
   fields,
@@ -65,6 +67,8 @@ export function StoreOrdersTable({
   showSource = false,
   columnPref,
 }: {
+  /** What the list holds: the open status tab, else all orders. */
+  title: string;
   rows: StoreOrderRow[];
   /** The page's product lines by order row id (absent = none). */
   itemsByOrder?: Record<string, StoreOrderItem[]>;
@@ -343,14 +347,9 @@ export function StoreOrdersTable({
   };
 
   return (
-    <div className="space-y-2">
-      {/* The Columns dropdown that used to live here is GONE — the control
-          belongs to the table now (its corner button, above the header). */}
-      <div className="flex items-center justify-end gap-2">
-        <ExportButton searchParams={searchParams} />
-      </div>
-
+    <div className="space-y-3">
       <DataTable<StoreOrderRow>
+        heading={<StoreHeading title={title} />}
         columns={columns}
         rows={rows}
         rowKey={(r) => r.id}
@@ -400,7 +399,9 @@ export function StoreOrdersTable({
   );
 }
 
-function ExportButton({ searchParams }: { searchParams: URLSearchParams }) {
+/** The page header's CSV: the list as filtered and sorted, every page of it. */
+export function StoreOrdersExport() {
+  const searchParams = useSearchParams();
   const [pending, setPending] = useState(false);
   async function run() {
     setPending(true);

@@ -32,6 +32,8 @@ import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import type { StoreField, StoreFieldType } from "@/store/fields";
 import { Chip } from "@/components/ui/chip";
+import { Callout } from "@/components/ui/callout";
+import { STORE_CARD_TITLE } from "@/components/store/store-card";
 import { panelClass } from "@/components/ui/panel";
 
 /**
@@ -59,12 +61,12 @@ export function StoreFieldsAdmin({ fields }: { fields: StoreField[] }) {
       <div className={panelClass()}>
         <NewFieldForm />
       </div>
-      <div className="divide-y divide-line rounded-lg bg-surface shadow-1">
+      <div className="divide-y divide-line rounded-lg bg-surface px-1 shadow-1">
         {ordered.map((f) => (
           <FieldRow key={f.id} field={f} />
         ))}
       </div>
-      <p className="text-xs text-ink-3">
+      <p className="px-1 text-xs text-ink-2">
         Headers are matched case-insensitively (after trimming). Mapping is
         explicit — a required field with no matching header fails the upload.
         Every field is available in the Orders table&rsquo;s Columns menu, where
@@ -186,7 +188,7 @@ function FieldRow({ field }: { field: StoreField }) {
           disabled={isPending}
           className="h-7 min-w-0 flex-1 rounded-sm border-b border-transparent bg-transparent text-sm font-medium text-ink hover:border-line focus:border-brand focus:outline-none"
         />
-        <span className="font-mono text-[11px] text-ink-3">{field.key}</span>
+        <span className="font-mono text-xs text-ink-2">{field.key}</span>
         <Chip className="capitalize">{field.type}</Chip>
         {locked ? (
           <Chip
@@ -213,7 +215,7 @@ function FieldRow({ field }: { field: StoreField }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
-        <span className="text-[11px] text-ink-3">Headers:</span>
+        <span className="text-xs text-ink-2">Headers:</span>
         <HeadersEditor headers={headers} onChange={setHeaders} disabled={isPending} />
       </div>
 
@@ -223,12 +225,12 @@ function FieldRow({ field }: { field: StoreField }) {
         </div>
       )}
       {field.core && (
-        <p className="text-[11px] text-ink-3">
+        <p className="text-xs text-ink-2">
           Always required. Only the label + headers are editable.
         </p>
       )}
       {field.systemRequired && (
-        <p className="text-[11px] text-ink-3">
+        <p className="text-xs text-ink-2">
           Always in the upload file — blank values are allowed and counted. Only
           the label + headers are editable.
         </p>
@@ -328,7 +330,7 @@ function NewFieldForm() {
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <div className="text-sm font-medium text-ink">Add a custom field</div>
+      <h2 className={STORE_CARD_TITLE}>Add a custom field</h2>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_140px]">
         <div className="space-y-1.5">
           <Label htmlFor="new-field-label">Label</Label>
@@ -366,7 +368,7 @@ function NewFieldForm() {
         <Plus className="h-3.5 w-3.5" />
         Add field
       </Button>
-      {error && <div className="rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-ink">{error}</div>}
+      {error && <Callout role="alert">{error}</Callout>}
     </form>
   );
 }

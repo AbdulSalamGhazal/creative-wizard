@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Callout } from "@/components/ui/callout";
-import { InfoTip } from "@/components/ui/info-tip";
+import { StoreHeading } from "@/components/store/store-card";
 import { MetricCard } from "@/components/overview/metric-card";
 import type { RangeBucket } from "@/lib/budget";
 import type { DateRangeValue } from "@/lib/date-presets";
@@ -68,23 +68,22 @@ export function NoUtmSection({
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-medium text-ink">Orders without a UTM</h2>
-          <InfoTip label="About orders without a UTM">
-            A week is flagged when its share is {NO_UTM_JUMP * 100} points or more above the four weeks
-            before it. Only full weeks, Sunday to Saturday, are checked.
-          </InfoTip>
-        </div>
-        <p className="text-xs tabular-nums text-ink-2">
-          <span className="text-ink">{pct1(now.share)}</span> · {of(now)}
-          {now.share !== null && before.share !== null && (
-            <span title={`${week(beforeRange)}: ${pct1(before.share)}`}>
-              {" "}
-              · {pointsApart(now.share, before.share)} vs the{" "}
-              {plural(dayCount(range.from, range.to), "day")} before
-            </span>
-          )}
-        </p>
+        <StoreHeading
+          title="Orders without a UTM"
+          info={`A week is flagged when its share is ${NO_UTM_JUMP * 100} points or more above the four weeks before it. Only full weeks, Sunday to Saturday, are checked.`}
+          note={
+            <>
+              <span className="text-ink">{pct1(now.share)}</span> · {of(now)}
+              {now.share !== null && before.share !== null && (
+                <span title={`${week(beforeRange)}: ${pct1(before.share)}`}>
+                  {" "}
+                  · {pointsApart(now.share, before.share)} vs the{" "}
+                  {plural(dayCount(range.from, range.to), "day")} before
+                </span>
+              )}
+            </>
+          }
+        />
       </div>
       {jumps.length > 0 && (
         <Callout tone="warn">
@@ -150,10 +149,10 @@ export function ChannelSection({
   return (
     <section className="space-y-3">
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-medium text-ink">App and website</h2>
-        <InfoTip label="About app and website orders">
-          {`A week is flagged when app orders fall ${APP_DROP * 100}% or more below their average of the four weeks before, and at least ${APP_DROP_GAP * 100} points more than website orders did.`}
-        </InfoTip>
+        <StoreHeading
+          title="App and website"
+          info={`A week is flagged when app orders fall ${APP_DROP * 100}% or more below their average of the four weeks before, and at least ${APP_DROP_GAP * 100} points more than website orders did.`}
+        />
       </div>
       {unplacedNote}
       {drops.length > 0 && (
@@ -186,7 +185,7 @@ export function ChannelSection({
               caption={`${of(website)} orders`}
             />
           </div>
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 @4xl/main:grid-cols-2">
             <TrendLines
               title="Orders"
               summary="App and website orders over time"

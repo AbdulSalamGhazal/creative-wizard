@@ -22,7 +22,7 @@ import {
   CHANNEL_LABEL,
   type ChannelDestination,
 } from "@/store/channels";
-import { panelClass } from "@/components/ui/panel";
+import { STORE_CARD_TITLE } from "@/components/store/store-card";
 
 type ChannelAssignment = ChannelDestination | "unset";
 
@@ -82,11 +82,11 @@ export function MappingAdmin({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* ── Axis 1: UTM source → platform ───────────────────────────────── */}
-      <div className={`${panelClass()} space-y-3`}>
+      <div className={"space-y-3"}>
         <div>
-          <h3 className="text-sm font-medium text-ink">UTM source → platform</h3>
+          <h3 className={STORE_CARD_TITLE}>UTM source → platform</h3>
           <p className="mt-0.5 text-xs text-ink-2">
             Which ad platform each source belongs to. A source nobody mapped counts for
             no platform.
@@ -94,24 +94,24 @@ export function MappingAdmin({
         </div>
 
         {(
-          <div className="space-y-2 border-t border-line pt-4">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-ink-2">
                 Values in your orders
               </span>
               {unmappedCount > 0 && (
-                <span className="text-[11px] text-warn">
+                <span className="text-xs text-warn">
                   {int(unmappedCount)} unmapped
                 </span>
               )}
             </div>
 
             {values.length === 0 ? (
-              <p className="text-xs text-ink-3">
+              <p className="text-xs text-ink-2">
                 No values found for this field yet — upload orders that carry it.
               </p>
             ) : (
-              <div className="divide-y divide-line rounded-md border border-line">
+              <div className="divide-y divide-line rounded-md bg-surface-2">
                 {values.map((v) => {
                   const current = assignmentOf(v.value);
                   const unmapped = current === "unset";
@@ -126,7 +126,7 @@ export function MappingAdmin({
                       >
                         {v.value}
                       </span>
-                      <span className="text-[11px] text-ink-3 tabular-nums shrink-0">
+                      <span className="text-xs text-ink-2 tabular-nums shrink-0">
                         {int(v.count)}
                       </span>
                       {unmapped && (
@@ -146,9 +146,9 @@ export function MappingAdmin({
       </div>
 
       {/* ── Axis 2: channel → Website / Application ─────────────────────── */}
-      <div className={`${panelClass()} space-y-3`}>
+      <div className={"space-y-3"}>
         <div>
-          <h3 className="text-sm font-medium text-ink">
+          <h3 className={STORE_CARD_TITLE}>
             Channel → Website / Application
           </h3>
           <p className="mt-0.5 text-xs text-ink-2">
@@ -156,24 +156,24 @@ export function MappingAdmin({
           </p>
         </div>
 
-        <div className="space-y-2 border-t border-line pt-4">
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-ink-2">
               Values in your orders
             </span>
             {unmappedChannelCount > 0 && (
-              <span className="text-[11px] text-warn">
+              <span className="text-xs text-warn">
                 {int(unmappedChannelCount)} unmapped
               </span>
             )}
           </div>
 
           {channelValues.length === 0 ? (
-            <p className="text-xs text-ink-3">
+            <p className="text-xs text-ink-2">
               No channel values found yet — upload orders that carry the column.
             </p>
           ) : (
-            <div className="divide-y divide-line rounded-md border border-line">
+            <div className="divide-y divide-line rounded-md bg-surface-2">
               {channelValues.map((v) => {
                 const current = channelAssignmentOf(v.value);
                 return (
@@ -184,7 +184,7 @@ export function MappingAdmin({
                     >
                       {v.value}
                     </span>
-                    <span className="text-[11px] text-ink-3 tabular-nums shrink-0">
+                    <span className="text-xs text-ink-2 tabular-nums shrink-0">
                       {int(v.count)}
                     </span>
                     {current === "unset" && (

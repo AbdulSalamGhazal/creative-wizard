@@ -1,16 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useTableColumns } from "@/components/ui/use-table-columns";
-import { TABLE_FRAME, TABLE_SCROLLER, TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
+import { TABLE_ANCHOR, TABLE_FRAME, TABLE_HEADING, TABLE_SCROLLER, TableColumnsControl, TableCorner } from "@/components/ui/table-columns-control";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import {
   DataTable,
   compareSortValues,
   type DataColumn,
 } from "@/components/ui/data-table";
-import { InfoTip } from "@/components/ui/info-tip";
+import { StoreHeading } from "@/components/store/store-card";
 import { Button } from "@/components/ui/button";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
@@ -373,41 +373,40 @@ export function DayTable({
 
   const empty = mode === "channel" ? channelRows.length === 0 : byPlatform.length === 0;
 
-  return (
-    <section className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-medium text-ink">Day by day</h2>
-          <InfoTip label="About the day table">
-            Δ is claimed minus store orders. A dot marks a day the platforms are still adding claims
-            to. A percentage over fewer than 5 orders is greyed. The app keeps few UTMs and platforms
-            mostly see the website, so Δ excl. app is the fairer gap.
-          </InfoTip>
-        </div>
-        <SegmentedControl<Mode>
-          ariaLabel="Day table view"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "channel", label: "By channel" },
-            { value: "platform", label: "By platform" },
-          ]}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="ml-auto"
-          onClick={exportCsv}
-          disabled={empty}
-        >
-          <Download className="h-3.5 w-3.5" />
-          CSV
-        </Button>
-      </div>
+  const heading = (
+    <>
+      <StoreHeading
+        title="Day by day"
+        info="Δ is claimed minus store orders. A dot marks a day the platforms are still adding claims to. A percentage over fewer than 5 orders is greyed. The app keeps few UTMs and platforms mostly see the website, so Δ excl. app is the fairer gap."
+      />
+      <SegmentedControl<Mode>
+        ariaLabel="Day table view"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: "channel", label: "By channel" },
+          { value: "platform", label: "By platform" },
+        ]}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="ml-auto"
+        onClick={exportCsv}
+        disabled={empty}
+      >
+        <Download className="h-3.5 w-3.5" />
+        CSV
+      </Button>
+    </>
+  );
 
+  return (
+    <section>
       {mode === "channel" ? (
         <DataTable<ChannelRow>
+          heading={heading}
           columns={channelColumns}
           rows={sortedChannelRows}
           rowKey={(r) => r.day}
@@ -421,9 +420,13 @@ export function DayTable({
           empty={<NoDataInRange />}
         />
       ) : byPlatform.length === 0 ? (
-        <NoDataInRange />
+        <div className={cn(TABLE_FRAME, "[&_[data-slot=empty-state]]:shadow-none")}>
+          <div className={TABLE_HEADING}>{heading}</div>
+          <NoDataInRange />
+        </div>
       ) : (
         <ByPlatformTable
+          heading={heading}
           rows={byPlatform}
           platforms={platforms}
           cols={platformCols}
@@ -495,12 +498,15 @@ const CELL = "px-1.5 py-1.5 text-right tabular-nums";
 const SUB = "px-1.5 py-1 text-right text-label";
 
 function ByPlatformTable({
+  heading,
   rows,
   platforms,
   cols,
   lag,
   totals,
 }: {
+  /** The card's title and tools, above the table. */
+  heading: ReactNode;
   rows: PlatformDay[];
   platforms: readonly PlatformKey[];
   /** The columns control's state — groups reorder, leading columns hide. */
@@ -523,7 +529,7 @@ function ByPlatformTable({
   ];
 
   const control = (
-      <TableColumnsControl
+    <TableColumnsControl
         columnsKey={TABLE_KEYS.RECON_PLATFORMS}
         items={[
           { key: "day", label: "Day", section: "Columns", pinned: true },
@@ -554,123 +560,124 @@ function ByPlatformTable({
   );
 
   return (
-    <div className="space-y-2">
     <div className="relative isolate">
-    {/* The house frame (R-079): a vertical scroller too, so the grouped
+      {/* The house frame (R-079): a vertical scroller too, so the grouped
         header and the totals footer actually stick on a long range. */}
-    <div className={TABLE_FRAME}>
-    <div className={TABLE_SCROLLER}>
-      <table className="w-full soft-table min-w-[720px] text-[13px] tabular-nums">
-        <thead className="sticky top-0 z-20 bg-surface">
-          {/* Group banners */}
-          <tr>
-            <th
+      <div className={TABLE_FRAME}>
+        <div className={TABLE_HEADING}>{heading}</div>
+        <div className={TABLE_ANCHOR}>
+          <div className={TABLE_SCROLLER}>
+            <table className="w-full soft-table min-w-[720px] text-[13px] tabular-nums">
+              <thead className="sticky top-0 z-20 bg-surface">
+                {/* Group banners */}
+                <tr>
+                  <th
               rowSpan={2}
               className="sticky left-0 z-30 bg-surface px-1.5 py-1.5 text-left text-label text-ink-3"
             >
-              Day
-            </th>
-            {leadingCount > 0 && (
-              <th
+                    Day
+                  </th>
+                  {leadingCount > 0 && (
+                  <th
                 colSpan={leadingCount}
                 className="border-l border-line px-1.5 py-1.5 text-center text-label text-ink-3"
               >
-                Store
-              </th>
+                    Store
+                  </th>
             )}
-            {ordered.map((p) => (
-              <th
+                  {ordered.map((p) => (
+                    <th
                 key={p}
                 colSpan={4}
                 // The banner row hosts the corner control (see TableCorner).
                 className="border-l border-line px-1.5 py-1.5 text-center text-label"
                 style={{ color: PLATFORM_COLOR[p] }}
               >
-                <span className="inline-flex items-center gap-1">
-                  <PlatformLogo platform={p} />
-                  {PLATFORM_LABEL[p]}
-                </span>
-              </th>
+                      <span className="inline-flex items-center gap-1">
+                        <PlatformLogo platform={p} />
+                        {PLATFORM_LABEL[p]}
+                      </span>
+                    </th>
             ))}
-          </tr>
-          {/* Sub-labels */}
-          <tr className="text-ink-2">
-            {show("store_total") && (
-              <th className={cn(SUB, "border-l border-line")}>Total</th>
+                </tr>
+                {/* Sub-labels */}
+                <tr className="text-ink-2">
+                  {show("store_total") && (
+                  <th className={cn(SUB, "border-l border-line")}>Total</th>
             )}
-            {show("unattributed") && <th className={SUB}>Unattr.</th>}
-            {show("unattributed_pct") && (
-              <th className={SUB} title="Unattributed ÷ store total">%</th>
+                  {show("unattributed") && <th className={SUB}>Unattr.</th>}
+                  {show("unattributed_pct") && (
+                  <th className={SUB} title="Unattributed ÷ store total">%</th>
             )}
-            {ordered.map((p) => (
-              <SubHead key={p} />
+                  {ordered.map((p) => (
+                    <SubHead key={p} />
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.day} className="group">
-              <td className="sticky left-0 z-10 bg-surface group-hover:bg-surface-2 px-1.5 py-1.5 text-left">
-                <DayCell day={r.day} isLag={lag(r.day)} />
-              </td>
-              {show("store_total") && (
-                <td className={cn(CELL, "border-l border-line")}>
-                  {intCompact(r.storeOrders)}
-                </td>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.day} className="group">
+                    <td className="sticky left-0 z-10 bg-surface group-hover:bg-surface-2 px-1.5 py-1.5 text-left">
+                      <DayCell day={r.day} isLag={lag(r.day)} />
+                    </td>
+                    {show("store_total") && (
+                    <td className={cn(CELL, "border-l border-line")}>
+                      {intCompact(r.storeOrders)}
+                    </td>
               )}
-              {show("unattributed") && (
-                <td className={cn(CELL, "text-ink-3")}>{intCompact(r.unattributed)}</td>
+                    {show("unattributed") && (
+                    <td className={cn(CELL, "text-ink-3")}>{intCompact(r.unattributed)}</td>
               )}
-              {show("unattributed_pct") && (
-                <td className={CELL}>
-                  <span className="text-ink-2">{pct1(unattributedShare(r.unattributed, r.storeOrders))}</span>
-                </td>
+                    {show("unattributed_pct") && (
+                    <td className={CELL}>
+                      <span className="text-ink-2">{pct1(unattributedShare(r.unattributed, r.storeOrders))}</span>
+                    </td>
               )}
-              {ordered.map((p) => (
-                <GroupCells
+                    {ordered.map((p) => (
+                      <GroupCells
                   key={p}
                   store={r.storeByPlatform[p] ?? 0}
                   claimed={r.claimedByPlatform[p] ?? 0}
                 />
               ))}
-            </tr>
+                  </tr>
           ))}
-        </tbody>
-        <tfoot className="sticky bottom-0 z-20">
-          <tr>
-            <td className="sticky left-0 z-30 px-1.5 py-1.5 text-left text-ink-3">
-              <TotalLabel />
-            </td>
-            {/* Every footer figure below is computed from the range SUMS, not
+              </tbody>
+              <tfoot className="sticky bottom-0 z-20">
+                <tr>
+                  <td className="sticky left-0 z-30 px-1.5 py-1.5 text-left text-ink-3">
+                    <TotalLabel />
+                  </td>
+                  {/* Every footer figure below is computed from the range SUMS, not
                 from averaging the per-day numbers. */}
-            {show("store_total") && (
-              <td className={cn(CELL, "border-l border-line")}>
-                {intCompact(totals.storeOrders)}
-              </td>
+                  {show("store_total") && (
+                  <td className={cn(CELL, "border-l border-line")}>
+                    {intCompact(totals.storeOrders)}
+                  </td>
             )}
-            {show("unattributed") && (
-              <td className={cn(CELL, "text-ink-3")}>{intCompact(totals.unattributed)}</td>
+                  {show("unattributed") && (
+                  <td className={cn(CELL, "text-ink-3")}>{intCompact(totals.unattributed)}</td>
             )}
-            {show("unattributed_pct") && (
-              <td className={CELL}>
-                <span className="text-ink-2">{pct1(unattributedShare(totals.unattributed, totals.storeOrders))}</span>
-              </td>
+                  {show("unattributed_pct") && (
+                  <td className={CELL}>
+                    <span className="text-ink-2">{pct1(unattributedShare(totals.unattributed, totals.storeOrders))}</span>
+                  </td>
             )}
-            {ordered.map((p) => (
-              <GroupCells
+                  {ordered.map((p) => (
+                    <GroupCells
                 key={p}
                 store={totals.store[p] ?? 0}
                 claimed={totals.claimed[p] ?? 0}
               />
             ))}
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-    </div>
-    {/* In the header's FIRST row (the group banners), not a row of its own. */}
-    <TableCorner>{control}</TableCorner>
-    </div>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          {/* In the header's FIRST row (the group banners), not a row of its own. */}
+          <TableCorner>{control}</TableCorner>
+        </div>
+      </div>
     </div>
   );
 }

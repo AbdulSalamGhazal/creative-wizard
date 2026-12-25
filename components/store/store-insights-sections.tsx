@@ -2,9 +2,8 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { Chip } from "@/components/ui/chip";
-import { InfoTip } from "@/components/ui/info-tip";
+import { StoreCard, StoreHeading } from "@/components/store/store-card";
 import { RowToggle } from "@/components/ui/row-split-toggle";
-import { panelClass } from "@/components/ui/panel";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TotalLabel } from "@/components/ui/total-label";
@@ -37,8 +36,8 @@ import type {
 
 /**
  * Store → Insights, the decision sections (2026-11-27, user-chosen): Products ·
- * Bought together · When customers order · Payment and outcome · Customers and
- * cities · Discounts and offers. Presentational only — every figure is a sum the server scanned over
+ * how customers pay, where orders end up, new and returning · cities, discounts,
+ * shipping · when customers order, bought together. Presentational only — every figure is a sum the server scanned over
  * the SAME filtered orders as the KPI tiles, and every list folds its tail
  * into "Other" so its rows add up to the range. No verdict colours: a rate is
  * a figure, the reader judges it (ux-standards: show, don't label).
@@ -48,38 +47,7 @@ import type {
 
 interface ListColumn {
   label: string;
-  /** Hidden below `sm` — the phone keeps the label, the share and one figure. */
-  wide?: boolean;
   render: (r: SectionRow) => ReactNode;
-}
-
-function SectionFrame({
-  id,
-  title,
-  info,
-  aside,
-  children,
-}: {
-  id: string;
-  title: string;
-  info?: ReactNode;
-  aside?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className={panelClass({ padding: "none" })} aria-labelledby={`${id}-title`}>
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-2.5">
-        <span className="inline-flex items-center gap-1">
-          <h2 id={`${id}-title`} className="text-sm font-medium text-ink">
-            {title}
-          </h2>
-          {info && <InfoTip label={`About ${title.toLowerCase()}`}>{info}</InfoTip>}
-        </span>
-        {aside}
-      </header>
-      <div className="px-4 py-3">{children}</div>
-    </section>
-  );
 }
 
 function RankedList({
@@ -98,20 +66,18 @@ function RankedList({
   /** The first column's header — needed when a section holds two lists. */
   heading?: string;
 }) {
-  if (total === 0) return <p className="py-2 text-sm text-ink-3">{empty}</p>;
+  if (total === 0) return <p className="py-2 text-sm text-ink-2">{empty}</p>;
   const max = Math.max(1, ...rows.map((r) => r.orders));
+  // Every figure fits a third-width card and a phone; the bar needs more room.
   const grid = cn(
-    "grid items-center gap-x-3",
-    // label · share · figures (the wide ones only from sm)
-    columns.length === 1 && "grid-cols-[minmax(0,1fr)_7rem_4.5rem]",
-    columns.length === 2 &&
-      "grid-cols-[minmax(0,1fr)_7rem_4.5rem] sm:grid-cols-[minmax(0,1fr)_7rem_4.5rem_4.5rem]",
-    columns.length === 3 &&
-      "grid-cols-[minmax(0,1fr)_7rem_4.5rem] sm:grid-cols-[minmax(0,1fr)_7rem_4.5rem_4.5rem_4.5rem]",
+    "grid items-center gap-x-2 @md:gap-x-3",
+    columns.length === 1
+      ? "grid-cols-[minmax(0,1fr)_3.25rem_4.75rem] @md:grid-cols-[minmax(0,1fr)_7rem_4.75rem]"
+      : "grid-cols-[minmax(0,1fr)_3.25rem_4.25rem_3.25rem] @md:grid-cols-[minmax(0,1fr)_7rem_4.75rem_4.25rem]",
   );
   return (
     <div role="table" className="text-xs">
-      <div role="row" className={cn(grid, "pb-1.5 text-[11px] text-ink-2")}>
+      <div role="row" className={cn(grid, "pb-1.5 text-ink-2")}>
         <span role="columnheader">{heading}</span>
         <span role="columnheader" className="text-right">
           Orders
@@ -120,7 +86,7 @@ function RankedList({
           <span
             key={c.label}
             role="columnheader"
-            className={cn("text-right", c.wide && "hidden sm:block")}
+            className="text-right"
           >
             {c.label}
           </span>
@@ -144,7 +110,7 @@ function RankedList({
               {labelOf(r)}
             </span>
             <span role="cell" className="flex items-center justify-end gap-2">
-              <span className="relative h-1.5 w-10 shrink-0 rounded-full bg-surface-2" aria-hidden>
+              <span className="relative hidden h-1.5 w-10 shrink-0 rounded-full bg-surface-2 @md:block" aria-hidden>
                 <span
                   className="absolute inset-y-0 left-0 rounded-full bg-brand"
                   style={{ width: `${(r.orders / max) * 100}%` }}
@@ -158,7 +124,7 @@ function RankedList({
               <span
                 key={c.label}
                 role="cell"
-                className={cn("text-right tabular-nums", c.wide && "hidden sm:block")}
+                className="text-right tabular-nums"
               >
                 {c.render(r)}
               </span>
@@ -218,11 +184,9 @@ export function StoreInsightsSections({
     <div className="space-y-4">
       <ProductsSection products={products} />
 
-      <div className="grid gap-4 @4xl/main:grid-cols-2">
-        <PairsSection pairs={pairs} />
-        <HoursSection hours={hours} orders={kpis.orders} from={from} to={to} />
-
-        <SectionFrame
+      <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-12">
+        <StoreCard
+          className="@3xl/main:col-span-6 @5xl/main:col-span-4"
           id="ins-payment"
           title="How customers pay"
           info="Each payment method's share of the orders, its average order and how many of its orders were cancelled, deleted or returned (Lost). Every order counts in the totals whatever its status."
@@ -231,16 +195,17 @@ export function StoreInsightsSections({
             rows={fold.payment}
             total={total.orders}
             labelOf={(r) => rowLabel(r, paymentMethodLabel)}
-            columns={[{ label: "AOV", wide: true, render: aovOf }, lostCol]}
+            columns={[{ label: "AOV", render: aovOf }, lostCol]}
             empty="No orders in this range."
           />
-        </SectionFrame>
+        </StoreCard>
 
         <StatusSection rows={fold.status} total={total.orders} />
 
         <CustomersSection kpis={kpis} />
 
-        <SectionFrame
+        <StoreCard
+          className="@3xl/main:col-span-6 @5xl/main:col-span-4"
           id="ins-city"
           title="Cities"
           info="Where the orders ship to, by the city Salla reports. Lost = cancelled, deleted or returned."
@@ -249,14 +214,15 @@ export function StoreInsightsSections({
             rows={fold.city}
             total={total.orders}
             labelOf={(r) => rowLabel(r, (v) => v)}
-            columns={[{ label: "AOV", wide: true, render: aovOf }, lostCol]}
+            columns={[{ label: "AOV", render: aovOf }, lostCol]}
             empty="No orders in this range."
           />
-        </SectionFrame>
+        </StoreCard>
 
         <DiscountsSection kpis={kpis} products={products} coupons={fold.coupon} offers={fold.offer} total={total.orders} />
 
-        <SectionFrame
+        <StoreCard
+          className="@3xl/main:col-span-12 @5xl/main:col-span-4"
           id="ins-shipping"
           title="Shipping companies"
           info="Days to deliver = from the order day to the day Salla marked it delivered, averaged over the delivered orders only."
@@ -268,7 +234,6 @@ export function StoreInsightsSections({
             columns={[
               {
                 label: "Days",
-                wide: true,
                 render: (r) => {
                   const d = avgDeliveryDays(r);
                   return d === null ? "—" : num(Math.round(d * 10) / 10);
@@ -278,7 +243,10 @@ export function StoreInsightsSections({
             ]}
             empty="No orders in this range."
           />
-        </SectionFrame>
+        </StoreCard>
+
+        <HoursSection hours={hours} orders={kpis.orders} from={from} to={to} />
+        <PairsSection pairs={pairs} />
       </div>
     </div>
   );
@@ -297,13 +265,14 @@ const STAGE_FILL: Record<ReturnType<typeof orderStatusTone>, string> = {
 function StatusSection({ rows, total }: { rows: readonly SectionRow[]; total: number }) {
   const named = rows.filter((r) => r.value !== null && r.value !== OTHER_VALUE);
   return (
-    <SectionFrame
+    <StoreCard
+      className="@3xl/main:col-span-6 @5xl/main:col-span-4"
       id="ins-status"
       title="Where orders end up"
       info="Each order's current Salla status. A status is a flag, never a filter: cancelled and returned orders still count in every total."
     >
       {total === 0 ? (
-        <p className="py-2 text-sm text-ink-3">No orders in this range.</p>
+        <p className="py-2 text-sm text-ink-2">No orders in this range.</p>
       ) : (
         <>
           <div className="mb-3 flex h-2.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
@@ -325,12 +294,12 @@ function StatusSection({ rows, total }: { rows: readonly SectionRow[]; total: nu
                 <Chip tone={orderStatusTone(r.value)}>{orderStatusLabel(r.value)}</Chip>
               )
             }
-            columns={[{ label: "Revenue", wide: true, render: (r) => sar0(r.revenue) }]}
+            columns={[{ label: "Revenue", render: (r) => sar0(r.revenue) }]}
             empty="No orders in this range."
           />
         </>
       )}
-    </SectionFrame>
+    </StoreCard>
   );
 }
 
@@ -349,7 +318,8 @@ function CustomersSection({ kpis }: { kpis: StoreInsightsKpis }) {
     },
   ];
   return (
-    <SectionFrame
+    <StoreCard
+      className="@3xl/main:col-span-12 @5xl/main:col-span-4"
       id="ins-customers"
       title="New and returning customers"
       info={
@@ -361,7 +331,7 @@ function CustomersSection({ kpis }: { kpis: StoreInsightsKpis }) {
       }
     >
       {known === 0 ? (
-        <p className="py-2 text-sm text-ink-3">
+        <p className="py-2 text-sm text-ink-2">
           {kpis.orders === 0
             ? "No orders in this range."
             : "No order in this range carries a phone or a Salla customer ID."}
@@ -397,7 +367,7 @@ function CustomersSection({ kpis }: { kpis: StoreInsightsKpis }) {
           </p>
         </div>
       )}
-    </SectionFrame>
+    </StoreCard>
   );
 }
 
@@ -439,13 +409,14 @@ function DiscountsSection({
   const usedCoupons = coupons.filter((r) => r.value !== null);
   const usedOffers = offers.filter((r) => r.value !== null);
   return (
-    <SectionFrame
+    <StoreCard
+      className="@3xl/main:col-span-6 @5xl/main:col-span-4"
       id="ins-discounts"
       title="Discounts and offers"
       info="What promotions gave away, before VAT: coupon codes, Salla special offers (buy two, get one) and sale prices (the regular price minus what the item sold for). Offers before 2026-11-23 arrived as coupons."
     >
       {total === 0 ? (
-        <p className="py-2 text-sm text-ink-3">No orders in this range.</p>
+        <p className="py-2 text-sm text-ink-2">No orders in this range.</p>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3">
@@ -453,7 +424,7 @@ function DiscountsSection({
               <div key={s.key} className="min-w-0 space-y-0.5">
                 <div className="text-xs text-ink-2">{s.label}</div>
                 <div className="truncate text-base font-medium tabular-nums text-ink">{s.value}</div>
-                <div className="truncate text-[11px] tabular-nums text-ink-2">{s.sub}</div>
+                <div className="text-xs tabular-nums text-ink-2">{s.sub}</div>
               </div>
             ))}
           </div>
@@ -466,8 +437,7 @@ function DiscountsSection({
               columns={[
                 {
                   label: "Avg off",
-                  wide: true,
-                  render: (r) => sar0(r.orders > 0 ? r.couponDiscount / r.orders : null),
+                    render: (r) => sar0(r.orders > 0 ? r.couponDiscount / r.orders : null),
                 },
                 { label: "AOV", render: aovOf },
               ]}
@@ -486,7 +456,7 @@ function DiscountsSection({
           )}
         </div>
       )}
-    </SectionFrame>
+    </StoreCard>
   );
 }
 
@@ -496,16 +466,17 @@ const PAIR_GRID = "grid grid-cols-[minmax(0,1fr)_3.5rem_4.5rem] items-center gap
 
 function PairsSection({ pairs }: { pairs: readonly ProductPair[] }) {
   return (
-    <SectionFrame
+    <StoreCard
+      className="@3xl/main:col-span-12 @5xl/main:col-span-4"
       id="ins-pairs"
       title="Bought together"
       info="The ten product pairs most often in one order. Share = of the orders with the first product, how many also hold the second. Two colours of one product are one product."
     >
       {pairs.length === 0 ? (
-        <p className="py-2 text-sm text-ink-3">No order in this range holds two products.</p>
+        <p className="py-2 text-sm text-ink-2">No order in this range holds two products.</p>
       ) : (
         <div role="table" aria-labelledby="ins-pairs-title" className="text-xs">
-          <div role="row" className={cn(PAIR_GRID, "pb-1.5 text-[11px] text-ink-2")}>
+          <div role="row" className={cn(PAIR_GRID, "pb-1.5 text-ink-2")}>
             <span role="columnheader">
               <span className="sr-only">Products</span>
             </span>
@@ -547,7 +518,7 @@ function PairsSection({ pairs }: { pairs: readonly ProductPair[] }) {
           ))}
         </div>
       )}
-    </SectionFrame>
+    </StoreCard>
   );
 }
 
@@ -575,14 +546,15 @@ function HoursSection({
   const cell = read ? grid.cells[read.dow]![read.hour]! : null;
   const untimed = orders - grid.total;
   return (
-    <SectionFrame
+    <StoreCard
+      className="@3xl/main:col-span-12 @5xl/main:col-span-8"
       id="ins-hours"
       title="When customers order"
       info="Orders by weekday and hour, Riyadh time. The shade is the average for that weekday, so a range with five Sundays doesn't make Sunday look busy. Salla orders only: uploaded orders have no time."
-      aside={
+      note={
         read &&
         cell && (
-          <span className="text-xs tabular-nums text-ink-2">
+          <span>
             {at === null && "Busiest: "}
             <span className="text-ink">
               {WEEKDAYS[read.dow]} {hourText(read.hour)}
@@ -593,7 +565,7 @@ function HoursSection({
       }
     >
       {grid.total === 0 ? (
-        <p className="py-2 text-sm text-ink-3">
+        <p className="py-2 text-sm text-ink-2">
           {orders === 0
             ? "No orders in this range."
             : "These orders were uploaded, so they carry a date but no time."}
@@ -655,7 +627,7 @@ function HoursSection({
           )}
         </>
       )}
-    </SectionFrame>
+    </StoreCard>
   );
 }
 
@@ -775,23 +747,17 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
   });
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="inline-flex items-center gap-1">
-          <h2 className="text-sm font-medium text-ink">Products</h2>
-          <InfoTip label="About products">
-            Your products as named in Store → Products; a product opens to its SKUs. Sales are what
-            customers paid for each product, incl. VAT. The top 20 products by units; the totals
-            cover every product.
-          </InfoTip>
-        </span>
-        {ordersWithoutProducts > 0 && (
-          <span className="text-xs tabular-nums text-ink-2">
-            {int(ordersWithoutProducts)} uploaded orders carry no products
-          </span>
-        )}
-      </div>
       <DataTable
+        heading={
+          <StoreHeading
+            title="Products"
+            info="Your products as named in Store → Products; a product opens to its SKUs. Sales are what customers paid for each product, incl. VAT. The top 20 products by units; the totals cover every product."
+            note={
+              ordersWithoutProducts > 0 &&
+              `${int(ordersWithoutProducts)} uploaded orders carry no products`
+            }
+          />
+        }
         columns={columns}
         {...cols.tableProps}
         rows={rows}
@@ -802,11 +768,10 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
         showTotals={rows.length > 0}
         minWidthClass="min-w-[560px]"
         empty={
-          <p className="p-6 text-sm text-ink-3">
+          <p className="p-6 text-sm text-ink-2">
             No products in this range. Products come with orders from the Salla feed.
           </p>
         }
       />
-    </div>
   );
 }

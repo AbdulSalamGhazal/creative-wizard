@@ -16,6 +16,7 @@ import { CircleHelp, Megaphone, ShoppingBag, Tags } from "lucide-react";
 import { ChartHeader, ChartShell, ExpandButton, plotClass } from "@/components/charts/chart-shell";
 import { CHART_STROKE, ChartTooltip } from "@/components/charts/chart-tooltip";
 import { MetricCard } from "@/components/overview/metric-card";
+import { StoreHeading } from "@/components/store/store-card";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Panel } from "@/components/ui/panel";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -53,8 +54,8 @@ export function PictureSection({
   const parts = PARTS.filter((x) => p[x.key] > 0);
 
   return (
-    <section className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4">
         <MetricCard label="Store orders" value={int(p.orders)} icon={ShoppingBag} hideBreakdown />
         <MetricCard
           label="Claimed by platforms"
@@ -196,7 +197,7 @@ function ViewToggle({ view, onView }: { view: View; onView: (v: View) => void })
 function PictureHeader({ view, onView }: { view: View; onView: (v: View) => void }) {
   return (
     <div className="mb-3 flex flex-wrap items-center gap-3">
-      <h2 className="text-sm font-medium text-ink">Claimed against store orders</h2>
+      <StoreHeading title="Claimed against store orders" />
       <ViewToggle view={view} onView={onView} />
     </div>
   );

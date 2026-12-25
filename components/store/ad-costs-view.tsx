@@ -8,6 +8,7 @@ import { Chip } from "@/components/ui/chip";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
+import { panelClass } from "@/components/ui/panel";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { UnitInput } from "@/components/ui/unit-input";
 import { saveAdSharing } from "@/app/actions/store-costs";
@@ -17,6 +18,7 @@ import { toastActionFailure } from "@/lib/action-toast";
 import { pct1, usd0 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { shareFractions, totalsTo100, wholePercents } from "@/price-structure/actual/ad-shares";
+import { StoreHeading } from "./store-card";
 import { StoreProductPicker } from "./store-product-picker";
 
 /**
@@ -35,16 +37,17 @@ export function AdCostsView({ costs, canEdit }: { costs: AdCosts; canEdit: boole
   }
   const total = costs.rows.reduce((s, r) => s + r.spendUsd, 0);
   return (
-    <section aria-label="Ad costs by advertised product" className="space-y-2">
-      <p className="flex items-center gap-1.5 text-xs text-ink-2 tabular-nums">
-        {usd0(total)} ad spend, last 30 days
-        <InfoTip label="Where this split is used">
-          Pricing&rsquo;s Results uses it when a product&rsquo;s ad spend is taken from Advertising. By default Results shares ads by revenue.
-        </InfoTip>
-      </p>
-      <ul className="divide-y divide-line rounded-lg bg-surface shadow-1">
+    <section aria-label="Ad costs by advertised product" className={panelClass({ padding: "none" })}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pb-1 pt-4">
+        <StoreHeading
+          title="Ad costs"
+          info={"Pricing’s Results uses this split when a product’s ad spend is taken from Advertising. By default Results shares ads by revenue."}
+          note={`${usd0(total)} ad spend, last 30 days`}
+        />
+      </div>
+      <ul className="divide-y divide-line">
         {costs.rows.map((r) => (
-          <li key={r.id} className="px-4 py-3">
+          <li key={r.id} className="px-5 py-3">
             {editing === r.id ? (
               <Editor row={r} products={costs.products} onClose={() => setEditing(null)} />
             ) : (

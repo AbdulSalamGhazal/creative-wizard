@@ -15,10 +15,12 @@ import {
 } from "@/db/queries/store";
 import { resolveStoreOrderFilters } from "@/lib/store-order-filters";
 import { StoreOrderStageTabs } from "@/components/store/store-order-stage-tabs";
+import { ORDER_STAGE_LABEL } from "@/store/order-status";
 import { resolvePreferredRange } from "@/db/queries/user-prefs";
 import { defaultDateRange } from "@/lib/date-presets";
 import { StoreFilterBar } from "@/components/store/store-filter-bar";
-import { StoreOrdersTable } from "@/components/store/store-orders-table";
+import { StoreOrdersExport, StoreOrdersTable } from "@/components/store/store-orders-table";
+import { StoreOrderTotals } from "@/components/store/store-order-totals";
 import { resolveTablePrefs } from "@/db/queries/user-prefs";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { storeConnectionStatus } from "@/db/queries/store-connector";
@@ -92,20 +94,22 @@ export default async function StoreOrdersPage({
         title="Orders"
         info="Amounts are in SAR."
         rightSlot={
-          canOpenUploads ? (
-            <Button asChild variant="outline" size="sm">
-              <Link href="/store/uploads">
-                <Upload className="h-3.5 w-3.5" />
-                Upload
-              </Link>
-            </Button>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <StoreOrdersExport />
+            {canOpenUploads && (
+              <Button asChild size="sm">
+                <Link href="/store/uploads">
+                  <Upload className="h-3.5 w-3.5" />
+                  Upload
+                </Link>
+              </Button>
+            )}
+          </div>
         }
-      >
-        {connection && <StoreConnectionLine status={connection} />}
-      </PageHeader>
+      />
+      {connection && <StoreConnectionLine status={connection} />}
 
-      <div className="space-y-2">
+      <div className="space-y-4">
         <StoreFilterBar
           from={f.from ?? null}
           to={f.to ?? null}
@@ -115,7 +119,16 @@ export default async function StoreOrdersPage({
           options={options}
         />
         <StoreOrderStageTabs stage={f.stage ?? null} counts={stageCounts} />
+        {!firstUse && (
+          <StoreOrderTotals
+            orders={orders.total}
+            revenue={orders.sumTotal}
+            stage={f.stage ?? null}
+            counts={stageCounts}
+          />
+        )}
         <StoreOrdersTable
+          title={f.stage ? ORDER_STAGE_LABEL[f.stage] : "All orders"}
           rows={orders.rows}
           itemsByOrder={orders.itemsByOrder}
           fields={fields}

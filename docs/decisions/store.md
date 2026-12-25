@@ -434,6 +434,23 @@
   uses can't be deleted; a merge hands its pick, its ads and its plan product
   over. Pricing's own pick beats the "Plan product" link, which then shows
   read-only.
+- **THE STUDIO LAYOUT (2026-12-26).** Same functions, new places. Every card
+  title is `StoreHeading` / `StoreCard` (`components/store/store-card.tsx`),
+  and a table's title and tools sit INSIDE its card (`heading`).
+  - Orders: CSV and Upload beside the title, the Salla connection as a strip
+    under it, status tabs, then four tiles (`StoreOrderTotals`). The delivery
+    rate always covers every status, and says so while one tab is open. No
+    tiles before the first order.
+  - The order panel: status beside the title, products and total, profit in its
+    tinted box, customer and delivery as one list, the other orders.
+  - Insights: tiles 4 + 3 (no profit tile, see above); the trend beside COD vs
+    prepaid; COD over time beside the lost orders by city; products; the
+    section cards by threes; hours beside pairs; Break down by, with the CSV.
+  - Attribution: each table owns its switch, Mappings and CSV.
+  - Products: search, filters, Show SKUs and a visible **New product** button in
+    the "All products" card; the rest stays in its ⋯ menu.
+  - Uploads: the cleanup tool is a `DangerZone`; a file's validation report is
+    its own card under the upload one (a card never holds a card).
 
 ## History and rationale
 

@@ -5,7 +5,7 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { InfoTip } from "@/components/ui/info-tip";
+import { StoreHeading } from "@/components/store/store-card";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { TotalLabel } from "@/components/ui/total-label";
@@ -254,44 +254,37 @@ export function PlatformSection({
     );
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-medium text-ink">Which platform to believe</h2>
-          <InfoTip label="How the score works">
-            Of every 100 orders a platform claims, how many arrived with its UTM. Higher is more
-            honest; it is rarely 100, because some clicks lose their UTM. To keep it fair, the last
-            7 days are left out (platforms are still adding claims there), a platform with under{" "}
-            {SCORE_MIN_CLAIMED} claimed orders gets no score, and each one is read against its own
-            past first, then against the others.
-          </InfoTip>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-          <SegmentedControl<OrdersScope>
-            ariaLabel="Which store orders to count"
-            value={scope}
-            onChange={setScope}
-            options={[
-              { value: "all", label: "All orders" },
-              { value: "website", label: "Website only", title: "The app loses most of its UTMs, so the website shows the cleaner score" },
-            ]}
-          />
-          <Button variant="outline" size="sm" onClick={exportCsv} disabled={rows.length === 0}>
-            <Download className="h-3.5 w-3.5" />
-            CSV
-          </Button>
-        </div>
-      </div>
-
-      {rows.length === 0 ? (
-        <EmptyState
-          title="No platform data in this range."
-          hint="Upload ads, and map your UTM sources to platforms."
-          size="sm"
-        />
-      ) : (
-        <>
-          <DataTable
+    <section className="space-y-4">
+      <div className="space-y-2">
+        <DataTable
+            heading={
+              <StoreHeading
+                title="Which platform to believe"
+                info={
+                  <>
+                    Of every 100 orders a platform claims, how many arrived with its UTM. Higher is
+                    more honest; it is rarely 100, because some clicks lose their UTM. To keep it
+                    fair, the last 7 days are left out (platforms are still adding claims there), a
+                    platform with under {SCORE_MIN_CLAIMED} claimed orders gets no score, and each
+                    one is read against its own past first, then against the others.
+                  </>
+                }
+              >
+                <SegmentedControl<OrdersScope>
+                  ariaLabel="Which store orders to count"
+                  value={scope}
+                  onChange={setScope}
+                  options={[
+                    { value: "all", label: "All orders" },
+                    { value: "website", label: "Website only", title: "The app loses most of its UTMs, so the website shows the cleaner score" },
+                  ]}
+                />
+                <Button variant="outline" size="sm" onClick={exportCsv} disabled={rows.length === 0}>
+                  <Download className="h-3.5 w-3.5" />
+                  CSV
+                </Button>
+              </StoreHeading>
+            }
             columns={columns}
             {...cols.tableProps}
             rows={rows}
@@ -301,11 +294,20 @@ export function PlatformSection({
             onSort={(key, dir) => setSort({ key, dir })}
             showTotals={rows.length > 1}
             minWidthClass="min-w-[860px]"
+            empty={
+              <EmptyState
+                title="No platform data in this range."
+                hint="Upload ads, and map your UTM sources to platforms."
+                size="sm"
+              />
+            }
           />
-          {scoreTo !== null && scoreTo < range.to && (
-            <p className="text-xs text-ink-2">Scores count days to {monthDay(scoreTo)}.</p>
+        {rows.length > 0 && scoreTo !== null && scoreTo < range.to && (
+        <p className="px-1 text-xs text-ink-2">Scores count days to {monthDay(scoreTo)}.</p>
           )}
-          <TrendLines
+      </div>
+      {rows.length > 0 && (
+      <TrendLines
             title="UTM orders per 100 claimed"
             summary="UTM orders per 100 claimed orders over time, one line per platform"
             series={platforms.map((p) => ({ key: p, label: PLATFORM_LABEL[p], color: PLATFORM_COLOR[p] }))}
@@ -313,7 +315,6 @@ export function PlatformSection({
             format={(v) => String(Math.round(v))}
             emptyText={`No platform reaches ${SCORE_MIN_CLAIMED} claimed orders in one step. Group by a longer one.`}
           />
-        </>
       )}
     </section>
   );

@@ -35,6 +35,7 @@ import {
 } from "@/lib/store-utms";
 import type { UtmSourceDay } from "@/db/queries/store-utms";
 import { EmptyState } from "@/components/ui/empty-state";
+import { STORE_CARD_TITLE, StoreHeading } from "@/components/store/store-card";
 import { panelClass } from "@/components/ui/panel";
 import { CHANNEL_SPLIT_KEYS, channelSplitColumns } from "./channel-columns";
 import { SourceFixes } from "./source-fixes";
@@ -335,24 +336,23 @@ export function SourcesSection({
   };
 
   return (
-    <section id="sources" className="scroll-mt-28 space-y-3">
+    <section id="sources" className="scroll-mt-28 space-y-4">
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="shrink-0 text-sm font-medium text-ink">Sources</h2>
-          <div className="ml-auto flex items-center gap-2">
-            {canConfig && (
-              <Button variant="outline" size="sm" onClick={onMappings}>
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                Mappings
-              </Button>
-            )}
-            <Button variant="outline" size="sm" onClick={exportCsv}>
-              <Download className="h-3.5 w-3.5" />
-              CSV
-            </Button>
-          </div>
-        </div>
         <DataTable
+          heading={
+            <StoreHeading title="Sources">
+              {canConfig && (
+                <Button variant="outline" size="sm" onClick={onMappings}>
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Mappings
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={exportCsv}>
+                <Download className="h-3.5 w-3.5" />
+                CSV
+              </Button>
+            </StoreHeading>
+          }
           columns={columns}
           {...cols.tableProps}
           rows={rows}
@@ -366,14 +366,14 @@ export function SourcesSection({
           empty={<EmptyState title="No orders in this range." kind="range" buttons={false} />}
         />
         {foldedRow && (
-          <p className="text-xs text-ink-3">
+          <p className="px-1 text-xs text-ink-2">
             Showing the top {TOP_SOURCE_SERIES} values by orders; {int(foldedRow.foldedCount)}{" "}
             more are folded into “Other”. The CSV exports every value.
           </p>
         )}
       </div>
 
-      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2 @5xl/main:grid-cols-3 @3xl/main:max-@5xl/main:[&>*:last-child]:col-span-2">
         <NonAdSources breakdown={breakdown} coverage={coverage} />
         <SourceFixes
           breakdown={breakdown}
@@ -404,7 +404,7 @@ function NonAdSources({
   return (
     <div className={cn(panelClass(), "min-w-0")}>
       <div className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <h3 className="text-sm font-medium text-ink">Not from ads</h3>
+        <h3 className={STORE_CARD_TITLE}>Not from ads</h3>
         {rows.length > 0 && (
           <span className="text-xs tabular-nums text-ink-2">
             {plural(coverage.other, "order")} · {pct1(share(coverage.other, coverage.orders))} ·{" "}
