@@ -132,7 +132,7 @@ export function previewMove(model: RangeModel, plan: MovablePlan, move: PlanMove
     const planBefore = platformTotal(plan, platform);
     const planAfter = platformTotal(after, platform);
     const needed = (planned: number) =>
-      neededPerDay({ plan: planned, actual }, through, model.from, model.to);
+      neededPerDay({ plan: planned, actual }, through, model.from, model.to, model.unplanned);
     return { key: platform, planBefore, planAfter, neededBefore: needed(planBefore), neededAfter: needed(planAfter) };
   };
   const lines: MovePreviewLine[] = [];

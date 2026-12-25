@@ -126,7 +126,32 @@ export interface Plan {
   productShare: Record<string, number>;
   /** Share of the product's orders per offer (normalised within product). */
   offerShare: Record<string, number>;
+  /**
+   * The dates it is for (YYYY-MM-DD, both included); absent = not chosen yet,
+   * and its totals are over `UNDATED_DAYS`. Every field from here on is
+   * 2026-12-25 and optional: an older plan reads exactly as it did.
+   */
+  from?: string;
+  to?: string;
+  /** What the volume starts from: orders per day (default), or the sales it must reach. */
+  goalBy?: PlanGoal;
+  /** Sales over the plan's dates, SAR incl. VAT (`goalBy: "revenue"`): the figure Budget calls the revenue target. */
+  revenueGoal?: number;
+  /** What sets the ad spend: every offer's own ad cost (default), or the CML % to end at. */
+  adBy?: PlanAds;
+  /** 0–0.95, `adBy: "cml"`. */
+  cmlGoal?: number;
+  /** A typed number of placed orders per DAY, in place of the product's / offer's share. */
+  productOrders?: Record<string, number>;
+  offerOrders?: Record<string, number>;
+  /** Everything sold that isn't here: its sales over the plan's dates (SAR incl. VAT) and the share of its net revenue it leaves. */
+  other?: { revenue: number; margin: number };
 }
+
+export const PLAN_GOALS = ["orders", "revenue"] as const;
+export type PlanGoal = (typeof PLAN_GOALS)[number];
+export const PLAN_ADS = ["offers", "cml"] as const;
+export type PlanAds = (typeof PLAN_ADS)[number];
 
 export interface ActualPeriod {
   id: string;

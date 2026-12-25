@@ -1,10 +1,11 @@
 import type { VersionRow } from "@/db/queries/price-structure";
 import { evaluateAll } from "@/price-structure/engine/all-offers";
-import { blend, planLines } from "@/price-structure/engine/blend";
 import { mechanicText } from "@/price-structure/engine/mechanics";
 import { METRICS } from "@/price-structure/engine/metrics";
+import { computePlan, planDates, planExtraPerDay, planOf, planSells, type ExtraDay } from "@/price-structure/engine/plan";
+import { roasFor } from "@/price-structure/engine/blend";
+import { isRoasTargetMetric } from "@/price-structure/engine/targets";
 import { adCostText } from "@/price-structure/changes";
-import { MONTH_DAYS } from "@/price-structure/compare";
 
 /** Rounded for reading; null where the engine has no answer (÷ 0, out of reach). */
 const n = (v: number, dp = 2): number | null => {
@@ -15,14 +16,15 @@ const n = (v: number, dp = 2): number | null => {
 
 /**
  * One Pricing setup as the Lab and Plan show it (2026-12-25): the same
- * `evaluateAll` and `blend` the pages run, so the two can't disagree.
+ * `evaluateAll` and `computePlan` the pages run, so the two can't disagree.
+ * `extras` = Budget's planned extra costs over the plan's dates.
  */
-export function pricingSetupPayload(setup: VersionRow, all: readonly VersionRow[]) {
+export function pricingSetupPayload(setup: VersionRow, all: readonly VersionRow[], extras: readonly ExtraDay[] = []) {
   const { data } = setup;
   const { rows, roasTarget } = evaluateAll(data);
-  const plan = data.plans.find((p) => p.id === data.activePlanId) ?? data.plans[0] ?? null;
-  const lines = plan ? planLines(plan, data.products, data.settings) : [];
-  const b = plan ? blend(lines, data.settings) : null;
+  const plan = planOf(data);
+  const r = plan ? computePlan(plan, data.products, data.settings, planExtraPerDay(plan, extras)) : null;
+  const needed = (level: "a" | "b") => (r && roasTarget && isRoasTargetMetric(roasTarget.metric) ? n(roasFor(r.total, roasTarget.metric, roasTarget[level])) : null);
   const pct = (part: number, whole: number) => (whole > 0 ? n(part / whole, 4) : null);
   return {
     setup: { id: setup.id, name: setup.name, note: setup.notes || null, live: setup.liveSince !== null, live_since: setup.liveSince },
@@ -67,27 +69,36 @@ export function pricingSetupPayload(setup: VersionRow, all: readonly VersionRow[
         })),
     })),
     plan:
-      plan && b
+      plan && r
         ? {
-            name: plan.name,
-            orders_per_day: plan.ordersPerDay,
-            over_days: MONTH_DAYS,
-            orders: n(b.orders * MONTH_DAYS, 0),
-            delivered_orders: n(b.delivered * MONTH_DAYS, 0),
-            units: n(b.units * MONTH_DAYS, 0),
-            net_revenue: n(b.netRevenue * MONTH_DAYS, 0),
-            ad_spend: n(b.adSpend * MONTH_DAYS, 0),
-            ad_spend_usd: n((b.adSpend * MONTH_DAYS) / data.settings.usdToSar, 0),
-            cml: n(b.profit * MONTH_DAYS, 0),
-            cml_margin: n(b.margin, 4),
-            platform_roas: n(b.platformRoas),
-            mix: lines
-              .filter((l) => l.share > 0)
+            dates: planDates(plan),
+            over_days: r.days,
+            starts_from: plan.goalBy === "revenue" ? { revenue_incl_vat: plan.revenueGoal ?? 0 } : { orders_per_day: plan.ordersPerDay },
+            ad_spend_from: plan.adBy === "cml" ? { cml_target: plan.cmlGoal ?? 0, out_of_reach: r.outOfReach } : "each offer's own ad cost",
+            sells: planSells(r),
+            revenue_target_incl_vat: n(r.total.gross * r.days, 0),
+            ad_spend_target: n(r.total.adSpend * r.days, 0),
+            ad_spend_target_usd: n((r.total.adSpend * r.days) / data.settings.usdToSar, 0),
+            orders: n(r.total.orders * r.days, 0),
+            delivered_orders: n(r.total.delivered * r.days, 0),
+            units: n(r.total.units * r.days, 0),
+            net_revenue: n(r.total.netRevenue * r.days, 0),
+            cogs: n(r.total.cogs * r.days, 0),
+            extra_costs: n(r.extra * r.days, 0),
+            cml: n(r.total.profit * r.days, 0),
+            cml_margin: n(r.total.margin, 4),
+            platform_roas: n(r.total.platformRoas),
+            roas_needed: roasTarget ? { a: needed("a"), b: needed("b") } : null,
+            other_products: plan.other ? { revenue_incl_vat: plan.other.revenue, cml_margin: plan.other.margin } : null,
+            mix: r.lines
+              .filter((l) => l.orders > 0)
               .map((l) => ({
                 product: l.product.name,
                 offer: l.offer.name,
+                orders: n(l.orders * r.days, 0),
+                units: n(l.orders * r.days * l.r.deliveryRate * l.r.units, 0),
                 share_of_orders: n(l.share, 4),
-                share_of_ad_spend: pct(l.orders * l.r.adSpend, b.adSpend),
+                share_of_ad_spend: pct(l.orders * l.r.adSpend, r.total.adSpend),
               })),
           }
         : null,

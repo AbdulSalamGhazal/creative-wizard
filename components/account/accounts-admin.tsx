@@ -19,7 +19,7 @@ import { DeliveryRateControl } from "@/components/account/delivery-rate-control"
 const USD_SAR_INFO =
   "SAR per US dollar — the brand's one rate. Budget, every Pricing version and SAR ad uploads all use it. A past upload keeps the rate it converted at.";
 const DELIVERY_INFO =
-  "Share of placed orders that end delivered — the brand's one rate. Every Pricing version plans with it, and Pricing · CML holds each order day to it: the orders already cancelled or returned count toward the rest, and only what is still missing is taken from the open orders.";
+  "Share of placed orders that end delivered — the brand's one rate. Every Pricing version plans with it, and Pricing · Results holds each order day to it: the orders already cancelled or returned count toward the rest, and only what is still missing is taken from the open orders.";
 
 interface AccountRow {
   id: string;

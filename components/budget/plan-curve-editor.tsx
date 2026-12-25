@@ -32,6 +32,8 @@ import {
   type DayWeights,
 } from "@/lib/budget-curve";
 
+const NO_DAYS: readonly number[] = [];
+
 type View = "strip" | "calendar";
 type Mode = "even" | "ramp";
 
@@ -75,6 +77,10 @@ const times = (w: number) => (w === 0 ? "off" : w < 0.005 ? "×<0.01" : `×${pla
  *
  * The plan always totals the pot: raising one day shrinks the rest, and a day
  * keeps its SHARE when the total changes (user decision).
+ *
+ * NOT PLANNED (2026-12-25) is a day left for later, not a day off: it carries
+ * nothing either way, but what is spent there gets no verdict. Any value typed
+ * on it, 0 included, makes it a planned day again.
  */
 export function PlanCurveEditor({
   month,
@@ -91,6 +97,8 @@ export function PlanCurveEditor({
   openFrom = 1,
   kept: keptAmounts = [],
   amounts,
+  unplanned = NO_DAYS,
+  onUnplanned,
 }: {
   month: string;
   totalDays: number;
@@ -119,6 +127,9 @@ export function PlanCurveEditor({
   kept?: readonly number[];
   /** Each day's stored money, when reading: shown as it is, to the cent. */
   amounts?: readonly number[];
+  /** Days left for later; a day that carries money is never one, whatever this holds. */
+  unplanned?: readonly number[];
+  onUnplanned?: (update: (prev: readonly number[]) => number[]) => void;
 }) {
   const startIso = monthStartIso(month);
   const firstWeekday = weekdayOf(month, 1);
@@ -135,6 +146,7 @@ export function PlanCurveEditor({
   const kept = hasMoney ? keptAmounts : [];
   const weightOf = (day: number) => weights[day] ?? 1;
   const isKept = (day: number) => day < openFrom;
+  const isLater = (day: number) => unplanned.includes(day) && weightOf(day) === 0;
   const amountOf = (day: number) => (isKept(day) ? (kept[day - 1] ?? 0) : (perDay[day - 1] ?? 0));
   let weightSum = 0;
   for (let d = 1; d <= totalDays; d++) weightSum += weightOf(d);
@@ -148,6 +160,16 @@ export function PlanCurveEditor({
   const shareOf = (v: number) => `${((v / pot) * 100).toFixed(1)}%`;
   // The kept days are not special days — only what the open ones differ by.
   const runs = curveRuns(weights, totalDays).flatMap((r): CurveRun[] => {
+    // Off and not planned both carry nothing: one run of zeros can hold both.
+    if (r.kind === "flat" && r.weight === 0) {
+      const out: CurveRun[] = [];
+      for (let day = Math.max(r.from, openFrom); day <= r.to; day++) {
+        const last = out[out.length - 1];
+        if (last && isLater(last.from) === isLater(day)) last.to = day;
+        else out.push({ ...r, from: day, to: day });
+      }
+      return out;
+    }
     if (r.from >= openFrom) return [r];
     if (r.to < openFrom) return [];
     return [
@@ -161,6 +183,7 @@ export function PlanCurveEditor({
   const dayName = (day: number) => `${WEEKDAYS[weekdayOf(month, day)]} ${monthShort} ${day}`;
   const dayText = (day: number) => {
     const w = weightOf(day);
+    if (isLater(day)) return `${dayName(day)} · not planned`;
     if (isKept(day)) return `${dayName(day)} · ${money(amountOf(day))} · kept`;
     if (w === 0) return `${dayName(day)} · off`;
     return `${dayName(day)} · ${money(amountOf(day))}${w !== 1 ? ` · ${times(w)}` : ""}${hasMoney ? ` · ${shareOf(amountOf(day))} ${wholeWords}` : ""}`;
@@ -266,7 +289,12 @@ export function PlanCurveEditor({
       ? `A day can be at most ×${plain(WEIGHT_MAX)}. To give days the whole month, turn the others off.`
       : "That leaves almost nothing for the other days. Turn them off instead.";
   };
-  const apply = (edit: CurveEdit, typed: "level" | "amount" | "share"): boolean => {
+  const apply = (
+    edit: CurveEdit,
+    typed: "level" | "amount" | "share",
+    days: readonly number[] = selection,
+    later = false,
+  ): boolean => {
     if (!edit.ok) {
       refused.current = true;
       setError(errorText(edit.error, typed));
@@ -274,10 +302,13 @@ export function PlanCurveEditor({
     }
     setError(null);
     onChange(() => edit.weights);
+    onUnplanned?.((prev) => [...prev.filter((d) => !days.includes(d)), ...(later ? days : [])]);
     return true;
   };
 
   const shape = selectionShape(weights, selection);
+  /** Nothing to show in the boxes: these days have no level yet. */
+  const allLater = selection.length > 0 && selection.every(isLater);
   const canRamp = selection.length >= RAMP_MIN_DAYS && isContiguous(selection);
   const mode: Mode = canRamp ? (modeChoice ?? (shape.kind === "ramp" ? "ramp" : "even")) : "even";
   const firstDay = selection[0] ?? 1;
@@ -382,7 +413,11 @@ export function PlanCurveEditor({
                 aria-hidden
                 className={cn(
                   "block rounded-t-sm",
-                  w === 0 ? "bg-line-2" : isOn ? "bg-brand" : w > 1 ? "bg-brand/70" : "bg-ink-3/50",
+                  isLater(day)
+                    ? "border-b-2 border-dotted border-line-strong"
+                    : w === 0
+                      ? "bg-line-2"
+                      : isOn ? "bg-brand" : w > 1 ? "bg-brand/70" : "bg-ink-3/50",
                 )}
                 style={{ height: w === 0 ? "2px" : `${Math.max(3, (amountOf(day) / peak) * 100)}%` }}
               />
@@ -477,7 +512,9 @@ export function PlanCurveEditor({
             onClick={(e: React.MouseEvent) => activate(day, e)}
             className={cn(
               "flex h-12 min-w-0 flex-col justify-between rounded-md border px-1 py-1 text-left transition-colors @2xl/curve:h-14 @2xl/curve:px-1.5",
-              w === 0
+              isLater(day)
+                ? "border-dotted border-line text-ink-3"
+                : w === 0
                 ? "border-dashed border-line-2 text-ink-2"
                 : w > 1
                   ? "border-brand/50 bg-brand-soft text-ink"
@@ -491,7 +528,7 @@ export function PlanCurveEditor({
             <span className="text-[10px] leading-none text-ink-2">{day}</span>
             <span className="truncate text-right text-[11px] leading-none tabular-nums @2xl/curve:text-sm">
               {w === 0 ? (
-                "off"
+                isLater(day) ? "—" : "off"
               ) : (
                 <>
                   <span className="@2xl/curve:hidden">{cellShort(amountOf(day))}</span>
@@ -508,7 +545,7 @@ export function PlanCurveEditor({
   // ── Special days ────────────────────────────────────────────────────────
   const runAmount = (r: CurveRun) => {
     if (r.kind === "ramp") return `${money(amountOf(r.from))} → ${money(amountOf(r.to))}`;
-    if (r.weight === 0) return "off";
+    if (r.weight === 0) return isLater(r.from) ? "not planned" : "off";
     return r.from === r.to ? money(amountOf(r.from)) : `${money(amountOf(r.from))} each`;
   };
   const runLevel = (r: CurveRun) =>
@@ -608,7 +645,7 @@ export function PlanCurveEditor({
                     },
                   ]}
                 />
-                <div className="ml-auto flex items-center gap-1.5">
+                <div className="ml-auto flex flex-wrap items-center gap-1.5">
                   <Button
                     type="button"
                     size="xs"
@@ -617,6 +654,17 @@ export function PlanCurveEditor({
                   >
                     Day off
                   </Button>
+                  {onUnplanned && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      title="Leave these days for later. What is spent there is shown, not judged."
+                      onClick={() => apply(setLevel(weights, selection, 0, totalDays), "level", selection, true)}
+                    >
+                      Not planned
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="xs"
@@ -646,9 +694,9 @@ export function PlanCurveEditor({
                     unit={currencyUnit}
                     width="w-32"
                     value={
-                      shape.kind === "flat" && hasMoney ? boxMoney(fromUsd(amountOf(firstDay))) : ""
+                      shape.kind === "flat" && hasMoney && !allLater ? boxMoney(fromUsd(amountOf(firstDay))) : ""
                     }
-                    placeholder={hasMoney && shape.kind !== "flat" ? "mixed" : undefined}
+                    placeholder={hasMoney && shape.kind !== "flat" ? "mixed" : allLater ? "—" : undefined}
                     disabledReason={noMoneyReason}
                     onCommit={(v) =>
                       apply(
@@ -662,8 +710,8 @@ export function PlanCurveEditor({
                     name={`Times a normal day for ${selectionLabel}`}
                     unit="×"
                     width="w-24"
-                    value={shape.kind === "flat" ? plain(shape.weight, 3) : ""}
-                    placeholder={shape.kind !== "flat" ? "mixed" : undefined}
+                    value={shape.kind === "flat" && !allLater ? plain(shape.weight, 3) : ""}
+                    placeholder={shape.kind !== "flat" ? "mixed" : allLater ? "—" : undefined}
                     onCommit={(v) => apply(setLevel(weights, selection, v, totalDays), "level")}
                   />
                   <CommitField
@@ -671,7 +719,8 @@ export function PlanCurveEditor({
                     name={`Share ${wholeWords} for ${selectionLabel}`}
                     unit="%"
                     width="w-24"
-                    value={plain((selectionTotal / pot) * 100)}
+                    value={allLater ? "" : plain((selectionTotal / pot) * 100)}
+                    placeholder={allLater ? "—" : undefined}
                     onCommit={(v) => apply(setShare(weights, selection, totalDays, v), "share")}
                   />
                 </div>
@@ -734,6 +783,7 @@ export function PlanCurveEditor({
                 onChange(() =>
                   Object.fromEntries(dayRange(1, openFrom - 1, totalDays).slice(0, openFrom - 1).map((d) => [d, 0])),
                 );
+                onUnplanned?.((prev) => prev.filter(isKept));
                 select([]);
               }}
             >
@@ -807,7 +857,7 @@ export function PlanCurveEditor({
                       size="icon-xs"
                       aria-label={`Set ${label} back to normal`}
                       title="Back to normal"
-                      onClick={() => apply(setLevel(weights, days, 1, totalDays), "level")}
+                      onClick={() => apply(setLevel(weights, days, 1, totalDays), "level", days)}
                     >
                       <X aria-hidden />
                     </Button>

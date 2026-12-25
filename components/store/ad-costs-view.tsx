@@ -24,8 +24,9 @@ import { StoreProductPicker } from "./store-product-picker";
  * the ADS side — one row per advertised (Library) product, its last 30 days of
  * spend, and the store products that carry it. Editing happens in the row:
  * who shares it, and by revenue or by typed percentages, the money following
- * every keystroke before anything is saved (`ad-shares.ts`, the same split
- * Pricing's CML uses). Editing needs `config.store`; everyone else reads.
+ * every keystroke before anything is saved (`ad-shares.ts`). Pricing's Results
+ * uses this split only when the brand takes ad spend from Advertising; by
+ * default it shares ads by revenue. Editing needs `config.store`; everyone else reads.
  */
 export function AdCostsView({ costs, canEdit }: { costs: AdCosts; canEdit: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
@@ -35,8 +36,11 @@ export function AdCostsView({ costs, canEdit }: { costs: AdCosts; canEdit: boole
   const total = costs.rows.reduce((s, r) => s + r.spendUsd, 0);
   return (
     <section aria-label="Ad costs by advertised product" className="space-y-2">
-      <p className="text-xs text-ink-2 tabular-nums">
+      <p className="flex items-center gap-1.5 text-xs text-ink-2 tabular-nums">
         {usd0(total)} ad spend, last 30 days
+        <InfoTip label="Where this split is used">
+          Pricing&rsquo;s Results uses it when a product&rsquo;s ad spend is taken from Advertising. By default Results shares ads by revenue.
+        </InfoTip>
       </p>
       <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
         {costs.rows.map((r) => (

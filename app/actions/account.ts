@@ -230,7 +230,7 @@ export async function setUsdToSarRate(input: unknown): Promise<ActionResult> {
 
 /**
  * Set a brand's ONE delivery rate (2026-12-05, user rule: out of every Pricing
- * version, into configuration). Pricing's plan model and Pricing · CML read it
+ * version, into configuration). Pricing's plan model and Pricing · Results read it
  * (`db/queries/delivery-rate.ts`); CML holds each order day's open orders to it.
  */
 export async function setDeliveryRate(input: unknown): Promise<ActionResult> {

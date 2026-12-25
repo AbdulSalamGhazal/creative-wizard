@@ -385,7 +385,7 @@ export function CompareDialog({ open: shown, onOpenChange }: DialogProps) {
 }
 
 function CompareTable() {
-  const { versions, open, isTrial } = useVersion();
+  const { versions, open, isTrial, extras } = useVersion();
   const setups = useMemo(() => {
     const list = [...versions]
       .sort((a, b) => Number(b.liveSince !== null) - Number(a.liveSince !== null))
@@ -398,8 +398,8 @@ function CompareTable() {
   }, [versions, open, isTrial]);
   const products = useMemo(() => comparedProducts(setups.map((s) => s.data)), [setups]);
   const rows = useMemo<CompareRow[]>(
-    () => setups.map((s, index) => ({ key: s.key, name: s.name, live: s.live, trial: s.trial, figures: setupFigures(s.data), index })),
-    [setups],
+    () => setups.map((s, index) => ({ key: s.key, name: s.name, live: s.live, trial: s.trial, figures: setupFigures(s.data, extras), index })),
+    [setups, extras],
   );
   const num = (v: string) => <span className="tabular-nums">{v}</span>;
   // A setup whose plan sells nothing yet has no month to show: "—", not zero.

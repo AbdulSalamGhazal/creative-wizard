@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { money0, money2, pct1 } from "@/price-structure/format";
-import { PART_COLOR, PART_LABEL, PARTS, type Part } from "./palette";
+import { EXTRA_COLOR, PART_COLOR, PART_LABEL, PARTS, type Part } from "./palette";
 
 export interface RiyalRow {
   key: string;
@@ -12,6 +12,8 @@ export interface RiyalRow {
   color?: string;
   /** SAR per delivered order (or per period): the four parts of net revenue. */
   parts: Record<Part, number>;
+  /** Budget's extra costs, on the row of a whole plan. */
+  extra?: number;
   /** Net revenue the parts add up to (CML may be negative). */
   netRevenue: number;
   emphasis?: boolean;
@@ -24,11 +26,11 @@ export interface RiyalRow {
  * each segment carries its "% · SAR" as its title.
  */
 export function RiyalBars({ rows, mode, className }: { rows: readonly RiyalRow[]; mode: "pct" | "sar"; className?: string }) {
-  const maxSar = Math.max(1, ...rows.map((r) => Math.max(r.netRevenue, sumPositive(r.parts))));
+  const maxSar = Math.max(1, ...rows.map((r) => Math.max(r.netRevenue, sumPositive(r))));
   return (
     <div className={cn("space-y-1.5", className)}>
       {rows.map((row) => {
-        const denom = mode === "pct" ? Math.max(sumPositive(row.parts), 1e-9) : maxSar;
+        const denom = mode === "pct" ? Math.max(sumPositive(row), 1e-9) : maxSar;
         return (
           <div key={row.key} className="flex items-center gap-2.5">
             <div className="w-36 shrink-0 text-right text-[11px] leading-tight sm:w-44">
@@ -41,17 +43,16 @@ export function RiyalBars({ rows, mode, className }: { rows: readonly RiyalRow[]
               {row.sublabel && <span className="block truncate text-[10px] text-ink-2">{row.sublabel}</span>}
             </div>
             <div className={cn("flex h-6 flex-1 overflow-hidden rounded-md bg-surface-2", row.emphasis && "h-7")} role="img" aria-label={ariaOf(row)}>
-              {PARTS.map((part) => {
-                const sar = row.parts[part];
+              {segments(row).map(({ part, sar, label, color }) => {
                 if (!(sar > 0)) return null;
                 const frac = sar / denom;
                 const share = row.netRevenue > 0 ? sar / row.netRevenue : 0;
                 return (
                   <span
                     key={part}
-                    title={`${PART_LABEL[part]}: ${pct1(share)} · ${money2(sar)} SAR`}
+                    title={`${label}: ${pct1(share)} · ${money2(sar)} SAR`}
                     className="flex items-center justify-center overflow-hidden text-[10px] font-semibold leading-none text-on-fill [text-shadow:0_1px_1.5px_rgb(0_0_0/0.4)] dark:[text-shadow:none]"
-                    style={{ width: `${frac * 100}%`, background: PART_COLOR[part] }}
+                    style={{ width: `${frac * 100}%`, background: color }}
                   >
                     {frac >= 0.12 ? (mode === "pct" ? pct1(share) : money0(sar)) : ""}
                   </span>
@@ -68,15 +69,28 @@ export function RiyalBars({ rows, mode, className }: { rows: readonly RiyalRow[]
             {PART_LABEL[part]}
           </span>
         ))}
+        {rows.some((r) => (r.extra ?? 0) > 0) && (
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2 rounded-sm" style={{ background: EXTRA_COLOR }} aria-hidden />
+            {EXTRA_LABEL}
+          </span>
+        )}
       </div>
     </div>
   );
 }
 
-function sumPositive(parts: Record<Part, number>): number {
-  return PARTS.reduce((s, p) => s + Math.max(0, parts[p]), 0);
+const EXTRA_LABEL = "Extra costs";
+
+function segments(row: RiyalRow): Array<{ part: Part | "extra"; sar: number; label: string; color: string }> {
+  const parts = PARTS.map((part) => ({ part, sar: row.parts[part], label: PART_LABEL[part], color: PART_COLOR[part] }));
+  return row.extra ? [...parts, { part: "extra", sar: row.extra, label: EXTRA_LABEL, color: EXTRA_COLOR }] : parts;
+}
+
+function sumPositive(row: RiyalRow): number {
+  return segments(row).reduce((s, x) => s + Math.max(0, x.sar), 0);
 }
 
 function ariaOf(row: RiyalRow): string {
-  return `${row.label}: ${PARTS.map((p) => `${PART_LABEL[p]} ${pct1(row.netRevenue > 0 ? row.parts[p] / row.netRevenue : 0)}`).join(", ")}`;
+  return `${row.label}: ${segments(row).map((x) => `${x.label} ${pct1(row.netRevenue > 0 ? x.sar / row.netRevenue : 0)}`).join(", ")}`;
 }

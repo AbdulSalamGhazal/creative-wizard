@@ -78,6 +78,8 @@ export interface PlanCsvIssue {
 export interface PlanCsvParsed {
   /** Sparse: only cells with money. */
   days: PlanCsvDayCell[];
+  /** Days whose cells are ALL blank: left for later. A typed 0 is a day off. */
+  unplannedDays: number[];
   reserveSpendUsd: number;
   /** Things worth SAYING but not worth refusing — e.g. no Reserve row. */
   notices: string[];
@@ -135,11 +137,16 @@ export function planCsvTemplateCells(src: PlanSeriesSource): PlanDayCell[] {
   return out;
 }
 
-/** The template body: day rows (blank = no money), then the Reserve row. */
+/**
+ * The template body: day rows (blank = no money), then the Reserve row. In a
+ * month that plans something, a day OFF is written as zeros, because a row left
+ * blank reads back as "not planned yet".
+ */
 export function planCsvRows(
   month: string,
   cells: ReadonlyArray<PlanDayCell>,
   reserveSpendUsd: number,
+  unplannedDays: readonly number[] = [],
 ): Array<Array<string | number>> {
   const totalDays = daysInMonth(monthStartIso(month));
   const combos = planCsvCombos();
@@ -149,7 +156,12 @@ export function planCsvRows(
     at.set(key, (at.get(key) ?? 0) + c.plannedSpend);
   }
   const rows: Array<Array<string | number>> = [];
+  const planned = new Set(cells.filter((c) => c.plannedSpend > 0).map((c) => c.day));
   for (let day = 1; day <= totalDays; day++) {
+    if (planned.size > 0 && !planned.has(day) && !unplannedDays.includes(day)) {
+      rows.push([day, ...combos.map(() => 0)]);
+      continue;
+    }
     rows.push([
       day,
       ...combos.map((c) => {
@@ -173,8 +185,9 @@ export function planCsvTemplate(
   month: string,
   cells: ReadonlyArray<PlanDayCell>,
   reserveSpendUsd: number,
+  unplannedDays: readonly number[] = [],
 ): string {
-  return matrixToCsv(planCsvHeader(), planCsvRows(month, cells, reserveSpendUsd));
+  return matrixToCsv(planCsvHeader(), planCsvRows(month, cells, reserveSpendUsd, unplannedDays));
 }
 
 /** `budget-plan-2026-09-daily.csv` — the month is in the name, like every export. */
@@ -322,6 +335,7 @@ export function parsePlanCsvMatrix(
   // ── Rows ─────────────────────────────────────────────────────────────────
   const days: PlanCsvDayCell[] = [];
   const seenDay = new Map<number, number>();
+  const blankDays: number[] = [];
   let reserve: number | null = null;
   let reserveRow: number | null = null;
 
@@ -381,6 +395,7 @@ export function parsePlanCsvMatrix(
       return;
     }
     seenDay.set(day, fileRow);
+    if (cells.slice(1).every(isEmptyMarker)) blankDays.push(day);
 
     for (let c = 1; c < header.length; c++) {
       const combo = columnCombo[c];
@@ -402,12 +417,17 @@ export function parsePlanCsvMatrix(
       message:
         seenDay.size === 0
           ? `No day rows — the sheet needs one row for each day 1–${totalDays} of ${monthName}.`
-          : `Missing day${missingDays.length === 1 ? "" : "s"} ${dayRanges(missingDays)} — the sheet needs every day 1–${totalDays} of ${monthName} once (leave a day blank to plan nothing).`,
+          : `Missing day${missingDays.length === 1 ? "" : "s"} ${dayRanges(missingDays)} — the sheet needs every day 1–${totalDays} of ${monthName} once (leave a row blank for a day you don't plan yet, type 0 for a day off).`,
     });
   }
   if (issues.length > 0) return { ok: false, issues };
 
   const notices: string[] = [];
+  // A sheet with no money at all clears the month; it doesn't leave it for later.
+  const unplannedDays = days.length > 0 ? blankDays.sort((a, b) => a - b) : [];
+  if (unplannedDays.length > 0) {
+    notices.push(`Day${unplannedDays.length === 1 ? "" : "s"} ${dayRanges(unplannedDays)}: not planned yet. Type 0 for a day off.`);
+  }
   if (reserveRow === null) {
     // Absent is not wrong — a plan can hold nothing back. Full-replace
     // semantics make it a real statement, so it is SAID, not refused.
@@ -419,7 +439,7 @@ export function parsePlanCsvMatrix(
       ALL_PLATFORMS.indexOf(a.platform) - ALL_PLATFORMS.indexOf(b.platform) ||
       BUDGET_OBJECTIVES.indexOf(a.objective) - BUDGET_OBJECTIVES.indexOf(b.objective),
   );
-  return { ok: true, plan: { days, reserveSpendUsd: reserve ?? 0, notices } };
+  return { ok: true, plan: { days, unplannedDays, reserveSpendUsd: reserve ?? 0, notices } };
 }
 
 /**

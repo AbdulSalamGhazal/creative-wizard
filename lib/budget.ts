@@ -640,7 +640,25 @@ export interface PlanSeriesSource {
    * the month. Wins over `targetRoas`; absent on a curve month.
    */
   dayRevenue?: readonly number[] | null;
+  /** Days of the month left for later: no plan there, and no verdict (`keptUnplanned`). */
+  unplannedDays?: readonly number[];
   usdToSarRate: number;
+}
+
+/**
+ * A day NOT PLANNED yet (2026-12-25) is not a day off: off says "spend
+ * nothing", not planned says nothing at all, so what is spent there is shown
+ * beside the plan and judged against nothing. The list is only ever days that
+ * carry no money, so every plan total is the same with or without it.
+ */
+export function keptUnplanned(
+  days: readonly number[] | null | undefined,
+  totalDays: number,
+  carriesPlan: (day: number) => boolean,
+): number[] {
+  return [...new Set(days ?? [])]
+    .filter((d) => Number.isInteger(d) && d >= 1 && d <= totalDays && !carriesPlan(d))
+    .sort((a, b) => a - b);
 }
 
 /** Which platform × bucket combos a slice covers. */
@@ -817,6 +835,7 @@ export function planSeriesSourceOf(
     planDays: ReadonlyArray<PlanDayCell>;
     targetRoas: number | null;
     dayRevenue?: readonly number[] | null;
+    unplannedDays?: readonly number[];
     usdToSarRate: number;
   },
   month: string,
@@ -830,6 +849,7 @@ export function planSeriesSourceOf(
     planDays: data.planDays,
     targetRoas: data.targetRoas,
     dayRevenue: data.dayRevenue ?? null,
+    unplannedDays: data.unplannedDays ?? [],
     usdToSarRate: data.usdToSarRate,
   };
 }
@@ -1905,10 +1925,17 @@ export function rangeProjection(
   return rowProjection(bar);
 }
 
-/** Days of the range strictly after coverage — what is left to spend in. */
-export function daysLeftAfter(through: string | null, from: string, to: string): number {
+/** Days of the range strictly after coverage — what is left to spend in. Days not planned yet don't count. */
+export function daysLeftAfter(
+  through: string | null,
+  from: string,
+  to: string,
+  unplanned?: ReadonlySet<string>,
+): number {
   const start = through === null ? from : isoPlusDays(through);
-  return start > to ? 0 : isoDaysBetween(start, to).length;
+  if (start > to) return 0;
+  const days = isoDaysBetween(start, to);
+  return unplanned?.size ? days.filter((d) => !unplanned.has(d)).length : days.length;
 }
 
 /**
@@ -1922,11 +1949,12 @@ export function neededPerDay(
   through: string | null,
   from: string,
   to: string,
+  unplanned?: ReadonlySet<string>,
 ): number | null {
   if (bar.plan <= 0) return null;
   const remaining = Math.max(0, bar.plan - bar.actual);
   if (remaining <= 0) return null;
-  const days = daysLeftAfter(through, from, to);
+  const days = daysLeftAfter(through, from, to, unplanned);
   if (days <= 0) return null;
   return round2(remaining / days);
 }
@@ -1997,6 +2025,8 @@ export interface RangeBoardInput {
   coverage: PlatformCoverage;
   /** Today (business TZ) — a month before today's is over and final (`coveredThrough`). */
   today: string;
+  /** Dates not planned yet: no verdict there (the caller leaves their actuals out). */
+  unplanned?: ReadonlySet<string>;
 }
 
 export interface RangeBoard {
@@ -2090,7 +2120,7 @@ export function buildRangeBoard(input: RangeBoardInput): RangeBoard {
       through,
       lastData,
       projection: judged ? rangeProjection(base, through, to) : null,
-      neededPerDay: judged ? neededPerDay(base, through, from, to) : null,
+      neededPerDay: judged ? neededPerDay(base, through, from, to, input.unplanned) : null,
       daily: { plan: series(planMap, to), actual: series(actualMap, through) },
       unplannedMonths,
       results: resultFigures(

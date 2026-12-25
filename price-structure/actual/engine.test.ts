@@ -1,14 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { sampleVersionData } from "../engine/sample";
 import { evaluateOffer } from "../engine/evaluate";
-import type { Plan } from "../engine/types";
-import { computeActual, dailyCml, daysInRange, daysWithoutAds, eachDay, listPriceInclVat, matchPlanProduct, openDays, withoutDays } from "./engine";
+import type { Plan, VersionData } from "../engine/types";
+import { computeActual as compute, dailyCml, daysInRange, daysWithoutAds, eachDay, listPriceInclVat, matchPlanProduct, openDays, withoutDays } from "./engine";
 import type { ActualFacts, LineFact, OrderFact } from "./facts";
+import { plannedOver, setupByDay } from "./planned";
 
 const data = sampleVersionData();
 const ultra = data.products[0]!; // "Urjwan Watch Ultra 3", list 350; offers 15% off · B2G1 · B1G1 50%
 const fifteen = ultra.offers[0]!;
 const plan = data.plans.find((p) => p.id === data.activePlanId)!;
+
+/** The range held to ONE plan on every day, as a brand whose setup never changed. */
+const computeActual = (f: ActualFacts, version: VersionData, p: Plan | null) =>
+  compute(
+    f,
+    version,
+    p && plannedOver(eachDay(f.from, f.to).map((day) => ({ day, data: { ...version, plans: [p], activePlanId: p.id } })), version),
+  );
 
 const close = (a: number, b: number, eps = 1e-6) => expect(Math.abs(a - b)).toBeLessThan(eps);
 
@@ -68,6 +77,7 @@ function facts(over: Partial<ActualFacts> = {}): ActualFacts {
       order({ outcome: "open", paymentMethod: "cod", orders: 4, totalInclVat: 1200, vat: 156.52, net: 1043.48, productNet: 1000, feesNet: 43.48 }),
       order({ outcome: "lost", paymentMethod: "cod", orders: 6, totalInclVat: 1800, vat: 234.78, net: 1565.22, productNet: 1500, feesNet: 65.22 }),
     ],
+    adShareMode: "ads",
     adSpend: [{ productId: "lib-ultra", productName: ultra.name, day: "2026-11-01", spendUsd: 200 }],
     extraCosts: [],
     adLinks: [],
@@ -326,6 +336,7 @@ describe("plan and actual", () => {
         adSpend: [{ productId: "lib-ultra", productName: ultra.name, day: "2026-11-01", spendUsd: (placed * e.adSpend) / data.settings.usdToSar }],
         extraCosts: [],
         adLinks: [],
+        adShareMode: "ads",
         planLinks: [],
       },
       data,
@@ -522,7 +533,7 @@ describe("plan product link and plan vs actual", () => {
       plan,
     );
     expect(x.products[0]!.planProduct?.id).toBe(other.id);
-    expect(x.planCompare.find((r) => r.id === other.id)!.storeProducts).toEqual(["Nothing like it"]);
+    expect(x.planCompare.find((r) => r.id === other.id)!.storeProducts.map((p) => p.name)).toEqual(["Nothing like it"]);
   });
 
   it("a link to a product the version lacks falls back to the name", () => {
@@ -562,13 +573,11 @@ describe("percent first (2026-12-05)", () => {
     close(p.margin.cml!, p.cml / p.revenue);
   });
 
-  it("plan vs actual: pace, shares, and the product furthest behind its orders", () => {
+  it("plan vs actual: pace and shares, biggest net revenue first", () => {
     const x = computeActual(facts(), data, plan);
     close(x.planCompare.reduce((s, r) => s + r.planShare, 0), 1);
     for (const r of x.planCompare) if (r.pace !== null) close(r.pace, r.actual.placed / r.plan.placed - 1);
-    const paces = x.planCompare.filter((r) => r.pace !== null).map((r) => r.pace!);
-    expect(x.planCompare[0]!.pace).toBe(Math.min(...paces));
-    expect(x.needsAdjusting).toBe(Math.min(...paces) < 0 ? x.planCompare[0]!.id : null);
+    expect(x.planCompare[0]!.id).toBe(ultra.id);
   });
 
   it("days without ads: a range with spend marks the days that have none, and margins can leave them out", () => {
@@ -656,5 +665,83 @@ describe("typed ad shares and Pricing's own picks (2026-12-24)", () => {
     const picked = { ...data, products: data.products.map((p) => (p.id === b.id ? { ...p, storeProductId: "store-ultra" } : p)) };
     const x = computeActual(facts({ planLinks: [{ storeProductId: "store-ultra", planProductId: a.id }] }), picked, plan);
     expect(x.products.find((p) => p.key === "store-ultra")!.planProduct?.id).toBe(b.id);
+  });
+});
+
+describe("ad spend shared by revenue (2026-12-25, the brand's default)", () => {
+  const two = facts({
+    adShareMode: "revenue",
+    lines: [
+      line({ day: "2026-11-01", revenue: 3000 }),
+      line({ day: "2026-11-02", productKey: "G-1", name: "Gen", storeProductId: "store-gen", storeProductName: "Gen", revenue: 1000, cogs: 100 }),
+      line({ day: "2026-11-02", productKey: "L-1", name: "Lost", storeProductId: "store-lost", storeProductName: "Lost", outcome: "lost", revenue: 900 }),
+    ],
+    orders: [order({ net: 4000, productNet: 4000, feesNet: 0 })],
+    // Typed percentages and names say Gen carries all of it: by revenue, nobody asks them.
+    adSpend: [
+      { productId: "a", productName: "Gen", day: "2026-11-01", spendUsd: 60 },
+      { productId: "b", productName: "Nobody's", day: "2026-11-02", spendUsd: 40 },
+    ],
+    adLinks: [{ libraryProductId: "a", storeProductId: "store-gen", storeProductName: "Gen", sharePct: 100 }],
+  });
+  const sar = 100 * data.settings.usdToSar;
+
+  it("every product carries the same share of its net revenue, and nothing is left untied", () => {
+    const x = computeActual(two, data, plan);
+    close(x.products.find((p) => p.key === "store-ultra")!.adSpend, sar * 0.75);
+    close(x.products.find((p) => p.key === "store-gen")!.adSpend, sar * 0.25);
+    close(x.products.find((p) => p.key === "store-lost")!.adSpend, 0);
+    expect(x.adsNotTied).toEqual([]);
+    const [u, g] = [x.products.find((p) => p.key === "store-ultra")!, x.products.find((p) => p.key === "store-gen")!];
+    close(u.margin.ads!, g.margin.ads!);
+  });
+
+  it("leaves the brand's CML exactly as the other way has it, and each product's days add up to its row", () => {
+    const x = computeActual(two, data, plan);
+    close(x.cml, computeActual({ ...two, adShareMode: "ads" }, data, plan).cml);
+    const ds = dailyCml(two, data, x);
+    close(ds.reduce((s, d) => s + d.cml, 0), x.cml);
+    for (const p of x.products) {
+      close(ds.reduce((s, d) => s + (d.byProduct[p.key]?.adSpend ?? 0), 0), p.adSpend);
+      close(ds.reduce((s, d) => s + (d.byProduct[p.key]?.cml ?? 0), 0), p.cml);
+    }
+  });
+
+  it("with nothing sold, the spend belongs to no product and still lowers the CML", () => {
+    const x = computeActual(facts({ adShareMode: "revenue", lines: [], orders: [] }), data, plan);
+    expect(x.products.every((p) => p.adSpend === 0)).toBe(true);
+    close(x.cml, -x.adSpend);
+    close(x.adsNotTiedSpend, x.adSpend);
+  });
+});
+
+describe("the plan of each day's own setup (2026-12-25)", () => {
+  const doubled = { ...data, plans: [{ ...plan, ordersPerDay: plan.ordersPerDay * 2 }], activePlanId: plan.id };
+
+  it("a day before the first record is held to the first setup, a later one to the last that started", () => {
+    const by = setupByDay(["2026-10-30", "2026-11-01", "2026-11-05", "2026-11-06"], [
+      { from: "2026-11-06", name: "Second", data: doubled },
+      { from: "2026-11-01", name: "First", data },
+    ]);
+    expect(by.map((d) => d.name)).toEqual(["First", "First", "First", "Second"]);
+  });
+
+  it("days add up across setups", () => {
+    const one = plannedOver([{ day: "2026-11-01", data }], data)!;
+    const mixed = plannedOver([{ day: "2026-11-01", data }, { day: "2026-11-02", data: doubled }], data)!;
+    close(mixed.total.placed, one.total.placed * 3);
+    close(mixed.total.cml, one.total.cml * 3);
+    close(mixed.cells.reduce((s, c) => s + c.netRevenue, 0), mixed.total.netRevenue);
+    close(mixed.byDay.get("2026-11-02")!.cml, one.total.cml * 2);
+  });
+
+  it("a product the current setup no longer has keeps its planned row", () => {
+    const current = { ...data, products: data.products.slice(1) };
+    const p = plannedOver([{ day: "2026-11-01", data }], current)!;
+    expect(p.products.map((x) => x.id)).toContain(ultra.id);
+  });
+
+  it("a setup whose plan sells nothing plans nothing", () => {
+    expect(plannedOver([{ day: "2026-11-01", data: { ...data, plans: [{ ...plan, ordersPerDay: 0 }] } }], data)).toBeNull();
   });
 });

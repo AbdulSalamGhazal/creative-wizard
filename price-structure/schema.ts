@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AD_MODES, METRIC_KEYS, type VersionData } from "./engine/types";
+import { AD_MODES, METRIC_KEYS, PLAN_ADS, PLAN_GOALS, type VersionData } from "./engine/types";
 
 /**
  * The Zod schema of a version document — the ONE gate between the outside
@@ -77,6 +77,15 @@ export const planSchema = z.object({
   ordersPerDay: nonNeg,
   productShare: z.record(z.string(), num).default({}),
   offerShare: z.record(z.string(), num).default({}),
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+  goalBy: z.enum(PLAN_GOALS).optional(),
+  revenueGoal: nonNeg.optional(),
+  adBy: z.enum(PLAN_ADS).optional(),
+  cmlGoal: num.min(0).max(0.95).optional(),
+  productOrders: z.record(z.string(), nonNeg).optional(),
+  offerOrders: z.record(z.string(), nonNeg).optional(),
+  other: z.object({ revenue: nonNeg, margin: num.min(-1).max(1) }).optional(),
 });
 
 export const actualPeriodSchema = z.object({

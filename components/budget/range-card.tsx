@@ -1,6 +1,6 @@
 "use client";
 
-import { monthDay, roas as fmtRoas, sar } from "@/lib/format";
+import { monthDay, plural, roas as fmtRoas, sar } from "@/lib/format";
 import { pacingDeviation, type TrackerBar } from "@/lib/budget";
 import type { RangeCardData } from "@/lib/budget-range";
 import { Hero, HeroVerdict, PaceBar, anchorWords } from "@/components/budget/budget-shared";
@@ -138,6 +138,7 @@ export function RangeCard({
         <div className="mt-3">
           <PaceBar bar={bar} fmt={fmt} name={label} anchor="when it starts" />
         </div>
+        <OutsideNote side={side} fmt={fmt} />
       </Hero>
     );
   }
@@ -179,7 +180,24 @@ export function RangeCard({
           vsLabel={metric === "revenue" ? "vs target" : "vs plan"}
         />
       )}
+      <OutsideNote side={side} fmt={fmt} />
     </Hero>
+  );
+}
+
+/** What fell on days the plan left for later: shown, judged against nothing. */
+function OutsideNote({ side, fmt }: { side: RangeCardData["spend"]; fmt: (v: number) => string }) {
+  const { days, amount } = side.outside;
+  if (days === 0) return null;
+  return (
+    <p className="mt-2 text-xs text-ink-2">
+      {amount > 0 && (
+        <>
+          <span className="tabular-nums text-ink">{fmt(amount)}</span> more on{" "}
+        </>
+      )}
+      <span className="tabular-nums">{plural(days, "day")}</span> not planned yet
+    </p>
   );
 }
 

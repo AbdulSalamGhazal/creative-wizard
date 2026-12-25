@@ -13,11 +13,16 @@ import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { performanceRecords, storeOrderItems, storeOrders, storeProductCosts, storeProductSkus, storeProducts } from "@/db/schema";
-import { actualFacts, SQL_MAX_BRACKET } from "@/db/queries/price-structure-actual";
-import { computeActual, dailyCml, productOrdersPace } from "@/price-structure/actual/engine";
+import { actualFacts, brandAdShareMode, pricingResults, SQL_MAX_BRACKET, writeAdShareMode } from "@/db/queries/price-structure-actual";
+import { computeActual, dailyCml, eachDay } from "@/price-structure/actual/engine";
+import { plannedOver } from "@/price-structure/actual/planned";
+import { bootstrapVersion } from "@/db/queries/price-structure";
 import { MAX_BRACKET, MULTI } from "@/price-structure/actual/buckets";
 import { sampleVersionData } from "@/price-structure/engine/sample";
 import { resetAndSeed } from "./fixtures";
+
+/** The sample's plan on every day of the range. */
+const planFor = (from: string, to: string, data = sampleVersionData()) => plannedOver(eachDay(from, to).map((day) => ({ day, data })), data);
 
 // Pricing · Actual (2026-11-27). Pinned against the real database: every
 // order's money splits as Salla's identity says (net = total − VAT; product =
@@ -168,11 +173,30 @@ describe("actualFacts", () => {
   });
 });
 
+describe("how ad spend is shared between products (2026-12-25)", () => {
+  it("is by revenue until the brand says otherwise, for that brand alone", async () => {
+    expect(await brandAdShareMode(ACCOUNT_A)).toBe("revenue");
+    expect((await writeAdShareMode(ACCOUNT_A, "ads")).from).toBe("revenue");
+    expect((await actualFacts(FROM, TO)).adShareMode).toBe("ads");
+    expect(await brandAdShareMode(ACCOUNT_B)).toBe("revenue");
+    await writeAdShareMode(ACCOUNT_A, "revenue");
+  });
+
+  it("moves money between products and never the brand's CML", async () => {
+    const data = sampleVersionData();
+    const f = await actualFacts(FROM, TO);
+    const byRevenue = computeActual({ ...f, adShareMode: "revenue" }, data, null);
+    const byAds = computeActual({ ...f, adShareMode: "ads" }, data, null);
+    expect(byRevenue.cml).toBeCloseTo(byAds.cml, 6);
+    expect(byRevenue.adSpend).toBeCloseTo(byAds.adSpend, 6);
+  });
+});
+
 describe("the engine on real rows", () => {
   it("foots end to end with nothing mapped; the upload withholds CML", async () => {
     const data = sampleVersionData();
     const f = await actualFacts(FROM, TO);
-    const r = computeActual(f, data, data.plans[0]!);
+    const r = computeActual(f, data, planFor(FROM, TO, data));
     expect(r.complete).toBe(false);
     expect(r.counts.uploaded).toBe(1);
     // Open orders are listed by order day; an upload (no status) is open on its day too.
@@ -198,7 +222,7 @@ describe("by day and the plan link (2026-12-04)", () => {
       .from(performanceRecords)
       .where(and(eq(performanceRecords.accountId, ACCOUNT_A), gte(performanceRecords.date, FROM), lte(performanceRecords.date, TO)));
     expect(f.adSpend.reduce((s, a) => s + a.spendUsd, 0)).toBeCloseTo(Number(direct!.s), 4);
-    const r = computeActual(f, data, data.plans[0]!);
+    const r = computeActual(f, data, planFor(FROM, TO, data));
     const days = dailyCml(f, data, r);
     expect(days).toHaveLength(30);
     expect(days.reduce((s, d) => s + d.cml, 0)).toBeCloseTo(r.cml, 6);
@@ -246,14 +270,31 @@ describe("an order's colours of one product are one order (2026-12-06)", () => {
     expect(f.lines.filter((l) => l.day === "2026-07-02" && l.productKey === "SKU-A")).toHaveLength(1);
 
     const data = sampleVersionData();
-    const r = computeActual(f, data, data.plans[0]!);
+    const r = computeActual(f, data, planFor("2026-07-01", "2026-07-31", data));
     const row = r.products.find((x) => x.key === shoe!.id)!;
     expect(row.placed).toBe(2);
     expect(row.units).toBe(3);
     expect(row.skus).toEqual(["SHOE-BLK", "SHOE-WHT"]);
     expect(row.buckets.find((b) => b.key === MULTI)?.placed).toBe(1);
     // Orders per product: the Shoe twice, SKU-A once — three, over two orders.
-    expect(productOrdersPace(r).placed).toBe(3);
+    expect(r.products.reduce((s, x) => s + x.placed, 0)).toBe(3);
     expect(r.counts.all).toBe(2);
+  });
+});
+
+describe("pricingResults (the Results page and the MCP)", () => {
+  it("is null with no live setup, and else states the facts' own totals", async () => {
+    setAccount(ACCOUNT_B);
+    expect(await pricingResults(FROM, TO, "then")).toBeNull();
+    setAccount(ACCOUNT_A);
+    await bootstrapVersion(ACCOUNT_A, "11111111-1111-1111-1111-111111111111", () => ({ name: "Main", notes: "", data: sampleVersionData() }));
+    const out = (await pricingResults(FROM, TO, "then"))!;
+    const now = (await pricingResults(FROM, TO, "now"))!;
+    expect(out.live.name).toBe("Main");
+    const facts = await actualFacts(FROM, TO);
+    expect(out.all.netRevenue).toBeGreaterThan(0);
+    expect(out.all.netRevenue).toBeCloseTo(computeActual(facts, out.live.data, null).netRevenue, 6);
+    // The plan it is held against never moves what really happened.
+    expect(now.all.netRevenue).toBe(out.all.netRevenue);
   });
 });

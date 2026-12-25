@@ -1,7 +1,8 @@
 import { mechanicText } from "./engine/mechanics";
 import { METRICS } from "./engine/metrics";
+import { planDates } from "./engine/plan";
 import type { Offer, Plan, Product, Target, VersionData } from "./engine/types";
-import { DASH, formatMetric, money2, num2, pct1, roas2, usd2 } from "./format";
+import { DASH, formatMetric, money0, money2, num2, pct1, roas2, usd2 } from "./format";
 
 /**
  * What differs between two setups, in the words the "Apply to live" and "Make
@@ -82,17 +83,20 @@ export function describeChanges(before: VersionData, after: VersionData): Change
   if (before.roasTargetId !== after.roasTargetId) push("Targets", "ROAS for A / B comes from", roasTarget(before), roasTarget(after));
 
   const plans = byId(before.plans, after.plans);
-  const planOrders = (p: Plan) => `${num2(p.ordersPerDay)} orders a day`;
-  for (const p of plans.added) push(text(p.name), "Plan", DASH, `${ADDED}, ${planOrders(p)}`);
-  for (const p of plans.removed) push(text(p.name), "Plan", planOrders(p), REMOVED);
+  for (const p of plans.added) push(text(p.name), "Plan", DASH, `${ADDED}, ${goalText(p)}`);
+  for (const p of plans.removed) push(text(p.name), "Plan", goalText(p), REMOVED);
   for (const [a, b] of plans.kept) {
     const where = text(b.name);
     push(where, "Plan name", text(a.name), text(b.name));
-    push(where, "Orders per day", num2(a.ordersPerDay), num2(b.ordersPerDay));
+    push(where, "Dates", datesText(a), datesText(b));
+    push(where, "Starts from", goalText(a), goalText(b));
+    push(where, "Ad spend from", adsText(a), adsText(b));
+    push(where, "Other products", otherText(a), otherText(b));
+    const share = (v: number | undefined, typed: number | undefined) => (typed === undefined ? pct1(v ?? 0) : `${num2(typed)} orders a day`);
     for (const p of after.products) {
-      push(where, `Share of ${text(p.name)}`, pct1(a.productShare[p.id] ?? 0), pct1(b.productShare[p.id] ?? 0));
+      push(where, `Share of ${text(p.name)}`, share(a.productShare[p.id], a.productOrders?.[p.id]), share(b.productShare[p.id], b.productOrders?.[p.id]));
       for (const o of p.offers) {
-        push(where, `Share of ${text(p.name)} · ${text(o.name)}`, pct1(a.offerShare[o.id] ?? 0), pct1(b.offerShare[o.id] ?? 0));
+        push(where, `Share of ${text(p.name)} · ${text(o.name)}`, share(a.offerShare[o.id], a.offerOrders?.[o.id]), share(b.offerShare[o.id], b.offerOrders?.[o.id]));
       }
     }
   }
@@ -100,6 +104,14 @@ export function describeChanges(before: VersionData, after: VersionData): Change
   if (before.activePlanId !== after.activePlanId) push("Plan", "Plan in use", active(before), active(after));
   return out;
 }
+
+const datesText = (p: Plan) => {
+  const d = planDates(p);
+  return d ? `${d.from} to ${d.to}` : "None";
+};
+const goalText = (p: Plan) => (p.goalBy === "revenue" ? `${money0(p.revenueGoal ?? 0)} SAR` : `${num2(p.ordersPerDay)} orders a day`);
+const adsText = (p: Plan) => (p.adBy === "cml" ? `CML target ${pct1(p.cmlGoal ?? 0)}` : "Offers");
+const otherText = (p: Plan) => (p.other ? `${money0(p.other.revenue)} SAR at ${pct1(p.other.margin)} CML` : "None");
 
 function productChanges(a: Product, b: Product, push: (where: string, what: string, from: string, to: string) => void) {
   const where = text(b.name);

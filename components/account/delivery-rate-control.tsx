@@ -13,7 +13,7 @@ const asPct = (rate: number) => String(Math.round(rate * 1000) / 10);
 
 /**
  * The brand's ONE delivery rate (2026-12-05): every Pricing version's plan
- * model and Pricing · CML read it. Typed as a percent; Enter or Save; Escape
+ * model and Pricing · Results read it. Typed as a percent; Enter or Save; Escape
  * puts the stored one back.
  */
 export function DeliveryRateControl({ brandId, rate }: { brandId: string; rate: number }) {

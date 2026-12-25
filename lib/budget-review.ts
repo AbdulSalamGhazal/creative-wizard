@@ -48,6 +48,8 @@ export interface MonthReviewRow {
   /** Actual spend — the whole month once closed, to date while it runs. */
   actual: number;
   /** The extra costs inside `plan` and `actual`. */
+  /** Spent on days the plan left for later: beside `actual`, judged against nothing. */
+  outside: number;
   costsPlan: number;
   costsActual: number;
   /** actual vs the final plan, as a deviation (closed months only). */
@@ -143,6 +145,7 @@ export function buildMonthReview(input: {
       firstRevenueTarget: stat?.first?.plannedRevenueSar ?? null,
       firstPlanAt: stat?.first?.createdAt ?? null,
       actual: spend.bar.actual,
+      outside: spend.outside.amount,
       costsPlan: model.costs.total.plan,
       costsActual: model.costs.total.actual,
       vsPlan: closed && spend.bar.plan > 0 ? pacingDeviation(spend.bar.actual, spend.bar.plan) : null,

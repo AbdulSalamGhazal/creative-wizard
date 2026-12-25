@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { sampleVersionData } from "@/price-structure/engine/sample";
-import { computeActual } from "@/price-structure/actual/engine";
 import type { ActualFacts } from "@/price-structure/actual/facts";
+import { results } from "@/price-structure/actual/results";
+import { sampleVersionData } from "@/price-structure/engine/sample";
 import { actualCmlPayload } from "./price-structure-actual";
 
 // get_actual_cml withholds exactly what the page hides (user decision,
@@ -9,7 +9,6 @@ import { actualCmlPayload } from "./price-structure-actual";
 // no cost — even when the days with ads (the page's margins) are all costed.
 
 const data = sampleVersionData();
-const plan = data.plans.find((p) => p.id === data.activePlanId)!;
 const name = data.products[0]!.name;
 
 function facts(uncosted: number): ActualFacts {
@@ -27,28 +26,43 @@ function facts(uncosted: number): ActualFacts {
     adSpend: [{ productId: "lib-1", productName: name, day: "2026-11-01", spendUsd: 20 }],
     extraCosts: [],
     adLinks: [],
+    adShareMode: "revenue",
     planLinks: [],
   };
 }
 
+type Headline = { days_without_ads: string[] } & Record<"cml" | "cml_pct" | "cogs_pct" | "orders", { actual: number | null; plan: number | null }>;
+
+const run = (uncosted: number) =>
+  actualCmlPayload(
+    results({
+      facts: facts(uncosted),
+      prev: { ...facts(0), from: "2026-10-30", to: "2026-10-31", lines: [], orders: [], adSpend: [] },
+      live: data,
+      liveName: "Main",
+      periods: [{ from: "2026-01-01", name: "Main", data }],
+      against: "then",
+      extras: [],
+      today: "2026-11-30",
+    }),
+  ) as Record<string, unknown> & { headline: Headline };
+
 describe("actualCmlPayload withholding", () => {
-  it("hides CML, COGS and every margin when the range has an uncosted unit, though the days with ads are costed", () => {
-    const r = computeActual(facts(1), data, plan);
-    const covered = computeActual({ ...facts(1), to: "2026-11-01", lines: facts(1).lines.slice(0, 1), orders: facts(1).orders.slice(0, 1) }, data, plan);
-    expect(r.complete).toBe(false);
-    expect(covered.complete).toBe(true);
-    const out = actualCmlPayload(r, { id: "v", name: "V" }, null, [], { m: covered, missing: ["2026-11-02"] });
-    expect(out.cml).toBeNull();
-    expect(out.cogs).toBeNull();
-    expect(out.cogs_pct).toBeNull();
-    expect(out.margins).toMatchObject({ cml_margin: null, cogs_pct: null, ad_pct: null });
+  it("hides CML and every share when the range has an uncosted unit, though the days with ads are costed", () => {
+    const out = run(1);
+    expect(out.complete).toBe(false);
+    expect(out.headline.days_without_ads).toEqual(["2026-11-02"]);
+    expect(out.headline.cml.actual).toBeNull();
+    expect(out.headline.cml_pct.actual).toBeNull();
+    expect(out.headline.cogs_pct.actual).toBeNull();
   });
 
-  it("shows them once every unit has a cost, with the page's orders vs plan", () => {
-    const r = computeActual(facts(0), data, plan);
-    const out = actualCmlPayload(r, { id: "v", name: "V" }, { id: plan.id, name: plan.name });
-    expect(out.cml).not.toBeNull();
-    expect((out.margins as { cml_margin: number | null }).cml_margin).not.toBeNull();
-    expect(out.product_orders).toBe(5);
+  it("shows them once every unit has a cost, beside the plan", () => {
+    const out = run(0);
+    expect(out.complete).toBe(true);
+    expect(out.headline.orders.actual).toBe(5);
+    // The day without ads stays out of the margins: 1000 − 300 − 20 USD.
+    expect(out.headline.cml.actual).toBeCloseTo(1000 - 300 - 20 * data.settings.usdToSar, 2);
+    expect(out.headline.cml_pct.plan).not.toBeNull();
   });
 });

@@ -297,7 +297,7 @@ describe("Pacing board — the Table CSV writes the display currency (B-17)", ()
     const html = renderToStaticMarkup(
       createElement(PacingBoard, {
         from: "2026-09-01", to: "2026-09-30", title: "Sep 1 – Sep 30",
-        rows: board.platforms, totalRows: board.platforms.length,
+        rows: board.platforms, totalRows: board.platforms.length, unplanned: new Set<string>(),
         counts: trackerCounts(board.platforms),
         board: "table", rank: "plan", group: "platform", offPace: false,
         onBoard: () => {}, onRank: () => {}, onGroup: () => {}, onBehind: () => {},

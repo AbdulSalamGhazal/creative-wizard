@@ -307,7 +307,7 @@ describe("the registry", () => {
         "ps-compare",
         "ps-actual-open",
         "ps-actual-products",
-        "ps-actual-plan",
+        "ps-results-periods",
         // Campaigns above ad sets (2026-11): the Campaigns list, and a
         // campaign page's two tables. ("campaigns" is the AD SETS list.)
         "parent-campaigns",

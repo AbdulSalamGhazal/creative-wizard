@@ -117,12 +117,12 @@ export const TABLE_KEYS = {
   PS_PLAN_BREAKDOWN: "ps-plan-breakdown",
   /** Pricing → the setup menu → Compare setups. */
   PS_COMPARE: "ps-compare",
-  /** Pricing → Actual, open orders by payment method. */
+  /** Pricing → Results, the orders still open, by day. */
   PS_ACTUAL_OPEN: "ps-actual-open",
-  /** Pricing → Actual, how we sold: product and what it sold as. */
+  /** Pricing → Results, by product. */
   PS_ACTUAL_PRODUCTS: "ps-actual-products",
-  /** Pricing → Actual, plan and actual side by side. */
-  PS_ACTUAL_PLAN: "ps-actual-plan",
+  /** Pricing → Results, by day, week or month. */
+  PS_RESULTS_PERIODS: "ps-results-periods",
 } as const;
 
 export type TableKey = (typeof TABLE_KEYS)[keyof typeof TABLE_KEYS];

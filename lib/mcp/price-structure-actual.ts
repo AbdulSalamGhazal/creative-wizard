@@ -1,12 +1,13 @@
-import { marginOf, productOrdersPace, type ActualResult, type BridgeStep, type DayCml, type Money, type OpenDay } from "@/price-structure/actual/engine";
+import type { ActualResult, BridgeStep, Money, OpenDay } from "@/price-structure/actual/engine";
+import type { PlanSide } from "@/price-structure/actual/planned";
+import type { Figure, results } from "@/price-structure/actual/results";
 
 /**
  * The `get_actual_cml` payload (2026-11-27, user decision: the user's Claude
- * reads actual CML). A pure projection of the SAME `computeActual` result the
- * Pricing · CML page and Plan · vs actual draw — no arithmetic here beyond rounding — so the
- * tool and the page can never state two numbers. CML is WITHHELD (null, with
- * the reason) exactly when the page shows "Incomplete": a delivered or open
- * unit has no cost, or an order carries no products.
+ * reads actual CML). A pure projection of what Pricing · Results draws
+ * (`results`) — no arithmetic here beyond rounding — so the tool and the page
+ * can never state two numbers. CML and every share are WITHHELD (null, with
+ * the reason) exactly when the page shows "Incomplete".
  */
 
 const BRIDGE_KEYS: Record<BridgeStep["key"], string> = {
@@ -24,6 +25,8 @@ const BRIDGE_KEYS: Record<BridgeStep["key"], string> = {
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
+const r4n = (v: number | null | undefined) => (v === null || v === undefined ? null : r4(v));
+const r2n = (v: number | null | undefined) => (v === null || v === undefined ? null : r2(v));
 
 function money(m: Money) {
   return {
@@ -49,154 +52,110 @@ function openDay(d: Omit<OpenDay, "day">) {
   };
 }
 
-export function actualCmlPayload(
-  r: ActualResult,
-  version: { id: string; name: string },
-  plan: { id: string; name: string } | null,
-  days: readonly DayCml[] = [],
-  /**
-   * The same engine over the days whose ads are uploaded (2026-12-05): every
-   * margin is read from it, as both pages do. Absent = every day has its ads.
-   */
-  covered: { m: ActualResult; missing: readonly string[] } = { m: r, missing: [] },
-): Record<string, unknown> {
-  const withheld = !r.complete;
-  const m = covered.m;
-  // The page hides every margin while ANY sold unit in the RANGE has no cost
-  // (2026-12-06); the MCP withholds exactly what the page hides.
-  const mWithheld = withheld || !m.complete;
-  const pct = (v: number | null) => (v === null || mWithheld ? null : r4(v));
-  const marginByKey = new Map(m.products.map((p) => [p.key, p.margin]));
-  const cmpById = new Map(m.planCompare.map((c) => [c.id, c]));
-  const planMargin = m.plan ? marginOf(m.plan.netRevenue, m.plan.cogs, m.plan.adSpend, m.plan.cml).cml : null;
+const side = (p: PlanSide) => ({
+  orders: r2(p.placed),
+  delivered: r2(p.delivered),
+  net_revenue: r2(p.netRevenue),
+  cogs: r2(p.cogs),
+  ad_spend: r2(p.adSpend),
+  extra_costs: r2(p.extraCosts),
+  cml: r2(p.cml),
+});
+
+export function actualCmlPayload({ model, all: r, covered, planned }: ReturnType<typeof results>): Record<string, unknown> {
+  const withheld = model.withheld !== null;
+  const hide = (v: number) => (withheld ? null : r2(v));
+  const share = (v: number | null | undefined) => (withheld ? null : r4n(v));
+  const figure = (f: Figure, round: (v: number | null) => number | null) => ({ actual: round(f.value), plan: round(f.plan), period_before: round(f.prev) });
+  const row = new Map(r.products.map((p) => [p.key, p]));
+  const f = model.figures;
+  const sharing = (a: ActualResult["adSharing"][number]) => ({
+    library_product: a.productName,
+    spend: r2(a.spend),
+    by: a.by,
+    shared_by: a.parts.map((x) => ({ product: x.name, share: r4(x.share), spend: r2(x.spend) })),
+  });
   return {
-    margins: {
-      days_without_ads: covered.missing,
-      cml_margin: pct(m.cmlPct),
-      cogs_pct: pct(m.cogsPct),
-      ad_pct: pct(m.adPct),
-      extra_costs_pct: pct(m.extraPct),
-      plan_cml_margin: planMargin === null ? null : r4(planMargin),
-    },
-    needs_adjusting_most: r.planCompare.find((c) => c.id === r.needsAdjusting)?.name ?? null,
     currency: "SAR, before VAT (store totals marked incl_vat include it)",
-    version: { id: version.id, name: version.name },
-    plan: plan ? { id: plan.id, name: plan.name } : null,
-    days: r.days,
-    complete: r.complete,
-    incomplete_because: withheld
+    headline: {
+      cml_pct: figure(f.cmlPct, r4n),
+      net_revenue: figure(f.netRevenue, r2n),
+      cogs_pct: figure(f.cogsPct, r4n),
+      ad_pct: figure(f.adPct, r4n),
+      extra_costs_pct: figure(f.extraPct, r4n),
+      cml: figure(f.cml, r2n),
+      orders: figure(f.orders, r2n),
+      days_without_ads: model.missingAds,
+    },
+    plan_from: { compared_with: model.against === "then" ? "the setup live on each day" : "the current live setup on every day", setups: model.setups },
+    ad_spend_shared_by: model.adShareMode === "revenue" ? "revenue" : "advertising",
+    complete: !withheld,
+    incomplete_because: model.withheld
       ? {
-          uncosted_units: r.uncostedUnits,
-          uncosted_products: r.uncostedProducts,
-          orders_without_products: r.ordersWithoutProducts,
+          uncosted_units: model.withheld.units,
+          uncosted_products: model.withheld.products,
+          orders_without_products: model.withheld.ordersWithoutProducts,
         }
       : null,
-    cml: withheld ? null : r2(r.cml),
-    cml_settled: withheld ? null : r2(r.settledCml),
-    cml_expected: withheld ? null : r2(r.expectedCml),
-    cml_pct: withheld || r.cmlPct === null ? null : r4(r.cmlPct),
-    net_revenue: r2(r.netRevenue),
-    cogs: withheld ? null : r2(r.cogs),
-    ad_spend: r2(r.adSpend),
-    ad_spend_usd: r2(r.adSpendUsd),
-    extra_costs: { total: r2(r.extraCosts), items: r.extraCostRows.map((c) => ({ name: c.name, spend: r2(c.spend) })) },
-    cogs_pct: withheld || r.cogsPct === null ? null : r4(r.cogsPct),
-    ad_pct: r.adPct === null ? null : r4(r.adPct),
-    orders: r.counts,
-    waterfall: {
+    whole_range: {
+      cml: hide(r.cml),
+      cml_settled: hide(r.settledCml),
+      cml_expected: hide(r.expectedCml),
+      cogs: hide(r.cogs),
+      ad_spend: r2(r.adSpend),
+      ad_spend_usd: r2(r.adSpendUsd),
+      extra_costs: { total: r2(r.extraCosts), items: r.extraCostRows.map((c) => ({ name: c.name, spend: r2(c.spend) })) },
       store_total_incl_vat: r2(r.storeTotalInclVat),
       vat: r2(r.vat),
       lost: r2(r.lostNet),
-      open_expected_to_fail: r2(r.openFailNet),
-      uploaded_expected_to_fail: r2(r.uploadedFailNet),
+      open_expected_to_fail: r2(r.openFailNet + r.uploadedFailNet),
       net_revenue: r2(r.netRevenue),
-      cogs: withheld ? null : r2(r.cogs),
-      ad_spend: r2(r.adSpend),
-      extra_costs: r2(r.extraCosts),
-      cml: withheld ? null : r2(r.cml),
+      shipping_and_cod_fees: r2(r.fees),
+      orders_without_products_net: r2(r.withoutProductsNet),
+      plan: planned ? side(planned.total) : null,
     },
-    shipping_and_cod_fees: r2(r.fees),
-    orders_without_products_net: r2(r.withoutProductsNet),
-    // The brand's ONE delivery rate (Configuration → Brands) and the order
-    // days it still projects onto (2026-12-05, `openDays`).
+    orders: r.counts,
     delivery_rate: r4(r.deliveryRate),
-    open_orders: {
-      ...openDay(r.openTotal),
-      by_order_day: r.open.map((d) => ({ day: d.day, ...openDay(d) })),
-    },
-    products: r.products.map((p) => ({
+    open_orders: { ...openDay(r.openTotal), by_order_day: r.open.map((d) => ({ day: d.day, ...openDay(d) })) },
+    by_day: model.days.map((d) => ({
+      day: d.day,
+      orders: d.orders,
+      net_revenue: r2(d.netRevenue),
+      cogs: d.complete ? r2(d.cogs) : null,
+      ad_spend: r2(d.adSpend),
+      extra_costs: r2(d.extraCosts),
+      cml: d.complete ? r2(d.cml) : null,
+      cml_pct: d.complete && d.netRevenue > 0 ? r4(d.cml / d.netRevenue) : null,
+      ads_uploaded: d.adsUploaded,
+      plan: d.plan ? { net_revenue: r2(d.plan.netRevenue), cml: r2(d.plan.cml), cml_pct: d.plan.netRevenue > 0 ? r4(d.plan.cml / d.plan.netRevenue) : null } : null,
+    })),
+    products: model.products.map((p) => ({
+      product: p.name,
+      orders: r2(p.orders),
+      orders_planned: r2n(p.planOrders),
+      net_revenue: r2(p.revenue),
+      net_revenue_planned: r2n(p.planRevenue),
+      cogs_pct: share(p.margin.cogs),
+      ad_pct: share(p.margin.ads),
+      cml_pct: share(p.margin.cml),
+      cml_pct_planned: r4n(p.planMargin?.cml),
+      cml: hide(p.cml),
+      sold_as: p.buckets.map((b) => ({ as: b.label, orders: r2(b.orders), share: r4(b.share), plan_share: r4n(b.planShare) })),
+    })),
+    sold_but_not_planned: model.notInPlan,
+    // Per Store product: its SKUs, units and money, where several count toward one planned product.
+    store_products: [...row.values()].map((p) => ({
       product: p.name,
       skus: p.skus,
       unassigned: p.unassigned,
       plan_product: p.planProduct?.name ?? null,
       ...money(p),
       ad_spend: r2(p.adSpend),
-      cml: withheld ? null : r2(p.cml),
-      margin: (() => {
-        const mg = marginByKey.get(p.key);
-        return mg ? { cml: pct(mg.cml), cogs: pct(mg.cogs), ads: pct(mg.ads) } : null;
-      })(),
-      sold_as: p.buckets.map((b) => ({
-        as: b.label,
-        share: r4(b.share),
-        plan_share: b.planShare === null ? null : r4(b.planShare),
-        ...money(b),
-      })),
+      cml: hide(p.cml),
     })),
-    ad_spend_not_tied: r.adsNotTied.map((a) => ({ library_product: a.productName, spend: r2(a.spend) })),
-    ad_spend_sharing: r.adSharing.map((a) => ({
-      library_product: a.productName,
-      spend: r2(a.spend),
-      by: a.by,
-      shared_by: a.parts.map((x) => ({ product: x.name, share: r4(x.share), spend: r2(x.spend) })),
-    })),
-    // The page's "Orders vs plan": one order per product per order.
-    product_orders: productOrdersPace(r).placed,
-    orders_vs_plan: ((p) => (p === null ? null : r4(p)))(productOrdersPace(r).pace),
-    plan_over_same_days: r.plan
-      ? {
-          orders: r2(r.plan.placed),
-          delivered: r2(r.plan.delivered),
-          net_revenue: r2(r.plan.netRevenue),
-          cogs: r2(r.plan.cogs),
-          ad_spend: r2(r.plan.adSpend),
-          cml: r2(r.plan.cml),
-        }
-      : null,
-    by_day: days.map((d) => ({
-      day: d.day,
-      orders: d.placed,
-      net_revenue: r2(d.netRevenue),
-      cogs: r2(d.cogs),
-      ad_spend: r2(d.adSpend),
-      extra_costs: r2(d.extraCosts),
-      cml: d.complete ? r2(d.cml) : null,
-      cml_margin: d.complete && d.margin !== null ? r4(d.margin) : null,
-      ads_uploaded: d.adsUploaded,
-    })),
-    plan_vs_actual: r.planCompare.map((c) => ({
-      plan_product: c.name,
-      store_products: c.storeProducts,
-      plan: { orders: r2(c.plan.placed), delivered: r2(c.plan.delivered), net_revenue: r2(c.plan.netRevenue), ad_spend: r2(c.plan.adSpend), cml: r2(c.plan.cml) },
-      actual: {
-        orders: r2(c.actual.placed),
-        delivered: r2(c.actual.delivered),
-        net_revenue: r2(c.actual.netRevenue),
-        ad_spend: r2(c.actual.adSpend),
-        cml: withheld ? null : r2(c.actual.cml),
-      },
-      orders_vs_plan: c.pace === null ? null : r4(c.pace),
-      share_of_orders: { plan: r4(c.planShare), actual: r4(c.actualShare) },
-      cml_margin: { plan: cmpById.get(c.id)?.planMargin ?? c.planMargin, actual: pct(cmpById.get(c.id)?.actualMargin ?? null) },
-      orders_by_sold_as: c.buckets.map((b) => ({
-        as: b.label,
-        plan: r2(b.planPlaced),
-        actual: r2(b.actualPlaced),
-        plan_share: r4(b.planShare),
-        actual_share: r4(b.actualShare),
-      })),
-    })),
-    plan_bridge: r.bridge ? r.bridge.map((s) => ({ step: BRIDGE_KEYS[s.key], value: r2(s.value) })) : null,
-    plan_bridge_unavailable: r.bridgeUnavailable,
+    ad_spend_not_tied: covered.adsNotTied.map((a) => ({ library_product: a.productName, spend: r2(a.spend) })),
+    ad_spend_sharing: model.adShareMode === "ads" ? r.adSharing.map(sharing) : [],
+    plan_bridge: model.bridge ? model.bridge.map((s) => ({ step: BRIDGE_KEYS[s.key], value: r2(s.value) })) : null,
+    plan_bridge_unavailable: model.bridgeUnavailable,
   };
 }

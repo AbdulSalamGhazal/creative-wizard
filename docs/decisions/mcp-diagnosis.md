@@ -283,6 +283,13 @@ sell at, and what does it leave?" has one answer, so the setup joined the MCP
 setup, or of a scenario by name. `get_actual_cml` now reads the live setup when
 no `version` is named. A member's private trial is never read.
 
+**2026-12-25 (later) — both follow the pages.** `get_actual_cml` returns the
+Results page's own model (`pricingResults`): the plan at the time, or the
+current plan. It no longer takes a scenario, because Results compares with
+what was live. `get_pricing_setup` carries the plan's dates, totals and shares,
+and `get_budget` says which days are not planned (`not_planned_days`). Whether
+Budget still matches a committed plan is readable from the two.
+
 ### Security round of the system audit (2026-12-06)
 
 - **Body caps on `/api/mcp`.** The pinned SDK (1.26, held exactly by

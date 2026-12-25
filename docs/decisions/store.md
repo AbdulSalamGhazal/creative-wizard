@@ -83,7 +83,7 @@
   when on. A rate's previous value is shown as itself ("23.0% before"), never
   as a % change of a %.
 - **No profit on Insights** (user decision 2026-12-24: "It's not in its
-  place"). It lives in the order panel, Pricing · CML and the MCP. The tiles
+  place"). It lives in the order panel, Pricing · Results and the MCP. The tiles
   are orders · revenue · revenue kept · AOV · delivery rate · cancelled or
   returned · returning.
 - **Delivery rate = delivered ÷ (delivered + cancelled + returned + on the
@@ -336,7 +336,7 @@
   columns of the same grid. **"Ads from"** (2026-12-04): each product names
   the Library products whose ad spend it carries (`store_product_ad_links`);
   a Library product on several products is split by their net revenue in
-  the range (Pricing · CML); the page warns about Library products with
+  the range (Pricing · Results); the page warns about Library products with
   spend that no product claims. **The same links from the ads side** is the
   page's second view, **Ad costs** (`?view=ads`, 2026-12-24): one row per
   advertised product, who carries it, each share and its money over the last
@@ -346,7 +346,7 @@
   for the preview, CML and the MCP. Changing a list from the product's side
   clears that advertised product's percentages (they no longer add up); a
   merge sums them. **"Plan product"** (2026-12-04): each
-  product names the Pricing product it counts toward on Plan · vs actual
+  product names the Pricing product it counts toward on Pricing · Results
   (`store_products.plan_product_id`, a Pricing product id — the documents
   are jsonb, so no FK; offered from every version's products, shown only to
   those who can open Pricing; a link the open version lacks falls back to the
@@ -359,7 +359,7 @@
   the MCP reports COGS and profit over the costed units and counts the rest
   as `units_without_cost`. Pricing's per-version unit costs are NOT read —
   that module has no current version and keys products its own way. The
-  other direction exists since 2026-11-27: Pricing · CML READS the
+  other direction exists since 2026-11-27: Pricing · Results READS the
   orders, lines and Product costs through this module's own fragments
   (`lineProductKey`, `lineUnitCost`, `attrNum`, `IS_LOST_SQL`) —
   price-structure.md. **Open question (2026-11-27):** a line total is "what

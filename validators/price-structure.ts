@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { adShareModeEnum } from "@/lib/enums";
+import { PLAN_AGAINST } from "@/price-structure/actual/results";
 import { versionDataSchema } from "@/price-structure/schema";
 import { VERSION_NAME_MAX, VERSION_NOTES_MAX } from "@/price-structure/limits";
 
@@ -54,10 +56,13 @@ export const saveTrialSchema = z.object({ versionId: z.string().uuid(), base: ve
 
 export type CreateVersionInput = z.infer<typeof createVersionSchema>;
 
-// ── Pricing · Actual (2026-11-27) ───────────────────────────────────────────
+// ── Pricing · Results (2026-12-25; was Actual, then CML) ─────────────────────
 
-/** The Actual page's URL: a range like every range page; a bad value falls back. */
-export const actualParamsSchema = z.object({
+/** The page's URL: a range like every range page, and which plan it is held to; a bad value falls back. */
+export const resultsParamsSchema = z.object({
   from: z.string().date().optional().catch(undefined),
   to: z.string().date().optional().catch(undefined),
+  against: z.enum(PLAN_AGAINST).catch("then"),
 });
+
+export const adShareModeSchema = z.object({ mode: z.enum(adShareModeEnum) });

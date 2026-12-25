@@ -173,7 +173,7 @@ describe("an entity gets comments only on its own page (2026-11-07)", () => {
       "/uploads",
       "/activity",
       "/library/Ad-One/extra",
-      "/price-structure/cml",
+      "/price-structure/results",
       "/landing-pages",
       "/landing-pages/ramadan/extra",
     ]) {

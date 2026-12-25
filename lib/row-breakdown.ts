@@ -44,3 +44,12 @@ export function periodLabel(by: PeriodBreakdown, key: string): string {
   const [y, m] = key.split("-");
   return `${MONTHS[Number(m) - 1] ?? m} ${y}`;
 }
+
+/** The first day of the period a day falls in — a period row's key. */
+export function periodStart(by: PeriodBreakdown, day: string): string {
+  if (by === "day") return day;
+  if (by === "month") return `${day.slice(0, 7)}-01`;
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.toISOString().slice(0, 10);
+}

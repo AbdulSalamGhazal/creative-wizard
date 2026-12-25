@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { actualBlends, blend, planLines, roasFor } from "./blend";
+import { actualBlends, blend, roasFor } from "./blend";
+import { planLines } from "./plan";
 import { evaluateOffer } from "./evaluate";
 import { goalSeek } from "./goal-seek";
 import { overallStatus, statusAgainst } from "./metrics";

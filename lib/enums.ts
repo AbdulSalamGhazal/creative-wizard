@@ -91,3 +91,12 @@ export const brandColorEnum = [
   "purple",
 ] as const;
 export type BrandColorKey = (typeof brandColorEnum)[number];
+
+/**
+ * How Pricing · Results shares ad spend over the products sold
+ * (`accounts.ad_share_mode`, 2026-12-25): by each one's net revenue (the
+ * default), or as Advertising has it — the creative's product, through
+ * Store → Products → Ad costs. The brand's total never moves with it.
+ */
+export const adShareModeEnum = ["revenue", "ads"] as const;
+export type AdShareMode = (typeof adShareModeEnum)[number];

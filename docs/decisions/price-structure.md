@@ -3,10 +3,10 @@
 The module that replaces the marketing team's standalone offer-pricing tool
 (2026-11): the price structure of every product and offer (customer pays →
 net revenue → COGS → marketing → **Clean Money Left**), the ROAS each offer
-and each sales mix needs for the team's targets A and B, a plan-vs-actual
-check for a past period, and one **live setup** per brand with any number of
-saved **scenarios** beside it. Pages: **Lab** · Plan · CML (user, 2026-12-25;
-CML becomes Results, and Plan is rebuilt, in that round's step 2). Routes
+and each sales mix needs for the team's targets A and B, the real results
+beside the plan, and one **live setup** per brand with any number of
+saved **scenarios** beside it. Pages, in this order (user, 2026-12-25):
+**Results** · **Lab** · **Plan**. Routes
 under `/price-structure`; its own tables (`ps_*`), actions, engine and
 component folder; three grants (view · edit · make live).
 
@@ -111,11 +111,14 @@ so links and comment anchors keep resolving).
   which is open. Sidebar links inside the
   module carry `?v=` like Budget's `?month=` (`CARRIED_PARAMS`). The old
   Overview, Products & offers, Targets and Versions URLs 308 to the Lab,
-  keeping `?v=` and the product and offer.
+  keeping `?v=` and the product and offer; CML, Actual and Plan · vs actual
+  308 to Results.
 - **The module imports nothing from other modules' code or tables — except
-  CML and Plan · vs actual, which READ the Store and the Ads** (2026-11-27, user
+  Results, which READS the Store and the Ads** (2026-11-27, user
   request: "enhance the price module so it can see the data from the store
-  module"). Only `db/queries/price-structure-actual.ts` crosses the line, and
+  module")**, and Plan, which reads Budget** (its extra costs and targets; the
+  one write between them is "Commit to Budget", which is BUDGET's action and
+  writer — below). For the Store and the Ads only `db/queries/price-structure-actual.ts` crosses the line, and
   only to read `store_orders`, `store_order_items`, `store_product_costs`,
   `store_products` (its SKUs, "Ads from" and "Plan product" links)
   (through the Store's own `lineProductKey` / `lineUnitCost` / `IS_LOST_SQL`,
@@ -152,7 +155,7 @@ so links and comment anchors keep resolving).
   filter), × the brand's USD → SAR (Configuration → Brands). **Budget's extra
   costs lower the real CML too** (2026-12-24, user decision): each counts on its
   own days once they come, whole-brand and never spread over products, as its
-  own line on the page and in Plan · vs actual. The engine (`price-structure/actual/
+  own line on Results. The engine (`price-structure/actual/
   engine.ts`) is pure; the page shows only what it returns.
 - **An order's money splits by Salla's own identity** (verified on a real
   order 2026-11-27): total = sub_total − discount + shipping + COD fee + VAT,
@@ -188,16 +191,14 @@ so links and comment anchors keep resolving).
   its VAT back before it is compared (comparing a before-VAT net with them
   read every full-price sale as "About 15% off"). The SQL bracket and the TS
   one share `MAX_BRACKET` (test-pinned).
-- **Percent first** (user decisions 2026-12-05): both pages lead with the
+- **Percent first** (user decisions 2026-12-05): Results leads with the
   CML MARGIN (CML ÷ net revenue), never the SAR volume; COGS and ads are
   shares of the same net revenue, so the three add up to 100%. **Days with
   no ad spend uploaded** (the range has spend, the day has none —
   `daysWithoutAds`) are left out of EVERY margin and shown hollow on the
   daily chart, with a callout; SAR totals and orders still count every day.
-  **"Needs adjusting most"** on Plan · vs actual is the planned product
-  furthest behind its planned orders (`needsAdjusting`), nothing else; the
-  table is one row per product, worst first, and "Break down by offer"
-  opens each into how it sold.
+  The product table is one row per product by revenue (user: "just list them
+  by the most revenue"), each opening into how it sold.
 - **The plan meets the actual by the product Pricing picked, then the "Plan
   product" link, else by NAME, and by BUCKET** (2026-12-04; `pickedPlanProduct`,
   2026-12-24): a store product counts toward the Pricing product
@@ -214,28 +215,56 @@ so links and comment anchors keep resolving).
   product's name; with none, the ones whose Pricing product has that name
   (audit, 2026-12-05, user decision: split the same way — it had gone whole
   to the biggest seller); else "not tied", still in the total CML. A linked
-  product that sold nothing still meets the plan through its "Plan product"
-  (its spend had dropped out of Plan · vs actual).
-- **Two pages, two jobs** (user decisions 2026-12-04): **CML**
-  (`/price-structure/cml`, "Actual" until then; the old URL 308s to it) is
-  the real CML of a range — a Net revenue tile first (the expected part ·
-  of all sales after VAT under it; 2026-12-09) and the margin tiles, CML margin by day (bars; the
-  active plan's margin as a dashed line; a product filter), where each
-  product's revenue goes (COGS · ads · CML, the plan's margin a tick), the
-  by-product table, the store
-  total → CML waterfall, open orders. **Plan · vs actual** (the Plan page's
-  toggle) holds the plan against the store: the plan scaled FLAT per day
-  (orders per day × the range's days), per Pricing product and per way it
-  sold, then the bridge. The CSV "actual periods" UI is gone (live data
-  replaced it); `data.actuals` stays in the document schema, unread by the
-  UI. An order of two products counts once per product on vs actual, as the
-  plan counts orders — and an order's colours of ONE product are one order
-  of their summed units (Black ×1 + White ×1 = one order in "2+ units").
-  "Orders vs plan" is `productOrdersPace`, read by the page and the MCP.
-  **CML is withheld while ANY sold unit in the RANGE has no cost**: the
-  callout, the tiles' SAR captions, the product rows, the waterfall and
-  every MCP margin go together. Margin totals on no net revenue are null
-  ("—"), never 0%.
+  product that sold nothing still meets the plan through its "Plan product".
+  This whole paragraph on ad spend applies only when the brand takes ads
+  "From Advertising" — next.
+- **Ads are shared between products BY REVENUE unless the brand says
+  otherwise** (user decision 2026-12-25: "make it optional. So the default is
+  by revenue"). `accounts.ad_share_mode` (`revenue` · `ads`,
+  `adShareModeEnum`), switched on Results by anyone who may edit Pricing,
+  audited, read by Results and the MCP. It moves money between PRODUCTS only:
+  the brand's ad spend and CML are the same either way (pinned).
+- **Results is one page, worked out on the server** (`/price-structure/results`,
+  `pricingResults` → `price-structure/actual/results.ts`; user decisions
+  2026-12-25). It merges CML and Plan · vs actual: CML % and net revenue
+  first, the plan beside each figure (better blue, worse amber), COGS and
+  marketing shares, CML SAR and orders; CML % by day with the plan dashed;
+  a table by day, week or month; the products; "Why it differs from the plan",
+  one sentence naming the biggest reason that pushed the same way, over the
+  steps from the planned CML to the real one; and one closed section for VAT,
+  lost and open orders. It has no setup picker.
+  - **Each day is held against the setup that was LIVE that day**
+    (`ps_live_periods`; days before the first record use the first one), over
+    that setup's own plan dates; "Current plan" (`?against=now`) reads the
+    same past days against today's live plan instead. Only days up to today
+    count, on both sides.
+  - An order of two products counts once per product row, as the plan counts
+    orders, and once in the Orders figure. An order's colours of ONE product
+    are one order of their summed units.
+  - **CML is withheld while ANY sold unit in the RANGE has no cost**: the
+    figures, the rows, the reasons and every MCP margin go together. Margins
+    on no net revenue are null ("—"), never 0%.
+- **A setup has ONE plan, with real dates** (user decisions 2026-12-25;
+  `engine/plan.ts`, `engine/shares.ts`). It starts from orders (a day, week or
+  month) or from a revenue goal, and its ad spend comes from the offers or
+  from the CML it must keep — then the plan says what is left for ads. Shares
+  go to products, then to each product's offers; a row can take a typed
+  number of orders instead. Shares that don't add up are shown and fixed by one
+  button, never silently. "Other products" is one line of expected revenue and
+  CML %. No dates = 30 days, and no extra costs. **CML carries Budget's extra
+  costs for the plan's dates** (user: "CML must consider ALL costs"),
+  `planExtraPerDay`. Setups that still hold more than one plan keep them: each
+  offers "Save as scenario" or "Remove", and nothing drops one by itself.
+- **"Commit to Budget" is the only way a plan reaches Budget** (user
+  decisions 2026-12-25): pressed, previewed month by month, confirmed; needs
+  `budget.manage`; refused for a private trial, a plan with no dates, one that
+  sells nothing, or one over 6 months. It sends the plan's revenue incl. VAT
+  and its AD spend (extra costs already live in Budget). The rules of the
+  write are Budget's (budget.md, "A commit from Pricing"). **After it, Budget
+  wins**: Plan shows "In Budget", or "Budget no longer matches" with both
+  numbers, and changes nothing. `ps_versions.committed_at` says only that a
+  setup was ever committed; the match itself is computed (`sameTotals`),
+  never stored.
 - **The days add up to the range** (`dailyCml`): each day is the same engine
   over that day's orders and that day's spend; shared ad spend splits by the
   RANGE's net revenue, and the RANGE's rows stand in on a day a product sold
@@ -247,12 +276,9 @@ so links and comment anchors keep resolving).
   and logged a "settings" line (audit, 2026-12-05).
 - **The MCP reads the CML and the setup** (CML: user decision 2026-11-27,
   reopening 2026-11-11; the setup: 2026-12-25). `get_actual_cml` runs the
-  page's own facts and `computeActual` against a setup's active plan (named,
-  else the LIVE one), gated on `price_structure.view`, and withholds CML
-  exactly when the page says "Incomplete"; it carries `by_day` and
-  `plan_vs_actual` (2026-12-04), the two pages' numbers, and since 2026-12-05
-  their margins (`margins`, each product's `margin`, `needs_adjusting_most`,
-  `ads_uploaded` per day), read over the same days the pages read them.
+  Results page's own `pricingResults` (plan at the time, or the current plan),
+  gated on `price_structure.view`, and withholds CML
+  exactly when the page says "Incomplete".
   `get_pricing_setup` reads one setup (live by default): targets, products,
   offers and the plan, from the pages' own `evaluateAll` and `blend`. Both
   files in `lib/mcp/` are projections, never new math; a trial is never read.
@@ -283,7 +309,7 @@ so links and comment anchors keep resolving).
   `db/queries/fx.ts` and `db/queries/delivery-rate.ts`); VAT is always Saudi
   15% with prices including it (`FIXED_VAT`). Every read of a version
   (`db/queries/price-structure.ts`: get, list, poll, save) replaces all four
-  `settings` keys, joined on the same read, so the plan model, Pricing · CML
+  `settings` keys, joined on the same read, so the plan model, Results
   and the MCP read one rate per brand and no version can move the CML. There
   is no Settings drawer and no Settings button. The document keeps the keys
   only so old documents and exports still parse — nothing reads what it
@@ -291,6 +317,17 @@ so links and comment anchors keep resolving).
   is the offer's, not a setting).
 
 ## History and rationale
+
+- **2026-12-25 (step 2) — Results, a dated plan, Commit to Budget.** CML and
+  Plan · vs actual answered one question from two pages, and the plan was a
+  number of orders a day with no dates, so "1 million at 40% CML: what can I
+  spend?" had no answer. The plan now starts from what the user knows and ends
+  in a revenue target and a spend target, and one press carries both to Budget.
+  The user first wanted ads shared by revenue only, then asked for the switch.
+  Refused: a CML goal per product, sorting products by who is furthest behind.
+  Dropped with the user's yes: the offer-ROAS chart and several plans in one
+  setup. The cost shares card folded into the tiles and the riyal bars.
+  Migration `pricing_plan_and_unplanned_days`, additive.
 
 - **2026-12-25 — the Lab, and one live setup with scenarios** (cleanup round,
   the user's answers to the Pricing list). Overview, Products & offers and

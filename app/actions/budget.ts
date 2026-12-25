@@ -14,6 +14,7 @@ import {
   monthStartIso,
   planSeriesSourceOf,
   revenueFromRoas,
+  round2,
   toBudgetObjective,
   validateWeight,
   type PlanDayCell,
@@ -21,21 +22,27 @@ import {
 } from "@/lib/budget";
 import {
   type BudgetPlanSnapshot,
+  COMMIT_MAX_MONTHS,
+  commitPlanSchema,
   copyPlanSchema,
   editPlanSchema,
   movePlanMoneySchema,
   planInputToSnapshot,
   planSchema,
+  previewCommitSchema,
   restoreRevisionSchema,
   savePlanSchema,
   snapshotToPlanInput,
 } from "@/validators/budget";
 import {
+  budgetPlansForMonths,
   copyBudgetMonth,
   getBudgetMonth,
   getPlanRevision,
+  getUsdToSarRate,
   listPlanRevisions,
   insertPlanRevision,
+  plannedMonths,
   replaceBudgetMonth,
   spentCells,
   type BudgetPlanInput,
@@ -45,6 +52,28 @@ import { composeEdit, splitPlanAt, type KeepMode, type OpenAmount } from "@/lib/
 import { netPlanOf, type CostablePlan } from "@/lib/budget-costs";
 import { extraCostsInRange } from "@/db/queries/budget-costs";
 import { applyPlanMove } from "@/lib/budget-move";
+import {
+  budgetDaysOf,
+  commitBaseOf,
+  commitSpans,
+  commitToMonth,
+  hasRest,
+  planTotals,
+  sameTotals,
+  splitOf,
+  splitOverSpans,
+  totalsOver,
+  type BudgetTotals,
+  type CommitPlan,
+  type CommitSpan,
+  type CommitSplit,
+  type RestChoice,
+} from "@/lib/budget-commit";
+import { requirePriceStructureAccess } from "@/lib/price-structure-access";
+import { getVersion, markCommitted, type VersionRow } from "@/db/queries/price-structure";
+import { plannedExtraDays } from "@/db/queries/price-structure-actual";
+import { computePlan, planDates, planExtraPerDay, planOf } from "@/price-structure/engine/plan";
+import { VERSION_GONE_MESSAGE } from "@/price-structure/messages";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { notifyRoutes } from "@/db/queries/notifications";
 import { usd } from "@/lib/format";
@@ -101,47 +130,58 @@ async function conflictSince(
  * (`replaceBudgetMonth`), its revision and its notification, then the
  * revalidation and the audit line.
  */
-async function persistPlan(input: {
+async function persistPlan(input: PlanWrite): Promise<void> {
+  const written = await db.transaction((tx) => writePlan(tx, input));
+  revalidateBudget();
+  await auditPlan(input, written);
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+interface PlanWrite {
   acct: string;
   userId: string;
   month: string;
   plan: BudgetPlanInput;
   note: string | null;
-  source: "editor" | "upload" | "delete";
+  source: "editor" | "upload" | "delete" | "pricing";
   beforeDelete?: BudgetPlanSnapshot | null;
   /** What the audit line says beyond the plan's own figures. */
   meta?: Record<string, unknown>;
-}): Promise<void> {
-  const { acct, userId, month, plan: toWrite, note, source, beforeDelete = null } = input;
-  const written = await db.transaction(async (tx) => {
-    if (beforeDelete) {
-      await insertPlanRevision(tx, acct, month, beforeDelete, "Before deletion", userId);
-    }
-    const plan = await replaceBudgetMonth(tx, acct, month, toWrite);
-    await insertPlanRevision(tx, acct, month, planInputToSnapshot(plan), note, userId);
-    // Inside the save's own transaction — see the notifications module rule.
-    await notifyRoutes(tx, acct, "budget.plan_saved", {
-      title: `${monthLabel(month)}'s budget plan was ${
-        source === "upload" ? "uploaded" : source === "delete" ? "deleted" : "saved"
-      }`,
-      body:
-        source === "delete"
-          ? `${note} — the previous plan is in Revisions.`
-          : note?.trim()
-            ? note.trim()
-            : `${plan.allocations.length} ${
-                plan.allocations.length === 1 ? "allocation" : "allocations"
-              }, ${usd(plan.allocations.reduce((sum, a) => sum + a.plannedSpend, 0))} planned${
-                plan.mode === "daily" ? ", day by day" : ""
-              }`,
-      href: `/budget/plan?month=${month}`,
-      actorUserId: userId,
-      entity: { type: "budget", id: monthStartIso(month) },
-    });
-    return plan;
-  });
+}
 
-  revalidateBudget();
+/** The plan, its revision and its notification, inside the caller's transaction. */
+async function writePlan(tx: Tx, input: PlanWrite): Promise<BudgetPlanInput> {
+  const { acct, userId, month, plan: toWrite, note, source, beforeDelete = null } = input;
+  if (beforeDelete) {
+    await insertPlanRevision(tx, acct, month, beforeDelete, "Before deletion", userId);
+  }
+  const plan = await replaceBudgetMonth(tx, acct, month, toWrite);
+  await insertPlanRevision(tx, acct, month, planInputToSnapshot(plan), note, userId);
+  // Inside the save's own transaction — see the notifications module rule.
+  await notifyRoutes(tx, acct, "budget.plan_saved", {
+    title: `${monthLabel(month)}'s budget plan was ${
+      source === "upload" ? "uploaded" : source === "delete" ? "deleted" : source === "pricing" ? "set from Pricing" : "saved"
+    }`,
+    body:
+      source === "delete"
+        ? `${note} — the previous plan is in Revisions.`
+        : note?.trim()
+          ? note.trim()
+          : `${plan.allocations.length} ${
+              plan.allocations.length === 1 ? "allocation" : "allocations"
+            }, ${usd(plan.allocations.reduce((sum, a) => sum + a.plannedSpend, 0))} planned${
+              plan.mode === "daily" ? ", day by day" : ""
+            }`,
+    href: `/budget/plan?month=${month}`,
+    actorUserId: userId,
+    entity: { type: "budget", id: monthStartIso(month) },
+  });
+  return plan;
+}
+
+async function auditPlan(input: PlanWrite, written: BudgetPlanInput): Promise<void> {
+  const { userId, month, note, source, beforeDelete = null } = input;
   await logAudit({
     action: AUDIT_ACTIONS.BUDGET_UPDATE,
     entityType: "budget",
@@ -228,6 +268,7 @@ export async function saveBudgetMonth(input: unknown): Promise<BudgetActionResul
         days: current.planDays,
         targetRoas: current.targetRoas,
         dayRevenue: current.dayRevenue,
+        unplannedDays: current.unplannedDays,
       });
       const [latest] = await listPlanRevisions(month, 1);
       if (!latest?.snapshot || !sameSnapshot(latest.snapshot, snapshot)) beforeDelete = snapshot;
@@ -254,6 +295,7 @@ export async function saveBudgetMonth(input: unknown): Promise<BudgetActionResul
       days,
       targetRoas,
       dayRevenue: null,
+      unplannedDays: parsed.data.unplannedDays,
     };
     await persistPlan({
       acct,
@@ -293,6 +335,7 @@ function sameSnapshot(a: BudgetPlanSnapshot, b: BudgetPlanSnapshot): boolean {
       mode: s.mode,
       roas: s.targetRoas,
       dayRevenue: s.dayRevenue?.map((v) => v.toFixed(2)) ?? null,
+      unplanned: [...s.unplannedDays].sort((x, y) => x - y),
     });
   return canon(a) === canon(b);
 }
@@ -399,6 +442,7 @@ async function planFromEdit(edit: {
   reserveSpendUsd: number;
   dayWeights: Array<{ day: number; weight: number }>;
   curveChanged: boolean;
+  unplannedDays: number[];
 }): Promise<{ ok: true; plan: BudgetPlanInput } | { ok: false; error: string }> {
   const { month, openFrom, keep } = edit;
   const monthDays = daysInMonth(monthStartIso(month));
@@ -416,6 +460,7 @@ async function planFromEdit(edit: {
         reserveSpendUsd: edit.reserveSpendUsd,
         dayWeights: weights,
         mode: "curve",
+        unplannedDays: edit.unplannedDays,
       },
     };
   }
@@ -443,6 +488,10 @@ async function planFromEdit(edit: {
       days: composed.days,
       targetRoas: null,
       dayRevenue: composed.dayRevenue,
+      unplannedDays: [
+        ...current.unplannedDays.filter((d) => d < openFrom),
+        ...edit.unplannedDays.filter((d) => d >= openFrom),
+      ],
     },
   };
 }
@@ -587,6 +636,7 @@ export async function moveBudgetMoney(input: unknown): Promise<BudgetActionResul
         weight,
       })),
       curveChanged: false,
+      unplannedDays: current.unplannedDays,
     });
     if (!composed.ok) return composed;
 
@@ -715,6 +765,7 @@ export async function restorePlanRevision(input: unknown): Promise<BudgetActionR
       days: plan.data.days,
       targetRoas: plan.data.targetRoas,
       dayRevenue: plan.data.dayRevenue,
+      unplannedDays: plan.data.unplannedDays,
     };
     await db.transaction(async (tx) => {
       const written = await replaceBudgetMonth(tx, acct, revision.month, restored);
@@ -757,11 +808,181 @@ export async function restorePlanRevision(input: unknown): Promise<BudgetActionR
   }
 }
 
+/** One month of a commit: its targets now, and after either choice for its other days. */
+export interface CommitMonthPreview extends CommitSpan {
+  /** The whole month in Budget today; null = no plan. */
+  now: BudgetTotals | null;
+  keep: BudgetTotals;
+  empty: BudgetTotals;
+  /** The days outside the plan hold a plan of their own, so there is a choice to make. */
+  hasRest: boolean;
+  /** Whose platform split it takes when it has none (YYYY-MM); null with none anywhere. */
+  splitFrom: string | null;
+  /** No split to take: the money waits in the reserve. */
+  toReserve: boolean;
+  baseRevisionId: string | null;
+}
+
+export interface CommitPreview {
+  from: string;
+  to: string;
+  total: BudgetTotals;
+  months: CommitMonthPreview[];
+}
+
+type CommitWork =
+  | { ok: false; error: string }
+  | { ok: true; version: VersionRow; from: string; to: string; total: BudgetTotals; months: Array<{ span: CommitSpan; write: (rest: RestChoice) => CommitPlan; preview: CommitMonthPreview }> };
+
+/** Everything a commit needs, read from what is SAVED: the setup's plan and Budget as it stands. */
+async function commitWork(acct: string, versionId: string): Promise<CommitWork> {
+  const version = await getVersion(acct, versionId);
+  if (!version) return { ok: false, error: VERSION_GONE_MESSAGE };
+  const plan = planOf(version.data);
+  const dates = plan && planDates(plan);
+  if (!plan || !dates) return { ok: false, error: "Choose the plan's dates first." };
+  // A plan that starts from a CML target spends what the extra costs leave.
+  const extras = await plannedExtraDays(acct, dates.from, dates.to);
+  const result = computePlan(plan, version.data.products, version.data.settings, planExtraPerDay(plan, extras));
+  if (result.outOfReach) return { ok: false, error: "This plan's CML target is out of reach." };
+  const total = planTotals(result, version.data.settings.usdToSar);
+  if (!(total.revenueSar > 0)) return { ok: false, error: "This plan sells nothing yet." };
+
+  const spans = commitSpans(dates.from, dates.to);
+  if (spans.length > COMMIT_MAX_MONTHS) return { ok: false, error: `A plan of more than ${COMMIT_MAX_MONTHS} months can't be committed.` };
+  const spend = splitOverSpans(total.spendUsd, spans);
+  const revenue = splitOverSpans(total.revenueSar, spans);
+  const [planned, rate] = await Promise.all([plannedMonths(), getUsdToSarRate()]);
+  const rows = await budgetPlansForMonths([...new Set([...planned, ...spans.map((s) => s.month)])]);
+  const bases = new Map(rows.map((r) => [r.month, commitBaseOf(r, rate)]));
+  /** The nearest month with a platform split: the latest before it, else the first after. */
+  const fallbackFor = (month: string): { split: CommitSplit; month: string } | null => {
+    const before = planned.filter((m) => m < month);
+    const after = planned.filter((m) => m > month).reverse();
+    for (const m of [...before, ...after]) {
+      const base = bases.get(m);
+      const split = base ? splitOf(base) : null;
+      if (split) return { split, month: m };
+    }
+    return null;
+  };
+
+  const months = [];
+  for (const [i, span] of spans.entries()) {
+    const base = bases.get(span.month)!;
+    const own = splitOf(base) !== null;
+    const fallback = own ? null : fallbackFor(span.month);
+    const write = (rest: RestChoice) =>
+      commitToMonth({ base, span, spendUsd: spend[i] ?? 0, revenueSar: revenue[i] ?? 0, rest, fallback: fallback?.split ?? null });
+    const wholeMonth = (p: CommitPlan): BudgetTotals => ({
+      spendUsd: round2(p.allocations.reduce((s, a) => s + a.plannedSpend, 0) + p.reserveSpendUsd),
+      revenueSar: p.plannedRevenueSar ?? 0,
+    });
+    const [latest] = await listPlanRevisions(span.month, 1);
+    months.push({
+      span,
+      write,
+      preview: {
+        ...span,
+        now: planned.includes(span.month) ? totalsOver(budgetDaysOf(base), monthStartIso(span.month), monthEndIso(span.month)) : null,
+        keep: wholeMonth(write("keep")),
+        empty: wholeMonth(write("empty")),
+        hasRest: hasRest(base, span),
+        splitFrom: own ? null : (fallback?.month ?? null),
+        toReserve: !own && !fallback,
+        baseRevisionId: latest?.id ?? null,
+      },
+    });
+  }
+  return { ok: true, version, ...dates, total, months };
+}
+
+/** What "Commit to Budget" would change — READ-ONLY, for the window that asks. */
+export async function previewBudgetCommit(
+  input: unknown,
+): Promise<{ ok: true; preview: CommitPreview } | { ok: false; error: string }> {
+  try {
+    await requirePermission("budget.manage");
+    await requirePriceStructureAccess();
+    const parsed = previewCommitSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "Invalid setup." };
+    const acct = await getActiveAccountId();
+    const moved = brandChanged(parsed.data.brand, acct);
+    if (moved) return moved;
+    const work = await commitWork(acct, parsed.data.versionId);
+    if (!work.ok) return work;
+    return { ok: true, preview: { from: work.from, to: work.to, total: work.total, months: work.months.map((m) => m.preview) } };
+  } catch (err) {
+    return { ok: false, error: errMsg(err) };
+  }
+}
+
+/**
+ * COMMIT TO BUDGET (2026-12-25): the saved plan of one Pricing setup becomes
+ * the revenue and spend targets of the months it touches — every month in ONE
+ * transaction, through the one plan writer, each with its revision. The page
+ * posts only the choices; the money is worked out here from what is saved, and
+ * a plan or a month that moved since the preview is refused, not overwritten.
+ */
+export async function commitPlanToBudget(input: unknown): Promise<BudgetActionResult> {
+  try {
+    const user = await requirePermission("budget.manage");
+    await requirePriceStructureAccess();
+    const parsed = commitPlanSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid commit." };
+    const acct = await getActiveAccountId();
+    const moved = brandChanged(parsed.data.brand, acct);
+    if (moved) return moved;
+    const work = await commitWork(acct, parsed.data.versionId);
+    if (!work.ok) return work;
+    const seen = parsed.data;
+    const asked = new Map(seen.months.map((m) => [m.month, m]));
+    const same =
+      sameTotals(work.total, seen.total) &&
+      asked.size === work.months.length &&
+      work.months.every((m) => asked.get(m.span.month)?.baseRevisionId === m.preview.baseRevisionId);
+    if (!same) return { ok: false, error: "The plan or Budget changed since this preview. Look at it again." };
+
+    const note = `From Pricing: ${work.version.name}`.slice(0, 200);
+    const writes: PlanWrite[] = work.months.map((m) => ({
+      acct,
+      userId: user.id,
+      month: m.span.month,
+      plan: m.write(asked.get(m.span.month)!.rest),
+      note,
+      source: "pricing",
+      meta: { setup: work.version.name, setupId: work.version.id, days: `${m.span.fromDay}-${m.span.toDay}`, rest: asked.get(m.span.month)!.rest },
+    }));
+    const written = await db.transaction(async (tx) => {
+      const out: BudgetPlanInput[] = [];
+      for (const w of writes) out.push(await writePlan(tx, w));
+      await markCommitted(tx, acct, work.version.id);
+      return out;
+    });
+    revalidateBudget();
+    for (const [i, w] of writes.entries()) await auditPlan(w, written[i]!);
+    await logAudit({
+      action: AUDIT_ACTIONS.PS_COMMIT,
+      entityType: "price_structure",
+      entityId: work.version.id,
+      entityLabel: work.version.name,
+      actorUserId: user.id,
+      accountId: acct,
+      meta: { from: work.from, to: work.to, ...work.total },
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: errMsg(err) };
+  }
+}
+
 function revalidateBudget() {
   try {
     revalidatePath("/budget");
     revalidatePath("/budget/plan");
     revalidatePath("/budget/costs");
+    // A committed plan says whether Budget still matches it.
+    revalidatePath("/price-structure/plan");
   } catch (err) {
     console.warn("revalidatePath after budget change failed:", err);
   }

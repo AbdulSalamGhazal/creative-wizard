@@ -1,6 +1,4 @@
-import type { OfferResult } from "../engine/evaluate";
-import { planLines } from "../engine/blend";
-import type { Plan, Product, Settings, VersionData } from "../engine/types";
+import type { Product, Settings, VersionData } from "../engine/types";
 import {
   bracketOf,
   bucketLabel,
@@ -13,6 +11,7 @@ import {
 } from "./buckets";
 import { isTyped, shareFractions } from "./ad-shares";
 import type { ActualFacts, AdLinkFact, OrderFact, Outcome } from "./facts";
+import { noSide, type PlanCell, type Planned, type PlanSide } from "./planned";
 
 /**
  * Pricing · Actual — the REAL-money CML of a date range (user decisions
@@ -98,7 +97,7 @@ export interface ProductRow extends Money {
   skus: string[];
   /** The Pricing product of the open version it matched (by name or SKU), if any. */
   planProduct: { id: string; name: string; colorSlot: number } | null;
-  /** Ad spend of the Library products whose name matches it (SAR). */
+  /** Its share of the ad spend (SAR): by revenue, or as Advertising has it (`ActualFacts.adShareMode`). */
   adSpend: number;
   /** revenue − cogs − adSpend. */
   cml: number;
@@ -115,19 +114,6 @@ export interface Margin {
   cml: number | null;
   cogs: number | null;
   ads: number | null;
-}
-
-/**
- * Orders as the plan counts them — one per product per order, an order's
- * colours of one product being ONE — and their pace against the plan over
- * the same days (null without a plan or with no planned orders). The page's
- * "Orders vs plan" and the MCP read this one function (audit, 2026-12-06:
- * the page summed it in the component and the MCP had no such figure).
- */
-export function productOrdersPace(r: ActualResult): { placed: number; pace: number | null } {
-  const placed = r.products.reduce((s, x) => s + x.placed, 0);
-  const planned = r.plan?.placed ?? 0;
-  return { placed, pace: planned > 0 ? placed / planned - 1 : null };
 }
 
 export function marginOf(netRevenue: number, cogs: number, adSpend: number, cml: number): Margin {
@@ -147,7 +133,6 @@ export interface AdRow {
   spend: number;
 }
 
-/** Plan and actual side by side, over the same days. */
 /** One advertised product's spend and the store products that share it. */
 export interface AdSharingRow {
   productId: string;
@@ -160,19 +145,10 @@ export interface AdSharingRow {
   parts: Array<{ key: string; name: string; share: number; spend: number }>;
 }
 
-export interface PlanSide {
-  placed: number;
-  delivered: number;
-  netRevenue: number;
-  cogs: number;
-  adSpend: number;
-  cml: number;
-}
-
 /**
  * One Pricing product, plan against actual over the same days (Plan · vs
- * actual, 2026-12-04): the plan scaled flat per day; the actual summed over
- * every store product that counts toward it.
+ * actual, 2026-12-04): the plan flat per day; the actual summed over every
+ * store product that counts toward it.
  */
 export interface PlanCompareRow {
   id: string;
@@ -189,7 +165,7 @@ export interface PlanCompareRow {
   planShare: number;
   actualShare: number;
   /** The store products that count toward it. */
-  storeProducts: string[];
+  storeProducts: Array<{ key: string; name: string }>;
   /** Placed orders per bucket, the plan's against what sold, and each one's share of the product's orders. */
   buckets: Array<{ key: BucketKey; label: string; planPlaced: number; actualPlaced: number; planShare: number; actualShare: number }>;
 }
@@ -213,8 +189,8 @@ export interface DayCml {
    * margins, shown hollow).
    */
   adsUploaded: boolean;
-  /** CML and net revenue per product row key (`ProductRow.key`), for the product filter. */
-  byProduct: Record<string, { cml: number; netRevenue: number }>;
+  /** Per product row key (`ProductRow.key`), for the product filter. */
+  byProduct: Record<string, { cml: number; netRevenue: number; cogs: number; adSpend: number }>;
 }
 
 export interface BridgeStep {
@@ -273,15 +249,13 @@ export interface ActualResult {
   products: ProductRow[];
   /** Spend on Library products whose name matches no product sold. */
   adsNotTied: AdRow[];
-  /** Every advertised product whose spend some store product carries, most spend first. */
+  /** Taken from Advertising only: every advertised product whose spend some store product carries, most spend first. */
   adSharing: AdSharingRow[];
   adsNotTiedSpend: number;
   /** The plan over the same days (null = no plan with orders). */
   plan: PlanSide | null;
   /** Per Pricing product, plan against actual (empty without a plan). */
   planCompare: PlanCompareRow[];
-  /** The planned product furthest behind its orders (null when none is behind; 2026-12-05). */
-  needsAdjusting: string | null;
   /** null when there is nothing to compare with (see `bridgeUnavailable`). */
   bridge: BridgeStep[] | null;
   bridgeUnavailable: "incomplete" | "no-plan" | "no-matched-orders" | null;
@@ -379,11 +353,6 @@ export function pickedPlanProduct(storeProductId: string | null, planProductId: 
   );
 }
 
-/** The bucket a plan offer reads into: its units, else its discount from the Pricing list price. */
-export function offerBucket(e: OfferResult): BucketKey {
-  return bucketOf(e.units, bracketOf(e.discount));
-}
-
 /** A Pricing product's list price of one unit, VAT included — what a store sale of it is bracketed against. */
 export function listPriceInclVat(p: Product, settings: Settings): number {
   return settings.pricesIncludeVat ? p.price : p.price * (1 + settings.vatRate);
@@ -392,7 +361,8 @@ export function listPriceInclVat(p: Product, settings: Settings): number {
 export function computeActual(
   facts: ActualFacts,
   version: VersionData,
-  plan: Plan | null,
+  /** What was planned for the same days (`planned.ts`); null compares with nothing. */
+  planned: Planned | null,
   /**
    * The RANGE's product rows, when this call is one day of it (`dailyCml`):
    * shared spend splits by THEIR net revenue, and a product the range sold
@@ -401,7 +371,8 @@ export function computeActual(
    */
   rangeRows?: readonly ProductRow[],
 ): ActualResult {
-  const { settings, products: psProducts } = version;
+  const { settings } = version;
+  const psProducts = planned?.products ?? version.products;
   const planLinkOf = new Map(facts.planLinks.map((l) => [l.storeProductId, l.planProductId]));
   const days = daysInRange(facts.from, facts.to);
   // `settings.deliveryRate` is the BRAND's rate: every version read carries it
@@ -501,17 +472,9 @@ export function computeActual(
 
   // The plan's mix per Pricing product, by bucket.
   const planShareOf = new Map<string, Map<BucketKey, number>>();
-  if (plan && plan.ordersPerDay > 0) {
-    const totals = new Map<string, number>();
-    for (const pl of planLines(plan, psProducts, settings)) {
-      if (!(pl.orders > 0)) continue;
-      const m = planShareOf.get(pl.product.id) ?? new Map<BucketKey, number>();
-      const b = offerBucket(pl.r);
-      m.set(b, (m.get(b) ?? 0) + pl.orders);
-      planShareOf.set(pl.product.id, m);
-      totals.set(pl.product.id, (totals.get(pl.product.id) ?? 0) + pl.orders);
-    }
-    for (const [id, m] of planShareOf) for (const [b, v] of m) m.set(b, ratio(v, totals.get(id) ?? 0));
+  for (const [id, cells] of cellsByProduct(planned)) {
+    const placed = cells.reduce((s, c) => s + c.placed, 0);
+    planShareOf.set(id, new Map(cells.map((c) => [c.bucket, ratio(c.placed, placed)])));
   }
 
   const productList: ProductRow[] = [];
@@ -579,7 +542,12 @@ export function computeActual(
   }
   productList.sort((a, b) => b.placed - a.placed || a.name.localeCompare(b.name));
 
-  // ── Ad spend: every platform in the total; per product by its "Ads from" ──
+  // ── Ad spend: every platform in the total; per product one of two ways ───
+  // "revenue" (the brand's default, 2026-12-25): the whole spend over every
+  // product sold, by net revenue — whichever ad brought the order, the ads
+  // paid for all of them. Nothing sold leaves it tied to no product.
+  //
+  // "ads" takes it from Advertising, as Store → Products → Ad costs has it:
   // A Library product linked to store products splits its spend between them
   // by the percentages typed on Store → Products → Ad costs, else by their
   // net revenue in the range (equally when none sold); a linked
@@ -657,10 +625,17 @@ export function computeActual(
     });
     sharing.set(ad.productId, s);
   };
+  const byRevenue = facts.adShareMode === "revenue" ? candidates.filter((p) => p.revenue > 0) : [];
+  const soldRevenue = byRevenue.reduce((s, p) => s + p.revenue, 0);
+  if (soldRevenue > 0) {
+    const sar = facts.adSpend.reduce((s, a) => s + a.spendUsd, 0) * fx;
+    if (sar !== 0) for (const p of byRevenue) rowFor(p.key, p.name).adSpend += (sar * p.revenue) / soldRevenue;
+  }
   for (const a of facts.adSpend) {
     adSpendUsd += a.spendUsd;
+    if (soldRevenue > 0) continue;
     const sar = a.spendUsd * fx;
-    const links = linksOf.get(a.productId);
+    const links = facts.adShareMode === "ads" ? linksOf.get(a.productId) : undefined;
     if (links && links.length > 0) {
       const typed = isTyped(links.map((l) => ({ id: l.storeProductId, pct: l.sharePct })));
       split(
@@ -672,7 +647,7 @@ export function computeActual(
       continue;
     }
     const n = normalizeName(a.productName);
-    const tied = byOwnName.get(n) ?? byPlanName.get(n);
+    const tied = facts.adShareMode === "ads" ? (byOwnName.get(n) ?? byPlanName.get(n)) : undefined;
     if (tied && tied.length > 0) split(a, "name", tied.map((p) => ({ row: rowFor(p.key, p.name), pct: null })), sar);
     else if (sar !== 0) {
       // Spend arrives per day: one row per Library product.
@@ -742,39 +717,26 @@ export function computeActual(
     adsNotTied: adsNotTied.sort((a, b) => b.spend - a.spend),
     adSharing: [...sharing.values()].sort((a, b) => b.spend - a.spend || a.productName.localeCompare(b.productName)),
     adsNotTiedSpend,
-    plan: planSide(version, plan, days),
+    plan: planned?.total ?? null,
     planCompare: [],
-    needsAdjusting: null,
     bridge: null,
     bridgeUnavailable: null,
   };
-  result.planCompare = planCompare(result, version, plan, days);
-  // "Which product needs adjusting most" = the planned product furthest behind its orders (user decision 2026-12-05).
-  const behind = result.planCompare.filter((c) => c.pace !== null && c.pace < 0).sort((a, b) => a.pace! - b.pace!);
-  result.needsAdjusting = behind[0]?.id ?? null;
-  const bridge = complete ? planBridge(result, version, plan, days) : null;
+  result.planCompare = planCompare(result, planned);
+  const bridge = complete ? planBridge(result, planned) : null;
   if (!complete) result.bridgeUnavailable = "incomplete";
   else if (typeof bridge === "string") result.bridgeUnavailable = bridge;
   else result.bridge = bridge;
   return result;
 }
 
-/** The plan over `days`: placed, delivered, net revenue, COGS, ad spend and CML. */
-function planSide(version: VersionData, plan: Plan | null, days: number): PlanSide | null {
-  if (!plan || !(plan.ordersPerDay > 0)) return null;
-  const s: PlanSide = { placed: 0, delivered: 0, netRevenue: 0, cogs: 0, adSpend: 0, cml: 0 };
-  for (const l of planLines(plan, version.products, version.settings)) {
-    const P = l.orders * days;
-    const D = P * l.r.deliveryRate;
-    s.placed += P;
-    s.delivered += D;
-    s.netRevenue += D * l.r.netRevenue;
-    s.cogs += D * l.r.cogs;
-    s.adSpend += P * l.r.adSpend;
+/** The plan's cells per Pricing product. */
+function cellsByProduct(planned: Planned | null): Map<string, PlanCell[]> {
+  const out = new Map<string, PlanCell[]>();
+  for (const c of planned?.cells ?? []) {
+    if (c.placed > 0) out.set(c.productId, [...(out.get(c.productId) ?? []), c]);
   }
-  if (!(s.placed > 0)) return null;
-  s.cml = s.netRevenue - s.cogs - s.adSpend;
-  return s;
+  return out;
 }
 
 /**
@@ -790,45 +752,24 @@ function planSide(version: VersionData, plan: Plan | null, days: number): PlanSi
  *   price    Σ (N − D·n)                       N actual revenue
  *   cogs     −Σ (C − D·c)                      C actual COGS
  *   ads      −(A_actual − A_plan)
- *   extraCosts −(Budget's extra costs; a Pricing plan holds none) — absent at 0
+ *   extraCosts −(E_actual − E_plan) — absent when neither side has any
  *   notInPlan  everything no plan cell holds: fees, orders without products,
- *            products the plan doesn't have, buckets it doesn't plan
+ *            products the plan doesn't have, buckets it doesn't plan, less
+ *            what the plan expected from its "other products"
  *
  * A cell's unit economics (d, n, c) are its plan offers' own, weighted by
  * their plan orders.
  */
-function planBridge(
-  r: ActualResult,
-  version: VersionData,
-  plan: Plan | null,
-  days: number,
-): BridgeStep[] | "no-plan" | "no-matched-orders" {
-  if (!plan || !(plan.ordersPerDay > 0)) return "no-plan";
-  type Cell = { P: number; d: number; n: number; c: number };
+function planBridge(r: ActualResult, planned: Planned | null): BridgeStep[] | "no-plan" | "no-matched-orders" {
+  if (!planned || !(planned.total.placed > 0)) return "no-plan";
+  const plan = planned.total;
+  type Cell = { d: number; n: number; c: number };
   const cells = new Map<string, Cell>();
   let base = 0;
-  let planPlaced = 0;
-  let planAds = 0;
-  for (const l of planLines(plan, version.products, version.settings)) {
-    const P = l.orders * days;
-    planPlaced += P;
-    base += P * l.r.deliveryRate * (l.r.netRevenue - l.r.cogs);
-    planAds += P * l.r.adSpend;
-    if (!(P > 0)) continue;
-    const k = `${l.product.id}\u0001${offerBucket(l.r)}`;
-    const c = cells.get(k) ?? { P: 0, d: 0, n: 0, c: 0 };
-    // Accumulate P-weighted sums; divided below.
-    c.P += P;
-    c.d += P * l.r.deliveryRate;
-    c.n += P * l.r.netRevenue;
-    c.c += P * l.r.cogs;
-    cells.set(k, c);
-  }
-  if (!(planPlaced > 0)) return "no-plan";
-  for (const c of cells.values()) {
-    c.d /= c.P;
-    c.n /= c.P;
-    c.c /= c.P;
+  for (const c of planned.cells) {
+    base += c.netRevenue - c.cogs;
+    if (!(c.placed > 0)) continue;
+    cells.set(`${c.productId}\u0001${c.bucket}`, { d: c.delivered / c.placed, n: ratio(c.netRevenue, c.delivered), c: ratio(c.cogs, c.delivered) });
   }
 
   let actualPlaced = 0;
@@ -853,30 +794,30 @@ function planBridge(
     }
   }
   if (!(actualPlaced > 0)) return "no-matched-orders";
-  const k = actualPlaced / planPlaced;
-  const planCml = base - planAds;
-  const notInPlan = r.cml + r.adSpend + r.extraCosts - matchedCml;
+  const k = actualPlaced / plan.placed;
+  const notInPlan = r.cml + r.adSpend + r.extraCosts - matchedCml - planned.otherCml;
   return [
-    { key: "plan", value: planCml },
+    { key: "plan", value: plan.cml },
     { key: "volume", value: (k - 1) * base },
     { key: "mix", value: mixAt - k * base },
     { key: "delivery", value: delivery },
     { key: "price", value: price },
     { key: "cogs", value: cogsStep },
-    { key: "ads", value: -(r.adSpend - planAds) },
-    ...(r.extraCosts !== 0 ? [{ key: "extraCosts" as const, value: -r.extraCosts }] : []),
+    { key: "ads", value: -(r.adSpend - plan.adSpend) },
+    ...(r.extraCosts !== 0 || plan.extraCosts !== 0 ? [{ key: "extraCosts" as const, value: -(r.extraCosts - plan.extraCosts) }] : []),
     { key: "notInPlan", value: notInPlan },
     { key: "actual", value: r.cml },
   ];
 }
 
 /**
- * Per Pricing product, plan against actual over `days`: every product the plan
- * gives orders to, and every one a store product counts toward (planned or
- * not). Placed orders per bucket on both sides.
+ * Per Pricing product, plan against actual: every product the plan gives
+ * orders to, and every one a store product counts toward (planned or not).
+ * Placed orders per bucket on both sides.
  */
-function planCompare(r: ActualResult, version: VersionData, plan: Plan | null, days: number): PlanCompareRow[] {
-  if (!plan || !(plan.ordersPerDay > 0)) return [];
+function planCompare(r: ActualResult, planned: Planned | null): PlanCompareRow[] {
+  if (!planned) return [];
+  const productOf = new Map(planned.products.map((p) => [p.id, p]));
   const rows = new Map<string, PlanCompareRow>();
   const bucketsOf = new Map<string, Map<BucketKey, { planPlaced: number; actualPlaced: number }>>();
   const rowOf = (p: { id: string; name: string; colorSlot: number }) => {
@@ -886,8 +827,8 @@ function planCompare(r: ActualResult, version: VersionData, plan: Plan | null, d
         id: p.id,
         name: p.name,
         colorSlot: p.colorSlot,
-        plan: { placed: 0, delivered: 0, netRevenue: 0, cogs: 0, adSpend: 0, cml: 0 },
-        actual: { placed: 0, delivered: 0, netRevenue: 0, cogs: 0, adSpend: 0, cml: 0 },
+        plan: noSide(),
+        actual: noSide(),
         planMargin: null,
         actualMargin: null,
         pace: null,
@@ -907,22 +848,20 @@ function planCompare(r: ActualResult, version: VersionData, plan: Plan | null, d
     m.set(key, b);
     return b;
   };
-  for (const l of planLines(plan, version.products, version.settings)) {
-    const P = l.orders * days;
-    if (!(P > 0)) continue;
-    const row = rowOf(l.product);
-    const D = P * l.r.deliveryRate;
-    row.plan.placed += P;
-    row.plan.delivered += D;
-    row.plan.netRevenue += D * l.r.netRevenue;
-    row.plan.cogs += D * l.r.cogs;
-    row.plan.adSpend += P * l.r.adSpend;
-    bucket(l.product.id, offerBucket(l.r)).planPlaced += P;
+  for (const c of planned.cells) {
+    if (!(c.placed > 0)) continue;
+    const row = rowOf(productOf.get(c.productId)!);
+    row.plan.placed += c.placed;
+    row.plan.delivered += c.delivered;
+    row.plan.netRevenue += c.netRevenue;
+    row.plan.cogs += c.cogs;
+    row.plan.adSpend += c.adSpend;
+    bucket(c.productId, c.bucket).planPlaced += c.placed;
   }
   for (const p of r.products) {
     if (!p.planProduct) continue;
     const row = rowOf(p.planProduct);
-    row.storeProducts.push(p.name);
+    row.storeProducts.push({ key: p.key, name: p.name });
     row.actual.placed += p.placed;
     row.actual.delivered += p.delivered;
     row.actual.netRevenue += p.revenue;
@@ -945,10 +884,7 @@ function planCompare(r: ActualResult, version: VersionData, plan: Plan | null, d
       .sort((a, b) => bucketRank(a[0]) - bucketRank(b[0]))
       .map(([key, v]) => ({ key, label: bucketLabel(key), ...v, planShare: ratio(v.planPlaced, row.plan.placed), actualShare: ratio(v.actualPlaced, row.actual.placed) }));
   }
-  // Worst first: furthest behind its planned orders; unplanned ones last.
-  return [...rows.values()].sort(
-    (a, b) => (a.pace ?? Infinity) - (b.pace ?? Infinity) || b.actual.placed - a.actual.placed || a.name.localeCompare(b.name),
-  );
+  return [...rows.values()].sort((a, b) => b.actual.netRevenue - a.actual.netRevenue || b.plan.netRevenue - a.plan.netRevenue || a.name.localeCompare(b.name));
 }
 
 /**
@@ -1004,7 +940,7 @@ export function dailyCml(facts: ActualFacts, version: VersionData, range: Actual
       range.products,
     );
     const byProduct: DayCml["byProduct"] = {};
-    for (const p of r.products) byProduct[p.key] = { cml: p.cml, netRevenue: p.revenue };
+    for (const p of r.products) byProduct[p.key] = { cml: p.cml, netRevenue: p.revenue, cogs: p.cogs, adSpend: p.adSpend };
     return {
       day,
       placed: r.counts.all,

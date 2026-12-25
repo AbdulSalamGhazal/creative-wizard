@@ -24,6 +24,7 @@ import { COST_CURRENCIES, COST_FUNDINGS } from "@/lib/budget-costs";
 import {
   adNetworkEnum,
   auditTouchEntityEnum,
+  adShareModeEnum,
   brandColorEnum,
   budgetLevelEnum,
   budgetTypeEnum,
@@ -343,13 +344,15 @@ export const accounts = pgTable("accounts", {
     .default("3.77"),
   /**
    * The brand's ONE delivery rate (2026-12-05, user rule): the share of placed
-   * orders that end delivered, 0.01–1. Pricing's plan model and Pricing · CML
+   * orders that end delivered, 0.01–1. Pricing's plan model and Pricing · Results
    * read it (`db/queries/delivery-rate.ts`): CML holds each order day's open
    * orders to it. Set only on Configuration → Brands; no version stores one.
    */
   deliveryRate: numeric("delivery_rate", { precision: 5, scale: 4 })
     .notNull()
     .default("0.85"),
+  /** How Pricing · Results shares ad spend over the products (2026-12-25), set there. */
+  adShareMode: varchar("ad_share_mode", { length: 16, enum: adShareModeEnum }).notNull().default("revenue"),
   /**
    * The brand's identity colour — a `brandColorEnum` swatch key (2026-11).
    * NULL = never chosen; the UI derives a stable default from the id.
@@ -1419,6 +1422,12 @@ export const budgetTargets = pgTable(
      * mode and on a month straight from a sheet.
      */
     dayRevenueSar: jsonb("day_revenue_sar"),
+    /**
+     * Day numbers left for later (2026-12-25): not a day off, so what is spent
+     * there gets no verdict. Only days that carry no money (`keptUnplanned`).
+     * NULL = every day is planned.
+     */
+    unplannedDays: jsonb("unplanned_days"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -2315,6 +2324,8 @@ export const psVersions = pgTable(
     // Nullable + SET NULL: a version outlives the people who touched it.
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    /** When its plan was last committed to Budget (2026-12-25). From then on Budget's numbers win. */
+    committedAt: timestamp("committed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /** Last time any user opened it ("Last opened"). */
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),

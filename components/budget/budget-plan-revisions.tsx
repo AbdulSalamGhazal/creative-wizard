@@ -17,6 +17,7 @@ import { PLATFORM_LABEL } from "@/lib/palette";
 import { dateTimeLabel, int, plural, roas, sar, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { budgetComboKey, monthLabel } from "@/lib/budget";
+import { dayRanges } from "@/lib/budget-plan-csv";
 import { loadPlanRevision, restorePlanRevision } from "@/app/actions/budget";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
@@ -37,6 +38,7 @@ export interface CurrentPlan {
   days?: Array<{ day: number; platform: string; objective: string; plannedSpend: number }>;
   targetRoas?: number | null;
   dayRevenue?: readonly number[] | null;
+  unplannedDays?: readonly number[];
 }
 
 interface AllocDiff {
@@ -111,6 +113,9 @@ export function diffPlans(revision: BudgetPlanSnapshot, current: CurrentPlan) {
   const targetRoasChanged = revision.targetRoas !== curRoas;
   const dayRevenueChanged =
     (revision.dayRevenue ?? []).join(",") !== (current.dayRevenue ?? []).join(",");
+  const later = (days: readonly number[] | undefined) => dayRanges(days ?? []);
+  const revLater = later(revision.unplannedDays);
+  const curLater = later(current.unplannedDays);
   return {
     rows,
     revenueChanged: revision.plannedRevenueSar !== current.plannedRevenueSar,
@@ -126,6 +131,9 @@ export function diffPlans(revision: BudgetPlanSnapshot, current: CurrentPlan) {
     curDays: (current.days ?? []).length,
     targetRoasChanged,
     dayRevenueChanged,
+    laterChanged: revLater !== curLater,
+    revLater,
+    curLater,
     revRoas: revision.targetRoas,
     curRoas,
     identical:
@@ -136,6 +144,7 @@ export function diffPlans(revision: BudgetPlanSnapshot, current: CurrentPlan) {
       !modeChanged &&
       !daysChanged &&
       !dayRevenueChanged &&
+      revLater === curLater &&
       !targetRoasChanged,
   };
 }
@@ -200,6 +209,11 @@ export function PlanDiffList({
       {daysMoved && (
         <DiffRow label="Money per day">
           <span>changed</span>
+        </DiffRow>
+      )}
+      {diff.laterChanged && (
+        <DiffRow label="Days not planned">
+          <DiffValue before={diff.curLater || "none"} after={diff.revLater || "none"} />
         </DiffRow>
       )}
       {!daysMoved && diff.dayRevenueChanged && !diff.revenueChanged && (

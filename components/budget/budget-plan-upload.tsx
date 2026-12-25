@@ -59,6 +59,7 @@ const numeric = (raw: string) => raw.replace(/[^0-9.]/g, "");
 export interface UploadedPlan {
   fileName: string;
   days: PlanCsvParsed["days"];
+  unplannedDays: number[];
   plannedRevenueSar: number | null;
   reserveSpendUsd: number;
   targetRoas: number | null;
@@ -85,7 +86,7 @@ interface RevenueEntry {
 /** The month's day-grain sheet, prefilled — curve months come out curve-shaped. */
 export function downloadPlanSheet(month: string, data: BudgetMonthData): void {
   const cells = planCsvTemplateCells(planSeriesSourceOf(data, month));
-  downloadCsv(planCsvFilename(month), planCsvTemplate(month, cells, data.reserveSpendUsd));
+  downloadCsv(planCsvFilename(month), planCsvTemplate(month, cells, data.reserveSpendUsd, data.unplannedDays));
 }
 
 /**
@@ -238,6 +239,7 @@ export function BudgetPlanUpload({
       const saved = await onSave({
         fileName: staged.fileName,
         days: staged.plan.days,
+        unplannedDays: staged.plan.unplannedDays,
         plannedRevenueSar: targetRevenue,
         reserveSpendUsd: staged.plan.reserveSpendUsd,
         targetRoas,
@@ -286,7 +288,7 @@ export function BudgetPlanUpload({
                 {isDaily
                   ? `Prefilled with ${monthLabel(month)}'s days exactly as planned.`
                   : `Prefilled with ${monthLabel(month)}'s plan spread across its days by the plan curve — a ready-shaped start.`}{" "}
-                Amounts are <span className="text-ink-2">USD</span>.
+                Amounts are <span className="text-ink-2">USD</span>. A blank row is a day not planned yet; 0 is a day off.
               </p>
             </div>
 

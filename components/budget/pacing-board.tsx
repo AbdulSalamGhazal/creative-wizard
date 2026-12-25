@@ -87,6 +87,7 @@ export function PacingBoard({
   planMonth,
   canManage,
   costs,
+  unplanned,
 }: {
   from: string;
   to: string;
@@ -96,6 +97,8 @@ export function PacingBoard({
   rows: readonly RangePlatform[];
   /** How many platforms the range has before the tier-2 filters. */
   totalRows: number;
+  /** Dates not planned yet: not days left to spend in. */
+  unplanned: ReadonlySet<string>;
   counts: TrackerCounts;
   board: BoardMode;
   rank: PacingRank;
@@ -212,6 +215,7 @@ export function PacingBoard({
             group={group}
             from={from}
             to={to}
+            unplanned={unplanned}
             fmt={fmt}
             fmtCents={fmtCents}
             toDisplay={toDisplay}
@@ -243,7 +247,7 @@ export function PacingBoard({
                         projection={p.projection}
                       />
                       <Amounts bar={p} fmt={fmt} className="sm:hidden" />
-                      <Needed row={p} from={from} to={to} fmt={fmt} className="sm:hidden" />
+                      <Needed row={p} from={from} to={to} unplanned={unplanned} fmt={fmt} className="sm:hidden" />
                     </>
                   ) : (
                     // No plan → no track to draw against; the amount carries it.
@@ -262,7 +266,7 @@ export function PacingBoard({
                   {p.plan > 0 && (
                     <>
                       <Amounts bar={p} fmt={fmt} className="mt-0.5" />
-                      <Needed row={p} from={from} to={to} fmt={fmt} />
+                      <Needed row={p} from={from} to={to} unplanned={unplanned} fmt={fmt} />
                     </>
                   )}
                   <Results results={p.results} spend={p.actual} fmtCents={fmtCents} name={platformLabel(p.key)} className="mt-0.5 lg:hidden" />
@@ -292,7 +296,7 @@ export function PacingBoard({
                           projection={b.projection}
                         />
                         <Amounts bar={b} fmt={fmt} className="sm:hidden" />
-                        <Needed row={b} from={from} to={to} fmt={fmt} small className="sm:hidden" />
+                        <Needed row={b} from={from} to={to} unplanned={unplanned} fmt={fmt} small className="sm:hidden" />
                       </div>
                       <div className="hidden sm:block">
                         <DailySpark row={b} small />
@@ -300,7 +304,7 @@ export function PacingBoard({
                       <div className="hidden text-right sm:block" title={unplannedWords(b, fmt)}>
                         <Verdict bar={b} fmt={fmt} small />
                         <Amounts bar={b} fmt={fmt} className="mt-0.5" />
-                        <Needed row={b} from={from} to={to} fmt={fmt} small />
+                        <Needed row={b} from={from} to={to} unplanned={unplanned} fmt={fmt} small />
                         <Results results={b.results} spend={b.actual} fmtCents={fmtCents} name={`${platformLabel(p.key)} ${b.label}`} small className="mt-0.5 lg:hidden" />
                       </div>
                       <Results results={b.results} spend={b.actual} fmtCents={fmtCents} name={`${platformLabel(p.key)} ${b.label}`} small className="hidden text-right lg:block" />
@@ -465,6 +469,7 @@ function Needed({
   row,
   from,
   to,
+  unplanned,
   fmt,
   small = false,
   className,
@@ -472,11 +477,12 @@ function Needed({
   row: RangeBar;
   from: string;
   to: string;
+  unplanned: ReadonlySet<string>;
   fmt: (v: number) => string;
   small?: boolean;
   className?: string;
 }) {
-  const days = daysLeftAfter(row.through, from, to);
+  const days = daysLeftAfter(row.through, from, to, unplanned);
   const value = row.neededPerDay;
   const title =
     value === null
@@ -737,6 +743,7 @@ function BoardTable({
   group,
   from,
   to,
+  unplanned,
   fmt,
   fmtCents,
   toDisplay,
@@ -746,6 +753,7 @@ function BoardTable({
   group: PacingGroup;
   from: string;
   to: string;
+  unplanned: ReadonlySet<string>;
   fmt: (v: number) => string;
   fmtCents: (v: number) => string;
   toDisplay: (usd: number) => number;
@@ -771,7 +779,7 @@ function BoardTable({
     const projectionOf = (r: BoardTableRow) =>
       r.unplanned ? null : rangeProjection(r.bar, r.through, to);
     const neededOf = (r: BoardTableRow) =>
-      r.unplanned ? null : neededPerDay(r.bar, r.through, from, to);
+      r.unplanned ? null : neededPerDay(r.bar, r.through, from, to, unplanned);
     const remainingOf = (r: BoardTableRow) => (r.unplanned ? null : remainingPlan(r.bar));
     const usedOf = (r: BoardTableRow) => (r.unplanned ? null : planUsedShare(r.bar));
     /** A money cell for the CSV: the display currency, to the cent. */

@@ -165,9 +165,9 @@ interface Draft {
   objectiveShares: Record<string, string>;
 }
 
-/** A draft + day weights as one comparable string (the dirty check). */
-function draftKey(draft: Draft, weights: Record<number, number>): string {
-  return JSON.stringify([draft, weights]);
+/** Draft, day weights and the days left for later as one comparable string (the dirty check). */
+function draftKey(draft: Draft, weights: Record<number, number>, unplanned: readonly number[]): string {
+  return JSON.stringify([draft, weights, [...unplanned].sort((a, b) => a - b)]);
 }
 
 const emptyDraft: Draft = {
@@ -296,6 +296,8 @@ export function BudgetPlanEditor({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [weightsDraft, setWeightsDraft] = useState<Record<number, number>>({});
+  /** Days left for later, over the whole month. */
+  const [laterDraft, setLaterDraft] = useState<number[]>([]);
   const [note, setNote] = useState("");
   /** The draft as it was loaded, to tell an untouched edit from a changed one
    *  (UnsavedChangesGuard, R-013). */
@@ -363,6 +365,7 @@ export function BudgetPlanEditor({
       days: data.planDays,
       targetRoas: data.targetRoas,
       dayRevenue: data.dayRevenue,
+      unplannedDays: data.unplannedDays,
     }),
     [data],
   );
@@ -400,7 +403,8 @@ export function BudgetPlanEditor({
     setDraft(nextDraft);
     setWeightsDraft(nextWeights);
     setLoadedWeights(nextWeights);
-    setBaseline(draftKey(nextDraft, nextWeights));
+    setLaterDraft(data.unplannedDays);
+    setBaseline(draftKey(nextDraft, nextWeights, data.unplannedDays));
     setNote("");
     setShareEdit(null);
     setEditing(true);
@@ -411,6 +415,7 @@ export function BudgetPlanEditor({
     setDraft(emptyDraft);
     setKeep(WHOLE_MONTH);
     setWeightsDraft({});
+    setLaterDraft([]);
     setLoadedWeights({});
     setNote("");
     setShareEdit(null);
@@ -487,7 +492,7 @@ export function BudgetPlanEditor({
     // Nothing typed since the last switch: start again from the same amounts,
     // so going there and back lands exactly where it began.
     const from =
-      keepAnchor?.key === draftKey(draft, weightsDraft)
+      keepAnchor?.key === draftKey(draft, weightsDraft, laterDraft)
         ? keepAnchor
         : { open: openAmounts(), kept: kept.keptAllocations };
     const open = rebaseOpen(from.open, from.kept, after.keptAllocations);
@@ -507,13 +512,13 @@ export function BudgetPlanEditor({
       }
     }
     setKeep(next);
-    setKeepAnchor({ open: from.open, kept: from.kept, key: draftKey(nextDraft, nextWeights) });
+    setKeepAnchor({ open: from.open, kept: from.kept, key: draftKey(nextDraft, nextWeights, laterDraft) });
     setDraft(nextDraft);
     setWeightsDraft(nextWeights);
     setLoadedWeights(base);
     setShareEdit(null);
     // Looking at the month another way is not an edit; keeping what was spent is.
-    if (!wasDirty && next.mode === "planned") setBaseline(draftKey(nextDraft, nextWeights));
+    if (!wasDirty && next.mode === "planned") setBaseline(draftKey(nextDraft, nextWeights, laterDraft));
   };
 
   // ── Validation: 100% or no save ────────────────────────────────────────────
@@ -870,6 +875,7 @@ export function BudgetPlanEditor({
               .map(([d, w]) => ({ day: Number(d), weight: w }))
           : [],
       curveChanged,
+      unplannedDays: laterDraft.filter((d) => weightsDraft[d] === 0),
       note: note.trim() === "" ? undefined : note.trim(),
       baseRevisionId,
     };
@@ -1010,6 +1016,8 @@ export function BudgetPlanEditor({
       openFrom={editing ? keep.openFrom : 1}
       kept={editing ? kept.keptDays : undefined}
       amounts={editing ? undefined : dayAmounts}
+      unplanned={editing ? laterDraft : data.unplannedDays}
+      onUnplanned={setLaterDraft}
     />
   );
 
@@ -1068,7 +1076,7 @@ export function BudgetPlanEditor({
   // click, a Budget tab or a tab close mid-edit no longer drops the plan.
   const dirty =
     editing &&
-    (note.trim() !== "" || (baseline !== null && draftKey(draft, weightsDraft) !== baseline));
+    (note.trim() !== "" || (baseline !== null && draftKey(draft, weightsDraft, laterDraft) !== baseline));
 
   return (
     <div className="space-y-4" ref={formRef}>

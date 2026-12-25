@@ -177,7 +177,8 @@ export function DayPanel({
           {longDate(cell.date)}
           {cell.date === today && <Chip tone="outline">Today</Chip>}
         </h2>
-        {!compare && !cell.upcoming && <p className="mt-0.5 text-xs text-ink-2">Not reported yet</p>}
+        {cell.unplanned && <p className="mt-0.5 text-xs text-ink-2">Not planned yet</p>}
+        {!compare && !cell.upcoming && !cell.unplanned && <p className="mt-0.5 text-xs text-ink-2">Not reported yet</p>}
         {cell.reporting > 0 && cell.reporting < cell.platforms && (
           <p className="mt-0.5 text-xs text-ink-2">
             <span className="tabular-nums">{cell.reporting}</span> of{" "}

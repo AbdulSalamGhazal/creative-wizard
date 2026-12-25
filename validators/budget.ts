@@ -13,6 +13,7 @@ import {
   monthStartIso,
   type PlanMode,
 } from "@/lib/budget";
+import { REST_CHOICES } from "@/lib/budget-commit";
 import { KEEP_MODES } from "@/lib/budget-edit";
 
 /**
@@ -45,6 +46,9 @@ export const dayRevenueSchema = z
   .array(z.number().min(0).max(999_999_999_999))
   .max(31)
   .nullable();
+
+/** Day numbers left for later (no plan, no verdict there). */
+export const unplannedDaysSchema = z.array(z.number().int().min(1).max(31)).max(31);
 
 /** One day-grain cell of a daily-mode plan. */
 export const planDayCellSchema = z.object({
@@ -127,6 +131,7 @@ export const planSchema = z.object({
   targetRoas: z.number().positive().max(TARGET_ROAS_MAX).nullable().default(null),
   /** Daily mode, edited in the planner: SAR per day. Wins over the ROAS. */
   dayRevenue: dayRevenueSchema.default(null),
+  unplannedDays: unplannedDaysSchema.default([]),
 }).superRefine((plan, ctx) => {
   if (plan.mode === "curve" && plan.days.length > 0) {
     ctx.addIssue({ code: "custom", message: "A curve-mode plan can't carry day cells." });
@@ -203,6 +208,7 @@ export const savePlanSchema = planSchema.and(
       plan.plannedRevenueSar === null &&
       plan.reserveSpendUsd === 0 &&
       plan.dayWeights.length === 0 &&
+      plan.unplannedDays.length === 0 &&
       plan.targetRoas === null;
     if (!empty) ctx.addIssue({ code: "custom", message: "A delete must be an empty plan." });
     return;
@@ -236,6 +242,8 @@ export const editPlanSchema = z
     dayWeights: dayWeightsSchema.default([]),
     /** The curve was redrawn: every line follows it over the open days. */
     curveChanged: z.boolean().default(false),
+    /** Open days left for later (the kept ones stay as stored). */
+    unplannedDays: unplannedDaysSchema.default([]),
     note: planNoteSchema,
     /** The brand the page rendered under; the save refuses a moved one. */
     brand: z.string().optional(),
@@ -246,6 +254,26 @@ export const editPlanSchema = z
       ctx.addIssue({ code: "custom", message: EVERY_DAY_OFF });
     }
   });
+
+/** A plan longer than this is a mistake, not a commit. */
+export const COMMIT_MAX_MONTHS = 6;
+
+export const previewCommitSchema = z.object({ versionId: z.string().uuid(), brand: z.string().optional() });
+
+/** Commit to Budget: the choice per month, and what the preview showed (the server refuses if either moved). */
+export const commitPlanSchema = previewCommitSchema.extend({
+  total: z.object({ spendUsd: z.number(), revenueSar: z.number() }),
+  months: z
+    .array(
+      z.object({
+        month: z.string().regex(MONTH_KEY),
+        rest: z.enum(REST_CHOICES),
+        baseRevisionId: z.string().uuid().nullable(),
+      }),
+    )
+    .min(1)
+    .max(COMMIT_MAX_MONTHS),
+});
 
 /** Copy a plan from ANY month that has one (not just the previous month). */
 export const copyPlanSchema = z
@@ -302,6 +330,7 @@ export const storedSnapshotSchema = z.object({
     .default([]),
   targetRoas: z.number().nullable().default(null),
   dayRevenue: z.array(z.number()).nullable().default(null),
+  unplannedDays: z.array(z.number()).default([]),
 });
 
 export type BudgetPlanSnapshot = z.infer<typeof storedSnapshotSchema>;
@@ -334,6 +363,7 @@ export function snapshotToPlanInput(
     days: snapshot.days,
     targetRoas: snapshot.mode === "daily" ? snapshot.targetRoas : null,
     dayRevenue: snapshot.mode === "daily" ? snapshot.dayRevenue : null,
+    unplannedDays: snapshot.unplannedDays,
   };
 }
 
@@ -351,6 +381,7 @@ export function planInputToSnapshot(plan: {
   days?: Array<{ day: number; platform: string; objective: string; plannedSpend: number }>;
   targetRoas?: number | null;
   dayRevenue?: number[] | null;
+  unplannedDays?: number[];
 }): BudgetPlanSnapshot {
   return {
     allocations: plan.allocations.map((a) => ({
@@ -374,6 +405,7 @@ export function planInputToSnapshot(plan: {
     })),
     targetRoas: plan.mode === "daily" ? (plan.targetRoas ?? null) : null,
     dayRevenue: plan.mode === "daily" ? (plan.dayRevenue ?? null) : null,
+    unplannedDays: plan.unplannedDays ?? [],
   };
 }
 

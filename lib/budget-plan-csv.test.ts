@@ -329,7 +329,7 @@ describe("parsing — every error class names its cell", () => {
 
 describe("preview helpers", () => {
   it("monthly totals are the writer's own derivation (allocationsFromDays)", () => {
-    const parsed = { days: DAILY.planDays as never, reserveSpendUsd: 100, notices: [] };
+    const parsed = { days: DAILY.planDays as never, unplannedDays: [], reserveSpendUsd: 100, notices: [] };
     const monthly = planCsvMonthly(parsed);
     expect(monthly.allocations).toEqual(allocationsFromDays(DAILY.planDays));
     expect(planCsvTotals(monthly)).toEqual({ allocated: 2150.55, reserve: 100, total: 2250.55 });

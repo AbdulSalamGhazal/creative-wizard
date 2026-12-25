@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { and, desc, eq, gte, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import {
@@ -323,6 +323,23 @@ export async function updateVersionIfRevision(
 }
 
 /** Delete a scenario. False when it is gone — or live: the `NOT EXISTS` is in the statement. */
+/** The setups whose plan was ever committed to Budget. */
+export async function committedSetups(acct: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: psVersions.id })
+    .from(psVersions)
+    .where(and(eq(psVersions.accountId, acct), isNotNull(psVersions.committedAt)));
+  return rows.map((r) => r.id);
+}
+
+/** Its plan is in Budget now; from here on the Plan page says when the two part. */
+export async function markCommitted(exec: Exec, acct: string, id: string): Promise<void> {
+  await exec
+    .update(psVersions)
+    .set({ committedAt: new Date() })
+    .where(and(eq(psVersions.accountId, acct), eq(psVersions.id, id)));
+}
+
 export async function deleteVersion(acct: string, id: string): Promise<boolean> {
   const rows = await db
     .delete(psVersions)
@@ -340,6 +357,25 @@ export async function deleteVersion(acct: string, id: string): Promise<boolean> 
 // ── The live setup (2026-12-25) ─────────────────────────────────────────────
 
 const lockBrand = (tx: Exec, acct: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${acct}))`);
+
+/**
+ * The setups that were live, oldest first, from the one live on `from` on:
+ * each with the document as it was (`open` = still live). One that no longer
+ * parses is left out, so its days fall to the one before it.
+ */
+export async function livePeriods(acct: string, from: string): Promise<Array<{ from: string; name: string; data: VersionData; open: boolean }>> {
+  const brand = await brandSettings(acct);
+  const day = (at: AnyColumn) => sql<string>`(${at} AT TIME ZONE ${sql.raw(`'${BUSINESS_TZ}'`)})::date::text`;
+  const rows = await db
+    .select({ from: day(psLivePeriods.startedAt), name: psLivePeriods.name, data: psLivePeriods.data, endedAt: psLivePeriods.endedAt })
+    .from(psLivePeriods)
+    .where(and(eq(psLivePeriods.accountId, acct), or(isNull(psLivePeriods.endedAt), gte(day(psLivePeriods.endedAt), from))))
+    .orderBy(asc(psLivePeriods.startedAt));
+  return rows.flatMap((r) => {
+    const parsed = versionDataSchema.safeParse(r.data);
+    return parsed.success ? [{ from: r.from, name: r.name, data: withBrandSettings(parsed.data, brand), open: r.endedAt === null }] : [];
+  });
+}
 
 /**
  * Make `row` the brand's live setup as of now: close the open period, open a

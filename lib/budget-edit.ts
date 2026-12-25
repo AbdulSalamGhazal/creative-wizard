@@ -53,6 +53,8 @@ export interface ComposeEditInput {
   base: PlanSeriesSource;
   /** The first day the edit may change (1 = the whole month). */
   openFrom: number;
+  /** The last day it may change (absent = the month's end): Pricing's commit changes a span. */
+  openTo?: number;
   keep: KeepMode;
   spent?: SpentCells;
   open: ReadonlyArray<OpenAmount>;
@@ -60,6 +62,8 @@ export interface ComposeEditInput {
   openRevenueSar: number | null;
   /** The curve over the open days, or null = every line keeps its own days. */
   weights: Record<number, number> | null;
+  /** Open days that had no plan: each takes an average day of whatever shape the open money follows. */
+  fill?: ReadonlySet<number>;
 }
 
 export interface ComposedPlan {
@@ -91,10 +95,16 @@ function sumFrom(values: readonly number[], openFrom: number): number {
   return sum;
 }
 
+type Span = Pick<ComposeEditInput, "openFrom" | "openTo" | "fill">;
+const isOpen = (day: number, s: Span) => day >= s.openFrom && day <= (s.openTo ?? Infinity);
+
 /** Keep only the open days of a shape; null when nothing is left to follow. */
-function openShape(values: readonly number[], openFrom: number): number[] | null {
-  const shape = values.map((v, i) => (i + 1 >= openFrom ? Math.max(0, v) : 0));
-  return shape.some((v) => v > 0) ? shape : null;
+function openShape(values: readonly number[], span: Span): number[] | null {
+  const shape = values.map((v, i) => (isOpen(i + 1, span) ? Math.max(0, v) : 0));
+  const on = shape.filter((v) => v > 0);
+  if (on.length === 0) return null;
+  const average = on.reduce((s, v) => s + v, 0) / on.length;
+  return shape.map((v, i) => (v === 0 && span.fill?.has(i + 1) && isOpen(i + 1, span) ? average : v));
 }
 
 /**
@@ -107,22 +117,24 @@ function shapeOf(
   platform: string,
   objective: string,
 ): number[] {
-  const { openFrom, weights } = input;
+  const { weights } = input;
   const monthIso = monthStartIso(input.base.month);
   const equal = Array.from({ length: daysInMonth(monthIso) }, () => 1);
   if (weights) {
-    return openShape(dayWeights(monthIso, weights), openFrom) ?? openShape(equal, openFrom)!;
+    return openShape(dayWeights(monthIso, weights), input) ?? openShape(equal, input)!;
   }
   return (
-    openShape(perDay((p, o) => p === platform && o === objective), openFrom) ??
-    openShape(perDay((p) => p === platform), openFrom) ??
-    openShape(perDay(() => true), openFrom) ??
-    openShape(equal, openFrom)!
+    openShape(perDay((p, o) => p === platform && o === objective), input) ??
+    openShape(perDay((p) => p === platform), input) ??
+    openShape(perDay(() => true), input) ??
+    openShape(equal, input)!
   );
 }
 
 export function composeEdit(input: ComposeEditInput): ComposedPlan {
-  const { base, openFrom } = input;
+  const { base } = input;
+  const closed = (day: number) => !isOpen(day, input);
+  const unplanned = new Set(base.unplannedDays ?? []);
   const totalDays = daysInMonth(monthStartIso(base.month));
   const cells = planCellsOf(base);
   const perDay = (match: (platform: string, objective: string) => boolean) => {
@@ -134,14 +146,14 @@ export function composeEdit(input: ComposeEditInput): ComposedPlan {
   };
 
   // ── The kept days ─────────────────────────────────────────────────────────
-  const kept = cells.filter((c) => c.day < openFrom);
+  const kept = cells.filter((c) => closed(c.day));
   const spent = input.keep === "spent" ? input.spent : undefined;
   // A platform's day it has not uploaded has no real figure: it keeps its plan.
   const isSpentDay = (c: { platform: string; day: number }) =>
     spent !== undefined && c.day <= (spent.coveredDay[c.platform] ?? 0);
   const past = [
     ...kept.filter((c) => !isSpentDay(c)),
-    ...(spent?.cells ?? []).filter((c) => c.day < openFrom && c.plannedSpend > 0 && isSpentDay(c)),
+    ...(spent?.cells ?? []).filter((c) => closed(c.day) && !unplanned.has(c.day) && c.plannedSpend > 0 && isSpentDay(c)),
   ];
 
   // ── The open days ─────────────────────────────────────────────────────────
@@ -162,7 +174,7 @@ export function composeEdit(input: ComposeEditInput): ComposedPlan {
 
   // ── Revenue: kept days keep their target; the rest follows the open spend ──
   const before = buildPlanSeries(base).revenueDays();
-  const keptShare = (before ?? []).map((v, i) => (i + 1 < openFrom ? v : 0));
+  const keptShare = (before ?? []).map((v, i) => (closed(i + 1) ? v : 0));
   const keptSum = round2(keptShare.reduce((s, v) => s + v, 0));
   // Cents-exact: 23 rounded days must still add up to what they were together.
   const keptRevenue = keptSum > 0 ? splitByWeights(keptSum, keptShare) : keptShare;
@@ -172,11 +184,11 @@ export function composeEdit(input: ComposeEditInput): ComposedPlan {
   const openPerDay = new Array<number>(totalDays).fill(0);
   for (const c of open) openPerDay[c.day - 1]! += c.plannedSpend;
   const shape =
-    openShape(openPerDay, openFrom) ??
+    openShape(openPerDay, { ...input, fill: undefined }) ??
     shapeOf(input, perDay, "", "");
   const openRevenue = splitByWeights(input.openRevenueSar ?? 0, shape);
   const dayRevenue = Array.from({ length: totalDays }, (_, i) =>
-    round2(i + 1 < openFrom ? (keptRevenue[i] ?? 0) : (openRevenue[i] ?? 0)),
+    round2(closed(i + 1) ? (keptRevenue[i] ?? 0) : (openRevenue[i] ?? 0)),
   );
   return {
     days,

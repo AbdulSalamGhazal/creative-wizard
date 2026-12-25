@@ -1,6 +1,7 @@
 import { and, eq, gte, lte, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
+  accounts,
   creatives,
   performanceRecords,
   products,
@@ -12,7 +13,9 @@ import {
 import { getActiveAccountId } from "@/lib/tenant";
 import { todayIso } from "@/lib/date-presets";
 import { addDays } from "@/lib/period";
-import { costSpendByDay } from "@/lib/budget-costs";
+import { prevPeriod } from "@/lib/period";
+import { buildCostSeries, costSpendByDay } from "@/lib/budget-costs";
+import type { AdShareMode } from "@/lib/enums";
 import { extraCostsInRange } from "@/db/queries/budget-costs";
 import { brandUsdToSar } from "@/db/queries/fx";
 import {
@@ -22,9 +25,12 @@ import {
   storeProductOptions,
   type AdSourceRow,
 } from "@/db/queries/store-costs";
-import { brandSettings, listVersions, withBrandSettings } from "@/db/queries/price-structure";
+import { brandSettings, listVersions, livePeriods, withBrandSettings } from "@/db/queries/price-structure";
 import { isTyped } from "@/price-structure/actual/ad-shares";
 import { computeActual } from "@/price-structure/actual/engine";
+import { planDates, planOf, type ExtraDay } from "@/price-structure/engine/plan";
+import { results, type PlanAgainst } from "@/price-structure/actual/results";
+import type { LivePeriod } from "@/price-structure/actual/planned";
 import { blankVersionData } from "@/price-structure/engine/sample";
 import { attrNum, IS_LOST_SQL } from "@/db/queries/store-insights";
 import { ORDER_STATUS_FIELD_KEY } from "@/store/order-status";
@@ -174,7 +180,8 @@ function pricedLines(acct: string): SQL {
      GROUP BY li.oid, COALESCE(li.pid::text, 'sku:' || li.k), li.pid, li.day, li.outcome, li.pm`;
 }
 
-export async function actualFacts(from: string, to: string): Promise<ActualFacts> {
+/** `adShareMode` is the brand's own (set on Pricing · Results) unless the caller names one. */
+export async function actualFacts(from: string, to: string, adShareMode?: AdShareMode): Promise<ActualFacts> {
   const acct = await getActiveAccountId();
 
   // 1 · Lines: one per order and product (its colours merged), product net
@@ -271,7 +278,56 @@ export async function actualFacts(from: string, to: string): Promise<ActualFacts
       netWithoutLines,
     };
   });
-  return { from, to, lines, orders, adSpend, extraCosts, adLinks, planLinks };
+  return { from, to, lines, orders, adSpend, extraCosts, adLinks, adShareMode: adShareMode ?? (await brandAdShareMode(acct)), planLinks };
+}
+
+/** How the brand shares ad spend over its products on Results. */
+export async function brandAdShareMode(acct: string): Promise<AdShareMode> {
+  const [row] = await db.select({ mode: accounts.adShareMode }).from(accounts).where(eq(accounts.id, acct));
+  return row?.mode ?? "revenue";
+}
+
+/** Save it; returns what it was, and the brand's name for the audit row. */
+export async function writeAdShareMode(acct: string, mode: AdShareMode): Promise<{ from: AdShareMode; name: string | null }> {
+  const [before] = await db.select({ mode: accounts.adShareMode, name: accounts.name }).from(accounts).where(eq(accounts.id, acct));
+  await db.update(accounts).set({ adShareMode: mode }).where(eq(accounts.id, acct));
+  return { from: before?.mode ?? "revenue", name: before?.name ?? null };
+}
+
+/** Budget's extra costs as PLANNED (SAR per day, cancelled ones out), the days ahead included: what a Pricing plan reads. */
+export async function plannedExtraDays(acct: string, from: string, to: string): Promise<ExtraDay[]> {
+  const rate = await brandUsdToSar(acct);
+  const costs = await extraCostsInRange(from, to);
+  if (costs.length === 0) return [];
+  const { plan } = buildCostSeries({ costs, from, to, today: to, rate });
+  return [...plan].map(([day, usd]) => ({ day, sar: usd * rate })).sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/**
+ * Pricing · Results: the range, the equal period before it, and what the
+ * brand had planned — read once, worked out by `results`. Null without a
+ * live setup (the module makes one the first time it is opened).
+ */
+export async function pricingResults(from: string, to: string, against: PlanAgainst) {
+  const acct = await getActiveAccountId();
+  const live = (await listVersions(acct)).find((v) => v.liveSince);
+  if (!live) return null;
+  const periods: LivePeriod[] = (await livePeriods(acct, from)).map((p) => ({ from: p.from, name: p.name, data: p.open ? live.data : p.data }));
+  const setups = against === "now" ? [live.data] : periods.map((p) => p.data);
+  const dates = setups.flatMap((d) => {
+    const plan = planOf(d);
+    const on = plan && planDates(plan);
+    return on ? [on.from, on.to] : [];
+  });
+  const extras =
+    dates.length > 0
+      ? await plannedExtraDays(acct, dates.reduce((a, b) => (a < b ? a : b)), dates.reduce((a, b) => (a > b ? a : b)))
+      : [];
+  const facts = await actualFacts(from, to);
+  const before = prevPeriod(from, to);
+  const prev = await actualFacts(before.from, before.to, facts.adShareMode);
+  const out = results({ facts, prev, live: live.data, liveName: live.name, periods, against, extras, today: todayIso() });
+  return { ...out, live };
 }
 
 /**
@@ -320,6 +376,8 @@ export interface AdCostRow {
 export interface AdCosts {
   from: string;
   to: string;
+  /** Whether Results reads this list ("ads"), or shares every riyal by revenue. */
+  mode: AdShareMode;
   rows: AdCostRow[];
   /** Every store product with its net revenue in the range (SAR): what an edit shares by. */
   products: Array<{ id: string; name: string; netRevenue: number }>;
@@ -335,7 +393,8 @@ export interface AdCosts {
 export async function adCosts(sources: readonly AdSourceRow[], today: string): Promise<AdCosts> {
   const acct = await getActiveAccountId();
   const from = addDays(today, -29);
-  const facts = await actualFacts(from, today);
+  // This view IS the Advertising way, whichever one Results uses.
+  const facts = await actualFacts(from, today, "ads");
   const setups = await listVersions(acct);
   const version = (setups.find((v) => v.liveSince) ?? setups[0])?.data ?? withBrandSettings(blankVersionData(), await brandSettings(acct));
   const actual = computeActual(facts, version, null);
@@ -369,5 +428,5 @@ export async function adCosts(sources: readonly AdSourceRow[], today: string): P
     }));
     return [{ ...base, by: "name", parts }];
   });
-  return { from, to: today, rows, products: options.map((o) => ({ ...o, netRevenue: revenue.get(o.id) ?? 0 })) };
+  return { from, to: today, mode: await brandAdShareMode(acct), rows, products: options.map((o) => ({ ...o, netRevenue: revenue.get(o.id) ?? 0 })) };
 }

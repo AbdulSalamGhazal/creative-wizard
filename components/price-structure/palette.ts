@@ -47,3 +47,6 @@ export const LADDER_COLOR = {
   actual: "var(--ink)",
   meta: "var(--series-6)",
 } as const;
+
+/** Budget's extra costs, beside the three parts where they are drawn apart from ads. */
+export const EXTRA_COLOR = "var(--series-4)";

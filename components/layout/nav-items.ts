@@ -208,6 +208,14 @@ export const NAV_ITEMS: NavItem[] = [
   // the same derived gate; the live setup and its scenarios are switched in the
   // page header's menu, not here. Links carry the open one (`?v=`) like Budget's month.
   {
+    href: "/price-structure/results",
+    keys: "pr",
+    label: "Results",
+    icon: Wallet,
+    group: "pricing",
+    perms: [...NAV_ROUTE_GATES["/price-structure/results"]],
+  },
+  {
     href: "/price-structure/lab",
     keys: "pl",
     label: "Lab",
@@ -222,14 +230,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: TrendingUp,
     group: "pricing",
     perms: [...NAV_ROUTE_GATES["/price-structure/plan"]],
-  },
-  {
-    href: "/price-structure/cml",
-    keys: "pc",
-    label: "CML",
-    icon: Wallet,
-    group: "pricing",
-    perms: [...NAV_ROUTE_GATES["/price-structure/cml"]],
   },
 
   // ── Admin ────────────────────────────────────────────────────────────────

@@ -158,9 +158,13 @@ export const AUDIT_ACTIONS = {
   // to the live one. `meta.changes` = how many things changed.
   PS_LIVE_SET: "price_structure.live_set",
   PS_LIVE_APPLY: "price_structure.live_apply",
+  /** A setup's plan became Budget's targets (2026-12-25). */
+  PS_COMMIT: "price_structure.commit",
   // Pricing · Actual (2026-11-27): a SKU, SKU-quantity or Library product
   // mapped to (or cleared from) a Pricing product or offer. Per brand.
   PS_MAPPING_UPDATE: "price_structure.mapping_update",
+  // Pricing · Results (2026-12-25): how the brand shares ad spend between products.
+  PS_AD_SHARE_UPDATE: "price_structure.ad_share_update",
 
   // Brands (accounts)
   ACCOUNT_CREATE: "account.create",
@@ -399,7 +403,9 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "price_structure.version_edit": "Edited the pricing setup",
   "price_structure.live_set": "Made a pricing setup live",
   "price_structure.live_apply": "Changed the live pricing setup",
+  "price_structure.commit": "Committed a pricing plan to Budget",
   "price_structure.mapping_update": "Changed the Pricing mapping",
+  "price_structure.ad_share_update": "Changed how ad spend is shared between products",
   "account.create": "Created brand",
   "account.rename": "Renamed brand",
   "account.window_update": "Changed status window",

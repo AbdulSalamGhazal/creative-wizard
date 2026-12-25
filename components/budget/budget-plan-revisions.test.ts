@@ -11,6 +11,7 @@ const snapshot = (over: Partial<BudgetPlanSnapshot> = {}): BudgetPlanSnapshot =>
   days: [],
   targetRoas: null,
   dayRevenue: null,
+  unplannedDays: [],
   ...over,
 });
 

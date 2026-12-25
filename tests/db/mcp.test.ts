@@ -589,7 +589,7 @@ describe("get_store — delivery and COD vs prepaid (2026-12-24)", () => {
   });
 });
 
-describe("get_actual_cml — Pricing · Actual on the MCP (2026-11-27)", () => {
+describe("Pricing on the MCP: get_actual_cml (Results) and get_pricing_setup", () => {
   const call = (user: SessionUser, args: Record<string, unknown>) =>
     runWithMcpActor({ user, tokenId: "t" }, () => loadTools().get("get_actual_cml")!(args, {}));
   const viewer: SessionUser = { ...restricted, permissions: ["price_structure.view"] };
@@ -604,9 +604,13 @@ describe("get_actual_cml — Pricing · Actual on the MCP (2026-11-27)", () => {
     expect(none.content[0]!.text).toContain("no Pricing setup");
   });
 
-  it("reads the page's own computation: CML withheld while incomplete, the version by name", async () => {
+  it("reads the page's own computation: CML withheld while incomplete, against the live setup", async () => {
     const data = sampleVersionData();
-    await insertVersion(db, ACCOUNT_A, RESTRICTED_ID, { name: "Base", notes: "", data });
+    const base = await insertVersion(db, ACCOUNT_A, RESTRICTED_ID, { name: "Base", notes: "", data });
+    const none = await call(viewer, {});
+    expect(none.isError).toBe(true);
+    expect(none.content[0]!.text).toContain("no live Pricing setup");
+    await makeVersionLive(ACCOUNT_A, RESTRICTED_ID, { ...base, replaces: null });
     await insertVersion(db, ACCOUNT_A, RESTRICTED_ID, { name: "Second", notes: "", data });
     // An uploaded order with no products: the totals foot, CML is withheld.
     await db.insert(storeOrders).values({
@@ -616,27 +620,22 @@ describe("get_actual_cml — Pricing · Actual on the MCP (2026-11-27)", () => {
       totalAmount: "230.00",
       attributes: {},
     });
-    const out = parse(await call(viewer, { from: "2026-06-01", to: "2026-06-30", version: "base" }));
+    const out = parse(await call(viewer, { from: "2026-06-01", to: "2026-06-30" }));
     expect(out.brand.id).toBe(ACCOUNT_A);
     expect(out.range).toEqual({ from: "2026-06-01", to: "2026-06-30" });
-    expect(out.version.name).toBe("Base");
-    expect(out.plan?.id).toBe(data.activePlanId);
+    expect(out.plan_from.setups.map((x: { name: string }) => x.name)).toEqual(["Base"]);
     expect(out.complete).toBe(false);
-    expect(out.cml).toBeNull();
-    expect(out.waterfall.cml).toBeNull();
+    expect(out.headline.cml_pct.actual).toBeNull();
+    expect(out.headline.cml.actual).toBeNull();
     expect(out.incomplete_because.orders_without_products).toBe(1);
-    expect(out.waterfall.store_total_incl_vat).toBe(230);
-    const w = out.waterfall;
-    expect(w.store_total_incl_vat - w.vat - w.lost - w.open_expected_to_fail - w.uploaded_expected_to_fail).toBeCloseTo(
-      out.net_revenue,
-      1,
-    );
+    const w = out.whole_range;
+    expect(w.cml).toBeNull();
+    expect(w.store_total_incl_vat).toBe(230);
+    expect(w.store_total_incl_vat - w.vat - w.lost - w.open_expected_to_fail).toBeCloseTo(w.net_revenue, 1);
+    expect(out.headline.net_revenue.actual).toBeCloseTo(w.net_revenue, 2);
+    expect(out.ad_spend_shared_by).toBe("revenue");
     expect(out.orders.uploaded).toBe(1);
     expect(out.plan_bridge).toBeNull();
-
-    const unknown = await call(viewer, { version: "nope" });
-    expect(unknown.isError).toBe(true);
-    expect(unknown.content[0]!.text).toContain("Base");
   });
 
   it("get_pricing_setup reads the LIVE setup by default, a scenario by name, and never a trial", async () => {
@@ -646,7 +645,7 @@ describe("get_actual_cml — Pricing · Actual on the MCP (2026-11-27)", () => {
     const all = await listVersions(ACCOUNT_A);
     const base = all.find((v) => v.name === "Base")!;
     const second = all.find((v) => v.name === "Second")!;
-    await makeVersionLive(ACCOUNT_A, RESTRICTED_ID, { ...second, replaces: null });
+    await makeVersionLive(ACCOUNT_A, RESTRICTED_ID, { ...second, replaces: { id: base.id, revision: base.revision } });
     await upsertTrial(ACCOUNT_A, RESTRICTED_ID, second.id, second.data, { ...second.data, products: [] });
 
     const live = parse(await read(viewer, {}));
@@ -660,6 +659,6 @@ describe("get_actual_cml — Pricing · Actual on the MCP (2026-11-27)", () => {
     expect(live.plan.mix.reduce((n: number, m: { share_of_orders: number }) => n + m.share_of_orders, 0)).toBeCloseTo(1, 2);
     expect(parse(await read(viewer, { setup: "base" })).setup.id).toBe(base.id);
     // The CML tool follows the live setup too.
-    expect(parse(await call(viewer, { from: "2026-06-01", to: "2026-06-30" })).version.name).toBe("Second");
+    expect(parse(await call(viewer, { from: "2026-06-01", to: "2026-06-30", against: "now" })).plan_from.setups.map((x: { name: string }) => x.name)).toEqual(["Second"]);
   });
 });

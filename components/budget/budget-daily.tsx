@@ -180,11 +180,12 @@ export function BudgetDaily({
 
   const plan = whole.monthPlan;
   const hasPlan = !!plan && (plan.allocations.length > 0 || plan.reserveSpendUsd > 0);
-  const hasData = whole.card.spend.bar.actual > 0 || whole.card.revenue.bar.actual > 0 || costs.length > 0;
+  const hasData = whole.card.spend.bar.actual + whole.card.spend.outside.amount > 0 || whole.card.revenue.bar.actual > 0 || costs.length > 0;
 
   const dayWords = (c: DayCell): string => {
     const extra = costOn(c.date) > 0 ? `, ${fmt(costOn(c.date))} in extra costs` : "";
     const head = longDate(c.date);
+    if (c.unplanned) return `${head}: not planned yet${c.actual ? `, ${fmt(c.actual)} spent` : ""}${extra}`;
     if (c.upcoming) return `${head}: ${fmt(c.plan)} planned${extra}`;
     if (c.state === "not_reported") return `${head}: not reported yet${extra}`;
     if (c.state === "no_plan") return `${head}: ${fmt(c.actual ?? 0)} spent, nothing planned${extra}`;
@@ -324,6 +325,7 @@ export function BudgetDaily({
         title={title}
         rows={rows}
         totalRows={model.board.platforms.length}
+        unplanned={model.unplanned}
         counts={trackerCounts(model.board.platforms)}
         board={views.board as BoardMode}
         rank={views.rank as PacingRank}

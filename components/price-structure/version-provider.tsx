@@ -35,6 +35,7 @@ import { toastActionFailure } from "@/lib/action-toast";
 import { useNavTransition } from "@/lib/nav-progress";
 import { actionSettled } from "@/lib/router-queue";
 import { shallowParams } from "@/lib/shallow-url";
+import type { ExtraDay } from "@/price-structure/engine/plan";
 import type { VersionData } from "@/price-structure/engine/types";
 import type { PriceStructureAccess } from "@/lib/price-structure-access";
 import { LIVE_MOVED_MESSAGE, NOW_LIVE_MESSAGE, VERSION_GONE_MESSAGE } from "@/price-structure/messages";
@@ -85,6 +86,8 @@ export interface Clash {
 interface Ctx {
   /** What this member may change (the server decides; this hides or disables controls). */
   access: PriceStructureAccess;
+  /** Budget's planned extra costs, SAR per day: a plan's dates decide which count. */
+  extras: readonly ExtraDay[];
   /** Every setup of the brand as stored, most recently opened first. */
   versions: VersionRow[];
   /** The setup on screen, this member's trial included. */
@@ -169,12 +172,14 @@ export function VersionProvider({
   initialTrials,
   lastOpenedId,
   access,
+  extras,
   children,
 }: {
   initialRows: VersionRow[];
   initialTrials: TrialRow[];
   lastOpenedId: string | null;
   access: PriceStructureAccess;
+  extras: readonly ExtraDay[];
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -742,11 +747,11 @@ export function VersionProvider({
 
   const value = useMemo<Ctx>(
     () => ({
-      access, versions: rows, open, stored, live, isTrial, saveState, clash, resolveClash, updateData, rename, switchTo,
+      access, extras, versions: rows, open, stored, live, isTrial, saveState, clash, resolveClash, updateData, rename, switchTo,
       create, remove, applyTrial, undoTrial, keepTrial, saveTrialAs, makeLive, flush, retry,
     }),
     [
-      access, rows, open, stored, live, isTrial, saveState, clash, resolveClash, updateData, rename, switchTo,
+      access, extras, rows, open, stored, live, isTrial, saveState, clash, resolveClash, updateData, rename, switchTo,
       create, remove, applyTrial, undoTrial, keepTrial, saveTrialAs, makeLive, flush, retry,
     ],
   );

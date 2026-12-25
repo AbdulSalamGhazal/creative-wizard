@@ -51,6 +51,25 @@
     days is stored as DAY CELLS, with the revenue of each day in
     `budget_targets.day_revenue_sar`. The kept days come from the STORED plan
     on the server, never from the browser.
+- **A day can be NOT PLANNED** (user decision 2026-12-25: "some information
+  might not be available at the moment, so I only need to plan 10 days").
+  `budget_targets.unplanned_days` (day numbers; null = the whole month is
+  planned). It is not a day off: a day off plans $0 and is judged, a day not
+  planned is judged against NOTHING. Its spend and revenue stay out of every
+  "to date", pace, projection and needed-per-day (`RangeSide.outside`), and
+  show beside the plan ("$X more on N days not planned yet"). A day that
+  carries money is never one (`keptUnplanned`, on every write). In the sheet a
+  wholly blank row is not planned and a typed 0 is a day off; the upload says
+  which days it read that way, and the template writes the zeros.
+- **A commit from Pricing** (2026-12-25; `lib/budget-commit.ts`, pure, and
+  `previewBudgetCommit` / `commitPlanToBudget`). Each month takes its days'
+  share of the plan. Its other days stay as they are, or become not planned:
+  asked per month, keep by default. The month's platform split, reserve share,
+  day shape and days off stay; only the totals change. A month with no plan
+  takes the nearest planned month's split (the latest before it first), else
+  the money waits in the reserve. Every month is written in ONE transaction by
+  `replaceBudgetMonth`, with a revision "From Pricing: <setup>", and refused
+  whole if the plan or any month moved since the preview.
 - **A save says so when someone saved the month since you opened it.** The
   editor sends the revision it opened on (`baseRevisionId`); if the plan has
   really changed (snapshots compared, so an extra cost's history line is no
@@ -695,7 +714,8 @@ as it stood before the restructure.*
       (`splitByWeights`, so every column sums to its allocation and an
       unedited re-upload moves no cell) — seasonality already shaped.
     - **Parsing carries 2d45cb3's conventions**: the adapters' tolerant
-      numerics (`csv/numeric.ts`), blank = 0, cell-named errors ("Row 4 ·
+      numerics (`csv/numeric.ts`), blank = 0 (since 2026-12-25 a wholly blank ROW
+      is a day not planned), cell-named errors ("Row 4 ·
       Day 3 · Facebook · Activation"), unknown/duplicate row or column = ERROR
       (never dropped; columns match by NAME, any order, trimmed and
       case-insensitive; only `(USD)` is stripped, so a `(SAR)` column is
@@ -1260,3 +1280,13 @@ grew the month by the difference until the switch was made lossless
 (`rebaseOpen`), and a cost crossing into a month with no plan yet raised the
 revenue target for half its money only — the untargeted days now take the
 planned months' ROAS. Migration `0109_budget_extra_costs`, additive.
+
+### Days not planned, and the commit from Pricing (2026-12-25)
+
+Pricing's plan has real dates (12 Dec to 12 Jan), Budget thinks in months. The
+user asked for the plan to land on its own days only, and for the system to ask
+about the rest: "do you want the rest of January to be empty, or as it is right
+now?" "Empty" needed a meaning Budget did not have, because a day at $0 reads
+as a day off and makes every dollar spent on it an overshoot. Hence the third
+state. Before this a blank sheet row meant 0; it now means not planned, and the
+upload says so. Migration `pricing_plan_and_unplanned_days`, additive.

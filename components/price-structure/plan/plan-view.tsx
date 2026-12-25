@@ -1,22 +1,22 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Coins, DollarSign, Gauge, Package, Receipt, Target as TargetIcon } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { Banknote, Coins, Gauge, Megaphone, Package, Percent, Target as TargetIcon } from "lucide-react";
+import Link from "@/components/nav/link";
 import { MetricCard } from "@/components/overview/metric-card";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Button } from "@/components/ui/button";
-import Link from "@/components/nav/link";
-import { useSearchParams } from "next/navigation";
-import { blend, planLines, roasFor } from "@/price-structure/engine/blend";
-import { newId } from "@/price-structure/engine/ids";
+import { blend, roasFor } from "@/price-structure/engine/blend";
 import { METRICS } from "@/price-structure/engine/metrics";
+import { computePlan, planDates, planExtraPerDay, planOf, planSells } from "@/price-structure/engine/plan";
 import { evenPlan } from "@/price-structure/engine/sample";
 import { isRoasTargetMetric, resolveRoasTarget } from "@/price-structure/engine/targets";
-import type { Plan } from "@/price-structure/engine/types";
-import type { ActualFacts } from "@/price-structure/actual/facts";
-import type { DateRangeValue } from "@/lib/date-presets";
-import { formatMetric, money0, num2, pct2, roas2, usd0, usd2 } from "@/price-structure/format";
+import type { Plan, VersionData } from "@/price-structure/engine/types";
+import { formatMetric, money0, num2, pct1, roas2, usd0, usd2 } from "@/price-structure/format";
 import { LADDER_COLOR, productColor } from "../palette";
 import { PsPageHeader } from "../ps-page-header";
 import { RiyalBars, type RiyalRow } from "../riyal-bars";
@@ -24,117 +24,77 @@ import { RoasTargetPicker } from "../roas-target-picker";
 import { SectionCard } from "../section-card";
 import { useVersion } from "../version-provider";
 import { useViewPref } from "../view-prefs";
-import { CostShares } from "./cost-shares";
-import { OfferRoasChart } from "./offer-roas-chart";
 import { PlanBreakdown } from "./plan-breakdown";
-import { PERIOD_LABEL, PERIOD_MULT, PlanToolbar, type Period } from "./plan-toolbar";
+import { PER_OPTIONS, PlanSetup, type Per } from "./plan-setup";
 import { RoasLadder, type LadderMark } from "./roas-ladder";
+import { CommitToBudget, BudgetDrift, type BudgetSide } from "./commit-to-budget";
 import { SalesMix } from "./sales-mix";
-import { PlanVsActual } from "./vs-actual";
-
-type Mode = "plan" | "actual";
 
 const INTRO =
-  "Split your daily orders across products and offers to see the baked-in ROAS: the account-level ROAS your price structure needs from that mix. Then switch to vs actual to see what the store really sold against it, over any range.";
+  "How much to sell and how much to spend on ads. Start from orders or revenue, split them over products and offers, and read the CML that is left. CML counts delivered orders, before VAT, after COGS, ads and Budget's extra costs on the plan's dates.";
 
-/** What "vs actual" reads: the store's facts over the range, read by the server page. */
-export interface PlanActualInput {
-  facts: ActualFacts;
-  from: string | null;
-  to: string | null;
-  resolvedRange: DateRangeValue;
-}
-
-/** Plan (brief §6.4): the sales mix → baked-in ROAS; vs actual (2026-12-04): live store data against it. */
-export function PlanView({ actual }: { actual: PlanActualInput }) {
-  const { open: version, updateData, access } = useVersion();
+/** Plan (2026-12-25): one plan per setup; volume, mix and ad spend → a revenue target, a spend target and the CML. */
+export function PlanView({ budget }: { budget: BudgetSide }) {
+  const { open: version, updateData, access, extras } = useVersion();
   const v = useSearchParams().get("v");
-  // A viewer may look at any plan; the choice stays in this tab, not on the version.
-  const [viewPlanId, setViewPlanId] = useState<string | null>(null);
-  const [mode, setMode] = useViewPref<Mode>("plan.mode", "plan", ["plan", "actual"]);
-  const [period, setPeriod] = useViewPref<Period>("plan.period", "day", ["day", "week", "month"]);
+  const [perPref, setPer] = useViewPref<Per>("plan.per", "plan", PER_OPTIONS);
   const data = version?.data;
-
-  const plan = useMemo(() => {
-    const wanted = access.edit ? data?.activePlanId : (viewPlanId ?? data?.activePlanId);
-    return data?.plans.find((p) => p.id === wanted) ?? data?.plans[0] ?? null;
-  }, [data, access.edit, viewPlanId]);
+  const plan = data ? planOf(data) : null;
+  const planId = plan?.id;
+  const extra = plan ? planExtraPerDay(plan, extras) : 0;
+  const result = useMemo(() => (data && plan ? computePlan(plan, data.products, data.settings, extra) : null), [data, plan, extra]);
   const setPlan = useCallback(
-    (id: string, fn: (p: Plan) => Plan) => updateData(`data.plans.${id}`, (d) => ({ ...d, plans: d.plans.map((p) => (p.id === id ? fn(p) : p)) })),
-    [updateData],
-  );
-  const selectPlan = useCallback(
-    (id: string) => (access.edit ? updateData("data.activePlanId", (d) => ({ ...d, activePlanId: id })) : setViewPlanId(id)),
-    [updateData, access.edit],
-  );
-  const addPlan = useCallback(
-    (next: Plan) => updateData([`data.plans.${next.id}`, "data.activePlanId"], (d) => ({ ...d, plans: [...d.plans, next], activePlanId: next.id })),
-    [updateData],
-  );
-  const deletePlan = useCallback(
-    (id: string) =>
-      updateData([`data.plans.${id}`, "data.activePlanId"], (d) => {
-        const plans = d.plans.filter((p) => p.id !== id);
-        return { ...d, plans, activePlanId: plans[0]?.id ?? d.activePlanId };
-      }),
-    [updateData],
-  );
-  if (!version || !data || !plan) return <PsPageHeader title="Plan" info={INTRO} />;
-  const s = data.settings;
-  const products = data.products;
-  const mult = PERIOD_MULT[period];
-  const per = PERIOD_LABEL[period];
-
-  const header = (
-    <>
-      <PsPageHeader title="Plan" info={INTRO} />
-      <div className="flex justify-end">
-        <SegmentedControl<Mode>
-          ariaLabel="Plan page mode"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "plan", label: "Plan" },
-            { value: "actual", label: "vs actual" },
-          ]}
-        />
-      </div>
-    </>
+    (fn: (p: Plan) => Plan) => {
+      if (planId) updateData(`data.plans.${planId}`, (d) => ({ ...d, plans: d.plans.map((p) => (p.id === planId ? fn(p) : p)) }));
+    },
+    [updateData, planId],
   );
 
-  if (products.length === 0) {
+  if (!version || !data) return <PsPageHeader title="Plan" info={INTRO} />;
+  const labHref = `/price-structure/lab${v ? `?v=${v}` : ""}`;
+  if (data.products.length === 0) {
     return (
       <>
-        {header}
+        <PsPageHeader title="Plan" info={INTRO} />
         <EmptyState
           title="No products yet"
-          hint="A plan splits daily orders across products and offers; add some first."
+          hint="A plan splits orders over products and offers."
           action={
             <Button asChild size="sm">
-              <Link href={`/price-structure/lab${v ? `?v=${v}` : ""}`}>Add your first product</Link>
+              <Link href={labHref}>Add your first product</Link>
             </Button>
           }
         />
       </>
     );
   }
-
-  if (mode === "actual") {
+  if (!plan || !result) {
+    const add = () => {
+      const next = evenPlan("Plan", data.products);
+      updateData([`data.plans.${next.id}`, "data.activePlanId"], (d) => ({ ...d, plans: [...d.plans, next], activePlanId: next.id }));
+    };
     return (
       <>
-        {header}
-        <PlanVsActual facts={actual.facts} from={actual.from} to={actual.to} resolvedRange={actual.resolvedRange} data={data} plan={plan} />
+        <PsPageHeader title="Plan" info={INTRO} />
+        <EmptyState title="No plan yet" hint="Start with 100 orders a day, split evenly." action={access.edit ? <Button size="sm" onClick={add}>Start a plan</Button> : undefined} />
       </>
     );
   }
 
-  const lines = planLines(plan, products, s);
-  const b = blend(lines, s);
+  const s = data.settings;
+  const dates = planDates(plan);
+  const per: Per = perPref === "plan" && !dates ? "month" : perPref;
+  const mult = per === "plan" ? result.days : per === "day" ? 1 : per === "week" ? 7 : 30;
+  const perLabel = per === "plan" ? "in the plan" : per === "day" ? "a day" : per === "week" ? "a week" : dates ? "in 30 days" : "a month";
+  const b = result.total;
+  const sells = planSells(result);
   const roasTarget = resolveRoasTarget(data.targets, data.roasTargetId);
   const target = roasTarget && isRoasTargetMetric(roasTarget.metric) ? { ...roasTarget, metric: roasTarget.metric } : null;
   const roasA = target ? roasFor(b, target.metric, target.a) : NaN;
   const roasB = target ? roasFor(b, target.metric, target.b) : NaN;
   const short = target ? METRICS[target.metric].short : "";
+  const goalShort = plan.goalBy === "revenue" ? (plan.revenueGoal ?? 0) - b.gross * result.days : 0;
+
   const marks: LadderMark[] = [
     ...(target
       ? [
@@ -142,12 +102,12 @@ export function PlanView({ actual }: { actual: PlanActualInput }) {
           { key: "b", label: `Target B (${formatMetric(target.metric, target.b)})`, value: roasB, color: LADDER_COLOR.targetB },
         ]
       : []),
-    { key: "baked", label: "Baked-in", value: b.platformRoas, color: LADDER_COLOR.baked },
+    { key: "plan", label: "This plan", value: b.platformRoas, color: LADDER_COLOR.baked },
   ];
   const riyalRows: RiyalRow[] = [
-    { key: "all", label: "Whole plan", netRevenue: b.netRevenue, parts: { cml: b.profit, cogs: b.cogs, marketing: b.adSpend }, emphasis: true },
-    ...products
-      .map((p) => ({ p, pb: blend(lines.filter((l) => l.product.id === p.id), s) }))
+    { key: "all", label: "Whole plan", netRevenue: b.netRevenue, parts: { cml: b.profit, cogs: b.cogs, marketing: b.adSpend }, extra: result.extra, emphasis: true },
+    ...data.products
+      .map((p) => ({ p, pb: blend(result.lines.filter((l) => l.product.id === p.id), s) }))
       .filter(({ pb }) => pb.orders > 0)
       .map(({ p, pb }) => ({
         key: p.id,
@@ -156,59 +116,149 @@ export function PlanView({ actual }: { actual: PlanActualInput }) {
         netRevenue: pb.netRevenue,
         parts: { cml: pb.profit, cogs: pb.cogs, marketing: pb.adSpend },
       })),
+    ...(result.other.netRevenue > 0
+      ? [{ key: "other", label: "Other products", netRevenue: result.other.netRevenue, parts: { cml: result.other.cml, cogs: result.other.cogs, marketing: 0 } }]
+      : []),
   ];
 
   return (
     <>
-      {header}
-      <PlanToolbar
-        plans={data.plans}
-        plan={plan}
-        period={period}
-        onPeriod={setPeriod}
-        onSelect={selectPlan}
-        onChange={(fn) => setPlan(plan.id, fn)}
-        onDuplicate={() => addPlan({ ...plan, id: newId(), name: `${plan.name} (copy)` })}
-        onNew={() => addPlan(evenPlan("New plan", products))}
-        onDelete={() => deletePlan(plan.id)}
-        readOnly={!access.edit}
-      />
-      <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-3 @6xl/main:grid-cols-6">
-        <MetricCard label="Baked-in ROAS" value={roas2(b.platformRoas)} icon={Gauge} hideBreakdown footer={`Accountant ROAS ${roas2(b.accountantRoas)}`} />
+      <PsPageHeader title="Plan" info={INTRO} />
+      <OtherPlans data={data} current={plan} setupName={version.name} />
+      <PlanSetup plan={plan} result={result} per={per} onPer={setPer} onChange={setPlan} extrasExist={extras.length > 0} readOnly={!access.edit} actions={<CommitToBudget budget={budget} plan={plan} result={result} usdToSar={s.usdToSar} />} />
+      <BudgetDrift budget={budget} plan={plan} result={result} usdToSar={s.usdToSar} />
+      {result.outOfReach && (
+        <Callout tone="neg" size="md">
+          A {pct1(plan.cmlGoal ?? 0)} CML is out of reach: with no ads at all this plan keeps {pct1(b.margin)}.
+        </Callout>
+      )}
+      {goalShort > 1 && result.offers.orders > 0 && (
+        <Callout tone="warn" size="md">
+          This mix brings {money0(b.gross * result.days)} SAR, not {money0(plan.revenueGoal ?? 0)}: every order is typed. Give a product a share instead.
+        </Callout>
+      )}
+      {/* The two targets lead, with what they leave beside them. */}
+      <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-3">
         <MetricCard
-          label="ROAS for A / B"
-          value={target ? `${roas2(roasA)} / ${roas2(roasB)}` : "—"}
+          label={`Revenue ${perLabel}`}
+          value={`${money0(b.gross * mult)} SAR`}
+          icon={Banknote}
+          hideBreakdown
+          caption="incl. VAT"
+          footer={<span className="tabular-nums">Net revenue {money0(b.netRevenue * mult)}</span>}
+        />
+        <MetricCard
+          label={`Ad spend ${perLabel}`}
+          value={usd0((b.adSpend / s.usdToSar) * mult)}
+          icon={Megaphone}
+          hideBreakdown
+          caption={<span className="tabular-nums">{money0(b.adSpend * mult)} SAR</span>}
+          footer={<span className="tabular-nums">{sells ? `${usd2(b.cpaUsd)} per order · ${pct1(b.marketingPct)} of net revenue` : "—"}</span>}
+        />
+        <MetricCard
+          label="CML"
+          value={sells ? pct1(b.margin) : "—"}
+          icon={Percent}
+          hideBreakdown
+          caption="of net revenue"
+          footer={<span className="tabular-nums">{sells ? `COGS ${pct1(b.cogsPct)}${result.extra > 0 ? ` · extra costs ${pct1(result.extraPct)}` : ""}` : "—"}</span>}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3 @4xl/main:grid-cols-4">
+        <MetricCard
+          size="sm"
+          label={`CML ${perLabel}`}
+          value={`${money0(b.profit * mult)} SAR`}
+          icon={Coins}
+          hideBreakdown
+          footer={
+            result.extra > 0 ? (
+              <Link href="/budget/costs" className="tabular-nums hover:text-ink hover:underline">
+                after {money0(result.extra * mult)} extra costs
+              </Link>
+            ) : undefined
+          }
+        />
+        <MetricCard
+          size="sm"
+          label={`Orders ${perLabel}`}
+          value={num2(Math.round(b.orders * mult * 10) / 10)}
+          icon={Package}
+          hideBreakdown
+          footer={<span className="tabular-nums">{`${money0(b.delivered * mult)} delivered · ${money0(b.units * mult)} units`}</span>}
+        />
+        <MetricCard size="sm" label="Blended ROAS" value={sells ? roas2(b.platformRoas) : "—"} icon={Gauge} hideBreakdown footer={sells ? <span className="tabular-nums">Accountant {roas2(b.accountantRoas)}</span> : undefined} />
+        <MetricCard
+          size="sm"
+          label="ROAS needed, A / B"
+          value={target && sells ? `${roas2(roasA)} / ${roas2(roasB)}` : "—"}
           icon={TargetIcon}
           hideBreakdown
           footer={
             target ? (
-              `For ${short} ${formatMetric(target.metric, target.a)} / ${formatMetric(target.metric, target.b)}`
+              `${short} ${formatMetric(target.metric, target.a)} / ${formatMetric(target.metric, target.b)}`
             ) : (
-              <Link href={`/price-structure/lab${v ? `?v=${v}` : ""}`} className="text-brand hover:underline">
+              <Link href={labHref} className="text-brand hover:underline">
                 Set a CML target
               </Link>
             )
           }
         />
-        <MetricCard label={`Ad budget ${per}`} value={usd0((b.adSpend / s.usdToSar) * mult)} icon={DollarSign} hideBreakdown footer={`${money0(b.adSpend * mult)} SAR · CPA ${usd2(b.cpaUsd)}`} />
-        <MetricCard label={`Orders ${per}`} value={num2(b.orders * mult)} icon={Package} hideBreakdown footer={`${num2(b.delivered * mult)} delivered · ${num2(b.units * mult)} units`} />
-        <MetricCard label={`Revenue ${per}`} value={`${money0(b.gross * mult)} SAR`} icon={Receipt} hideBreakdown footer={`Incl. VAT · net ${money0(b.netRevenue * mult)}`} />
-        <MetricCard label={`CML ${per}`} value={`${money0(b.profit * mult)} SAR`} icon={Coins} hideBreakdown footer={`CML ${pct2(b.margin)} of net revenue`} />
       </div>
-      <div className="grid gap-4 @5xl/main:grid-cols-2">
-        <CostShares info="The plan's blended cost structure, as a share of net revenue (ex VAT, delivered orders)." columns={[{ label: "Plan", blend: b, mult }]} sarLabel={`SAR ${per}`} />
-        <RiyalCard rows={riyalRows} />
-      </div>
-      <RoasLadder
-        title="ROAS ladder"
-        info="The whole-account ROAS that matters for this mix. Hit the baked-in ROAS and every offer is on its planned CPA."
-        actions={<RoasTargetPicker />}
-        marks={marks}
-        targetA={target ? roasA : null}
-      />
-      <SalesMix plan={plan} products={products} settings={s} lines={lines} total={b} mult={mult} perLabel={per} onChange={(fn) => setPlan(plan.id, fn)} readOnly={!access.edit} />
-      <OfferRoasChart lines={lines} total={b} />
-      <PlanBreakdown lines={lines} total={b} products={products} settings={s} mult={mult} perLabel={per} />
+      <SalesMix plan={plan} products={data.products} settings={s} result={result} mult={mult} perLabel={perLabel} onChange={setPlan} readOnly={!access.edit} />
+      {sells && (
+        <>
+          <PlanBreakdown result={result} products={data.products} settings={s} mult={mult} perLabel={perLabel} />
+          <RiyalCard rows={riyalRows} />
+          <RoasLadder
+            title="ROAS ladder"
+            info="The ROAS the ad platforms report for the whole account. Below target A the plan misses it."
+            actions={<RoasTargetPicker />}
+            marks={marks}
+            targetA={target ? roasA : null}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+/** A setup holds one plan since 2026-12-25; one that still carries others offers each of them a home. */
+function OtherPlans({ data, current, setupName }: { data: VersionData; current: Plan; setupName: string }) {
+  const { access, updateData, create } = useVersion();
+  const [busy, setBusy] = useState(false);
+  const others = data.plans.filter((p) => p.id !== current.id);
+  if (others.length === 0 || !access.edit) return null;
+  const drop = (id: string) => updateData(`data.plans.${id}`, (d) => ({ ...d, plans: d.plans.filter((p) => p.id !== id) }));
+  const save = async (p: Plan) => {
+    setBusy(true);
+    const name = `${setupName} · ${p.name}`.slice(0, 120);
+    const res = await create({ name, notes: "", from: { kind: "document", data: { ...data, plans: [p], activePlanId: p.id } } });
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    drop(p.id);
+    toast.success(`Saved as the scenario “${res.version.name}”`);
+  };
+  return (
+    <>
+      {others.map((p) => (
+        <Callout key={p.id} tone="info" size="md" className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            This setup also holds the plan &ldquo;<bdi>{p.name}</bdi>&rdquo;. A setup has one plan now.
+          </span>
+          <span className="flex gap-2">
+            <Button type="button" size="xs" variant="outline" disabled={busy} onClick={() => void save(p)}>
+              Save as scenario
+            </Button>
+            <Button type="button" size="xs" variant="ghost" disabled={busy} onClick={() => drop(p.id)}>
+              Remove
+            </Button>
+          </span>
+        </Callout>
+      ))}
     </>
   );
 }
@@ -218,7 +268,6 @@ function RiyalCard({ rows }: { rows: RiyalRow[] }) {
   return (
     <SectionCard
       title="Where each riyal goes"
-      info="The whole plan, then each product with orders."
       actions={
         <SegmentedControl<"pct" | "sar">
           ariaLabel="Riyal bars unit"

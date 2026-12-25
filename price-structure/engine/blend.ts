@@ -1,6 +1,6 @@
 import { evaluateOffer, safeDiv, type OfferResult } from "./evaluate";
 import type { RoasTargetMetric } from "./targets";
-import { orderKey, type ActualPeriod, type Offer, type Plan, type Product, type Settings } from "./types";
+import { orderKey, type ActualPeriod, type Offer, type Product, type Settings } from "./types";
 
 /**
  * Blending many offers (brief §5.4): the Plan and Actual pages.
@@ -103,34 +103,6 @@ export function roasFor(b: Blend, metric: RoasTargetMetric, v: number): number {
     metric === "margin" ? v * b.netRevenue : metric === "profitPerUnit" ? v * b.units : v * b.delivered;
   const maxSpend = b.contribution - keep;
   return maxSpend > 0 ? b.gross / maxSpend : Infinity;
-}
-
-/** Non-negative weight, missing = 0. */
-const w = (v: number | undefined) => Math.max(0, v ?? 0);
-
-/**
- * A plan's lines (brief §5.4): every offer of every product, in product order
- * then offer order; shares normalised across products and within each product.
- */
-export function planLines(plan: Plan, products: readonly Product[], settings: Settings): Line[] {
-  const P = products.reduce((sum, p) => sum + w(plan.productShare[p.id]), 0);
-  const lines: Line[] = [];
-  for (const product of products) {
-    const pw = w(plan.productShare[product.id]);
-    const O = product.offers.reduce((sum, o) => sum + w(plan.offerShare[o.id]), 0);
-    for (const offer of product.offers) {
-      const ow = w(plan.offerShare[offer.id]);
-      const share = P > 0 && O > 0 ? (pw / P) * (ow / O) : 0;
-      lines.push({
-        product,
-        offer,
-        share,
-        orders: plan.ordersPerDay * share,
-        r: evaluateOffer(product, offer, settings),
-      });
-    }
-  }
-  return lines;
 }
 
 /**

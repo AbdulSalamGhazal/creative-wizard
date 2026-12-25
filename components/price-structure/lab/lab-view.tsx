@@ -11,7 +11,9 @@ import { newId } from "@/price-structure/engine/ids";
 import { evaluateAll } from "@/price-structure/engine/all-offers";
 import { isMetricKey, METRICS } from "@/price-structure/engine/metrics";
 import { newProduct, nextColorSlot } from "@/price-structure/engine/sample";
+import { dropFromPlan } from "@/price-structure/engine/shares";
 import { METRIC_KEYS, orderKey, type MetricKey, type Offer, type Product, type VersionData } from "@/price-structure/engine/types";
+import { deepEqual } from "../merge";
 import { PsPageHeader } from "../ps-page-header";
 import { StoreProductPicker } from "@/components/store/store-product-picker";
 import { productColor } from "../palette";
@@ -132,8 +134,8 @@ export function LabView({
     (target: Product) => {
       if (!version) return;
       const d = version.data;
-      const offerIds = new Set(target.offers.map((o) => o.id));
-      const plans = d.plans.filter((pl) => target.id in pl.productShare || target.offers.some((o) => o.id in pl.offerShare));
+      const offerIds = target.offers.map((o) => o.id);
+      const plans = d.plans.filter((pl) => !deepEqual(pl, dropFromPlan(pl, [target.id], offerIds)));
       const actuals = d.actuals.filter((a) => Object.keys(a.orders).some((k) => k.startsWith(`${target.id}:`)));
       const paths = [
         `data.products.${target.id}`,
@@ -143,12 +145,7 @@ export function LabView({
       updateData(paths, (cur): VersionData => ({
         ...cur,
         products: cur.products.filter((p) => p.id !== target.id),
-        plans: cur.plans.map((pl) => {
-          const productShare = { ...pl.productShare };
-          delete productShare[target.id];
-          const offerShare = Object.fromEntries(Object.entries(pl.offerShare).filter(([k]) => !offerIds.has(k)));
-          return { ...pl, productShare, offerShare };
-        }),
+        plans: cur.plans.map((pl) => dropFromPlan(pl, [target.id], offerIds)),
         actuals: cur.actuals.map((a) => ({
           ...a,
           orders: Object.fromEntries(Object.entries(a.orders).filter(([k]) => !k.startsWith(`${target.id}:`))),
@@ -185,16 +182,12 @@ export function LabView({
       if (!version) return;
       const d = version.data;
       const key = (a: { orders: Record<string, number> }) => Object.keys(a.orders).some((k) => k === orderKey(pid, oid));
-      const plans = d.plans.filter((pl) => oid in pl.offerShare);
+      const plans = d.plans.filter((pl) => !deepEqual(pl, dropFromPlan(pl, [], [oid])));
       const actuals = d.actuals.filter(key);
       updateData([`data.products.${pid}`, ...plans.map((pl) => `data.plans.${pl.id}`), ...actuals.map((a) => `data.actuals.${a.id}`)], (cur) => ({
         ...cur,
         products: cur.products.map((p) => (p.id === pid ? { ...p, offers: p.offers.filter((o) => o.id !== oid) } : p)),
-        plans: cur.plans.map((pl) => {
-          const offerShare = { ...pl.offerShare };
-          delete offerShare[oid];
-          return { ...pl, offerShare };
-        }),
+        plans: cur.plans.map((pl) => dropFromPlan(pl, [], [oid])),
         actuals: cur.actuals.map((a) => {
           const orders = { ...a.orders };
           delete orders[orderKey(pid, oid)];

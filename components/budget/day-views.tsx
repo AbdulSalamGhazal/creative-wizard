@@ -84,7 +84,7 @@ export function Calendar({
                 // Today before its upload reads as the plan it is waiting on,
                 // like the days after it — only a PAST unreported day is dashed.
                 c.state === "not_reported" && !c.upcoming && "border border-dashed border-line-strong",
-                c.upcoming && "border border-line",
+                c.upcoming && (c.unplanned ? "border border-dotted border-line" : "border border-line"),
                 selected && "ring-2 ring-ink",
               )}
             >
@@ -104,7 +104,7 @@ export function Calendar({
                 ) : c.state === "no_plan" ? (
                   <span className="text-ink">{compact(c.actual ?? 0)}</span>
                 ) : c.upcoming ? (
-                  <span className="text-ink-3">{c.plan > 0 ? compact(c.plan) : ""}</span>
+                  <span className="text-ink-3">{c.plan > 0 ? compact(c.plan) : c.unplanned ? "—" : ""}</span>
                 ) : (
                   <span className="text-ink-3">—</span>
                 )}
@@ -118,6 +118,7 @@ export function Calendar({
         <Key className="bg-behind/25" label="under plan" />
         <Key className="border border-dashed border-line-strong" label="not reported yet" />
         <Key className="border border-line" label="planned" />
+        {grid.some((c) => c.unplanned) && <Key className="border border-dotted border-line-strong" label="not planned yet" />}
         {grid.some((c) => costOn(c.date) > 0) && (
           <Key className="scale-50 rounded-full bg-brand" label="extra cost" />
         )}
@@ -262,6 +263,8 @@ const DAY_STATE_LABEL: Record<DayCell["state"], string> = {
   future: "Upcoming",
 };
 
+const dayStateLabel = (c: DayCell) => (c.unplanned ? "Not planned" : DAY_STATE_LABEL[c.state]);
+
 export function DayTable({
   grid,
   day,
@@ -305,8 +308,8 @@ export function DayTable({
         align: "right",
         sortable: true,
         sortValue: (c) => c.plan,
-        csv: (c) => money(c.plan),
-        render: (c) => <span className="tabular-nums">{fmt(c.plan)}</span>,
+        csv: (c) => (c.unplanned ? "" : money(c.plan)),
+        render: (c) => (c.unplanned ? <span className="text-ink-2">Not planned</span> : <span className="tabular-nums">{fmt(c.plan)}</span>),
         total: () => <span className="tabular-nums">{fmt(sum(grid, (c) => c.plan))}</span>,
       },
       {
@@ -406,9 +409,9 @@ export function DayTable({
         key: "state",
         label: "State",
         sortable: true,
-        sortValue: (c) => DAY_STATE_LABEL[c.state],
-        csv: (c) => DAY_STATE_LABEL[c.state],
-        render: (c) => <span className="text-xs text-ink-2">{DAY_STATE_LABEL[c.state]}</span>,
+        sortValue: (c) => dayStateLabel(c),
+        csv: (c) => dayStateLabel(c),
+        render: (c) => <span className="text-xs text-ink-2">{dayStateLabel(c)}</span>,
       },
       {
         key: "reporting",

@@ -215,6 +215,7 @@ export interface CostablePlan {
   planDays: PlanDayCell[];
   targetRoas: number | null;
   dayRevenue?: number[] | null;
+  unplannedDays?: number[];
 }
 
 export interface PlanTake {

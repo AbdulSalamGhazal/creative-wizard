@@ -8,6 +8,8 @@ import {
 import { refusable } from "@/lib/auth";
 import { AccessRefused } from "@/components/layout/access-refused";
 import { getLastVersionId, listTrials, listVersions } from "@/db/queries/price-structure";
+import { plannedExtraDays } from "@/db/queries/price-structure-actual";
+import { shiftIso, todayIso } from "@/lib/date-presets";
 import { VersionProvider } from "@/components/price-structure/version-provider";
 import { LabSkeleton } from "@/components/price-structure/lab/lab-skeleton";
 
@@ -61,9 +63,16 @@ async function VersionsLoaded({
   children: React.ReactNode;
 }) {
   const acct = await getActiveAccountId();
-  const [rows, trials, lastOpenedId] = await Promise.all([listVersions(acct), access.edit ? listTrials(acct, userId) : [], getLastVersionId(userId, acct)]);
+  const today = todayIso();
+  const [rows, trials, lastOpenedId, extras] = await Promise.all([
+    listVersions(acct),
+    access.edit ? listTrials(acct, userId) : [],
+    getLastVersionId(userId, acct),
+    // A plan's dates change on screen, so every day it could reasonably pick is here.
+    plannedExtraDays(acct, shiftIso(today, -365), shiftIso(today, 550)),
+  ]);
   return (
-    <VersionProvider initialRows={rows} initialTrials={trials} lastOpenedId={lastOpenedId} access={access}>
+    <VersionProvider initialRows={rows} initialTrials={trials} lastOpenedId={lastOpenedId} access={access} extras={extras}>
       {children}
     </VersionProvider>
   );

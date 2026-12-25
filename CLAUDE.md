@@ -28,7 +28,7 @@ If a rule here conflicts with the validation spec or the tech spec, those win �
   (pure engine + Zod schema + formats), `db/queries/price-structure.ts`,
   `app/actions/price-structure.ts`, `components/price-structure/*`, routes
   under `app/[brand]/(dashboard)/price-structure/` — the app's ONE nested layout,
-  which holds the client version provider. Tables `ps_versions`, `ps_live_periods`, `ps_trials`, `ps_user_state`; its CML page and Plan · vs actual
+  which holds the client version provider. Tables `ps_versions`, `ps_live_periods`, `ps_trials`, `ps_user_state`; its Results page
   READS the Store + Ads and maps nothing (2026-12-02). → `docs/decisions/price-structure.md`
 - Vercel hosting. Vercel KV is NOT used (upload-validation sessions live in Postgres). **Vercel Blob IS used** for creative thumbnails: uploaded via `POST /api/uploads/thumbnail` (requires `creative.edit`; client downscales→WebP first), stored public, and the returned URL is saved to `creatives.thumbnail_url`. **Profile photos** (2026-10-20) use the same store via `POST /api/uploads/avatar` (yours: signed in; anyone's: `users.manage`) → `users.avatar_url`; with no token in LOCAL dev they fall back to gitignored `public/dev-uploads/avatars/`. **Brand logos** (2026-11) use the same store under `brand-logos/` via the `uploadBrandLogo` server action (`config.brands` + membership; the browser fits the image into a 128 px WebP first) → `accounts.logo_url`. Requires `BLOB_READ_WRITE_TOKEN` (auto-added when a Blob store is connected to the project); the blob host is allow-listed in `next.config.ts` `images.remotePatterns`.
 
@@ -365,7 +365,7 @@ this map is still a rule you broke.
 - Results are PLATFORM-REPORTED, raw, via `resultFigures`/`combineResults`; never
   compared with store revenue, no targets.
 - Extra costs sit BESIDE the plan (`netPlanOf` carves at read time): spend and ROAS, never a platform's pace.
-- The plan gate judges "100%" at the one decimal the inputs show (`SHARE_EPSILON`).
+- "100%" is judged at the one decimal shown (`SHARE_EPSILON`). A NOT PLANNED day is judged against nothing; a day off is $0.
 
 → **`docs/decisions/budget.md`**
 
@@ -464,7 +464,7 @@ this map is still a rule you broke.
 - Every blended figure is a weighted sum via component totals; x ÷ 0 is never NaN. Actual CML is REAL money (`price-structure/actual/`), withheld while a sold unit has no cost.
 - A setup (`ps_versions`) is ONE jsonb document, validated on write AND read. ONE is
   live per brand, the rest are scenarios; changes to the live one stay a private trial until applied.
-- A save carries its revision; a refused save merges by section and ASKS on a real clash.
+- A save carries its revision; a refused save merges by section and ASKS on a real clash. Only "Commit to Budget" writes a plan into Budget; after it Budget wins.
 - Three grants — view · edit · make live (`versions`) — and the SERVER decides per
   action; the client only disables. `?v=` names the tab's open setup, itself a comment + Activity entity.
 

@@ -1,13 +1,12 @@
 import { requirePriceStructureAccess, VIEW_PERM } from "@/lib/price-structure-access";
-import { refusable } from "@/lib/auth";
+import { can, refusable } from "@/lib/auth";
 import { AccessRefused } from "@/components/layout/access-refused";
-import { versionNameFor } from "@/db/queries/price-structure";
+import { budgetPlansForMonths, getUsdToSarRate, plannedMonths } from "@/db/queries/budget";
+import { committedSetups, versionNameFor } from "@/db/queries/price-structure";
+import { budgetDaysOf, commitBaseOf } from "@/lib/budget-commit";
+import { getActiveAccountId } from "@/lib/tenant";
 import { PageShell } from "@/components/layout/page-shell";
 import { PlanView } from "@/components/price-structure/plan/plan-view";
-import { actualFacts } from "@/db/queries/price-structure-actual";
-import { resolvePreferredRange } from "@/db/queries/user-prefs";
-import { defaultDateRange } from "@/lib/date-presets";
-import { actualParamsSchema } from "@/validators/price-structure";
 
 export const dynamic = "force-dynamic";
 
@@ -20,24 +19,23 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
   return { title: name ? `Pricing · Plan · ${name}` : "Pricing · Plan" };
 }
 
-/**
- * Plan: the sales mix and its baked-in ROAS; "vs actual" (2026-12-04) holds
- * it against the store's real orders over a range — the facts are read here
- * (server, account-scoped), the comparison runs in the client against the
- * open version's plan, like Pricing · CML.
- */
-export default async function Page({ searchParams }: { searchParams: SearchParams }) {
-  if (!(await refusable(() => requirePriceStructureAccess()))) {
-    return <AccessRefused page="Pricing" perm={VIEW_PERM} />;
-  }
-  const sp = await searchParams;
-  const f = actualParamsSchema.parse({ from: pick(sp.from), to: pick(sp.to) });
-  // URL → the user's saved range → last 30 days, as on Pricing · CML.
-  const range = await resolvePreferredRange(f.from, f.to, defaultDateRange(30));
-  const facts = await actualFacts(range.from, range.to);
+/** Budget's targets per day, and the setups that were ever committed to it; nothing is read until one was. */
+async function budgetSide(brand: string) {
+  const committed = await committedSetups(brand);
+  if (committed.length === 0) return { committed, days: [] };
+  const rate = await getUsdToSarRate();
+  const rows = await budgetPlansForMonths(await plannedMonths());
+  return { committed, days: rows.flatMap((r) => budgetDaysOf(commitBaseOf(r, rate))).filter((d) => d.spendUsd > 0 || d.revenueSar > 0) };
+}
+
+/** Plan: volume, mix and ad spend. The open setup and Budget's extra costs are held by the module's layout; this reads what Budget holds. */
+export default async function Page() {
+  const allowed = await refusable(() => requirePriceStructureAccess());
+  if (!allowed) return <AccessRefused page="Pricing" perm={VIEW_PERM} />;
+  const brand = await getActiveAccountId();
   return (
     <PageShell>
-      <PlanView actual={{ facts, from: f.from ?? null, to: f.to ?? null, resolvedRange: range }} />
+      <PlanView budget={{ ...(await budgetSide(brand)), brand, canCommit: can(allowed.user, "budget.manage") }} />
     </PageShell>
   );
 }

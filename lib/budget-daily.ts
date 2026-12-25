@@ -53,6 +53,8 @@ export interface DayCell {
    * is waiting on (2026-12-06) — a PAST day nobody uploaded never does.
    */
   upcoming: boolean;
+  /** Left for later in the plan — not a day off, and not a zero. */
+  unplanned: boolean;
   /** Null when nothing is reported for the day. */
   actual: number | null;
   /** actual − plan (null unless judged). */
@@ -98,6 +100,7 @@ export function buildDayGrid(model: RangeModel, today: string): DayCell[] {
       platforms: keys.length,
       planAll,
       upcoming: reporting === 0 && date >= today,
+      unplanned: model.unplanned.has(date),
     };
     if (reporting === 0) {
       return {
@@ -192,6 +195,7 @@ export function buildDayDetail(model: RangeModel, date: string, today: string): 
       plan: 0,
       planAll: 0,
       upcoming: date >= today,
+      unplanned: model.unplanned.has(date),
       actual: null,
       delta: null,
       deviation: null,
@@ -223,6 +227,7 @@ export function buildDayDetail(model: RangeModel, date: string, today: string): 
   let actualToDate = 0;
   let expectedToDate = 0;
   for (const iso of isoDaysBetween(model.from, date)) {
+    if (model.card.spend.outside.days > 0 && model.unplanned.has(iso)) continue;
     actualToDate += at(model.spendPerDay, TOTAL_SERIES_KEY, iso) ?? 0;
     for (const p of model.platformKeys) {
       if (reportedOn(model, p, iso)) {

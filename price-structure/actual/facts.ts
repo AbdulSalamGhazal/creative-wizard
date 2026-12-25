@@ -14,6 +14,7 @@
  * and productNet is spread over the order's lines in proportion to their
  * line totals — so every line, fee and order foots back to the store total.
  */
+import type { AdShareMode } from "@/lib/enums";
 
 /**
  * Where an order stands: delivered · lost (cancelled, deleted, refunded) ·
@@ -125,6 +126,12 @@ export interface ActualFacts {
    * its spend by their typed shares, else by net revenue in the range.
    */
   adLinks: AdLinkFact[];
+  /**
+   * How ad spend reaches the products (2026-12-25, the brand's choice on
+   * Results): every product sold shares all of it by its net revenue, or each
+   * takes what Advertising ties to it (`adLinks`, then the name).
+   */
+  adShareMode: AdShareMode;
   /** "Plan product" on Store → Products (2026-12-04): the Pricing product a store product counts toward. */
   planLinks: Array<{ storeProductId: string; planProductId: string }>;
 }

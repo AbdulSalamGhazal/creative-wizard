@@ -138,8 +138,9 @@ import { UNATTRIBUTED } from "@/store/sources";
 import { serializeDiagnosis } from "@/lib/diagnosis";
 import { priceStructureAccess, VIEW_PERM as PS_VIEW_PERM } from "@/lib/price-structure-access";
 import { listVersions, type VersionRow } from "@/db/queries/price-structure";
-import { actualFacts } from "@/db/queries/price-structure-actual";
-import { computeActual, dailyCml, daysWithoutAds, withoutDays } from "@/price-structure/actual/engine";
+import { plannedExtraDays, pricingResults } from "@/db/queries/price-structure-actual";
+import { planDates, planOf } from "@/price-structure/engine/plan";
+import { PLAN_AGAINST } from "@/price-structure/actual/results";
 import { actualCmlPayload } from "@/lib/mcp/price-structure-actual";
 import { pricingSetupPayload } from "@/lib/mcp/price-structure-setup";
 import {
@@ -1170,6 +1171,12 @@ export function registerMcpTools(server: McpServer): void {
             taken_by_extra_costs: r2(reserveTakenUsd),
             remaining: r2(Math.max(0, reservePlanned - reserveUsedUsd - reserveTakenUsd)),
           },
+          // Days the plan leaves for later: no verdict, and never inside the figures above.
+          not_planned_days: {
+            days: plan?.unplannedDays ?? [],
+            spent_usd: r2(spend.outside.amount),
+            revenue_sar: r2(revenue.outside.amount),
+          },
           extra_costs: {
             total_usd: costBar(model.costs.total),
             no_platform_usd: costBar(model.costs.unassigned),
@@ -1990,40 +1997,33 @@ export function registerMcpTools(server: McpServer): void {
       }),
   );
 
-  // ── Pricing · Actual CML (2026-11-27, user decision) ─────────────────────
-  // The SAME facts and `computeActual` the CML page runs, against a setup's
-  // active plan (nothing mapped).
+  // ── Pricing · Results (2026-11-27, user decision; rebuilt 2026-12-25) ────
+  // The SAME `pricingResults` the page reads, so the two state one number.
   // Gated on `price_structure.view` like the page — the module's three grants
   // are the only door into it, on the MCP as in the app.
   server.registerTool(
     "get_actual_cml",
     {
       description:
-        "Pricing · CML: the REAL contribution margin left (CML) for a range (defaults to the last 30 days), from the Store's orders, Store → Products and the Ads uploads' spend. MONEY IS SAR BEFORE VAT here (ad spend is converted from USD at the brand's one USD→SAR rate, `usd_to_sar_rate`, set on Configuration → Brands; `ad_spend_usd` keeps the raw figure). CML = net revenue − COGS − ad spend − extra costs. `extra_costs` = Budget → Extra costs whose day has come (influencer deals, partnership ads: marketing money no ad platform reports), converted to SAR; no product carries them, so they lower the total CML and never a product's. Net revenue = what customers paid for products after coupons and offers, plus shipping and COD fees, before VAT; the real shipping cost is NOT deducted. Delivered orders count in full; lost orders (cancelled, deleted, refunded) count for nothing but their ad spend still counts; OPEN orders are held to the brand's ONE delivery rate (`delivery_rate`, set on Configuration → Brands — no setup holds one), per ORDER DAY and counted in ORDERS, not money: the rate says what share of a day's orders ends undelivered ((1 − rate) × placed); the orders already lost count toward it and only the rest is taken from the day's open orders, evenly (each counts at `counts_at` = 1 − `still_expected_to_fail` ÷ open). A day already past the rate projects nothing more (its open orders count in full); a day that is nearly closed and beat the rate has its last open orders counted for little or nothing; a closed day is pure fact. Uploaded orders with no status count as open on their day. `open_orders.by_order_day` lists the days that still have open orders, newest first. `cml_settled` = delivered orders minus all ad spend; `cml_expected` = what open and uploaded orders are expected to add. COGS = units × the cost in force on the order's day. CML is WITHHELD (null, `complete: false`, see `incomplete_because`) while a delivered or open unit has no cost or an order carries no products — never guess it; COGS and every margin are withheld with it, as the page hides them. `products` = every product sold, as the user's own list on Store → Products defines it (every SKU attached to a product, e.g. all its colours, together; `unassigned: true` = a SKU no product holds yet, on its own), each with `margin` (cml, cogs and ads as shares of its net revenue) and `sold_as`: how its orders sold — full price, a discount bracket (to the nearest 5%; under 2.5% = full price; a bracket under 3% of the product's orders folds into other discounts) or 2+ units (an order's colours of one product are ONE order of their summed units). The bracket compares what the customer paid per unit, VAT included, after coupons, with the list price of the Pricing product it counts toward (VAT included); a product outside the plan is bracketed against Salla's regular price (also VAT included) — with `share` of the product's orders and `plan_share` = the active plan's share for the Pricing product it counts toward (its Plan product on Store → Products, else the one its name or SKU field matches). A product's `ad_spend` is the spend of the Library products linked to it on Store → Products (Ads from); a Library product linked to several products is split between them by their net revenue in the range (a linked product that sold nothing still carries its share); with no link, the Library product of the same name; `ad_spend_not_tied` lists the rest — it still counts in the total CML. `ad_spend_sharing` = per advertised (Library) product, which store products carry its spend and each one's share: `by` typed (percentages the user entered on Store → Products · Ad costs, which replace the revenue split), revenue (by net revenue in the range) or name (no link, tied by the same name, then by revenue). `plan` = the setup's active plan over the same days (orders, delivered, net revenue, COGS, ad spend, CML) beside the actual. `by_day` = each day's orders, net revenue, COGS, ad spend and CML (that day's orders and that day's spend; the days sum to the range; cml null on a day with an uncosted unit; `cml_margin` = cml ÷ net revenue; `ads_uploaded` false = no ad spend uploaded that day). `margins` = the percentages the app leads with: cml_margin, cogs_pct, ad_pct and extra_costs_pct of net revenue, beside plan_cml_margin; they leave out `days_without_ads` (days in the range with no ad spend uploaded, while later or earlier days have some) so a missing upload never reads as a better margin — the SAR totals still include those days. `product_orders` = orders counted once per product per order (as the plan counts them) and `orders_vs_plan` = that against the plan's orders over the same days, − 1 (null without a plan) — the page's Orders vs plan. `needs_adjusting_most` = the Pricing product furthest behind its planned orders (null when none is behind). `plan_vs_actual` = per Pricing product, worst first, the active plan over the same days (orders per day × days, flat) against what its store products sold: `orders_vs_plan` (actual ÷ plan − 1), `share_of_orders` (actual vs plan), `cml_margin` (actual vs plan), and orders per way it sold on both sides with each way's share — what Plan · vs actual shows. `plan_bridge` walks the setup's ACTIVE plan × the range's days to the actual CML (plan, volume, mix, delivery, price, cogs, ads, extra_costs when there are any, not_in_plan, actual; the steps sum to the gap; by Pricing product × how it sold). `version` picks the Pricing setup by name or id; omitted = the LIVE setup. Requires the price_structure.view permission.",
+        "Pricing · Results: the REAL clean money left (CML) for a range (defaults to the last 30 days) beside what was PLANNED for it, from the Store's orders, Store → Products and the Ads uploads' spend. MONEY IS SAR BEFORE VAT (ad spend is converted from USD at the brand's one USD→SAR rate, `usd_to_sar_rate`). CML = net revenue − COGS − ad spend − extra costs; the shipping cost and payment fees are NOT in it. `headline` = what the page leads with, each beside its plan and the equal period before: CML % and net revenue first, then COGS, ads and extra costs as shares of net revenue, CML in SAR, and orders. Orders and net revenue cover every day; CML and every share leave out `days_without_ads` (days whose ad spend isn't uploaded, on both sides), so a missing upload never reads as a good day; `whole_range` has the SAR totals over every day. `plan_from` says which setup each stretch of days is held to: by default the one that was LIVE that day; `against: \"now\"` holds every day to the current live setup instead. EXTRA COSTS = Budget → Extra costs whose day has come (influencer deals, partnership ads); no product carries them, so they lower the total CML and never a product's. NET REVENUE = what customers paid after coupons and offers, plus shipping and COD fees, before VAT. Delivered orders count in full; lost orders (cancelled, deleted, refunded) count for nothing but their ads still count; OPEN orders are held to the brand's one `delivery_rate`, per order day and counted in orders: the orders a day already lost count toward it, only the rest is expected to fail, spread evenly over its open orders (each counts at `counts_at`). COGS = units × the cost in force on the order's day. CML and every share are WITHHELD (null, `complete: false`, see `incomplete_because`) while a sold unit has no cost or an order lists no products; never guess them. `ad_spend_shared_by` = how the brand shares ad spend between products: `revenue` (the default: every product carries the same share of its net revenue) or `advertising` (each carries what was spent on its own ads: the links and percentages of Store → Products · Ad costs, else the same name; `ad_spend_sharing` lists them and `ad_spend_not_tied` what no product carries). It never changes the brand's CML. `products` = by most revenue: orders and net revenue beside the plan's, shares of its net revenue, CML, and `sold_as`: how its orders sold (full price, a discount to the nearest 5%, or 2+ units) with the plan's share of each. An order with two products counts once in each. `sold_but_not_planned` = products the plan gives no orders. `plan_bridge` walks the planned CML to the real one over the days with ads (volume, mix, delivery, price, cogs, ads, extra_costs, not_in_plan); the steps add up to the gap. `by_day` = each day, its plan beside it. Requires the price_structure.view permission.",
       inputSchema: {
         brand: brandField,
         from: fromField,
         to: toField,
-        version: z
-          .string()
+        against: z
+          .enum(PLAN_AGAINST)
           .optional()
-          .describe("Pricing setup name or id. Omit for the live one."),
+          .describe("then (default) = each day against the setup live that day; now = every day against the current live setup."),
       },
     },
     async (args) =>
       withBrand(args.brand, async (brand) => {
-        const { version } = await pricingSetup(brand.id, args.version);
+        // Refuses without the module's permission.
+        const { version } = await pricingSetup(brand.id, undefined);
         const range = defaultRange(args.from, args.to);
-        const facts = await actualFacts(range.from, range.to);
-        const plan = version.data.plans.find((p) => p.id === version.data.activePlanId) ?? null;
-        const result = computeActual(facts, version.data, plan);
-        // Margins leave out the days whose ads aren't uploaded — as both pages do.
-        const missing = daysWithoutAds(facts);
-        const covered = missing.length > 0 ? computeActual(withoutDays(facts, missing), version.data, plan) : result;
-        return ok(brand, rangeEcho(range.from, range.to), {
-          ...actualCmlPayload(result, version, plan, dailyCml(facts, version.data, result), { m: covered, missing }),
-          usd_to_sar_rate: version.data.settings.usdToSar,
-        });
+        const out = await pricingResults(range.from, range.to, args.against ?? "then");
+        if (!out) throw new McpToolError("This brand has no live Pricing setup yet. Choose one in Pricing → Lab.");
+        return ok(brand, rangeEcho(range.from, range.to), { ...actualCmlPayload(out), usd_to_sar_rate: version.data.settings.usdToSar });
       }),
   );
 
@@ -2032,7 +2032,7 @@ export function registerMcpTools(server: McpServer): void {
     "get_pricing_setup",
     {
       description:
-        "Pricing · Lab and Plan: what the brand sells at and what it leaves. Reads ONE setup: the LIVE one by default (each brand has one: its prices, offers, targets and plan), or a saved scenario by name or id; `setups` lists them all. MONEY IS SAR (ad cost per order also in USD, converted at `usd_to_sar_rate`) and per DELIVERED order; percentages are fractions of net revenue (after VAT and discounts). For each product: list price incl. VAT, unit cost, and its offers with what the customer pays, COGS, marketing (ad spend per placed order ÷ delivery rate), CML (net revenue − COGS − marketing; shipping cost and payment fees are not in it), the platform ROAS and cost per placed order, and the ROAS needed / highest cost per placed order that still reaches target A (minimum) and B (goal); null = out of reach even with no ads. `status` compares the offer with every target that is on. `plan` = the setup's plan over 30 days: orders, net revenue, ad spend, CML and the mix, with each offer's share of the orders and of the ad spend. These are PLANNED figures; get_actual_cml has what really happened. A member's unapplied changes are private and never appear here. Requires the price_structure.view permission.",
+        "Pricing · Lab and Plan: what the brand sells at and what it leaves. Reads ONE setup: the LIVE one by default (each brand has one: its prices, offers, targets and plan), or a saved scenario by name or id; `setups` lists them all. MONEY IS SAR (ad cost per order also in USD, converted at `usd_to_sar_rate`) and per DELIVERED order; percentages are fractions of net revenue (after VAT and discounts). For each product: list price incl. VAT, unit cost, and its offers with what the customer pays, COGS, marketing (ad spend per placed order ÷ delivery rate), CML (net revenue − COGS − marketing; shipping cost and payment fees are not in it), the platform ROAS and cost per placed order, and the ROAS needed / highest cost per placed order that still reaches target A (minimum) and B (goal); null = out of reach even with no ads. `status` compares the offer with every target that is on. `plan` = the setup's plan over its own `dates` (null = none chosen, 30 days): what it starts from (orders a day, or revenue to reach) and what sets the ad spend (each offer's own ad cost, or the CML target to end at), the revenue target (incl. VAT) and the ad spend target, orders, net revenue, Budget's extra costs on those dates (they come off the CML), CML, the blended ROAS beside the one targets A and B need, and the mix with each offer's orders, units and share of the ad spend. The same revenue and spend are in get_budget only once someone commits the plan there. These are PLANNED figures; get_actual_cml has what really happened. A member's unapplied changes are private and never appear here. Requires the price_structure.view permission.",
       inputSchema: {
         brand: brandField,
         setup: z.string().optional().describe("Setup (scenario) name or id. Omit for the live one."),
@@ -2041,7 +2041,10 @@ export function registerMcpTools(server: McpServer): void {
     async (args) =>
       withBrand(args.brand, async (brand) => {
         const { version, all } = await pricingSetup(brand.id, args.setup);
-        return ok(brand, null, pricingSetupPayload(version, all));
+        const plan = planOf(version.data);
+        const dates = plan && planDates(plan);
+        const extras = dates ? await plannedExtraDays(brand.id, dates.from, dates.to) : [];
+        return ok(brand, null, pricingSetupPayload(version, all, extras));
       }),
   );
 }

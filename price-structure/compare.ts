@@ -1,10 +1,10 @@
-import { blend, planLines } from "./engine/blend";
+import { computePlan, planExtraPerDay, planOf, planSells, type ExtraDay } from "./engine/plan";
 import type { Product, VersionData } from "./engine/types";
 
 /**
  * Setups side by side (2026-12-25): what each one's plan makes in a month,
- * and what it charges for every product. Pure; the plan math is `blend`, the
- * same as the Plan page.
+ * and what it charges for every product. Pure; the plan math is `computePlan`,
+ * the same as the Plan page.
  */
 export const MONTH_DAYS = 30;
 
@@ -19,10 +19,11 @@ export interface SetupFigures {
   adSpendUsd: number;
 }
 
-export function setupFigures(data: VersionData): SetupFigures {
-  const plan = data.plans.find((p) => p.id === data.activePlanId) ?? data.plans[0];
-  const b = plan ? blend(planLines(plan, data.products, data.settings), data.settings) : null;
-  if (!b || !(b.orders > 0)) return { margin: null, orders: 0, revenue: 0, adSpendSar: 0, adSpendUsd: 0 };
+export function setupFigures(data: VersionData, extras: readonly ExtraDay[] = []): SetupFigures {
+  const plan = planOf(data);
+  const r = plan ? computePlan(plan, data.products, data.settings, planExtraPerDay(plan, extras)) : null;
+  if (!r || !planSells(r)) return { margin: null, orders: 0, revenue: 0, adSpendSar: 0, adSpendUsd: 0 };
+  const b = r.total;
   const adSpendSar = b.adSpend * MONTH_DAYS;
   return {
     margin: b.margin,

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 /**
  * Per-viewer VIEW toggles of the Price Structure pages (brief §4.3): the
- * Lab's grouping, cost view and chart metric; the Plan page's mode,
- * period grain, selected period and mix grouping. Display conveniences that
+ * Lab's grouping, cost view and chart metric; the Plan page's period and
+ * riyal unit; Results' grain and chart. Display conveniences that
  * nobody needs on another device — the same class as Budget's USD/SAR toggle
  * — so they live in this browser, under one key prefix, in ONE file (the
  * `lib/browser-storage.test.ts` census names it).

@@ -72,6 +72,11 @@ export interface RangeSide {
    * this instead of a verdict.
    */
   unplanned: { months: number; amount: number };
+  /**
+   * What fell on days NOT PLANNED yet (2026-12-25), and how many such days the
+   * range holds. Never inside `bar`: those days have nothing to be judged by.
+   */
+  outside: { days: number; amount: number };
 }
 
 export interface RangeCardData {
@@ -153,6 +158,14 @@ export interface RangeModel {
   monthPlan: NetPlan<MonthPlanRow> | undefined;
   /** The extra costs in scope: per day, per platform and in total. */
   costs: CostSeries;
+  /** Dates of the range not planned yet. The per-day maps keep their actuals; every verdict leaves them out. */
+  unplanned: ReadonlySet<string>;
+}
+
+/** The maps without some dates; the same maps back when there are none. */
+function withoutDates(maps: PerDayMaps, dates: ReadonlySet<string>): PerDayMaps {
+  if (dates.size === 0) return maps;
+  return new Map([...maps].map(([key, days]) => [key, new Map([...days].filter(([d]) => !dates.has(d)))]));
 }
 
 function sumThrough(
@@ -184,6 +197,25 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
   const resultsPerDay = buildResultsPerDay(series.spend, inScope);
   const revenuePerDay = new Map<string, number>();
   for (const d of series.days) revenuePerDay.set(d.date, d.revenueSar);
+
+  // Days not planned yet: every sum below reads the maps without them.
+  const unplanned = new Set(
+    plans
+      .flatMap((p) => (p.unplannedDays ?? []).map((day) => `${p.month}-${String(day).padStart(2, "0")}`))
+      .filter((d) => d >= from && d <= to),
+  );
+  // A range with no planned day at all judges nothing: its actuals are simply what happened.
+  const left: ReadonlySet<string> = unplanned.size >= isoDaysBetween(from, to).length ? new Set() : unplanned;
+  const judgedSpend = withoutDates(spendPerDay, left);
+  const judgedResults: ResultsPerDay = {
+    purchases: withoutDates(resultsPerDay.purchases, left),
+    value: withoutDates(resultsPerDay.value, left),
+  };
+  const judgedRevenue = new Map([...revenuePerDay].filter(([d]) => !left.has(d)));
+  const outsideOf = (map: Map<string, number> | undefined, through: string | null) => ({
+    days: left.size,
+    amount: round2([...left].reduce((s, d) => s + (through !== null && d <= through ? (map?.get(d) ?? 0) : 0), 0)),
+  });
 
   const monthSeries = plans.map((p) =>
     buildPlanSeries({
@@ -226,12 +258,13 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
   const board = buildRangeBoard({
     from,
     to,
-    spendPerDay,
+    spendPerDay: judgedSpend,
     planSpendPerDay,
-    resultsPerDay,
+    resultsPerDay: judgedResults,
     platforms: platformKeys,
     coverage,
     today,
+    unplanned: left,
   });
 
   // ── The cards ──────────────────────────────────────────────────────────────
@@ -301,7 +334,7 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
         ? "final"
         : "live";
   const spendUnplanned = unplannedIn(
-    spendPerDay.get(TOTAL_SERIES_KEY),
+    judgedSpend.get(TOTAL_SERIES_KEY),
     spendThrough,
     spendPlanned,
   );
@@ -318,13 +351,14 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
       return round2(ads + costs.total.actual + costs.total.plan - costs.total.planToDate);
     })(),
     unplanned: spendUnplanned,
+    outside: outsideOf(spendPerDay.get(TOTAL_SERIES_KEY), spendThrough),
   };
 
   const revenuePlan = sumThrough(planRevenuePerDay, from, to);
-  const revenueActual = sumThrough(revenuePerDay, from, revenueThrough);
+  const revenueActual = sumThrough(judgedRevenue, from, revenueThrough);
   const revenueExpected = sumThrough(planRevenuePerDay, from, revenueThrough);
   const revenueState = stateOf(revenueThrough);
-  const revenueUnplanned = unplannedIn(revenuePerDay, revenueThrough, revenuePlanned);
+  const revenueUnplanned = unplannedIn(judgedRevenue, revenueThrough, revenuePlanned);
   const revenue: RangeSide = {
     state: revenueState,
     through: revenueThrough,
@@ -335,12 +369,13 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
         ? null
         : project(revenuePlan, revenueActual, revenueExpected, revenueState),
     unplanned: revenueUnplanned,
+    outside: outsideOf(revenuePerDay, revenueThrough),
   };
 
   const roasState = stateOf(roasThrough);
   const roasActual = roasOf(
-    sumThrough(revenuePerDay, from, roasThrough),
-    sumThrough(spendPerDay.get(TOTAL_SERIES_KEY), from, roasThrough) +
+    sumThrough(judgedRevenue, from, roasThrough),
+    sumThrough(judgedSpend.get(TOTAL_SERIES_KEY), from, roasThrough) +
       sumThrough(costs.actual, from, roasThrough),
   );
   const roasTarget = roasOf(
@@ -417,5 +452,6 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
     singleMonth,
     monthPlan,
     costs,
+    unplanned,
   };
 }
