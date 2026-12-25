@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_PLATFORMS,
+  FUNNEL_METRIC_COLOR,
   PLATFORMS_WITH_CREATIVES,
   PLATFORM_COLOR,
   PLATFORM_LABEL,
+  seriesColor,
+  TYPE_COLOR,
 } from "@/lib/palette";
 import { unavailableFieldsFor } from "@/csv/platforms/types";
 import { platformEnum } from "@/db/schema";
@@ -53,4 +56,16 @@ describe("coversAllPlatforms — what the Platforms pill calls \"All\"", () => {
     expect(coversAllPlatforms(["instagram", "tiktok"])).toBe(false);
     expect(coversAllPlatforms(["instagram"], ["instagram"])).toBe(true);
   });
+});
+
+/** Two things drawn on one chart in one colour can't be told apart. */
+const SERIES = Array.from({ length: 16 }, (_, i) => seriesColor(i));
+describe("no colour map uses a colour twice", () => {
+  it.each(Object.entries({ FUNNEL_METRIC_COLOR, PLATFORM_COLOR, SERIES, TYPE_COLOR }))(
+    "%s",
+    (_name, map) => {
+      const colors = Object.values(map);
+      expect(new Set(colors).size).toBe(colors.length);
+    },
+  );
 });

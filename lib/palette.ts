@@ -192,7 +192,8 @@ export function seriesColor(index: number): string {
  * surface (dashboard "Funnel rates" card, the /funnel rate tiles + trend chart)
  * so a metric reads the same everywhere. Theme-aware (series vars) and deliberately NONE of these is a platform hue — the old
  * overview map used the Facebook blue for CPM and disagreed with /funnel on
- * CTR (violet vs blue) and VOC (amber vs emerald).
+ * CTR (violet vs blue) and VOC (amber vs emerald). No two share a colour: the
+ * trend chart draws them as lines on one plot (palette.test.ts).
  */
 export type FunnelMetric =
   | "cpm"
@@ -203,13 +204,13 @@ export type FunnelMetric =
   | "purchaseRate"
   | "cvr";
 export const FUNNEL_METRIC_COLOR: Record<FunnelMetric, string> = {
-  cpm: "var(--series-4)",
+  cpm: "var(--series-8)",
   ctr: "var(--series-1)",
   voc: "var(--series-3)",
   atcRate: "var(--series-7)",
   apRate: "var(--series-2)",
   purchaseRate: "var(--series-4)",
-  cvr: "var(--series-1)",
+  cvr: "var(--series-11)",
 };
 
 /** Fixed colors + labels for the creative types — keyed by `CreativeType`
