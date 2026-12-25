@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import Link from "@/components/nav/link";
+import { Chip } from "@/components/ui/chip";
 import { Button } from "@/components/ui/button";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -33,14 +34,15 @@ import {
 } from "@/lib/budget";
 import type { PacingBoard as BoardMode, PacingGroup, PacingRank } from "@/validators/budget";
 import {
-  AHEAD_STRONG,
   Amounts,
   BEHIND_STRONG,
+  CARD_TITLE,
   PaceBar,
   ReserveAmounts,
   ReserveVerdict,
   Verdict,
   anchorWords,
+  keepSwitchFocus,
   platformLabel,
   toneText,
 } from "@/components/budget/budget-shared";
@@ -132,68 +134,90 @@ export function PacingBoard({
   const hidden = totalRows - rows.length;
   // What the reserve has given up: to platforms past their plan, and to costs.
   const drawn = reserve.kind === "month" ? round2(reserve.used + reserve.taken) : 0;
-  const grid =
-    "grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)_6.5rem_11rem] sm:items-center lg:grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)_6.5rem_11rem_8.5rem]";
+  const pickBoard = (v: BoardMode) => {
+    keepSwitchFocus("Board view");
+    onBoard(v);
+  };
 
-  return (
-    <section className={panelClass({ padding: "none" })}>
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="inline-flex items-center gap-1">
-            <h2 className="text-sm font-medium text-ink">Pace board</h2>
-            <InfoTip label="About the results figures">
-              ROAS · cost per purchase · purchases are what each platform reports
-              for its own ads, over the same days and the same raw records as the
-              spend (exclusions don&apos;t apply here, as with all Budget spend). The
-              store&apos;s ROAS is on the range card. A dash means the platform
-              doesn&apos;t report that figure.
-            </InfoTip>
-          </span>
-          {totalRows > 0 && (
-            <SummaryStrip counts={counts} offPace={offPace} onBehind={onBehind} />
-          )}
-          {hidden > 0 && (
-            <span
-              className="tabular-nums text-[11px] text-ink-3"
-              title="A filter is hiding rows — the range card above is the whole range"
-            >
-              {rows.length} of {totalRows} platforms
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {board === "bars" ? (
-            <SegmentedControl<PacingRank>
-              ariaLabel="Row order"
-              value={rank}
-              onChange={onRank}
-              options={[
-                { value: "plan", label: "By plan size" },
-                { value: "offpace", label: "Most off-pace" },
-              ]}
-            />
-          ) : (
-            <SegmentedControl<PacingGroup>
-              ariaLabel="Group rows by"
-              value={group}
-              onChange={onGroup}
-              options={[
-                { value: "platform", label: "By platform" },
-                { value: "objective", label: "By stage" },
-              ]}
-            />
-          )}
-          <SegmentedControl<BoardMode>
-            ariaLabel="Board view"
-            value={board}
-            onChange={onBoard}
+  const heading = (
+    <>
+      <span className="inline-flex items-center gap-1.5">
+        <h2 id="pace-board" className={CARD_TITLE}>
+          Pace by platform
+        </h2>
+        <InfoTip label="About the results figures">
+          ROAS, cost per purchase and purchases are what each platform reports
+          for its own ads, over the same days and the same raw records as the
+          spend (exclusions don&apos;t apply here, as with all Budget spend). The
+          store&apos;s ROAS is on the card above. A dash means the platform
+          doesn&apos;t report that figure.
+        </InfoTip>
+      </span>
+      {totalRows > 0 && <SummaryStrip counts={counts} offPace={offPace} onBehind={onBehind} />}
+      {hidden > 0 && (
+        <span
+          className="text-xs tabular-nums text-ink-2"
+          title="A filter is hiding rows — the cards above are the whole month"
+        >
+          {rows.length} of {totalRows} platforms
+        </span>
+      )}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {board === "bars" ? (
+          <SegmentedControl<PacingRank>
+            ariaLabel="Row order"
+            value={rank}
+            onChange={onRank}
             options={[
-              { value: "bars", label: "Board" },
-              { value: "table", label: "Table" },
+              { value: "plan", label: "By plan size" },
+              { value: "offpace", label: "Most off-pace" },
             ]}
           />
-        </div>
-      </header>
+        ) : (
+          <SegmentedControl<PacingGroup>
+            ariaLabel="Group rows by"
+            value={group}
+            onChange={onGroup}
+            options={[
+              { value: "platform", label: "By platform" },
+              { value: "objective", label: "By stage" },
+            ]}
+          />
+        )}
+        <SegmentedControl<BoardMode>
+          ariaLabel="Board view"
+          value={board}
+          onChange={pickBoard}
+          options={[
+            { value: "bars", label: "Board" },
+            { value: "table", label: "Table" },
+          ]}
+        />
+      </div>
+    </>
+  );
+
+  // The table is its own card, with the board's heading inside it.
+  if (board === "table" && rows.length > 0) {
+    return (
+      <BoardTable
+        heading={heading}
+        rows={rows}
+        group={group}
+        from={from}
+        to={to}
+        unplanned={unplanned}
+        fmt={fmt}
+        fmtCents={fmtCents}
+        toDisplay={toDisplay}
+        currency={currency}
+      />
+    );
+  }
+
+  return (
+    <section className={panelClass({ padding: "none" })} aria-labelledby="pace-board">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 pt-4">{heading}</header>
 
       {totalRows === 0 ? (
         <div className="px-6 py-10 text-center">
@@ -205,223 +229,247 @@ export function PacingBoard({
           )}
         </div>
       ) : rows.length === 0 ? (
-        <p className="px-6 py-10 text-center text-sm text-ink-3">
+        <p className="px-6 py-10 text-center text-sm text-ink-2">
           Nothing matches these filters — clear one to see the board again.
         </p>
-      ) : board === "table" ? (
-        <div className="p-3">
-          <BoardTable
-            rows={rows}
-            group={group}
-            from={from}
-            to={to}
-            unplanned={unplanned}
-            fmt={fmt}
-            fmtCents={fmtCents}
-            toDisplay={toDisplay}
-            currency={currency}
-          />
-        </div>
       ) : (
-        <ul className="divide-y divide-line">
-          {rows.map((p) => (
-            <li key={p.key} className="px-4 py-3">
-              <div className={grid}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-ink-2">
-                    <PlatformLogo platform={p.key} />
-                    <span className="truncate">{platformLabel(p.key)}</span>
-                  </span>
-                  <span className="sm:hidden" title={unplannedWords(p, fmt)}>
-                    <Verdict bar={p} fmt={fmt} />
-                  </span>
-                </div>
-                <div>
-                  {p.plan > 0 ? (
-                    <>
-                      <PaceBar
-                        bar={p}
-                        fmt={fmt}
-                        name={platformLabel(p.key)}
-                        anchor={anchorWords(p.through, p.lastData)}
-                        projection={p.projection}
-                      />
-                      <Amounts bar={p} fmt={fmt} className="sm:hidden" />
-                      <Needed row={p} from={from} to={to} unplanned={unplanned} fmt={fmt} className="sm:hidden" />
-                    </>
-                  ) : (
-                    // No plan → no track to draw against; the amount carries it.
-                    <p
-                      className="text-[11px] text-ink-3"
-                      title="No plan for this platform in the range — its spend draws on the reserve"
-                    >
-                      <span className="tabular-nums text-ink">{fmt(p.actual)}</span> spent ·
-                      no plan
-                    </p>
-                  )}
-                </div>
-                <div className="hidden sm:block">{p.plan > 0 && <DailySpark row={p} />}</div>
-                <div className="hidden text-right sm:block" title={unplannedWords(p, fmt)}>
-                  <Verdict bar={p} fmt={fmt} />
-                  {p.plan > 0 && (
-                    <>
-                      <Amounts bar={p} fmt={fmt} className="mt-0.5" />
-                      <Needed row={p} from={from} to={to} unplanned={unplanned} fmt={fmt} />
-                    </>
-                  )}
-                  <Results results={p.results} spend={p.actual} fmtCents={fmtCents} name={platformLabel(p.key)} className="mt-0.5 lg:hidden" />
-                </div>
-                <Results results={p.results} spend={p.actual} fmtCents={fmtCents} name={platformLabel(p.key)} className="hidden text-right lg:block" />
-                <Results results={p.results} spend={p.actual} fmtCents={fmtCents} name={platformLabel(p.key)} className="sm:hidden" />
-              </div>
-              {p.buckets.length > 0 && (
-                <ul className="mt-1.5 space-y-1.5">
-                  {p.buckets.map((b) => (
-                    <li key={b.key} className={grid}>
-                      {/* Only the LABEL indents, so the bucket's track lines up
-                          under its platform's and the eye compares the two. */}
-                      <div className="flex items-center justify-between gap-2 pl-5">
-                        <span className="truncate text-xs text-ink-3">{b.label}</span>
-                        <span className="sm:hidden" title={unplannedWords(b, fmt)}>
-                          <Verdict bar={b} fmt={fmt} small />
-                        </span>
-                      </div>
-                      <div>
-                        <PaceBar
-                          bar={b}
-                          fmt={fmt}
-                          name={b.label}
-                          small
-                          anchor={anchorWords(b.through, b.lastData)}
-                          projection={b.projection}
-                        />
-                        <Amounts bar={b} fmt={fmt} className="sm:hidden" />
-                        <Needed row={b} from={from} to={to} unplanned={unplanned} fmt={fmt} small className="sm:hidden" />
-                      </div>
-                      <div className="hidden sm:block">
-                        <DailySpark row={b} small />
-                      </div>
-                      <div className="hidden text-right sm:block" title={unplannedWords(b, fmt)}>
-                        <Verdict bar={b} fmt={fmt} small />
-                        <Amounts bar={b} fmt={fmt} className="mt-0.5" />
-                        <Needed row={b} from={from} to={to} unplanned={unplanned} fmt={fmt} small />
-                        <Results results={b.results} spend={b.actual} fmtCents={fmtCents} name={`${platformLabel(p.key)} ${b.label}`} small className="mt-0.5 lg:hidden" />
-                      </div>
-                      <Results results={b.results} spend={b.actual} fmtCents={fmtCents} name={`${platformLabel(p.key)} ${b.label}`} small className="hidden text-right lg:block" />
-                      <Results results={b.results} spend={b.actual} fmtCents={fmtCents} name={`${platformLabel(p.key)} ${b.label}`} small className="pl-5 sm:hidden" />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {(costs.byPlatform.get(p.key)?.plan ?? 0) > 0 && (
-                <p className="mt-1.5 pl-5 text-[11px] text-ink-3">
-                  Extra costs{" "}
-                  <span className="tabular-nums text-ink">
-                    {fmt(costs.byPlatform.get(p.key)!.actual)}
-                  </span>
-                  {" of "}
-                  <span className="tabular-nums text-ink-2">{fmt(costs.byPlatform.get(p.key)!.plan)}</span>
-                </p>
-              )}
-              {p.unplanned > 0 && p.plan > 0 && (
-                <p
-                  className="mt-1.5 pl-5 text-[11px] text-ink-3"
-                  title={`No allocation for ${p.unplannedBuckets.map((u) => u.label).join(", ")} — spend in a stage the plan has no line for`}
-                >
-                  Unplanned <span className="tabular-nums text-ink">{fmt(p.unplanned)}</span>
-                  {` · ${p.unplannedBuckets.map((u) => u.label).join(", ")}`}
-                </p>
-              )}
-            </li>
-          ))}
-          <li className="px-4 py-3">
-            <div className={grid}>
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="text-sm font-medium text-ink-2"
-                  title={
-                    reserve.kind === "month"
-                      ? reserve.taken > 0
-                        ? `Spend beyond a platform’s whole plan draws on the reserve: ${fmt(reserve.used)}. Extra costs took ${fmt(reserve.taken)}.`
-                        : "Spend beyond a platform’s whole plan draws on the reserve"
-                      : "The reserve is a month’s figure — pick a range inside one planned month to read it"
+        <>
+          {/* Each cell says its own words to a reader; the heads are for the eye. */}
+          <div aria-hidden className={cn(GRID, "hidden px-4 pb-2 text-xs text-ink-2 @5xl/main:grid")}>
+            <span>Platform</span>
+            <span>Pace</span>
+            <span>Daily</span>
+            <span className="text-right">Gap · spent of plan</span>
+            <span className="text-right">Needed/day</span>
+            <span className="text-right">ROAS</span>
+            <span className="text-right">CPA</span>
+            <span className="text-right">Purchases</span>
+          </div>
+          <ul className="divide-y divide-line border-t border-line px-4 pb-2">
+            {rows.map((p) => (
+              <li key={p.key} className="py-3">
+                <BoardRow
+                  row={p}
+                  name={platformLabel(p.key)}
+                  label={
+                    <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
+                      <PlatformLogo platform={p.key} />
+                      <span className="truncate">{platformLabel(p.key)}</span>
+                    </span>
                   }
-                >
-                  Reserve
-                </span>
-                <span className="sm:hidden">
-                  {reserve.kind === "month" ? (
-                    <ReserveVerdict used={drawn} reserve={reserve.reserve} fmt={fmt} />
-                  ) : (
-                    <span className="tabular-nums text-xs text-ink-3">—</span>
-                  )}
-                </span>
-              </div>
-              <div>
-                {reserve.kind === "month" && reserve.reserve > 0 && (
-                  <PaceBar
-                    bar={{
-                      key: "reserve",
-                      label: "Reserve",
-                      plan: reserve.reserve,
-                      actual: drawn,
-                      planToDate: 0,
-                      delta: 0,
-                      deviation: null,
-                    }}
-                    fmt={fmt}
-                    name="Reserve"
-                    tone={drawn > reserve.reserve ? BEHIND_STRONG : MUTED_TONE}
-                    words={`Reserve: ${fmt(drawn)} used of ${fmt(reserve.reserve)}${
-                      drawn > reserve.reserve ? " — past the reserve" : ""
-                    }`}
-                  />
+                  from={from}
+                  to={to}
+                  unplanned={unplanned}
+                  fmt={fmt}
+                  fmtCents={fmtCents}
+                />
+                {p.buckets.length > 0 && (
+                  <ul className="mt-2 space-y-2">
+                    {p.buckets.map((b) => (
+                      <li key={b.key}>
+                        {/* Only the LABEL indents, so the bucket's track lines up
+                            under its platform's and the eye compares the two. */}
+                        <BoardRow
+                          small
+                          row={b}
+                          name={`${platformLabel(p.key)} ${b.label}`}
+                          label={<span className="truncate pl-5 text-xs text-ink-2">{b.label}</span>}
+                          from={from}
+                          to={to}
+                          unplanned={unplanned}
+                          fmt={fmt}
+                          fmtCents={fmtCents}
+                        />
+                      </li>
+                    ))}
+                  </ul>
                 )}
-                {reserve.kind === "month" && (
-                  <ReserveAmounts
-                    used={drawn}
-                    reserve={reserve.reserve}
-                    fmt={fmt}
-                    className="sm:hidden"
-                  />
+                {(costs.byPlatform.get(p.key)?.plan ?? 0) > 0 && (
+                  <p className="mt-2 pl-5 text-xs text-ink-2">
+                    Extra costs{" "}
+                    <span className="tabular-nums text-ink">
+                      {fmt(costs.byPlatform.get(p.key)!.actual)}
+                    </span>
+                    {" of "}
+                    <span className="tabular-nums">{fmt(costs.byPlatform.get(p.key)!.plan)}</span>
+                  </p>
                 )}
-              </div>
-              <div className="hidden sm:block" />
-              <div className="hidden text-right sm:block">
-                {reserve.kind === "month" ? (
-                  <>
-                    <ReserveVerdict used={drawn} reserve={reserve.reserve} fmt={fmt} />
-                    <ReserveAmounts
-                      used={drawn}
-                      reserve={reserve.reserve}
-                      fmt={fmt}
-                      className="mt-0.5"
-                    />
-                  </>
-                ) : (
-                  <span className="tabular-nums text-xs text-ink-3">—</span>
+                {p.unplanned > 0 && p.plan > 0 && (
+                  <p
+                    className="mt-2 pl-5 text-xs text-ink-2"
+                    title={`No allocation for ${p.unplannedBuckets.map((u) => u.label).join(", ")} — spend in a stage the plan has no line for`}
+                  >
+                    Unplanned <span className="tabular-nums text-ink">{fmt(p.unplanned)}</span>
+                    {` · ${p.unplannedBuckets.map((u) => u.label).join(", ")}`}
+                  </p>
                 )}
-              </div>
-              <div className="hidden lg:block" />
-            </div>
-          </li>
-          {costs.total.plan > 0 && (
-            <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
-              <Link
-                href="/budget/costs"
-                className="text-sm font-medium text-ink-2 transition-colors hover:text-ink"
-              >
-                Extra costs
-              </Link>
-              <p className="text-[11px] text-ink-3">
-                <span className="tabular-nums text-ink">{fmt(costs.total.actual)}</span> of{" "}
-                <span className="tabular-nums text-ink-2">{fmt(costs.total.plan)}</span>
-              </p>
-            </li>
-          )}
-        </ul>
+              </li>
+            ))}
+          </ul>
+          <div className="px-2 pb-2">
+            <ReserveRow reserve={reserve} drawn={drawn} fmt={fmt} />
+          </div>
+        </>
       )}
     </section>
+  );
+}
+
+/**
+ * The rows' one grid. In a wide card every figure has its own column under one
+ * head; narrower, the figures stack at the right of the bar; on a phone they
+ * sit under it.
+ */
+const GRID =
+  "grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)_6.5rem_11rem] sm:items-center @5xl/main:grid-cols-[9rem_minmax(0,1fr)_6rem_10rem_5rem_3.5rem_4.5rem_4.5rem]";
+
+/** One line of the board: a platform, or one of its stages (`small`). */
+function BoardRow({
+  row,
+  name,
+  label,
+  small = false,
+  from,
+  to,
+  unplanned,
+  fmt,
+  fmtCents,
+}: {
+  row: RangeBar & { results: ResultFigures };
+  /** What a reader hears the row called. */
+  name: string;
+  label: ReactNode;
+  small?: boolean;
+  from: string;
+  to: string;
+  unplanned: ReadonlySet<string>;
+  fmt: (v: number) => string;
+  fmtCents: (v: number) => string;
+}) {
+  const needed = { row, from, to, unplanned, fmt };
+  const results = { results: row.results, spend: row.actual, fmtCents, name };
+  const planned = row.plan > 0;
+  return (
+    <div className={GRID}>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        {label}
+        <span className="sm:hidden" title={unplannedWords(row, fmt)}>
+          <Verdict bar={row} fmt={fmt} small={small} />
+        </span>
+      </div>
+      <div className="min-w-0">
+        {planned ? (
+          <>
+            <PaceBar
+              bar={row}
+              fmt={fmt}
+              name={name}
+              small={small}
+              anchor={anchorWords(row.through, row.lastData)}
+              projection={row.projection}
+            />
+            <Amounts bar={row} fmt={fmt} className="sm:hidden" />
+            <Needed {...needed} className="sm:hidden" />
+          </>
+        ) : (
+          // No plan → no track to draw against; the amount carries it.
+          <p
+            className="text-xs text-ink-2"
+            title="No plan for this platform in the range — its spend draws on the reserve"
+          >
+            <span className="tabular-nums text-ink">{fmt(row.actual)}</span> spent · no plan
+          </p>
+        )}
+      </div>
+      <div className="hidden sm:block">{planned && <DailySpark row={row} small={small} />}</div>
+      <div className="hidden text-right sm:block" title={unplannedWords(row, fmt)}>
+        <Verdict bar={row} fmt={fmt} small={small} />
+        {planned && (
+          <>
+            <Amounts bar={row} fmt={fmt} className="mt-0.5" />
+            <Needed {...needed} className="@5xl/main:hidden" />
+          </>
+        )}
+        <Results {...results} className="mt-0.5 @5xl/main:hidden" />
+      </div>
+      <div className="hidden text-right @5xl/main:block">
+        {planned && <Needed {...needed} bare />}
+      </div>
+      <ResultCells {...results} />
+      <Results {...results} className={cn("sm:hidden", small && "pl-5")} />
+    </div>
+  );
+}
+
+/** What the month's reserve has given up, under the platforms that draw on it. */
+function ReserveRow({
+  reserve,
+  drawn,
+  fmt,
+}: {
+  reserve: RangeReserve;
+  drawn: number;
+  fmt: (v: number) => string;
+}) {
+  return (
+    <div className={cn(GRID, "rounded-md bg-module-soft px-2 py-3")}>
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="text-sm font-semibold text-ink"
+          title={
+            reserve.kind === "month"
+              ? reserve.taken > 0
+                ? `Spend beyond a platform’s whole plan draws on the reserve: ${fmt(reserve.used)}. Extra costs took ${fmt(reserve.taken)}.`
+                : "Spend beyond a platform’s whole plan draws on the reserve"
+              : "The reserve is a month’s figure — pick a range inside one planned month to read it"
+          }
+        >
+          Reserve
+        </span>
+        <span className="sm:hidden">
+          {reserve.kind === "month" ? (
+            <ReserveVerdict used={drawn} reserve={reserve.reserve} fmt={fmt} />
+          ) : (
+            <span className="tabular-nums text-xs text-ink-3">—</span>
+          )}
+        </span>
+      </div>
+      <div>
+        {reserve.kind === "month" && reserve.reserve > 0 && (
+          <PaceBar
+            bar={{
+              key: "reserve",
+              label: "Reserve",
+              plan: reserve.reserve,
+              actual: drawn,
+              planToDate: 0,
+              delta: 0,
+              deviation: null,
+            }}
+            fmt={fmt}
+            name="Reserve"
+            tone={drawn > reserve.reserve ? BEHIND_STRONG : MUTED_TONE}
+            words={`Reserve: ${fmt(drawn)} used of ${fmt(reserve.reserve)}${
+              drawn > reserve.reserve ? " — past the reserve" : ""
+            }`}
+          />
+        )}
+        {reserve.kind === "month" && (
+          <ReserveAmounts used={drawn} reserve={reserve.reserve} fmt={fmt} className="sm:hidden" />
+        )}
+      </div>
+      <div className="hidden sm:block" />
+      <div className="hidden text-right sm:block">
+        {reserve.kind === "month" ? (
+          <>
+            <ReserveVerdict used={drawn} reserve={reserve.reserve} fmt={fmt} />
+            <ReserveAmounts used={drawn} reserve={reserve.reserve} fmt={fmt} className="mt-0.5" />
+          </>
+        ) : (
+          <span className="tabular-nums text-xs text-ink-3">—</span>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -471,7 +519,7 @@ function Needed({
   to,
   unplanned,
   fmt,
-  small = false,
+  bare = false,
   className,
 }: {
   row: RangeBar;
@@ -479,7 +527,8 @@ function Needed({
   to: string;
   unplanned: ReadonlySet<string>;
   fmt: (v: number) => string;
-  small?: boolean;
+  /** Under a "Needed/day" column head: the amount alone. */
+  bare?: boolean;
   className?: string;
 }) {
   const days = daysLeftAfter(row.through, from, to, unplanned);
@@ -494,10 +543,10 @@ function Needed({
       : `Needs ${fmt(value)} a day for the ${days} day${days === 1 ? "" : "s"} left to land on ${fmt(row.plan)}`;
   return (
     <p
-      className={cn("tabular-nums text-ink-3", small ? "text-[10px]" : "text-[11px]", className)}
+      className={cn("text-xs tabular-nums text-ink-2", bare && value !== null && "text-ink", className)}
       title={title}
     >
-      {value === null ? "—" : `needs ${fmt(value)}/day`}
+      {value === null ? "—" : bare ? fmt(value) : `needs ${fmt(value)}/day`}
     </p>
   );
 }
@@ -507,43 +556,68 @@ function Needed({
  * ink — there is no target, so there is no verdict. A field the platform
  * doesn't report is a dash (NULL ≠ 0); the words live in the aria-label.
  */
-function Results({
-  results,
-  spend,
-  fmtCents,
-  name,
-  small = false,
-  className,
-}: {
+function Results({ results, spend, fmtCents, name, className }: ResultsProps & { className?: string }) {
+  const { purchases, roas, cpa } = results;
+  // A row that spent nothing has no results.
+  if (spend <= 0) return null;
+  const none = purchases === null && roas === null && cpa === null;
+  const words = resultWords(name, results, fmtCents);
+  return (
+    <div className={cn("text-xs tabular-nums", className)} title={words}>
+      <span className="sr-only">{words}</span>
+      <p aria-hidden className={none ? "text-ink-2" : "text-ink"}>
+        {none ? "—" : `${fmtRoas(roas)} · ${cpa === null ? "—" : fmtCents(cpa)}`}
+      </p>
+      {!none && (
+        <p aria-hidden className="text-ink-2">
+          {purchases === null ? "—" : `${int(purchases)} purchase${purchases === 1 ? "" : "s"}`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface ResultsProps {
   results: ResultFigures;
   /** The row's spend over the same days — no spend, nothing to show results for. */
   spend: number;
   fmtCents: (v: number) => string;
   name: string;
-  small?: boolean;
-  className?: string;
-}) {
-  const { purchases, roas, cpa } = results;
-  // Keep the grid cell, draw nothing: a row that spent nothing has no results.
-  if (spend <= 0) return <div className={className} />;
-  const none = purchases === null && roas === null && cpa === null;
-  const words = none
+}
+
+const resultWords = (name: string, { purchases, roas, cpa }: ResultFigures, fmtCents: (v: number) => string) =>
+  purchases === null && roas === null && cpa === null
     ? `${name}: the platform reports no purchases`
     : `${name}, platform-reported: ROAS ${fmtRoas(roas)}, ${
         cpa === null ? "no cost per purchase" : `${fmtCents(cpa)} per purchase`
       }, ${purchases === null ? "purchases not reported" : `${int(purchases)} purchases`}`;
+
+/** The same three figures, each in its own column of the wide board. */
+function ResultCells({ results, spend, fmtCents, name }: ResultsProps) {
+  const { purchases, roas, cpa } = results;
+  const cell = "hidden text-right text-xs tabular-nums text-ink @5xl/main:block";
+  if (spend <= 0) {
+    return (
+      <>
+        <span className={cell} />
+        <span className={cell} />
+        <span className={cell} />
+      </>
+    );
+  }
   return (
-    <div className={cn("tabular-nums", className)} title={words}>
-      <span className="sr-only">{words}</span>
-      <p aria-hidden className={cn(none ? "text-ink-2" : "text-ink", small ? "text-[11px]" : "text-xs")}>
-        {none ? "—" : `${fmtRoas(roas)} · ${cpa === null ? "—" : fmtCents(cpa)}`}
-      </p>
-      {!none && (
-        <p aria-hidden className={cn("text-ink-2", small ? "text-[10px]" : "text-[11px]")}>
-          {purchases === null ? "—" : `${int(purchases)} purchase${purchases === 1 ? "" : "s"}`}
-        </p>
-      )}
-    </div>
+    <>
+      <span className={cell}>
+        <span className="sr-only">{resultWords(name, results, fmtCents)}</span>
+        <span aria-hidden>{fmtRoas(roas)}</span>
+      </span>
+      <span aria-hidden className={cell}>
+        {cpa === null ? "—" : fmtCents(cpa)}
+      </span>
+      <span aria-hidden className={cell}>
+        {int(purchases)}
+      </span>
+    </>
   );
 }
 
@@ -563,9 +637,9 @@ function SummaryStrip({
   offPace: boolean;
   onBehind: () => void;
 }) {
-  const chip = "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs";
+  const behind = counts.behind > 0;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1.5">
       {/* The unit, said once: the subtotals below are platforms, and "0 ahead"
           over two platforms that read ahead looked like a wrong count. */}
       <span className="text-xs text-ink-2" title="Each platform's stages, counted one by one">
@@ -573,15 +647,10 @@ function SummaryStrip({
       </span>
       {/* Each chip reads in its direction colour once it counts anything —
           the same tokens the verdicts use, so the strip and the rows agree. */}
-      <span className={cn(chip, counts.ahead > 0 ? "border-ahead/50 text-ahead" : "border-line text-ink-2")}>
-        <span className={cn("tabular-nums", counts.ahead > 0 ? toneText(AHEAD_STRONG) : "text-ink")}>
-          {counts.ahead}
-        </span>{" "}
-        ahead
-      </span>
-      <span className={cn(chip, "border-line text-ink-2")}>
-        <span className="tabular-nums text-ink">{counts.onTrack}</span> on track
-      </span>
+      <Chip tone={counts.ahead > 0 ? "info" : "neutral"} className="tabular-nums">
+        {counts.ahead} ahead
+      </Chip>
+      <Chip className="tabular-nums">{counts.onTrack} on track</Chip>
       <button
         type="button"
         onClick={onBehind}
@@ -591,19 +660,18 @@ function SummaryStrip({
             ? "Showing off-pace rows only — click to show everything"
             : "Show only rows that are off pace (either direction)"
         }
-        className={cn(
-          chip,
-          "transition-colors",
-          counts.behind > 0 ? "border-behind/50 text-behind" : "border-line text-ink-2",
-          offPace && "bg-surface-2",
-        )}
+        className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
-        <span
-          className={cn("tabular-nums", counts.behind > 0 ? toneText(BEHIND_STRONG) : "text-ink")}
+        <Chip
+          tone={behind ? "solid" : "neutral"}
+          className={cn(
+            "tabular-nums transition-colors",
+            behind && "bg-behind/15 text-behind hover:bg-behind/25",
+            offPace && "ring-2 ring-ink",
+          )}
         >
-          {counts.behind}
-        </span>{" "}
-        behind
+          {counts.behind} behind
+        </Chip>
       </button>
     </div>
   );
@@ -739,6 +807,7 @@ function rowsByObjective(platforms: readonly RangePlatform[]): BoardTableRow[] {
 const BOARD_DEFAULT_HIDDEN = ["value", "remaining", "used", "through"] as const;
 
 function BoardTable({
+  heading,
   rows: platforms,
   group,
   from,
@@ -749,6 +818,7 @@ function BoardTable({
   toDisplay,
   currency,
 }: {
+  heading: ReactNode;
   rows: readonly RangePlatform[];
   group: PacingGroup;
   from: string;
@@ -772,9 +842,7 @@ function BoardTable({
     const sum = (pick: (b: TrackerBar) => number) =>
       totals.reduce((s, r) => s + pick(r.bar), 0);
     const unplannedBadge = (
-      <span className="rounded-sm bg-surface-2 px-1.5 py-0.5 text-eyebrow text-ink-3">
-        unplanned
-      </span>
+      <Chip size="sm">unplanned</Chip>
     );
     const projectionOf = (r: BoardTableRow) =>
       r.unplanned ? null : rangeProjection(r.bar, r.through, to);
@@ -1023,6 +1091,7 @@ function BoardTable({
 
   return (
     <DataTable<BoardTableRow>
+      heading={heading}
       columns={columns}
       {...cols.tableProps}
       rows={rows}

@@ -9,11 +9,11 @@ export default function Loading() {
       <HeaderSkeleton eyebrow />
       <div className="space-y-4">
         <FilterBarSkeleton />
-        <div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 @2xl/main:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className={panelClass({ padding: "sm" })}>
+            <div key={i} className={panelClass()}>
               <Skeleton className="h-3 w-20" />
-              <Skeleton className="mt-2 h-6 w-28" />
+              <Skeleton className="mt-3 h-8 w-32" />
             </div>
           ))}
         </div>

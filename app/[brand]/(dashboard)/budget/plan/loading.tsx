@@ -1,45 +1,65 @@
 import { HeaderSkeleton } from "@/components/layout/page-skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { panelClass } from "@/components/ui/panel";
+import { cn } from "@/lib/utils";
 
-/** Mirrors the Plan page's view mode: the month bar (steppers left, the
- *  toolbar right) → the targets strip → the composition bar with its legend
- *  → the 2×2 platform cards → the plan-curve line. */
+/** Mirrors the Plan page's view mode: the month bar → the targets beside the
+ *  reserve and the extra costs → the split → the plan curve. */
 export default function Loading() {
   return (
     <div className="space-y-6">
       <HeaderSkeleton eyebrow />
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Skeleton className="h-8 w-56 rounded-md" />
-          <Skeleton className="h-8 w-72 rounded-md" />
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-10 w-56 rounded-full" />
+          <Skeleton className="ml-auto h-8 w-28 rounded-lg" />
         </div>
-        <Skeleton className="h-12 w-full rounded-lg" />
-        <div className="space-y-3 rounded-lg bg-surface shadow-1 p-4">
-          <div className="flex items-center justify-between">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-3 w-20" />
+        <div className="grid gap-4 @4xl/main:grid-cols-12 @4xl/main:items-start">
+          <div className={cn(panelClass(), "space-y-4 @4xl/main:col-span-7")}>
+            <Skeleton className="h-5 w-24" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              {[0, 1].map((i) => (
+                <div key={i} className="space-y-2">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-8 w-44" />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-14 rounded-md" />
+              ))}
+            </div>
           </div>
-          <Skeleton className="h-7 w-full rounded-md" />
-          <div className="flex flex-wrap gap-4">
-            <Skeleton className="h-3 w-40" />
-            <Skeleton className="h-3 w-40" />
-            <Skeleton className="h-3 w-32" />
-          </div>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {[0, 1].map((i) => (
-            <div key={i} className="space-y-3 rounded-lg bg-surface shadow-1 p-3">
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className="h-4 w-32" />
+          <div className="space-y-4 @4xl/main:col-span-5">
+            {[1, 3].map((lines, i) => (
+              <div key={i} className={cn(panelClass(), "space-y-3")}>
+                <Skeleton className="h-5 w-28" />
+                {Array.from({ length: lines }, (_, k) => (
+                  <div key={k} className="flex justify-between gap-4">
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                ))}
               </div>
-              <Skeleton className="h-1.5 w-full rounded-full" />
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-3 w-5/6" />
+            ))}
+          </div>
+        </div>
+        <div className={cn(panelClass(), "space-y-4")}>
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-7 w-full rounded-md" />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex items-center gap-4">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-2 flex-1 rounded-full" />
+              <Skeleton className="h-4 w-24" />
             </div>
           ))}
         </div>
-        <Skeleton className="h-4 w-48 rounded-sm" />
+        <div className={cn(panelClass(), "space-y-4")}>
+          <Skeleton className="h-5 w-24" />
+          <Skeleton className="h-32 w-full rounded-md" />
+        </div>
       </div>
     </div>
   );

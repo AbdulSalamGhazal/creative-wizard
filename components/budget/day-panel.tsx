@@ -1,14 +1,17 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { panelClass } from "@/components/ui/panel";
 import { int, longDate, monthDay, roas as fmtRoas, signedPct } from "@/lib/format";
+import { addDays } from "@/lib/period";
 import { cn } from "@/lib/utils";
 import { pacingTone, type TrackerBar } from "@/lib/budget";
 import type { DayCost } from "@/lib/budget-costs";
 import type { DayDetail } from "@/lib/budget-daily";
-import { PaceBar, platformLabel, toneText } from "@/components/budget/budget-shared";
+import { CARD_TITLE, FactTile, PaceBar, platformLabel, toneText } from "@/components/budget/budget-shared";
 
 /**
  * "+$110 (+55%)" in the direction colour, the word kept for a screen reader.
@@ -112,8 +115,8 @@ const STAGE_RULE =
   "relative pl-4 before:absolute before:inset-y-0 before:left-[19px] before:border-l before:border-line-2";
 
 /**
- * The day beside Daily's calendar (rebuilt 2026-12-06): ONE table — Planned ·
- * Spent · vs plan — for the day, each platform (by volume) and each of its
+ * The day beside Daily's calendar (rebuilt 2026-12-06): the day's three figures, then
+ * ONE table — Planned · Spent · vs plan — for each platform (by volume) and each of its
  * stages, so the columns are named once and the only percentage is over or
  * under plan. A day still to be spent (today before its upload, or later) is
  * the same table with the Planned column alone; Spent and vs plan arrive with
@@ -133,6 +136,9 @@ export function DayPanel({
   monthName,
   costs,
   neededPerDay,
+  from,
+  to,
+  onPick,
 }: {
   detail: DayDetail;
   today: string;
@@ -148,6 +154,10 @@ export function DayPanel({
   costs: readonly DayCost[];
   /** What each day left must spend to land on the plan (0 = nothing left to pace). */
   neededPerDay: number;
+  /** The month's first and last day: where the day steppers stop. */
+  from: string;
+  to: string;
+  onPick: (date: string) => void;
 }) {
   const { cell, platforms, toDate } = detail;
   // Something was reported → compare; nothing yet → the plan alone.
@@ -172,11 +182,37 @@ export function DayPanel({
       aria-live="polite"
       aria-label={`Day detail, ${longDate(cell.date)}`}
     >
-      <header className="px-4 pt-2.5">
-        <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-ink">
-          {longDate(cell.date)}
-          {cell.date === today && <Chip tone="outline">Today</Chip>}
-        </h2>
+      <header className="px-4 pt-4">
+        <div className="flex items-center gap-2">
+          <h2 className={cn(CARD_TITLE, "flex flex-wrap items-center gap-x-2 gap-y-1")}>
+            {longDate(cell.date)}
+            {cell.date === today && <Chip tone="brand">Today</Chip>}
+          </h2>
+          <span className="ml-auto flex shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-full"
+              aria-label="Previous day"
+              disabled={cell.date <= from}
+              onClick={() => onPick(addDays(cell.date, -1))}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-full"
+              aria-label="Next day"
+              disabled={cell.date >= to}
+              onClick={() => onPick(addDays(cell.date, 1))}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </span>
+        </div>
         {cell.unplanned && <p className="mt-0.5 text-xs text-ink-2">Not planned yet</p>}
         {!compare && !cell.upcoming && !cell.unplanned && <p className="mt-0.5 text-xs text-ink-2">Not reported yet</p>}
         {cell.reporting > 0 && cell.reporting < cell.platforms && (
@@ -190,9 +226,37 @@ export function DayPanel({
       {platforms.length === 0 && costs.length === 0 ? (
         <p className="px-4 py-6 text-sm text-ink-2">Nothing planned or spent on this day.</p>
       ) : (
-        <table className="w-full border-collapse text-sm tabular-nums [&_td]:align-baseline [&_th]:align-baseline">
+        <>
+        {compare && (
+          <div className="mt-3 space-y-3 px-4">
+            <div className="grid grid-cols-3 gap-2">
+              <FactTile label={costs.length > 0 ? "Ads planned" : "Planned"}>
+                {cell.plan > 0 ? fmt(cell.plan) : DASH}
+              </FactTile>
+              <FactTile label={costs.length > 0 ? "Ads spent" : "Spent"}>{fmt(cell.actual ?? 0)}</FactTile>
+              <FactTile label="vs plan">
+                {cell.state === "judged" ? (
+                  <Delta stack delta={cell.delta} deviation={cell.deviation} fmt={fmt} className="!flex-col !items-start !gap-0" />
+                ) : (
+                  <span className="text-xs font-normal text-ink-2">no plan</span>
+                )}
+              </FactTile>
+            </div>
+            {cell.plan > 0 && (
+              <PaceBar
+                bar={total.bar}
+                words={total.words}
+                fmt={fmt}
+                name="Total"
+                scale={Math.max(cell.plan, cell.actual ?? 0)}
+                trackToPlan
+              />
+            )}
+          </div>
+        )}
+        <table className="mt-2 w-full border-collapse text-sm tabular-nums [&_td]:align-baseline [&_th]:align-baseline">
           <thead>
-            <tr className="text-label text-ink-3">
+            <tr className="text-xs text-ink-2">
               <th scope="col" className="w-full pl-4 pt-2 text-left font-normal">
                 {unit ?? <span className="sr-only">Platform</span>}
               </th>
@@ -212,49 +276,16 @@ export function DayPanel({
             </tr>
           </thead>
 
-          <tbody>
-            <tr className="text-base font-medium text-ink">
-              <th scope="row" className="pl-4 pt-1 text-left font-medium">
-                {costs.length > 0 ? "Ads" : "Total"}
-              </th>
-              <td className={cn(td, "pt-1", !compare && last)}>{cell.plan > 0 ? num(cell.plan) : DASH}</td>
-              {compare && (
-                <>
-                  <td className={cn(td, "pt-1")}>{num(cell.actual ?? 0)}</td>
-                  <td className={cn(td, "whitespace-nowrap pt-1", last)}>
-                    {cell.state === "judged" ? (
-                      <Delta
-                        stack
-                        delta={cell.delta}
-                        deviation={cell.deviation}
-                        fmt={num}
-                        className="text-sm font-normal"
-                      />
-                    ) : (
-                      <span className="text-xs font-normal text-ink-2">no plan</span>
-                    )}
-                  </td>
-                </>
-              )}
-            </tr>
-            {compare && cell.plan > 0 && (
-              <tr>
-                <td colSpan={cols} className="px-4 pt-2">
-                  <PaceBar
-                    bar={total.bar}
-                    words={total.words}
-                    fmt={fmt}
-                    name="Total"
-                    scale={Math.max(cell.plan, cell.actual ?? 0)}
-                    trackToPlan
-                  />
-                </td>
+          {!compare && (
+            <tbody>
+              <tr className="text-base font-bold text-ink">
+                <th scope="row" className="pb-3 pl-4 pt-1 text-left font-bold">
+                  {costs.length > 0 ? "Ads" : "Total"}
+                </th>
+                <td className={cn(td, last, "pb-3 pt-1")}>{cell.plan > 0 ? num(cell.plan) : DASH}</td>
               </tr>
-            )}
-            <tr aria-hidden="true">
-              <td colSpan={cols} className="pt-3" />
-            </tr>
-          </tbody>
+            </tbody>
+          )}
 
           {platforms.map((p) => {
             const spent = compare && p.reported;
@@ -263,7 +294,7 @@ export function DayPanel({
             return (
               <tbody key={p.platform} className="border-t border-line">
                 <tr className="text-ink">
-                  <th scope="row" className="w-full max-w-0 pl-4 pt-2.5 text-left font-medium">
+                  <th scope="row" className="w-full max-w-0 pl-4 pt-2.5 text-left font-semibold">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <PlatformLogo platform={p.platform} />
                       <span className="min-w-0 truncate">{name}</span>
@@ -385,6 +416,7 @@ export function DayPanel({
             </tfoot>
           )}
         </table>
+        </>
       )}
       {/* Today before its upload: where the month stands, and what is left to do. */}
       {!compare && cell.date === today && toDate.expected > 0 && (

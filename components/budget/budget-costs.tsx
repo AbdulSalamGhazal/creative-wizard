@@ -4,6 +4,7 @@ import { PlatformLogo } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { MetricCard } from "@/components/overview/metric-card";
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -25,6 +26,7 @@ import type { CostWindow, ExtraCostRow } from "@/db/queries/budget-costs";
 import {
   CurrencyToggle,
   formatSpend,
+  keepSwitchFocus,
   platformLabel,
   useBudgetCurrency,
 } from "@/components/budget/budget-shared";
@@ -136,15 +138,31 @@ export function BudgetCosts({
   const totals = useMemo(() => costTotals(shown, today, rate), [shown, today, rate]);
 
   const addButton = canManage && (
-    <Button type="button" size="sm" onClick={actions.add}>
-      <Plus className="h-3.5 w-3.5" />
+    <Button type="button" onClick={actions.add}>
+      <Plus className="h-4 w-4" />
       Add cost
     </Button>
+  );
+
+  const viewSwitch = (
+    <SegmentedControl<View>
+      ariaLabel="Costs view"
+      value={view}
+      onChange={(v) => {
+        keepSwitchFocus("Costs view");
+        setView(v);
+      }}
+      options={[
+        { value: "costs", label: "Costs" },
+        { value: "months", label: "By month" },
+      ]}
+    />
   );
 
   if (costs.length === 0) {
     return (
       <>
+        <PageHeader eyebrow="Budget" title="Extra costs" />
         <EmptyState
           title="No extra costs yet."
           hint="Influencer deals, partnership ads: anything no ad platform reports."
@@ -156,68 +174,58 @@ export function BudgetCosts({
   }
 
   return (
-    <div className="space-y-4">
-      <FilterShell
-        filters={defs}
-        tier1={() => (
-          <>
-            <SegmentedControl<View>
-              ariaLabel="View"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "costs", label: "Costs" },
-                { value: "months", label: "By month" },
-              ]}
-            />
-            <CurrencyToggle currency={currency} onChange={pickCurrency} />
-          </>
+    <>
+      <PageHeader eyebrow="Budget" title="Extra costs" rightSlot={addButton || undefined} />
+      <div className="space-y-4">
+        <FilterShell
+          filters={defs}
+          toolbar={() => <CurrencyToggle currency={currency} onChange={pickCurrency} />}
+        />
+
+        <div className="grid grid-cols-2 gap-4 @2xl/main:grid-cols-4">
+          <MetricCard label="Planned" value={fmt(totals.planned)} hideBreakdown />
+          <MetricCard label="Spent so far" value={fmt(totals.spent)} hideBreakdown />
+          <MetricCard label="Still to come" value={fmt(totals.toCome)} hideBreakdown />
+          <MetricCard
+            label="Paid vs planned"
+            value={
+              totals.difference === 0
+                ? "—"
+                : `${totals.difference > 0 ? "+" : "−"}${fmt(Math.abs(totals.difference))}`
+            }
+            aside={
+              <InfoTip label="About these figures">
+                A cost counts as spent on its days. Until you enter what was really paid, it counts as
+                planned. Cancelled costs count for nothing.
+              </InfoTip>
+            }
+            hideBreakdown
+          />
+        </div>
+
+        {view === "costs" ? (
+          <CostsTable
+            viewSwitch={viewSwitch}
+            rows={shown}
+            today={today}
+            rate={rate}
+            fmt={fmt}
+            money={money}
+            onEdit={canManage ? actions.edit : undefined}
+            menu={canManage ? actions.menu : undefined}
+          />
+        ) : (
+          <MonthsTable
+            viewSwitch={viewSwitch}
+            rows={costsByMonth(shown, today, rate).filter(
+              (r) => !filters.costmonth || r.month === filters.costmonth,
+            )}
+            fmt={fmt}
+            money={money}
+          />
         )}
-        toolbar={canManage ? () => addButton : undefined}
-      />
-
-      <div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-4">
-        <MetricCard size="sm" label="Planned" value={fmt(totals.planned)} hideBreakdown />
-        <MetricCard size="sm" label="Spent so far" value={fmt(totals.spent)} hideBreakdown />
-        <MetricCard size="sm" label="Still to come" value={fmt(totals.toCome)} hideBreakdown />
-        <MetricCard
-          size="sm"
-          label="Paid vs planned"
-          value={
-            totals.difference === 0
-              ? "—"
-              : `${totals.difference > 0 ? "+" : "−"}${fmt(Math.abs(totals.difference))}`
-          }
-          aside={
-            <InfoTip label="About these figures">
-              A cost counts as spent on its days. Until you enter what was really paid, it counts as
-              planned. Cancelled costs count for nothing.
-            </InfoTip>
-          }
-          hideBreakdown
-        />
+        {canManage && actions.dialogs}
       </div>
-
-      {view === "costs" ? (
-        <CostsTable
-          rows={shown}
-          today={today}
-          rate={rate}
-          fmt={fmt}
-          money={money}
-          onEdit={canManage ? actions.edit : undefined}
-          menu={canManage ? actions.menu : undefined}
-        />
-      ) : (
-        <MonthsTable
-          rows={costsByMonth(shown, today, rate).filter(
-            (r) => !filters.costmonth || r.month === filters.costmonth,
-          )}
-          fmt={fmt}
-          money={money}
-        />
-      )}
-      {canManage && actions.dialogs}
-    </div>
+    </>
   );
 }

@@ -131,8 +131,8 @@ export function MoveMoneySheet({
   return (
     <>
       <DisabledReason disabled={!!reason} reason={reason ?? ""}>
-        <Button type="button" variant="outline" size="xs" onClick={() => setOpen(true)} disabled={!!reason}>
-          <ArrowRightLeft className="h-3.5 w-3.5" />
+        <Button type="button" variant="outline" onClick={() => setOpen(true)} disabled={!!reason}>
+          <ArrowRightLeft className="h-4 w-4" />
           Move money
         </Button>
       </DisabledReason>
@@ -215,7 +215,7 @@ export function MoveMoneySheet({
             </Field>
 
             {preview && (
-              <section aria-label="What this changes" className="rounded-md border border-line">
+              <section aria-label="What this changes" className="rounded-md bg-surface-2">
                 <ul className="divide-y divide-line">
                   {preview.map((line) => (
                     <li key={line.key} className="space-y-1 px-3 py-2.5 text-sm">

@@ -2,7 +2,6 @@ import { auth, can } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
 import { PageShell } from "@/components/layout/page-shell";
 import { refusePage } from "@/components/layout/access-refused";
-import { PageHeader } from "@/components/layout/page-header";
 import { todayIso } from "@/lib/date-presets";
 import { monthKey } from "@/lib/budget";
 import { extraCostFiltersSchema } from "@/validators/budget-costs";
@@ -49,7 +48,6 @@ export default async function BudgetCostsPage({
 
   return (
     <PageShell>
-      <PageHeader eyebrow="Budget" title="Extra costs" />
       <BudgetCosts
         costs={costs}
         filters={filters}

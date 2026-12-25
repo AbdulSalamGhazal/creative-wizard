@@ -2,7 +2,6 @@ import { auth, can } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
 import { PageShell } from "@/components/layout/page-shell";
 import { refusePage } from "@/components/layout/access-refused";
-import { PageHeader } from "@/components/layout/page-header";
 import { todayIso } from "@/lib/date-presets";
 // Month 01-12 only — `2026-13` must fall back to the current month, not
 // produce a nonsense one. One regex, in the validators.
@@ -66,10 +65,6 @@ export default async function BudgetPlanPage({
 
   return (
     <PageShell>
-      <PageHeader
-        eyebrow="Budget"
-        title="Plan"
-      />
       {/* Keyed by month: switching months must NEVER carry a draft across and
           save September's plan into October. The month bar is also locked
           while editing — belt and braces. */}

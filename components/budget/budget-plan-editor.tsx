@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import {
   ArrowRightLeft,
-  Check,
+  ChevronRight,
   CopyPlus,
   Download,
   MoreHorizontal,
@@ -15,7 +15,11 @@ import {
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/layout/page-header";
+import { displayValueFontSize } from "@/components/overview/metric-card";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -57,6 +61,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   BUDGET_OBJECTIVES,
+  MUTED_TONE,
   buildPlanSeries,
   monthEndIso,
   planSeriesSourceOf,
@@ -100,8 +105,12 @@ import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import type { BudgetMonthData, PlanRevisionSummary } from "@/db/queries/budget";
 import {
+  BEHIND_STRONG,
   BudgetMonthBar,
+  CARD_TITLE,
   CurrencyToggle,
+  FactTile,
+  PaceBar,
   UnitInput,
   formatSpend,
   platformAnchorId,
@@ -228,11 +237,11 @@ const RESERVE_KEY = "reserve";
  * reserve later is a separate, explicit operation that leaves every other
  * platform's dollars alone.
  *
- * View mode is a VISUAL read of the plan (2026-10): the targets strip, a
- * composition bar of the total (platforms in their colours, the reserve as a
- * dashed outline — Today hero bar's grammar), read-only platform cards
- * in the editor's own grid, and the plan curve collapsed to one line while
- * every day is equal.
+ * View mode is a VISUAL read of the plan (2026-10): the targets beside the
+ * reserve and the extra costs, the split as a composition bar (platforms in
+ * their colours, the reserve as a dashed outline) over one row per platform
+ * with its stages, the plan curve (one line while every day is equal), and the
+ * plan's revisions.
  *
  * A RUNNING month (2026-12-24): the planner chooses, per edit, whether past
  * days are KEPT — as planned, or as what was really spent. Kept, every amount
@@ -305,6 +314,8 @@ export function BudgetPlanEditor({
   /** The share cell being typed in — raw text, so a keystroke isn't reformatted
    *  out from under the caret by the recomputed value. */
   const [shareEdit, setShareEdit] = useState<{ key: string; raw: string } | null>(null);
+  /** Platforms whose stages are open for editing. */
+  const [openPlatforms, setOpenPlatforms] = useState<string[]>([]);
   const [totalFocused, setTotalFocused] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string>("");
@@ -1078,336 +1089,377 @@ export function BudgetPlanEditor({
     editing &&
     (note.trim() !== "" || (baseline !== null && draftKey(draft, weightsDraft, laterDraft) !== baseline));
 
+  const extraCosts = (
+    <ExtraCostsPanel
+      month={month}
+      today={today}
+      rate={rate}
+      costs={costs}
+      window={costMonths}
+      brand={brand}
+      canManage={canManage}
+      fmtSpend={fmtSpend}
+    />
+  );
+  /** The column beside the targets has something in it. */
+  const sideCards = data.reserveSpendUsd > 0 || costs.length > 0 || canManage;
+  const allocatedDraft = activePlatforms.reduce((sum, p) => sum + amountOf(p), 0);
+  const copyBlocked = copyOptions.length === 0 ? "No other month has a plan to copy." : undefined;
+  const openMove = () => {
+    setMoveFrom(reserve > 0 ? "reserve" : "new");
+    setMoveOpen(true);
+  };
+
   return (
-    <div className="space-y-4" ref={formRef}>
+    <div className="space-y-6" ref={formRef}>
       <UnsavedChangesGuard
         dirty={dirty}
         onDiscard={stopEditing}
         description="Your edits to this month's plan have not been saved."
       />
-      <BudgetMonthBar month={month} today={today} locked={editing}>
-        <CurrencyToggle currency={currency} onChange={pickCurrency} />
-
-        <BudgetPlanRevisions
-          month={month}
-          brand={brand}
-          revisions={revisions}
-          first={firstRevision}
-          current={loadedPlan}
-          canManage={canManage}
-        />
-
-        {canManage && !editing && (
-          // ONE primary per mode, then the ⋯ menu — adjacent, so they wrap
-          // onto a phone's second line TOGETHER. Everything a planner does
-          // less often lives in the menu (the toolbar pattern for
-          // action-heavy tabs; see the Budget bullets in CLAUDE.md).
-          <span className="inline-flex items-center gap-1.5">
-            <Button type="button" size="sm" onClick={startEditing}>
-              <Pencil className="h-3.5 w-3.5" />
-              Edit plan
-            </Button>
-            {/* modal={false}: a menu item opens a Dialog, and a MODAL menu
-                closing underneath it can leave the body's pointer lock behind. */}
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
+      <PageHeader
+        eyebrow="Budget"
+        title="Plan"
+        rightSlot={
+          canManage && !editing ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Everything a planner does less often: buttons where there is
+                  room for them, one ⋯ menu where there isn't. */}
+              <div className="hidden items-center gap-2 @4xl/main:flex">
+                <DisabledReason disabled={!!copyBlocked} reason={copyBlocked ?? ""}>
+                  <Button type="button" variant="outline" onClick={openCopy} disabled={!!copyBlocked || isPending}>
+                    <CopyPlus className="h-4 w-4" />
+                    Copy a month
+                  </Button>
+                </DisabledReason>
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  className="px-2"
-                  aria-label="More plan actions"
+                  onClick={() => downloadPlanSheet(month, data)}
                   disabled={isPending}
                 >
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem onSelect={openUpload}>
-                  <Upload />
-                  Upload a sheet…
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => downloadPlanSheet(month, data)}>
-                  <Download />
+                  <Download className="h-4 w-4" />
                   Download sheet
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={openCopy}
-                  disabled={copyOptions.length === 0}
-                  title={copyOptions.length === 0 ? "No other month has a plan to copy." : undefined}
-                >
-                  <CopyPlus />
-                  Copy from month…
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() => setDeleteOpen(true)}
-                  disabled={!hasPlan}
-                >
-                  <Trash2 />
-                  Delete plan
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </span>
-        )}
+                </Button>
+                <Button type="button" variant="outline" onClick={openUpload} disabled={isPending}>
+                  <Upload className="h-4 w-4" />
+                  Upload a sheet
+                </Button>
+                {hasPlan && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-neg hover:text-neg"
+                    onClick={() => setDeleteOpen(true)}
+                    disabled={isPending}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete plan
+                  </Button>
+                )}
+              </div>
+              <Button type="button" onClick={startEditing} disabled={isPending}>
+                <Pencil className="h-4 w-4" />
+                Edit plan
+              </Button>
+              {/* modal={false}: a menu item opens a Dialog, and a MODAL menu
+                  closing underneath it can leave the body's pointer lock behind. */}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="@4xl/main:hidden"
+                    aria-label="More plan actions"
+                    disabled={isPending}
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem onSelect={openUpload}>
+                    <Upload />
+                    Upload a sheet…
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => downloadPlanSheet(month, data)}>
+                    <Download />
+                    Download sheet
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={openCopy} disabled={!!copyBlocked} title={copyBlocked}>
+                    <CopyPlus />
+                    Copy a month…
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setDeleteOpen(true)}
+                    disabled={!hasPlan}
+                  >
+                    <Trash2 />
+                    Delete plan
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          ) : undefined
+        }
+      />
+      <div className="space-y-4">
+        <BudgetMonthBar month={month} today={today} locked={editing}>
+          <CurrencyToggle currency={currency} onChange={pickCurrency} />
+        </BudgetMonthBar>
+
         {editing && (
-          <>
+          <section
+            aria-label={`Editing ${monthLabel(month)}`}
+            className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-module-soft-2 px-4 py-3"
+          >
+            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-ink">
+              <Pencil className="h-4 w-4 text-module-ink" aria-hidden />
+              Editing {monthLabel(month)}
+            </h2>
+            {dirty && <Chip tone="warn">Unsaved changes</Chip>}
             <Input
               value={note}
               onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
               placeholder="What changed? (optional)"
               maxLength={NOTE_MAX}
-              className="h-8 w-full sm:w-52"
+              className="h-9 w-full bg-surface sm:ml-auto sm:w-56"
               aria-label="Revision note"
+              dir="auto"
             />
-            <Button type="button" variant="ghost" size="sm" onClick={stopEditing} disabled={isPending}>
-              Discard
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => void save()}
-              disabled={!canSave || isPending}
-              title={problems[0]}
-            >
-              Save plan
-            </Button>
-          </>
-        )}
-      </BudgetMonthBar>
-
-      {editing ? (
-        <>
-          {todayDay !== null && (
-            <section className={cn(panelClass(), "flex flex-wrap items-center gap-x-5 gap-y-3")} aria-label="Past days">
-              {/* An unfinished split has no month amounts to hold yet. */}
-              <DisabledReason disabled={keepLocked} reason="Finish the split below first.">
-                <label className="flex items-center gap-2 text-sm font-medium text-ink">
-                  <Switch
-                    aria-label="Keep past days"
-                    checked={keepsDays}
-                    disabled={keepLocked}
-                    onCheckedChange={(on) =>
-                      changeKeep(on ? { openFrom: todayDay, mode: "planned" } : WHOLE_MONTH)
-                    }
-                  />
-                  Keep past days
-                </label>
+            <div className="flex flex-wrap items-center gap-2">
+              {activePlatforms.length > 0 && (
+                <Button type="button" variant="outline" size="sm" onClick={openMove}>
+                  <ArrowRightLeft className="h-3.5 w-3.5" />
+                  Move money
+                </Button>
+              )}
+              <Button type="button" variant="ghost" size="sm" onClick={stopEditing} disabled={isPending}>
+                Discard
+              </Button>
+              <DisabledReason disabled={problems.length > 0} reason={problems[0] ?? ""}>
+                <Button type="button" size="sm" onClick={() => void save()} disabled={!canSave || isPending}>
+                  Save plan
+                </Button>
               </DisabledReason>
-              {keepsDays ? (
-                <>
-                  <span className="inline-flex items-center gap-2 text-sm text-ink-2">
-                    Change from
-                    <Select
-                      value={String(keep.openFrom)}
-                      disabled={keepLocked}
-                      onValueChange={(d) => changeKeep({ ...keep, openFrom: Number(d) })}
-                    >
-                      <SelectTrigger className="h-8 w-40 tabular-nums" aria-label="First day this edit changes">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Array.from({ length: totalDays - 1 }, (_, i) => i + 2).map((day) => (
-                          <SelectItem key={day} value={String(day)}>
-                            {monthDay(dayIso(day))}
-                            {day === todayDay && " · today"}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </span>
-                  <span className="inline-flex items-center gap-2 text-sm text-ink-2">
-                    Days before it
-                    <SegmentedControl<KeepMode>
-                      ariaLabel="What the kept days carry"
-                      value={keep.mode}
-                      onChange={(mode) => changeKeep({ ...keep, mode })}
-                      options={[
-                        { value: "planned", label: "As planned", disabled: keepLocked },
-                        {
-                          value: "spent",
-                          label: "As spent",
-                          disabled: keepLocked,
-                          title: "Take what was really spent; the days left get the difference",
-                        },
-                      ]}
-                    />
-                  </span>
-                </>
-              ) : (
-                <span className="text-xs text-ink-2">Changes spread over the whole month</span>
-              )}
-            </section>
-          )}
-
-          {/* ── 1. Targets ─────────────────────────────────────────────── */}
-          <section className="space-y-3 rounded-lg bg-surface shadow-1 p-4">
-            <h3 className="text-sm font-medium text-ink">
-              {keepsDays ? `Targets for ${openSpan}` : "Targets"}
-            </h3>
-            {/* One baseline grid: every field is a single-line label over an
-                h-9 input with its unit inside the box; the third column is the
-                live read-only figure the two inputs imply. */}
-            <div className="grid gap-x-6 gap-y-3 sm:max-w-3xl sm:grid-cols-3">
-              <label className="min-w-0 space-y-1">
-                <span className="block truncate text-label text-ink-3">Total budget</span>
-                <UnitInput
-                  unit="USD"
-                  {...fieldProps}
-                  value={draft.total}
-                  onChange={(e) => setField({ total: numeric(e.target.value) })}
-                  placeholder="e.g. 50000"
-                  aria-label="Total budget (USD)"
-                  ref={totalRef}
-                  // The rescale note shows while this field has focus, so it
-                  // wraps the shared handler rather than replacing it.
-                  onFocus={(e) => {
-                    setTotalFocused(true);
-                    e.currentTarget.select();
-                  }}
-                  onBlur={() => setTotalFocused(false)}
-                />
-              </label>
-              <label className="min-w-0 space-y-1">
-                <span className="block truncate text-label text-ink-3">Revenue target</span>
-                <UnitInput
-                  unit="SAR"
-                  {...fieldProps}
-                  value={draft.revenue}
-                  onChange={(e) => setField({ revenue: numeric(e.target.value) })}
-                  placeholder="e.g. 250000"
-                  aria-label="Planned monthly revenue (SAR)"
-                />
-              </label>
-              {/* Live, read-only: what the two inputs imply, against ALLOCATED
-                  spend (the reserve is held back, not spent). The h-9 box keeps
-                  it on the inputs' baseline. */}
-              <div className="min-w-0 space-y-1">
-                <span className="flex items-center gap-1.5 text-label text-ink-3">
-                  <span className="truncate">Implied ROAS target</span>
-                  <InfoTip label="How the implied ROAS target is computed">
-                    Revenue target ÷ (allocated spend × the brand&rsquo;s USD → SAR rate). The reserve is not expected to be
-                    spent.
-                  </InfoTip>
-                </span>
-                <div
-                  className="flex h-9 items-center gap-2 rounded-md border border-dashed border-line px-3"
-                  aria-live="polite"
-                >
-                  <span className="tabular-nums text-sm text-ink">{fmtRoas(impliedRoas)}</span>
-                </div>
-              </div>
             </div>
-            <p className="flex flex-wrap gap-x-4 gap-y-1">
-              <Figure label="Allocated" value={usd(allocatable)} />
-              {reserve > 0 && <Figure label="Reserve" value={usd(reserve)} />}
-              {keepsDays && (
-                <>
-                  <Figure label={`Kept before ${monthDay(dayIso(keep.openFrom))}`} value={usd(kept.kept)} />
-                  <Figure label={`All of ${monthLabel(month)}`} value={usd(monthTotal)} strong />
-                  {monthRevenue > 0 && (
-                    <Figure label="Month revenue target" value={sar(monthRevenue)} strong />
-                  )}
-                </>
-              )}
-              {todayDay !== null && (
-                <Figure
-                  label="Spent so far"
-                  value={usd(Object.values(spentBy).reduce((sum, v) => sum + v, 0))}
-                />
-              )}
-              {extra.onTop > 0 && <Figure label="Extra costs on top" value={usd(extra.onTop)} />}
-            </p>
-            {totalFocused && (
-              <p className="text-[11px] text-ink-3">
-                Changing the total rescales every amount through the shares below —
-                the reserve and each platform keep their percentages. To hand money
-                to ONE platform, use Move money instead.
-              </p>
-            )}
           </section>
+        )}
 
-          {/* ── 2 + 3. Platform shares → objective shares ──────────────── */}
-          <section className="space-y-3 rounded-lg bg-surface shadow-1 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-medium text-ink">Split the budget</h3>
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn("tabular-nums text-[11px]", totalSharesOk ? "text-ink-3" : "text-warn")}
-                >
-                  {pct1(totalShareSum / 100)} of 100%
-                </span>
-                {!totalSharesOk && activePlatforms.length > 0 && (
-                  <>
-                    {/* Three different intents: pad the gap across the platforms,
-                        park the whole gap in the reserve, or scale everything
-                        (reserve included) so the ratios survive. */}
-                    <Button type="button" variant="outline" size="xs" onClick={distributePlatforms}>
-                      <Split className="h-3 w-3" />
-                      Distribute remaining evenly
-                    </Button>
-                    {canSendToReserve && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={sendRestToReserve}
-                        title={
-                          shareRemainder(totalShareList) > 0
-                            ? "Put everything not yet assigned into the reserve"
-                            : "Take the over-assigned share back out of the reserve"
-                        }
-                      >
-                        <Wallet className="h-3 w-3" />
-                        Send the rest to reserve
-                      </Button>
-                    )}
-                    {totalShareSum > 0 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={normalizeTotalShares}
-                        title="Scale the reserve and every platform proportionally so they total 100%"
-                      >
-                        <Scale className="h-3 w-3" />
-                        Normalize to 100%
-                      </Button>
-                    )}
-                  </>
-                )}
-                {activePlatforms.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    onClick={() => {
-                      setMoveFrom(reserve > 0 ? "reserve" : "new");
-                      setMoveOpen(true);
-                    }}
-                  >
-                    <ArrowRightLeft className="h-3 w-3" />
-                    Move money
-                  </Button>
-                )}
+        {/* What stops the save, with the ways out of it. */}
+        {problems.length > 0 && (
+          <Callout tone="warn">
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="text-sm font-semibold text-ink">This plan can&rsquo;t be saved yet</p>
+                <ul className="mt-1 space-y-0.5 text-xs text-ink-2">
+                  {problems.map((p) => (
+                    <li key={p} className="tabular-nums">
+                      {p}
+                    </li>
+                  ))}
+                </ul>
               </div>
+              {!totalSharesOk && activePlatforms.length > 0 && (
+                // Three different intents: pad the gap across the platforms, park
+                // the whole gap in the reserve, or scale everything (reserve
+                // included) so the ratios survive.
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={distributePlatforms}>
+                    <Split className="h-3.5 w-3.5" />
+                    Distribute remaining evenly
+                  </Button>
+                  {canSendToReserve && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={sendRestToReserve}
+                      title={
+                        shareRemainder(totalShareList) > 0
+                          ? "Put everything not yet assigned into the reserve"
+                          : "Take the over-assigned share back out of the reserve"
+                      }
+                    >
+                      <Wallet className="h-3.5 w-3.5" />
+                      Send the rest to reserve
+                    </Button>
+                  )}
+                  {totalShareSum > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={normalizeTotalShares}
+                      title="Scale the reserve and every platform proportionally so they total 100%"
+                    >
+                      <Scale className="h-3.5 w-3.5" />
+                      Normalize to 100%
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
+          </Callout>
+        )}
 
-            {/* THE RESERVE ROW — first (user decision): the same share-primary
-                pair a platform has, no objectives beneath it, and it may be 0.
-                In DOM order it precedes the cards, so Enter-advance reaches it
-                right after the targets. */}
-            <div className="@container flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-dashed border-line-2 bg-surface px-3 py-2.5">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-ink">
-                Reserve
-                <InfoTip label="What the reserve is">
-                  Held back from the total and not paced. Spend beyond a platform&rsquo;s plan draws
-                  on it.
-                </InfoTip>
-              </span>
-              <div className="@min-[18.75rem]:ml-auto">
+        {editing ? (
+          <>
+            {todayDay !== null && (
+              <section className={cn(panelClass(), "flex flex-wrap items-center gap-x-5 gap-y-3")} aria-label="Past days">
+                {/* An unfinished split has no month amounts to hold yet. */}
+                <DisabledReason disabled={keepLocked} reason="Finish the split below first.">
+                  <label className="flex items-center gap-2 text-sm font-medium text-ink">
+                    <Switch
+                      aria-label="Keep past days"
+                      checked={keepsDays}
+                      disabled={keepLocked}
+                      onCheckedChange={(on) =>
+                        changeKeep(on ? { openFrom: todayDay, mode: "planned" } : WHOLE_MONTH)
+                      }
+                    />
+                    Keep past days
+                  </label>
+                </DisabledReason>
+                {keepsDays ? (
+                  <>
+                    <span className="inline-flex items-center gap-2 text-sm text-ink-2">
+                      Change from
+                      <Select
+                        value={String(keep.openFrom)}
+                        disabled={keepLocked}
+                        onValueChange={(d) => changeKeep({ ...keep, openFrom: Number(d) })}
+                      >
+                        <SelectTrigger className="h-8 w-40 tabular-nums" aria-label="First day this edit changes">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: totalDays - 1 }, (_, i) => i + 2).map((day) => (
+                            <SelectItem key={day} value={String(day)}>
+                              {monthDay(dayIso(day))}
+                              {day === todayDay && " · today"}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </span>
+                    <span className="inline-flex items-center gap-2 text-sm text-ink-2">
+                      Days before it
+                      <SegmentedControl<KeepMode>
+                        ariaLabel="What the kept days carry"
+                        value={keep.mode}
+                        onChange={(mode) => changeKeep({ ...keep, mode })}
+                        options={[
+                          { value: "planned", label: "As planned", disabled: keepLocked },
+                          {
+                            value: "spent",
+                            label: "As spent",
+                            disabled: keepLocked,
+                            title: "Take what was really spent; the days left get the difference",
+                          },
+                        ]}
+                      />
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs text-ink-2">Changes spread over the whole month</span>
+                )}
+              </section>
+            )}
+
+            <div className="grid gap-4 @4xl/main:grid-cols-12">
+              {/* ── 1. Targets ─────────────────────────────────────────────── */}
+              <section className={cn(panelClass(), "space-y-4 @4xl/main:col-span-7")}>
+                <h2 className={CARD_TITLE}>{keepsDays ? `Targets for ${openSpan}` : "Targets"}</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="min-w-0 space-y-1.5">
+                    <span className="block truncate text-xs text-ink-2">Total budget</span>
+                    <UnitInput
+                      unit="USD"
+                      {...fieldProps}
+                      value={draft.total}
+                      onChange={(e) => setField({ total: numeric(e.target.value) })}
+                      placeholder="e.g. 50000"
+                      aria-label="Total budget (USD)"
+                      className="h-12 text-lg font-bold"
+                      ref={totalRef}
+                      // The rescale note shows while this field has focus, so it
+                      // wraps the shared handler rather than replacing it.
+                      onFocus={(e) => {
+                        setTotalFocused(true);
+                        e.currentTarget.select();
+                      }}
+                      onBlur={() => setTotalFocused(false)}
+                    />
+                  </label>
+                  <label className="min-w-0 space-y-1.5">
+                    <span className="block truncate text-xs text-ink-2">Revenue target</span>
+                    <UnitInput
+                      unit="SAR"
+                      {...fieldProps}
+                      value={draft.revenue}
+                      onChange={(e) => setField({ revenue: numeric(e.target.value) })}
+                      placeholder="e.g. 250000"
+                      aria-label="Planned monthly revenue (SAR)"
+                      className="h-12 text-lg font-bold"
+                    />
+                  </label>
+                </div>
+                {/* Live, read-only: what the two inputs imply, against ALLOCATED
+                    spend (the reserve is held back, not spent). */}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-live="polite">
+                  <FactTile
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        Target ROAS
+                        <InfoTip label="How the implied ROAS target is computed">
+                          Revenue target ÷ (allocated spend × the brand&rsquo;s USD → SAR rate). The reserve is not expected to be
+                          spent.
+                        </InfoTip>
+                      </span>
+                    }
+                  >
+                    {fmtRoas(impliedRoas)}
+                  </FactTile>
+                  <FactTile label="Planned for platforms">{usd(allocatable)}</FactTile>
+                  <FactTile label="Reserve">{usd(reserve)}</FactTile>
+                  {keepsDays && (
+                    <>
+                      <FactTile label={`Kept before ${monthDay(dayIso(keep.openFrom))}`}>{usd(kept.kept)}</FactTile>
+                      <FactTile label={`All of ${monthLabel(month)}`}>{usd(monthTotal)}</FactTile>
+                      {monthRevenue > 0 && <FactTile label="Month revenue target">{sar(monthRevenue)}</FactTile>}
+                    </>
+                  )}
+                  {todayDay !== null && (
+                    <FactTile label="Spent so far">
+                      {usd(Object.values(spentBy).reduce((sum, v) => sum + v, 0))}
+                    </FactTile>
+                  )}
+                  {extra.onTop > 0 && <FactTile label="Extra costs on top">{usd(extra.onTop)}</FactTile>}
+                </div>
+                {totalFocused && (
+                  <p className="text-xs text-ink-2">
+                    Changing the total rescales every amount through the shares below —
+                    the reserve and each platform keep their percentages. To hand money
+                    to ONE platform, use Move money instead.
+                  </p>
+                )}
+              </section>
+
+              {/* ── 2. The reserve: the same share-primary pair a platform has, no
+                  objectives beneath it, and it may be 0. In DOM order it precedes
+                  the platforms, so Enter-advance reaches it right after the
+                  targets. ─────────────────────────────────────────────────── */}
+              <section className={cn(panelClass(), "space-y-3 @4xl/main:col-span-5")}>
+                <h2 className={cn(CARD_TITLE, "inline-flex items-center gap-1.5")}>
+                  Reserve
+                  <InfoTip label="What the reserve is">
+                    Held back from the total and not paced. Spend beyond a platform&rsquo;s plan draws
+                    on it. Money you don&rsquo;t want to commit yet belongs here.
+                  </InfoTip>
+                </h2>
                 {shareCell(
                   RESERVE_KEY,
                   reserveShareValue,
@@ -1418,558 +1470,563 @@ export function BudgetPlanEditor({
                   "Reserve amount in USD",
                   total <= 0 ? { amount: "Set a total budget first" } : {},
                 )}
-              </div>
+              </section>
             </div>
 
-            {/* Always-open platform cards, 2×2 from sm up. DOM order is the
-                visual order (row-major), so Enter-advance walks card by card —
-                top-left, top-right, bottom-left, bottom-right — and top to
-                bottom inside each. */}
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {ALL_PLATFORMS.map((platform) => {
-                const on = draft.platformShares[platform] !== undefined;
-                const label = PLATFORM_LABEL[platform];
-                const objectiveShares = objectiveSharesOf(platform);
-                const objectiveAmounts = objectiveAmountsOf(platform);
-                const objectivesOk = sharesComplete(objectiveShares);
-                const objectiveSum = objectiveShares.reduce((s, v) => s + v, 0);
-                // A platform that isn't planned shows its split read-only; one
-                // with no money yet can take its split but has no parent for a
-                // typed dollar amount to be a share of.
-                const objectiveLock = !on
-                  ? { share: `Plan ${label} this month first`, amount: `Plan ${label} this month first` }
-                  : amountOf(platform) <= 0
-                    ? { amount: `Give ${label} a share first` }
-                    : {};
-                return (
-                  <li
-                    key={platform}
-                    className={cn(
-                      // A container, so every row in the card switches between
-                      // stacked and inline TOGETHER: a 375px phone card is ~267px
-                      // inside, and "Retargeting" + its two inputs need ~298px —
-                      // without this, one row would wrap while its siblings don't.
-                      "@container flex flex-col gap-3 rounded-lg border border-line p-3",
-                      on ? "bg-surface-2/50" : "bg-surface",
-                    )}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                      <button
-                        type="button"
-                        onClick={() => togglePlatform(platform)}
-                        role="checkbox"
-                        aria-checked={on}
-                        className="inline-flex items-center gap-2 text-left text-sm font-medium text-ink"
-                      >
-                        <span
-                          className={cn(
-                            "flex h-4 w-4 items-center justify-center rounded-sm border",
-                            on ? "border-brand bg-brand-soft" : "border-line",
-                          )}
+            {/* ── 3. Platform shares → objective shares ──────────────────── */}
+            <section className={cn(panelClass(), "space-y-4")}>
+              <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <h2 className={CARD_TITLE}>Split by platform</h2>
+                <Chip tone={totalSharesOk ? "pos" : "warn"} className="tabular-nums">
+                  {pct1(totalShareSum / 100)} of 100%
+                </Chip>
+              </header>
+              <CompositionBar
+                total={Math.max(total, round2(allocatedDraft + reserve))}
+                platforms={ALL_PLATFORMS.filter((p) => amountOf(p) > 0).map((platform) => ({
+                  platform,
+                  amount: amountOf(platform),
+                }))}
+                reserve={reserve}
+                fmt={usd}
+              />
+              {/* DOM order is the visual order, so Enter-advance walks platform by
+                  platform, through the open one's stages. */}
+              <ul className="divide-y divide-line">
+                {ALL_PLATFORMS.map((platform) => {
+                  const on = draft.platformShares[platform] !== undefined;
+                  const label = PLATFORM_LABEL[platform];
+                  const objectiveShares = objectiveSharesOf(platform);
+                  const objectiveAmounts = objectiveAmountsOf(platform);
+                  const objectivesOk = sharesComplete(objectiveShares);
+                  const objectiveSum = objectiveShares.reduce((s, v) => s + v, 0);
+                  // One with no money yet can take its split but has no parent for
+                  // a typed dollar amount to be a share of.
+                  const objectiveLock =
+                    amountOf(platform) <= 0 ? { amount: `Give ${label} a share first` } : {};
+                  // A split that isn't finished stays open: it is what stops the save.
+                  const open = on && (!objectivesOk || openPlatforms.includes(platform));
+                  const stagesId = `stages-${platform}`;
+                  return (
+                    <li key={platform} className="@container py-3 first:pt-0 last:pb-0">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <Switch
+                          checked={on}
+                          onCheckedChange={() => togglePlatform(platform)}
+                          aria-label={`Plan ${label} this month`}
+                        />
+                        <button
+                          type="button"
+                          className="inline-flex min-w-0 items-center gap-2 rounded-sm py-1 text-left text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:text-ink-2"
+                          disabled={!on || !objectivesOk}
+                          aria-expanded={open}
+                          aria-controls={stagesId}
+                          aria-label={`${label} stages`}
+                          onClick={() =>
+                            setOpenPlatforms((cur) =>
+                              cur.includes(platform) ? cur.filter((x) => x !== platform) : [...cur, platform],
+                            )
+                          }
                         >
-                          {on && <Check className="h-3 w-3 text-brand" />}
-                        </span>
-                        <PlatformLogo platform={platform} />
-                        {label}
-                      </button>
-                      <div className="@min-[18.75rem]:ml-auto">
-                        {on ? (
-                          shareCell(
-                            `p:${platform}`,
-                            parse(draft.platformShares[platform]),
-                            amountOf(platform),
-                            (raw) => setPlatformShare(platform, raw),
-                            (raw) => setPlatformAmount(platform, raw),
-                            `${label} share of the total budget`,
-                            `${label} amount in USD`,
-                            total <= 0 ? { amount: "Set a total budget first" } : {},
-                          )
-                        ) : (
-                          <span className="text-[11px] text-ink-3">Not planned this month</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {todayDay !== null && (on || (spentBy[platform] ?? 0) > 0) && (
-                      <PlatformSoFar
-                        kept={keepsDays ? (kept.keptByPlatform[platform] ?? 0) : null}
-                        month={round2(amountOf(platform) + (kept.keptByPlatform[platform] ?? 0))}
-                        spent={spentBy[platform] ?? 0}
-                        taken={extra.net.takenByPlatform[platform] ?? 0}
-                      />
-                    )}
-
-                    <div className="space-y-1.5 border-t border-line pt-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-label text-ink-3">Stages</span>
-                        {on && (
-                          <span
+                          <ChevronRight
+                            aria-hidden
                             className={cn(
-                              "tabular-nums text-[11px]",
-                              objectivesOk ? "text-ink-3" : "text-warn",
+                              "h-4 w-4 shrink-0 text-ink-2 transition-transform",
+                              open && "rotate-90",
+                              !on && "invisible",
                             )}
-                          >
-                            {pct1(objectiveSum / 100)} of 100%
-                          </span>
+                          />
+                          <PlatformLogo platform={platform} />
+                          {label}
+                        </button>
+                        {on ? (
+                          <div className="@min-[26rem]:ml-auto">
+                            {shareCell(
+                              `p:${platform}`,
+                              parse(draft.platformShares[platform]),
+                              amountOf(platform),
+                              (raw) => setPlatformShare(platform, raw),
+                              (raw) => setPlatformAmount(platform, raw),
+                              `${label} share of the total budget`,
+                              `${label} amount in USD`,
+                              total <= 0 ? { amount: "Set a total budget first" } : {},
+                            )}
+                          </div>
+                        ) : (
+                          <span className="ml-auto text-xs text-ink-2">Not planned this month</span>
+                        )}
+                        {on && (
+                          <ShareBar
+                            share={pctShare(amountOf(platform), total) ?? 0}
+                            color={PLATFORM_COLOR[platform]}
+                            className="hidden w-40 @3xl:block"
+                          />
                         )}
                       </div>
-                      {BUDGET_OBJECTIVES.map((objective, i) => (
-                        <div
-                          key={objective}
-                          className="flex flex-col gap-1 @min-[18.75rem]:flex-row @min-[18.75rem]:items-center @min-[18.75rem]:justify-between @min-[18.75rem]:gap-3"
-                        >
-                          <span className={cn("text-sm", on ? "text-ink-2" : "text-ink-3")}>
-                            {objective}
-                          </span>
-                          {shareCell(
-                            `o:${platform}:${objective}`,
-                            objectiveShares[i] ?? 0,
-                            objectiveAmounts[i] ?? 0,
-                            (raw) => setObjectiveShare(platform, objective, raw),
-                            (raw) => setObjectiveAmount(platform, objective, raw),
-                            `${objective} share of ${label}`,
-                            `${objective} amount on ${label} in USD`,
-                            objectiveLock,
-                          )}
-                        </div>
-                      ))}
-                    </div>
 
-                    {on && !objectivesOk && (
-                      <div className="mt-auto flex flex-wrap items-center gap-2">
+                      {todayDay !== null && (on || (spentBy[platform] ?? 0) > 0) && (
+                        <div className="mt-2 sm:pl-12">
+                          <PlatformSoFar
+                            kept={keepsDays ? (kept.keptByPlatform[platform] ?? 0) : null}
+                            month={round2(amountOf(platform) + (kept.keptByPlatform[platform] ?? 0))}
+                            spent={spentBy[platform] ?? 0}
+                            taken={extra.net.takenByPlatform[platform] ?? 0}
+                          />
+                        </div>
+                      )}
+
+                      {open && (
+                        <div id={stagesId} className="mt-3 space-y-2 rounded-md bg-module-soft px-3 py-3 sm:ml-12 sm:px-4">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                            <span className="text-xs font-semibold text-ink-2">Stages</span>
+                            <Chip tone={objectivesOk ? "pos" : "warn"} className="tabular-nums">
+                              {pct1(objectiveSum / 100)} of 100%
+                            </Chip>
+                            {!objectivesOk && (
+                              <div className="ml-auto flex flex-wrap items-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => distributeObjectives(platform)}
+                                >
+                                  <Split className="h-3 w-3" />
+                                  Distribute remaining evenly
+                                </Button>
+                                {objectiveSum > 0 && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() => normalizeObjectives(platform)}
+                                    title="Scale these shares proportionally so they total 100%"
+                                  >
+                                    <Scale className="h-3 w-3" />
+                                    Normalize to 100%
+                                  </Button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          {BUDGET_OBJECTIVES.map((objective, i) => (
+                            <div
+                              key={objective}
+                              className="flex flex-col gap-1 @min-[22rem]:flex-row @min-[22rem]:items-center @min-[22rem]:justify-between @min-[22rem]:gap-3"
+                            >
+                              <span className="text-sm text-ink">{objective}</span>
+                              {shareCell(
+                                `o:${platform}:${objective}`,
+                                objectiveShares[i] ?? 0,
+                                objectiveAmounts[i] ?? 0,
+                                (raw) => setObjectiveShare(platform, objective, raw),
+                                (raw) => setObjectiveAmount(platform, objective, raw),
+                                `${objective} share of ${label}`,
+                                `${objective} amount on ${label} in USD`,
+                                objectiveLock,
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </>
+        ) : (
+          <>
+            {/* View mode — the calm read of what's planned. On a month with no
+                plan at all we show ONE empty state: not a strip of dashes, a
+                hint card, AND an empty table stacked on top of each other. */}
+            {hasPlan ? (
+              <>
+                <div className="grid gap-4 @4xl/main:grid-cols-12">
+                  {/* 1. The two numbers the month is planned from, and what they imply */}
+                  <section className={cn(panelClass(), "space-y-4", sideCards ? "@4xl/main:col-span-7" : "@4xl/main:col-span-12")}>
+                    <h2 className={CARD_TITLE}>Targets</h2>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <BigFigure label="Total budget" value={fmtSpend(fullTotal)} />
+                      <BigFigure label="Revenue target" value={fullRevenue !== null ? sar(fullRevenue) : "—"} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      <FactTile
+                        label={
+                          <span className="inline-flex items-center gap-1.5">
+                            Target ROAS
+                            <InfoTip label="How the target ROAS is computed">
+                              Revenue target ÷ (ad money and extra costs × the brand&rsquo;s USD → SAR rate).
+                              The reserve is not expected to be spent.
+                            </InfoTip>
+                          </span>
+                        }
+                      >
+                        {fmtRoas(storedImpliedRoas)}
+                      </FactTile>
+                      <FactTile label="Planned for platforms">{fmtSpend(storedAllocated)}</FactTile>
+                      <FactTile label="Extra costs">{extra.planned > 0 ? fmtSpend(extra.planned) : "—"}</FactTile>
+                    </div>
+                  </section>
+                  {sideCards && (
+                    <div className="space-y-4 @4xl/main:col-span-5">
+                      {/* 2. The reserve and what is left of it */}
+                      {data.reserveSpendUsd > 0 && (
+                        <section className={cn(panelClass(), "space-y-3")}>
+                          <h2 className={cn(CARD_TITLE, "inline-flex items-center gap-1.5")}>
+                            Reserve
+                            <InfoTip label="What the reserve is">
+                              Held back from the total and not paced. Spend beyond a platform&rsquo;s plan
+                              draws on it, and so do extra costs paid from it.
+                            </InfoTip>
+                          </h2>
+                          <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                            <span className="font-display text-2xl tabular-nums text-ink">
+                              {fmtSpend(data.reserveSpendUsd)}
+                            </span>
+                            {reserveLeft !== data.reserveSpendUsd && (
+                              <span
+                                className={cn("text-[13px] tabular-nums", reserveLeft < 0 ? "text-behind" : "text-ink-2")}
+                              >
+                                {reserveLeft < 0
+                                  ? `${fmtSpend(-reserveLeft)} over`
+                                  : `${fmtSpend(reserveLeft)} left`}
+                              </span>
+                            )}
+                          </p>
+                          {reserveLeft !== data.reserveSpendUsd && (
+                            <PaceBar
+                              bar={{
+                                key: "reserve",
+                                label: "Reserve",
+                                plan: data.reserveSpendUsd,
+                                actual: round2(data.reserveSpendUsd - reserveLeft),
+                                planToDate: 0,
+                                delta: 0,
+                                deviation: null,
+                              }}
+                              fmt={fmtSpend}
+                              name="Reserve"
+                              tone={reserveLeft < 0 ? BEHIND_STRONG : MUTED_TONE}
+                              words={`Reserve: ${fmtSpend(round2(data.reserveSpendUsd - reserveLeft))} used of ${fmtSpend(data.reserveSpendUsd)}`}
+                            />
+                          )}
+                        </section>
+                      )}
+                      {extraCosts}
+                    </div>
+                  )}
+                </div>
+
+                {extra.net.short.length > 0 && (
+                  <Callout tone="warn">
+                    {extra.net.short.map((x) => (
+                      <p key={x.source}>
+                        Extra costs take {fmtSpend(x.amount)} more than{" "}
+                        {x.source === RESERVE_KEY ? "the reserve" : platformLabel(x.source)} holds.
+                      </p>
+                    ))}
+                  </Callout>
+                )}
+
+                {/* 3. How the total is split: the bar, then a row per platform with
+                    its stages. "Edit plan" turns these same rows into inputs. */}
+                {storedTotal > 0 && (
+                  <section className={cn(panelClass(), "space-y-4")}>
+                    <h2 className={CARD_TITLE}>Split by platform</h2>
+                    <CompositionBar
+                      total={storedTotal}
+                      platforms={viewPlatforms}
+                      reserve={data.reserveSpendUsd}
+                      fmt={fmtSpend}
+                    />
+                    {viewPlatforms.length > 0 && (
+                      <ul className="divide-y divide-line">
+                        {viewPlatforms.map((p) => {
+                          const share = pctShare(p.amount, storedTotal) ?? 0;
+                          const taken = extra.net.takenByPlatform[p.platform] ?? 0;
+                          return (
+                            <li
+                              key={p.platform}
+                              id={platformAnchorId(p.platform)}
+                              className="scroll-mt-24 space-y-2 py-3 last:pb-0"
+                            >
+                              <div className={SPLIT_ROW}>
+                                <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
+                                  <PlatformLogo platform={p.platform} />
+                                  {PLATFORM_LABEL[p.platform]}
+                                </span>
+                                <ShareBar
+                                  share={share}
+                                  color={PLATFORM_COLOR[p.platform]}
+                                  className="hidden sm:block"
+                                />
+                                <span className="text-right text-xs tabular-nums text-ink-2">{pct1(share / 100)}</span>
+                                <span className="text-right text-sm font-semibold tabular-nums text-ink">
+                                  {fmtSpend(p.amount)}
+                                </span>
+                              </div>
+                              {taken > 0 && (
+                                <p className="pl-7 text-xs text-ink-2">
+                                  of which <span className="tabular-nums text-ink">{fmtSpend(taken)}</span> for extra
+                                  costs
+                                </p>
+                              )}
+                              <ul className="space-y-1.5">
+                                {p.objectives.map((o) => {
+                                  const of = pctShare(o.amount, p.amount) ?? 0;
+                                  return (
+                                    <li key={o.objective} className={cn(SPLIT_ROW, "text-xs text-ink-2")}>
+                                      <span className="truncate pl-7">{o.objective}</span>
+                                      <ShareBar share={of} color={o.color} small className="hidden sm:block" />
+                                      <span className="text-right tabular-nums">{pct1(of / 100)}</span>
+                                      <span className="text-right tabular-nums">{fmtSpend(o.amount)}</span>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                )}
+              </>
+            ) : (
+              <EmptyState
+                title="No plan for this month yet."
+                hint={
+                  canManage
+                    ? seedMonth
+                      ? `Copy ${monthLabel(seedMonth)}'s, plan from scratch, or upload a sheet.`
+                      : "Plan it in the editor, or upload a day-by-day sheet."
+                    : "Ask someone with budget access to add a plan."
+                }
+                action={
+                  canManage ? (
+                    // The toolbar's hierarchy: one primary, the rest quieter.
+                    <>
+                      <Button type="button" size="sm" onClick={startEditing} disabled={isPending}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit plan
+                      </Button>
+                      {seedMonth && (
                         <Button
                           type="button"
                           variant="outline"
-                          size="xs"
-                          onClick={() => distributeObjectives(platform)}
+                          size="sm"
+                          onClick={() => openCopyFrom(seedMonth)}
+                          disabled={isPending}
                         >
-                          <Split className="h-3 w-3" />
-                          Distribute remaining evenly
+                          <CopyPlus className="h-3.5 w-3.5" />
+                          Copy {monthLabel(seedMonth)}&rsquo;s plan
                         </Button>
-                        {objectiveSum > 0 && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            onClick={() => normalizeObjectives(platform)}
-                            title="Scale these shares proportionally so they total 100%"
-                          >
-                            <Scale className="h-3 w-3" />
-                            Normalize to 100%
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          {/* Blocked-save explanation */}
-          {problems.length > 0 && (
-            <Callout tone="warn">
-              <p className="text-xs font-medium text-ink">
-                Finish the split to save — every level has to reach 100%.
-              </p>
-              <ul className="mt-1 space-y-0.5 text-xs text-ink-2">
-                {problems.map((p) => (
-                  <li key={p} className="tabular-nums">
-                    {p}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-1 text-[11px] text-ink-3">
-                Money you don&rsquo;t want to commit yet belongs in the reserve.
-              </p>
-            </Callout>
-          )}
-        </>
-      ) : (
-        <>
-          {/* View mode — the calm read of what's planned. On a month with no
-              plan at all we show ONE empty state: not a strip of dashes, a
-              hint card, AND an empty table stacked on top of each other. */}
-          {hasPlan ? (
-            <>
-              {/* 1. The targets strip */}
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-surface shadow-1 px-4 py-3 text-sm">
-                <span className="inline-flex items-center gap-2">
-                  <span className="text-label text-ink-3">Total budget</span>
-                  <span className="tabular-nums text-ink">{fmtSpend(fullTotal)}</span>
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="text-label text-ink-3">Revenue target</span>
-                  <span className="tabular-nums text-ink">
-                    {fullRevenue !== null ? sar(fullRevenue) : "—"}
-                  </span>
-                </span>
-                {extra.planned > 0 && (
-                  <span className="inline-flex items-center gap-2">
-                    <span className="text-label text-ink-3">Extra costs</span>
-                    <span className="tabular-nums text-ink">{fmtSpend(extra.planned)}</span>
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-2">
-                  <span className="text-label text-ink-3">Reserve</span>
-                  <span className="tabular-nums text-ink">
-                    {data.reserveSpendUsd > 0 ? fmtSpend(data.reserveSpendUsd) : "—"}
-                  </span>
-                  {data.reserveSpendUsd > 0 && reserveLeft !== data.reserveSpendUsd && (
-                    <span
-                      className={cn("tabular-nums text-xs", reserveLeft < 0 ? "text-behind" : "text-ink-2")}
-                    >
-                      {reserveLeft < 0
-                        ? `${fmtSpend(-reserveLeft)} over`
-                        : `${fmtSpend(reserveLeft)} left`}
-                    </span>
-                  )}
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-label text-ink-3">
-                    Target ROAS
-                    <InfoTip label="How the target ROAS is computed">
-                      Revenue target ÷ (ad money and extra costs × the brand&rsquo;s USD → SAR rate).
-                      The reserve is not expected to be spent.
-                    </InfoTip>
-                  </span>
-                  <span className="tabular-nums text-ink">{fmtRoas(storedImpliedRoas)}</span>
-                </span>
-              </div>
-
-              {extra.net.short.length > 0 && (
-                <Callout tone="warn">
-                  {extra.net.short.map((x) => (
-                    <p key={x.source}>
-                      Extra costs take {fmtSpend(x.amount)} more than{" "}
-                      {x.source === RESERVE_KEY ? "the reserve" : platformLabel(x.source)} holds.
-                    </p>
-                  ))}
-                </Callout>
-              )}
-
-              {/* 2. The composition bar — how the total is split */}
-              <CompositionBar
-                total={storedTotal}
-                platforms={viewPlatforms}
-                reserve={data.reserveSpendUsd}
-                fmt={fmtSpend}
-              />
-
-              {/* 3. The platform cards — read-only, the editor's own grid, so
-                  "Edit plan" turns these same cards into inputs */}
-              {viewPlatforms.length > 0 && (
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {viewPlatforms.map((p) => (
-                    <li
-                      key={p.platform}
-                      id={platformAnchorId(p.platform)}
-                      className="flex scroll-mt-24 flex-col gap-3 rounded-lg bg-surface-2 p-3"
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <span className="inline-flex items-center gap-2 text-sm font-medium text-ink">
-                          <PlatformLogo platform={p.platform} />
-                          {PLATFORM_LABEL[p.platform]}
-                        </span>
-                        <span className="tabular-nums text-sm text-ink">
-                          {fmtSpend(p.amount)}
-                          <span className="ml-1.5 text-[11px] text-ink-3">
-                            {pct1((pctShare(p.amount, storedTotal) ?? 0) / 100)}
-                          </span>
-                        </span>
-                      </div>
-                      {(extra.net.takenByPlatform[p.platform] ?? 0) > 0 && (
-                        <p className="text-[11px] text-ink-3">
-                          of which{" "}
-                          <span className="tabular-nums text-ink-2">
-                            {fmtSpend(extra.net.takenByPlatform[p.platform] ?? 0)}
-                          </span>{" "}
-                          for extra costs
-                        </p>
                       )}
-                      {/* The objective split, as a bar and as rows. */}
-                      <div
-                        className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-surface-2"
-                        role="img"
-                        aria-label={`${PLATFORM_LABEL[p.platform]}: ${p.objectives
-                          .map((o) => `${o.objective} ${pct1((pctShare(o.amount, p.amount) ?? 0) / 100)}`)
-                          .join(", ")}`}
-                      >
-                        {p.objectives.map((o) => (
-                          <span
-                            key={o.objective}
-                            className="h-full"
-                            style={{
-                              width: `${pctShare(o.amount, p.amount) ?? 0}%`,
-                              background: o.color,
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <ul className="space-y-1 border-t border-line pt-2">
-                        {p.objectives.map((o) => (
-                          <li
-                            key={o.objective}
-                            className="flex items-baseline justify-between gap-3 text-xs"
-                          >
-                            <span className="inline-flex min-w-0 items-center gap-2 text-ink-2">
-                              <span
-                                className="h-2 w-2 shrink-0 rounded-full"
-                                style={{ background: o.color }}
-                                aria-hidden
-                              />
-                              <span className="truncate">{o.objective}</span>
-                            </span>
-                            <span className="tabular-nums text-ink-2">
-                              {fmtSpend(o.amount)}
-                              <span className="ml-1.5 text-[11px] text-ink-3">
-                                {pct1((pctShare(o.amount, p.amount) ?? 0) / 100)}
-                              </span>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          ) : (
-            <EmptyState
-              title="No plan for this month yet."
-              hint={
-                canManage
-                  ? seedMonth
-                    ? `Copy ${monthLabel(seedMonth)}'s, plan from scratch, or upload a sheet.`
-                    : "Plan it in the editor, or upload a day-by-day sheet."
-                  : "Ask someone with budget access to add a plan."
-              }
-              action={
-                canManage ? (
-                  // The toolbar's hierarchy: one primary, the rest quieter.
-                  <>
-                    <Button type="button" size="sm" onClick={startEditing} disabled={isPending}>
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit plan
-                    </Button>
-                    {seedMonth && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openCopyFrom(seedMonth)}
-                        disabled={isPending}
-                      >
-                        <CopyPlus className="h-3.5 w-3.5" />
-                        Copy {monthLabel(seedMonth)}&rsquo;s plan
+                      <Button type="button" variant="outline" size="sm" onClick={openUpload} disabled={isPending}>
+                        <Upload className="h-3.5 w-3.5" />
+                        Upload
                       </Button>
-                    )}
-                    <Button type="button" variant="outline" size="sm" onClick={openUpload} disabled={isPending}>
-                      <Upload className="h-3.5 w-3.5" />
-                      Upload
-                    </Button>
-                  </>
-                ) : undefined
-              }
-            />
-          )}
-        </>
-      )}
-
-      {/* ── 4. The day grain ── */}
-      {!editing && !hasPlan ? null : !editing && overrideCount === 0 ? (
-        // Every day equal: nothing to read in a calendar of ones, so the panel
-        // collapses to one line that still opens. In edit mode it is always
-        // open (the curve is being set).
-        <CollapsibleSection title="Plan curve" subtitle="every day equal">
-          {curveEditor}
-        </CollapsibleSection>
-      ) : (
-        curveEditor
-      )}
-
-      {/* ── 5. The month's extra costs ── */}
-      {!editing && (
-        <ExtraCostsPanel
-          month={month}
-          today={today}
-          rate={rate}
-          costs={costs}
-          window={costMonths}
-          brand={brand}
-          canManage={canManage}
-          fmtSpend={fmtSpend}
-        />
-      )}
-
-      <PlanConflictDialog
-        month={month}
-        conflict={clash?.conflict ?? null}
-        loaded={loadedPlan}
-        pending={isPending}
-        onKeepEditing={() => setClash(null)}
-        onTakeTheirs={takeTheirs}
-        onSaveMine={() => void clash?.again()}
-      />
-
-      {/* Copy from any planned month */}
-      {canManage && (
-        <BudgetPlanUpload
-          key={uploadKey}
-          month={month}
-          data={data}
-          open={uploadOpen}
-          onOpenChange={setUploadOpen}
-          onSave={saveUpload}
-        />
-      )}
-
-      {/* Delete: the house destructive pattern. No type-to-confirm — unlike
-          the cleanup tools this is revision-recoverable, and the dialog says so. */}
-      <Dialog open={deleteOpen} onOpenChange={(o) => !isPending && setDeleteOpen(o)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <ToneDialogTitle tone="destructive">Delete {monthLabel(month)}&rsquo;s plan?</ToneDialogTitle>
-            <DialogDescription>
-              Deletes {monthLabel(month)}&rsquo;s plan entirely. Recoverable — the previous
-              plan stays in Revisions.
-            </DialogDescription>
-          </DialogHeader>
-          <Input
-            value={deleteNote}
-            onChange={(e) => setDeleteNote(e.target.value.slice(0, NOTE_MAX))}
-            placeholder="Plan deleted"
-            maxLength={NOTE_MAX}
-            className="h-8"
-            aria-label="Revision note"
-          />
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setDeleteOpen(false)} disabled={isPending}>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" onClick={() => void doDelete()} disabled={isPending}>
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete plan
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={copyOpen} onOpenChange={(o) => !isPending && setCopyOpen(o)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Copy a plan into {monthLabel(month)}</DialogTitle>
-            <DialogDescription>
-              {hasPlan
-                ? `${monthLabel(month)} already has a plan — copying replaces it entirely (allocations, the revenue target, the reserve, and the plan curve).`
-                : "Copies the allocations, revenue target, reserve and plan curve. Extra costs stay with their own month."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-            <span className="text-label text-ink-3">Copy from</span>
-            <Select value={copyFrom} onValueChange={setCopyFrom}>
-              <SelectTrigger className="h-9 w-full" aria-label="Month to copy from">
-                <SelectValue placeholder="Pick a month…" />
-              </SelectTrigger>
-              <SelectContent>
-                {copyOptions.map((m) => (
-                  <SelectItem key={m} value={m}>
-                    {monthLabel(m)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setCopyOpen(false)} disabled={isPending}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void doCopy()}
-              disabled={isPending || !copyFrom}
-            >
-              {hasPlan ? "Replace this month" : "Copy plan"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Move money out of the reserve */}
-      <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Move money</DialogTitle>
-            <DialogDescription>
-              This moves money — it doesn&rsquo;t re-plan. The platform you pick gains
-              the amount, spread across its objectives by their current shares;
-              every other platform keeps exactly the dollars it has.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <span className="text-label text-ink-3">From</span>
-              <Select value={moveFrom} onValueChange={setMoveFrom}>
-                <SelectTrigger className="h-9 w-full" aria-label="Where the money comes from">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="reserve">Reserve</SelectItem>
-                  {activePlatforms
-                    .filter((p) => p !== movePlatform)
-                    .map((p) => (
-                      <SelectItem key={p} value={p}>
-                        <PlatformName platform={p} />
-                      </SelectItem>
-                    ))}
-                  <SelectItem value="new">New money (grows the total)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <label className="block space-y-1">
-              <span className="text-label text-ink-3">Amount (USD)</span>
-              <Input
-                value={moveAmount}
-                onChange={(e) => setMoveAmount(numeric(e.target.value))}
-                inputMode="decimal"
-                placeholder="0"
-                className="h-9 w-full text-right tabular-nums"
-                aria-label="Amount to move"
+                    </>
+                  ) : undefined
+                }
               />
-              <span className="block text-[11px] text-ink-3">
-                {moveSourceCap === null
-                  ? "New money raises the total budget by this amount."
-                  : `${moveFrom === "reserve" ? "Reserve" : platformLabel(moveFrom)} holds ${usd(moveSourceCap)}.`}
-              </span>
-            </label>
-            <div className="space-y-1">
-              <span className="text-label text-ink-3">To platform</span>
-              <Select value={movePlatform} onValueChange={setMovePlatform}>
-                <SelectTrigger className="h-9 w-full" aria-label="Platform to move money to">
-                  <SelectValue />
+            )}
+          </>
+        )}
+
+        {/* ── 4. The day grain ── */}
+        {!editing && !hasPlan ? null : !editing && overrideCount === 0 ? (
+          // Every day equal: nothing to read in a calendar of ones, so the panel
+          // collapses to one line that still opens. In edit mode it is always
+          // open (the curve is being set).
+          <CollapsibleSection title="Plan curve" subtitle="every day equal">
+            {curveEditor}
+          </CollapsibleSection>
+        ) : (
+          curveEditor
+        )}
+
+        {/* ── 5. The month's extra costs, when no targets hold them, then every
+            saved version of the plan ── */}
+        {!editing && !hasPlan && extraCosts}
+        <BudgetPlanRevisions
+          month={month}
+          brand={brand}
+          revisions={revisions}
+          first={firstRevision}
+          current={loadedPlan}
+          canManage={canManage}
+        />
+
+        <PlanConflictDialog
+          month={month}
+          conflict={clash?.conflict ?? null}
+          loaded={loadedPlan}
+          pending={isPending}
+          onKeepEditing={() => setClash(null)}
+          onTakeTheirs={takeTheirs}
+          onSaveMine={() => void clash?.again()}
+        />
+
+        {/* Copy from any planned month */}
+        {canManage && (
+          <BudgetPlanUpload
+            key={uploadKey}
+            month={month}
+            data={data}
+            open={uploadOpen}
+            onOpenChange={setUploadOpen}
+            onSave={saveUpload}
+          />
+        )}
+
+        {/* Delete: the house destructive pattern. No type-to-confirm — unlike
+            the cleanup tools this is revision-recoverable, and the dialog says so. */}
+        <Dialog open={deleteOpen} onOpenChange={(o) => !isPending && setDeleteOpen(o)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <ToneDialogTitle tone="destructive">Delete {monthLabel(month)}&rsquo;s plan?</ToneDialogTitle>
+              <DialogDescription>
+                Deletes {monthLabel(month)}&rsquo;s plan entirely. Recoverable — the previous
+                plan stays in Revisions.
+              </DialogDescription>
+            </DialogHeader>
+            <Input
+              value={deleteNote}
+              onChange={(e) => setDeleteNote(e.target.value.slice(0, NOTE_MAX))}
+              placeholder="Plan deleted"
+              maxLength={NOTE_MAX}
+              className="h-8"
+              aria-label="Revision note"
+            />
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setDeleteOpen(false)} disabled={isPending}>
+                Cancel
+              </Button>
+              <Button type="button" variant="destructive" onClick={() => void doDelete()} disabled={isPending}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete plan
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={copyOpen} onOpenChange={(o) => !isPending && setCopyOpen(o)}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Copy a plan into {monthLabel(month)}</DialogTitle>
+              <DialogDescription>
+                {hasPlan
+                  ? `${monthLabel(month)} already has a plan — copying replaces it entirely (allocations, the revenue target, the reserve, and the plan curve).`
+                  : "Copies the allocations, revenue target, reserve and plan curve. Extra costs stay with their own month."}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+              <span className="text-label text-ink-3">Copy from</span>
+              <Select value={copyFrom} onValueChange={setCopyFrom}>
+                <SelectTrigger className="h-9 w-full" aria-label="Month to copy from">
+                  <SelectValue placeholder="Pick a month…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {activePlatforms.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      <PlatformName platform={p} />
+                  {copyOptions.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {monthLabel(m)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              </div>
             </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setMoveOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={doMove}>
-              Move money
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setCopyOpen(false)} disabled={isPending}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void doCopy()}
+                disabled={isPending || !copyFrom}
+              >
+                {hasPlan ? "Replace this month" : "Copy plan"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Move money out of the reserve */}
+        <Sheet open={moveOpen} onOpenChange={setMoveOpen}>
+          <SheetContent side="right" className="flex w-[min(26rem,100vw)] flex-col gap-0 p-0">
+            <SheetHeader className="border-b border-line px-4 py-3">
+              <SheetTitle>Move money</SheetTitle>
+              <SheetDescription>
+                This moves money — it doesn&rsquo;t re-plan. The platform you pick gains
+                the amount, spread across its objectives by their current shares;
+                every other platform keeps exactly the dollars it has.
+              </SheetDescription>
+            </SheetHeader>
+            <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+              <div className="space-y-1">
+                <span className="text-xs text-ink-2">From</span>
+                <Select value={moveFrom} onValueChange={setMoveFrom}>
+                  <SelectTrigger className="h-9 w-full" aria-label="Where the money comes from">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="reserve">Reserve</SelectItem>
+                    {activePlatforms
+                      .filter((p) => p !== movePlatform)
+                      .map((p) => (
+                        <SelectItem key={p} value={p}>
+                          <PlatformName platform={p} />
+                        </SelectItem>
+                      ))}
+                    <SelectItem value="new">New money (grows the total)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <label className="block space-y-1">
+                <span className="text-xs text-ink-2">Amount (USD)</span>
+                <Input
+                  value={moveAmount}
+                  onChange={(e) => setMoveAmount(numeric(e.target.value))}
+                  inputMode="decimal"
+                  placeholder="0"
+                  className="h-9 w-full text-right tabular-nums"
+                  aria-label="Amount to move"
+                />
+                <span className="block text-xs text-ink-2">
+                  {moveSourceCap === null
+                    ? "New money raises the total budget by this amount."
+                    : `${moveFrom === "reserve" ? "Reserve" : platformLabel(moveFrom)} holds ${usd(moveSourceCap)}.`}
+                </span>
+              </label>
+              <div className="space-y-1">
+                <span className="text-xs text-ink-2">To platform</span>
+                <Select value={movePlatform} onValueChange={setMovePlatform}>
+                  <SelectTrigger className="h-9 w-full" aria-label="Platform to move money to">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activePlatforms.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        <PlatformName platform={p} />
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <SheetFooter className="flex-row justify-end gap-2 border-t border-line px-4 py-3">
+              <Button type="button" variant="ghost" onClick={() => setMoveOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="button" onClick={doMove}>
+                Move money
+              </Button>
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
+      </div>
     </div>
   );
 }
@@ -2014,7 +2071,7 @@ function CompositionBar({
     .map((s) => `${s.label} ${fmt(s.amount)} (${pct1(share(s.amount) / 100)})`)
     .join(", ")}`;
   return (
-    <section className="space-y-2 rounded-lg bg-surface shadow-1 p-4">
+    <div className="space-y-2">
       <div role="img" aria-label={words} title={words} className="flex h-7 w-full gap-0.5">
         {segments.map((s) => {
           const pct = share(s.amount);
@@ -2058,12 +2115,53 @@ function CompositionBar({
               <PlatformLogo platform={s.key} />
             )}
             <span className="text-ink-2">{s.label}</span>
-            <span className="tabular-nums text-ink">{fmt(s.amount)}</span>
-            <span className="tabular-nums text-ink-3">{pct1(share(s.amount) / 100)}</span>
+            <span className="font-semibold tabular-nums text-ink">{pct1(share(s.amount) / 100)}</span>
           </li>
         ))}
       </ul>
-    </section>
+    </div>
+  );
+}
+
+/** A split row's one grid: the platform's and its stages' figures share columns. */
+const SPLIT_ROW =
+  "grid grid-cols-[minmax(0,1fr)_3.5rem_7rem] items-center gap-x-3 sm:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)_3.5rem_8rem]";
+
+/** A share as a short bar, in its platform's colour; the figure beside it says it. */
+function ShareBar({
+  share,
+  color,
+  small = false,
+  className,
+}: {
+  /** Percent, 0–100. */
+  share: number;
+  color: string;
+  small?: boolean;
+  className?: string;
+}) {
+  return (
+    <span aria-hidden className={cn("overflow-hidden rounded-full bg-surface-3", small ? "h-1.5" : "h-2", className)}>
+      <span
+        className="block h-full rounded-full"
+        style={{ width: `${Math.min(100, Math.max(0, share))}%`, background: color }}
+      />
+    </span>
+  );
+}
+
+/** One of the two numbers a month is planned from. */
+function BigFigure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="@container min-w-0">
+      <span className="block text-xs text-ink-2">{label}</span>
+      <span
+        className="mt-1 block whitespace-nowrap font-display leading-tight tabular-nums text-ink"
+        style={{ fontSize: displayValueFontSize(value, "2rem") }}
+      >
+        {value}
+      </span>
+    </div>
   );
 }
 
@@ -2071,7 +2169,7 @@ function CompositionBar({
 function Figure({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
     <span className="whitespace-nowrap">
-      <span className="text-label text-ink-3">{label}</span>{" "}
+      <span className="text-xs text-ink-2">{label}</span>{" "}
       <span className={cn("text-sm tabular-nums", strong ? "font-medium text-ink" : "text-ink-2")}>
         {value}
       </span>

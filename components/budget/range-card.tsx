@@ -1,10 +1,11 @@
 "use client";
 
-import { plural, roas as fmtRoas, sar } from "@/lib/format";
-import { pacingDeviation, type TrackerBar } from "@/lib/budget";
+import { CircleDollarSign, Store, Zap } from "lucide-react";
+import { plural, roas as fmtRoas, sar, sarCompact, signedPct } from "@/lib/format";
+import { pacingDeviation, pacingTone, variancePct, type TrackerBar } from "@/lib/budget";
 import type { RangeCardData } from "@/lib/budget-range";
-import { Hero, HeroVerdict, PaceBar, anchorWords } from "@/components/budget/budget-shared";
-import type { BreakdownBar } from "@/components/overview/metric-card";
+import { MetricCard } from "@/components/overview/metric-card";
+import { FactTile, PaceBar, VerdictPill, anchorWords, toneText } from "@/components/budget/budget-shared";
 
 /**
  * The hero card for a date range — Daily draws three (spend · revenue · ROAS)
@@ -12,12 +13,7 @@ import type { BreakdownBar } from "@/components/overview/metric-card";
  */
 export type RangeMetric = "spend" | "revenue" | "roas";
 
-/** What Home adds to a card: where it comes from, its parts, and yesterday. */
-export interface RangeCardExtras {
-  aside?: React.ReactNode;
-  bars?: BreakdownBar[];
-  footer?: React.ReactNode;
-}
+const ICON = { spend: CircleDollarSign, revenue: Store, roas: Zap } as const;
 
 /**
  * The ROAS card's bar: a ratio against a target. The tick is the plan's ROAS
@@ -37,172 +33,151 @@ function roasBar(target: number, rangeTarget: number, actual: number | null): Tr
 }
 
 /**
- * Daily's hero card, for a date range: the big number is the range's
- * actual, the context says what was planned for the range, ONE PaceBar
- * (track = the range's plan, fill = actual, tick = expected through coverage,
- * pale extension = projection) and the verdict line. A fully covered range
- * is "final for <range>"; a range with no plan shows the number and says so.
+ * Daily's hero card, for a date range: the metric and its verdict, the range's
+ * actual, what was planned, ONE PaceBar (track = the range's plan, fill =
+ * actual, tick = expected through coverage, pale extension = projection), then
+ * what the bar says in figures: expected so far, where this pace lands, and
+ * how far that is from the plan. A fully covered range is "final"; a range
+ * with no plan shows the number and says so.
  */
 export function RangeCard({
   metric,
   title,
   card,
   fmtSpend,
+  fmtWhole,
   scope,
-  extras = {},
 }: {
   metric: RangeMetric;
   title: string;
   card: RangeCardData;
+  /** To the cent: the headline. */
   fmtSpend: (usd: number) => string;
+  /** Whole units: the figures under the bar. */
+  fmtWhole: (usd: number) => string;
   /** What the figure covers when a platform filter is on ("TikTok", "whole brand"). */
   scope?: string;
-  extras?: RangeCardExtras;
 }) {
-  const planned = (word: string) => (
-    <span className="flex items-center gap-2">
-      <span className="text-[11px] text-ink-3">{word}</span>
-      {extras.aside}
-    </span>
-  );
-  const named = (name: string) => (scope ? `${name} · ${scope}` : name);
+  const label = metric === "roas" ? "ROAS" : metric === "revenue" ? "Revenue" : "Spend";
+  const shell = { label: scope ? `${label} · ${scope}` : label, icon: ICON[metric], hideBreakdown: true };
+
   if (metric === "roas") {
     const r = card.roas;
     if (r.target === null) {
-      return (
-        <Hero
-          {...extras}
-          label={named("ROAS")}
-          value={fmtRoas(r.actual)}
-          context="no plan for this range"
-        />
-      );
+      return <MetricCard {...shell} value={fmtRoas(r.actual)} caption="No plan for this month" />;
     }
-    const actual = r.actual ?? 0;
     const whole = r.rangeTarget ?? r.target;
-    const scale = Math.max(actual, r.target, whole, r.projected ?? 0) * 1.15;
-    const bar = roasBar(r.target, whole, r.actual);
-    // The plan to date is named only when it reads differently from the month's.
-    const uneven = r.state === "live" && fmtRoas(r.target) !== fmtRoas(whole);
-    if (r.state === "future") {
-      return (
-        <Hero
-          label={named("ROAS")}
-          value={fmtRoas(whole)}
-          {...extras}
-          aside={planned("on plan")}
-          context={<>for {title}</>}
-        >
-          <div className="mt-3">
-            <PaceBar bar={bar} fmt={fmtRoas} name="ROAS" scale={scale} anchor="when it starts" />
-          </div>
-        </Hero>
-      );
-    }
+    const future = r.state === "future";
+    const live = r.state === "live";
+    const bar = roasBar(r.target, whole, future ? null : r.actual);
     return (
-      <Hero
-        {...extras}
-        label={named("ROAS")}
-        value={fmtRoas(r.actual)}
-        context={
-          <>
-            on plan{" "}
-            {uneven && (
-              <>
-                <span className="tabular-nums text-ink-2">{fmtRoas(r.target)}</span> so far,{" "}
-              </>
-            )}
-            <span className="tabular-nums text-ink-2">{fmtRoas(whole)}</span> for {title}
-          </>
-        }
+      <MetricCard
+        {...shell}
+        value={fmtRoas(future ? whole : r.actual)}
+        aside={!future && <VerdictPill bar={bar} fmt={fmtRoas} variant="target" />}
+        caption={future ? `On plan for ${title}` : <Planned amount={fmtRoas(whole)} title={title} />}
       >
-        <div className="mt-3">
+        <div className="mt-4">
           <PaceBar
             bar={bar}
             fmt={fmtRoas}
             name="ROAS"
-            scale={scale}
-            projection={r.state === "live" ? r.projected : null}
-            anchor={anchorWords(r.through, r.lastData)}
+            scale={Math.max(bar.actual, r.target, whole, r.projected ?? 0) * 1.15}
+            projection={live ? r.projected : null}
+            anchor={future ? "when it starts" : anchorWords(r.through, r.lastData)}
           />
         </div>
-        <HeroVerdict
-          bar={bar}
-          fmt={fmtRoas}
-          projected={r.state === "live" ? r.projected : null}
+        <Facts
           state={r.state}
-          finalLabel={title}
-          variant="target"
-          vsLabel="vs plan"
+          expected={fmtRoas(r.target)}
+          projected={r.projected}
+          plan={whole}
+          fmt={fmtRoas}
         />
-      </Hero>
+      </MetricCard>
     );
   }
 
   const side = metric === "revenue" ? card.revenue : card.spend;
   const fmt = metric === "revenue" ? sar : fmtSpend;
-  const label = metric === "revenue" ? "Revenue" : "Spend";
+  const short = metric === "revenue" ? sarCompact : fmtWhole;
   const { bar } = side;
   if (bar.plan <= 0) {
-    return <Hero {...extras} label={named(label)} value={fmt(bar.actual)} context="no plan for this range" />;
+    return <MetricCard {...shell} value={fmt(bar.actual)} caption="No plan for this month" />;
   }
-  if (side.state === "future") {
-    return (
-      <Hero
-        label={named(label)}
-        value={fmt(bar.plan)}
-        {...extras}
-        aside={planned("planned")}
-        context={<>for {title}</>}
-      >
-        <div className="mt-3">
-          <PaceBar bar={bar} fmt={fmt} name={label} anchor="when it starts" />
-        </div>
-        <OutsideNote side={side} fmt={fmt} />
-      </Hero>
-    );
-  }
+  const future = side.state === "future";
+  // Part of the range has actuals and no plan: the bar still shows the plan
+  // against everything that happened, but a verdict and a projection over that
+  // comparison would be noise — say why instead.
+  const judged = side.unplanned.months === 0;
   return (
-    <Hero
-      {...extras}
-      label={named(label)}
-      value={fmt(bar.actual)}
-      context={
-        <>
-          of <span className="tabular-nums text-ink-2">{fmt(bar.plan)}</span> planned for {title}
-        </>
-      }
+    <MetricCard
+      {...shell}
+      value={fmt(future ? bar.plan : bar.actual)}
+      aside={!future && judged && <VerdictPill bar={bar} fmt={short} />}
+      caption={future ? `Planned for ${title}` : <Planned amount={fmt(bar.plan)} title={title} />}
     >
-      <div className="mt-3">
+      <div className="mt-4">
         <PaceBar
           bar={bar}
           fmt={fmt}
           name={label}
           projection={side.state === "live" ? side.projected : null}
-          anchor={anchorWords(side.through, side.lastData)}
+          anchor={future ? "when it starts" : anchorWords(side.through, side.lastData)}
         />
       </div>
-      {side.unplanned.months > 0 ? (
-        // Part of the range has actuals and no plan: the bar still shows the
-        // range's plan against everything that happened, but a verdict and a
-        // projection over that comparison would be noise — say why instead.
-        <p className="mt-2 text-xs text-ink-3">
-          <span className="tabular-nums text-ink-2">{fmt(side.unplanned.amount)}</span> of it
-          fell in {side.unplanned.months === 1 ? "a month" : `${side.unplanned.months} months`}{" "}
-          with no plan — nothing to pace the whole range against.
-        </p>
-      ) : (
-        <HeroVerdict
-          bar={bar}
-          fmt={fmt}
-          projected={side.projected}
+      {judged ? (
+        <Facts
           state={side.state}
-          finalLabel={title}
-          vsLabel={metric === "revenue" ? "vs target" : "vs plan"}
+          expected={short(bar.planToDate)}
+          projected={side.projected}
+          plan={bar.plan}
+          fmt={short}
         />
+      ) : (
+        <p className="mt-3 text-xs text-ink-2">
+          <span className="tabular-nums text-ink">{fmt(side.unplanned.amount)}</span> of it fell in{" "}
+          {side.unplanned.months === 1 ? "a month" : `${side.unplanned.months} months`} with no plan
+        </p>
       )}
       <OutsideNote side={side} fmt={fmt} />
-    </Hero>
+    </MetricCard>
+  );
+}
+
+function Planned({ amount, title }: { amount: string; title: string }) {
+  return (
+    <>
+      of <span className="tabular-nums text-ink">{amount}</span> planned for {title}
+    </>
+  );
+}
+
+/** The bar in figures, while the range is running; one word once it is over. */
+function Facts({
+  state,
+  expected,
+  projected,
+  plan,
+  fmt,
+}: {
+  state: RangeCardData["spend"]["state"];
+  expected: string;
+  projected: number | null;
+  plan: number;
+  fmt: (v: number) => string;
+}) {
+  if (state === "final") return <p className="mt-3 text-xs text-ink-2">Final</p>;
+  if (state !== "live") return null;
+  const off = projected === null ? null : variancePct(projected, plan);
+  return (
+    <div className="mt-4 grid grid-cols-3 gap-2">
+      <FactTile label="Expected so far">{expected}</FactTile>
+      <FactTile label="Projected">{projected === null ? "—" : fmt(projected)}</FactTile>
+      <FactTile label="Projected vs plan">
+        <span className={toneText(pacingTone(off), "text-ink")}>{off === null ? "—" : signedPct(off, 0)}</span>
+      </FactTile>
+    </div>
   );
 }
 

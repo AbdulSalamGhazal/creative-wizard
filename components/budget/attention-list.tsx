@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "@/components/nav/link";
-import { ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  CircleAlert,
+  TrendingDown,
+  TrendingUp,
+  Upload,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { panelClass } from "@/components/ui/panel";
@@ -9,10 +17,13 @@ import { monthDay, signedPct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { pacingTone } from "@/lib/budget";
 import type { AttentionItem } from "@/lib/budget-attention";
-import { platformLabel, toneText } from "@/components/budget/budget-shared";
+import { CARD_TITLE, platformLabel, toneText } from "@/components/budget/budget-shared";
 
-const ACTION =
-  "inline-flex shrink-0 items-center gap-1 rounded-sm text-xs text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+const ROW = "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm";
+const ROW_LINK = cn(
+  ROW,
+  "transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+);
 
 /**
  * What in this month wants a decision, most urgent first (`buildAttention`) —
@@ -35,41 +46,53 @@ export function AttentionList({
   if (items.length === 0) return null;
   const planHref = `/budget/plan?month=${month}`;
   return (
-    <section className={panelClass({ padding: "none" })} aria-labelledby="needs-attention">
-      <header className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-        <h2 id="needs-attention" className="text-sm font-medium text-ink">
+    <section className={cn(panelClass({ padding: "none" }), "min-w-0 p-2")} aria-labelledby="needs-attention">
+      <header className="flex items-center gap-2 px-3 pb-2 pt-3">
+        <h2 id="needs-attention" className={CARD_TITLE}>
           Needs attention
         </h2>
-        <span className="text-xs tabular-nums text-ink-3">{items.length}</span>
+        <span className="text-xs tabular-nums text-ink-2">{items.length}</span>
         <InfoTip label="About this list">
           Platforms more than 15% off their pace, a projected overshoot the reserve can&rsquo;t
           cover, spend with no plan, and platforms whose uploads trail the rest. Each platform is
           judged through its own last uploaded day.
         </InfoTip>
       </header>
-      <ul className="divide-y divide-line">
+      <ul>
         {items.map((item) => {
           const row = attentionRow(item, fmt, planHref, canManage);
-          return (
-            <li
-              key={row.key}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-sm"
-            >
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                {row.lead}
-                <span className="text-ink-2">{row.detail}</span>
+          const { Icon, tile } = marker(item);
+          const body = (
+            <>
+              <span aria-hidden className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-sm", tile)}>
+                <Icon className="h-4 w-4" />
               </span>
+              <span className="min-w-0 flex-1">
+                <span className="block">{row.lead}</span>
+                <span className="block text-[13px] text-ink-2">{row.detail}</span>
+              </span>
+            </>
+          );
+          const go = (
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-module-ink">
+              {row.action}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </span>
+          );
+          return (
+            <li key={row.key}>
               {row.platform ? (
-                <button type="button" className={ACTION} onClick={() => onPlatform(row.platform!)}>
-                  {row.action}
+                <button type="button" className={ROW_LINK} onClick={() => onPlatform(row.platform!)}>
+                  {body}
+                  {go}
                 </button>
+              ) : row.href ? (
+                <Link href={row.href} className={ROW_LINK}>
+                  {body}
+                  {go}
+                </Link>
               ) : (
-                row.href && (
-                  <Link href={row.href} className={ACTION}>
-                    {row.action}
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
-                )
+                <div className={ROW}>{body}</div>
               )}
             </li>
           );
@@ -79,9 +102,25 @@ export function AttentionList({
   );
 }
 
+/** A line's icon, on its direction's tint when it has one. */
+function marker(item: AttentionItem): { Icon: LucideIcon; tile: string } {
+  switch (item.kind) {
+    case "reserve":
+      return { Icon: Wallet, tile: "bg-ahead/15 text-ahead" };
+    case "pace":
+      return item.direction === "behind"
+        ? { Icon: TrendingDown, tile: "bg-behind/15 text-behind" }
+        : { Icon: TrendingUp, tile: "bg-ahead/15 text-ahead" };
+    case "unplanned":
+      return { Icon: CircleAlert, tile: "bg-surface-3 text-ink-2" };
+    case "stale":
+      return { Icon: Upload, tile: "bg-surface-3 text-ink-2" };
+  }
+}
+
 function PlatformName({ platform }: { platform: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+    <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
       <PlatformLogo platform={platform} />
       {platformLabel(platform)}
     </span>
@@ -107,7 +146,7 @@ function attentionRow(
     case "reserve":
       return {
         key: "reserve",
-        lead: <span className="font-medium text-ink">Reserve</span>,
+        lead: <span className="font-semibold text-ink">Reserve</span>,
         detail: (
           <>
             this pace draws <span className="tabular-nums text-ink">{fmt(item.projectedUse)}</span>

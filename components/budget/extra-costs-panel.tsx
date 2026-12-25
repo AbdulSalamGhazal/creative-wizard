@@ -3,7 +3,8 @@
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { panelClass } from "@/components/ui/panel";
-import Link from "@/components/nav/link";
+import { DoorLink } from "@/components/overview/metric-card";
+import { CARD_TITLE } from "@/components/budget/budget-shared";
 import { round2 } from "@/lib/budget";
 import { costPaid, costTotal, costUsd, type ExtraCost } from "@/lib/budget-costs";
 import { cn } from "@/lib/utils";
@@ -45,11 +46,9 @@ export function ExtraCostsPanel({
   return (
     <section className={cn(panelClass(), "space-y-3")} aria-label="Extra costs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-ink">Extra costs</h3>
+        <h2 className={CARD_TITLE}>Extra costs</h2>
         <span className="inline-flex items-center gap-2">
-          <Link href="/budget/costs" className="text-xs text-ink-2 hover:text-brand hover:underline">
-            All months
-          </Link>
+          <DoorLink href="/budget/costs" label="All months" />
           {canManage && (
             <Button type="button" variant="outline" size="xs" onClick={actions.add}>
               <Plus className="h-3 w-3" />
@@ -59,7 +58,7 @@ export function ExtraCostsPanel({
         </span>
       </div>
       {costs.length === 0 ? (
-        <p className="text-xs text-ink-3">
+        <p className="text-[13px] text-ink-2">
           Influencer deals, partnership ads: anything no ad platform reports.
         </p>
       ) : (
@@ -74,7 +73,7 @@ export function ExtraCostsPanel({
               <li key={cost.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className={cn("text-sm text-ink", cancelled && "line-through")} dir="auto">
+                    <span className={cn("text-sm font-semibold text-ink", cancelled && "line-through")} dir="auto">
                       {cost.name}
                     </span>
                     <CostStatusChip cost={cost} today={today} />
@@ -85,7 +84,7 @@ export function ExtraCostsPanel({
                     <span>{cost.funding === "on_top" ? "On top of the plan" : `From ${paidFromText(cost)}`}</span>
                   </p>
                   {cost.note && (
-                    <p className="text-xs text-ink-3" dir="auto">
+                    <p className="text-xs text-ink-2" dir="auto">
                       {cost.note}
                     </p>
                   )}
@@ -95,10 +94,10 @@ export function ExtraCostsPanel({
                     {fmtSpend(costUsd(cost, inMonth, rate))}
                   </p>
                   {inMonth !== total && (
-                    <p className="text-[11px] text-ink-3">of {fmtSpend(costUsd(cost, total, rate))}</p>
+                    <p className="text-xs text-ink-2">of {fmtSpend(costUsd(cost, total, rate))}</p>
                   )}
                   {!cancelled && cost.paid !== null && cost.paid !== total && (
-                    <p className="text-[11px] text-ink-2">{fmtSpend(costUsd(cost, costPaid(cost), rate))} paid</p>
+                    <p className="text-xs text-ink-2">{fmtSpend(costUsd(cost, costPaid(cost), rate))} paid</p>
                   )}
                 </div>
                 {canManage && actions.menu(cost)}

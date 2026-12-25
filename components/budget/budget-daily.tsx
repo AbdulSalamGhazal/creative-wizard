@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { SlidersHorizontal, Store } from "lucide-react";
 import Link from "@/components/nav/link";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/layout/page-header";
 import { Callout } from "@/components/ui/callout";
+import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { panelClass } from "@/components/ui/panel";
 import { PlatformsPill } from "@/components/filters/platforms-pill";
 import { ALL_PLATFORMS, coversAllPlatforms } from "@/lib/palette";
 import { int, intCompact, longDate, monthDay, plural, usdCompact, sarCompact } from "@/lib/format";
@@ -40,6 +41,7 @@ import {
   BudgetMonthBar,
   CurrencyToggle,
   formatSpend,
+  keepSwitchFocus,
   platformLabel,
   useBudgetCurrency,
 } from "@/components/budget/budget-shared";
@@ -48,6 +50,7 @@ import { DayPanel } from "@/components/budget/day-panel";
 import { Calendar, DayTable, DeviationBars } from "@/components/budget/day-views";
 import { MoveMoneySheet } from "@/components/budget/move-money-sheet";
 import { PacingBoard } from "@/components/budget/pacing-board";
+import { ReserveAndCosts } from "@/components/budget/reserve-and-costs";
 import { RangeCard } from "@/components/budget/range-card";
 import { useRememberedViews } from "@/components/budget/use-remembered-view";
 
@@ -56,8 +59,8 @@ const VIEW_DEFAULTS = { dayview: "calendar", board: "bars", rank: "plan", group:
 /**
  * Budget → Daily (2026-12-24: Today and the old Daily, one page): the page the
  * person spending the money opens every morning. Where the month stands (three
- * cards), its days with today picked, what wants a decision beside them, and
- * every platform's pace.
+ * cards), what wants a decision over its days, the picked day beside them,
+ * every platform's pace, then the reserve and the extra costs.
  *
  * Nothing here is a second math path: every number is `buildRangeModel` over
  * the month. A day is judged only on the platforms that have reported it; one
@@ -194,10 +197,13 @@ export function BudgetDaily({
 
   if (!hasPlan && !hasData) {
     return (
-      <div className="space-y-4">
-        <BudgetMonthBar month={month} today={today} />
-        <EmptyMonth month={month} seedMonth={seedMonth} canManage={canManage} />
-      </div>
+      <>
+        <DailyHeader />
+        <div className="space-y-4">
+          <BudgetMonthBar month={month} today={today} />
+          <EmptyMonth month={month} seedMonth={seedMonth} canManage={canManage} />
+        </div>
+      </>
     );
   }
 
@@ -208,239 +214,310 @@ export function BudgetDaily({
     : undefined;
   const brandScope = filtered ? "whole brand" : undefined;
 
+  const pickView = (v: DailyView) => {
+    keepSwitchFocus("Day view");
+    setView("dayview", v);
+  };
+  const daySwitch = (
+    <SegmentedControl<DailyView>
+      ariaLabel="Day view"
+      value={views.dayview as DailyView}
+      onChange={pickView}
+      options={[
+        { value: "calendar", label: "Calendar" },
+        { value: "bars", label: "Bars" },
+        { value: "table", label: "Table" },
+      ]}
+    />
+  );
+  const dayCounts = <DayCounts grid={grid} />;
+
   return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <BudgetMonthBar month={month} today={today}>
-          <PlatformsPill options={ALL_PLATFORMS} selected={platforms} onToggle={togglePlatform} />
-          <CurrencyToggle currency={currency} onChange={pickCurrency} />
-          {hasPlan && canManage && (
-            <>
+    <>
+      <DailyHeader
+        actions={
+          hasPlan && canManage ? (
+            <div className="flex flex-wrap items-center gap-2">
               <MoveMoneySheet model={whole} month={month} brand={brand} today={today} rate={rate} fmt={fmt} />
-              <Link
-                href={planHref}
-                className="inline-flex items-center gap-1 text-xs text-ink-2 transition-colors hover:text-ink"
-              >
-                Edit plan
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            </>
-          )}
+              <Button asChild>
+                <Link href={planHref}>
+                  <SlidersHorizontal className="h-4 w-4" />
+                  Edit plan
+                </Link>
+              </Button>
+            </div>
+          ) : undefined
+        }
+      />
+      <div className="space-y-4">
+        <BudgetMonthBar
+          month={month}
+          today={today}
+          filters={<PlatformsPill options={ALL_PLATFORMS} selected={platforms} onToggle={togglePlatform} />}
+        >
+          <CurrencyToggle currency={currency} onChange={pickCurrency} />
         </BudgetMonthBar>
-        <DayCount model={model} grid={grid} title={title} started={today >= from} />
-      </div>
+        <Standing
+          model={model}
+          platforms={whole.platformKeys}
+          coverage={coverage}
+          storeHorizon={storeHorizon}
+          days={grid.length}
+          title={title}
+          started={today >= from}
+        />
 
-      {!hasPlan && (
-        <Callout>
-          No plan for {title}, so there is nothing to pace against.
-          {canManage && (
-            <>
-              {" "}
-              <Link href={planHref} className="underline hover:text-ink">
-                Plan {title}
-              </Link>
-            </>
-          )}
-        </Callout>
-      )}
+        {!hasPlan && (
+          <Callout>
+            No plan for {title}, so there is nothing to pace against.
+            {canManage && (
+              <>
+                {" "}
+                <Link href={planHref} className="underline hover:text-ink">
+                  Plan {title}
+                </Link>
+              </>
+            )}
+          </Callout>
+        )}
 
-      <div className="grid grid-cols-1 gap-3 @2xl/main:grid-cols-3">
-        <RangeCard metric="spend" title={title} card={model.card} fmtSpend={fmtCents} scope={spendScope} />
-        <RangeCard metric="revenue" title={title} card={whole.card} fmtSpend={fmtCents} scope={brandScope} />
-        <RangeCard metric="roas" title={title} card={whole.card} fmtSpend={fmtCents} scope={brandScope} />
-      </div>
+        <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-3">
+          <RangeCard metric="spend" title={title} card={model.card} fmtSpend={fmtCents} fmtWhole={fmt} scope={spendScope} />
+          <RangeCard metric="revenue" title={title} card={whole.card} fmtSpend={fmtCents} fmtWhole={fmt} scope={brandScope} />
+          <RangeCard metric="roas" title={title} card={whole.card} fmtSpend={fmtCents} fmtWhole={fmt} scope={brandScope} />
+        </div>
 
-      <div className="grid gap-4 @4xl/main:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @4xl/main:items-start">
-        <div className="min-w-0 space-y-2">
-          <SegmentedControl<DailyView>
-            ariaLabel="View"
-            value={views.dayview as DailyView}
-            onChange={(v) => setView("dayview", v)}
-            options={[
-              { value: "calendar", label: "Calendar" },
-              { value: "bars", label: "Bars" },
-              { value: "table", label: "Table" },
-            ]}
-          />
-          {views.dayview === "calendar" && (
-            <Calendar
-              grid={grid}
-              day={day}
-              onPick={setPicked}
-              words={dayWords}
-              compact={cell}
-              costOn={costOn}
-            />
-          )}
-          {views.dayview === "bars" && (
-            <DeviationBars
-              grid={grid}
-              day={day}
-              onPick={setPicked}
-              title={title}
-              toDisplay={toDisplay}
+        <div className="grid gap-4 @4xl/main:grid-cols-12 @4xl/main:items-start">
+          <div className="min-w-0 space-y-4 @4xl/main:col-span-7">
+            <AttentionList
+              items={attention}
+              month={month}
               fmt={fmt}
-              compact={compact}
+              canManage={canManage}
+              onPlatform={(p) => setPlatforms([p])}
             />
-          )}
-          {views.dayview === "table" && (
-            <DayTable
-              grid={grid}
-              day={day}
-              onPick={setPicked}
+            {views.dayview === "calendar" && (
+              <Calendar
+                grid={grid}
+                day={day}
+                onPick={setPicked}
+                words={dayWords}
+                compact={cell}
+                costOn={costOn}
+                counts={dayCounts}
+                viewSwitch={daySwitch}
+              />
+            )}
+            {views.dayview === "bars" && (
+              <DeviationBars
+                grid={grid}
+                day={day}
+                onPick={setPicked}
+                title={title}
+                toDisplay={toDisplay}
+                fmt={fmt}
+                compact={compact}
+                counts={dayCounts}
+                viewSwitch={daySwitch}
+              />
+            )}
+            {views.dayview === "table" && (
+              <DayTable
+                grid={grid}
+                day={day}
+                onPick={setPicked}
+                fmt={fmt}
+                fmtCents={fmtCents}
+                toDisplay={toDisplay}
+                csvName={`budget-daily-${month}-${currency.toLowerCase()}`}
+                costOn={costOn}
+                counts={dayCounts}
+                viewSwitch={daySwitch}
+              />
+            )}
+          </div>
+          <div className="min-w-0 @4xl/main:col-span-5">
+            <DayPanel
+              detail={detail}
+              today={today}
+              num={num}
+              unit={currency === "SAR" ? "SAR" : null}
               fmt={fmt}
               fmtCents={fmtCents}
-              toDisplay={toDisplay}
-              csvName={`budget-daily-${month}-${currency.toLowerCase()}`}
-              costOn={costOn}
+              monthName={title}
+              costs={dayCosts}
+              neededPerDay={neededPerDay}
+              from={from}
+              to={to}
+              onPick={setPicked}
             />
-          )}
+          </div>
         </div>
-        <div className="min-w-0 space-y-4">
-          <DayPanel
-            detail={detail}
-            today={today}
-            num={num}
-            unit={currency === "SAR" ? "SAR" : null}
-            fmt={fmt}
-            fmtCents={fmtCents}
-            monthName={title}
-            costs={dayCosts}
-            neededPerDay={neededPerDay}
-          />
-          <AttentionList
-            items={attention}
-            month={month}
-            fmt={fmt}
-            canManage={canManage}
-            onPlatform={(p) => setPlatforms([p])}
-          />
-          <LastUploads model={whole} coverage={coverage} storeHorizon={storeHorizon} />
-        </div>
-      </div>
 
-      <PacingBoard
-        from={from}
-        to={to}
-        title={title}
-        rows={rows}
-        totalRows={model.board.platforms.length}
-        unplanned={model.unplanned}
-        counts={trackerCounts(model.board.platforms)}
-        board={views.board as BoardMode}
-        rank={views.rank as PacingRank}
-        group={views.group as PacingGroup}
-        offPace={offPace}
-        onBoard={(v) => setView("board", v)}
-        onRank={(v) => setView("rank", v)}
-        onGroup={(v) => setView("group", v)}
-        onBehind={() => setOffPace((v) => !v)}
-        reserve={whole.reserve}
-        costs={model.costs}
-        fmt={fmt}
-        fmtCents={fmtCents}
-        toDisplay={toDisplay}
-        currency={currency}
-        planMonth={month}
-        canManage={canManage}
-      />
-    </div>
+        <PacingBoard
+          from={from}
+          to={to}
+          title={title}
+          rows={rows}
+          totalRows={model.board.platforms.length}
+          unplanned={model.unplanned}
+          counts={trackerCounts(model.board.platforms)}
+          board={views.board as BoardMode}
+          rank={views.rank as PacingRank}
+          group={views.group as PacingGroup}
+          offPace={offPace}
+          onBoard={(v) => setView("board", v)}
+          onRank={(v) => setView("rank", v)}
+          onGroup={(v) => setView("group", v)}
+          onBehind={() => setOffPace((v) => !v)}
+          reserve={whole.reserve}
+          costs={model.costs}
+          fmt={fmt}
+          fmtCents={fmtCents}
+          toDisplay={toDisplay}
+          currency={currency}
+          planMonth={month}
+          canManage={canManage}
+        />
+
+        <ReserveAndCosts
+          reserve={whole.reserve}
+          costs={costs}
+          month={month}
+          today={today}
+          rate={rate}
+          fmt={fmt}
+        />
+      </div>
+    </>
   );
 }
 
-/** "Day 13 of 30 · 12 days reported · 2 over · 1 under". */
-function DayCount({
-  model,
-  grid,
-  title,
-  started,
-}: {
-  model: RangeModel;
-  grid: DayCell[];
-  title: string;
-  /** The month has begun (today is on or after its first day). */
-  started: boolean;
-}) {
+/** The page's title, with its two actions once there is a plan to act on. */
+function DailyHeader({ actions }: { actions?: ReactNode }) {
+  return (
+    <PageHeader
+      eyebrow="Budget"
+      title="Daily"
+      info="Actuals are raw totals (exclusions don't apply here). Each platform is judged through its own last uploaded day, and a day nobody has uploaded yet is not reported, never zero."
+      rightSlot={actions}
+    />
+  );
+}
+
+/** How many days ran over and under, beside the days' title. */
+function DayCounts({ grid }: { grid: DayCell[] }) {
   const judged = grid.filter((c) => c.state === "judged");
   const strong = (c: DayCell) => isStrongTone(pacingTone(c.deviation));
   const over = judged.filter((c) => strong(c) && (c.deviation ?? 0) > 0).length;
   const under = judged.filter((c) => strong(c) && (c.deviation ?? 0) < 0).length;
-  const { state, through } = model.card.spend;
-  if (state === "future") {
-    return (
-      <p className="text-xs text-ink-2">
-        {started ? `No data for ${title} yet` : `${title} hasn’t started`}
-      </p>
-    );
-  }
   return (
-    <p className="text-xs text-ink-2">
-      {state === "final" ? (
-        "Final"
-      ) : (
-        <>
-          Day{" "}
-          <span className="tabular-nums">
-            {through ? isoDaysBetween(model.from, through).length : 0}
-          </span>{" "}
-          of <span className="tabular-nums">{grid.length}</span>
-        </>
-      )}
+    <span className="inline-flex flex-wrap items-center gap-1.5">
       {judged.length > 0 && (
         <>
-          {" · "}
-          <span className={cn("tabular-nums", over > 0 && "text-ahead")}>{over}</span> days over
-          {" · "}
-          <span className={cn("tabular-nums", under > 0 && "text-behind")}>{under}</span> under
+          <Chip tone={over > 0 ? "info" : "neutral"} className="tabular-nums">
+            {plural(over, "day")} over
+          </Chip>
+          <Chip
+            tone={under > 0 ? "solid" : "neutral"}
+            className={cn("tabular-nums", under > 0 && "bg-behind/15 text-behind")}
+          >
+            {under} under
+          </Chip>
         </>
       )}
-      <InfoTip label="How a day is judged" className="ml-1.5 align-middle">
+      <InfoTip label="How a day is judged">
         Each day is compared with the ad money the plan gives it, counting only the platforms that
         have uploaded it. Over or under means more than 15% off. Extra costs are shown beside a
         day, never in its pace.
       </InfoTip>
-    </p>
+    </span>
   );
 }
 
-/** Each platform's last uploaded day, and the store's. */
-function LastUploads({
+/**
+ * Where the month stands: the day it has reached, and how far each platform's
+ * data and the store's go. Platforms on the same day share it; one that trails
+ * the rest is named, in the behind colour.
+ */
+function Standing({
   model,
+  platforms,
   coverage,
   storeHorizon,
+  days,
+  title,
+  started,
 }: {
   model: RangeModel;
+  platforms: readonly string[];
   coverage: PlatformCoverage;
   storeHorizon: string | null;
+  days: number;
+  title: string;
+  /** The month has begun (today is on or after its first day). */
+  started: boolean;
 }) {
-  const row = "flex items-center justify-between gap-3 text-xs";
-  const date = (iso: string | null | undefined) =>
-    iso ? (
-      <span className="tabular-nums text-ink">{monthDay(iso)}</span>
-    ) : (
-      <span className="text-ink-3">nothing yet</span>
-    );
+  const { state, through } = model.card.spend;
+  const byDate = new Map<string, string[]>();
+  for (const p of platforms) {
+    const date = coverage[p] ?? "";
+    byDate.set(date, [...(byDate.get(date) ?? []), p]);
+  }
+  const groups = [...byDate].sort(([a], [b]) => (a < b ? 1 : -1));
+  const latest = groups[0]?.[0] ?? "";
   return (
-    <section className={panelClass({ padding: "sm" })} aria-labelledby="last-uploads">
-      <h2 id="last-uploads" className="text-sm font-medium text-ink">
-        Data through
-      </h2>
-      <ul className="mt-2 space-y-1.5 text-ink-2">
-        {model.platformKeys.map((p) => (
-          <li key={p} className={row}>
-            <span className="inline-flex items-center gap-1.5">
-              <PlatformLogo platform={p} />
-              {platformLabel(p)}
-            </span>
-            {date(coverage[p])}
-          </li>
-        ))}
-        <li className={row}>
-          <span>Store</span>
-          {date(storeHorizon)}
-        </li>
-      </ul>
-    </section>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1 text-[13px] text-ink-2">
+      <span>
+        {state === "future" ? (
+          started ? (
+            `No data for ${title} yet`
+          ) : (
+            `${title} hasn’t started`
+          )
+        ) : state === "final" ? (
+          "Final"
+        ) : (
+          <>
+            Day{" "}
+            <b className="font-semibold tabular-nums text-ink">
+              {through ? isoDaysBetween(model.from, through).length : 0}
+            </b>{" "}
+            of <span className="tabular-nums">{days}</span>
+          </>
+        )}
+      </span>
+      {groups.map(([date, keys]) => {
+        const late = date < latest;
+        return (
+          <span key={date || "none"} className={cn("inline-flex items-center gap-1.5", late && "text-behind")}>
+            {keys.map((p) => (
+              <span key={p} className="inline-flex items-center gap-1.5" title={platformLabel(p)}>
+                <PlatformLogo platform={p} />
+                <span className={late ? undefined : "sr-only"}>{platformLabel(p)}</span>
+              </span>
+            ))}
+            {date ? (
+              <span>
+                through <b className={cn("font-semibold tabular-nums", !late && "text-ink")}>{monthDay(date)}</b>
+              </span>
+            ) : (
+              "nothing yet"
+            )}
+          </span>
+        );
+      })}
+      <span className="inline-flex items-center gap-1.5">
+        <Store className="h-3.5 w-3.5" aria-hidden />
+        {storeHorizon ? (
+          <span>
+            Store through <b className="font-semibold tabular-nums text-ink">{monthDay(storeHorizon)}</b>
+          </span>
+        ) : (
+          "Store: nothing yet"
+        )}
+      </span>
+    </div>
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { History, RotateCcw } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +10,6 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from "@/components/ui/sheet";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { PLATFORM_LABEL } from "@/lib/palette";
@@ -25,7 +24,8 @@ import type { PlanRevisionSummary } from "@/db/queries/budget";
 import { Chip } from "@/components/ui/chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BudgetPlanSnapshot } from "@/validators/budget";
-import { EmptyState } from "@/components/ui/empty-state";
+import { panelClass } from "@/components/ui/panel";
+import { CARD_TITLE } from "@/components/budget/budget-shared";
 
 /** The current plan, in the same shape as a snapshot, for diffing. */
 export interface CurrentPlan {
@@ -177,7 +177,7 @@ export function PlanDiffList({
           <span className="inline-flex items-center gap-1.5 text-ink-2">
             <PlatformLogo platform={d.platform} />
             {PLATFORM_LABEL[d.platform as keyof typeof PLATFORM_LABEL] ?? d.platform} · {d.objective}
-            {words[d.kind] && <span className="text-[11px] text-ink-3">{words[d.kind]}</span>}
+            {words[d.kind] && <span className="text-xs text-ink-2">{words[d.kind]}</span>}
           </span>
           <DiffValue before={d.to === null ? "—" : usd(d.to)} after={d.from === null ? "—" : usd(d.from)} />
         </li>
@@ -248,11 +248,15 @@ const RESTORE_WORDS = {
   changed: "",
 } as const;
 
+/** The saves the page itself shows; the drawer has them all. */
+const CARD_ROWS = 5;
+
 /** "Oct 20, 2026, 2:32 PM" — lib/format's absolute date + time. */
 const when = (iso: string): string => dateTimeLabel(iso);
 
 /**
- * The Plan tab's revision drawer. Every plan write since the feature shipped
+ * The Plan page's revisions: its last saves in a card, each opening the drawer
+ * on itself. Every plan write since the feature shipped
  * leaves a snapshot; this lists them newest-first, shows the selected one
  * read-only, and diffs it against the plan as it stands now. Restoring is
  * gated by `budget.manage` — everyone else can still read the history.
@@ -326,17 +330,52 @@ export function BudgetPlanRevisions({
     }
   };
 
+  const openAt = (r: PlanRevisionSummary | null) => {
+    setSelectedId(r?.id ?? null);
+    if (r?.readable && !snapshots[r.id]) void loadSnapshot(r.id);
+    setOpen(true);
+  };
+  if (listed.length === 0) return null;
+
   return (
     <Sheet open={open} onOpenChange={(o) => !isPending && setOpen(o)}>
-      <SheetTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
-          <History className="h-3.5 w-3.5" />
-          Revisions
-          {revisions.length > 0 && (
-            <span className="ml-1 tabular-nums text-ink-3">{int(revisions.length)}</span>
+      <section className={cn(panelClass({ padding: "none" }), "p-2")} aria-labelledby="plan-revisions">
+        <header className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-3">
+          <h2 id="plan-revisions" className={CARD_TITLE}>
+            Revisions
+          </h2>
+          <span className="text-xs tabular-nums text-ink-2">{int(listed.length)}</span>
+          {listed.length > CARD_ROWS && (
+            <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => openAt(null)}>
+              See all
+            </Button>
           )}
-        </Button>
-      </SheetTrigger>
+        </header>
+        <ul>
+          {listed.slice(0, CARD_ROWS).map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                onClick={() => openAt(r)}
+                className="flex w-full flex-wrap items-center gap-x-4 gap-y-0.5 rounded-md px-3 py-2.5 text-left text-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <span className="inline-flex items-center gap-2 tabular-nums text-ink sm:w-48">
+                  {when(r.createdAt)}
+                </span>
+                <span className="text-[13px] text-ink-2 sm:w-36 sm:truncate" dir="auto">
+                  {r.savedBy}
+                </span>
+                <span className="order-last w-full min-w-0 text-[13px] text-ink-2 sm:order-none sm:w-auto sm:flex-1 sm:truncate" dir="auto">
+                  {r.note}
+                </span>
+                {r.id === first?.id && <Chip>First plan</Chip>}
+                <span className="ml-auto font-semibold tabular-nums text-ink">{usd(r.plannedTotal)}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-module-ink" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
       <SheetContent className="w-[min(34rem,100vw)] overflow-y-auto sm:max-w-none">
         <SheetHeader>
           <SheetTitle>Plan revisions</SheetTitle>
@@ -346,55 +385,48 @@ export function BudgetPlanRevisions({
         </SheetHeader>
 
         <div className="space-y-4 px-4 pb-6">
-          {revisions.length === 0 ? (
-            <EmptyState
-              title="No revisions yet."
-              hint="Every save, copy and restore records a snapshot of the plan, so you can compare and roll back later."
-            />
-          ) : (
-            <ul className="space-y-1.5">
-              {listed.map((r) => {
-                const active = r.id === selectedId;
-                return (
-                  <li key={r.id}>
-                    <button
-                      type="button"
-                      onClick={() => pick(r)}
-                      aria-expanded={active}
-                      className={cn(
-                        "w-full rounded-lg border px-3 py-2 text-left transition-colors",
-                        active
-                          ? "border-brand/60 bg-surface-2"
-                          : "border-line bg-surface hover:border-brand/40",
-                      )}
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                        <span className="inline-flex items-center gap-1.5 text-sm text-ink">
-                          {when(r.createdAt)}
-                          {r.id === first?.id && <Chip>First plan</Chip>}
-                        </span>
-                        <span className="tabular-nums text-sm text-ink-2">
-                          {usd(r.plannedTotal)}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[11px] text-ink-3">
-                        <span>
-                          {r.savedBy}
-                        </span>
-                        <span className="tabular-nums">
-                          {plural(r.allocationCount, "allocation")}
-                        </span>
-                      </div>
-                      {r.note && <p className="mt-1 text-xs text-ink-2">{r.note}</p>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <ul className="space-y-1.5">
+            {listed.map((r) => {
+              const active = r.id === selectedId;
+              return (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => pick(r)}
+                    aria-expanded={active}
+                    className={cn(
+                      "w-full rounded-lg border px-3 py-2 text-left transition-colors",
+                      active
+                        ? "border-module/60 bg-module-soft"
+                        : "border-line bg-surface hover:bg-surface-2",
+                    )}
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <span className="inline-flex items-center gap-1.5 text-sm text-ink">
+                        {when(r.createdAt)}
+                        {r.id === first?.id && <Chip>First plan</Chip>}
+                      </span>
+                      <span className="tabular-nums text-sm text-ink-2">
+                        {usd(r.plannedTotal)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-ink-2">
+                      <span>
+                        {r.savedBy}
+                      </span>
+                      <span className="tabular-nums">
+                        {plural(r.allocationCount, "allocation")}
+                      </span>
+                    </div>
+                    {r.note && <p className="mt-1 text-xs text-ink-2">{r.note}</p>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
 
           {selected && (
-            <div className="space-y-3 rounded-lg bg-surface shadow-1 p-3">
+            <div className="space-y-3 rounded-md bg-surface-2 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-medium text-ink">
                   Saved {when(selected.createdAt)}
@@ -486,7 +518,7 @@ export function BudgetPlanRevisions({
                       ))}
                     </tbody>
                   </table>
-                  <p className="text-[11px] text-ink-3">
+                  <p className="text-xs text-ink-2">
                     Revenue target{" "}
                     {snapshot.plannedRevenueSar !== null
                       ? sar(snapshot.plannedRevenueSar)

@@ -558,15 +558,15 @@ export function PlanCurveEditor({
   return (
     <div ref={root} className={`${panelClass()} @container/curve space-y-3`}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 className="inline-flex items-center gap-1.5 text-sm font-medium text-ink">
+        <h2 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-ink">
           Plan curve
           <InfoTip label="How the curve works">
             The month always totals your plan — raising a day gives it a bigger slice and every
             other day gets a little less. A day keeps its share when the total changes.
           </InfoTip>
-        </h3>
+        </h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="text-[11px] text-ink-2">
+          <p className="text-xs text-ink-2">
             Normal day ≈ <span className="tabular-nums text-ink">{money(normalDay)}</span>
           </p>
           <SegmentedControl<View>
@@ -617,7 +617,7 @@ export function PlanCurveEditor({
       )}
 
       {editing && (
-        <div className="space-y-3 rounded-md border border-line bg-surface-2 p-3">
+        <div className="space-y-3 rounded-md bg-surface-2 p-3">
           {selection.length === 0 ? (
             <p className="text-[11px] text-ink-2">
               Pick a day, drag across days, or choose a set above — then type what those days get.

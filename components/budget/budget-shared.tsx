@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "@/lib/brand-nav";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Select,
@@ -12,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MetricCard, type BreakdownBar } from "@/components/overview/metric-card";
 import { sar, sar0, signedPct, usd, usd0 } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { cn } from "@/lib/utils";
@@ -27,9 +27,9 @@ import {
   pctReadsZero,
   prevMonthKey,
   spendInDisplayCurrency,
-  variancePct,
   type PacingTone,
   type TrackerBar,
+  variancePct,
 } from "@/lib/budget";
 import { useNavTransition } from "@/lib/nav-progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -117,12 +117,16 @@ const MONTH_NAMES = [
 export function BudgetMonthBar({
   month,
   today,
+  filters,
   children,
   locked = false,
   onMonthChange,
 }: {
   month: string; // YYYY-MM
   today: string; // ISO date
+  /** What narrows the page, right after the month. */
+  filters?: React.ReactNode;
+  /** The bar's right side. */
   children?: React.ReactNode;
   /** Freeze month navigation — an open draft belongs to THIS month. */
   locked?: boolean;
@@ -160,33 +164,40 @@ export function BudgetMonthBar({
 
   const isCurrentMonth = monthKey(today) === month;
 
+  const step = (to: string, label: string, icon: ReactNode) => (
+    <DisabledReason disabled={locked} reason={LOCKED_REASON}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="rounded-full"
+        onClick={() => go(to)}
+        aria-label={label}
+        disabled={locked}
+      >
+        {icon}
+      </Button>
+    </DisabledReason>
+  );
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-1">
-        <DisabledReason disabled={locked} reason={LOCKED_REASON}>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => go(prevMonthKey(month))}
-            aria-label="Previous month"
-            disabled={locked}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </Button>
-        </DisabledReason>
-        <span className="min-w-[6.5rem] text-center font-display text-lg">{monthName}</span>
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="inline-flex h-10 items-center rounded-full bg-surface px-1 shadow-xs">
+        {step(prevMonthKey(month), "Previous month", <ChevronLeft className="h-4 w-4" />)}
+        <CalendarDays className="ml-1 h-4 w-4 shrink-0 text-ink-2" aria-hidden />
+        <span className="ml-2 min-w-[4.5rem] text-sm font-bold text-ink">{monthName}</span>
         <Select
           value={String(year)}
           onValueChange={(y) => go(`${y}-${monthStr}`)}
           disabled={locked}
         >
           <SelectTrigger
-            className="h-7 w-[5.4rem] text-sm tabular-nums"
+            className="h-8 w-auto gap-1 rounded-full border-0 bg-transparent px-2 text-sm font-bold tabular-nums shadow-none"
             aria-label="Year"
             title={lockedTitle}
           >
-            <SelectValue />
+            {/* Said outright: the primitive draws nothing until it has hydrated. */}
+            <SelectValue>{year}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {years.map((y) => (
@@ -196,33 +207,85 @@ export function BudgetMonthBar({
             ))}
           </SelectContent>
         </Select>
-        <DisabledReason disabled={locked} reason={LOCKED_REASON}>
+        {step(nextMonthKey(month), "Next month", <ChevronRight className="h-4 w-4" />)}
+      </div>
+      {locked ? (
+        <Chip tone="outline">
+          <Lock />
+          {LOCKED_REASON}
+        </Chip>
+      ) : (
+        !isCurrentMonth && (
           <Button
             type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => go(nextMonthKey(month))}
-            aria-label="Next month"
-            disabled={locked}
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </DisabledReason>
-        {!isCurrentMonth && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
+            variant="secondary"
+            size="sm"
+            className="rounded-full"
             onClick={() => go(monthKey(today))}
-            disabled={locked}
-            title={lockedTitle}
           >
             This month
           </Button>
-        )}
-      </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+        )
+      )}
+      {filters}
+      {children && <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>}
     </div>
+  );
+}
+
+/**
+ * A view switch drawn inside the card it changes is drawn again with it: when
+ * the switch holds the keyboard, put it back on the option just chosen.
+ */
+export function keepSwitchFocus(ariaLabel: string) {
+  const group = document.activeElement?.closest('[role="radiogroup"]');
+  if (group?.getAttribute("aria-label") !== ariaLabel) return;
+  requestAnimationFrame(() =>
+    document
+      .querySelector<HTMLElement>(`[role="radiogroup"][aria-label="${ariaLabel}"] [aria-checked="true"]`)
+      ?.focus(),
+  );
+}
+
+/** A Budget card's title: the house 16px heading, one place for the pages' cards. */
+export const CARD_TITLE = "text-base font-bold tracking-tight text-ink";
+
+/** One figure in its own quiet tile, under a card's headline. */
+export function FactTile({
+  label,
+  children,
+  title,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+  title?: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col justify-between rounded-md bg-surface-2 px-3 py-2.5" title={title}>
+      <span className="block text-xs text-ink-2">{label}</span>
+      <span className="mt-0.5 block text-[15px] font-bold leading-tight tabular-nums text-ink">{children}</span>
+    </div>
+  );
+}
+
+/** A verdict on its direction's tint: a card's header, never a table cell. */
+export function VerdictPill({
+  bar,
+  fmt,
+  variant,
+}: {
+  bar: TrackerBar;
+  fmt: (v: number) => string;
+  variant?: "pace" | "target";
+}) {
+  if (bar.deviation === null) return null;
+  const tone = pacingTone(bar.deviation);
+  const tint =
+    tone.direction === "ahead" ? "bg-ahead/15" : tone.direction === "behind" ? "bg-behind/15" : "bg-surface-3";
+  return (
+    <Chip tone="solid" className={tint}>
+      <Verdict bar={bar} fmt={fmt} variant={variant} strong />
+    </Chip>
   );
 }
 
@@ -552,11 +615,14 @@ export function Verdict({
   fmt,
   small = false,
   variant = "pace",
+  strong = false,
 }: {
   bar: TrackerBar;
   fmt: (v: number) => string;
   small?: boolean;
   variant?: "pace" | "target";
+  /** Full-strength colour whatever the size of the miss: text on a tint. */
+  strong?: boolean;
 }) {
   const size = small ? "text-[11px]" : "text-xs";
   // No expectation yet (future month, or nothing planned) → no verdict at all.
@@ -590,7 +656,11 @@ export function Verdict({
         : "behind by";
   return (
     <span
-      className={cn("tabular-nums", size, toneText(pacingTone(bar.deviation)))}
+      className={cn(
+        "tabular-nums",
+        size,
+        toneText(strong ? (ahead ? AHEAD_STRONG : BEHIND_STRONG) : pacingTone(bar.deviation)),
+      )}
       title={`${words} ${fmt(Math.abs(bar.delta))} (${signedPct(bar.deviation, 0)})`}
     >
       <span className="sr-only">{words} </span>
@@ -653,109 +723,6 @@ export function ReserveVerdict({
     );
   }
   return <span className="tabular-nums text-xs text-ink-3">{fmt(reserve - used)} left</span>;
-}
-
-// ── The hero card (lifted from the Overview, 2026-10) ────────────────────────
-// Daily's three hero cards are ONE
-// card: a label row, the big number, its context line, a PaceBar and a verdict
-// line. It lives here so the two pages cannot drift.
-
-/** Where the thing being paced stands in time. */
-export type HeroState = "live" | "final" | "future";
-
-/**
- * The card shell: a label row (with an optional aside, like the order count),
- * the big number, its context line, then whatever the metric adds — a bar
- * and a verdict. Sized like the Dashboard's KPI tiles so the number never
- * wraps at 375px.
- */
-export function Hero({
-  label,
-  value,
-  aside,
-  context,
-  bars,
-  footer,
-  children,
-}: {
-  label: string;
-  value: string;
-  aside?: ReactNode;
-  context?: ReactNode;
-  /** Home's: what the figure is made of, and yesterday's under it. */
-  bars?: BreakdownBar[];
-  footer?: ReactNode;
-  children?: ReactNode;
-}) {
-  // The house KPI tile (R-010) — Budget's hero card is MetricCard with its
-  // context line as the caption and the bar + verdict as children. A card with
-  // nothing left to say under its number says nothing (MetricCard drops an
-  // empty caption).
-  return (
-    <MetricCard
-      label={label}
-      value={value}
-      aside={aside}
-      caption={context}
-      bars={bars}
-      footer={footer}
-      hideBreakdown={!bars?.length}
-    >
-      {children}
-    </MetricCard>
-  );
-}
-
-/**
- * "+$X (+Y%) · projected $Z (+W% vs plan, within reserve)" while the thing is
- * LIVE; "final for <label>" once it is over; nothing before it starts. The
- * projection is judged on its own question — projected vs the whole plan —
- * and coloured by that direction; the reserve note says whether an overshoot
- * still fits inside the money held back.
- */
-export function HeroVerdict({
-  bar,
-  fmt,
-  projected,
-  reserve = 0,
-  state,
-  finalLabel,
-  variant = "pace",
-  vsLabel = "vs plan",
-}: {
-  bar: TrackerBar;
-  fmt: (v: number) => string;
-  projected: number | null;
-  reserve?: number;
-  state: HeroState;
-  /** What "final for …" names — a month, or a range title. */
-  finalLabel: string;
-  variant?: "pace" | "target";
-  vsLabel?: string;
-}) {
-  if (state === "final") {
-    return <p className="mt-2 text-xs text-ink-3">final for {finalLabel}</p>;
-  }
-  if (state !== "live") return null;
-  const pct = projected !== null && bar.plan > 0 ? variancePct(projected, bar.plan) : null;
-  // The reserve exists to absorb exactly this overshoot — say whether it does.
-  const reserveNote =
-    projected !== null && reserve > 0 && bar.plan > 0 && projected > bar.plan
-      ? projected <= bar.plan + reserve
-        ? ", within reserve"
-        : ", over even with reserve"
-      : "";
-  return (
-    <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-xs">
-      <Verdict bar={bar} fmt={fmt} variant={variant} />
-      {projected !== null && (
-        <span className={cn("tabular-nums", toneText(pacingTone(pct)))}>
-          · projected {fmt(projected)}
-          {pct !== null && ` (${signedPct(pct, 0)} ${vsLabel}${reserveNote})`}
-        </span>
-      )}
-    </p>
-  );
 }
 
 /**

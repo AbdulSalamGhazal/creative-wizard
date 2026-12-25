@@ -3,7 +3,8 @@
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useTableColumns } from "@/components/ui/use-table-columns";
-import { sar } from "@/lib/format";
+import { int, sar } from "@/lib/format";
+import { CARD_TITLE } from "@/components/budget/budget-shared";
 import { monthLabel } from "@/lib/budget";
 import {
   COST_STATUSES,
@@ -44,6 +45,24 @@ function Signed({ value, fmt }: { value: number; fmt: (usd: number) => string })
   );
 }
 
+function Heading({
+  title,
+  count,
+  viewSwitch,
+}: {
+  title: string;
+  count: number;
+  viewSwitch: React.ReactNode;
+}) {
+  return (
+    <>
+      <h2 className={CARD_TITLE}>{title}</h2>
+      <span className="text-xs tabular-nums text-ink-2">{int(count)}</span>
+      <div className="ml-auto">{viewSwitch}</div>
+    </>
+  );
+}
+
 /** Every cost, one row each. */
 export function CostsTable({
   rows,
@@ -53,6 +72,7 @@ export function CostsTable({
   money,
   onEdit,
   menu,
+  viewSwitch,
 }: {
   rows: ExtraCostRow[];
   today: string;
@@ -61,6 +81,8 @@ export function CostsTable({
   money: (usd: number) => number;
   onEdit?: (cost: ExtraCostRow) => void;
   menu?: (cost: ExtraCostRow) => React.ReactNode;
+  /** Costs · By month, drawn in the table's heading. */
+  viewSwitch: React.ReactNode;
 }) {
   const live = (c: ExtraCostRow) => c.cancelledAt === null;
   const planned = (c: ExtraCostRow) => costUsd(c, costTotal(c), rate);
@@ -241,6 +263,7 @@ export function CostsTable({
   });
   return (
     <DataTable<ExtraCostRow>
+      heading={<Heading title="Costs" count={rows.length} viewSwitch={viewSwitch} />}
       columns={columns}
       {...cols.tableProps}
       rows={rows}
@@ -263,10 +286,12 @@ export function MonthsTable({
   rows,
   fmt,
   money,
+  viewSwitch,
 }: {
   rows: CostMonthRow[];
   fmt: (usd: number) => string;
   money: (usd: number) => number;
+  viewSwitch: React.ReactNode;
 }) {
   const amount = (
     key: "planned" | "spent" | "toCome" | "onTop" | "fromPlan",
@@ -324,6 +349,7 @@ export function MonthsTable({
   const cols = useTableColumns({ tableKey: TABLE_KEYS.BUDGET_COST_MONTHS, hideable: keys, defaults: keys });
   return (
     <DataTable<CostMonthRow>
+      heading={<Heading title="By month" count={rows.length} viewSwitch={viewSwitch} />}
       columns={columns}
       {...cols.tableProps}
       rows={rows}

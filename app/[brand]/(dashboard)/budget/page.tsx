@@ -2,7 +2,6 @@ import { auth, can } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
 import { PageShell } from "@/components/layout/page-shell";
 import { refusePage } from "@/components/layout/access-refused";
-import { PageHeader } from "@/components/layout/page-header";
 import { todayIso } from "@/lib/date-presets";
 import { isValidIsoDate, monthEndIso, monthStartIso } from "@/lib/budget";
 import { ALL_PLATFORMS } from "@/lib/palette";
@@ -93,11 +92,7 @@ export default async function BudgetDailyPage({
       {/* Anchored to the month in view: a comment on September stays on
           September when you step to October. */}
       <CommentAnchor type="budget_month" id={month} />
-      <PageHeader
-        eyebrow="Budget"
-        title="Daily"
-        info="Actuals are raw totals (exclusions don't apply here). Each platform is judged through its own last uploaded day, and a day nobody has uploaded yet is not reported, never zero."
-      />
+      {/* It draws the page header too: Move money reads the client's model. */}
       <BudgetDaily
         // A new month is a new page of days: the picked day must not carry over.
         key={month}

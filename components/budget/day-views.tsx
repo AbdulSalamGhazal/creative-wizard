@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { TooltipProps } from "recharts";
 import { ChartHeader, ChartShell, ExpandButton, plotClass } from "@/components/charts/chart-shell";
@@ -14,7 +14,7 @@ import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
 import { isStrongTone, pacingTone, round2, type PacingTone } from "@/lib/budget";
 import type { DayCell } from "@/lib/budget-daily";
-import { PacingDevCell, toneText } from "@/components/budget/budget-shared";
+import { CARD_TITLE, PacingDevCell, toneText } from "@/components/budget/budget-shared";
 import { Delta } from "@/components/budget/day-panel";
 
 /**
@@ -22,6 +22,15 @@ import { Delta } from "@/components/budget/day-panel";
  * Bars (each day's miss around zero) and Table (every figure, with a CSV).
  * A cell judges AD money; `costOn` says what extra costs add to a day.
  */
+
+/** The card's title, the same in all three views. */
+const DAYS_TITLE = "Each day against its plan";
+
+/** The card's day counts and its view switch, drawn in each view's own heading. */
+interface HeadingSlots {
+  counts: ReactNode;
+  viewSwitch: ReactNode;
+}
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -41,7 +50,9 @@ export function Calendar({
   words,
   compact,
   costOn,
-}: {
+  counts,
+  viewSwitch,
+}: HeadingSlots & {
   grid: DayCell[];
   day: string;
   onPick: (date: string) => void;
@@ -54,8 +65,13 @@ export function Calendar({
   if (!first) return null;
   const offset = new Date(`${first.date}T00:00:00Z`).getUTCDay();
   return (
-    <section className={panelClass({ padding: "sm" })} aria-label="Days of the month">
-      <div className="grid grid-cols-7 gap-1 text-center text-label text-ink-3" aria-hidden="true">
+    <section className={panelClass()} aria-label="Days of the month">
+      <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className={CARD_TITLE}>{DAYS_TITLE}</h2>
+        {counts}
+        <div className="ml-auto">{viewSwitch}</div>
+      </header>
+      <div className="grid grid-cols-7 gap-1.5 text-center text-xs text-ink-2" aria-hidden="true">
         {WEEKDAYS.map((w) => (
           <span key={w} className="py-1">
             <span className="sm:hidden">{w.slice(0, 1)}</span>
@@ -63,7 +79,7 @@ export function Calendar({
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
         {Array.from({ length: offset }, (_, i) => (
           <span key={`pad-${i}`} />
         ))}
@@ -113,7 +129,7 @@ export function Calendar({
           );
         })}
       </div>
-      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
+      <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-2">
         <Key className="bg-ahead/25" label="over plan" />
         <Key className="bg-behind/25" label="under plan" />
         <Key className="border border-dashed border-line-2" label="not reported yet" />
@@ -154,7 +170,9 @@ export function DeviationBars({
   toDisplay,
   fmt,
   compact,
-}: {
+  counts,
+  viewSwitch,
+}: HeadingSlots & {
   grid: DayCell[];
   day: string;
   onPick: (date: string) => void;
@@ -198,8 +216,14 @@ export function DeviationBars({
       {({ inFull, toggleExpand }) => (
         <>
           <ChartHeader
-            title="Spent against plan, by day"
-            controls={<ExpandButton inFull={inFull} onClick={toggleExpand} />}
+            title={DAYS_TITLE}
+            picker={counts}
+            controls={
+              <>
+                {viewSwitch}
+                <ExpandButton inFull={inFull} onClick={toggleExpand} />
+              </>
+            }
           />
           <div className={plotClass(inFull, "md")}>
             <ResponsiveContainer width="100%" height="100%">
@@ -274,7 +298,9 @@ export function DayTable({
   toDisplay,
   csvName,
   costOn,
-}: {
+  counts,
+  viewSwitch,
+}: HeadingSlots & {
   grid: DayCell[];
   day: string;
   onPick: (date: string) => void;
@@ -436,6 +462,13 @@ export function DayTable({
   });
   return (
     <DataTable<DayCell>
+      heading={
+        <>
+          <h2 className={CARD_TITLE}>{DAYS_TITLE}</h2>
+          {counts}
+          <div className="ml-auto">{viewSwitch}</div>
+        </>
+      }
       columns={columns}
       {...cols.tableProps}
       rows={grid}

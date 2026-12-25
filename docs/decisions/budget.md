@@ -761,8 +761,23 @@ as it stood before the restructure.*
     `now()` is the TRANSACTION's start, so those two revisions tied and the
     drawer's order was arbitrary. Restore round-trips a deleted daily month
     (mode, cells, ROAS) as well as a curve one — DB-pinned.
+  - **THE STUDIO LAYOUT (2026-12-26).** Same functions, new places. Daily and
+    Plan draw their own page header, so the page's actions sit beside its title;
+    the month pill, filters and currency are the bar under it.
+    - Plan: Copy a month · Download sheet · Upload a sheet · Delete plan ·
+      **Edit plan** in the header; below `@4xl/main` all but Edit plan fold into
+      the ⋯ menu. Editing puts its own bar under the month (note · Move money ·
+      Discard · Save plan) with what blocks the save, and its fixes, beneath it.
+    - Plan: targets beside the reserve and the extra costs, then ONE "Split by
+      platform" card. In edit mode a platform's stages open on demand, and an
+      unfinished stage split is held open because it is what stops the save.
+    - The Revisions button is now a card at the foot of Plan (the last five
+      saves); a row opens the drawer on itself. No card until there is a save.
+    - Daily ends in one card: the reserve left, and the month's extra costs.
+    - Extra costs: Add cost is the header action; Costs / By month sits in the
+      table's heading.
   - **THE PLAN TOOLBAR — the pattern for action-heavy tabs (2026-09, user-
-    approved).** `[rate inline edit] · [currency toggle] · [Revisions] ·
+    approved; its PLACEMENT is superseded by the Studio layout above).** `[rate inline edit] · [currency toggle] · [Revisions] ·
     [PRIMARY] · [⋯ More]`: settings stay tiny and inline, ONE primary per
     mode, Revisions always visible, everything rarer in the house
     DropdownMenu (keyboard-reachable; the destructive item uses the
