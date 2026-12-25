@@ -259,7 +259,7 @@ const CampaignNodeView = memo(function CampaignNodeView({
                 the network is also what tells two same-named campaigns apart. */}
             <Chip
               size={n.level === "campaign" ? "sm" : "md"}
-              className={cn("min-w-0 shrink", n.level === "campaign" && "h-5")}
+              className={cn("min-w-0 shrink", n.level === "campaign" && "px-1 text-[10px] font-medium")}
               // The count is the REGISTRY's (every ad set under the campaign,
               // spending or not); the objectives are theirs.
               title={

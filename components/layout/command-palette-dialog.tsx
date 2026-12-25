@@ -21,7 +21,7 @@ import {
 import { ALL_COMMENTS_TITLE } from "@/lib/activity";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { AD_NETWORK_LABEL, adSetPath, campaignPath } from "@/lib/campaign";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { SAVED_VIEW_PAGE_LABEL, SAVED_VIEW_PATH, savedViewHref } from "@/lib/saved-view-href";
 import type { PaletteLists } from "@/components/layout/command-palette";
 import {
@@ -173,7 +173,7 @@ const PALETTE_LOOK = cn(
   "[&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:!font-bold [&_[cmdk-group-heading]]:!text-ink-3",
   "[&_[data-slot=command-separator]]:hidden",
   "[&_[data-slot=command-item]]:gap-2.5 [&_[data-slot=command-item]]:rounded-md [&_[data-slot=command-item]]:!px-2.5 [&_[data-slot=command-item]]:!py-2.5 [&_[data-slot=command-item]]:font-semibold",
-  "[&_[data-slot=command-item][data-selected=true]]:bg-surface-2 [&_[data-slot=command-item]_svg]:!h-4 [&_[data-slot=command-item]_svg]:!w-4",
+  "[&_[data-slot=command-item][data-selected=true]]:bg-surface-2 [&_[data-slot=command-item]>svg]:!h-4 [&_[data-slot=command-item]>svg]:!w-4",
 );
 
 /**
@@ -316,7 +316,9 @@ export function CommandPaletteDialog({
                   value={`ad set ${c.name} ${PLATFORM_LABEL[c.platform]}`}
                   onSelect={() => go(adSetPath(c.name))}
                 >
-                  <PlatformDot platform={c.platform} size="sm" />
+                  {/* As wide as the other rows' icons; the mark keeps its share
+                      of the tile against the dialog's own svg size. */}
+                  <PlatformLogo platform={c.platform} className="text-xs [&>svg]:!size-[68%]" />
                   <span dir="auto" className="min-w-0 truncate">{c.name}</span>
                   <span className="ml-auto shrink-0 text-xs text-ink-3">
                     {PLATFORM_LABEL[c.platform]}

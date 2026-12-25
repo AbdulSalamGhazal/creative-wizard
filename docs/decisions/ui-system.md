@@ -516,10 +516,11 @@ as it stood before the restructure.*
     card and the /funnel tiles + trend chart all read it; none collides with a
     platform hue. **`roas()`** in `lib/format` renders ROAS with the `×` suffix —
     use it everywhere ROAS shows.
-  - **`PlatformDot`** (`components/ui/platform-dot.tsx`, size `sm|md`) is the
-    canonical platform swatch — every hand-rolled dot span (charts, admin +
-    detail tables, funnel, upload picker) is now on it; the only remaining
-    `PLATFORM_COLOR` inline styles are the two per-platform progress BARS.
+  - **`PlatformLogo`** (`components/platform/platform-logo.tsx`) is the
+    canonical platform mark: the official logo on the platform's palette colour,
+    sized by the text beside it, before every platform name outside a sentence.
+    `PlatformName` is the mark plus the name; `SeriesSwatch` picks the mark or a
+    plain dot for a chart series. It replaced `PlatformDot` (2026-12-25).
     **`StatusDot`** (`components/ui/status-dot.tsx`) is the one entity-status
     look — 6px dot in the status colour + the label in `ink-2`: a creative's
     `StatusBadge` and a campaign's `CampaignStatusBadge` both render it, so the
@@ -567,7 +568,7 @@ as it stood before the restructure.*
     row/background mutations only (curly `“…”` quotes). Real `<form onSubmit>`
     so Enter submits; never put `disabled` on an `asChild` `<Link>`.
   - **New surfaces MUST use the shared primitives** — PageHeader/PageShell,
-    Panel/Card, DataTable, MetricPicker, SeriesLegend, ChartTooltip, PlatformDot,
+    Panel/Card, DataTable, MetricPicker, SeriesLegend, ChartTooltip, PlatformLogo,
     StatusDot,
     DeltaBadge, DownloadCsvButton, `lib/format` (incl. `roas()`/`monthDay`),
     `lib/palette` (incl. `FUNNEL_METRIC_COLOR`), `lib/metric-labels`
