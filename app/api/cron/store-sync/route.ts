@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { timingSafeEqualHex } from "@/lib/crypto";
+import { cronRefusal } from "@/lib/cron-auth";
 import { syncAllStores } from "@/lib/connector/sync";
 
 /**
@@ -18,16 +17,9 @@ export const maxDuration = 60;
 /** Leave room to record the outcome before the function is killed. */
 const TIME_BUDGET_MS = 50_000;
 
-const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-
 export async function GET(req: Request): Promise<Response> {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return Response.json({ error: "not_configured" }, { status: 503 });
-  const given = req.headers.get("authorization") ?? "";
-  // Hash both sides so the comparison is constant-time at any length.
-  if (!timingSafeEqualHex(sha(given), sha(`Bearer ${secret}`))) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
-  }
+  const refused = cronRefusal(req);
+  if (refused) return refused;
   const stores = await syncAllStores({ deadlineMs: Date.now() + TIME_BUDGET_MS });
   const ok = stores.every((s) => s.ok);
   return Response.json({ ok, stores }, { status: ok ? 200 : 500 });

@@ -38,8 +38,8 @@ export const dataHorizon = cache(async (): Promise<string | null> => {
  * its OWN horizon, or one empty pipeline blanks out the other's real data.
  * `cache()`-wrapped like `dataHorizon` so one page pays for one lookup.
  */
-export const storeDataHorizon = cache(async (): Promise<string | null> => {
-  const acct = await getActiveAccountId();
+export const storeDataHorizon = cache(async (brand?: string): Promise<string | null> => {
+  const acct = brand ?? (await getActiveAccountId());
   const [row] = await db
     .select({ max: sql<string | null>`MAX(${storeOrders.orderDate})` })
     .from(storeOrders)
@@ -53,8 +53,8 @@ export const storeDataHorizon = cache(async (): Promise<string | null> => {
  * `db/queries/creative-status.ts`). A platform absent from the map has no data.
  */
 export const platformHorizons = cache(
-  async (): Promise<Partial<Record<Platform, string>>> => {
-    const acct = await getActiveAccountId();
+  async (brand?: string): Promise<Partial<Record<Platform, string>>> => {
+    const acct = brand ?? (await getActiveAccountId());
     // ONE index probe per platform (W2-9, 2026-10) — `perf_account_platform_
     // date_idx` answers each MAX from its last entry. The GROUP BY it replaces
     // read every row of the brand (a seq scan at 54k synthetic rows: ~20 ms

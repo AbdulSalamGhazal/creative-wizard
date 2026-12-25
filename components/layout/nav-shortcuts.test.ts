@@ -23,8 +23,10 @@ const flat = everything.flatMap((g) => g.entries.map((e) => `${g.leader}${e.key}
 
 describe("the keyboard shortcut map (user-approved 2026-11-22)", () => {
   it("gives every page in the nav a shortcut", () => {
-    const pages = NAV_ITEMS.filter((i) => !i.children).length + ANALYZERS_CHILDREN.length;
+    // Home is above the sections, in none of them.
+    const pages = NAV_ITEMS.filter((i) => !i.children).length + ANALYZERS_CHILDREN.length + 1;
     expect(flat).toHaveLength(pages);
+    expect(flat[0]).toBe("gh");
   });
 
   it("never gives two pages the same keys, nor two groups the same first key", () => {
@@ -48,7 +50,8 @@ describe("the keyboard shortcut map (user-approved 2026-11-22)", () => {
       everything.flatMap((g) => g.entries.map((e) => [`${g.leader}${e.key}`, e.href])),
     );
     expect(map).toMatchObject({
-      gd: "/",
+      gh: "/",
+      gd: "/overview",
       gc: "/campaigns",
       bd: "/budget",
       bp: "/budget/plan",

@@ -1,6 +1,6 @@
 import type { SessionUser } from "@/lib/auth";
 import { can } from "@/lib/auth";
-import { PAGE_PERMS, passes, type Gate } from "@/lib/page-gates";
+import { HOME_GATE, PAGE_PERMS, passes, type Gate } from "@/lib/page-gates";
 import { permissionLabel } from "@/lib/permissions";
 
 /**
@@ -14,8 +14,10 @@ export const TOOL_GATES: Record<string, Gate> = {
   list_brands: null,
   list_products: null,
   get_data_freshness: null,
-  get_kpis: [P["/"], P["/summary"], P["/compare"]],
-  get_timeseries: [P["/"], P["/compare"], P["/trends/breakdown"]],
+  // Its parts are split further, as the page's are (`homeAccess`).
+  get_home: HOME_GATE,
+  get_kpis: [P["/overview"], P["/summary"], P["/compare"]],
+  get_timeseries: [P["/overview"], P["/compare"], P["/trends/breakdown"]],
   list_creatives: [P["/library"], P["/summary"]],
   get_creative: [P["/library"]],
   list_campaigns: [P["/campaigns"]],

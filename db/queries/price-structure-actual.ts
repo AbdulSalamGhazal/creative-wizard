@@ -181,8 +181,8 @@ function pricedLines(acct: string): SQL {
 }
 
 /** `adShareMode` is the brand's own (set on Pricing · Results) unless the caller names one. */
-export async function actualFacts(from: string, to: string, adShareMode?: AdShareMode): Promise<ActualFacts> {
-  const acct = await getActiveAccountId();
+export async function actualFacts(from: string, to: string, adShareMode?: AdShareMode, brand?: string): Promise<ActualFacts> {
+  const acct = brand ?? (await getActiveAccountId());
 
   // 1 · Lines: one per order and product (its colours merged), product net
   //     spread by line totals (by quantity when every line total is
@@ -221,7 +221,7 @@ export async function actualFacts(from: string, to: string, adShareMode?: AdShar
 
   const adSpend = await actualAdSpend(acct, from, to);
   const extraCosts = costSpendByDay(
-    await extraCostsInRange(from, to),
+    await extraCostsInRange(from, to, acct),
     from,
     to,
     todayIso(),
@@ -297,7 +297,7 @@ export async function writeAdShareMode(acct: string, mode: AdShareMode): Promise
 /** Budget's extra costs as PLANNED (SAR per day, cancelled ones out), the days ahead included: what a Pricing plan reads. */
 export async function plannedExtraDays(acct: string, from: string, to: string): Promise<ExtraDay[]> {
   const rate = await brandUsdToSar(acct);
-  const costs = await extraCostsInRange(from, to);
+  const costs = await extraCostsInRange(from, to, acct);
   if (costs.length === 0) return [];
   const { plan } = buildCostSeries({ costs, from, to, today: to, rate });
   return [...plan].map(([day, usd]) => ({ day, sar: usd * rate })).sort((a, b) => a.day.localeCompare(b.day));
@@ -307,9 +307,17 @@ export async function plannedExtraDays(acct: string, from: string, to: string): 
  * Pricing · Results: the range, the equal period before it, and what the
  * brand had planned — read once, worked out by `results`. Null without a
  * live setup (the module makes one the first time it is opened).
+ *
+ * `compare: false` skips the period before (half the reads): Home and the
+ * alerts show no change against it. `brand` as in `budgetPacingSeries`.
  */
-export async function pricingResults(from: string, to: string, against: PlanAgainst) {
-  const acct = await getActiveAccountId();
+export async function pricingResults(
+  from: string,
+  to: string,
+  against: PlanAgainst,
+  { brand, compare = true }: { brand?: string; compare?: boolean } = {},
+) {
+  const acct = brand ?? (await getActiveAccountId());
   const live = (await listVersions(acct)).find((v) => v.liveSince);
   if (!live) return null;
   const periods: LivePeriod[] = (await livePeriods(acct, from)).map((p) => ({ from: p.from, name: p.name, data: p.open ? live.data : p.data }));
@@ -323,9 +331,12 @@ export async function pricingResults(from: string, to: string, against: PlanAgai
     dates.length > 0
       ? await plannedExtraDays(acct, dates.reduce((a, b) => (a < b ? a : b)), dates.reduce((a, b) => (a > b ? a : b)))
       : [];
-  const facts = await actualFacts(from, to);
+  const facts = await actualFacts(from, to, undefined, acct);
   const before = prevPeriod(from, to);
-  const prev = await actualFacts(before.from, before.to, facts.adShareMode);
+  const prev = compare
+    ? await actualFacts(before.from, before.to, facts.adShareMode, acct)
+    : // Its ad spend stays: it is how a range nobody uploaded ads for is told from a brand that doesn't advertise.
+      { ...facts, ...before, lines: [], orders: [], adSpend: await actualAdSpend(acct, before.from, before.to), extraCosts: [] };
   const out = results({ facts, prev, live: live.data, liveName: live.name, periods, against, extras, today: todayIso() });
   return { ...out, live };
 }

@@ -86,8 +86,8 @@ function toRow(r: {
 }
 
 /** Every cost with a day inside [from, to], cancelled ones included. */
-export async function extraCostsInRange(from: string, to: string): Promise<ExtraCostRow[]> {
-  const acct = await getActiveAccountId();
+export async function extraCostsInRange(from: string, to: string, brand?: string): Promise<ExtraCostRow[]> {
+  const acct = brand ?? (await getActiveAccountId());
   const rows = await db
     .select(COLUMNS)
     .from(budgetExtraCosts)

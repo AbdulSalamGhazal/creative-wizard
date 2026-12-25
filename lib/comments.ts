@@ -67,6 +67,8 @@ export const LEGACY_VIEW_PAGES: ReadonlyArray<{ path: string; label: string }> =
       seen.add(path);
       out.push({ path, label });
     };
+    // Home's address was the Overview's while pages took comments.
+    add("/", "Overview");
     for (const item of NAV_ITEMS) {
       // A hub item's href is its first child's, so the children carry the
       // labels people would recognise ("Angles", not "Trends").

@@ -19,7 +19,7 @@ import { int0, money0, pct1, pp1, signedPct1, usd0 } from "@/price-structure/for
 import { PART_LABEL } from "../palette";
 import { DailyChart } from "./daily-chart";
 import { dayLabel, daysText } from "./days";
-import { Gap, GapPct, GapPts } from "./gap";
+import { Against, type Kind } from "./against";
 import { PeriodTable } from "./period-table";
 import { ProductResults } from "./product-results";
 import { StoreMoney } from "./store-money";
@@ -169,31 +169,6 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
       <WhyGap model={model} />
       <StoreMoney model={model} />
     </>
-  );
-}
-
-type Kind = "share" | "money" | "count";
-const show = (kind: Kind, v: number) => (kind === "share" ? pct1(v) : kind === "money" ? money0(v) : int0(v));
-
-/** The plan beside a figure, and how far from it: "plan 40.2% · −3.4 pp". */
-function Against({ f, kind, lowerIsBetter = false }: { f: Figure; kind: Kind; lowerIsBetter?: boolean }) {
-  if (f.plan === null) return null;
-  return (
-    <span className="tabular-nums">
-      plan {show(kind, f.plan)}
-      {f.value !== null && (
-        <>
-          {" · "}
-          {kind === "share" ? (
-            <GapPts v={f.value - f.plan} lowerIsBetter={lowerIsBetter} />
-          ) : f.plan > 0 ? (
-            <GapPct v={f.value / f.plan - 1} />
-          ) : (
-            <Gap value={f.value - f.plan} text={money0(f.value - f.plan)} />
-          )}
-        </>
-      )}
-    </span>
   );
 }
 

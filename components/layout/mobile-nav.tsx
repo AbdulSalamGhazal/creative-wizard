@@ -13,6 +13,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
+  homeNavItem,
   isActive,
   navSections,
   sectionForPath,
@@ -52,6 +53,7 @@ export function MobileNav({ granted }: { granted: string[] }) {
     if (href.split("?")[0] === pathname) setOpen(false);
   };
 
+  const home = homeNavItem(granted);
   const sections = navSections(granted);
   // The same accordion as the desktop sidebar: one section open at a time,
   // the current page's by default (2026-11-08).
@@ -66,6 +68,8 @@ export function MobileNav({ granted }: { granted: string[] }) {
     label: string,
     opts?: {
       child?: boolean;
+      /** Home: a line of its own, in the section headers' weight. */
+      lead?: boolean;
       exact?: boolean;
       link?: NavLinkProps;
       icon?: React.ComponentType<{ className?: string }>;
@@ -87,6 +91,7 @@ export function MobileNav({ granted }: { granted: string[] }) {
           // Children sit under the hub's label, as on the desktop sidebar.
           opts?.child && "py-1.5 pl-10",
           active ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink",
+          opts?.lead && "py-2.5 font-medium text-ink",
         )}
       >
         {active && (
@@ -117,13 +122,14 @@ export function MobileNav({ granted }: { granted: string[] }) {
           <SheetTitle className="text-left">Navigation</SheetTitle>
         </SheetHeader>
         <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
+          {home && link(home.href, home.label, { icon: home.icon, lead: true })}
           {sections.map((section, si) => {
             const listId = `mobile-nav-section-${section.key}`;
             const open = openSection === section.key;
             return (
               <div
                 key={section.key}
-                className={cn("space-y-0.5", si > 0 && "border-t border-line pt-1")}
+                className={cn("space-y-0.5", (si > 0 || home) && "border-t border-line pt-1")}
               >
                 <NavSectionToggle
                   icon={section.icon}

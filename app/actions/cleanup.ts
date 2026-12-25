@@ -88,6 +88,7 @@ export async function runCleanup(input: unknown): Promise<CleanupResult> {
 
     try {
       revalidatePath("/");
+      revalidatePath("/overview");
       revalidatePath("/library");
       revalidatePath("/summary");
       revalidatePath("/uploads");

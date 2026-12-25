@@ -123,6 +123,10 @@ export const TABLE_KEYS = {
   PS_ACTUAL_PRODUCTS: "ps-actual-products",
   /** Pricing → Results, by day, week or month. */
   PS_RESULTS_PERIODS: "ps-results-periods",
+
+  // ── Home (2026-12-25) ──────────────────────────────────────────────────
+  /** Home → Your brands, one row per brand. */
+  HOME_BRANDS: "home-brands",
 } as const;
 
 export type TableKey = (typeof TABLE_KEYS)[keyof typeof TABLE_KEYS];

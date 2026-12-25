@@ -1,157 +1,71 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PageShell } from "@/components/layout/page-shell";
 import { BrandSetupList } from "@/components/account/brand-setup-list";
+import { HomeAttention, HomeBrandTable, HomeFigures } from "@/components/home/home-sections";
+import { HomeAttentionSkeleton, HomeFiguresSkeleton } from "@/components/home/home-skeletons";
+import { HomeDates } from "@/components/home/home-dates";
 import { PageHeader } from "@/components/layout/page-header";
-import {
-  dashboardKpis,
-  type BreakdownDimension,
-  type KpiFilters,
-} from "@/db/queries/performance";
-import { levelDimension, parseBreakdownLevel } from "@/lib/breakdown-level";
-import { LevelSwitch } from "@/components/filters/level-switch";
-import { defaultDateRange } from "@/lib/date-presets";
-import {
-  resolveIncludeExcluded,
-  resolvePreferredRange,
-  resolveStripFilters,
-} from "@/db/queries/user-prefs";
-import { listProducts } from "@/db/queries/products";
-import { listAllAngles } from "@/db/queries/creatives";
-import { DashboardMetrics } from "@/components/overview/dashboard-metrics";
-import { OverviewSection } from "@/components/overview/overview-section";
-import {
-  DashboardMetricsSkeleton,
-  OverviewSectionSkeleton,
-} from "@/components/overview/dashboard-skeletons";
-import { FilterStrip } from "@/components/filters/filter-strip";
-import {
-  STRIP_FILTER_KEYS,
-  changeDimSchema,
-  changeSortSchema,
-  dashboardFiltersSchema,
-} from "@/validators/filters";
-import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
-import { pickFirst } from "@/lib/url";
-import { can, requireAuth } from "@/lib/auth";
+import { PageShell } from "@/components/layout/page-shell";
+import { auth, can, requireAuth } from "@/lib/auth";
+import { brandRedirect, brandRedirectKeepingQuery } from "@/lib/brand-redirect";
+import { explicitRange, todayIso } from "@/lib/date-presets";
+import { homeAccess, homeRange, isOverviewLink } from "@/lib/home";
 import { firstOpenPage } from "@/lib/page-gates";
-import { brandRedirect } from "@/lib/brand-redirect";
+import { getActiveAccount, listAccounts } from "@/lib/tenant";
+import { pickFirst } from "@/lib/url";
+import { homeParamsSchema } from "@/validators/home";
 
-const TRAILING_DAYS_DEFAULT = 7; // every Ads page opens on the last 7 days (2026-12)
+/** The layout's brand template skips a page in its own segment, so Home names its brand itself. */
+export async function generateMetadata(): Promise<Metadata> {
+  if (!(await auth()) || (await listAccounts()).length === 0) return { title: "Home" };
+  return { title: { absolute: `${(await getActiveAccount()).name} · Home · Wizard` } };
+}
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-// "Overview" since 2026-12 (user decision): the Dashboard and the Changes
-// page merged — Changes' What changed list lives here now.
-export const metadata = { title: "Overview" };
-
-export default async function OverviewPage({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
-  // The brand's front door: someone it is closed to lands on the first page
-  // they can open, never on a refusal.
+/**
+ * The brand's Home (2026-12-25, Admin list 6.1–6.12): one page across the
+ * modules, and the one a brand opens on. It works nothing out itself: Budget's
+ * model, Pricing · Results' CML, and the alerts' own rules.
+ */
+export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  // The front door: someone it is closed to lands on the first page they can
+  // open, never on a refusal.
   const user = await requireAuth();
   const open = firstOpenPage((p) => can(user, p));
   if (open !== "/") return brandRedirect(open);
 
-  const params = await searchParams;
-  const [products, angles] = await Promise.all([listProducts(), listAllAngles()]);
-  // Remembered filters (D20): URL → saved preference → nothing, per key.
-  const resolved = await resolveStripFilters(params, {
-    keys: STRIP_FILTER_KEYS,
-    platforms: ALL_PLATFORMS,
-    productIds: products.map((p) => p.id),
-    angles,
-  });
-  const parsed = dashboardFiltersSchema.parse({
-    from: pickFirst(params.from),
-    to: pickFirst(params.to),
-    productIds: resolved.productIds,
-    platforms: resolved.platforms,
-    types: resolved.types,
-    angles: resolved.angles,
-    includeExcluded: pickFirst(params.includeExcluded),
-  });
+  const sp = await searchParams;
+  // The Overview lived here until 2026-12-25: its old links still land on it.
+  if (isOverviewLink(sp)) return brandRedirectKeepingQuery("/overview", sp);
 
-  // Effective Excluded state: URL param wins, else the user's saved default.
-  const includeExcluded = await resolveIncludeExcluded(
-    pickFirst(params.includeExcluded),
-  );
-
-  const range = await resolvePreferredRange(
-    pickFirst(params.from),
-    pickFirst(params.to),
-    defaultDateRange(TRAILING_DAYS_DEFAULT),
-  );
-  const from = range.from;
-  const to = range.to;
-
-  const filters: KpiFilters = {
-    from,
-    to,
-    productIds: parsed.productIds,
-    platforms: parsed.platforms.length > 0 ? parsed.platforms : undefined,
-    types: parsed.types.length > 0 ? parsed.types : undefined,
-    angles: parsed.angles.length > 0 ? parsed.angles : undefined,
-    includeExcluded,
+  const params = homeParamsSchema.parse({ from: pickFirst(sp.from), to: pickFirst(sp.to) });
+  const picked = explicitRange(params.from, params.to);
+  const today = todayIso();
+  const range = homeRange(params.from, params.to, today);
+  const part = {
+    range,
+    today,
+    see: homeAccess((p) => can(user, p)),
+    query: picked ? `?from=${picked.from}&to=${picked.to}` : "",
   };
-
-  // When the view is pinned to exactly ONE platform, the metric breakdowns
-  // drill one level deeper within that platform — by CAMPAIGN (the default)
-  // or by AD SET (`?level=adset`, the switch in the header). Otherwise they
-  // break down by platform, and the level has nothing to say.
-  const singlePlatform = parsed.platforms.length === 1 ? parsed.platforms[0] : null;
-  const level = parseBreakdownLevel(pickFirst(params.level));
-  const changeDim = changeDimSchema.parse(pickFirst(params.dim));
-  const changeSort = changeSortSchema.parse(pickFirst(params.changeSort));
-  const dimension: BreakdownDimension = singlePlatform ? levelDimension(level) : "platform";
-
-  // ONE KPI fetch for the tiles AND the funnel card (W2-3) — started here,
-  // awaited by both sections.
-  const kpis = dashboardKpis(filters);
 
   return (
     <PageShell>
-      <PageHeader
-        title="Overview"
-        rightSlot={
-          // One platform picked → its breakdowns go one level deeper, and
-          // this says (and switches) which level.
-          singlePlatform ? <LevelSwitch level={level} /> : undefined
-        }
-      />
+      <PageHeader title="Home" />
       <Suspense fallback={null}>
         <BrandSetupList />
       </Suspense>
-      <FilterStrip
-        includeExcludedDefault={includeExcluded}
-        products={products}
-        angles={angles}
-        defaultFrom={from}
-        defaultTo={to}
-        resolvedFilters={resolved}
-      />
-
-      {/* STREAMED (D11, 2026-10): the tiles need ~7 of the page's queries and
-          render as soon as those are in; the overview (the rest) follows. Each
-          holds its place with a skeleton of its own shape. The KPI pair was
-          started above, so it is first in the connection's queue. */}
-      <Suspense fallback={<DashboardMetricsSkeleton />}>
-        <DashboardMetrics filters={filters} dimension={dimension} kpis={kpis} />
+      <HomeDates from={params.from ?? null} to={params.to ?? null} resolved={range} />
+      <Suspense key={`figures ${range.from} ${range.to}`} fallback={<HomeFiguresSkeleton />}>
+        <HomeFigures {...part}>
+          <Suspense fallback={<HomeAttentionSkeleton />}>
+            <HomeAttention today={today} />
+          </Suspense>
+        </HomeFigures>
       </Suspense>
-
-      <Suspense fallback={<OverviewSectionSkeleton />}>
-        <OverviewSection
-          filters={filters}
-          dimension={dimension}
-          dimensionLabel={singlePlatform ? PLATFORM_LABEL[singlePlatform] : undefined}
-          rangeFrom={pickFirst(params.from)}
-          rangeTo={pickFirst(params.to)}
-          kpis={kpis}
-          changeDim={changeDim}
-          changeSort={changeSort}
-        />
+      <Suspense fallback={null}>
+        <HomeBrandTable {...part} />
       </Suspense>
     </PageShell>
   );

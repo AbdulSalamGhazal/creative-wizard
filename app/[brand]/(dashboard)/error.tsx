@@ -66,7 +66,7 @@ export default function DashboardError({
             Try again
           </Button>
           <Button variant="ghost" asChild>
-            <Link href="/">Go to Dashboard</Link>
+            <Link href="/">Go to Home</Link>
           </Button>
         </div>
       </div>

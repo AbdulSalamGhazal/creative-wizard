@@ -9,7 +9,7 @@ describe("Connect your AI says what the AI can read", () => {
 
   it("shows a member only what their pages open", () => {
     const budgetOnly = topicsFor((p) => p === "open.budget_daily").map((t) => t.label);
-    expect(budgetOnly).toEqual(["Budget", "Your brands, products and how fresh the data is"]);
+    expect(budgetOnly).toEqual(["The month so far", "Budget", "Your brands, products and how fresh the data is"]);
     expect(topicsFor(() => true)).toHaveLength(AI_TOPICS.length);
   });
 });

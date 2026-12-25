@@ -204,6 +204,8 @@ export interface NotifyInput {
   entity?: { type: string; id: string } | null;
   /** Whoever hears of this same act through THAT event is not told twice. */
   unlessTold?: EventType;
+  /** Tell each person this ONCE, ever (`NewNotification.dedupeKey`, per recipient). */
+  onceKey?: string;
 }
 
 /**
@@ -255,6 +257,7 @@ export async function notifyRoutes(
       actorUserId: input.actorUserId ?? null,
       entityType: input.entity?.type ?? null,
       entityId: input.entity?.id ?? null,
+      dedupeKey: input.onceKey ? `${input.onceKey}:${recipientUserId}` : null,
     })),
   );
 }

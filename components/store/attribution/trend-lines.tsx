@@ -32,7 +32,7 @@ export interface TrendPoint {
 }
 
 /**
- * The Attribution page's one line chart: a few named series over the chosen
+ * The Attribution page's one line chart, and Home's: a few named series over the chosen
  * day / week / month buckets. Points carry dots because a line of three weeks
  * is mostly its points; `flagged` buckets are drawn in the warn tone.
  */
@@ -42,6 +42,7 @@ export function TrendLines({
   series,
   points,
   format,
+  axisFormat = format,
   flagged,
   emptyText,
 }: {
@@ -50,6 +51,8 @@ export function TrendLines({
   series: readonly TrendSeries[];
   points: readonly TrendPoint[];
   format: (v: number) => string;
+  /** The axis' own, shorter wording of a value. */
+  axisFormat?: (v: number) => string;
   /** Bucket keys to mark (the flagged weeks). */
   flagged?: ReadonlySet<string>;
   /** Shown when no bucket has a value. */
@@ -114,7 +117,7 @@ export function TrendLines({
                     minTickGap={16}
                   />
                   <YAxis
-                    tickFormatter={format}
+                    tickFormatter={axisFormat}
                     tick={{ fill: "var(--ink-3)", fontSize: 11 }}
                     stroke="var(--line-2)"
                     width={44}

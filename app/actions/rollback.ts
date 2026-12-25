@@ -131,6 +131,7 @@ export async function rollbackBatch(batchId: string): Promise<RollbackResult> {
 
     try {
       revalidatePath("/");
+      revalidatePath("/overview");
       revalidatePath("/library");
       revalidatePath("/uploads");
     } catch (err) {

@@ -213,6 +213,7 @@ async function revalidateAffectedPaths(creativeId: string): Promise<string | nul
   // use it as the audit entity label without re-querying.
   try {
     revalidatePath("/");
+    revalidatePath("/overview");
     revalidatePath("/library");
     const [c] = await db
       .select({ name: creatives.name })

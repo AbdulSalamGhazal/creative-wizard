@@ -136,6 +136,8 @@ export interface RangeModel {
   spendPerDay: PerDayMaps;
   resultsPerDay: ResultsPerDay;
   revenuePerDay: Map<string, number>;
+  /** The store's own last day, as given; null = no orders ever. */
+  storeHorizon: string | null;
   planSpendPerDay: PerDayMaps;
   planRevenuePerDay: Map<string, number>;
   /** Each platform's plan through ITS OWN covered day; totals re-summed. */
@@ -437,6 +439,7 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
     spendPerDay,
     resultsPerDay,
     revenuePerDay,
+    storeHorizon,
     planSpendPerDay,
     planRevenuePerDay,
     expectedPerDay,

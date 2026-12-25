@@ -1,15 +1,23 @@
 "use client";
 
-import { monthDay, plural, roas as fmtRoas, sar } from "@/lib/format";
+import { plural, roas as fmtRoas, sar } from "@/lib/format";
 import { pacingDeviation, type TrackerBar } from "@/lib/budget";
 import type { RangeCardData } from "@/lib/budget-range";
 import { Hero, HeroVerdict, PaceBar, anchorWords } from "@/components/budget/budget-shared";
+import type { BreakdownBar } from "@/components/overview/metric-card";
 
 /**
  * The hero card for a date range — Daily draws three (spend · revenue · ROAS)
  * from the model's `RangeCardData` (`lib/budget-range.ts`).
  */
 export type RangeMetric = "spend" | "revenue" | "roas";
+
+/** What Home adds to a card: where it comes from, its parts, and yesterday. */
+export interface RangeCardExtras {
+  aside?: React.ReactNode;
+  bars?: BreakdownBar[];
+  footer?: React.ReactNode;
+}
 
 /**
  * The ROAS card's bar: a ratio against a target. The tick is the plan's ROAS
@@ -41,6 +49,7 @@ export function RangeCard({
   card,
   fmtSpend,
   scope,
+  extras = {},
 }: {
   metric: RangeMetric;
   title: string;
@@ -48,13 +57,21 @@ export function RangeCard({
   fmtSpend: (usd: number) => string;
   /** What the figure covers when a platform filter is on ("TikTok", "whole brand"). */
   scope?: string;
+  extras?: RangeCardExtras;
 }) {
+  const planned = (word: string) => (
+    <span className="flex items-center gap-2">
+      <span className="text-[11px] text-ink-3">{word}</span>
+      {extras.aside}
+    </span>
+  );
   const named = (name: string) => (scope ? `${name} · ${scope}` : name);
   if (metric === "roas") {
     const r = card.roas;
     if (r.target === null) {
       return (
         <Hero
+          {...extras}
           label={named("ROAS")}
           value={fmtRoas(r.actual)}
           context="no plan for this range"
@@ -72,7 +89,8 @@ export function RangeCard({
         <Hero
           label={named("ROAS")}
           value={fmtRoas(whole)}
-          aside={<span className="text-[11px] text-ink-3">on plan</span>}
+          {...extras}
+          aside={planned("on plan")}
           context={<>for {title}</>}
         >
           <div className="mt-3">
@@ -83,6 +101,7 @@ export function RangeCard({
     }
     return (
       <Hero
+        {...extras}
         label={named("ROAS")}
         value={fmtRoas(r.actual)}
         context={
@@ -125,14 +144,15 @@ export function RangeCard({
   const label = metric === "revenue" ? "Revenue" : "Spend";
   const { bar } = side;
   if (bar.plan <= 0) {
-    return <Hero label={named(label)} value={fmt(bar.actual)} context="no plan for this range" />;
+    return <Hero {...extras} label={named(label)} value={fmt(bar.actual)} context="no plan for this range" />;
   }
   if (side.state === "future") {
     return (
       <Hero
         label={named(label)}
         value={fmt(bar.plan)}
-        aside={<span className="text-[11px] text-ink-3">planned</span>}
+        {...extras}
+        aside={planned("planned")}
         context={<>for {title}</>}
       >
         <div className="mt-3">
@@ -144,6 +164,7 @@ export function RangeCard({
   }
   return (
     <Hero
+      {...extras}
       label={named(label)}
       value={fmt(bar.actual)}
       context={
@@ -199,13 +220,4 @@ function OutsideNote({ side, fmt }: { side: RangeCardData["spend"]; fmt: (v: num
       <span className="tabular-nums">{plural(days, "day")}</span> not planned yet
     </p>
   );
-}
-
-/**
- * "Sep 1 – Sep 30" within a year; "Oct 1, 2025 – Sep 30, 2026" across one.
- * A twelve-month range labelled without years reads as nine days.
- */
-export function rangeTitle(from: string, to: string): string {
-  if (from.slice(0, 4) === to.slice(0, 4)) return `${monthDay(from)} – ${monthDay(to)}`;
-  return `${monthDay(from)}, ${from.slice(0, 4)} – ${monthDay(to)}, ${to.slice(0, 4)}`;
 }

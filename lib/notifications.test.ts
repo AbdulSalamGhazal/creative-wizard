@@ -61,9 +61,9 @@ describe("the catalog", () => {
       expect(isNotificationCategory(e.category)).toBe(true);
       expect(isEventType(e.key)).toBe(true);
     }
-    // Phase 1 produces system notifications only — the rest of the axis is
-    // reserved for phases 2 and 3.
-    expect(EVENT_TYPES.every((e) => e.category === "system")).toBe(true);
+    // Something somebody did is "system"; the four daily alerts are "alert".
+    for (const e of EVENT_TYPES) expect(e.category, e.key).toBe(e.key.startsWith("alert.") ? "alert" : "system");
+    expect(EVENT_TYPES.filter((e) => e.category === "alert")).toHaveLength(4);
   });
 
   it("looks an event up, and shrugs at one it doesn't know", () => {

@@ -1,5 +1,6 @@
 import {
   NAV_SECTIONS,
+  homeNavItem,
   navSections,
   qualifiedNavLabel,
   type NavSectionKey,
@@ -69,6 +70,15 @@ export function shortcutGroups(granted: Iterable<string>): ShortcutGroup[] {
     }
     if (own.length > 0) groups.push({ leader, label: section.label, entries: own });
     groups.push(...hubs);
+  }
+  // Home is in no section; its key pair (G H) sits first beside the ads pages'.
+  const home = homeNavItem(granted);
+  if (home) {
+    const leader = home.keys![0]!;
+    const entry = { key: home.keys![1]!, label: home.label, qualified: home.label, href: home.href, group: home.group };
+    const beside = groups.find((g) => g.leader === leader);
+    if (beside) beside.entries.unshift(entry);
+    else groups.unshift({ leader, label: home.label, entries: [entry] });
   }
   return groups;
 }

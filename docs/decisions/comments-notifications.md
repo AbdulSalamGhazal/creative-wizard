@@ -296,14 +296,31 @@
   ticked, and `createNotifications` drops a recipient whose link is closed to
   them, so a notification never leads to a refusal.
 - **A new brand tells its admins about `DEFAULT_ROUTED_EVENTS`** (undone
-  uploads, budget plans, the live pricing setup); the three brands that existed
+  uploads, budget plans, the live pricing setup, the four alerts); the three brands that existed
   were given the same by migration. Everything else stays silent by default.
 - **Pricing tells twice, never the same thing twice (2026-12-25):**
   `pricing.live_changed` when the live setup changes, `pricing.committed` when
   its plan goes to Budget. The Budget save inside a commit skips anyone already
   told (`unlessTold`).
+- **The four daily alerts (2026-12-25, Admin list 4.11–4.16).** Vercel Cron
+  calls `GET /api/cron/alerts` at 05:00 UTC, after the night's order pull;
+  `sendAlerts` (db/queries/alerts.ts) reads the facts Home's list reads and
+  turns four of its lines into notifications (`alertOf`, lib/home-alerts.ts):
+  ads not uploaded for two days, no store orders for longer than the store's
+  own normal, the month's spend more than 10% off plan, a product sold with no
+  cost. Its rules:
+  - **Each thing is told ONCE.** What was told is in the stored `dedupe_key`:
+    `<event>|<part>,<part>:<user>`, a part being one platform and the day it
+    stopped, one product, one last order, or one month and direction. Only the
+    parts never told before are sent, so a second platform is news and the
+    same gap tomorrow is not. No table of its own.
+  - "Normal" for orders is one and a half times the longest gap of the last 30
+    days, at least 12 hours, and only for a brand linked to Salla.
+  - Nobody ticked = nothing stored, so it is still news when someone is.
+  - One brand's failure never stops the next; the route answers 500 so the
+    cron log shows it. `cronRefusal` (lib/cron-auth.ts) is both crons' door.
 - The page's category chips are the categories something really produces
-  (`PRODUCED_CATEGORIES`); "Alerts" and "Reminders" were always empty.
+  (`PRODUCED_CATEGORIES`); "Reminders" has always been empty.
 
 ## History and rationale
 
@@ -411,7 +428,7 @@ as it stood before the restructure.*
   `EVENT_TYPES` (the routable catalog; the config tab's rows), the five
   categories (phase 1 produces `system` only), `POLL_MS` (the ONE polling knob),
   `safeHref` (an href is data: in-app paths only, never an open redirect).
-  `notifications.dedupe_key` is RESERVED for phase-3 alert upserts — its unique
+  `notifications.dedupe_key` was RESERVED for phase-3 alerts, which use it since 2026-12-25 — its unique
   index is partial so today's NULLs never collide. **`categoryForType` is the
   ONE derivation of a row's category** and knows all three families: the
   routable catalog, the DIRECT events, and the COMMENT events

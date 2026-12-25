@@ -44,7 +44,7 @@ export function gatePermissions(gates: readonly Gate[]): Permission[] {
  * the palette, comments, notifications and the MCP read the same table.
  */
 export const PAGE_PERMS = {
-  "/": "open.overview",
+  "/overview": "open.overview",
   "/library": "open.library",
   "/summary": "open.ads",
   "/campaigns": "open.campaigns",
@@ -66,6 +66,20 @@ export const PAGE_PERMS = {
   "/price-structure/plan": "open.price_plan",
 } as const satisfies Record<string, PagePermission>;
 export type PageRoute = keyof typeof PAGE_PERMS;
+
+/**
+ * Home ("/", 2026-12-25) has no grant of its own: it shows other pages'
+ * numbers, each to whoever may open that page, and opens to whoever sees at
+ * least one (`homeAccess` in lib/home.ts decides the parts).
+ */
+export const HOME_GATE = [
+  PAGE_PERMS["/overview"],
+  PAGE_PERMS["/summary"],
+  PAGE_PERMS["/budget"],
+  PAGE_PERMS["/store/orders"],
+  PAGE_PERMS["/store/insights"],
+  PAGE_PERMS["/price-structure/results"],
+] as const satisfies readonly Permission[];
 
 // ── Library (/library) — Products and Angles are
 // gated further, and open from small links under the title, not tabs (2.36, 2026-12).
@@ -153,6 +167,7 @@ const PAGE_GATES = Object.fromEntries(
 ) as unknown as { [R in PageRoute]: readonly [(typeof PAGE_PERMS)[R]] };
 
 export const NAV_ROUTE_GATES = {
+  "/": HOME_GATE,
   ...PAGE_GATES,
   "/uploads": gatePermissions([...UPLOAD_ADS_ACTIONS]),
   "/store/uploads": gatePermissions([
@@ -172,6 +187,7 @@ export const NAV_ROUTE_GATES = {
  * on one of these — a comment there would lead a viewer to a refusal.
  */
 export const PAGE_REFUSAL_GATES = {
+  "/": HOME_GATE,
   ...PAGE_GATES,
   // An old comment on the ad sets list: the same page's other level.
   "/ad-sets": [PAGE_PERMS["/campaigns"]],
@@ -191,6 +207,15 @@ export function refusedRoutes(has: (perm: Permission) => boolean): string[] {
     .map(([path]) => path);
 }
 
+/**
+ * The routes whose OLD page comments refuse a holder of `has`. "/" was the
+ * Overview when those were written (Home took the address 2026-12-25).
+ */
+export function refusedViewAnchors(has: (perm: Permission) => boolean): string[] {
+  const refused = refusedRoutes(has).filter((r) => r !== "/");
+  return refused.includes("/overview") ? ["/", ...refused] : refused;
+}
+
 /** The gate of the page (and tab) at `path`, by its longest gated prefix. */
 export function pathGate(path: string): Gate {
   const clean = path.split(/[?#]/)[0]!;
@@ -202,12 +227,12 @@ export function pathGate(path: string): Gate {
 
 /**
  * The first page the holder of `has` can open, in menu order — where "/" and a
- * refusal send someone the Overview is closed to. Notifications is everyone's.
+ * refusal send someone Home is closed to. Notifications is everyone's.
  */
 export function firstOpenPage(has: (perm: Permission) => boolean): string {
   const refused = new Set(refusedRoutes(has));
   return (
-    [...Object.keys(PAGE_PERMS), "/ads-settings", "/admin/brands", "/admin/users", "/admin/audit"].find(
+    ["/", ...Object.keys(PAGE_PERMS), "/ads-settings", "/admin/brands", "/admin/users", "/admin/audit"].find(
       (r) => !refused.has(r),
     ) ?? "/notifications"
   );
@@ -243,6 +268,6 @@ export function viewAnchorRefused(
   anchorId: string,
   has: (perm: Permission) => boolean,
 ): boolean {
-  if (anchorType === "view") return refusedRoutes(has).includes(anchorId);
+  if (anchorType === "view") return refusedViewAnchors(has).includes(anchorId);
   return anchorType in ANCHOR_GATES && refusedAnchorTypes(has).includes(anchorType as keyof typeof ANCHOR_GATES);
 }

@@ -9,12 +9,12 @@
 ## Invariants
 
 - **The Advertisements menu (2026-12, the agreed Advertising list):**
-  **Overview** (`/`; Dashboard + Changes, 2026-12) · Library · Ads ·
+  **Overview** (`/overview`; Dashboard + Changes, 2026-12) · Library · Ads ·
   Campaigns (its "Ad sets only" view is `/ad-sets`, which lights Campaigns)
   · Canvas · Funnel · **Landing pages** · Analyzers
   (Compare · **Breakdown** — angles · types · products · **Fatigue**) ·
   **Ads settings**. The retired pages' URLs redirect with their query
-  (`brandRedirectKeepingQuery`): Changes → `/#what-changed`, Angles / Types →
+  (`brandRedirectKeepingQuery`): Changes → `/overview#what-changed`, Angles / Types →
   `/trends/breakdown?view=…`, Launches → `/trends/fatigue`. **Upload ads is not a nav item** — the Upload
   button on Ads (the page's own derived gate, `NAV_ROUTE_GATES["/uploads"]`)
   and ⌘K lead there, and the page names its way back. **Ads settings** holds
@@ -25,6 +25,23 @@
   redirects (`/admin/catalog?tab=rating|exclusions|status|mapping|platforms`,
   `/uploads?tab=mapping`, `/library?tab=landing-pages`, `/trends/landing-pages`
   with its query, `/trends/video` → Ads `?types=video`).
+- **Home is `/`, the page a brand opens on (2026-12-25, Admin list 6.1–6.12).**
+  First line of the menu, above every module. It works NOTHING out: spend,
+  revenue, ROAS and their plan are Budget's `buildRangeModel` drawn in Budget's
+  own `RangeCard`; CML is `pricingResults` (`db/queries/home.ts`, pure rules in
+  `lib/home.ts`). A new figure there comes from the page that owns it, and
+  links to it. "This month so far" is judged as Budget judges the whole month;
+  the dates live in the URL only, never in the saved range.
+  - **A part nobody uploaded is "—", never 0** (`homeTotals`, `spendOnDay`),
+    and yesterday's ROAS waits for every running platform.
+  - **Each part shows to whoever may open the page behind it** (`homeAccess`):
+    without Budget the plan never reaches the browser, and without any of its
+    pages (`HOME_GATE`) `/` sends them to `firstOpenPage`.
+  - **Needs attention is about NOW**, whatever dates are picked: at most five
+    (`HOME_MAX`), heaviest first, only what the person can open and act on
+    (`lib/home-attention.ts`). The four alerts read the same list.
+  - The brands table shows with two brands or more, only those they may open.
+  - The Overview's old links (`/?platforms=…`) redirect with their query.
 - **A timestamp's date is its BUSINESS day (2026-11-01).** `isoDate`
   (lib/format) shows a timestamp's day in `BUSINESS_TZ` (KSA) — the UTC day
   put a batch uploaded at 00:47 KSA under the previous date — and returns a

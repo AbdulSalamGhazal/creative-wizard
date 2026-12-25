@@ -32,7 +32,8 @@
   and Viewer presets hold every page, so nobody lost one; a member whose
   permissions were hand-picked was given them all by the migration. Pages that
   only an action opens (Upload, Ads settings, Admin) stay behind that action's
-  permission. `/` sends a member without Overview to `firstOpenPage`.
+  permission. `/` (Home) sends a member it is closed to
+  to `firstOpenPage`.
 - **A brand is deleted by an admin, from ANOTHER brand (2026-12-25).** The
   dialog counts what goes (`brandDeletionSummary`), asks for the tick and the
   name, and `deleteBrand` empties `BRAND_TABLES` children first in one
@@ -42,7 +43,7 @@
 - **A new brand may start from another (2026-12-25).** Column names, rate
   rules, active window, dollar rate and delivery rate are copied; products,
   ads and orders never. Either way its admins are told about
-  `DEFAULT_ROUTED_EVENTS`. What is still missing shows on Overview
+  `DEFAULT_ROUTED_EVENTS`. What is still missing shows on Home
   (`BRAND_SETUP`), each line only to someone who can do it.
 - **The audit log opens without plain sign-ins and sign-outs (2026-12-25)**;
   they are the "Sign-ins" category. A failed or throttled sign-in, a sign-out

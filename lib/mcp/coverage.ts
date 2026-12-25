@@ -70,6 +70,8 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   // CML, against the live setup's plan. The setup itself (products, offers,
   // targets, plan) is get_pricing_setup since 2026-12-25; a member's private
   // trial is never read.
+  // Home (2026-12-25): the month across the modules, and what needs action.
+  home: { mcp: "tools", tools: ["get_home"] },
   "price-structure-actual": { mcp: "tools", tools: ["get_actual_cml"] },
   "price-structure": { mcp: "tools", tools: ["get_pricing_setup", "get_actual_cml"] },
 
@@ -96,6 +98,7 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   "user-prefs": { mcp: "no", why: "Per-user UI preferences." },
   comments: { mcp: "no", why: "Team conversation, not data; not requested for the MCP." },
   "comment-reads": { mcp: "no", why: "Read receipts for comments — UI state." },
+  alerts: { mcp: "no", why: "Sends the daily alerts — a writer; get_home lists the same things under needs_attention." },
   notifications: { mcp: "no", why: "The bell's inbox — UI state." },
   activity: { mcp: "no", why: "The brand's comment feed; see comments." },
   "entity-activity": { mcp: "no", why: "Per-entity edit history for the Activity tab; not requested for the MCP." },

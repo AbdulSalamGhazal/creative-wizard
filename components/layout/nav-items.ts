@@ -1,5 +1,6 @@
 import {
   ChartPie,
+  House,
   LayoutDashboard,
   Images,
     LineChart,
@@ -115,6 +116,27 @@ export const ANALYZERS_CHILDREN: NavChild[] = [
   { href: "/trends/fatigue", label: "Fatigue", keys: "tf", perms: opens("/trends/fatigue") },
 ];
 
+/**
+ * Home (2026-12-25): the first line of the menu, above the sections and in
+ * none of them — the page a brand opens on. Both navs, the palette and the
+ * shortcuts place it themselves (`homeNavItem`); `group` only says it carries
+ * no URL param.
+ */
+export const HOME_ITEM: NavItem = {
+  href: "/",
+  label: "Home",
+  icon: House,
+  group: "ads",
+  keys: "gh",
+  perms: [...NAV_ROUTE_GATES["/"]],
+};
+
+/** Home for a holder of `granted`, or null when it would show them nothing. */
+export function homeNavItem(granted: Iterable<string>): NavItem | null {
+  const set = new Set(granted);
+  return HOME_ITEM.perms!.some((p) => set.has(p)) ? HOME_ITEM : null;
+}
+
 export const NAV_ITEMS: NavItem[] = [
   // ── Advertisements ───────────────────────────────────────────────────────
   // Order (user, 2026-11-08; 2026-12 list): Overview · Library · Ads ·
@@ -125,7 +147,7 @@ export const NAV_ITEMS: NavItem[] = [
   // "Overview" since 2026-12 (user decision): the Dashboard with Changes'
   // What changed merged in. "d" stays its key — muscle memory, and "o" is free
   // of meaning here anyway.
-  { href: "/", label: "Overview", icon: LayoutDashboard, group: "ads", keys: "gd", perms: opens("/") },
+  { href: "/overview", label: "Overview", icon: LayoutDashboard, group: "ads", keys: "gd", perms: opens("/overview") },
   { href: "/library", label: "Library", icon: Images, group: "ads", keys: "gl", perms: opens("/library") },
   { href: "/summary", label: "Ads", icon: Table2, group: "ads", keys: "ga", perms: opens("/summary") },
   { href: "/campaigns", label: "Campaigns", icon: Megaphone, group: "ads", keys: "gc", perms: opens("/campaigns") },

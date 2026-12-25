@@ -589,6 +589,36 @@ describe("get_store — delivery and COD vs prepaid (2026-12-24)", () => {
   });
 });
 
+describe("get_home — the month so far on the MCP (2026-12-25)", () => {
+  const call = (permissions: SessionUser["permissions"], args: Record<string, unknown>) =>
+    runWithMcpActor({ user: { ...restricted, permissions }, tokenId: "t" }, () => loadTools().get("get_home")!(args, {}));
+  const JAN = { from: "2026-01-01", to: "2026-01-03" };
+
+  it("states Home's numbers, and what needs action", async () => {
+    const out = parse(await call(null, JAN));
+    expect(out.brand.id).toBe(ACCOUNT_A);
+    expect(out.range).toEqual(JAN);
+    // Raw, as Budget reads it: the excluded record's $1,000 counts.
+    expect(out.spend_usd.actual).toBe(1400);
+    expect(out.by_day.map((d: { ad_spend_usd: number }) => d.ad_spend_usd)).toEqual([300, 100, 1000]);
+    // Pricing is not in the Editor preset; with its page, no live setup is null.
+    expect(out).not.toHaveProperty("cml");
+    expect(parse(await call(["open.price_results"], JAN)).cml).toBeNull();
+    expect(Array.isArray(out.needs_attention)).toBe(true);
+  });
+
+  it("leaves out what the member can't open, and refuses someone Home is closed to", async () => {
+    const orders = parse(await call(["open.orders"], JAN));
+    expect(orders).toHaveProperty("revenue_sar");
+    for (const key of ["spend_usd", "roas", "cml", "usd_to_sar_rate"]) expect(orders).not.toHaveProperty(key);
+    expect(JSON.stringify(orders)).not.toContain("1400");
+    const closed = await call(["open.library"], JAN);
+    expect(closed.isError).toBe(true);
+    const other = await call(null, { ...JAN, brand: "account-b" });
+    expect(other.isError).toBe(true);
+  });
+});
+
 describe("Pricing on the MCP: get_actual_cml (Results) and get_pricing_setup", () => {
   const call = (user: SessionUser, args: Record<string, unknown>) =>
     runWithMcpActor({ user, tokenId: "t" }, () => loadTools().get("get_actual_cml")!(args, {}));

@@ -219,7 +219,9 @@
   Connector pushes signed order webhooks (`POST /api/webhooks/connector`) and
   a nightly pull catches up (`GET /api/cron/store-sync`). Both, and the
   backfill script, end in ONE function, `ingestConnectorEvents`
-  (`lib/connector/ingest.ts`). Nothing else writes connector data.
+  (`lib/connector/ingest.ts`). Nothing else writes connector data. When a
+  linked store goes quiet for longer than its normal, the daily alerts say so
+  (comments-notifications.md).
 - **The feed has no user and no active brand.** Ingest never calls `auth()`
   or `getActiveAccountId()`; the brand is the `store_connections` row for the
   event's `store`, every query takes the account id explicitly and runs on

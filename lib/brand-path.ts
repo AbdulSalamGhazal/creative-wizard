@@ -36,6 +36,7 @@ export const BRANDED_SEGMENTS: ReadonlySet<string> = new Set([
   "landing-pages",
   "library",
   "notifications",
+  "overview",
   "price-structure",
   "store",
   "summary",

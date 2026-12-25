@@ -141,6 +141,12 @@ import { listVersions, type VersionRow } from "@/db/queries/price-structure";
 import { plannedExtraDays, pricingResults } from "@/db/queries/price-structure-actual";
 import { planDates, planOf } from "@/price-structure/engine/plan";
 import { PLAN_AGAINST } from "@/price-structure/actual/results";
+import { can } from "@/lib/auth";
+import type { Permission } from "@/lib/permissions";
+import { homeCml, homeFacts, homeMoney } from "@/db/queries/home";
+import { homeAccess, homeRange } from "@/lib/home";
+import { factsWanted, homeItems, visibleHomeItems } from "@/lib/home-attention";
+import { homePayload } from "@/lib/mcp/home";
 import { actualCmlPayload } from "@/lib/mcp/price-structure-actual";
 import { pricingSetupPayload } from "@/lib/mcp/price-structure-setup";
 import {
@@ -2008,6 +2014,32 @@ export function registerMcpTools(mcp: McpServer): void {
           },
           excludedEcho(args.include_excluded),
         );
+      }),
+  );
+
+  // ── Home (2026-12-25) ─────────────────────────────────────────────────────
+  server.registerTool(
+    "get_home",
+    {
+      description:
+        "Home: how a brand is doing across its modules, and what needs action now. The first tool for \"how is the month going\"; get_budget, get_store and get_actual_cml go deeper. Defaults to this month so far. `spend_usd` = ad spend plus Budget's extra costs, with what each platform spent; `revenue_sar` = the STORE's revenue, never the platforms' claims; `roas` = that revenue over that spend at `usd_to_sar_rate`. Beside each, Budget's own plan: `plan` = the whole range's (this month so far is judged as the whole month), `plan_to_date` and `deviation` (positive = ahead) through the days that are uploaded. `cml` = Pricing · Results' CML % and SAR beside its plan; null while a sold product has no cost or an order lists no products (`incomplete_because`). `yesterday` = the same numbers for yesterday; null = not in yet, never zero. `by_day` = ad spend (no extra costs) and store revenue per day, with how many of the running platforms are uploaded. `needs_attention` = what is wrong NOW, most important first, whatever dates were asked for: no store orders for longer than the store's own normal, ads not uploaded for two days, a product sold with no cost, the month's spend more than 10% off plan, CML below target A, a platform's share of ad spend 10 points off its planned share, creatives getting tired. Parts the member can't open in the app are left out.",
+      inputSchema: { brand: brandField, from: fromField, to: toField },
+    },
+    async (args) =>
+      withBrand(args.brand, async (brand) => {
+        const { user } = currentActor();
+        const has = (p: Permission) => can(user, p);
+        const see = homeAccess(has);
+        const today = todayIso();
+        const range = homeRange(args.from, args.to, today);
+        const want = factsWanted(has);
+        const [money, cml, facts] = await Promise.all([
+          see.spend || see.revenue ? homeMoney(brand.id, range, today) : null,
+          see.cml ? homeCml(brand.id, range, today) : null,
+          want ? homeFacts(brand.id, today, want) : null,
+        ]);
+        const items = facts ? visibleHomeItems(homeItems(facts), has) : [];
+        return ok(brand, rangeEcho(range.from, range.to), homePayload({ see, money, cml, items }));
       }),
   );
 

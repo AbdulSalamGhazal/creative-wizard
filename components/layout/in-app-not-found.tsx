@@ -44,7 +44,7 @@ export function InAppNotFound() {
       }
       action={
         <Button asChild size="sm" variant="outline">
-          <Link href={seg?.href ?? "/"}>{seg?.label ?? "Back to Dashboard"}</Link>
+          <Link href={seg?.href ?? "/"}>{seg?.label ?? "Back to Home"}</Link>
         </Button>
       }
     />

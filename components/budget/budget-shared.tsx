@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MetricCard } from "@/components/overview/metric-card";
+import { MetricCard, type BreakdownBar } from "@/components/overview/metric-card";
 import { sar, sar0, signedPct, usd, usd0 } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { cn } from "@/lib/utils";
@@ -674,12 +674,17 @@ export function Hero({
   value,
   aside,
   context,
+  bars,
+  footer,
   children,
 }: {
   label: string;
   value: string;
   aside?: ReactNode;
   context?: ReactNode;
+  /** Home's: what the figure is made of, and yesterday's under it. */
+  bars?: BreakdownBar[];
+  footer?: ReactNode;
   children?: ReactNode;
 }) {
   // The house KPI tile (R-010) — Budget's hero card is MetricCard with its
@@ -692,7 +697,9 @@ export function Hero({
       value={value}
       aside={aside}
       caption={context}
-      hideBreakdown
+      bars={bars}
+      footer={footer}
+      hideBreakdown={!bars?.length}
     >
       {children}
     </MetricCard>

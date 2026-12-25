@@ -114,7 +114,7 @@ export function categoryIcon(category: string): LucideIcon {
 
 type NavIcon = ComponentType<{ className?: string }>;
 
-/** The glyph the sidebar gives a route (its own, or a child's parent), or the dashboard's. */
+/** The glyph the sidebar gives a route (its own, or a child's parent), or the Overview's. */
 function navIcon(path: string): NavIcon {
   const item = NAV_ITEMS.find(
     (i) => i.href === path || i.children?.some((c) => c.href === path),

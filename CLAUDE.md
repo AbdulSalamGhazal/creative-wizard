@@ -351,7 +351,7 @@ this map is still a rule you broke.
 ### Budget
 
 - Three pages: Daily · Plan · Extra costs (2026-12-24). ONE math path —
-  `buildRangeModel` (`lib/budget-range.ts`) — feeds every page and the MCP.
+  `buildRangeModel` (`lib/budget-range.ts`) — feeds every page, Home and the MCP.
 - Actual spend applies NO exclusion filtering — raw totals, by decision.
 - Every plan-to-date number goes through `buildPlanSeries`; pacing compares
   against DATA COVERAGE, never the calendar. Needs attention adds no new estimate.

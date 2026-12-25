@@ -14,6 +14,7 @@ import {
 import { LIVE_ANCHOR_TYPES } from "@/lib/comments";
 import {
   ANCHOR_GATES,
+  HOME_GATE,
   PAGE_REFUSAL_GATES,
   firstOpenPage,
   pathGate,
@@ -106,7 +107,9 @@ describe("refusedRoutes — the pages whose PAGE refuses, not the sidebar's gate
 
   it("the first page someone can open, in menu order", () => {
     expect(firstOpenPage(() => true)).toBe("/");
-    expect(firstOpenPage((p) => p === "open.insights" || p === "open.price_lab")).toBe("/store/insights");
+    // Home opens to whoever could read one of its numbers.
+    expect(firstOpenPage((p) => p === "open.insights" || p === "open.price_lab")).toBe("/");
+    expect(firstOpenPage((p) => p === "open.library" || p === "open.price_lab")).toBe("/library");
     expect(firstOpenPage((p) => p === "audit.view")).toBe("/admin/audit");
     expect(firstOpenPage(() => false)).toBe("/notifications");
   });
@@ -115,7 +118,8 @@ describe("refusedRoutes — the pages whose PAGE refuses, not the sidebar's gate
     expect(pathGate("/budget/plan?month=2026-12")).toEqual(["open.budget_plan"]);
     expect(pathGate("/budget")).toEqual(["open.budget_daily"]);
     expect(pathGate("/library/new")).toEqual(["open.library"]);
-    expect(pathGate("/")).toEqual(["open.overview"]);
+    expect(pathGate("/overview?dim=creative")).toEqual(["open.overview"]);
+    expect(pathGate("/")).toEqual([...HOME_GATE]);
     expect(pathGate("/notifications")).toBeNull();
   });
 });
@@ -145,6 +149,11 @@ describe("viewAnchorRefused — a refused page's THREAD is refused too", () => {
     expect(viewAnchorRefused("budget_month", "2026-12", (p) => p === "open.budget_plan")).toBe(false);
     // Not an anchor at all (an upload's notification): nothing to refuse.
     expect(viewAnchorRefused("upload_batch", "u1", () => false)).toBe(false);
+  });
+
+  it("an old comment on \"/\" was written on the Overview, so it follows the Overview", () => {
+    expect(viewAnchorRefused("view", "/", (p) => p === "open.budget_daily")).toBe(true);
+    expect(viewAnchorRefused("view", "/", (p) => p === "open.overview")).toBe(false);
   });
 
   it("every live anchor type has its page", () => {

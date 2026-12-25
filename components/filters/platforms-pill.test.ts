@@ -72,7 +72,7 @@ describe("FilterStrip's Clear clears tier-2 only (D19)", () => {
   });
   it("every FilterStrip page resolves its remembered filters on the server", () => {
     for (const page of [
-      "app/[brand]/(dashboard)/page.tsx",
+      "app/[brand]/(dashboard)/overview/page.tsx",
       "app/[brand]/(dashboard)/funnel/page.tsx",
       "app/[brand]/(dashboard)/trends/breakdown/page.tsx",
       "app/[brand]/(dashboard)/trends/fatigue/page.tsx",

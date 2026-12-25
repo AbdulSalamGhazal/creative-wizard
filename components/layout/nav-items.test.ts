@@ -102,7 +102,7 @@ describe("the nav's order and the accordion's default section (2026-11-08)", () 
 
   const all = navSections(ALL_PERMISSIONS);
   it.each([
-    ["/", "ads"],
+    ["/overview", "ads"],
     ["/library/Hook%2001", "ads"],
     ["/compare", "ads"],
     ["/trends/breakdown", "ads"],

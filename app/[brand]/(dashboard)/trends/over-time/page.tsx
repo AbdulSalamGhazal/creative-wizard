@@ -10,5 +10,5 @@ export default async function TrendsOverTimeRedirect({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  return brandRedirectKeepingQuery("/", await searchParams, {}, "#what-changed");
+  return brandRedirectKeepingQuery("/overview", await searchParams, {}, "#what-changed");
 }

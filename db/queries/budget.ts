@@ -626,8 +626,10 @@ export interface BudgetPacingSeries {
 export async function budgetPacingSeries(
   from: string,
   to: string,
+  /** Another brand's, for a caller that has already checked it may read it (Home's table, the alerts). */
+  brand?: string,
 ): Promise<BudgetPacingSeries> {
-  const acct = await getActiveAccountId();
+  const acct = brand ?? (await getActiveAccountId());
   const [spendRows, revRows] = await Promise.all([
     db
       .select({
@@ -727,9 +729,9 @@ export interface MonthPlanRow {
  * (`lib/db.ts` is `max: 1`, so those would run serially). Months with no plan
  * simply come back empty, which the caller reads as "no plan", not "zero".
  */
-export async function budgetPlansForMonths(months: string[]): Promise<MonthPlanRow[]> {
+export async function budgetPlansForMonths(months: string[], brand?: string): Promise<MonthPlanRow[]> {
   if (months.length === 0) return [];
-  const acct = await getActiveAccountId();
+  const acct = brand ?? (await getActiveAccountId());
   const starts = months.map((m) => monthStartIso(m));
 
   const [allocRows, targetRows, weightRows, dayRows] = await Promise.all([

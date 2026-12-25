@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
+  homeNavItem,
   isActive,
   navSections,
   qualifiedNavLabel,
@@ -64,6 +65,7 @@ export function Sidebar({ granted }: { granted: string[] }) {
       return next;
     });
 
+  const home = homeNavItem(granted);
   const sections = navSections(granted);
   // The accordion: one section open at a time (2026-11-08). The collapsed
   // icon rail ignores it — it has no headers to click, so every icon shows.
@@ -82,6 +84,16 @@ export function Sidebar({ granted }: { granted: string[] }) {
       )}
     >
       <nav className={cn("w-full", collapsed ? "space-y-5" : "space-y-1")}>
+        {home && (
+          <NavLink
+            item={home}
+            link={linkProps(home)}
+            active={isActive(pathname, home.href)}
+            collapsed={collapsed}
+            railTitle={home.label}
+            lead
+          />
+        )}
         {sections.map((section, si) => {
           const listId = `sidebar-section-${section.key}`;
           const open = collapsed || openSection === section.key;
@@ -91,7 +103,7 @@ export function Sidebar({ granted }: { granted: string[] }) {
               className={cn(
                 "space-y-0.5",
                 // Design A: a rule between sections (the rail draws its own).
-                !collapsed && si > 0 && "border-t border-line pt-1",
+                !collapsed && (si > 0 || home) && "border-t border-line pt-1",
               )}
             >
               {!collapsed ? (
@@ -106,7 +118,7 @@ export function Sidebar({ granted }: { granted: string[] }) {
               ) : (
                 // The rail has no eyebrows: a 1px rule says where one section
                 // ends and the next begins (R-088).
-                si > 0 && (
+                (si > 0 || home) && (
                   <div className="mx-2 mb-2 border-t border-line" aria-hidden />
                 )
               )}
@@ -174,6 +186,7 @@ function NavLink({
   active,
   collapsed,
   railTitle,
+  lead = false,
 }: {
   item: NavItem;
   link: NavLinkProps;
@@ -181,6 +194,8 @@ function NavLink({
   collapsed: boolean;
   /** The tooltip in the collapsed rail — section-qualified where needed. */
   railTitle: string;
+  /** Home: a line of its own beside the section headers, in their weight. */
+  lead?: boolean;
 }) {
   const Icon = item.icon;
   return (
@@ -197,6 +212,7 @@ function NavLink({
         active
           ? "bg-surface-2 text-ink"
           : "text-ink-2 hover:bg-surface-2 hover:text-ink",
+        lead && "font-medium text-ink",
       )}
     >
       {active && (

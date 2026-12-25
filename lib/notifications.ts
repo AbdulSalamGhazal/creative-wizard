@@ -127,13 +127,44 @@ export const EVENT_TYPES = [
     category: "system",
     description: "A Pricing plan became the budget of the months it covers.",
   },
+  // The four daily alerts (2026-12-25): the rules are `lib/home-attention.ts`,
+  // the sending `db/queries/alerts.ts`. Each thing is told once.
+  {
+    key: "alert.ads_missing",
+    page: "/uploads",
+    label: "Ads not uploaded",
+    category: "alert",
+    description: "A platform that is running has no ads uploaded for two days.",
+  },
+  {
+    key: "alert.orders_stopped",
+    page: "/store/orders",
+    label: "No store orders",
+    category: "alert",
+    description: "No order for longer than this store ever waits. The Salla link may be down.",
+  },
+  {
+    key: "alert.off_plan",
+    page: "/budget",
+    label: "Spend off plan",
+    category: "alert",
+    description: "The month's spend is more than 10% above or below its plan so far.",
+  },
+  {
+    key: "alert.cost_missing",
+    page: "/store/products",
+    label: "Product without a cost",
+    category: "alert",
+    description: "A product with no cost was sold, so CML is held back.",
+  },
 ] as const satisfies readonly EventTypeEntry[];
 
 export type EventType = (typeof EVENT_TYPES)[number]["key"];
 
 /**
  * What a new brand's admins are told about from its first day (user decision,
- * 2026-12-25): an upload undone, the plan changed, the live prices changed.
+ * 2026-12-25): an upload undone, the plan changed, the live prices changed,
+ * and the four alerts.
  */
 export const DEFAULT_ROUTED_EVENTS: readonly EventType[] = [
   "upload.rolled_back",
@@ -142,12 +173,15 @@ export const DEFAULT_ROUTED_EVENTS: readonly EventType[] = [
   "budget.plan_restored",
   "pricing.live_changed",
   "pricing.committed",
+  "alert.ads_missing",
+  "alert.orders_stopped",
+  "alert.off_plan",
+  "alert.cost_missing",
 ];
 
 /**
  * The categories something really sends: every routed event's, and the two
- * comments send themselves. The page offers a chip for these only
- * (2026-12-25) — "Alerts" returns with the first alert.
+ * comments send themselves. The page offers a chip for these only.
  */
 export const PRODUCED_CATEGORIES: readonly NotificationCategory[] = NOTIFICATION_CATEGORIES.filter(
   (c) => PERSONAL_CATEGORIES.includes(c) || EVENT_TYPES.some((e) => e.category === c),

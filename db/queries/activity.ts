@@ -19,7 +19,7 @@ import {
   viewLabel,
   type CommentAnchorType,
 } from "@/lib/comments";
-import { refusedAnchorTypes, refusedRoutes } from "@/lib/page-gates";
+import { refusedAnchorTypes, refusedViewAnchors } from "@/lib/page-gates";
 import type { ActivityParams } from "@/lib/activity";
 
 /**
@@ -28,7 +28,7 @@ import type { ActivityParams } from "@/lib/activity";
  *
  * Scope is the BRAND, like every comment read (`listComments` shows anyone
  * any anchor's thread) — with one subtraction: a comment on a page that
- * refuses this viewer (`refusedRoutes`, and an entity's page through
+ * refuses this viewer (`refusedViewAnchors`, and an entity's page through
  * `refusedAnchorTypes`) is left out, so no row leads to a 403. Deleted comments never appear;
  * the thread, which has to keep a deleted row's place, is the only surface
  * that shows one.
@@ -86,7 +86,7 @@ export async function listActivity(params: ActivityParams): Promise<ActivityResu
   if (!params.comment && params.q) filters.push(ilike(comments.body, `%${params.q}%`));
   // The pages that would refuse this viewer — none for an admin, who passes
   // every gate. Only a `view` comment can sit on one.
-  const refused = refusedRoutes((perm) => can(user, perm));
+  const refused = refusedViewAnchors((perm) => can(user, perm));
   if (refused.length > 0) {
     filters.push(
       not(and(eq(comments.anchorType, "view"), inArray(comments.anchorId, refused))!),

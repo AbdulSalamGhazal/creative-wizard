@@ -476,6 +476,7 @@ export async function POST(request: NextRequest) {
   // doesn't mask the successful commit.
   try {
     revalidatePath("/");
+    revalidatePath("/overview");
     revalidatePath("/library");
     revalidatePath("/uploads");
   } catch (err) {

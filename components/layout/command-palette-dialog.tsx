@@ -33,7 +33,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { navSections, qualifiedNavLabel } from "@/components/layout/nav-items";
+import { homeNavItem, navSections, qualifiedNavLabel } from "@/components/layout/nav-items";
 import { useNavTransition } from "@/lib/nav-progress";
 import type { Permission } from "@/lib/permissions";
 import {
@@ -121,6 +121,8 @@ function usePages(granted: string[]) {
       label: string;
       icon: React.ComponentType<{ className?: string }>;
     }> = [];
+    const home = homeNavItem(granted);
+    if (home) out.push({ href: home.href, label: home.label, icon: home.icon });
     for (const section of navSections(granted)) {
       for (const item of section.items) {
         // A hub item (Analyzers) is not itself a page — offer its children.
