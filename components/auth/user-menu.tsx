@@ -62,17 +62,11 @@ interface Props {
 
 /**
  * Theme swatches preview [background · ink · accent] and MUST mirror the
- * `.<theme>` values in app/globals.css (keep in sync). Four tones on one axis,
- * persisted by next-themes; brand + chart colors stay shared.
+ * values in app/globals.css (keep in sync). Persisted by next-themes.
  */
-const DARK_THEMES = [
-  { value: "midnight", label: "Midnight", swatches: ["#0a0812", "#f2ebe5", "#d4145a"] },
-  { value: "contrast", label: "Contrast", swatches: ["#000000", "#ffffff", "#f59e0b"] },
-] as const;
-
-const LIGHT_THEMES = [
-  { value: "frost", label: "Frost", swatches: ["#f3f6fb", "#16202e", "#2563eb"] },
-  { value: "paper", label: "Paper", swatches: ["#f7f3ea", "#2b2620", "#b45309"] },
+const THEMES = [
+  { value: "light", label: "Light", swatches: ["#f4f5f7", "#16181d", "#6d4aff"] },
+  { value: "dark", label: "Dark", swatches: ["#111318", "#f2f3f5", "#8b6fff"] },
 ] as const;
 
 function Swatches({ colors }: { colors: readonly string[] }) {
@@ -137,7 +131,7 @@ export function UserMenu({ user, toastScope }: Props) {
   }, []);
 
   const currentTheme = mounted
-    ? ([...DARK_THEMES, ...LIGHT_THEMES].find((t) => t.value === theme)?.label ?? "")
+    ? (THEMES.find((t) => t.value === theme)?.label ?? "")
     : "";
 
   // "Sign out" ends THIS device; "Sign out everywhere" ends every session
@@ -282,7 +276,7 @@ export function UserMenu({ user, toastScope }: Props) {
             </DropdownMenuSubContent>
           </DropdownMenuSub>
 
-          {/* Theme is a SUBMENU: one row that opens the four swatches on
+          {/* Theme is a SUBMENU: one row that opens the two swatches on
               hover, focus, → or Enter (Radix handles all four). The menu stays
               short, and the current theme carries the radio indicator. */}
           <DropdownMenuSub>
@@ -294,23 +288,10 @@ export function UserMenu({ user, toastScope }: Props) {
             {/* SubContent is portaled separately — exclude it from captures. */}
             <DropdownMenuSubContent className="w-48" data-screenshot-exclude>
               <DropdownMenuRadioGroup
-                value={mounted ? (theme ?? "midnight") : undefined}
+                value={mounted ? (theme ?? "light") : undefined}
                 onValueChange={setTheme}
               >
-                <DropdownMenuLabel className="text-ink-3 text-eyebrow font-normal">
-                  Dark
-                </DropdownMenuLabel>
-                {DARK_THEMES.map((t) => (
-                  <DropdownMenuRadioItem key={t.value} value={t.value} className="gap-2">
-                    <Swatches colors={t.swatches} />
-                    {t.label}
-                  </DropdownMenuRadioItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-ink-3 text-eyebrow font-normal">
-                  Light
-                </DropdownMenuLabel>
-                {LIGHT_THEMES.map((t) => (
+                {THEMES.map((t) => (
                   <DropdownMenuRadioItem key={t.value} value={t.value} className="gap-2">
                     <Swatches colors={t.swatches} />
                     {t.label}

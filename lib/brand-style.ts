@@ -6,21 +6,20 @@ import { brandColorEnum, type BrandColorKey } from "@/lib/enums";
  * accent and the Brands editor all read it.
  *
  * Every swatch is a chart-series token (app/globals.css), so it re-tunes per
- * theme the way platform colours do: 400-level on the dark themes, 600-level
- * on the light ones. The set skips the pacing verdict hues (ahead blue,
+ * theme the way platform colours do. The set skips the pacing verdict hues (ahead blue,
  * behind amber) and red, so a brand never reads as a verdict.
  */
 export const BRAND_COLORS: Record<BrandColorKey, { label: string; token: string }> = {
-  pink: { label: "Pink", token: "var(--series-2)" },
-  violet: { label: "Violet", token: "var(--series-5)" },
+  pink: { label: "Pink", token: "var(--series-5)" },
+  violet: { label: "Violet", token: "var(--series-1)" },
   green: { label: "Green", token: "var(--series-3)" },
   teal: { label: "Teal", token: "var(--series-12)" },
   cyan: { label: "Cyan", token: "var(--series-7)" },
-  indigo: { label: "Indigo", token: "var(--series-9)" },
+  indigo: { label: "Indigo", token: "var(--series-16)" },
   fuchsia: { label: "Fuchsia", token: "var(--series-11)" },
-  orange: { label: "Orange", token: "var(--series-6)" },
-  lime: { label: "Lime", token: "var(--series-15)" },
-  purple: { label: "Purple", token: "var(--series-16)" },
+  orange: { label: "Orange", token: "var(--series-4)" },
+  lime: { label: "Lime", token: "var(--series-10)" },
+  purple: { label: "Purple", token: "var(--series-13)" },
 };
 
 export function isBrandColorKey(v: unknown): v is BrandColorKey {

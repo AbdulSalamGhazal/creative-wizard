@@ -1,281 +1,214 @@
 @import "tailwindcss";
 
 /*
- * The app ships four THEMES: two dark (Midnight / Contrast) and two light
- * (Frost / Paper). next-themes toggles `class="<theme>"` on <html>. `dark:`
- * utilities key off the dark theme classes — the light themes are
- * intentionally excluded so shadcn renders its light base styles there.
+ * STUDIO (approved 2026-12-25; the drawn definition is redesign/approach-c/).
+ * Two themes: LIGHT is the default and lives in `:root`; `.dark` overrides it.
+ * next-themes toggles the class on <html>.
  */
-@custom-variant dark (&:where(.midnight, .contrast, .midnight *, .contrast *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Urjwan CCMS palette — one theme axis.
+ * Tokens. Values change here, never at a call site. The shadcn semantic tokens
+ * point at the base palette through var(), and lib/palette.ts hands the same
+ * vars to Recharts, so one swap re-themes chrome and charts together.
  *
- * MIDNIGHT is the default and lives in `:root`. CONTRAST is a dark class
- * override (`.contrast`) that re-tones the surface/ink/line scale; FROST and
- * PAPER are light overrides that additionally re-tune pos/neg/warn, popover,
- * and the data-viz vars. The shadcn semantic tokens point at the base palette
- * vars via `var()`, so they re-resolve automatically when a theme class swaps
- * the underlying `--surface` / `--ink` / `--line` values — the whole app
- * re-themes without touching component code.
+ * ONE ACCENT PER MODULE: the shell renders one `data-module="…"` element and
+ * `:root:has()` (below) points `--module` at that module's hue. `--brand` IS
+ * the module colour, so `bg-brand` / `text-brand` / `ring` follow the place
+ * you are in, portalled dialogs and menus included.
  *
- * What's SHARED across all themes (declared once in `:root`): brand magenta,
- * the four platform colors, and pos/neg/warn (light themes re-tune the latter
- * for a white bg). These stay in lockstep with the literal hex mirrors in
- * lib/palette.ts that Recharts needs, so the charts/graphs look consistent —
- * only the surrounding chrome changes tone.
- *
- * Naming note: the mockups call the magenta `--accent`, but shadcn uses
- * `--accent` for its hover-surface semantic, so the brand magenta lives on
- * `--brand`. UI code uses `text-brand` / `bg-brand` for the magenta and the
- * shadcn tokens (`primary`, `accent`, `muted`, …) for everything else.
+ * TEXT vs FILL: a meaning hue is drawn for fills (amber on white is 2.3:1), so
+ * its TEXT utility is the hue mixed with ink (`--text-color-*` in @theme):
+ * `bg-warn` is the hue, `text-warn` is readable. Inline styles that colour
+ * text use `var(--warn-ink)` and its siblings.
  */
 :root {
-  /* ---------------------------------------------------------------
-   * Shared across ALL themes — brand + platform + chart colors.
-   * These never change between themes so graphs/charts stay in
-   * lockstep with the literal hex mirrors in lib/palette.ts.
-   * ------------------------------------------------------------- */
-  --brand: #d4145a;
-  --brand-2: #ff4d8d;
-  --instagram: #c13584;
-  --facebook: #4f8efb;
-  --tiktok: #d4d4d8;
-  --snapchat: #ffd80b;
-  --google: #ea4335;
-  --brand-soft: color-mix(in srgb, var(--brand) 14%, transparent);
-  --brand-glow: color-mix(in srgb, var(--brand) 32%, transparent);
+  /* Surfaces: page · card · rows and inputs · tracks */
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+  --surface-3: #eef0f4;
+  --line: #e7e9ee;
+  --line-2: #d5d9e1;
+  --ink: #16181d;
+  --ink-2: #646b78;
+  /* The mockup's #9AA1AD is 2.6:1 on white; hundreds of captions still use
+     ink-3, so it keeps the 3.7:1 the old light themes had. */
+  --ink-3: #7e8694;
 
-  /* Status colors — kept consistent across the (all-dark) themes. */
-  --pos: #5ee6a8;
-  --neg: #ff6b6b;
-  --warn: #f5c97a;
-  /* Pacing DIRECTION (Budget verdicts — docs/decisions/budget.md): ahead is
-     a dedicated blue (the facebook family is its reference hue, but it is
-     its own token so a platform colour and a verdict colour can part ways);
-     behind FOLLOWS --warn in every theme. Never green/red. Faint tints are
-     these tokens at reduced opacity (text-ahead/70), never a second hex. */
-  --ahead: #5aa0ff;
-  --behind: #f5c97a;
+  /* Module accents */
+  --m-home: #475569;
+  --m-ads: #6d4aff;
+  --m-budget: #2f7bf6;
+  --m-store: #f2762e;
+  --m-pricing: #12a27a;
+  --m-admin: #3f3f46;
+  --module: var(--m-ads);
+  --on-module: #ffffff;
+  --module-soft: color-mix(in srgb, var(--module) 9%, var(--surface));
+  --module-soft-2: color-mix(in srgb, var(--module) 16%, var(--surface));
+  --module-ink: color-mix(in srgb, var(--module) 82%, var(--ink));
 
-  /* Text ON a solid fill (R-006, 2026-11) follows the fill's lightness, per
-     theme — never a literal #101014 / white at the call site. Measured WCAG:
-     --on-fill (neg, series/product fills): the bg ink on the dark themes'
-       light 400-level fills (neg 7.2:1), white on the light themes' 600-level
-       fills (neg 4.6:1). Same rule as `text-white dark:text-background`.
-     --on-fill-strong (the pale pos/warn fills): near-black in every theme
-       (12:1 dark, 4.6–4.9:1 light; white is 1.6 / 3.9–4.1).
-     --on-fill-muted (the ink-3 "N/A" fill): white on Midnight (5.5:1),
-       near-black on Contrast/Frost/Paper (7.5 / 5.2 / 4.9:1). */
-  --on-fill: var(--bg);
+  --brand: var(--module);
+  --brand-2: color-mix(in srgb, var(--module) 65%, var(--surface));
+  --brand-soft: color-mix(in srgb, var(--module) 14%, transparent);
+  --brand-glow: color-mix(in srgb, var(--module) 30%, transparent);
+
+  /* Meaning. Good / bad for results; ahead / behind for pace (Budget and
+     Pricing verdicts: docs/decisions/budget.md), never green or red. */
+  --pos: #12a27a;
+  --neg: #e5484d;
+  --warn: #e79a1b;
+  --ahead: #2f7bf6;
+  --behind: #e79a1b;
+  --pos-ink: color-mix(in srgb, var(--pos) 80%, var(--ink));
+  --neg-ink: color-mix(in srgb, var(--neg) 85%, var(--ink));
+  --warn-ink: color-mix(in srgb, var(--warn) 62%, var(--ink));
+  --ahead-ink: color-mix(in srgb, var(--ahead) 85%, var(--ink));
+  --behind-ink: color-mix(in srgb, var(--behind) 62%, var(--ink));
+
+  /* Text ON a solid fill: neg and series fills · pos/warn fills · the ink-3
+     "N/A" fill. Never a literal white / near-black at the call site. */
+  --on-fill: #ffffff;
   --on-fill-strong: #101014;
-  --on-fill-muted: #ffffff;
+  --on-fill-muted: #101014;
 
-  /* ---------------------------------------------------------------
-   * Data-viz palette — chart series, product/type slices, and the
-   * two low-contrast platform hues. Dark values here (400-level,
-   * legible on the dark surfaces); the two LIGHT themes override
-   * every one of these with a ~600-level equivalent further down so
-   * lines and swatches stay readable on white. Consumers read these
-   * via lib/palette.ts (which now returns `var(--…)`), so a single
-   * source drives both Recharts strokes and DOM swatches.
-   * ------------------------------------------------------------- */
-  --series-1: #60a5fa;
-  --series-2: #f472b6;
-  --series-3: #34d399;
-  --series-4: #fbbf24;
-  --series-5: #a78bfa;
-  --series-6: #fb923c;
-  --series-7: #22d3ee;
-  --series-8: #f87171;
-  --series-9: #818cf8;
-  --series-10: #4ade80;
-  --series-11: #e879f9;
-  --series-12: #2dd4bf;
-  --series-13: #fca5a5;
-  --series-14: #38bdf8;
-  --series-15: #a3e635;
-  --series-16: #c084fc;
-  --product-1: #a78bfa;
-  --product-2: #f472b6;
-  --product-3: #fbbf24;
-  --product-4: #34d399;
-  --product-5: #60a5fa;
-  --product-6: #f87171;
-  --product-7: #22d3ee;
-  --product-8: #c084fc;
-  --type-video: #60a5fa;
-  --type-image: #fbbf24;
-  --type-slides: #a78bfa;
+  /* Platforms */
+  --instagram: #d6409f;
+  --facebook: #3b82f6;
+  --tiktok: #16181d;
+  --snapchat: #f5c400;
+  --google: #ea4335;
 
-  /* ---------------------------------------------------------------
-   * MIDNIGHT (default tone) — deep purple-black.
-   * Lives in :root so it's the no-class fallback (no flash).
-   * Contrast/Frost/Paper below override the surface/ink/line scale.
-   * ------------------------------------------------------------- */
-  --bg: #0a0812;
-  --surface: #14111e;
-  --surface-2: #1b1828;
-  --surface-3: #221e2f;
-  --line: #2a2638;
-  --line-2: #3a3548;
-  --ink: #f2ebe5;
-  --ink-2: #a8a2b5;
-  --ink-3: #6b6679;
+  /* Chart series: 1-8 are the drawn palette, 9-16 extend it for long sets. */
+  --series-1: #6d4aff;
+  --series-2: #2f7bf6;
+  --series-3: #12a27a;
+  --series-4: #f2762e;
+  --series-5: #d6409f;
+  --series-6: #e79a1b;
+  --series-7: #0ea5b7;
+  --series-8: #8b95a5;
+  --series-9: #e5484d;
+  --series-10: #65a30d;
+  --series-11: #a21caf;
+  --series-12: #0f766e;
+  --series-13: #9333ea;
+  --series-14: #0369a1;
+  --series-15: #92400e;
+  --series-16: #4338ca;
+  --product-1: var(--series-1);
+  --product-2: var(--series-4);
+  --product-3: var(--series-2);
+  --product-4: var(--series-3);
+  --product-5: var(--series-5);
+  --product-6: var(--series-6);
+  --product-7: var(--series-7);
+  --product-8: var(--series-9);
+  --type-video: var(--series-1);
+  --type-image: var(--series-6);
+  --type-slides: var(--series-3);
 
-  /* shadcn semantic tokens → CCMS palette (re-resolve per theme via var()) */
+  /* Elevation: 1 cards · 2 popovers, menus · 3 dialogs, floating panels */
+  --sh-1: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.045);
+  --sh-2: 0 2px 6px rgb(16 24 40 / 0.06), 0 18px 48px rgb(16 24 40 / 0.14);
+  --sh-3: 0 4px 10px rgb(16 24 40 / 0.08), 0 24px 60px rgb(16 24 40 / 0.2);
+
+  /* shadcn semantic tokens */
   --background: var(--bg);
   --foreground: var(--ink);
   --card: var(--surface);
   --card-foreground: var(--ink);
-  --popover: var(--surface-2);
+  --popover: var(--surface);
   --popover-foreground: var(--ink);
-  --primary: var(--brand);
-  --primary-foreground: #ffffff;
+  --primary: var(--module);
+  --primary-foreground: var(--on-module);
   --secondary: var(--surface-3);
   --secondary-foreground: var(--ink);
   --muted: var(--surface-2);
   --muted-foreground: var(--ink-2);
-  --accent: var(--surface-3);
+  --accent: var(--surface-2);
   --accent-foreground: var(--ink);
   --destructive: var(--neg);
-  --destructive-foreground: #ffffff;
+  --destructive-foreground: var(--on-fill);
   --border: var(--line);
   --input: var(--line);
-  --ring: var(--brand);
-  --radius: 0.625rem;
+  --ring: var(--module);
+  --radius: 0.75rem;
 
-  /* Native chrome (scrollbars, date/number pickers, <select> menus, autofill)
-     follows the theme. Without it every dark theme drew LIGHT scrollbars and
-     a near-black calendar glyph on a dark field. Frost/Paper reset it below. */
+  /* Scrollbars, native pickers and autofill follow the theme. */
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #111318;
+  --surface: #1a1d24;
+  --surface-2: #20242c;
+  --surface-3: #282d37;
+  --line: #2a2e38;
+  --line-2: #3a404c;
+  --ink: #f2f3f5;
+  --ink-2: #a3aab8;
+  --ink-3: #7b8392;
+
+  --m-home: #94a3b8;
+  --m-ads: #8b6fff;
+  --m-budget: #5b9bff;
+  --m-store: #ff8d4d;
+  --m-pricing: #2cc79a;
+  --m-admin: #a1a1aa;
+  --on-module: #0e1014;
+  --module-soft: color-mix(in srgb, var(--module) 14%, var(--surface));
+  --module-soft-2: color-mix(in srgb, var(--module) 24%, var(--surface));
+  --module-ink: color-mix(in srgb, var(--module) 70%, var(--ink));
+  --brand-soft: color-mix(in srgb, var(--module) 22%, transparent);
+
+  --pos: #2cc79a;
+  --neg: #ff6369;
+  --warn: #f0b042;
+  --ahead: #5b9bff;
+  --behind: #f0b042;
+
+  --on-fill: #0e1014;
+
+  --instagram: #e85db5;
+  --facebook: #5b9bff;
+  --tiktok: #e5e7eb;
+  --snapchat: #ffd84a;
+  --google: #ff6b5e;
+
+  --series-1: #8b6fff;
+  --series-2: #5b9bff;
+  --series-3: #2cc79a;
+  --series-4: #ff8d4d;
+  --series-5: #e85db5;
+  --series-6: #f0b042;
+  --series-7: #3cc6d6;
+  --series-8: #7c8696;
+  --series-9: #ff6369;
+  --series-10: #a3e635;
+  --series-11: #e879f9;
+  --series-12: #2dd4bf;
+  --series-13: #c084fc;
+  --series-14: #38bdf8;
+  --series-15: #d6a676;
+  --series-16: #a5b4fc;
+
+  --sh-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+  --sh-2: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 48px rgb(0 0 0 / 0.5);
+  --sh-3: 0 4px 10px rgb(0 0 0 / 0.45), 0 24px 60px rgb(0 0 0 / 0.6);
+
   color-scheme: dark;
 }
 
-/*
- * Each theme below ALSO sets its own accent (`--brand` / `--brand-2`) and the
- * matching `--primary-foreground` (text on filled brand buttons). The accent
- * drives buttons, active nav, the logo gradient, focus rings, and links, so
- * each theme reads as a genuinely different colorway — not just a darker/
- * lighter background. `--brand-soft` / `--brand-glow` derive from `--brand`
- * via color-mix in :root, so they re-resolve automatically. The platform +
- * pos/neg/warn chart colors stay shared, so the data graphs look consistent.
- */
-
-/* CONTRAST — pure black + bright ink + bold amber accent. */
-.contrast {
-  --bg: #000000;
-  --surface: #0b0b0b;
-  --surface-2: #161616;
-  --surface-3: #212121;
-  --line: #3a3a3a;
-  --line-2: #565656;
-  --ink: #ffffff;
-  --ink-2: #d6d6d6;
-  --ink-3: #a3a3a3;
-  --brand: #f59e0b;
-  --brand-2: #fbbf24;
-  --primary-foreground: #1a1205;
-  --on-fill-muted: #101014;
-  --ahead: #5aa0ff;
-  --behind: #f5c97a;
-}
-
-/* LIGHT themes — both excluded from the `dark:` variant above; each re-tunes
-   pos/neg/warn + popover so status colors stay legible on a light bg, and sets
-   its own dark-on-light accent. */
-
-/* FROST — cool blue-white + azure accent. Crisp / clean. */
-.frost {
-  --bg: #f3f6fb;
-  --surface: #ffffff;
-  --surface-2: #e9eff7;
-  --surface-3: #dce6f2;
-  --line: #d6e1ee;
-  --line-2: #bfd0e4;
-  --ink: #16202e;
-  --ink-2: #475467;
-  --ink-3: #7a8699;
-  --pos: #15935f;
-  --neg: #d83a3a;
-  --warn: #a8730f;
-  --brand: #2563eb;
-  --brand-2: #60a5fa;
-  --primary-foreground: #ffffff;
-  --popover: var(--surface);
-  /* Frost's accent is itself a blue, so ahead takes the sky side of the
-     family (sky-700) to stay apart from a brand-coloured bar. */
-  --ahead: #0369a1;
-  --behind: #a8730f;
-}
-
-/* PAPER — warm cream / paper + caramel accent. The warm counterpart to
-   Frost's cool blue-white, so the two light options read differently. */
-.paper {
-  --bg: #f7f3ea;
-  --surface: #fffdf7;
-  --surface-2: #f0ebde;
-  --surface-3: #e8e1d0;
-  --line: #e6dfce;
-  --line-2: #d2c9b3;
-  --ink: #2b2620;
-  --ink-2: #595246;
-  --ink-3: #8a8171;
-  --pos: #15935f;
-  --neg: #d83a3a;
-  --warn: #a8730f;
-  --brand: #b45309;
-  --brand-2: #d97706;
-  --primary-foreground: #ffffff;
-  --popover: var(--surface);
-  --ahead: #0369a1;
-  --behind: #a8730f;
-}
-
-/* ---------------------------------------------------------------
- * LIGHT-THEME data-viz overrides. The two light themes share one
- * darker palette (same idea as their shared pos/neg/warn). Placed
- * after the individual .frost/.paper blocks so equal-specificity
- * source order lets it win. Each value is the ~600-level sibling of
- * the dark default above, legible on white surfaces.
- * ------------------------------------------------------------- */
-.frost,
-.paper {
-  color-scheme: light;
-  --on-fill: #ffffff;
-  --on-fill-muted: #101014;
-  /* These platform hues fail on white (tiktok ~1.45:1, snapchat ~1.39:1,
-     google red ~3.4:1); IG magenta / FB blue stay as-is. */
-  --tiktok: #52525b;
-  --snapchat: #ca8a04;
-  --google: #d93025;
-  --series-1: #2563eb;
-  --series-2: #db2777;
-  --series-3: #059669;
-  --series-4: #d97706;
-  --series-5: #7c3aed;
-  --series-6: #ea580c;
-  --series-7: #0891b2;
-  --series-8: #dc2626;
-  --series-9: #4f46e5;
-  --series-10: #16a34a;
-  --series-11: #c026d3;
-  --series-12: #0d9488;
-  --series-13: #e11d48;
-  --series-14: #0284c7;
-  --series-15: #65a30d;
-  --series-16: #9333ea;
-  --product-1: #7c3aed;
-  --product-2: #db2777;
-  --product-3: #d97706;
-  --product-4: #059669;
-  --product-5: #2563eb;
-  --product-6: #dc2626;
-  --product-7: #0891b2;
-  --product-8: #9333ea;
-  --type-video: #2563eb;
-  --type-image: #d97706;
-  --type-slides: #7c3aed;
-}
+/* The module you are in. Resolved on :root so every derived token (and every
+   portal on <body>) follows. The shell renders exactly one such element. */
+:root:has([data-module="home"]) { --module: var(--m-home); }
+:root:has([data-module="ads"]) { --module: var(--m-ads); }
+:root:has([data-module="budget"]) { --module: var(--m-budget); }
+:root:has([data-module="store"]) { --module: var(--m-store); }
+:root:has([data-module="pricing"]) { --module: var(--m-pricing); }
+:root:has([data-module="admin"]) { --module: var(--m-admin); }
 
 @theme inline {
   /* CCMS palette → Tailwind utilities (bg-surface, text-ink-2, text-brand, ...) */
@@ -307,6 +240,29 @@
   --color-snapchat: var(--snapchat);
   --color-google: var(--google);
 
+  /* Studio additions */
+  --color-module: var(--module);
+  --color-module-soft: var(--module-soft);
+  --color-module-soft-2: var(--module-soft-2);
+  --color-module-ink: var(--module-ink);
+  --color-on-module: var(--on-module);
+  --color-m-home: var(--m-home);
+  --color-m-ads: var(--m-ads);
+  --color-m-budget: var(--m-budget);
+  --color-m-store: var(--m-store);
+  --color-m-pricing: var(--m-pricing);
+  --color-m-admin: var(--m-admin);
+
+  /* The TEXT utilities of the meaning hues: readable, where the fill is vivid. */
+  --text-color-brand: var(--module-ink);
+  --text-color-primary: var(--module-ink);
+  --text-color-pos: var(--pos-ink);
+  --text-color-neg: var(--neg-ink);
+  --text-color-destructive: var(--neg-ink);
+  --text-color-warn: var(--warn-ink);
+  --text-color-ahead: var(--ahead-ink);
+  --text-color-behind: var(--behind-ink);
+
   /* shadcn semantic tokens → Tailwind utilities (bg-primary, text-muted-foreground, border-border, ...) */
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -326,46 +282,107 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* 8 chips · 12 buttons, inputs, nested tiles · 20 cards · 28 dialogs */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.75rem;
 
-  /* `--font-ui` is the single UI font (Plus Jakarta Sans; see below). */
+  /* shadow-1/2/3 are the scale; the Tailwind names map onto it. */
+  --shadow-1: var(--sh-1);
+  --shadow-2: var(--sh-2);
+  --shadow-3: var(--sh-3);
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-sm: var(--sh-1);
+  --shadow-md: var(--sh-2);
+  --shadow-lg: var(--sh-2);
+  --shadow-xl: var(--sh-3);
+  --shadow-2xl: var(--sh-3);
+
+  /* Studio's body is 500, so every step of emphasis moves up one. */
+  --font-weight-normal: 500;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
+
+  /* One family. `font-mono` is now the UI face (names, ids and codes read as
+     text); real code (tokens, commands) takes `font-code`. */
   --font-sans: var(--font-ui);
-  --font-display: var(--ff-serif);
-  --font-mono: var(--ff-mono);
+  --font-display: var(--font-ui);
+  --font-mono: var(--font-ui);
+  --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
-html,
-body {
+html {
   background: var(--bg);
+}
+body {
+  position: relative;
   color: var(--ink);
   font-family: var(--font-ui);
-  font-feature-settings: "cv02", "cv03", "cv11";
+  font-weight: 500;
   -webkit-font-smoothing: antialiased;
+}
+/* The module's wash behind the top of the page. */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 340px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--module) 11%, var(--bg)) 0%,
+    var(--bg) 100%
+  );
 }
 
 /*
- * The one UI font — Plus Jakarta Sans. `--font-ui` points straight at it (the
- * old data-font switcher was removed). Headings keep the Instrument Serif
- * display font (`--font-display`); mono stays on IBM Plex Mono.
+ * The one UI font: Plus Jakarta Sans, with Tajawal for Arabic (Jakarta has no
+ * Arabic glyphs, so the browser falls through per character). The Arial
+ * stand-in shown while Jakarta loads is limited to Latin here, because
+ * next/font's own would swallow the Arabic before Tajawal is asked.
  */
+@font-face {
+  font-family: "Jakarta Stand-in";
+  src: local("Arial");
+  unicode-range: U+0000-024F, U+2000-206F;
+  ascent-override: 98.82%;
+  descent-override: 21.14%;
+  line-gap-override: 0%;
+  size-adjust: 105.04%;
+}
 :root {
-  --font-ui: var(--ff-jakarta);
+  --font-ui: var(--ff-jakarta), "Jakarta Stand-in", var(--ff-arabic), system-ui, sans-serif;
+}
+
+/* Headings and big figures. In `components`, so a size, weight or tracking
+   utility at the call site still wins. */
+@layer components {
+  .font-display {
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
 }
 
 /* The page gutter (R-037): ONE value that <main>, the top bar and every
    full-bleed bar (FilterShell, PageShell's strip, their skeletons) agree on.
-   16px on a phone — 48px of a 375px screen was gutter before any card
-   padded itself — and 24px from sm. Use `px-[var(--gutter)]` and
-   `mx-[calc(var(--gutter)*-1)]`; never a literal px-6 / -mx-6 pair again. */
+   Use `px-[var(--gutter)]` and `mx-[calc(var(--gutter)*-1)]`; never a literal
+   px-6 / -mx-6 pair. `--gap` is the space between cards. */
 :root {
-  --gutter: 1rem;
+  --gutter: 0.875rem;
+  --gap: 0.75rem;
 }
 @media (min-width: 40rem) {
   :root {
     --gutter: 1.5rem;
+    --gap: 1.25rem;
+  }
+}
+@media (min-width: 80rem) {
+  :root {
+    --gutter: 2rem;
   }
 }
 
@@ -383,20 +400,14 @@ body {
   }
 }
 
-/* Micro-label typography tokens — the two canonical uppercase kickers that
-   replaced ~11 near-duplicate `text-[10/11px] uppercase tracking-[…]` combos.
-   `text-eyebrow` = page/section kicker (10px / 0.18em); `text-label` =
-   table-header / field label (11px / 0.14em). Text color stays at the call
-   site (e.g. add `text-ink-3`). */
-.text-eyebrow {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-}
+/* Micro-labels: sentence case, bold and quiet; Studio has no uppercase
+   kickers. `text-eyebrow` = page/section kicker; `text-label` = table header /
+   field label. Text color stays at the call site (e.g. `text-ink-2`). */
+.text-eyebrow,
 .text-label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 /* Toasts clear the docked comment panel (R-086, 2026-11). At >= 1280px the
@@ -470,13 +481,13 @@ body:has([data-comment-dock]) [data-sonner-toaster][data-x-position="right"] {
   margin: 0.1rem 0;
 }
 .comment-body a {
-  color: var(--brand);
+  color: var(--module-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
   word-break: break-word;
 }
 .comment-body .cm-mention {
-  border-radius: 0.125rem;
+  border-radius: 0.375rem;
   background: var(--brand-soft);
   padding: 0 0.25rem;
   color: var(--ink);

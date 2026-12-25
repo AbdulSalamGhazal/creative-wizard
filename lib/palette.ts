@@ -7,8 +7,7 @@ import type { Rating } from "@/lib/rating";
  * Platform colors, as references to the CSS vars in app/globals.css so they
  * follow the active theme. Recharts and inline `style` both resolve `var(…)`
  * at paint time (SVG fill/stroke and DOM background alike), so a single source
- * drives every swatch. The two light themes override `--tiktok` / `--snapchat` /
- * `--google` (the hues that fail on white) — see the light-theme block in globals.css.
+ * drives every swatch in both themes.
  *
  * Meta was split into Instagram + Facebook — they are now two distinct
  * platforms everywhere in the system. Google was re-added in 2026-09 (see the
@@ -67,16 +66,16 @@ export const PLATFORMS_WITH_CREATIVES: readonly PlatformKey[] =
   ALL_PLATFORMS.filter((p) => p !== "google");
 
 export const PLATFORM_COLOR: Record<PlatformKey, string> = {
-  instagram: "var(--instagram)", // IG purple/magenta
-  facebook: "var(--facebook)", // FB blue
-  tiktok: "var(--tiktok)", // grey (dark on light themes)
-  snapchat: "var(--snapchat)", // yellow (darker gold on light themes)
-  google: "var(--google)", // red (darker red on light themes)
+  instagram: "var(--instagram)",
+  facebook: "var(--facebook)",
+  tiktok: "var(--tiktok)",
+  snapchat: "var(--snapchat)",
+  google: "var(--google)",
 };
 
 /**
  * Pacing DIRECTION colours (Budget verdicts): ahead is a dedicated blue,
- * behind follows the theme's warn amber — see docs/decisions/budget.md. The
+ * behind the warn amber — see docs/decisions/budget.md. The
  * CSS tokens, for Recharts fills and inline styles; class consumers use the
  * `text-/bg-ahead|behind` utilities mapped from the same vars.
  */
@@ -136,17 +135,17 @@ export function gradientFor(name: string): { from: string; to: string } {
  * Distinct palette for product slices in the product-mix donut. Same hash
  * trick as gradients, but flat colors that legibly contrast with the
  * platform palette (no blue/pink) so the two donuts read differently.
- * CSS-var references (theme-aware — darker on the light themes).
+ * CSS-var references (theme-aware).
  */
 const PRODUCT_COLORS = [
-  "var(--product-1)", // violet
-  "var(--product-2)", // pink
-  "var(--product-3)", // amber
-  "var(--product-4)", // emerald
-  "var(--product-5)", // sky
-  "var(--product-6)", // rose
-  "var(--product-7)", // cyan
-  "var(--product-8)", // lilac
+  "var(--product-1)",
+  "var(--product-2)",
+  "var(--product-3)",
+  "var(--product-4)",
+  "var(--product-5)",
+  "var(--product-6)",
+  "var(--product-7)",
+  "var(--product-8)",
 ];
 
 export function productColor(name: string): string {
@@ -165,22 +164,22 @@ export function swatchColor(name: string): string {
  * sets. Used for per-creative chart lines + KPI breakdown bars.
  */
 const SERIES_COLORS = [
-  "var(--series-1)", // blue
-  "var(--series-2)", // pink
-  "var(--series-3)", // emerald
-  "var(--series-4)", // amber
-  "var(--series-5)", // violet
-  "var(--series-6)", // orange
-  "var(--series-7)", // cyan
-  "var(--series-8)", // red
-  "var(--series-9)", // indigo
-  "var(--series-10)", // green
-  "var(--series-11)", // fuchsia
-  "var(--series-12)", // teal
-  "var(--series-13)", // light red
-  "var(--series-14)", // sky
-  "var(--series-15)", // lime
-  "var(--series-16)", // purple
+  "var(--series-1)",
+  "var(--series-2)",
+  "var(--series-3)",
+  "var(--series-4)",
+  "var(--series-5)",
+  "var(--series-6)",
+  "var(--series-7)",
+  "var(--series-8)",
+  "var(--series-9)",
+  "var(--series-10)",
+  "var(--series-11)",
+  "var(--series-12)",
+  "var(--series-13)",
+  "var(--series-14)",
+  "var(--series-15)",
+  "var(--series-16)",
 ];
 
 /** Color for the index-th item in an ordered set (cycles past 16). */
@@ -191,8 +190,7 @@ export function seriesColor(index: number): string {
 /**
  * One canonical color per funnel efficiency metric, shared by every funnel
  * surface (dashboard "Funnel rates" card, the /funnel rate tiles + trend chart)
- * so a metric reads the same everywhere. Theme-aware (series vars, darker on
- * light themes) and deliberately NONE of these is a platform hue — the old
+ * so a metric reads the same everywhere. Theme-aware (series vars) and deliberately NONE of these is a platform hue — the old
  * overview map used the Facebook blue for CPM and disagreed with /funnel on
  * CTR (violet vs blue) and VOC (amber vs emerald).
  */
@@ -205,21 +203,21 @@ export type FunnelMetric =
   | "purchaseRate"
   | "cvr";
 export const FUNNEL_METRIC_COLOR: Record<FunnelMetric, string> = {
-  cpm: "var(--series-4)", // amber
-  ctr: "var(--series-1)", // blue
-  voc: "var(--series-3)", // emerald
-  atcRate: "var(--series-7)", // cyan
-  apRate: "var(--series-2)", // pink
-  purchaseRate: "var(--series-6)", // orange
-  cvr: "var(--series-5)", // violet
+  cpm: "var(--series-4)",
+  ctr: "var(--series-1)",
+  voc: "var(--series-3)",
+  atcRate: "var(--series-7)",
+  apRate: "var(--series-2)",
+  purchaseRate: "var(--series-4)",
+  cvr: "var(--series-1)",
 };
 
 /** Fixed colors + labels for the creative types — keyed by `CreativeType`
  *  (lib/enums), so a new type fails to compile here until it has both. */
 export const TYPE_COLOR: Record<CreativeType, string> = {
-  video: "var(--type-video)", // sky
+  video: "var(--type-video)", // violet
   image: "var(--type-image)", // amber
-  slides: "var(--type-slides)", // violet
+  slides: "var(--type-slides)", // green
 };
 export const TYPE_LABEL: Record<CreativeType, string> = {
   video: "Video",

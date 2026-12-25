@@ -10,15 +10,15 @@ describe("brand colours", () => {
     for (const k of brandColorEnum) expect(BRAND_COLORS[k].token).toMatch(/^var\(--series-\d+\)$/);
   });
 
-  it("no swatch is a pacing verdict hue or red (series 1 blue, 4 amber, 8 red)", () => {
+  it("no swatch is a pacing verdict hue or red (series 2 blue, 6 amber, 9 red)", () => {
     const tokens = Object.values(BRAND_COLORS).map((c) => c.token);
-    for (const banned of ["var(--series-1)", "var(--series-4)", "var(--series-8)"]) {
+    for (const banned of ["var(--series-2)", "var(--series-6)", "var(--series-9)"]) {
       expect(tokens).not.toContain(banned);
     }
     // …and the verdict hues really are those series in the stylesheet.
     const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toMatch(/--series-1: #60a5fa/);
-    expect(css).toMatch(/--series-4: #fbbf24/);
+    expect(css).toMatch(/--series-2: #2f7bf6/);
+    expect(css).toMatch(/--series-6: #e79a1b/);
   });
 
   it("a chosen colour wins; an unset or unknown one derives a STABLE default from the id", () => {
@@ -26,7 +26,7 @@ describe("brand colours", () => {
     const d = brandColorKey({ id: "00000000-0000-0000-0000-000000000001", color: null });
     expect(brandColorEnum).toContain(d);
     expect(brandColorKey({ id: "00000000-0000-0000-0000-000000000001", color: "nope" })).toBe(d);
-    expect(brandColor({ id: "a", color: "pink" })).toBe("var(--series-2)");
+    expect(brandColor({ id: "a", color: "pink" })).toBe("var(--series-5)");
     expect(isBrandColorKey("pink")).toBe(true);
     expect(isBrandColorKey("red")).toBe(false);
   });

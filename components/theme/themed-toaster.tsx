@@ -3,18 +3,15 @@
 import { Toaster } from "sonner";
 import { useTheme } from "next-themes";
 
-/** The two light themes; everything else is one of the dark themes. */
-const LIGHT_THEMES = new Set(["frost", "paper"]);
-
 /**
- * Sonner toaster, driven by the active theme so its base surface matches:
- * "light" for frost/paper, "dark" for midnight/contrast. The custom
+ * Sonner toaster, driven by the active theme so its base surface matches. The
+ * custom
  * classNames use our semantic tokens, which re-tone automatically; the base
  * `theme` still matters for sonner's own defaults (close button, shadows).
  */
 export function ThemedToaster() {
   const { theme } = useTheme();
-  const sonnerTheme = theme && LIGHT_THEMES.has(theme) ? "light" : "dark";
+  const sonnerTheme = theme === "dark" ? "dark" : "light";
   return (
     <Toaster
       theme={sonnerTheme}

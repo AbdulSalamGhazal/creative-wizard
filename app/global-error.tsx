@@ -18,20 +18,17 @@ import { isRedactedServerError, looksLikeDbError } from "@/lib/error-copy";
  * R-039 (2026-11-07): the calm "couldn't reach the data" copy the dashboard
  * boundary has was unreachable for the commonest outage, which fails HERE —
  * so this uses the same heuristic, and takes a redacted production server
- * error as a data blip too. And it follows the theme: light for Frost and
- * Paper (the theme class on the page it replaces), else the system's scheme — not a
- * near-black page with Midnight's pink button for everyone.
+ * error as a data blip too. And it follows the
+ * theme class on the page it replaces, else the system's scheme.
  */
-const LIGHT_THEMES = new Set(["frost", "paper"]);
-
-/** Midnight / Paper values from app/globals.css, inlined (no CSS here). */
+/** Studio light / dark values from app/globals.css, inlined (no CSS here). */
 const STYLE = `
-.ge { --bg:#0a0812; --ink:#f2ebe5; --ink2:#a8a2b5; --line:#2a2638; }
-@media (prefers-color-scheme: light) {
-  .ge:not([data-theme]) { --bg:#f7f3ea; --ink:#2b2620; --ink2:#595246; --line:#d2c9b3; }
+.ge { --bg:#f4f5f7; --ink:#16181d; --ink2:#646b78; --line:#d5d9e1; }
+@media (prefers-color-scheme: dark) {
+  .ge:not([data-theme]) { --bg:#111318; --ink:#f2f3f5; --ink2:#a3aab8; --line:#3a404c; }
 }
-.ge[data-theme="light"] { --bg:#f7f3ea; --ink:#2b2620; --ink2:#595246; --line:#d2c9b3; }
-.ge[data-theme="dark"] { --bg:#0a0812; --ink:#f2ebe5; --ink2:#a8a2b5; --line:#2a2638; }
+.ge[data-theme="light"] { --bg:#f4f5f7; --ink:#16181d; --ink2:#646b78; --line:#d5d9e1; }
+.ge[data-theme="dark"] { --bg:#111318; --ink:#f2f3f5; --ink2:#a3aab8; --line:#3a404c; }
 `;
 
 export default function GlobalError({
@@ -46,8 +43,8 @@ export default function GlobalError({
   const [scheme] = useState<"light" | "dark" | undefined>(() => {
     if (typeof document === "undefined") return undefined;
     const cls = document.documentElement.classList;
-    if ([...LIGHT_THEMES].some((t) => cls.contains(t))) return "light";
-    if (cls.contains("midnight") || cls.contains("contrast")) return "dark";
+    if (cls.contains("light")) return "light";
+    if (cls.contains("dark")) return "dark";
     return undefined;
   });
   useEffect(() => {
@@ -92,8 +89,7 @@ export default function GlobalError({
             style={{
               marginTop: 20,
               padding: "8px 16px",
-              borderRadius: 8,
-              // Neutral on every theme — the brand pink belonged to Midnight.
+              borderRadius: 12,
               border: "1px solid var(--line)",
               background: "transparent",
               color: "var(--ink)",
