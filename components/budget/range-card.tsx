@@ -171,7 +171,7 @@ function Facts({
   if (state !== "live") return null;
   const off = projected === null ? null : variancePct(projected, plan);
   return (
-    <div className="mt-4 grid grid-cols-3 gap-2">
+    <div className="mt-4 grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-1.5 [&>*]:px-2">
       <FactTile label="Expected so far">{expected}</FactTile>
       <FactTile label="Projected">{projected === null ? "—" : fmt(projected)}</FactTile>
       <FactTile label="Projected vs plan">
