@@ -62,12 +62,12 @@ Header: Authorization: Bearer YOUR_TOKEN`,
 export function ConnectClaude() {
   return (
     <Panel>
-      <h2 className="text-sm font-medium text-ink">Connect Claude</h2>
+      <h2 className="text-base font-bold tracking-tight text-ink">Connect Claude</h2>
       <ol className="mt-3 space-y-3">
         <Step n={1}>
           <p>In Claude, open Settings → Connectors and add a custom connector with this address:</p>
           <div className="mt-1.5 flex min-w-0 items-center gap-2">
-            <code className="min-w-0 truncate rounded-md border border-line bg-surface-2 px-2 py-1 font-code text-xs text-ink">
+            <code className="min-w-0 truncate rounded-md bg-surface-2 px-3 py-1.5 font-code text-xs text-ink">
               {MCP_URL}
             </code>
             <CopyButton label="the address" text={MCP_URL} />
@@ -85,7 +85,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
     <li className="flex gap-3 text-sm text-ink-2">
       <span
         aria-hidden
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-medium tabular-nums text-ink"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-module-soft-2 text-xs font-bold tabular-nums text-module-ink"
       >
         {n}
       </span>
@@ -104,11 +104,11 @@ export function TokenSnippets() {
       {SNIPPETS.map((s) => (
         <div key={s.label} className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-medium text-ink">{s.label}</h3>
+            <h3 className="text-sm font-semibold text-ink">{s.label}</h3>
             <CopyButton label={s.label} text={s.code} />
           </div>
           {s.hint && <p className="text-xs text-ink-2">{s.hint}</p>}
-          <pre className="overflow-x-auto rounded-md border border-line bg-surface-2 p-3 text-[11px] leading-relaxed text-ink-2">
+          <pre className="overflow-x-auto rounded-md bg-surface-2 p-3 text-[11px] leading-relaxed text-ink-2">
             <code>{s.code}</code>
           </pre>
         </div>

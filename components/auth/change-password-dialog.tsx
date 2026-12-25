@@ -12,7 +12,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Callout } from "@/components/ui/callout";
+import { Field } from "@/components/ui/field";
 import { changePassword } from "@/app/actions/session";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
@@ -81,8 +82,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="cp-current">Current password</Label>
+          <Field label="Current password" htmlFor="cp-current">
             <Input
               id="cp-current"
               type="password"
@@ -91,9 +91,8 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
               autoComplete="current-password"
               required
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="cp-new">New password</Label>
+          </Field>
+          <Field label="New password" htmlFor="cp-new">
             <Input
               id="cp-new"
               type="password"
@@ -103,9 +102,8 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
               minLength={8}
               required
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="cp-confirm">Confirm new password</Label>
+          </Field>
+          <Field label="Confirm new password" htmlFor="cp-confirm">
             <Input
               id="cp-confirm"
               type="password"
@@ -115,10 +113,10 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
               minLength={8}
               required
             />
-          </div>
-          {error && <div className="rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-ink">{error}</div>}
+          </Field>
+          {error && <Callout role="alert">{error}</Callout>}
           {success && (
-            <p className="text-[11px] text-pos">
+            <p className="text-xs font-medium text-pos">
               Password updated. Use the new password next time you sign in.
             </p>
           )}

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import { AuthBrandHeader } from "@/components/auth/auth-brand-header";
 import { Button } from "@/components/ui/button";
 import { decideOauthConsent } from "@/app/actions/oauth";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
-import { panelClass } from "@/components/ui/panel";
+import { Callout } from "@/components/ui/callout";
 
 /**
  * Allow / Deny. Deliberately plain: it names the app, the account it would act
@@ -61,43 +62,39 @@ export function ConsentForm({
   }
 
   return (
-    <div className={`w-full ${panelClass()}`}>
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 rounded-md border border-line bg-surface-2 p-2 text-ink-2">
-          <ShieldCheck className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-sm font-medium text-ink">
-            Connect <span className="text-brand">{clientName}</span> to Wizard?
-          </h1>
-          <p className="mt-1 text-xs text-ink-2">
-            It will read Wizard analytics as{" "}
-            <span className="text-ink">{userName}</span> ({userEmail}) — the same
-            brands and data you can see, and nothing more.
-          </p>
-        </div>
+    <div className="w-full max-w-[380px] space-y-4 rounded-xl bg-surface p-6 shadow-2 sm:p-[30px]">
+      <AuthBrandHeader />
+      <div>
+        <h1 className="break-words font-display text-xl leading-tight">
+          Connect <span className="text-module-ink">{clientName}</span> to Wizard?
+        </h1>
+        <p className="mt-1 break-words text-sm text-ink-2">
+          It will read Wizard analytics as{" "}
+          <span className="font-semibold text-ink">{userName}</span> ({userEmail}) — the same brands
+          and data you can see, and nothing more.
+        </p>
       </div>
 
-      <ul className="mt-4 space-y-1.5 rounded-md border border-line bg-surface-2 p-3 text-xs text-ink-2">
-        <li>• Read-only: it cannot change, upload or delete anything.</li>
-        <li>• Limited to your brands and your permissions.</li>
-        <li>
-          • You can disconnect it any time on{" "}
-          <span className="text-ink">Account → Connect your AI</span>.
-        </li>
+      <ul className="space-y-2 rounded-md bg-surface-2 p-3 text-[13px] text-ink-2">
+        <Assurance>Read-only: it cannot change, upload or delete anything.</Assurance>
+        <Assurance>Limited to your brands and your permissions.</Assurance>
+        <Assurance>
+          You can disconnect it any time on{" "}
+          <span className="font-semibold text-ink">Account → Connect your AI</span>.
+        </Assurance>
       </ul>
 
       {error && (
-        <p className="mt-3 rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-neg">
+        <Callout role="alert" className="text-sm font-semibold text-neg">
           {error}
-        </p>
+        </Callout>
       )}
 
-      <div className="mt-4 flex items-center justify-end gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
+          variant="outline"
+          size="lg"
           disabled={busy !== null}
           onClick={() => void decide("deny")}
         >
@@ -105,7 +102,7 @@ export function ConsentForm({
         </Button>
         <Button
           type="button"
-          size="sm"
+          size="lg"
           disabled={busy !== null}
           onClick={() => void decide("allow")}
         >
@@ -113,9 +110,18 @@ export function ConsentForm({
         </Button>
       </div>
 
-      <p className="mt-3 text-[11px] text-ink-3">
+      <p className="break-words text-center text-xs text-ink-2">
         You’ll be returned to <span className="font-code">{host}</span>.
       </p>
     </div>
+  );
+}
+
+function Assurance({ children }: { children: ReactNode }) {
+  return (
+    <li className="flex gap-2">
+      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pos" aria-hidden />
+      <span>{children}</span>
+    </li>
   );
 }

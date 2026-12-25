@@ -12,17 +12,22 @@ export default function ActivityLoading() {
   return (
     <PageShell width="admin">
       <HeaderSkeleton right />
-      <Skeleton className="h-12 w-full rounded-lg" />
+      <div className="flex flex-wrap items-center gap-2">
+        <Skeleton className="h-9 w-full rounded-full sm:w-72" />
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-9 w-24 rounded-full" />
+        ))}
+      </div>
       <div className="space-y-4">
         {[3, 1, 2].map((rows, i) => (
-          <div key={i} className="space-y-1.5">
-            <Skeleton className="h-3 w-16" />
+          <div key={i} className="space-y-2">
+            <Skeleton className="h-4 w-20" />
             <div className={panelClass({ padding: "none" })}>
-              <div className="px-3 pt-2.5 pb-1">
+              <div className="px-4 pt-3 pb-1">
                 <Skeleton className="h-4 w-48" />
               </div>
               {Array.from({ length: rows }).map((_, j) => (
-                <div key={j} className="flex gap-3 px-3 py-3">
+                <div key={j} className="flex gap-3 px-4 py-3">
                   <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
                   <div className="flex-1 space-y-2">
                     <Skeleton className="h-3 w-40" />

@@ -182,10 +182,10 @@ export function UserMenu({ user, toastScope }: Props) {
               <UserAvatar name={user.name} src={user.avatarUrl} size="lg" />
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-ink truncate">{user.name}</span>
-                <span className="text-ink-3 text-[11px] font-mono truncate">
+                <span className="text-ink-2 text-[11px] font-mono truncate">
                   {user.email}
                 </span>
-                <span className="text-ink-3 text-eyebrow mt-0.5">{user.role}</span>
+                <span className="text-ink-2 text-eyebrow mt-0.5">{user.role}</span>
               </div>
             </div>
           </DropdownMenuLabel>
@@ -249,12 +249,12 @@ export function UserMenu({ user, toastScope }: Props) {
             <DropdownMenuSubTrigger>
               <Bell className="w-3.5 h-3.5" />
               Notifications
-              <span className="ml-auto text-[11px] text-ink-3">
+              <span className="ml-auto text-[11px] text-ink-2">
                 {TOAST_SCOPE_LABEL[scope]}
               </span>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-60" data-screenshot-exclude>
-              <DropdownMenuLabel className="text-ink-3 text-eyebrow font-normal">
+              <DropdownMenuLabel className="text-ink-2 text-eyebrow font-normal">
                 Toasts
               </DropdownMenuLabel>
               <DropdownMenuRadioGroup value={scope} onValueChange={changeScope}>
@@ -266,7 +266,7 @@ export function UserMenu({ user, toastScope }: Props) {
                   >
                     <span className="flex flex-col gap-0.5">
                       <span>{TOAST_SCOPE_LABEL[value]}</span>
-                      <span className="text-[11px] text-ink-3">
+                      <span className="text-[11px] text-ink-2">
                         {TOAST_SCOPE_HINT[value]}
                       </span>
                     </span>
@@ -283,7 +283,7 @@ export function UserMenu({ user, toastScope }: Props) {
             <DropdownMenuSubTrigger>
               <Palette className="w-3.5 h-3.5" />
               Theme
-              <span className="ml-auto text-[11px] text-ink-3">{currentTheme}</span>
+              <span className="ml-auto text-[11px] text-ink-2">{currentTheme}</span>
             </DropdownMenuSubTrigger>
             {/* SubContent is portaled separately — exclude it from captures. */}
             <DropdownMenuSubContent className="w-48" data-screenshot-exclude>

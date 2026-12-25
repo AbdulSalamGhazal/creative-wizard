@@ -45,6 +45,9 @@ import type {
   NotificationTab,
 } from "@/db/queries/notifications";
 import { EmptyState } from "@/components/ui/empty-state";
+import { DayHeading } from "@/components/activity/day-heading";
+import { pillClass } from "@/components/filters/filter-pill";
+import { panelClass } from "@/components/ui/panel";
 
 /**
  * The /notifications surface: tabs, category chips, search, the paginated
@@ -217,9 +220,9 @@ export function NotificationCenter({
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-surface shadow-1 px-3 py-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1 basis-full sm:max-w-xs sm:basis-auto">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -232,7 +235,7 @@ export function NotificationCenter({
             }}
             onBlur={() => search.trim() !== q && submitSearch(search)}
             placeholder="Search notifications"
-            className="h-8 pl-8"
+            className="h-9 rounded-full border-line bg-surface pl-9"
             aria-label="Search notifications"
           />
         </div>
@@ -247,12 +250,7 @@ export function NotificationCenter({
                 type="button"
                 onClick={() => toggleCategory(category)}
                 aria-pressed={on}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
-                  on
-                    ? "border-brand bg-brand-soft text-ink"
-                    : "border-line text-ink-3 hover:text-ink",
-                )}
+                className={pillClass(on)}
               >
                 {CATEGORY_LABEL[category]}
               </button>
@@ -268,9 +266,9 @@ export function NotificationCenter({
       ) : (
         <div className="space-y-4">
           {days.map((day) => (
-            <section key={day.day} className="space-y-1.5">
-              <h3 className="text-label text-ink-3">{day.label}</h3>
-              <ul className="divide-y divide-line rounded-lg bg-surface shadow-1">
+            <section key={day.day} className="space-y-2">
+              <DayHeading label={day.label} />
+              <ul className={cn(panelClass({ padding: "none" }), "divide-y divide-line overflow-hidden")}>
                 {day.items.map((item) => {
                   const first = item.rows[0]!;
                   const isOpen = expanded.has(item.key);
@@ -288,7 +286,7 @@ export function NotificationCenter({
                     );
                   }
                   return (
-                    <li key={item.key} className="px-3 py-2">
+                    <li key={item.key} className="px-4 py-2.5">
                       {/* ONE row for a run of updates on the same thing. The
                           count is the point — five lines saying "Sara
                           commented" tell you less than one saying five. */}
@@ -320,12 +318,12 @@ export function NotificationCenter({
                             )}
                           </span>
                           {unreadInGroup.length > 0 && (
-                            <span className="tabular-nums rounded-full bg-brand px-1.5 text-[10px] leading-4 text-primary-foreground">
+                            <span className="tabular-nums rounded-full bg-module px-1.5 text-[10px] leading-4 text-on-module">
                               {unreadInGroup.length}
                             </span>
                           )}
                         </button>
-                        <span className="text-[11px] text-ink-3">
+                        <span className="text-xs text-ink-2">
                           {relativeTime(first.createdAt)}
                         </span>
                         {/* Mark-read acts on the GROUP: the collapse is the row
@@ -423,9 +421,9 @@ function NotificationRow({
   return (
     <div
       className={cn(
-        "group/row flex gap-3 px-3 py-3",
-        nested && "pl-6",
-        unreadRow && "bg-brand-soft/30",
+        "group/row flex gap-3 px-4 py-3",
+        nested && "pl-8",
+        unreadRow && "bg-module-soft/50",
       )}
     >
       {/* Who it was — the shared avatar (photo, or initials in their own
@@ -440,7 +438,7 @@ function NotificationRow({
       </span>
 
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-ink-3">
+        <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-2">
           <span className="sr-only">{CATEGORY_LABEL[category]} · </span>
           <bdi>{actor ?? "System"}</bdi>
           <span aria-hidden>·</span>
@@ -464,7 +462,7 @@ function NotificationRow({
         </button>
         {row.body && (
           // The comment itself, in its OWN direction.
-          <p dir="auto" className="mt-0.5 line-clamp-2 text-xs text-ink-3">
+          <p dir="auto" className="mt-0.5 line-clamp-2 text-xs text-ink-2">
             {row.body}
           </p>
         )}

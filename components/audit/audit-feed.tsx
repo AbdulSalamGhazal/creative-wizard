@@ -1,34 +1,6 @@
 import Link from "@/components/nav/link";
-import {
-  Building2,
-  ChevronDown,
-  Clock,
-  Coins,
-  Palette,
-  GitBranch,
-  Images,
-  Layers3,
-  Link2,
-  ListFilter,
-  LogIn,
-  LogOut,
-  Package,
-  ShieldAlert,
-  SlidersHorizontal,
-  Tags as AnglesIcon,
-  Trash2,
-  Upload,
-  UserCheck,
-  UserMinus,
-  UserPlus,
-  UserX,
-  Users,
-} from "lucide-react";
-import {
-  auditLabel,
-  type AuditAction,
-  type AuditEntityType,
-} from "@/lib/audit";
+import { ArrowRight, ChevronDown, Lock, Zap } from "lucide-react";
+import { auditLabel, type AuditEntityType } from "@/lib/audit";
 import type { AuditFeedRow } from "@/db/queries/audit";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -36,12 +8,15 @@ import { int, relativeTime } from "@/lib/format";
 import { auditTime, groupAudit } from "@/lib/audit-groups";
 import { cn } from "@/lib/utils";
 import { metaSummary } from "@/lib/audit-summary";
-import { Chip } from "@/components/ui/chip";
+import { Chip, type ChipTone } from "@/components/ui/chip";
+import { DayHeading } from "@/components/activity/day-heading";
 
 /**
- * The audit log's lines (/admin/audit): by day, each with its exact time, and
- * a run of the same thing by the same person in ONE line that opens
- * (`groupAudit`). `meta` is a single muted line (`metaSummary`).
+ * The audit log's lines (/admin/audit), inside the page's one card: by day,
+ * each line its exact time, who, what they did to which thing, and its
+ * category. A run of the same thing by the same person is ONE line that opens
+ * (`groupAudit`). `meta` is a single muted line (`metaSummary`). A failed
+ * sign-in is tinted: it is the one line nobody should read past.
  */
 
 interface Props {
@@ -50,6 +25,11 @@ interface Props {
   filtered?: boolean;
   /** Today in KSA, from the server. */
   today: string;
+  /** What each category is called on the page. */
+  labels: Record<AuditEntityType, string>;
+  /** The first / last day may go on past this page, so its count isn't shown. */
+  cutTop: boolean;
+  cutEnd: boolean;
 }
 
 function entityHref(row: AuditFeedRow): string | null {
@@ -81,76 +61,21 @@ function entityHref(row: AuditFeedRow): string | null {
   }
 }
 
-function ActionIcon({ action }: { action: AuditAction }) {
-  const map: Partial<Record<AuditAction, React.ComponentType<{ className?: string }>>> = {
-    "creative.create": Images,
-    "creative.update": Images,
-    "creative.notes_update": Images,
-    "exclusion.exclude": Trash2,
-    "exclusion.include": GitBranch,
-    "upload.commit": Upload,
-    "upload.rollback": GitBranch,
-    "product.create": Package,
-    "product.archive": Package,
-    "product.restore": Package,
-    "landing_page.create": Link2,
-    "landing_page.update": Link2,
-    "landing_page.delete": Link2,
-    "user.invite": UserPlus,
-    "user.role_change": Users,
-    "user.permissions_update": Users,
-    "user.password_reset": ShieldAlert,
-    "user.deactivate": UserX,
-    "user.reactivate": UserCheck,
-    "user.remove": UserMinus,
-    "user.sessions_end": LogOut,
-    "mapping.add": Layers3,
-    "mapping.copy": Layers3,
-    "mapping.remove": Layers3,
-    "angle.create": AnglesIcon,
-    "angle.rename": AnglesIcon,
-    "angle.delete": AnglesIcon,
-    "rating.update": SlidersHorizontal,
-    "auth.signin": LogIn,
-    "auth.signin_failed": ShieldAlert,
-    "auth.signout": LogOut,
-    "auth.signout_everywhere": LogOut,
-    "auth.password_change": ShieldAlert,
-    "account.create": Building2,
-    "account.rename": Building2,
-    "account.delete": Building2,
-    "account.window_update": Clock,
-    "account.rate_update": Coins,
-    "account.style_update": Palette,
-  };
-  const Icon = map[action] ?? ListFilter;
-  return <Icon className="w-3.5 h-3.5" />;
-}
+const CATEGORY_TONE: Partial<Record<AuditEntityType, ChipTone>> = {
+  creative: "pos",
+  upload: "brand",
+  budget: "info",
+  store: "warn",
+  exclusion: "warn",
+};
 
-function categoryColor(category: AuditEntityType): string {
-  switch (category) {
-    case "creative":
-      return "border-transparent text-brand bg-brand/15";
-    case "upload":
-      return "border-transparent text-pos bg-pos/15";
-    case "exclusion":
-      return "border-transparent text-warn bg-warn/20";
-    case "user":
-      return "border-line-2 text-ink-2 bg-surface-2";
-    case "product":
-      return "border-line-2 text-ink-2 bg-surface-2";
-    case "mapping":
-      return "border-line-2 text-ink-3 bg-surface-2";
-    case "auth":
-      return "border-line-2 text-ink-3 bg-surface-2";
-    case "account":
-      return "border-transparent text-brand bg-brand/15";
-    default:
-      return "border-line-2 text-ink-3 bg-surface-2";
-  }
-}
+const failedSignIn = (row: AuditFeedRow) => row.action === "auth.signin_failed";
 
-export function AuditFeed({ rows, filtered = false, today }: Props) {
+/** "Edited a budget" → "edited a budget", after the person's name. */
+const midSentence = (label: string) =>
+  /^[A-Z][a-z]/.test(label) ? label[0]!.toLowerCase() + label.slice(1) : label;
+
+export function AuditFeed({ rows, filtered = false, today, labels, cutTop, cutEnd }: Props) {
   if (rows.length === 0) {
     return filtered ? (
       <EmptyState title="No activity matches." kind="filters" />
@@ -159,51 +84,86 @@ export function AuditFeed({ rows, filtered = false, today }: Props) {
     );
   }
 
+  const days = groupAudit(rows, today);
   return (
-    <div className="space-y-5">
-      {groupAudit(rows, today).map((day) => (
-        <section key={day.runs[0]!.rows[0]!.id} aria-label={day.label}>
-          <h2 className="mb-1.5 text-xs font-medium text-ink-2">{day.label}</h2>
-          <ol className="space-y-1">
-            {day.runs.map(({ rows: run }) => (
-              <li key={run[0]!.id}>
-                {run.length === 1 ? <Line row={run[0]!} /> : <Fold rows={run} />}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
+    <div className="@container space-y-5">
+      {days.map((day, i) => {
+        const n = day.runs.reduce((sum, r) => sum + r.rows.length, 0);
+        const cut = (i === 0 && cutTop) || (i === days.length - 1 && cutEnd);
+        return (
+          <section key={day.runs[0]!.rows[0]!.id} aria-label={day.label}>
+            <DayHeading
+              label={day.label}
+              count={cut ? undefined : `${int(n)} action${n === 1 ? "" : "s"}`}
+            />
+            <ol className="mt-1.5">
+              {day.runs.map(({ rows: run }) => (
+                <li key={run[0]!.id}>
+                  {run.length === 1 ? (
+                    <Line row={run[0]!} labels={labels} />
+                  ) : (
+                    <Fold rows={run} labels={labels} />
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })}
     </div>
   );
 }
 
+// Time · who · what · category; a NARROW card (a phone, a docked comment
+// panel) drops the category under the line.
 const LINE =
-  "@container flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border border-line bg-surface px-3 py-2.5 transition-colors hover:bg-surface-2/50";
+  "grid grid-cols-[2.75rem_2rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 rounded-md px-2 py-2.5 transition-colors @2xl:grid-cols-[3rem_2rem_minmax(0,1fr)_auto] @2xl:items-center @2xl:px-3";
+const END = "col-start-3 flex flex-wrap items-center gap-1.5 @2xl:col-start-4 @2xl:justify-end";
+const TIME = "pt-1.5 text-xs font-semibold tabular-nums text-ink-2 @2xl:pt-0";
 
 /** A run of one thing by one person: how many, when, and every line inside. */
-function Fold({ rows }: { rows: AuditFeedRow[] }) {
+function Fold({ rows, labels }: { rows: AuditFeedRow[]; labels: Props["labels"] }) {
   const newest = rows[0]!;
   const oldest = rows[rows.length - 1]!;
   return (
     <details className="group">
-      <summary className={cn(LINE, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
-        <Actor row={newest} />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 @max-[28rem]:order-last @max-[28rem]:basis-full">
-          <ActionChip row={newest} />
-          <span className="text-xs font-medium tabular-nums text-ink">{int(rows.length)}×</span>
-          <ChevronDown
-            className="h-3.5 w-3.5 text-ink-3 transition-transform group-open:rotate-180"
-            aria-hidden
-          />
+      <summary
+        className={cn(
+          LINE,
+          failedSignIn(newest) ? "bg-neg/10 hover:bg-neg/15" : "hover:bg-surface-2",
+          "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+        )}
+      >
+        <Time row={newest} />
+        <Who row={newest} />
+        <div className="min-w-0 text-sm">
+          <Sentence row={newest} />
+          <div className="mt-0.5 text-xs tabular-nums text-ink-2">
+            {auditTime(oldest.at)} – {auditTime(newest.at)}
+          </div>
         </div>
-        <span className="ml-auto shrink-0 text-[11px] tabular-nums text-ink-2">
-          {auditTime(oldest.at)} – {auditTime(newest.at)}
+        <span className={END}>
+          <Chip tone="outline" className="tabular-nums">
+            <ChevronDown className="transition-transform group-open:rotate-180" aria-hidden />
+            {int(rows.length)} times
+          </Chip>
+          <Category row={newest} labels={labels} />
         </span>
       </summary>
-      <ol className="ml-4 mt-1 space-y-1 border-l border-line pl-3">
+      <ol className="mb-1.5 ml-6 border-l-2 border-line pl-3 @2xl:ml-28">
         {rows.map((row) => (
-          <li key={row.id}>
-            <Line row={row} inFold />
+          <li key={row.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3 py-1.5 text-[13px]">
+            <time
+              className="font-semibold tabular-nums text-ink-2"
+              dateTime={row.at.toISOString()}
+              title={relativeTime(row.at)}
+            >
+              {auditTime(row.at)}
+            </time>
+            <div className="min-w-0">
+              {row.entityLabel ? <Thing row={row} /> : auditLabel(row.action)}
+              <Detail row={row} />
+            </div>
           </li>
         ))}
       </ol>
@@ -211,85 +171,108 @@ function Fold({ rows }: { rows: AuditFeedRow[] }) {
   );
 }
 
-function Line({ row, inFold = false }: { row: AuditFeedRow; inFold?: boolean }) {
-  const href = entityHref(row);
-  const summary = metaSummary(row);
+function Line({ row, labels }: { row: AuditFeedRow; labels: Props["labels"] }) {
   return (
-    <div className={LINE}>
-      {!inFold && <Actor row={row} />}
-      {/* A NARROW row (a phone, a docked comment panel) drops the action line
-          under the actor and the time: three columns left it 98px. Inside a
-          fold there is no actor, so it stays on the first line. */}
-      <div
-        className={cn(
-          "min-w-0 flex-1",
-          !inFold && "@max-[28rem]:order-last @max-[28rem]:basis-full",
-        )}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          {!inFold && <ActionChip row={row} />}
-          {row.entityLabel ? (
-            href ? (
-              <Link
-                prefetch="intent"
-                href={href}
-                className="max-w-full truncate font-mono text-xs text-ink transition-colors hover:text-brand"
-              >
-                {row.entityLabel}
-              </Link>
-            ) : (
-              <span className="max-w-full truncate font-mono text-xs text-ink-2">{row.entityLabel}</span>
-            )
-          ) : (
-            inFold && <ActionChip row={row} />
-          )}
-        </div>
-        {summary && summary !== row.entityLabel && <div className="mt-0.5 break-words text-[11px] text-ink-2">{summary}</div>}
+    <div className={cn(LINE, failedSignIn(row) ? "bg-neg/10" : "hover:bg-surface-2")}>
+      <Time row={row} />
+      <Who row={row} />
+      <div className="min-w-0 text-sm">
+        <Sentence row={row} thing />
+        <Detail row={row} />
       </div>
-      <time
-        className="ml-auto shrink-0 text-[11px] tabular-nums text-ink-2"
-        dateTime={row.at.toISOString()}
-        title={relativeTime(row.at)}
-      >
-        {auditTime(row.at)}
-      </time>
+      <span className={END}>
+        <Category row={row} labels={labels} />
+      </span>
     </div>
   );
 }
 
-function ActionChip({ row }: { row: AuditFeedRow }) {
+function Time({ row }: { row: AuditFeedRow }) {
   return (
-    // One line, always: in a phone's narrow column the chip shrank and broke
-    // "Deleted a / view" out of its border (W3).
-    <Chip
-      className={`inline-flex shrink-0 whitespace-nowrap ${categoryColor(row.entityType as AuditEntityType)}`}
+    <time className={TIME} dateTime={row.at.toISOString()} title={relativeTime(row.at)}>
+      {auditTime(row.at)}
+    </time>
+  );
+}
+
+/** "Omar Haddad edited a budget · November": who, what, and the thing itself. */
+function Sentence({ row, thing = false }: { row: AuditFeedRow; thing?: boolean }) {
+  const label = auditLabel(row.action);
+  return (
+    <div className="break-words text-ink">
+      {row.actor ? (
+        <>
+          <bdi className="font-bold" title={row.actor.email}>
+            {row.actor.name || row.actor.email}
+          </bdi>{" "}
+          {midSentence(label)}
+        </>
+      ) : (
+        label
+      )}
+      {thing && row.entityLabel && (
+        <>
+          {" · "}
+          <Thing row={row} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** What it was done to, linked to its page when it still has one. */
+function Thing({ row }: { row: AuditFeedRow }) {
+  const href = entityHref(row);
+  if (!href) return <bdi className="break-words font-semibold text-ink">{row.entityLabel}</bdi>;
+  return (
+    <Link
+      prefetch="intent"
+      href={href}
+      className="break-words font-bold text-module-ink hover:underline"
     >
-      <ActionIcon action={row.action} />
-      {auditLabel(row.action)}
+      <bdi>{row.entityLabel}</bdi>
+      <ArrowRight className="ml-1 inline h-3 w-3 align-[-1px]" aria-hidden />
+    </Link>
+  );
+}
+
+function Detail({ row }: { row: AuditFeedRow }) {
+  const summary = metaSummary(row);
+  if (!summary || summary === row.entityLabel) return null;
+  return <div className="mt-0.5 break-words text-xs tabular-nums text-ink-2">{summary}</div>;
+}
+
+function Category({ row, labels }: { row: AuditFeedRow; labels: Props["labels"] }) {
+  const type = row.entityType as AuditEntityType;
+  return (
+    <Chip
+      tone={failedSignIn(row) ? "neg" : (CATEGORY_TONE[type] ?? "neutral")}
+      className="inline-flex shrink-0 whitespace-nowrap"
+    >
+      {labels[type] ?? row.entityType}
     </Chip>
   );
 }
 
-function Actor({ row }: { row: AuditFeedRow }) {
-  if (!row.actor) {
+/** THE avatar (W3-4), or a tile for a line nobody signed in for. */
+function Who({ row }: { row: AuditFeedRow }) {
+  if (row.actor) {
     return (
-      <div className="flex shrink-0 items-center gap-2">
-        <div
-          className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-line text-[10px] text-ink-2"
-          aria-hidden
-          title="Nobody signed in"
-        >
-          ?
-        </div>
-        <div className="text-xs text-ink-2">System</div>
-      </div>
+      <UserAvatar name={row.actor.name || row.actor.email} src={row.actor.avatarUrl} size="lg" />
     );
   }
+  const failed = failedSignIn(row);
+  const Icon = failed ? Lock : Zap;
   return (
-    <div className="flex shrink-0 items-center gap-2" title={row.actor.email}>
-      {/* THE avatar (W3-4): photo, else the house initials + colour. */}
-      <UserAvatar name={row.actor.name || row.actor.email} src={row.actor.avatarUrl} size="sm" />
-      <div className="text-xs text-ink">{row.actor.name || row.actor.email}</div>
-    </div>
+    <span
+      title="Nobody signed in"
+      className={cn(
+        "flex h-8 w-8 items-center justify-center rounded-full",
+        failed ? "bg-neg/15 text-neg" : "bg-surface-3 text-ink-2",
+      )}
+    >
+      <Icon className="h-4 w-4" aria-hidden />
+      <span className="sr-only">Nobody signed in</span>
+    </span>
   );
 }

@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { AUTHORIZE_PATH } from "@/lib/oauth";
 import { readAuthorizeParams, resolveAuthorizeRequest } from "@/lib/oauth-authorize";
 import { ConsentForm } from "@/components/account/oauth-consent-form";
+import { Callout } from "@/components/ui/callout";
 import { AuthBrandHeader } from "@/components/auth/auth-brand-header";
 
 export const dynamic = "force-dynamic";
@@ -43,34 +44,28 @@ export default async function OauthConsentPage({
 
   if (check.kind !== "ok") {
     return (
-      <div className="w-full max-w-sm space-y-6">
-      <AuthBrandHeader />
-      <div className="w-full rounded-lg bg-neg/10 p-4">
-        <h1 className="text-sm font-medium text-ink">This request can’t be approved</h1>
-        <p className="mt-2 text-xs text-ink-2">
+      <div className="w-full max-w-[380px] space-y-4 rounded-xl bg-surface p-6 shadow-2 sm:p-[30px]">
+        <AuthBrandHeader />
+        <h1 className="font-display text-xl leading-tight">This request can’t be approved</h1>
+        <Callout className="text-sm">
           {check.kind === "page_error" ? check.detail : check.description}
+        </Callout>
+        <p className="text-xs text-ink-2">
+          Nothing was shared. Start the connection again from the app you were connecting.
         </p>
-        <p className="mt-2 text-[11px] text-ink-3">
-          Nothing was shared. Start the connection again from the app you were
-          connecting.
-        </p>
-      </div>
       </div>
     );
   }
 
-  // The sign-in page's brand block and width (R-109): an unbranded card is
+  // The sign-in page's card, brand row and width (R-109): an unbranded card is
   // exactly the moment a person needs to recognise whose app is asking.
   return (
-    <div className="w-full max-w-sm space-y-6">
-      <AuthBrandHeader />
-      <ConsentForm
-        query={query.toString()}
-        clientName={check.client.clientName}
-        userEmail={me.email}
-        userName={me.name}
-        redirectUri={params.redirectUri}
-      />
-    </div>
+    <ConsentForm
+      query={query.toString()}
+      clientName={check.client.clientName}
+      userEmail={me.email}
+      userName={me.name}
+      redirectUri={params.redirectUri}
+    />
   );
 }

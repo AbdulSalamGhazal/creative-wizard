@@ -19,16 +19,16 @@ export async function BrandSetupList() {
   );
   if (steps.length === 0) return null;
   return (
-    <Panel padding="none">
-      <h2 className="border-b border-line px-4 py-2.5 text-sm font-medium text-ink">
+    <Panel padding="none" className="overflow-hidden">
+      <h2 className="px-4 pb-2 pt-4 text-base font-bold tracking-tight text-ink sm:px-5">
         Still to set up
       </h2>
-      <ul className="divide-y divide-line">
+      <ul className="divide-y divide-line border-t border-line">
         {steps.map((s) => (
           <li key={s}>
             <Link
               href={BRAND_SETUP[s].href}
-              className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+              className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5 text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
             >
               {BRAND_SETUP[s].label}
               <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />

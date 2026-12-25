@@ -36,32 +36,32 @@ export function OauthGrants({ grants }: { grants: GrantRow[] }) {
 
   return (
     <div className={panelClass({ padding: "none" })}>
-      <div className="border-b border-line px-4 py-3">
-        <h2 className="text-sm font-medium text-ink">Connected apps</h2>
-        <p className="text-xs text-ink-3">
+      <div className="px-4 pb-3 pt-4 sm:px-5">
+        <h2 className="text-base font-bold tracking-tight text-ink">Connected apps</h2>
+        <p className="text-xs text-ink-2">
           Apps you connected by signing in — no token to paste or store. Each one
           acts as you and reads only what you can see.
         </p>
       </div>
 
       {grants.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+        <div className="flex flex-col items-center gap-2 border-t border-line px-4 py-10 text-center">
           <Plug className="h-5 w-5 text-ink-3" />
           <p className="text-sm text-ink-2">Nothing connected yet.</p>
-          <p className="text-xs text-ink-3">
-            Add the MCP URL below in Claude and sign in when the window opens.
+          <p className="text-xs text-ink-2">
+            Add the address above in Claude and sign in when the window opens.
           </p>
         </div>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="divide-y divide-line border-t border-line">
           {grants.map((g) => (
             <li
               key={g.familyId}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
             >
               <div className="min-w-0">
-                <div className="truncate text-sm text-ink">{g.clientName}</div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
+                <div className="truncate text-sm font-semibold text-ink">{g.clientName}</div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
                   <span>connected {g.createdAt}</span>
                   <span>· {g.lastUsedAt ? `last used ${g.lastUsedAt}` : "not used yet"}</span>
                 </div>

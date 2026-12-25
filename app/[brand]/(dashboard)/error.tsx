@@ -3,8 +3,10 @@
 import { useEffect, useTransition } from "react";
 import Link from "@/components/nav/link";
 import { useRouter } from "@/lib/brand-nav";
-import { Loader2 } from "lucide-react";
+import { Loader2, RotateCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { panelClass } from "@/components/ui/panel";
+import { cn } from "@/lib/utils";
 import { looksLikeDbError } from "@/lib/error-copy";
 
 /**
@@ -44,28 +46,28 @@ export default function DashboardError({
   const looksLikeDb = looksLikeDbError(error?.message);
 
   return (
-    <div className="min-h-[60vh] flex items-center justify-center px-6">
-      <div className="text-center max-w-md">
-        <div className="text-label text-ink-3">
-          {looksLikeDb ? "Temporarily unavailable" : "Error"}
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <div className={cn(panelClass(), "w-full max-w-lg py-10 text-center sm:py-12")}>
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-module-soft-2 text-module-ink">
+          <TriangleAlert className="h-6 w-6" aria-hidden />
         </div>
-        <h1 className="font-display text-4xl tracking-tight mt-1">
-          {looksLikeDb ? "We couldn’t reach the data" : "Something went wrong"}
+        <h1 className="font-display text-2xl leading-tight">
+          {looksLikeDb ? "Temporarily unavailable" : "Something went wrong"}
         </h1>
-        <p className="text-ink-2 text-sm mt-2">
+        <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-2">
           {looksLikeDb
-            ? "The database didn’t respond just now — this is usually a brief blip. Give it a moment, then try again."
+            ? "We couldn’t reach the data. The database didn’t respond just now — this is usually a brief blip. Give it a moment, then try again."
             : "We hit an unexpected error loading this page. You can try again, or head back to the overview."}
         </p>
         {error?.digest && (
-          <p className="text-[11px] text-ink-3 font-mono mt-2">ref: {error.digest}</p>
+          <p className="mt-2 font-mono text-xs text-ink-2">ref: {error.digest}</p>
         )}
-        <div className="mt-6 flex items-center justify-center gap-2">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           <Button onClick={retry} disabled={retrying}>
-            {retrying && <Loader2 className="w-4 h-4 animate-spin" />}
+            {retrying ? <Loader2 className="animate-spin" /> : <RotateCw />}
             Try again
           </Button>
-          <Button variant="ghost" asChild>
+          <Button variant="outline" asChild>
             <Link href="/">Go to Home</Link>
           </Button>
         </div>

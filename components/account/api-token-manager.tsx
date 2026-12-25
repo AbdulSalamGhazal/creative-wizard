@@ -5,7 +5,8 @@ import { Check, Copy, KeyRound, Plus, Trash2, TriangleAlert } from "lucide-react
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Callout } from "@/components/ui/callout";
+import { Field } from "@/components/ui/field";
 import {
   Dialog,
   DialogContent,
@@ -37,10 +38,10 @@ export function ApiTokenManager({ tokens }: { tokens: TokenRow[] }) {
 
   return (
     <div className={panelClass({ padding: "none" })}>
-      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+      <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
         <div>
-          <h2 className="text-sm font-medium text-ink">Personal access tokens</h2>
-          <p className="text-xs text-ink-3">
+          <h2 className="text-base font-bold tracking-tight text-ink">Personal access tokens</h2>
+          <p className="text-xs text-ink-2">
             Bearer tokens for the MCP server. Shown once at creation — store yours
             securely.
           </p>
@@ -52,23 +53,23 @@ export function ApiTokenManager({ tokens }: { tokens: TokenRow[] }) {
       </div>
 
       {tokens.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+        <div className="flex flex-col items-center gap-2 border-t border-line px-4 py-10 text-center">
           <KeyRound className="h-5 w-5 text-ink-3" />
           <p className="text-sm text-ink-2">No tokens yet.</p>
-          <p className="text-xs text-ink-3">
+          <p className="text-xs text-ink-2">
             Create one to connect your LLM to Wizard.
           </p>
         </div>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="divide-y divide-line border-t border-line">
           {tokens.map((t) => (
             <li
               key={t.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
             >
               <div className="min-w-0">
-                <div className="truncate text-sm text-ink">{t.name}</div>
-                <div className="flex flex-wrap items-center gap-2 font-code text-xs text-ink-3">
+                <div className="truncate text-sm font-semibold text-ink">{t.name}</div>
+                <div className="flex flex-wrap items-center gap-2 font-code text-xs text-ink-2">
                   <span>{t.prefix}…</span>
                   <span className="font-sans">· created {t.createdAt}</span>
                   <span className="font-sans">
@@ -172,7 +173,7 @@ function CreateTokenDialog({
                 client, then close this dialog.
               </DialogDescription>
             </DialogHeader>
-            <div className="flex items-center gap-2 rounded-md border border-line bg-surface-2 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2 rounded-md bg-surface-2 px-3 py-2">
               <code className="min-w-0 flex-1 truncate font-code text-xs text-ink">
                 {secret}
               </code>
@@ -191,10 +192,10 @@ function CreateTokenDialog({
                 {copied ? "Copied" : "Copy"}
               </Button>
             </div>
-            <div className="flex items-start gap-2 rounded-md bg-warn/15 px-3.5 py-2.5 text-xs text-ink-2">
+            <Callout tone="warn" className="flex items-start gap-2">
               <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
               Treat it like a password — it can read all your brands&apos; data.
-            </div>
+            </Callout>
             <DialogFooter>
               <Button type="button" onClick={close}>
                 Done
@@ -210,8 +211,7 @@ function CreateTokenDialog({
                 Desktop&rdquo;) so you can tell your tokens apart.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-1.5 py-2">
-              <Label htmlFor="token-name">Token name</Label>
+            <Field label="Token name" htmlFor="token-name" error={error} className="py-2">
               <Input
                 id="token-name"
                 value={name}
@@ -221,12 +221,7 @@ function CreateTokenDialog({
                 autoFocus
                 required
               />
-              {error && (
-                <p className="rounded-md bg-neg/10 px-3.5 py-2.5 text-xs text-ink">
-                  {error}
-                </p>
-              )}
-            </div>
+            </Field>
             <DialogFooter>
               <Button
                 type="button"

@@ -9,7 +9,10 @@ import { AUDIT_GATE } from "@/lib/page-gates";
 import { auditActors, auditCategoryCounts, listAuditEvents } from "@/db/queries/audit";
 import type { AuditEntityType } from "@/lib/audit";
 import { AuditFeed } from "@/components/audit/audit-feed";
+import { AuditCategories } from "@/components/audit/audit-categories";
 import { AuditFilterBar } from "@/components/audit/audit-filter-bar";
+import { panelClass } from "@/components/ui/panel";
+import { cn } from "@/lib/utils";
 import { PageShell } from "@/components/layout/page-shell";
 import { PageHeader } from "@/components/layout/page-header";
 
@@ -100,12 +103,18 @@ export default async function AuditPage({ searchParams }: Props) {
     return qs ? `/admin/audit?${qs}` : "/admin/audit";
   };
 
+  const categories = CATEGORY_OPTIONS.map((o) => ({ ...o, count: countByCat.get(o.value) ?? 0 }))
+    .filter((c) => c.count > 0 || c.value === category)
+    .sort((a, b) => b.count - a.count);
+  const more = rows.length === PAGE_SIZE;
+
   return (
-    <PageShell width="admin">
+    <PageShell>
       <PageHeader
         eyebrow="Admin"
         title="Audit log"
         subtitle={`${int(total)} event${total === 1 ? "" : "s"}`}
+        info="Riyadh time. The log keeps every action, including by people who left; nothing here can be edited or deleted. Ordinary sign-ins are under Sign-ins; a failed one always shows."
       />
 
       <AuditFilterBar
@@ -116,22 +125,44 @@ export default async function AuditPage({ searchParams }: Props) {
         people={people.map((p) => ({ value: p.id, label: p.name || p.email }))}
       />
 
-      <AuditFeed rows={rows} filtered={!!(category || actor || range || q)} today={todayIso()} />
+      {categories.length > 0 && (
+        <AuditCategories view="pills" categories={categories} active={category ?? null} />
+      )}
 
-      {(rows.length === PAGE_SIZE || before !== undefined) && (
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {before !== undefined && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={pageHref(undefined)}>Newest</Link>
-            </Button>
-          )}
-          {rows.length === PAGE_SIZE && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={pageHref(rows[rows.length - 1]!.id)}>Load older</Link>
-            </Button>
+      <div
+        className={cn(
+          "grid gap-4",
+          categories.length > 0 && "@5xl/main:grid-cols-[minmax(0,1fr)_17rem]",
+        )}
+      >
+        <div className={cn("min-w-0 self-start", rows.length > 0 && panelClass())}>
+          <AuditFeed
+            rows={rows}
+            filtered={!!(category || actor || range || q)}
+            today={todayIso()}
+            labels={CATEGORY_LABELS}
+            cutTop={before !== undefined}
+            cutEnd={more}
+          />
+          {(more || before !== undefined) && (
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              {before !== undefined && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={pageHref(undefined)}>Newest</Link>
+                </Button>
+              )}
+              {more && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={pageHref(rows[rows.length - 1]!.id)}>Load older</Link>
+                </Button>
+              )}
+            </div>
           )}
         </div>
-      )}
+        {categories.length > 0 && (
+          <AuditCategories view="bars" categories={categories} active={category ?? null} />
+        )}
+      </div>
     </PageShell>
   );
 }

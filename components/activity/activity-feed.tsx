@@ -29,6 +29,8 @@ import {
 } from "@/lib/activity";
 import type { ActivityRow } from "@/db/queries/activity";
 import { panelClass } from "@/components/ui/panel";
+import { DayHeading } from "@/components/activity/day-heading";
+import { pillClass } from "@/components/filters/filter-pill";
 
 /**
  * The /activity surface (2026-10): Everyone | Mine, the search + type chips,
@@ -129,18 +131,18 @@ export function ActivityFeed({
       {/* One comment on its own — where a link to a comment with no page any
           more lands (a retired page comment, a deleted creative's). */}
       {params.comment ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface shadow-1 px-3 py-2 text-xs text-ink-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-4 py-2.5 text-sm text-ink-2 shadow-1">
           <span>One comment</span>
-          <Link href={activityHref({ ...params, comment: null })} className="text-brand hover:underline">
+          <Link href={activityHref({ ...params, comment: null })} className="text-module-ink hover:underline">
             Show all comments
           </Link>
         </div>
       ) : (
-      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-surface shadow-1 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
         {/* The box takes the whole row on a phone and the chips wrap under
             it; beside them it would shrink to its icon (375px pass). */}
         <div className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -153,7 +155,7 @@ export function ActivityFeed({
             }}
             onBlur={() => search.trim() !== params.q && submitSearch(search)}
             placeholder="Search comments"
-            className="h-8 pl-8"
+            className="h-9 rounded-full border-line bg-surface pl-9"
             aria-label="Search comments"
           />
         </div>
@@ -166,12 +168,7 @@ export function ActivityFeed({
                 type="button"
                 onClick={() => toggleType(type)}
                 aria-pressed={on}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
-                  on
-                    ? "border-brand bg-brand-soft text-ink"
-                    : "border-line text-ink-3 hover:text-ink",
-                )}
+                className={pillClass(on)}
               >
                 {ANCHOR_TYPE_LABEL[type]}
               </button>
@@ -187,11 +184,11 @@ export function ActivityFeed({
       ) : (
         <div className="space-y-4">
           {days.map((day) => (
-            <section key={day.day} className="space-y-1.5">
-              <h3 className="text-label text-ink-3">{day.label}</h3>
+            <section key={day.day} className="space-y-2">
+              <DayHeading label={day.label} />
               <ul className="space-y-2">
                 {day.items.map((item) => (
-                  <li key={item.key} className={panelClass({ padding: "none" })}>
+                  <li key={item.key} className={cn(panelClass({ padding: "none" }), "overflow-hidden")}>
                     <RunHeader row={item.rows[0]!} />
                     <div className="divide-y divide-line">
                       {item.rows.map((row) => (
@@ -220,15 +217,15 @@ function RunHeader({ row }: { row: ActivityRow }) {
   const Icon = anchorIcon(row.anchorType, row.anchorId);
   const label = row.anchorLabel ?? ANCHOR_FALLBACK_LABEL[row.anchorType];
   return (
-    <div className="flex min-w-0 items-center gap-2 px-3 pb-1 pt-2.5 text-xs">
+    <div className="flex min-w-0 items-center gap-2 px-4 pb-1 pt-3 text-[13px]">
       <Icon className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />
       <span className="sr-only">{ANCHOR_TYPE_LABEL[row.anchorType]} · </span>
       {row.anchorPath ? (
-        <Link prefetch="intent" href={row.anchorPath} className="min-w-0 truncate font-medium text-brand hover:underline">
+        <Link prefetch="intent" href={row.anchorPath} className="min-w-0 truncate font-bold text-module-ink hover:underline">
           <bdi>{label}</bdi>
         </Link>
       ) : (
-        <span className="min-w-0 truncate text-ink-3">
+        <span className="min-w-0 truncate text-ink-2">
           <bdi>{label}</bdi>
         </span>
       )}
@@ -265,8 +262,8 @@ function ActivityComment({
           : undefined
       }
       className={cn(
-        "flex gap-3 px-3 py-3",
-        isReply && "pl-9",
+        "flex gap-3 px-4 py-3",
+        isReply && "pl-10",
         live && "cursor-pointer transition-colors hover:bg-surface-2",
       )}
     >
@@ -277,7 +274,7 @@ function ActivityComment({
         className="mt-0.5"
       />
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] text-ink-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-ink-2">
           {live ? (
             <button
               type="button"

@@ -40,11 +40,11 @@ export default async function ConnectAiPage() {
       <ConnectClaude />
 
       <Panel padding="none">
-        <h2 className="border-b border-line px-4 py-3 text-sm font-medium text-ink">What it can read</h2>
-        <ul className="divide-y divide-line">
+        <h2 className="px-4 pb-2 pt-4 text-base font-bold tracking-tight text-ink sm:px-5">What it can read</h2>
+        <ul className="divide-y divide-line pb-2">
           {topics.map((t) => (
-            <li key={t.label} className="grid gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm sm:grid-cols-[14rem_1fr]">
-              <span className="text-ink">{t.label}</span>
+            <li key={t.label} className="grid gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm sm:px-5 sm:grid-cols-[14rem_1fr]">
+              <span className="font-medium text-ink">{t.label}</span>
               <span className="text-ink-2">“{t.ask}”</span>
             </li>
           ))}
