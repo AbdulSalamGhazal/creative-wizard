@@ -155,11 +155,11 @@ export function RatingMixBars({
 
   return (
     <Card className="h-full flex flex-col">
-      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
         <div className="flex items-baseline gap-2 min-w-0">
-          <CardTitle className="text-sm whitespace-nowrap">Spend by rating</CardTitle>
+          <CardTitle className="whitespace-nowrap">Spend by rating</CardTitle>
           {dimension === "campaign" && (
-            <span className="text-[11px] text-ink-3 font-normal truncate">
+            <span className="text-xs text-ink-2 font-normal truncate">
               by {breakoutNoun}{dimensionLabel ? ` · ${dimensionLabel}` : ""}
             </span>
           )}
@@ -173,7 +173,7 @@ export function RatingMixBars({
           {present.map((r) => (
             <span
               key={r}
-              className="inline-flex items-center gap-1.5 text-[11px] text-ink-3"
+              className="inline-flex items-center gap-1.5 text-xs text-ink-2"
             >
               <span
                 className="h-2 w-2 rounded-full"
@@ -185,11 +185,11 @@ export function RatingMixBars({
         </div>
 
         {overall.total <= 0 ? (
-          <div className="flex-1 flex items-center justify-center text-ink-3 text-sm">
+          <div className="flex-1 flex items-center justify-center text-ink-2 text-sm">
             No spend in this window.
           </div>
         ) : (
-          <div className="flex-1 flex flex-col justify-center gap-2.5">
+          <div className="flex-1 flex flex-col justify-around gap-2.5">
             {row(overallLabel, overall.m, overall.total, true)}
             {rowData.map((r) => (
               <div key={r.key}>{row(r.label, r.m, r.total, false, r.href, dimension === "platform" ? r.key : undefined)}</div>

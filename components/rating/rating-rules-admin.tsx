@@ -20,6 +20,7 @@ import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { usd } from "@/lib/format";
 import { Chip } from "@/components/ui/chip";
+import { cn } from "@/lib/utils";
 import { panelClass } from "@/components/ui/panel";
 
 type Platform = (typeof ALL_PLATFORMS)[number];
@@ -42,23 +43,15 @@ const summarize = (r: RatingRules) =>
  */
 export function RatingRulesAdmin({ config }: { config: RatingConfig }) {
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div>
-        <p className="text-xs text-ink-2">
-          Drives the <span className="text-ink">Rate</span> column on Ads.
-          The default applies to the blended total and any platform without its
-          own override below.
-        </p>
-      </div>
-
+    <div className="space-y-4">
       <DefaultEditor rules={config.default} />
 
-      <div className="border-t border-line pt-6">
-        <h3 className="text-sm font-medium text-ink">Per-platform overrides</h3>
-        <p className="text-xs text-ink-2 mt-1 mb-4">
+      <section className={panelClass()}>
+        <h2 className="text-base font-bold tracking-tight text-ink">A platform&apos;s own rules</h2>
+        <p className="mt-1 text-xs text-ink-2">
           Turn on a platform to give it its own cutoffs. Off = uses the default.
         </p>
-        <div className="space-y-2.5">
+        <div className="mt-2 divide-y divide-line">
           {ALL_PLATFORMS.map((p) => (
             <PlatformOverrideEditor
               key={p}
@@ -68,7 +61,7 @@ export function RatingRulesAdmin({ config }: { config: RatingConfig }) {
             />
           ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -163,38 +156,45 @@ function DefaultEditor({ rules }: { rules: RatingRules }) {
   };
 
   return (
-    <div className="space-y-3">
+    <section className={cn(panelClass(), "space-y-4")}>
       <UnsavedChangesGuard
         dirty={dirty && !isPending}
         onDiscard={discard}
         description="Your changes to the default rate rules have not been saved."
       />
-      <div className="text-label text-ink-3">Default (blended + un-overridden platforms)</div>
+      <div>
+        <h2 className="text-base font-bold tracking-tight text-ink">Default rule</h2>
+        <p className="mt-1 text-xs text-ink-2">
+          Drives the <span className="font-semibold text-ink">Rate</span> column on Ads: the blended
+          total, and any platform without its own rules below.
+        </p>
+      </div>
       <ThresholdInputs
         idPrefix="default"
         minSpend={minSpend} goodRoas={goodRoas} decentRoas={decentRoas}
         setMinSpend={setMinSpend} setGoodRoas={setGoodRoas} setDecentRoas={setDecentRoas}
       />
-      <div className={panelClass({ padding: "sm" })}>
-        <ul className="space-y-1.5">
-          {tiers.map((t) => (
-            <li key={t.rating} className="flex items-center gap-2.5 text-xs">
-              <Chip tone="solid" className={"w-14 justify-center " + RATING_META[t.rating].badgeClass}>
-                {RATING_META[t.rating].label}
-              </Chip>
-              <span className="text-ink-2 tabular-nums">{t.when}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <ul className="grid grid-cols-1 gap-2 @xl/main:grid-cols-2 @3xl/main:grid-cols-4">
+        {tiers.map((t) => (
+          <li
+            key={t.rating}
+            className={cn(panelClass({ tone: "sunken", padding: "sm" }), "flex items-center gap-2.5 text-xs @3xl/main:flex-col @3xl/main:items-start")}
+          >
+            <Chip tone="solid" className={"w-14 justify-center " + RATING_META[t.rating].badgeClass}>
+              {RATING_META[t.rating].label}
+            </Chip>
+            <span className="text-ink-2 tabular-nums">{t.when}</span>
+          </li>
+        ))}
+      </ul>
       <FormError>{error}</FormError>
       <div className="flex items-center gap-3">
         <Button onClick={save} disabled={!!error || !dirty || isPending}>
           {isPending ? "Saving…" : "Save default"}
         </Button>
-        {!dirty && !isPending && <span className="text-[11px] text-ink-3">No changes.</span>}
+        {!dirty && !isPending && <span className="text-xs text-ink-2">No changes.</span>}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -250,12 +250,12 @@ function PlatformOverrideEditor({
   };
 
   return (
-    <div className="rounded-md border border-line bg-surface px-3 py-2.5">
+    <div className="py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <PlatformLogo platform={platform} />
-          <span className="text-sm text-ink">{PLATFORM_LABEL[platform]}</span>
-          <span className="text-[11px] tabular-nums text-ink-3">
+          <span className="text-sm font-semibold text-ink">{PLATFORM_LABEL[platform]}</span>
+          <span className="text-xs tabular-nums text-ink-2">
             {custom ? "Custom" : `Default · ${summarize(def)}`}
           </span>
         </div>
@@ -269,7 +269,7 @@ function PlatformOverrideEditor({
       </div>
 
       {custom && (
-        <div className="mt-3 space-y-2.5">
+        <div className="mt-3 space-y-3">
           <ThresholdInputs
             idPrefix={platform}
             minSpend={minSpend} goodRoas={goodRoas} decentRoas={decentRoas}

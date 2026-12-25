@@ -284,7 +284,7 @@ export function MetricOverTimeChart({
             controls={
               <>
                 {dimension === "campaign" && (
-                  <span className="text-[11px] text-ink-3">
+                  <span className="text-xs text-ink-2">
                     by {breakoutNoun}{dimensionLabel ? ` · ${dimensionLabel}` : ""}
                   </span>
                 )}

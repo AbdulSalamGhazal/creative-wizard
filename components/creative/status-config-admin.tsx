@@ -30,10 +30,10 @@ export const STATUS_WINDOW_INFO =
 export function ActiveWindowSetting({ brandId, hours }: { brandId: string; hours: number }) {
   return (
     <div className="flex items-center justify-between gap-3 flex-wrap">
-      <span className="inline-flex items-center gap-1.5 text-sm text-ink">
+      <h2 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-ink">
         Active window
         <InfoTip label="About the active window">{STATUS_WINDOW_INFO}</InfoTip>
-      </span>
+      </h2>
       <StatusWindowControl brandId={brandId} hours={hours} />
     </div>
   );
@@ -74,7 +74,10 @@ export function StatusWindowControl({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-2">
+      {/* The segmented tray's look, but buttons: a radio group would SAVE on
+          every arrow key, for the whole brand. */}
+      <div className="inline-flex items-center gap-0.5 rounded-lg bg-surface-3 p-[3px]">
       {PRESETS.map((p) => {
         const active = current === p.hours && !customRaw;
         return (
@@ -89,16 +92,17 @@ export function StatusWindowControl({
             }}
             title={p.desc}
             className={cn(
-              "rounded-md border px-2.5 py-1 text-xs transition-colors whitespace-nowrap",
+              "h-7 rounded-full px-3 text-xs font-medium transition-colors whitespace-nowrap",
               active
-                ? "border-brand bg-brand/10 text-brand font-medium"
-                : "border-line bg-surface text-ink-2 hover:text-ink hover:border-line-2",
+                ? "bg-surface font-semibold text-ink shadow-xs"
+                : "text-ink-2 hover:text-ink",
             )}
           >
             {p.label}
           </button>
         );
       })}
+      </div>
       <Input
         type="number"
         min={1}
@@ -120,7 +124,7 @@ export function StatusWindowControl({
           !isPreset && !customRaw && "border-brand placeholder:text-brand",
         )}
       />
-      <span className="text-xs text-ink-3">h</span>
+      <span className="text-xs text-ink-2">h</span>
       {customHours !== null && customHours !== current && (
         <Button
           type="button"

@@ -72,10 +72,10 @@ export function TypeMixBars({
 
   return (
     <Card className="h-full flex flex-col">
-      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
-        <CardTitle className="text-sm">Type mix</CardTitle>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <CardTitle>Type mix</CardTitle>
         {dimension === "campaign" && (
-          <span className="text-[11px] text-ink-3 font-normal">
+          <span className="text-xs text-ink-2 font-normal">
             by {breakoutNoun}{dimensionLabel ? ` · ${dimensionLabel}` : ""}
           </span>
         )}
@@ -86,7 +86,7 @@ export function TypeMixBars({
           {types.map((t) => (
             <span
               key={t}
-              className="inline-flex items-center gap-1.5 text-[11px] text-ink-3"
+              className="inline-flex items-center gap-1.5 text-xs text-ink-2"
             >
               <span
                 className="h-2 w-2 rounded-full"
@@ -98,14 +98,14 @@ export function TypeMixBars({
         </div>
 
         {overall.total <= 0 ? (
-          <div className="flex-1 flex items-center justify-center text-ink-3 text-sm">
+          <div className="flex-1 flex items-center justify-center text-ink-2 text-sm">
             No spend in this window.
           </div>
         ) : (
           <div className="flex-1 flex flex-col justify-around gap-3">
             {/* Overall (emphasized) */}
             <div className="space-y-1.5">
-              <span className="text-sm font-medium text-ink">{overallLabel}</span>
+              <span className="text-sm font-semibold text-ink">{overallLabel}</span>
               {renderBar(overall.m, overall.total, true)}
             </div>
             {/* Per platform / campaign */}

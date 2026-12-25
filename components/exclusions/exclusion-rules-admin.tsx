@@ -44,6 +44,8 @@ import type {
   ExclusionRuleRow,
   RuleImpactPreview,
 } from "@/db/queries/exclusion-rules";
+import { DisabledReason } from "@/components/ui/disabled-reason";
+import { ListHeading } from "@/components/creative/list-heading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Chip } from "@/components/ui/chip";
 import { panelClass } from "@/components/ui/panel";
@@ -269,17 +271,109 @@ export function ExclusionRulesAdmin({
     });
   };
 
+  // Sums the rows' own figures; each record is stamped by ONE rule.
+  const activeRules = rules.filter((r) => r.active);
+  const hiddenRecords = activeRules.reduce((n, r) => n + r.excludedCount, 0);
+  const hiddenSpend = activeRules.reduce((n, r) => n + r.excludedSpend, 0);
+
   return (
-    <div className="max-w-3xl space-y-4">
-      {/* Add-rule card — the same form edits a rule (16.11). */}
-      <div ref={formRef} className={`${panelClass()} scroll-mt-24 space-y-3`}>
-        <div className="text-sm font-medium text-ink">{editing ? "Edit rule" : "Add a rule"}</div>
-        <p className="text-xs text-ink-3">
+    <div className="space-y-4">
+      {/* Rules list */}
+      {rules.length === 0 ? (
+        <EmptyState
+          icon={<ShieldOff className="h-5 w-5" />}
+          title="No exclusion rules yet."
+          hint="A rule keeps everything matching an ad set objective, a campaign, an ad set, or a creative out of every aggregate — including future uploads — until you deactivate it."
+        />
+      ) : (
+        <div className={panelClass({ padding: "none" })}>
+          <div className="px-4 pt-4 sm:px-5">
+            <ListHeading
+              title="Rules"
+              count={`${int(activeRules.length)} active · ${plural(hiddenRecords, "record")} · ${usd0(hiddenSpend)} hidden`}
+            />
+          </div>
+          <div className="divide-y divide-line px-4 pb-2 sm:px-5">
+          {rules.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+              <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Chip tone={r.active ? "brand" : "neutral"}>{KIND_LABEL[r.kind]}</Chip>
+                  <span className={cn("truncate text-sm font-semibold", r.active ? "text-ink" : "text-ink-2")}>
+                    {r.kind === "campaign_objective" ? r.objective : (r.targetLabel ?? "—")}
+                  </span>
+                  {/* A campaign name is unique only per network — say which. */}
+                  {r.targetNetwork && (
+                    <PlatformName platform={r.targetNetwork} className="text-xs text-ink-2" />
+                  )}
+                  {!r.active && (
+                    <Chip>Inactive</Chip>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-ink-2">
+                  {r.active ? (
+                    <>
+                      <span className="tabular-nums">{plural(r.excludedCount, "record")}</span>
+                      {" · "}
+                      <span className="font-semibold tabular-nums text-ink">{usd0(r.excludedSpend)}</span> hidden
+                    </>
+                  ) : (
+                    "not applied"
+                  )}
+                  {r.note ? ` · “${r.note}”` : ""}
+                  {r.createdByName ? ` · ${r.createdByName}` : ""} ·{" "}
+                  <span className="tabular-nums">{isoDate(r.createdAt)}</span>
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={isPending}
+                onClick={() => startEdit(r)}
+                aria-pressed={editing?.id === r.id}
+                className={cn(editing?.id === r.id && "text-brand")}
+              >
+                <Pencil className="h-3 w-3" />
+                Edit
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={isPending}
+                onClick={() =>
+                  previewToggleOrDelete(r, r.active ? "deactivate" : "activate")
+                }
+              >
+                {r.active ? "Deactivate" : "Activate"}
+              </Button>
+              <button
+                type="button"
+                onClick={() => previewToggleOrDelete(r, "delete")}
+                disabled={isPending}
+                className="grid h-8 w-8 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-neg"
+                aria-label="Delete rule"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+          </div>
+        </div>
+      )}
+
+      {/* Add a rule — the same form edits a rule (16.11). */}
+      <div ref={formRef} className={`${panelClass()} scroll-mt-24 space-y-4`}>
+        <div>
+          <h2 className="text-base font-bold tracking-tight text-ink">{editing ? "Edit rule" : "Add a rule"}</h2>
+        <p className="mt-1 text-xs text-ink-2">
           Everything the rule matches is excluded from aggregates everywhere,
           for everyone — now and for future uploads. Records people excluded
           manually are never touched.
         </p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[180px_1fr]">
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 @3xl/main:grid-cols-[180px_minmax(0,1fr)_minmax(0,1fr)]">
           <div className="space-y-1.5">
             <Label htmlFor="exclusion-rule-kind">Rule type</Label>
             <Select
@@ -334,20 +428,21 @@ export function ExclusionRulesAdmin({
               />
             )}
           </div>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="rule-note">Note (optional)</Label>
-          <Input
-            id="rule-note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Why this is excluded, for the next person"
-            maxLength={200}
-          />
+          <div className="space-y-1.5 sm:col-span-2 @3xl/main:col-span-1">
+            <Label htmlFor="rule-note">Note (optional)</Label>
+            <Input
+              id="rule-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Why this is excluded, for the next person"
+              maxLength={200}
+            />
+          </div>
         </div>
         {editing ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <DisabledReason disabled={!targetChosen} reason="Pick a target first.">
+<Button
               type="button"
               size="sm"
               onClick={saveEdit}
@@ -355,12 +450,14 @@ export function ExclusionRulesAdmin({
             >
               {targetChanged && editing.active ? "Preview & save" : "Save"}
             </Button>
+</DisabledReason>
             <Button type="button" size="sm" variant="ghost" onClick={stopEdit} disabled={isPending}>
               Cancel
             </Button>
           </div>
         ) : (
-          <Button
+          <DisabledReason disabled={!targetChosen} reason="Pick a target first.">
+<Button
             type="button"
             size="sm"
             onClick={previewCreate}
@@ -369,87 +466,11 @@ export function ExclusionRulesAdmin({
             <Plus className="h-3.5 w-3.5" />
             Preview &amp; create
           </Button>
+</DisabledReason>
         )}
       </div>
 
-      {/* Rules list */}
-      {rules.length === 0 ? (
-        <EmptyState
-          icon={<ShieldOff className="h-5 w-5" />}
-          title="No exclusion rules yet."
-          hint="A rule keeps everything matching an ad set objective, a campaign, an ad set, or a creative out of every aggregate — including future uploads — until you deactivate it."
-        />
-      ) : (
-        <div className="divide-y divide-line rounded-lg bg-surface shadow-1">
-          {rules.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-label text-ink-3">{KIND_LABEL[r.kind]}</span>
-                  <span className={cn("truncate text-sm", r.active ? "text-ink" : "text-ink-3")}>
-                    {r.kind === "campaign_objective" ? r.objective : (r.targetLabel ?? "—")}
-                  </span>
-                  {/* A campaign name is unique only per network — say which. */}
-                  {r.targetNetwork && (
-                    <PlatformName platform={r.targetNetwork} className="text-xs text-ink-2" />
-                  )}
-                  {!r.active && (
-                    <Chip>Inactive</Chip>
-                  )}
-                </div>
-                <p className="mt-0.5 text-[11px] text-ink-3">
-                  {r.active ? (
-                    <>
-                      <span className="tabular-nums">{plural(r.excludedCount, "record")}</span>
-                      {" · "}
-                      <span className="tabular-nums text-ink-2">{usd0(r.excludedSpend)}</span> hidden
-                    </>
-                  ) : (
-                    "not applied"
-                  )}
-                  {r.note ? ` · “${r.note}”` : ""}
-                  {r.createdByName ? ` · ${r.createdByName}` : ""} ·{" "}
-                  <span className="tabular-nums">{isoDate(r.createdAt)}</span>
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                disabled={isPending}
-                onClick={() => startEdit(r)}
-                aria-pressed={editing?.id === r.id}
-                className={cn(editing?.id === r.id && "text-brand")}
-              >
-                <Pencil className="h-3 w-3" />
-                Edit
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={isPending}
-                onClick={() =>
-                  previewToggleOrDelete(r, r.active ? "deactivate" : "activate")
-                }
-              >
-                {r.active ? "Deactivate" : "Activate"}
-              </Button>
-              <button
-                type="button"
-                onClick={() => previewToggleOrDelete(r, "delete")}
-                disabled={isPending}
-                className="text-ink-3 hover:text-neg"
-                aria-label="Delete rule"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <p className="text-xs text-ink-3">
+      <p className="text-xs text-ink-2">
         Rules are brand-wide: pausing or deleting one changes the numbers
         for everyone. A record excluded by a rule can only be restored through
         the rule — its row names the rule instead of offering Re-include.

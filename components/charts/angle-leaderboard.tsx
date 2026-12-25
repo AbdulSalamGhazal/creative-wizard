@@ -136,11 +136,11 @@ export function AngleLeaderboard({
   return (
     <Card className="flex h-full flex-col">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-        <CardTitle className="text-sm">
+        <CardTitle>
           {picker ? (
             <>
               Top {noun}s by {metric.label}
-              {metric.lower && <span className="font-normal text-ink-3"> · lower is better</span>}
+              {metric.lower && <span className="font-normal text-ink-2"> · lower is better</span>}
             </>
           ) : (
             title
@@ -176,7 +176,7 @@ export function AngleLeaderboard({
             because an angle we have too little of rarely makes a top 10 by
             spend. */}
         {balance && (tagged("little").length > 0 || tagged("much").length > 0) && (
-          <div className="space-y-1 text-[11px] leading-relaxed">
+          <div className="space-y-1 text-xs leading-relaxed">
             {tagged("little").length > 0 && (
               <p className="text-ink-2">
                 <span className="text-pos">Too little</span> · {tagged("little").join(", ")}
@@ -236,10 +236,10 @@ export function AngleLeaderboard({
                         </Chip>
                       )}
                     </span>
-                    <span className="tabular-nums shrink-0 text-ink">{metric.fmt(r.value)}</span>
+                    <span className="tabular-nums shrink-0 font-semibold text-ink">{metric.fmt(r.value)}</span>
                   </div>
                   {balance && (
-                    <div className="ml-6 flex gap-3 text-[11px] tabular-nums text-ink-3">
+                    <div className="ml-6 flex gap-3 text-xs tabular-nums text-ink-2">
                       <span>{pct(share(r))} of spend</span>
                       <span>ROAS {roas(r.roas)}</span>
                     </div>

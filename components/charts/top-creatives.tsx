@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { ListHeading } from "@/components/creative/list-heading";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -186,7 +187,7 @@ export function TopCreativesTable({
             <span className="w-4 shrink-0 text-right text-ink-3 tabular-nums">
               {rankOf.get(r.creativeId)}
             </span>
-            <span dir="auto" className="truncate font-mono text-xs text-ink" title={r.name}>
+            <span dir="auto" className="truncate font-semibold text-ink" title={r.name}>
               {r.name}
             </span>
           </span>
@@ -217,39 +218,32 @@ export function TopCreativesTable({
   });
 
   return (
-    <div className="space-y-2.5">
-      {/* Toolbar: title (left) · ranking metric (right). The COLUMNS control
-          is not here any more — it lives in the table's own header row. */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <h3 className="text-sm font-medium leading-none text-ink">Top creatives</h3>
-          <span className="text-[11px] text-ink-3">spend ≥ $300</span>
-        </div>
-        {/* The shared segmented control: it wraps (six metrics ran 6px out
-            of a phone's card) and tells a screen reader which one ranks. */}
-        <SegmentedControl
-          ariaLabel="Rank by"
-          options={RANK_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}
-          value={rankBy}
-          onChange={setRankBy}
-        />
-      </div>
-
-      <DataTable
-        columns={columns}
-        rows={ranked}
-        rowKey={(r) => r.creativeId}
-        {...cols.tableProps}
-        minWidthClass="min-w-max"
-        csvFileName="top-creatives"
-        empty={
-          <EmptyState
-            className="h-48 flex flex-col items-center justify-center py-0"
-            title="No creatives with ≥ $300 spend in this window."
-            kind="filtered"
+    <DataTable
+      // Title and ranking metric in the card; the shared segmented control
+      // wraps on a phone and tells a screen reader which metric ranks.
+      heading={
+        <ListHeading title="Top creatives" count="spend ≥ $300">
+          <SegmentedControl
+            ariaLabel="Rank by"
+            options={RANK_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}
+            value={rankBy}
+            onChange={setRankBy}
           />
-        }
-      />
-    </div>
+        </ListHeading>
+      }
+      columns={columns}
+      rows={ranked}
+      rowKey={(r) => r.creativeId}
+      {...cols.tableProps}
+      minWidthClass="min-w-max"
+      csvFileName="top-creatives"
+      empty={
+        <EmptyState
+          className="h-48 flex flex-col items-center justify-center py-0"
+          title="No creatives with ≥ $300 spend in this window."
+          kind="filtered"
+        />
+      }
+    />
   );
 }

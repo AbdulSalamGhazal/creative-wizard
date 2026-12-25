@@ -65,11 +65,7 @@ export default async function AdsSettingsPage({
       {active === "rating" && <RatingRulesAdmin config={await getRatingConfig()} />}
       {active === "window" && <WindowTab />}
       {active === "exclusions" && <ExclusionsTab />}
-      {active === "columns" && (
-        <div className="max-w-4xl">
-          <MappingsAdmin />
-        </div>
-      )}
+      {active === "columns" && <MappingsAdmin />}
     </PageShell>
   );
 }
@@ -78,7 +74,7 @@ export default async function AdsSettingsPage({
 async function WindowTab() {
   const brand = await getActiveAccount();
   return (
-    <Panel className="max-w-xl">
+    <Panel>
       <ActiveWindowSetting brandId={brand.id} hours={brand.statusWindowHours} />
     </Panel>
   );
