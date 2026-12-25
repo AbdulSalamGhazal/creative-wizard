@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyzers · Breakdown · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .rank { display: grid; grid-template-columns: 118px minmax(0, 1fr) 56px 96px; gap: 10px; align-items: center; height: 34px; font-size: 13px; }
+  .rank .t { height: 12px; border-radius: 99px; background: var(--card-3); position: relative; } .rank .t i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--module); }
+  .rank .t u { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink-3); border-radius: 2px; }
+  .rank b { text-align: right; font-variant-numeric: tabular-nums; }
+  .sv { display: grid; grid-template-columns: 118px minmax(0, 1fr) 54px; gap: 10px; align-items: center; height: 30px; font-size: 13px; }
+  .sv .t { height: 14px; border-radius: 99px; background: var(--card-3); position: relative; overflow: visible; } .sv .t i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; }
+  .sv .t em { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 99px; background: var(--card); border: 3px solid var(--ink); }
+  .tcard { display: flex; flex-direction: column; gap: 10px; }
+  .tcard .big { font-size: 30px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .tcard dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; } .tcard dt { font-size: 11.5px; color: var(--ink-2); font-weight: 700; } .tcard dd { margin: 2px 0 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .vs { display: inline-block; min-width: 54px; padding: 2px 8px; border-radius: 99px; font-weight: 700; font-size: 12.5px; text-align: center; }
+  .vs.up { background: color-mix(in srgb, var(--good) 16%, var(--card)); color: color-mix(in srgb, var(--good) 75%, var(--ink)); } .vs.dn { background: color-mix(in srgb, var(--bad) 14%, var(--card)); color: color-mix(in srgb, var(--bad) 80%, var(--ink)); } .vs.eq { background: var(--card-3); color: var(--ink-2); }
+  .sub-tabs { display: flex; gap: 6px; }
+</style>
+</head>
+<body data-page="09-breakdown">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, angles } = CW, I = C.icon;
+const A = [
+  ["Gift", 24, 9840, 1012, 2.3, 3.9, 9.72, 4.7, 31], ["Long-lasting", 21, 7420, 640, 1.9, 3.2, 11.59, 4.1, 27], ["Price", 19, 5260, 318, 2.1, 2.2, 16.54, 2.9, 24],
+  ["Unboxing", 17, 6130, 596, 2.6, 3.6, 10.29, 4.9, 38], ["Hospitality", 15, 3980, 262, 1.6, 2.6, 15.19, 3.3, 22], ["Before / after", 12, 2610, 141, 1.8, 2.0, 18.51, 2.4, 26],
+  ["Ramadan", 4, 1240, 118, 2.2, 3.8, 10.51, 4.4, 29], ["Founder story", 3, 960, 31, 1.2, 1.4, 30.97, 1.5, 19]];
+const totS = A.reduce((t, a) => t + a[2], 0), COL = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)", "var(--s7)", "var(--s8)"];
+const avg = { ctr: 2.08, cvr: 3.1, cpa: 12.02, roas: 4.02, hook: 28.4 };
+const byRoas = [...A].sort((x, y) => y[7] - x[7]);
+const mark = (a) => { const share = a[2] / totS; if (a[7] < 3 && share > 0.1) return `<span class="chip amber">too much of</span>`; if (a[7] > 4.2 && share < 0.06) return `<span class="chip blue">too little of</span>`; return ""; };
+const vs = (v, base, low) => { const d = v / base - 1, good = low ? d < -0.03 : d > 0.03, bad = low ? d > 0.03 : d < -0.03; return `<span class="vs ${good ? "up" : bad ? "dn" : "eq"}">${d >= 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(0)}%</span>`; };
+const PLAT = ["instagram", "facebook", "tiktok", "snapchat"];
+const svMax = 0.32;
+const types = [["Video", "video", "play", 78, 24880, 0.664, 4.4, 2.3], ["Image", "image", "image", 33, 8760, 0.234, 3.4, 1.6], ["Slides", "slides", "slides", 12, 3800, 0.102, 3.1, 1.9]];
+const TP = { instagram: [5300, 1900, 820], facebook: [3100, 2050, 480], tiktok: [12100, 610, 600], snapchat: [1600, 520, 360], google: [2780, 3680, 1540] };
+
+app.innerHTML = `
+<div class="page-head"><div><div class="eyebrow">Analyzers</div><h1>Breakdown</h1><div class="sub">Which angles and creative types earn their spend, and which we lean on too much.</div></div>
+  <div class="actions"><div class="tabs"><a class="tab" href="10-compare.html">${I("compare", 15)} Compare</a><a class="tab on">${I("chart", 15)} Breakdown</a><a class="tab" href="#">${I("trendDown", 15)} Fatigue</a></div></div></div>
+
+<div class="bar">
+  ${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}
+  <span class="sepv"></span>${C.platPills(["instagram", "facebook", "tiktok", "snapchat", "google"], true)}<span class="sepv"></span>
+  <span class="pill">Product: <b>All</b> ${I("down", 13)}</span>
+  <span class="pill tag">Stage: Activation <span class="x">${I("x", 11)}</span></span>
+  <a class="go" href="#">Clear</a>
+  <span class="right row g8">${C.switch("Include excluded", false, "sm")}${C.seg(["Angles", "Types", "Products"], 0)}</span>
+</div>
+
+<div class="grid">
+  <section class="card c7">
+    <div class="card-head"><h3>Spend against result</h3><span class="muted">one bubble per angle · size = creatives</span>
+      <div class="tools"><span class="muted" style="font-size:12.5px">Up the side</span>${C.seg(["ROAS", "CPA", "CvR"], 0, "sm")}</div></div>
+    ${C.bubble({ w: 760, h: 380, items: A.map((a, i) => ({ label: a[0], x: a[2], y: a[7], r: 8 + Math.sqrt(a[1]) * 4.4, color: COL[i] })), xfmt: (v) => "$" + C.short(v), yfmt: (v) => v.toFixed(1) + "×", ref: { y: 1, label: "ROAS 1 · break-even on ad spend" }, xlabel: "Spend", ylabel: "ROAS" })}
+    <div class="muted" style="font-size:12.5px;margin-top:6px">Top right earns and is used. Bottom right costs a lot for little. Top left deserves more budget.</div>
+  </section>
+
+  <section class="card c5">
+    <div class="card-head"><h3>Angle ranking</h3><div class="tools"><span class="pill" style="height:32px">By: <b>ROAS</b> ${I("down", 13)} <span class="faint">1 of 9</span></span></div></div>
+    <div class="row g6 wrap" style="margin-bottom:12px"><span class="pill on" style="height:28px;padding:0 10px;font-size:12.5px">All platforms</span>${PLAT.map((k) => `<span class="pill plat" style="height:28px;padding:0 10px;font-size:12.5px">${C.plat(k, { sm: true, label: false })}${CW.platforms.find((p) => p.key === k).short}</span>`).join("")}</div>
+    ${byRoas.map((a) => `<div class="rank"><span class="trunc"><b style="text-align:left">${a[0]}</b></span><span class="t"><i style="width:${a[7] / 5.4 * 100}%;${a[7] < 3 ? "background:var(--ink-3)" : ""}"></i><u style="left:${avg.roas / 5.4 * 100}%" title="Average 4.02×"></u></span><b>${a[7].toFixed(1)}×</b><span>${mark(a)}</span></div>`).join("")}
+    <div class="divider"></div>
+    <div class="row g16 wrap muted" style="font-size:12.5px"><span>│ the line = the average, 4.02×</span><span><span class="chip amber">too much of</span> big share of spend, weak result</span><span><span class="chip blue">too little of</span> strong result, small share</span></div>
+  </section>
+</div>
+
+<section class="card mt">
+  <div class="card-head"><h3>Share of spend against ROAS, per platform</h3><span class="muted">bar = share of that platform’s spend · dot = ROAS there (scale 0–6×)</span><div class="tools"><a class="iconbtn flat sm" title="Full screen">${I("expand", 15)}</a></div></div>
+  <div class="grid" style="gap:28px">${PLAT.map((k, pi) => `<div class="c3"><div style="margin-bottom:8px">${C.plat(k)}</div>${A.slice(0, 6).map((a, i) => { const sh = Math.max(0.02, a[2] / totS * (0.7 + ((i * 7 + pi * 5) % 9) / 10)), ro = Math.max(0.8, a[7] * (0.72 + ((i * 3 + pi * 4) % 7) / 10)); return `<div class="sv"><span class="trunc">${a[0]}</span><span class="t"><i style="width:${Math.min(100, sh / svMax * 100)}%;background:${C.pcolor(k)};opacity:.75"></i><em style="left:${Math.min(98, ro / 6 * 100)}%" title="ROAS ${ro.toFixed(1)}×"></em></span><b class="tn" style="text-align:right">${(sh * 100).toFixed(0)}%</b></div>`; }).join("")}</div>`).join("")}</div>
+</section>
+
+<section class="card flush mt">
+  <div class="card-head" style="padding-bottom:6px"><h3>Angles</h3><span class="muted">${A.length} angles · click one to open Library filtered to it</span>
+    <div class="tools"><span class="muted" style="font-size:12.5px">Read as</span>${C.seg(["Values", "Rank", "vs average", "vs previous period"], 2, "sm")}<button class="btn sm">${I("columns", 15)} Columns <span class="faint">8 of 14</span></button><button class="btn sm">${I("download", 15)} CSV</button></div></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="pin">Angle</th><th class="n"><span class="srt">Creatives</span></th><th class="n sorted"><span class="srt">Spend ${I("arrowD", 11)}</span></th><th class="n">Share</th><th class="n"><span class="srt">Conv.</span></th><th class="n"><span class="srt">CTR</span></th><th class="n"><span class="srt">CvR</span></th><th class="n"><span class="srt">CPA</span></th><th class="n"><span class="srt">ROAS</span></th><th class="n"><span class="srt">Hook</span></th><th></th></tr></thead>
+    <tbody>${[...A].sort((x, y) => y[2] - x[2]).map((a, i) => `<tr class="${i === 1 ? "hover" : ""}"><td class="pin"><a class="name-cell" href="03-library.html"><span class="bubble sm" style="background:${COL[A.indexOf(a)]};color:#fff">${I("tag", 13)}</span><div><b>${a[0]}</b></div></a></td><td class="n">${a[1]}</td><td class="n"><b>${F.usd(a[2])}</b></td><td class="n">${(a[2] / totS * 100).toFixed(0)}%</td><td class="n">${F.num(a[3])}</td>
+      <td class="n">${a[4].toFixed(1)}% ${vs(a[4], avg.ctr)}</td><td class="n">${a[5].toFixed(1)}% ${vs(a[5], avg.cvr)}</td><td class="n">${F.usd(a[6], 2)} ${vs(a[6], avg.cpa, true)}</td><td class="n"><b>${a[7].toFixed(1)}×</b> ${vs(a[7], avg.roas)}</td><td class="n">${a[8]}% ${vs(a[8], avg.hook)}</td><td>${mark(a)}</td></tr>`).join("")}
+    <tr class="total"><td class="pin"><div class="name-cell"><div><b>Average</b><small style="font-weight:600">a creative with two angles counts in both</small></div></div></td><td class="n">123</td><td class="n">${F.usd(totS)}</td><td class="n">100%</td><td class="n">3,118</td><td class="n">2.1%</td><td class="n">3.1%</td><td class="n">$12.02</td><td class="n">4.0×</td><td class="n">28%</td><td></td></tr></tbody></table></div>
+</section>
+
+<div class="page-head" style="margin-top:36px"><div><h1 style="font-size:24px">Types</h1><div class="sub">The Types switch · video, image and slides side by side.</div></div></div>
+<div class="grid">
+  ${types.map(([l, k, ic, n, sp, sh, ro, ctr]) => `<section class="card c4 tcard"><div class="row g8"><span class="bubble">${I(ic, 18)}</span><b style="font-size:15px">${l}</b><span class="right chip mod">${(sh * 100).toFixed(0)}% of spend</span></div>
+    <div class="row between" style="align-items:flex-end"><span class="big">${F.usd(sp)}</span>${C.spark(CW.series(l.length * 13, 30, 10, k === "video" ? 0.08 : 0, 0.12), "var(--module)", 120, 38)}</div>
+    ${C.stack([{ label: l, value: sh, color: "var(--module)" }, { label: "rest", value: 1 - sh, color: "var(--card-3)" }], 8)}
+    <dl><div><dt>Share</dt><dd>${(sh * 100).toFixed(0)}%</dd></div><div><dt>ROAS</dt><dd>${ro.toFixed(1)}×</dd></div><div><dt>CTR</dt><dd>${ctr.toFixed(1)}%</dd></div><div><dt>Creatives</dt><dd>${n}</dd></div></dl></section>`).join("")}
+
+  <section class="card c6">
+    <div class="card-head"><h3>Types per platform</h3><span class="muted">share of each platform’s spend</span><div class="tools">${C.seg(["Share", "Spend", "ROAS"], 0, "sm")}</div></div>
+    <div class="legend" style="margin-bottom:12px"><span class="lg plain"><i style="background:var(--s1)"></i>Video</span><span class="lg plain"><i style="background:var(--s3)"></i>Image</span><span class="lg plain"><i style="background:var(--s4)"></i>Slides</span></div>
+    <div class="col g12">${Object.entries(TP).map(([k, v]) => `<div class="row g12"><span style="width:124px;flex:none">${C.plat(k)}</span><div class="grow">${C.stack([{ label: "Video", value: v[0], color: "var(--s1)" }, { label: "Image", value: v[1], color: "var(--s3)" }, { label: "Slides", value: v[2], color: "var(--s4)" }], 18)}</div><b class="tn" style="width:64px;text-align:right">${F.usd(v[0] + v[1] + v[2])}</b></div>`).join("")}</div>
+  </section>
+  <section class="card flush c6">
+    <div class="card-head" style="padding-bottom:6px"><h3>Types by platform</h3><div class="tools"><button class="btn sm">${I("download", 15)} CSV</button></div></div>
+    <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th class="pin">Platform</th><th class="n">Video</th><th class="n">ROAS</th><th class="n">Image</th><th class="n">ROAS</th><th class="n">Slides</th><th class="n">ROAS</th></tr></thead>
+      <tbody>${Object.entries(TP).map(([k, v], i) => `<tr><td class="pin">${C.plat(k, { sm: true })}</td>${v.map((x, j) => `<td class="n"><b>${F.usd(x)}</b></td><td class="n">${k === "google" && j === 0 ? `<span class="faint" title="Google does not report creatives">—</span>` : (4.6 - j * 0.7 - i * 0.35).toFixed(1) + "×"}</td>`).join("")}</tr>`).join("")}
+      <tr class="total"><td class="pin"><b>Total</b></td><td class="n">$24,880</td><td class="n">4.4×</td><td class="n">$8,760</td><td class="n">3.4×</td><td class="n">$3,800</td><td class="n">3.1×</td></tr></tbody></table></div>
+  </section>
+</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

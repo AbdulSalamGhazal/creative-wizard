@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design system · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .principles { font: 400 21px/1.55 var(--serif); max-width: 62ch; }
+  .principles span { display: block; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .themebox h4 { font: 600 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 14px; opacity: .7; }
+  .themebox .grp { font: 600 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin: 18px 0 8px; }
+  .themebox .swatches { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+  .themebox .sw span { color: inherit; opacity: .65; }
+  .themebox .logo { color: inherit; } .themebox.dk .logo svg { color: #7FB89A; }
+  .logos { display: flex; flex-wrap: wrap; gap: 28px 44px; align-items: flex-end; }
+  .logos figure { margin: 0; } .logos figcaption, .cap { font-size: 11px; color: var(--ink-3); margin-top: 8px; }
+  .tabicon { width: 32px; height: 32px; border-radius: 6px; background: #1B1A17; color: #F7F4EE; display: grid; place-items: center; }
+  .browsertab { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line-2); border-bottom: 0; border-radius: 8px 8px 0 0; padding: 7px 14px 7px 10px; font-size: 12px; background: var(--raised); }
+  .browsertab .tabicon { width: 16px; height: 16px; border-radius: 3px; }
+  .type-row { display: grid; grid-template-columns: 150px 1fr 1fr; gap: 20px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .type-row .m { font-size: 11px; color: var(--ink-3); }
+  .scale { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; }
+  .scale div { text-align: center; font-size: 11px; color: var(--ink-3); } .scale i { display: block; background: var(--ink); height: 12px; margin-bottom: 6px; }
+  .rad { width: 64px; height: 44px; border: 1px solid var(--ink); background: var(--raised); }
+  .gridshow { display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; } .gridshow i { height: 40px; background: var(--accent-soft, var(--sunk)); border-top: 2px solid var(--accent); }
+  .comp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }
+  .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 48px; }
+  .charts h5, .comp h5 { font: 600 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 10px; }
+  .demo-pop { position: static; display: inline-block; vertical-align: top; }
+  @media (max-width: 860px) { .two, .comp, .charts { grid-template-columns: 1fr; } .type-row { grid-template-columns: 1fr; gap: 4px; } }
+</style>
+</head>
+<body data-page="00-system">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt, T = A.tokens;
+const groups = [["Surfaces", ["paper", "raised", "sunk"]], ["Lines", ["line", "line-2"]], ["Ink", ["ink", "ink-2", "ink-3"]], ["Accent", ["accent", "accent-soft"]], ["Good / bad / warning", ["good", "bad", "warn"]], ["Ahead / behind (Budget)", ["ahead", "ahead-soft", "behind", "behind-soft"]], ["The five platforms", ["instagram", "facebook", "tiktok", "snapchat", "google"]], ["Chart series", ["series-1", "series-2", "series-3", "series-4", "series-5", "series-6"]]];
+const themeBox = name => { const t = T[name]; return `<div class="themebox" style="background:${t.paper};color:${t.ink};border-color:${t["line-2"]}">
+  <h4>${name} theme${name === "light" ? " · default" : ""}</h4>
+  ${groups.map(g => `<div class="grp">${g[0]}</div><div class="swatches">${g[1].map(k => `<div class="sw"><i style="background:${t[k]}"></i><b>${k}</b><span>${t[k]}</span></div>`).join("")}</div>`).join("")}
+  <div class="grp">In use</div>
+  <div style="border-top:1px solid ${t.ink};border-bottom:1px solid ${t.line};padding:12px 0;display:flex;gap:22px;align-items:baseline;flex-wrap:wrap">
+    <span style="font:500 26px var(--serif)">$31,480</span><span style="color:${t.good};font-size:12px">▲ 8%</span><span style="color:${t.bad};font-size:12px">▼ 3%</span><span style="color:${t.ahead};font-weight:600;font-size:13px">+$1,530 (+5%)</span><span style="color:${t.behind};font-weight:600;font-size:13px">−$710 (−22%)</span>
+    <span style="background:${t.ink};color:${t.paper};padding:6px 12px;border-radius:4px;font-size:13px;font-weight:500">Primary</span><span style="border:1px solid ${t["line-2"]};background:${t.raised};padding:5px 12px;border-radius:4px;font-size:13px">Secondary</span><span style="color:${t["ink-2"]};font-size:13px">secondary text</span><span style="color:${t["ink-3"]};font-size:13px">faint text</span>
+  </div></div>`; };
+const row = (label, html) => `<div class="spec-row"><span class="label">${label}</span><div class="spec">${html}</div></div>`;
+const c = CW.creatives;
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><div class="eyebrow">Approach A</div><h1>Ledger</h1><p class="standing">A financial paper, not a dashboard: paper and ink, ruled lines, serif numerals, and no boxes.</p></div>
+</header>
+
+<section class="sec first">
+  <div class="sec-head"><span class="sec-label">Principles</span></div>
+  <p class="principles">
+    <span>Numbers are the content, so they are set like type: serif, tabular, large where they lead and quiet where they support.</span>
+    <span>Rules do the work of boxes: a hairline separates, a heavy line opens, a double line totals; nothing sits in a card.</span>
+    <span>Every page begins with a sentence that says where things stand, before any control.</span>
+    <span>Colour is rationed: ink for almost everything, green and red for good and bad, blue and amber only for ahead and behind of a plan.</span>
+    <span>Whatever is not the page (comments, an order, a day) lives in the right-hand margin, the way a note sits beside a column.</span>
+  </p>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Logo</span><span class="note">“Wizard” in Newsreader italic with a four-point star</span></div>
+  <div class="two">
+    <div class="themebox" style="background:${T.light.paper};color:${T.light.ink}"><div class="logos">
+      <figure>${A.logo(56)}<figcaption style="color:${T.light["ink-3"]}">Wordmark · 56</figcaption></figure><figure>${A.logo(32)}<figcaption style="color:${T.light["ink-3"]}">32</figcaption></figure><figure>${A.logo(22)}<figcaption style="color:${T.light["ink-3"]}">22 · masthead</figcaption></figure><figure>${A.logo(14)}<figcaption style="color:${T.light["ink-3"]}">14 · smallest</figcaption></figure>
+      <figure>${A.mark(56)}<figcaption style="color:${T.light["ink-3"]}">Mark</figcaption></figure><figure>${A.mark(24)}<figcaption style="color:${T.light["ink-3"]}">24</figcaption></figure><figure><span style="color:${T.light.accent}">${A.star(40)}</span><figcaption style="color:${T.light["ink-3"]}">Star, accent</figcaption></figure>
+    </div></div>
+    <div class="themebox dk" style="background:${T.dark.paper};color:${T.dark.ink};border-color:${T.dark["line-2"]}"><div class="logos">
+      <figure>${A.logo(56)}<figcaption style="color:${T.dark["ink-3"]}">On dark · 56</figcaption></figure><figure>${A.logo(32)}<figcaption style="color:${T.dark["ink-3"]}">32</figcaption></figure><figure>${A.logo(22)}<figcaption style="color:${T.dark["ink-3"]}">22</figcaption></figure><figure>${A.logo(14)}<figcaption style="color:${T.dark["ink-3"]}">14</figcaption></figure>
+      <figure>${A.mark(56)}<figcaption style="color:${T.dark["ink-3"]}">Mark</figcaption></figure><figure>${A.mark(24)}<figcaption style="color:${T.dark["ink-3"]}">24</figcaption></figure><figure><span style="color:${T.dark.accent}">${A.star(40)}</span><figcaption style="color:${T.dark["ink-3"]}">Star, accent</figcaption></figure>
+    </div></div>
+  </div>
+  <div class="logos" style="margin-top:22px;align-items:center">
+    <figure><span class="tabicon">${A.star(22)}</span><figcaption>Tab icon · 32</figcaption></figure>
+    <figure><span class="tabicon" style="width:16px;height:16px;border-radius:3px">${A.star(11)}</span><figcaption>16</figcaption></figure>
+    <figure><span class="browsertab"><span class="tabicon">${A.star(11)}</span>Sidra · Daily · Wizard</span><figcaption>In a browser tab</figcaption></figure>
+    <figure><span class="tabicon" style="background:${T.light.accent};width:48px;height:48px;border-radius:10px">${A.star(32)}</span><figcaption>App icon, accent</figcaption></figure>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Colour tokens</span><span class="note">light is the default; both themes share every token name</span></div>
+  <div class="two">${themeBox("light")}${themeBox("dark")}</div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Type</span><span class="note">Newsreader for titles and figures · Inter for the interface · IBM Plex Sans Arabic</span></div>
+  ${[["Page title", "font:500 32px/1.15 var(--serif)", "Budget, day by day", "الميزانية يومًا بيوم", "Newsreader 500 · 32"],
+     ["Section title", "font:500 22px/1.2 var(--serif)", "What changed", "ما الذي تغيّر", "Newsreader 500 · 22"],
+     ["KPI figure", "font:500 30px/1 var(--serif);font-variant-numeric:tabular-nums", "$31,480", "471,200 ر.س", "Newsreader 500 · 30 · tabular"],
+     ["Standing sentence", "font:400 15px/1.5 var(--sans);color:var(--ink-2)", "Spend is ahead of its plan and revenue slightly behind.", "الإنفاق متقدم على الخطة والإيراد متأخر قليلًا.", "Inter 400 · 15"],
+     ["Body", "font:400 14px/1.5 var(--sans)", "Every creative across the platforms.", "كل إعلان على كل المنصات.", "Inter 400 · 14"],
+     ["Section label", "font:600 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)", "Needs attention", "يحتاج انتباهًا", "Inter 600 · 11 · tracked caps"],
+     ["Annotation", "font:italic 400 13px var(--serif);color:var(--ink-2)", "Burner price 279 → 299", "تغيّر السعر", "Newsreader italic · 13"],
+     ["Small", "font:400 12px/1.4 var(--sans);color:var(--ink-2)", "vs previous 30 days", "مقارنة بالفترة السابقة", "Inter 400 · 12"]].map(r => `<div class="type-row"><span class="label">${r[0]}<div class="m" style="text-transform:none;letter-spacing:0;font-weight:400;margin-top:4px">${r[4]}</div></span><span style="${r[1]}">${r[2]}</span><span class="ar" dir="rtl" style="${r[1].replace("var(--serif)", "var(--arabic)").replace("var(--sans)", "var(--arabic)").replace("italic ", "")};text-transform:none;letter-spacing:0">${r[3]}</span></div>`).join("")}
+  <div class="grid" style="margin-top:18px"><div class="c6">
+    <div class="eyebrow">Figures in tables · tabular, right-aligned</div>
+    <table class="tbl compact"><thead><tr><th>Creative</th><th class="num">Spend</th><th class="num">ROAS</th><th class="num">CTR</th></tr></thead><tbody>
+      ${c.slice(0, 3).map(x => `<tr><td class="name">${x.name}</td><td class="num">${F.usd(x.spend)}</td><td class="num">${F.x(x.roas)}</td><td class="num">${F.pct(A.platMetrics(x, "total").ctr, 2)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td>Total</td><td class="num">${F.usd(c.slice(0, 3).reduce((s, x) => s + x.spend, 0))}</td><td class="num">4.21×</td><td class="num">1.93%</td></tr></tfoot></table>
+  </div><div class="c6">
+    <div class="eyebrow">Arabic names sit in their own face and direction</div>
+    <table class="tbl compact"><thead><tr><th>Product</th><th>SKU</th><th class="num">Price</th></tr></thead><tbody>
+      ${CW.products.slice(0, 4).map(p => `<tr><td><span class="ar" dir="auto">${p.ar}</span> <span class="faint">${p.name}</span></td><td class="tn muted">${p.sku}</td><td class="num">${p.price} SAR</td></tr>`).join("")}</tbody></table>
+  </div></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Spacing, radius, elevation, grid</span></div>
+  ${row("Spacing scale", `<div class="scale">${[4, 8, 12, 16, 24, 32, 48, 64].map(n => `<div><i style="width:${n}px"></i>${n}</div>`).join("")}</div>`)}
+  ${row("Radius", `<div><div class="rad" style="border-radius:2px"></div><div class="cap">2 · chips, checks</div></div><div><div class="rad" style="border-radius:4px"></div><div class="cap">4 · controls</div></div><div><div class="rad" style="border-radius:8px"></div><div class="cap">8 · dialogs, popovers</div></div><div><div class="rad" style="border-radius:999px;width:44px"></div><div class="cap">full · dots, avatars</div></div>`)}
+  ${row("Elevation", `<div><div class="rad" style="width:120px;height:56px;border:0;border-top:1px solid var(--line)"></div><div class="cap">0 · the page: rules only</div></div><div><div class="rad" style="width:120px;height:56px;border-color:var(--line-2);border-radius:8px"></div><div class="cap">1 · raised paper, a line</div></div><div><div class="rad" style="width:120px;height:56px;border-color:var(--line-2);border-radius:8px;box-shadow:var(--shadow)"></div><div class="cap">2 · popover, dialog, toast</div></div>`)}
+  ${row("Rows", `<div><div style="height:44px;width:200px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;align-items:center;font-size:13px">Table row · 44</div></div><div><div style="height:36px;width:200px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;align-items:center;font-size:13px">Compact row · 36</div></div><div><div style="height:34px;width:120px;border:1px solid var(--line-2);border-radius:4px;display:flex;align-items:center;padding:0 12px;font-size:13px">Control · 34</div></div>`)}
+  <div class="spec-row"><span class="label">Page grid</span><div><div class="gridshow">${"<i></i>".repeat(12)}</div><div class="cap">12 columns · 24 gutter · content at most 1280 wide · 32 side margin (16 on a phone)</div></div></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Components</h2></div>
+  ${row("Buttons", `<button class="btn primary">Save plan</button><button class="btn">${A.icon("download", 14)}CSV</button><button class="btn quiet">Cancel</button><button class="btn danger">${A.icon("trash", 14)}Delete</button><button class="btn danger solid">Delete creative</button><button class="btn icon" title="Columns">${A.icon("columns", 15)}</button><button class="btn sm">Small</button>
+    <span class="row" style="gap:8px"><button class="btn primary" disabled>Make live</button><span class="reason">${A.icon("info", 12)}You can edit setups but not make one live. Ask an admin.</span></span>`)}
+  ${row("Inputs", `<div class="field" style="width:200px"><label>Name</label><input class="input" value="OUD_UGC_unboxing_v3"></div>
+    <div class="field" style="width:150px"><label>Daily budget</label><span class="unit"><input class="input" value="520"><span>USD</span></span></div>
+    <div class="field" style="width:170px"><label>Product</label><select class="select"><option>Royal Oud Incense</option></select></div>
+    <div class="field" style="width:200px"><label>Email</label><input class="input" value="salma@" style="border-color:var(--bad)"><span class="help" style="color:var(--bad)">Enter a full email address</span></div>`)}
+  ${row("Search select", `<div class="pop demo-pop" style="width:230px"><span class="searchfield" style="width:100%">${A.icon("search", 13)}<input class="input sm" value="ou" style="min-width:0"></span><div style="margin-top:6px"><div class="item on">${A.check("Royal Oud Incense", true)}</div><div class="item">${A.check("Night Musk", false)}</div><div class="item"><span class="ar" dir="auto">بخور العود الملكي</span></div></div></div>`)}
+  ${row("Choices", `${A.check("Checked", true)}${A.check("Not checked", false)}${A.check("Some", "mixed")}${A.check("Unavailable", "dis")}${A.switchEl("Excluded records", true)}${A.switchEl("Smooth", false)}<span class="check radio on"><i></i>Keep past days</span><span class="check radio"><i></i>Replan them</span>${A.seg(["Calendar", "Bars", "Table"], 0)}`)}
+  ${row("Tabs", `<div class="tabs" style="flex:1"><button class="on">Comments <span class="count">3</span></button><button>Activity <span class="count">5</span></button><button>Records</button></div>`)}
+  ${row("Date range", `${A.dateBtn("Last 30 days", "Nov 25 – Dec 24")}<span class="faint" style="font-size:12px">steps back and forward by its own length; opens the picker on the States sheet</span>`)}
+  ${row("Filters and tags", `<button class="btn">${A.icon("filter", 14)}Filters<span class="count-pill">2</span></button>${A.tag("Product", "Smart Burner")}${A.tag("Type", "Video")}<a class="link muted" style="font-size:12px">Clear</a>${A.platPick(["instagram", "tiktok"], true)}`)}
+  ${row("Saved views", `<div class="pop demo-pop" style="width:250px"><h4>Saved views</h4><div class="item on">${A.icon("bookmark", 14)}Winners this month<span class="sp"></span>${A.icon("check", 13)}</div><div class="item">${A.icon("bookmark", 14)}Fatigued on Facebook</div><div class="item">${A.icon("bookmark", 14)}New this week</div><div class="sep"></div><div class="item">${A.icon("plus", 14)}Save the current view…</div></div>
+    <div class="pop demo-pop" style="width:220px"><h4>Columns</h4><div class="item"><span class="grip">⋮⋮</span>${A.check("Spend", true)}</div><div class="item"><span class="grip">⋮⋮</span>${A.check("ROAS", true)}</div><div class="item"><span class="grip">⋮⋮</span>${A.check("Hook", false)}</div><div class="sep"></div><a class="link muted" style="font-size:12px">Reset to default</a></div>`)}
+  ${row("Marks", `<span class="chip">Draft</span><span class="chip accent">Live</span><span class="chip ahead">Ahead</span><span class="chip behind">Behind</span><span class="chip good">Saved</span><span class="chip bad">Failed</span><span class="chip warn">COD</span><span class="chip out">Excluded</span>
+    ${["new", "active", "paused", "terminated"].map(A.status).join("")}${CW.platforms.map(p => A.plat(p.key)).join("")}${["Good", "Decent", "Bad", ""].map(A.rate).join("")}${A.stars(3)}${A.stars(1)}${A.delta(.08, { good: true })}${A.delta(-.03, { good: true })}${A.avatar("Salma Idris")}${A.avatar("Omar Haddad", "sm")}<span class="kbd">⌘K</span>`)}
+  <div class="spec-row"><span class="label">KPI tile</span><div><div class="stats"><div class="stat on"><div class="k">Spend</div><div class="v">$31,480</div><div class="d">${A.delta(.08, { good: null })} vs previous 30 days</div></div><div class="stat"><div class="k">ROAS</div><div class="v">4.19×</div><div class="d">${A.delta(-.03, { good: true })}</div></div><div class="stat"><div class="k">Against the plan</div><div class="v tone-ahead">+5%</div>${A.pace({ plan: 39480, actual: 31480, expected: 29950, projected: 41300, tone: "ahead" })}</div></div><div class="cap">A ruled stats bar, never a box. The heavy top rule opens it; the selected stat carries a mark.</div></div></div>
+  <div class="spec-row"><span class="label">Table</span><div style="min-width:0"><div class="tbl-frame"><table class="tbl">
+    <thead><tr class="band"><th class="pin" style="border-bottom:0"></th><th style="border-bottom:0"></th><th colspan="3" class="blk">${A.plat("tiktok")}</th><th colspan="3" class="blk">Total</th></tr>
+      <tr><th class="pin">Creative</th><th>Status</th><th class="num blk">Spend</th><th class="num">CPA</th><th class="num">ROAS</th><th class="num blk sorted">Spend</th><th class="num">CPA</th><th class="num">ROAS</th></tr></thead>
+    <tbody>${c.slice(0, 3).map(x => { const t = A.platMetrics(x, "tiktok"), a = A.platMetrics(x, "total"); return `<tr><td class="pin"><a class="name">${x.name}</a></td><td>${A.status(x.status)}</td><td class="num blk">${t ? F.usd(t.spend) : "—"}</td><td class="num">${t ? F.usd(t.cpa, 2) : "—"}</td><td class="num">${t ? F.x(t.roas) : "—"}</td><td class="num blk">${F.usd(a.spend)}</td><td class="num">${F.usd(a.cpa, 2)}</td><td class="num">${F.x(a.roas)}</td></tr>`; }).join("")}</tbody>
+    <tfoot><tr><td class="pin">Total · 3 creatives</td><td></td><td class="num blk">$20,150</td><td class="num">$11.20</td><td class="num">4.9×</td><td class="num blk">$40,820</td><td class="num">$11.90</td><td class="num">4.5×</td></tr></tfoot></table></div>
+    <div class="tbl-meta"><span>1–3 of 41</span><span class="sp"></span><span class="pager"><button disabled>${A.icon("left", 13)}</button><button class="on">1</button><button>2</button><button>3</button><button>${A.icon("right", 13)}</button></span></div>
+    <div class="cap">Pinned name column · platform blocks under a labelled band, divided by a heavier vertical rule · sort arrow in the header · Total under a double rule · pager.</div></div></div>
+  ${row("Callouts", `<div style="flex:1;min-width:260px;display:grid;gap:8px"><div class="callout info">${A.icon("info", 15)}<div class="body"><b>4 of 5 platforms reported this day.</b> The gap is judged on those four.</div></div><div class="callout warn">${A.icon("alert", 15)}<div class="body"><b>Snapchat uploads are 2 days behind.</b> <a class="link">Upload</a></div></div><div class="callout bad">${A.icon("alert", 15)}<div class="body"><b>Nothing was imported.</b> 3 rows name a creative that is not in the Library.</div></div></div>`)}
+  ${row("Dialog and typed-name confirm", `<div class="dialog danger" style="width:440px"><header><h3>Delete this ad set?</h3><p>214 records and $4,120 of spend go with it. The 6 creatives that ran there stay.</p></header><div class="body">${A.check("I understand this cannot be undone", true)}<div class="field"><label>Type the name to confirm</label><input class="input" value="IG Reels · women"><span class="help">IG Reels · women 25–40</span></div></div><footer><button class="btn quiet">Cancel</button><button class="btn danger solid" disabled>Delete ad set</button></footer></div>`)}
+  ${row("Sheet (margin column)", `<div style="width:300px;border-left:1px solid var(--line);padding-left:20px"><div class="eyebrow">Wednesday</div><h3 style="font:500 20px var(--serif)">December 23</h3><div class="kv"><span>Planned</span><span class="tn">$1,143</span></div><div class="kv"><span>Spent</span><span class="tn">$1,254</span></div><div class="kv total"><span>Gap</span><span class="tone-ahead tn">+$111 (+10%)</span></div></div><span class="faint" style="font-size:12px;max-width:26ch">A side panel is a column in the right margin, behind a hairline. On a phone it drops below under a heavy rule.</span>`)}
+  ${row("Popover, tooltip, toast", `<div class="pop demo-pop" style="width:200px"><div class="item">${A.icon("edit", 14)}Rename</div><div class="item">${A.icon("link", 14)}Copy link</div><div class="sep"></div><div class="item" style="color:var(--bad)">${A.icon("trash", 14)}Delete…</div></div><span class="tip">Landing page views ÷ link clicks. Google is left out.</span><span>VOC <span class="infotip">i</span></span>
+    <span class="toast">${A.icon("check", 14)}Plan saved</span><span class="toast">Creative excluded<span class="timer"></span><a>Undo</a></span><span class="toast bad">${A.icon("alert", 14)}Could not save<a>Retry</a></span>`)}
+  ${row("Empty and loading", `<div class="empty" style="flex:1;min-width:260px"><div class="mark">${A.star(26)}</div><h4>No creatives match</h4><p>Nothing ran in these dates with these filters.</p><button class="btn">Show all dates</button> <button class="btn quiet">Clear filters</button></div>
+    <div style="flex:1;min-width:220px;display:grid;gap:12px"><div class="skel" style="width:40%;height:22px"></div><div class="skel"></div><div class="skel" style="width:85%"></div><div class="skel" style="width:60%"></div></div>`)}
+  ${row("Comment", `<div style="flex:1;max-width:460px"><div class="comment">${A.avatar("Omar Haddad", "sm")}<div><span class="who">Omar Haddad</span><span class="at">Dec 24, 16:10</span><p>TikTok ROAS is holding at 5.2. <span class="mention">@Salma</span> can we add $100/day?</p><div class="acts"><span class="react">👍 2</span><a class="link">Reply</a></div></div></div><div class="composer"><div class="ph">Write a comment. Type @ to mention someone…</div><div class="bar"><span class="sp"></span><button class="btn sm primary">Comment</button></div></div></div>`)}
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Charts</h2><span class="note">1.5 px lines · labels at the line's end, no legend box · horizontal gridlines only · notes in italic serif</span></div>
+  <div class="charts">
+    <div><h5>Line · end labels, a note, a reference</h5><div id="c-line"></div></div>
+    <div><h5>Area · one series, tinted</h5><div id="c-area"></div></div>
+    <div><h5>Bars · negatives hang below zero</h5><div id="c-bars"></div></div>
+    <div><h5>Stacked bar · legend under it</h5>${A.stack([{ label: "Video", value: 62, color: "var(--s1)" }, { label: "Image", value: 21, color: "var(--s3)" }, { label: "Slides", value: 17, color: "var(--s4)" }], { legend: true })}
+      <h5 style="margin-top:26px">Labelled bars</h5>${A.hbars(CW.products.slice(0, 4).map((p, i) => ({ label: p.name, value: p.sales30, color: i ? "var(--ink)" : "var(--accent)" })), { fmt: v => F.num(v) + " SAR" })}</div>
+    <div><h5>Pace bar · Budget only</h5>
+      <div class="kv" style="border:0"><span>${A.plat("tiktok")}</span><span class="tone-ahead tn">+$1,200 (+10%)</span></div>${A.pace({ plan: 15400, actual: 13310, expected: 12110, projected: 17200, tone: "ahead" })}
+      <div class="kv" style="border:0;margin-top:14px"><span>${A.plat("snapchat")}</span><span class="tone-behind tn">−$710 (−22%)</span></div>${A.pace({ plan: 4200, actual: 2480, expected: 3190, projected: 3200, tone: "behind" })}
+      <div style="margin-top:10px">${A.paceKey()}</div>
+      <h5 style="margin-top:26px">Sparkline</h5><div class="row" style="gap:18px"><span class="tn">4.19×</span>${A.spark(CW.series(3, 30, 4.2, -.01, .08), { w: 120, h: 26 })}<span class="tn">1.92%</span>${A.spark(CW.series(9, 30, 1.9, .004, .1), { w: 120, h: 26, color: "var(--accent)" })}</div></div>
+    <div><h5>Bubble · spend against ROAS, size = conversions</h5><div id="c-bubble"></div></div>
+    <div><h5>Funnel · honest lengths, biggest drop marked</h5>${A.funnel([["Impressions", 4902000], ["Clicks", 94100], ["Landing page views", 66800], ["Add to cart", 9140], ["Purchases", 2189]])}</div>
+    <div><h5>Heat grid</h5>${A.heat(["Instagram", "Facebook", "TikTok", "Snapchat"], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], (r, k) => ((r * 37 + k * 23 + 11) % 17) / 17)}</div>
+    <div style="grid-column:1/-1"><h5>Walk chart · from one total to the next</h5><div id="c-walk"></div></div>
+    <div style="grid-column:1/-1"><h5>Legend, tooltip, axis</h5><div class="spec">
+      <span class="row" style="gap:14px">${A.check(A.plat("instagram"), true)}${A.check(A.plat("tiktok"), true)}${A.check(A.plat("google"), false)}<span class="faint" style="font-size:12px">a legend is a row of ticks, only where lines can be hidden</span></span>
+      <div class="pop demo-pop" style="padding:10px 12px;min-width:190px"><div class="faint" style="font-size:11px;margin-bottom:6px">Wednesday, Dec 23</div><div class="kv" style="border:0;padding:2px 0">${A.plat("tiktok")}<span class="tn">$582</span></div><div class="kv" style="border:0;padding:2px 0">${A.plat("instagram")}<span class="tn">$371</span></div><div class="kv total" style="padding:4px 0 0"><span>Total</span><span class="tn">$1,254</span></div></div>
+      <span class="faint" style="font-size:12px;max-width:44ch">Axis: values in 11 px tabular figures at the left, dates along a single baseline, at most six of each. No vertical gridlines, no axis titles unless the unit is unclear.</span></div></div>
+  </div>
+</section>`;
+
+const lab = CW.days(30, "2026-12-24");
+A.chart("#c-line", w => A.line({ w, h: 220, labels: lab, fmt: v => "$" + A.short(v), notes: [{ i: 16, text: "Burner price 279 → 299" }], ref: { v: 300, label: "plan / day" },
+  series: [{ name: "TikTok", color: "var(--p-tiktok)", data: CW.series(11, 30, 420, 2, .12) }, { name: "Instagram", color: "var(--p-instagram)", data: CW.series(12, 30, 260, 1, .14) }, { name: "Snapchat", color: "var(--p-snapchat)", data: CW.series(14, 30, 90, -.5, .1), dashed: true }] }));
+A.chart("#c-area", w => A.line({ w, h: 220, labels: lab, fmt: v => A.short(v), series: [{ name: "Revenue, SAR", color: "var(--accent)", data: CW.series(21, 30, 19000, 180, .12), area: true }] }));
+A.chart("#c-bars", w => A.bars({ w, h: 200, data: [50, -80, 110, 160, -40, 30, -140, 70, 220, 300, -50, -110, 40, 90], labels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], fmt: v => (v < 0 ? "−$" : "$") + Math.abs(v), colors: v => v >= 0 ? "var(--ahead)" : "var(--behind)" }));
+A.chart("#c-bubble", w => A.bubble({ w, h: 240, xfmt: v => "$" + A.short(v), yfmt: v => v + "×", xlabel: "Spend", ylabel: "ROAS", ref: { v: 4, label: "Good from 4×" },
+  pts: c.slice(0, 9).map(x => ({ x: x.spend, y: x.roas, r: 4 + Math.sqrt(x.conversions) / 3, label: x.spend > 6000 ? x.name.split("_").slice(0, 2).join("_") : "", color: x.rate === "Good" ? "var(--good)" : x.rate === "Bad" ? "var(--bad)" : "var(--ink-2)" })) }));
+A.chart("#c-walk", w => A.walk({ w, h: 220, fmt: v => A.short(v), steps: [["Nov revenue", 432000], ["More orders", 41000], ["Higher basket", 12600], ["Discounts", -9400], ["Refunds", -5000], ["Dec revenue", 471200]] }));
+})();
+</script>
+</body>
+</html>

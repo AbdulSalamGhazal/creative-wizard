@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breakdown · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .mix { display: grid; grid-template-columns: 130px repeat(4, minmax(0, 1fr)); column-gap: 22px; font-size: 12px; align-items: center; }
+  .mix > * { padding: 7px 0; border-bottom: 1px solid var(--line); min-height: 34px; display: flex; align-items: center; gap: 8px; }
+  .mix .h { font: 600 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); border-bottom-color: var(--ink); }
+  .mix u { display: block; height: 4px; background: var(--c); min-width: 1px; }
+  .mix .tr { flex: 1; background: none; } .mix b { font-weight: 600; font-variant-numeric: tabular-nums; width: 34px; text-align: right; }
+  .mix .lo b { color: var(--bad); } .mix .hi b { color: var(--good); }
+  .tstat { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .tstat > div { padding: 16px 24px 16px 0; margin-right: 24px; border-right: 1px solid var(--line); } .tstat > div:last-child { border-right: 0; margin-right: 0; }
+  .tstat .v { font: 500 30px/1.1 var(--serif); font-variant-numeric: tabular-nums; margin: 6px 0 10px; }
+  .tstat .kv { font-size: 12px; padding: 4px 0; }
+  .prow { display: grid; grid-template-columns: 110px 1fr 70px; gap: 12px; align-items: center; padding: 8px 0; font-size: 13px; }
+</style>
+</head>
+<body data-page="09-breakdown">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt;
+// angle, creatives, spend, conv, ctr, cvr, cpa, roas, hook, previous spend, verdict
+const AN = [["Gift", 21, 7840, 772, 2.3, 3.9, 10.2, 5.1, 34, 6900, "under"], ["Unboxing", 18, 6150, 530, 2.6, 3.6, 11.6, 4.6, 41, 6100, ""], ["Long-lasting", 17, 4310, 318, 1.8, 3.1, 13.6, 3.7, 27, 4480, ""], ["Price", 14, 5980, 301, 1.6, 2.4, 19.9, 2.1, 22, 4100, "over"],
+  ["Hospitality", 12, 2760, 190, 1.7, 3.0, 14.5, 3.4, 25, 2900, ""], ["Before / after", 9, 1890, 148, 2.1, 3.3, 12.8, 3.9, 31, 1700, ""], ["Ramadan", 4, 1240, 131, 2.4, 4.2, 9.5, 5.6, 36, 600, "under"], ["Founder story", 3, 980, 46, 1.2, 1.9, 21.3, 1.8, 19, 1400, "over"]];
+const tot = AN.reduce((a, r) => a + r[2], 0), avgRoas = 3.94;
+const verdict = v => v === "over" ? `<span class="chip behind">Too much of</span>` : v === "under" ? `<span class="chip ahead">Too little of</span>` : "";
+const PL = CW.platforms.slice(0, 4);
+const mixv = (i, j) => [Math.max(2, Math.round(AN[i][2] / tot * 100 * (.55 + ((i * 7 + j * 13 + i * j) % 10) / 10))), +(AN[i][7] * (.75 + ((i * 3 + j * 7) % 6) / 10)).toFixed(1)];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><div class="eyebrow">Analyzers</div><h1>Breakdown</h1><p class="standing">What the catalogue is made of, and what each part earns. Price takes 19% of spend at half the average ROAS; Gift and Ramadan earn the most and get the least.</p></div>
+  <div class="actions"><span class="label">Break down by</span>${A.seg(["Angles", "Types", "Products"], 0)}<button class="btn">${A.icon("bookmark", 14)}Views${A.icon("down", 12)}</button></div>
+</header>
+<nav class="tabs"><a href="10-compare.html">Compare</a><a class="on" href="09-breakdown.html">Breakdown</a><a href="#">Fatigue</a></nav>
+${A.toolbar({ google: true, filters: 1, tags: [["Product", "All 5"]], excluded: false })}
+
+<div class="grid">
+<section class="sec c7" style="border-top:0">
+  <div class="sec-head"><h2>Spend against return</h2><div class="tools"><span class="label">Against</span>${A.seg(["ROAS", "CPA", "CvR"], 0, "sm")}</div></div>
+  <div id="bub"></div>
+  <p class="faint" style="font-size:12px;margin-top:6px">One bubble per angle. Bigger bubble = more creatives. Under the line an angle loses money.</p>
+</section>
+<section class="sec c5 ruled-l" style="border-top:0">
+  <div class="sec-head"><h2>Angle ranking</h2><div class="tools"><select class="select sm"><option>ROAS</option><option>Spend</option><option>Conversions</option><option>Revenue</option><option>CPA</option><option>CTR</option><option>CvR</option><option>CPM</option><option>Hook rate</option></select></div></div>
+  <div class="row" style="margin-bottom:14px">${A.seg(["All", "IG", "FB", "TT", "SC"], 0, "sm")}<span class="sp"></span><span class="faint" style="font-size:12px">average ${F.x(avgRoas)}</span></div>
+  ${A.hbars(AN.slice().sort((a, b) => b[7] - a[7]).map(r => ({ label: r[0], value: r[7], color: r[10] === "over" ? "var(--behind)" : r[10] === "under" ? "var(--ahead)" : "var(--ink)", note: r[10] === "over" ? " too much of" : r[10] === "under" ? " too little of" : "" })), { fmt: v => F.x(v) })}
+  <p class="faint" style="font-size:12px;margin-top:12px">Too much of: a larger share of spend than its return earns. Too little of: the reverse.</p>
+</section>
+</div>
+
+<section class="sec">
+  <div class="sec-head"><h2>Share of spend against ROAS, per platform</h2><span class="note">bar = share of that platform's spend · number = ROAS there</span></div>
+  <div class="mix">
+    <span class="h">Angle</span>${PL.map(p => `<span class="h">${A.plat(p.key)}</span>`).join("")}
+    ${AN.map((r, i) => `<span>${r[0]}</span>` + PL.map((p, j) => { const v = mixv(i, j); return `<span class="${v[1] < 2.5 ? "lo" : v[1] > 4.8 ? "hi" : ""}"><span class="tn muted" style="width:30px">${v[0]}%</span><span class="tr"><u style="--c:var(--p-${p.key});width:${Math.min(100, v[0] * 3)}%"></u></span><b>${v[1].toFixed(1)}×</b></span>`; }).join("")).join("")}
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Angles</h2><span class="note">click an angle to open Library filtered to it</span><div class="tools"><span class="label">Read as</span>${A.seg(["Values", "Rank", "vs average", "vs previous period"], 0, "sm")}<button class="btn sm">${A.icon("columns", 13)}Columns <span class="faint">9 of 14</span></button><button class="btn sm">${A.icon("download", 13)}CSV</button></div></div>
+  <div class="tbl-frame"><table class="tbl compact">
+    <thead><tr><th class="pin">Angle</th><th class="num">Creatives</th><th class="num sorted">Spend</th><th class="num">Share</th><th class="num">vs previous</th><th class="num">Conv.</th><th class="num">CTR</th><th class="num">CvR</th><th class="num">CPA</th><th class="num">ROAS</th><th class="num">Hook</th><th></th></tr></thead>
+    <tbody>${AN.map(r => `<tr><td class="pin"><a class="name" href="03-library.html">${r[0]}</a></td><td class="num">${r[1]}</td><td class="num">${F.usd(r[2])}</td><td class="num"><span class="cellbar" style="width:${Math.round(r[2] / AN[0][2] * 40)}px"></span>${Math.round(r[2] / tot * 100)}%</td><td class="num">${A.delta(r[2] / r[9] - 1, { good: null })}</td><td class="num">${F.num(r[3])}</td><td class="num">${r[4].toFixed(1)}%</td><td class="num">${r[5].toFixed(1)}%</td><td class="num">${F.usd(r[6], 2)}</td><td class="num"><b style="font-weight:600;color:${r[7] < 2.5 ? "var(--bad)" : r[7] > 4.8 ? "var(--good)" : "inherit"}">${F.x(r[7])}</b></td><td class="num">${r[8]}%</td><td>${verdict(r[10])}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td class="pin">Total · 8 angles</td><td class="num">98</td><td class="num">${F.usd(tot)}</td><td class="num">100%</td><td class="num">${A.delta(.13, { good: null })}</td><td class="num">${F.num(AN.reduce((a, r) => a + r[3], 0))}</td><td class="num">2.0%</td><td class="num">3.3%</td><td class="num">$12.75</td><td class="num">${F.x(avgRoas)}</td><td class="num">31%</td><td></td></tr></tfoot>
+  </table></div>
+  <p class="faint" style="font-size:12px;margin-top:8px">A creative with two angles counts under both, so creatives add up to more than the catalogue.</p>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Types</span><h2>Video, image, slides</h2></div>
+  <div class="tstat">${[["Video", "play", 21480, .67, 4.4, 2.3, 74], ["Image", "image", 8120, .25, 3.3, 1.5, 38], ["Slides", "layers", 2320, .08, 2.6, 1.2, 11]].map(t => `<div><div class="label row" style="gap:6px">${A.icon(t[1], 13)}${t[0]}</div><div class="v">${F.usd(t[2])}</div>
+    <div class="kv"><span>Share of spend</span><span class="tn">${Math.round(t[3] * 100)}%</span></div><div class="kv"><span>ROAS</span><span class="tn">${F.x(t[4])}</span></div><div class="kv"><span>CTR</span><span class="tn">${t[5]}%</span></div><div class="kv" style="border:0"><span>Creatives</span><span class="tn">${t[6]}</span></div></div>`).join("")}</div>
+  <div class="grid" style="margin-top:22px">
+    <div class="c5">
+      <div class="row" style="margin-bottom:6px"><span class="label">Type mix per platform</span><span class="sp"></span>${A.seg(["Spend", "ROAS", "CTR"], 0, "sm")}</div>
+      ${[["instagram", 58, 34, 8], ["facebook", 41, 46, 13], ["tiktok", 92, 6, 2], ["snapchat", 77, 19, 4]].map(p => `<div class="prow">${A.plat(p[0])}<div>${A.stack([{ label: "Video", value: p[1], color: "var(--ink)" }, { label: "Image", value: p[2], color: "var(--ink-3)" }, { label: "Slides", value: p[3], color: "var(--line-2)" }])}</div><span class="tn muted" style="text-align:right">${p[1]}% video</span></div>`).join("")}
+      <div class="stack-legend" style="margin-top:8px"><span><i style="--c:var(--ink)"></i>Video</span><span><i style="--c:var(--ink-3)"></i>Image</span><span><i style="--c:var(--line-2)"></i>Slides</span></div>
+    </div>
+    <div class="c7">
+      <div class="row" style="margin-bottom:6px"><span class="label">By platform and type</span><span class="sp"></span><button class="btn sm">${A.icon("download", 13)}CSV</button></div>
+      <div class="tbl-frame"><table class="tbl compact snug">
+        <thead><tr><th>Platform</th><th>Type</th><th class="num">Creatives</th><th class="num">Spend</th><th class="num">Share</th><th class="num">ROAS</th><th class="num">CTR</th></tr></thead>
+        <tbody>${[["tiktok", "Video", 31, 12240, 92, 4.7, 2.5], ["tiktok", "Image", 4, 800, 6, 2.9, 1.4], ["instagram", "Video", 28, 4650, 58, 4.3, 2.2], ["instagram", "Image", 19, 2730, 34, 3.6, 1.6], ["instagram", "Slides", 6, 640, 8, 2.8, 1.3], ["facebook", "Image", 15, 2590, 46, 3.2, 1.4], ["facebook", "Video", 12, 2310, 41, 3.5, 1.7], ["snapchat", "Video", 9, 1910, 77, 2.4, 1.2]].map(r => `<tr><td>${A.plat(r[0])}</td><td class="muted">${r[1]}</td><td class="num">${r[2]}</td><td class="num">${F.usd(r[3])}</td><td class="num">${r[4]}%</td><td class="num">${F.x(r[5])}</td><td class="num">${r[6]}%</td></tr>`).join("")}</tbody>
+      </table></div>
+    </div>
+  </div>
+</section>`;
+
+const col = v => v === "over" ? "var(--behind)" : v === "under" ? "var(--ahead)" : "var(--ink)";
+A.chart("#bub", w => A.bubble({ w, h: 340, pts: AN.map(r => ({ x: r[2], y: r[7], r: 5 + r[1] * .9, label: r[0], color: col(r[10]) })), xfmt: v => F.usd(v), yfmt: v => v.toFixed(0) + "×", xlabel: "Spend", ylabel: "ROAS", ref: { v: 1, label: "ROAS 1 — break even" } }));
+})();
+</script>
+</body>
+</html>

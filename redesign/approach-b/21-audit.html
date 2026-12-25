@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit log · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  #frame { flex: 1; min-height: 0; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 1px; background: var(--line); }
+  #frame > * { background: var(--bg); min-width: 0; min-height: 0; overflow: auto; }
+  #side { background: var(--s1); }
+  .cat { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; font-size: 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
+  .cat:hover { background: var(--s2); } .cat.on { background: var(--s2); box-shadow: inset 2px 0 0 var(--acc); }
+  .cat .n { margin-left: auto; font: 11px var(--f-mono); color: var(--ink-3); } .cat.off { color: var(--ink-3); }
+  .day { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 10px; background: var(--s2); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); }
+  .ev { display: grid; grid-template-columns: 46px 150px 108px minmax(0, 1fr) auto; gap: 0 10px; align-items: baseline; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  .ev:hover { background: var(--s1); }
+  .ev .t { font: 11.5px var(--f-mono); color: var(--ink-3); }
+  .ev .w { display: flex; align-items: center; gap: 6px; align-self: center; min-width: 0; }
+  .ev .ln { display: block; font: 11.5px var(--f-mono); color: var(--ink-2); margin-top: 1px; }
+  .ev.fail { box-shadow: inset 2px 0 0 var(--bad); background: var(--bad-soft); }
+  .ev.sub { background: var(--s1); padding-top: 3px; padding-bottom: 3px; font-size: 12px; } .ev.sub > :nth-child(4) { padding-left: 14px; }
+  .fold { font: 11px var(--f-mono); color: var(--acc); cursor: pointer; white-space: nowrap; }
+  @media (max-width: 1000px) { #frame { grid-template-columns: minmax(0, 1fr); } #side { display: none; } .ev { grid-template-columns: 46px minmax(0, 1fr); } .ev > :nth-child(3), .ev > :nth-child(5) { display: none; } .ev > :nth-child(4) { grid-column: 1 / -1; } main.fixed { height: auto !important; overflow: visible !important; } }
+</style>
+</head>
+<body data-page="21-audit" data-range="Last 7 days">
+<main id="main" class="fixed"></main>
+<script>
+{
+const tone = { Budget: "ahead", Uploads: "plain", Creatives: "plain", Pricing: "acc", Exclusions: "warn", "Sign-ins": "bad", Team: "warn", Store: "plain", Settings: "plain" };
+const days = JSON.parse(JSON.stringify(CW.audit));
+days[0].rows.splice(1, 0, { t: "09:02", who: "Salma Idris", what: "Changed a member’s access", on: "Lina Farouk", line: "+ Manage landing pages · − Funnel", cat: "Team" });
+days[1].rows.push({ t: "09:41", who: "Yousef Nasser", what: "Uploaded orders", on: "orders_dec23.xlsx", line: "312 orders · 4 updated · first sheet of 2 was read", cat: "Store" }, { t: "09:30", who: "—", what: "Failed sign-in", on: "omar@example.com", line: "Wrong password · 3 tries · then signed in at 09:33", cat: "Sign-ins" });
+days.push({ day: "Tue · Dec 23", rows: [
+  { t: "17:26", who: "Omar Haddad", what: "Edited rate rules", on: "TikTok", line: "ROAS for Good 4.00× → 4.50× · minimum spend $300 → $400", cat: "Settings" },
+  { t: "15:10", who: "Lina Farouk", what: "Added creatives", on: "6 creatives", line: "BURNER_demo_15s_v2, OUD_gift_sleeve_unbox and 4 more", cat: "Creatives", folded: 6 },
+  { t: "12:48", who: "Salma Idris", what: "Deleted an ad set", on: "SNAP | Retarget | ATC 7d", line: "41 records removed · 3 creatives kept", cat: "Uploads" },
+  { t: "10:15", who: "Salma Idris", what: "Added an extra cost", on: "Influencer deal · Reem A.", line: "$1,800 · Dec 10 – Dec 16 · runs on TikTok", cat: "Budget" },
+] });
+const sub = [["08:52", "tiktok_dec24.csv", "1,204 rows · 0 warnings"], ["08:50", "meta_dec24.xlsx", "1,866 rows · W004 conversions rounded in 12 cells"], ["08:47", "snap_dec24.csv", "842 rows"]];
+
+const ev = (r, open) => `<div class="ev ${r.what === "Failed sign-in" ? "fail" : ""}"><span class="t">${r.t}</span><span class="w">${r.who === "—" ? `<span class="avatar" style="opacity:.5">?</span><span class="dim">nobody signed in</span>` : `${B.avatar(r.who)}<span class="trunc">${r.who}</span>`}</span><span>${B.chip(r.cat, tone[r.cat])}</span>
+  <span><b style="font-weight:500">${r.what}</b> <span class="dim">·</span> <a class="lnk mono" href="#" style="font-size:12px">${r.on}</a><span class="ln">${r.line}</span></span>
+  ${r.folded ? `<span class="fold">${open ? "▾ fold" : "▸ show all"} ${r.folded}</span>` : `<span class="t">${r.what === "Failed sign-in" ? "always shown" : ""}</span>`}</div>` +
+  (r.folded && open ? sub.map(s => `<div class="ev sub"><span class="t">${s[0]}</span><span></span><span></span><span><span class="mono">${s[1]}</span> <span class="dim mono" style="font-size:11.5px">· ${s[2]}</span></span><span></span></div>`).join("") + `<div class="ev sub"><span></span><span></span><span></span><span class="dim3 mono" style="font-size:11.5px">… 21 more between 07:58 and 08:47</span><span></span></div>` : "");
+
+const cats = [["All", 48, 1], ["Uploads", 27], ["Creatives", 7], ["Budget", 4], ["Pricing", 2], ["Exclusions", 2], ["Store", 2], ["Team", 1], ["Settings", 1]];
+const side = `<aside id="side"><div class="pane-h" style="border-bottom:1px solid var(--line)"><span class="lbl">Category</span></div>
+  ${cats.map(c => `<div class="cat ${c[2] ? "on" : ""}"><span>${c[0]}</span><span class="n">${c[1]}</span></div>`).join("")}
+  <div class="cat off" title="Hidden unless you ask">${B.chk("Sign-ins", false)}<span class="n">31 hidden</span></div>
+  <div class="cat"><span class="row" style="gap:6px"><i class="dot" style="background:var(--bad)"></i>Failed sign-ins</span><span class="n bad">2</span></div>
+  <div class="pane-b mono dim3" style="font-size:11px">ordinary sign-ins are hidden unless you tick them · a failed one always shows</div>
+  <div class="pane-h" style="border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><span class="lbl">Person</span></div>
+  ${[["Everyone", 48, 1], ["Omar Haddad", 29], ["Salma Idris", 9], ["Lina Farouk", 7], ["Yousef Nasser", 1], ["Nobody signed in", 2]].map(p => `<div class="cat ${p[2] ? "on" : ""}"><span class="trunc">${p[0]}</span><span class="n">${p[1]}</span></div>`).join("")}</aside>`;
+
+document.getElementById("main").innerHTML = `
+<div class="toolbar">
+  <span class="page-t">AUDIT LOG</span>
+  <span class="qbar" style="flex:1;max-width:520px">${B.ico("search")}${B.tok("category", "all")}${B.tok("person", "everyone")}<span class="ph">search a name, a file, a creative…</span><span class="caret"></span></span>
+  <span class="seg"><button>${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 7 days <span class="mono dim3">Dec 19 – Dec 25</span> ▾</button><button>${B.ico("r")}</button></span>
+  <span class="sp"></span>
+  <span class="mono dim" style="font-size:11.5px">48 entries · read-only</span>
+  <button class="btn">${B.ico("down")} CSV</button>
+</div>
+<div id="frame">${side}<div>
+  ${days.map((d, i) => `<div class="day"><span class="lbl">${d.day}</span><span class="mono dim3" style="font-size:11px">${[27, 9, 5][i]} entries${i === 0 ? " · 24 folded into 1" : i === 2 ? " · 6 folded into 1" : ""}</span></div>${d.rows.map(r => ev(r, i === 0)).join("")}`).join("")}
+  <div class="pager"><span>1–12 of 48 lines · folded repeats count as one</span><span class="sp" style="flex:1"></span><button class="btn sm" disabled>${B.ico("l")} Newer</button><span class="mono">1 / 4</span><button class="btn sm">Older ${B.ico("r")}</button></div>
+</div></div>`;
+}
+</script>
+</body>
+</html>

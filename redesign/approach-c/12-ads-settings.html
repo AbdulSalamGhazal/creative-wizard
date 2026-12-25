@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ads settings · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .sec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; } .sec-head h3 { font-size: 18px; font-weight: 800; letter-spacing: -.01em; } .sec-head p { color: var(--ink-2); font-size: 13px; }
+  .f4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } .f3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .prow { display: grid; grid-template-columns: 150px 150px 1fr 1fr 1fr 40px; gap: 12px; align-items: center; padding: 8px 12px; border-radius: 16px; min-height: 56px; } .prow.hd { min-height: 0; font-size: 12px; font-weight: 700; color: var(--ink-2); padding-bottom: 0; }
+  .prow.own { background: var(--module-soft); } .prow .muted { font-size: 13px; }
+  .scale { position: relative; height: 44px; margin-top: 18px; } .scale .trk { position: absolute; left: 0; right: 0; top: 14px; height: 12px; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--bad) 55%, var(--card)) 0 25%, color-mix(in srgb, var(--warn) 60%, var(--card)) 25% 50%, color-mix(in srgb, var(--good) 60%, var(--card)) 50% 100%); }
+  .scale .mk { position: absolute; top: 6px; width: 4px; height: 28px; border-radius: 4px; background: var(--ink); } .scale .mk span { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11.5px; font-weight: 700; color: var(--ink-2); }
+  .scale .lb { position: absolute; top: -8px; font-size: 11.5px; font-weight: 800; }
+  .impact { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; } .impact > div { background: var(--card-2); border-radius: 14px; padding: 12px 14px; } .impact b { display: block; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .maprow { display: grid; grid-template-columns: 190px 1fr 110px; gap: 12px; align-items: center; padding: 7px 12px; border-radius: 14px; min-height: 48px; } .maprow:nth-child(even) { background: var(--card-2); }
+  .maprow code { font-size: 12.5px; font-weight: 700; background: var(--card-3); padding: 3px 8px; border-radius: 8px; }
+  .addgrid { display: grid; grid-template-columns: auto 1fr 1fr; gap: 14px; align-items: end; }
+  .locked { opacity: .55; cursor: not-allowed; }
+  @media (max-width: 1000px) { .f4, .f3 { grid-template-columns: 1fr 1fr; } .prow, .maprow { grid-template-columns: 1fr 1fr; } .addgrid { grid-template-columns: minmax(0, 1fr); } .addgrid .seg { flex-wrap: wrap; } .tabs { flex-wrap: wrap; } }
+</style>
+</head>
+<body data-page="12-ads-settings">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, platforms } = CW, I = C.icon;
+const P4 = platforms.filter((p) => p.key !== "google");
+const inp = (v, unit, cls) => `<div class="input ${cls || ""}"><span class="tn">${v}</span>${unit ? `<span class="unit">${unit}</span>` : ""}</div>`;
+
+const own = { tiktok: [300, 4.5, 2.5] };
+const prow = P4.map((p) => { const o = own[p.key]; return `<div class="prow ${o ? "own" : ""}">${C.plat(p.key)}${C.switch(o ? "Own rules" : "General rule", !!o, "sm")}
+  ${o ? inp("$" + o[0], "min spend") + inp(o[1].toFixed(1) + "×", "Good from") + inp(o[2].toFixed(1) + "×", "Decent from") : `<span class="muted tn">$300</span><span class="muted tn">4.0×</span><span class="muted tn">2.0×</span>`}
+  <a class="iconbtn flat sm" aria-label="Reset ${p.label} to the general rule" title="Back to the general rule">${I("undo", 15)}</a></div>`; }).join("");
+
+const rules = [
+  { kind: "Objective", target: "Awareness", note: "Reach campaigns are not judged on ROAS", rec: 214, spend: 3840, on: true, by: "Omar Haddad", at: "Dec 24" },
+  { kind: "Whole campaign", target: "GG | Search | Brand", note: "Brand search would sell anyway", rec: 96, spend: 1640, on: true, by: "Salma Idris", at: "Nov 30", extra: "also covers ad sets added later" },
+  { kind: "Ad set", target: "Retarget ATC 14d", note: "Test audience, wrong pixel for 3 days", rec: 21, spend: 1160, on: false, by: "Omar Haddad", at: "Nov 12" },
+  { kind: "Creative", target: "OUD_ramadan_gift_box", note: "Seasonal, not comparable", rec: 38, spend: 310, on: true, by: "Lina Farouk", at: "Apr 02" },
+];
+const kindTone = { Objective: "violet", "Whole campaign": "blue", "Ad set": "orange", Creative: "green" };
+
+const fields = [["Creative name", ["Ad name"], true], ["Campaign / ad set", ["Campaign name", "Ad group name"], true], ["Date", ["By Day", "Date"], true], ["Spend", ["Cost", "Amount spent"], true], ["Impressions", ["Impressions"], true], ["Clicks", ["Clicks (destination)"], true], ["Conversions", ["Complete payment", "Purchases"], true], ["Revenue", ["Complete payment value"], true], ["Landing page views", [], false], ["Video views at 2 s", ["2-second video views"], true], ["Budget", ["Ad group budget"], true]];
+const ready = { instagram: [11, 11], facebook: [11, 11], tiktok: [10, 11], snapchat: [9, 11], google: [7, 7] };
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Ads settings</h1><div class="sub">The rules that decide how ads are judged. Changes apply to every page at once.</div></div>
+  <div class="actions"><span class="chip green lg2">${I("check", 13)} All changes saved</span><button class="btn">${I("clock", 16)} History of changes</button></div></div>
+
+<div class="tabs" role="tablist" style="margin-bottom:18px">
+  <a class="tab on" role="tab" href="#rate">${I("star", 15)} Rate rules</a>
+  <a class="tab" role="tab" href="#window">${I("clock", 15)} Active window</a>
+  <a class="tab" role="tab" href="#exclusions">${I("eyeoff", 15)} Exclusion rules <span class="cnt">4</span></a>
+  <a class="tab" role="tab" href="#columns">${I("columns", 15)} Column names <span class="cnt" title="Two platforms still miss a column">2</span></a>
+</div>
+
+<div class="grid">
+<section class="card c8" id="rate">
+  <div class="sec-head"><span class="bubble">${I("star", 18)}</span><div><h3>Rate rules</h3><p>When a creative is Good, Decent or Bad. A creative's combined total is always judged by the general rule.</p></div></div>
+  <div class="f4">
+    ${C.field("Minimum spend", inp("$300", "USD", "focus"))}
+    ${C.field(`Fair-test window ${C.tipIcon("A fair test is the minimum spend reached within this many days")}`, inp("5", "days"))}
+    ${C.field("Good from", inp("4.0×", "ROAS"))}
+    ${C.field("Decent from", inp("2.0×", "ROAS"))}
+  </div>
+  <div class="scale" aria-label="Where the lines sit"><span class="lb bad" style="left:0">Bad</span><span class="lb" style="left:27%;color:var(--warn)">Decent</span><span class="lb good" style="left:52%">Good</span><div class="trk"></div><i class="mk" style="left:25%"><span>2.0×</span></i><i class="mk" style="left:50%"><span>4.0×</span></i></div>
+  <div class="divider"></div>
+  <div class="row between" style="margin-bottom:6px"><b style="font-size:15px">A platform's own rules</b><span class="muted" style="font-size:13px">Off = the platform uses the general rule</span></div>
+  <div class="prow hd"><span>Platform</span><span>Rule</span><span>Minimum spend</span><span>Good from</span><span>Decent from</span><span></span></div>
+  ${prow}
+</section>
+
+<div class="c4 col" style="gap:var(--gap)">
+  <section class="card">
+    <div class="card-head"><h3>What these rules give today</h3></div>
+    ${C.stack([{ label: "Good", value: 3, color: "var(--good)" }, { label: "Decent", value: 5, color: "var(--warn)" }, { label: "Bad", value: 2, color: "var(--bad)" }, { label: "Not rated", value: 2, color: "var(--card-3)" }], 18)}
+    <div style="margin-top:12px">${C.legend([{ label: "Good", color: "var(--good)", value: 3 }, { label: "Decent", color: "var(--warn)", value: 5 }, { label: "Bad", color: "var(--bad)", value: 2 }, { label: "Not rated", color: "var(--ink-3)", value: 2 }])}</div>
+    <div class="yday" style="margin-top:12px">12 creatives, last 30 days. Not rated = under $300 in 5 days.</div>
+  </section>
+  <section class="card" id="window">
+    <div class="sec-head" style="margin-bottom:12px"><span class="bubble">${I("clock", 18)}</span><div><h3>Active window</h3><p>How recent the spend must be for a creative to count as active.</p></div></div>
+    ${C.seg(["24 hours", "48 hours", "72 hours", "Custom"], 1)}
+    <div class="row g8" style="margin-top:12px">${C.field("Custom", `<div class="input locked" style="width:140px"><span class="ph tn">48</span><span class="unit">hours</span></div>`)}<span class="muted" style="font-size:13px;align-self:flex-end;padding-bottom:10px">Pick Custom to type a number</span></div>
+    <div class="yday" style="margin-top:10px">Each platform counts from its own last uploaded day.</div>
+  </section>
+</div>
+
+<section class="card c12" id="exclusions">
+  <div class="sec-head"><span class="bubble">${I("eyeoff", 18)}</span><div><h3>Exclusion rules</h3><p>Keep something out of every total, now and in future uploads. A record hidden by a rule comes back only through the rule.</p></div>
+    <span class="right row g8"><span class="chip lg2 tn">3 active · hides 348 records · $5,790</span></span></div>
+  <div class="grid" style="gap:16px">
+    <div class="c12">
+      ${C.table({ hover: 0, cls: "compact", cols: [
+        { k: "kind", label: "Kind", fmt: (v) => C.chip(v, kindTone[v]) },
+        { k: "target", label: "Keeps out", pin: true, fmt: (v, r) => `<b>${v}</b><small class="muted" style="display:block;font-size:12px">${r.note}${r.extra ? " · " + r.extra : ""}</small>` },
+        { k: "rec", label: "Records", n: true, fmt: (v) => F.num(v) },
+        { k: "spend", label: "Spend hidden", n: true, fmt: (v) => F.usd(v) },
+        { k: "by", label: "Added", fmt: (v, r) => `<span class="row g8">${C.avatar(v, "sm")}<span class="muted" style="font-size:12.5px">${r.at}</span></span>` },
+        { k: "on", label: "Status", fmt: (v) => C.switch(v ? "Active" : "Paused", v, "sm") },
+        { k: "x", label: "", fmt: () => `<span class="row g8"><a class="iconbtn flat sm" aria-label="Edit rule" title="Edit">${I("edit", 15)}</a><a class="iconbtn flat sm" aria-label="Delete rule" title="Delete">${I("trash", 15)}</a></span>` },
+      ], rows: rules.map((r) => ({ ...r, _cls: r.on ? "" : "dim" })) })}
+      <div class="yday" style="margin-top:10px;padding:0 12px">Pause stops a rule and brings its records back. Restart hides them again. A rule never touches what someone excluded by hand.</div>
+    </div>
+    <div class="c12"><div class="card tint" style="box-shadow:none;background:var(--module-soft)">
+      <div class="row between" style="margin-bottom:12px"><b style="font-size:15px" class="row g8">${I("plus", 15)} Add a rule</b><span class="muted" style="font-size:13px">Counted before you confirm. Ad sets added to this campaign later are covered too.</span></div>
+      <div class="addgrid">
+      ${C.field("Keep out", C.seg(["Objective", "Campaign", "Ad set", "Creative"], 1, "sm"))}
+      ${C.field("Which campaign", `<div class="select focus">${C.plat("snapchat", { sm: true, label: false })} SNAP | Awareness | Set | Q4</div>`)}
+      ${C.field("Note (optional)", `<div class="input">Reach only, never judged on ROAS</div>`)}
+      </div>
+      <div class="row between wrap g8" style="margin-top:14px"><div class="impact" style="flex:0 1 460px"><div><span class="eyebrow">Records</span><b>214</b></div><div><span class="eyebrow">Spend</span><b>$3,840</b></div><div><span class="eyebrow">Ad sets</span><b>1</b></div></div>
+      <div class="row g8"><button class="btn quiet">Cancel</button><button class="btn primary">Hide 214 records</button></div></div>
+    </div></div>
+  </div>
+</section>
+
+<section class="card c12" id="columns">
+  <div class="sec-head"><span class="bubble">${I("columns", 18)}</span><div><h3>Column names</h3><p>Which column in each platform's file means spend, clicks and so on.</p></div>
+    <span class="right row g8"><button class="btn sm" disabled title="Needs the permission: Edit column names">${I("copy", 14)} Copy names from another brand</button></span></div>
+  ${C.callout("info", "You can read these, not change them", "Editing column names needs the permission “Edit column names”. Ask an admin: Salma Idris.", `<span class="chip outline">${I("lock", 12)} shown as Lina Farouk sees it</span>`)}
+  <div class="bar" style="margin:14px 0 10px">${platforms.map((p) => { const r = ready[p.key], ok = r[0] === r[1]; return `<span class="pill ${p.key === "tiktok" ? "on" : ""}">${C.plat(p.key, { sm: true, label: false })}${p.label} ${ok ? `<span class="chip green">${I("check", 11)} Ready</span>` : `<span class="chip amber">${r[1] - r[0]} missing</span>`}</span>`; }).join("")}</div>
+  <div class="grid" style="gap:16px">
+    <div class="c8"><div class="maprow" style="min-height:0;background:none;font-size:12px;font-weight:700;color:var(--ink-2)"><span>Wizard field</span><span>Column name in TikTok's file</span><span></span></div>
+      ${fields.map((f) => `<div class="maprow"><b>${f[0]}</b><span class="row g8 wrap">${f[1].length ? f[1].map((n) => `<code>${n}</code>`).join("") : `<span class="chip amber">${I("alert", 12)} No column yet</span>`}</span>
+        <button class="btn sm locked" disabled title="Needs the permission: Edit column names">${I("lock", 13)} ${f[1].length ? "Edit" : "Add"}</button></div>`).join("")}</div>
+    <div class="c4 col g8">
+      ${C.callout("", "TikTok is missing 1 column", "Landing page views has no column name, so VOC stays empty for TikTok. Uploads still work.")}
+      ${C.callout("", "Snapchat is missing 2 columns", "Landing page views and video views at 2 s.")}
+      <div class="yday" style="padding:4px 4px">Several names can mean one field: exports change their headers. The name must match exactly.</div>
+    </div>
+  </div>
+</section>
+</div>
+<div class="foot">Every change here is written to the audit log</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creative Wizard · three redesign proposals</title>
+<script src="shared/screens.js"></script>
+<style>
+  :root { --bg:#ececec; --panel:#fff; --ink:#111; --ink2:#666; --line:#d9d9d9; --sel:#111; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); display: grid; grid-template-columns: 268px 1fr; grid-template-rows: auto 1fr; }
+  aside { grid-row: 1 / 3; background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 16px 0 24px; }
+  aside h1 { font-size: 14px; margin: 0 16px 2px; }
+  aside p.sub { margin: 0 16px 14px; color: var(--ink2); font-size: 12px; }
+  .group { margin: 14px 16px 4px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+  .screen { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 5px 16px; font: inherit; color: inherit; cursor: pointer; }
+  .screen:hover { background: #f3f3f3; }
+  .screen[aria-current="true"] { background: var(--sel); color: #fff; }
+  .screen .n { width: 18px; color: var(--ink2); font-variant-numeric: tabular-nums; font-size: 11px; }
+  .screen[aria-current="true"] .n { color: #bbb; }
+  .screen .ph { margin-left: auto; font-size: 10px; border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; opacity: .6; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 6px 11px; font: inherit; cursor: pointer; border-right: 1px solid var(--line); color: var(--ink); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--sel); color: #fff; }
+  .seg button:disabled { color: #bbb; cursor: default; }
+  .seg b { font-weight: 600; }
+  .lbl { font-size: 11px; color: var(--ink2); margin-right: -8px; }
+  header a { color: inherit; margin-left: auto; font-size: 12px; }
+  main { overflow: hidden; display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+  #note { background: #fafafa; border-bottom: 1px solid var(--line); padding: 8px 16px; font-size: 12px; max-height: 38vh; overflow: auto; }
+  #note summary { cursor: pointer; }
+  #note summary b { font-weight: 600; }
+  #note ul { margin: 8px 0 4px; padding-left: 18px; columns: 2; column-gap: 32px; }
+  #note li { break-inside: avoid; margin-bottom: 3px; }
+  #stage { position: relative; overflow: hidden; display: flex; gap: 12px; padding: 12px; min-height: 0; justify-content: center; }
+  .frame { position: relative; flex: 1; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .frame.phone { flex: 0 0 377px; height: min(100%, 814px); border-radius: 22px; border: 1px solid #999; }
+  .frame .tag { position: absolute; z-index: 2; left: 8px; bottom: 8px; background: rgba(17,17,17,.82); color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 4px; pointer-events: none; }
+  .frame iframe { border: 0; transform-origin: 0 0; display: block; }
+  #intro { padding: 28px 32px; overflow: auto; max-width: 1100px; }
+  #intro h2 { font-size: 20px; margin: 0 0 6px; }
+  #intro .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
+  #intro .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  #intro .card h3 { margin: 0 0 6px; font-size: 15px; }
+  #intro .card p { margin: 0 0 12px; color: var(--ink2); }
+  #intro .card a { display: block; margin-top: 4px; color: var(--ink); }
+  kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Creative Wizard · redesign</h1>
+  <p class="sub">Three proposals, the same 22 screens in each. Static mockups: nothing in the app has changed.</p>
+  <button class="screen" data-id="" aria-current="true"><span class="n">·</span>Start here</button>
+  <div id="list"></div>
+</aside>
+<header>
+  <span class="lbl">Approach</span>
+  <div class="seg" id="approach"></div>
+  <span class="lbl">View</span>
+  <div class="seg" id="view">
+    <button data-v="single">One</button><button data-v="all">All three</button>
+  </div>
+  <span class="lbl">Size</span>
+  <div class="seg" id="device">
+    <button data-v="desktop">Desktop</button><button data-v="phone">Phone 375</button>
+  </div>
+  <span class="lbl">Theme</span>
+  <div class="seg" id="theme">
+    <button data-v="">Its own</button><button data-v="light">Light</button><button data-v="dark">Dark</button>
+  </div>
+  <a id="open" target="_blank" rel="noopener">Open this page alone ↗</a>
+</header>
+<main>
+  <details id="note"></details>
+  <div id="stage"></div>
+</main>
+<script>
+(function () {
+  var S = window.CW_SCREENS, A = window.CW_APPROACHES;
+  var st = { id: "", a: "a", view: "single", device: "desktop", theme: "" };
+  location.hash.slice(1).split("&").forEach(function (kv) { var p = kv.split("="); if (p[0] in st && p[1] !== undefined) st[p[0]] = decodeURIComponent(p[1]); });
+  var $ = function (q) { return document.querySelector(q); };
+
+  // Screen list
+  var list = $("#list"), group = null, n = 0;
+  S.forEach(function (s) {
+    if (s.group !== group) { group = s.group; var g = document.createElement("div"); g.className = "group"; g.textContent = group; list.appendChild(g); }
+    var b = document.createElement("button"); b.className = "screen"; b.dataset.id = s.id;
+    b.innerHTML = '<span class="n">' + (n++) + "</span>" + s.title + (s.phone ? '<span class="ph">phone</span>' : "");
+    list.appendChild(b);
+  });
+  document.querySelector("aside").addEventListener("click", function (e) { var b = e.target.closest(".screen"); if (b) { st.id = b.dataset.id; render(); } });
+
+  A.forEach(function (a) { var b = document.createElement("button"); b.dataset.v = a.key; b.innerHTML = "<b>" + a.key.toUpperCase() + "</b> · " + a.name; b.title = a.line; $("#approach").appendChild(b); });
+  [["#approach", "a"], ["#view", "view"], ["#device", "device"], ["#theme", "theme"]].forEach(function (p) {
+    $(p[0]).addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b || b.disabled) return; st[p[1]] = b.dataset.v; render(); });
+  });
+
+  function src(a, s) { return "approach-" + a + "/" + s.id + ".html?frame=1" + (st.theme ? "&theme=" + st.theme : ""); }
+
+  function fit() {
+    document.querySelectorAll(".frame").forEach(function (f) {
+      var i = f.querySelector("iframe"); if (!i) return;
+      if (f.classList.contains("phone")) { i.style.width = "375px"; i.style.height = "100%"; i.style.transform = ""; return; }
+      var W = 1440, k = Math.min(1, f.clientWidth / W);
+      i.style.width = W + "px"; i.style.height = (f.clientHeight / k) + "px"; i.style.transform = "scale(" + k + ")";
+    });
+  }
+  window.addEventListener("resize", fit);
+
+  function render() {
+    var s = S.find(function (x) { return x.id === st.id; });
+    if (s && st.device === "phone" && !s.phone) st.device = "desktop";
+    document.querySelectorAll(".screen").forEach(function (b) { b.setAttribute("aria-current", String(b.dataset.id === st.id)); });
+    [["#approach", st.a], ["#view", st.view], ["#device", st.device], ["#theme", st.theme]].forEach(function (p) {
+      document.querySelectorAll(p[0] + " button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === p[1])); });
+    });
+    $('#device [data-v="phone"]').disabled = !(s && s.phone);
+    $("#approach").style.opacity = st.view === "all" ? .45 : 1;
+    history.replaceState(null, "", "#" + Object.keys(st).map(function (k) { return k + "=" + encodeURIComponent(st[k]); }).join("&"));
+    var stage = $("#stage"), note = $("#note");
+    if (!s) {
+      note.style.display = "none"; $("#open").style.visibility = "hidden";
+      stage.innerHTML = '<div id="intro"><h2>Three ways Creative Wizard could look</h2>' +
+        "<p>Every function of every page is kept; only the look and the layout change. Each approach is a complete system: its own menu, logo, colours, type, tables and charts. Pick one, or mix parts.</p>" +
+        '<div class="cards">' + A.map(function (a) {
+          return '<div class="card"><h3>' + a.key.toUpperCase() + " · " + a.name + "</h3><p>" + a.line + '</p><a href="#id=00-system&a=' + a.key + '&view=single">Design system →</a><a href="#id=01-home&a=' + a.key + '&view=single">Start at Home →</a></div>';
+        }).join("") + "</div>" +
+        "<p><b>How to compare.</b> Choose a screen on the left. <b>One</b> shows a single approach at full size; switch approach with <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>. <b>All three</b> puts A, B and C side by side. <kbd>↑</kbd> <kbd>↓</kbd> move through the screens. Screens marked <i>phone</i> also have a 375px version. Each approach is drawn in its own theme (A light, B dark, C light); the Theme switch shows the other one.</p>" +
+        "<p><b>Coverage.</b> Above each screen, “What this screen must do” lists every function the page has today. All three versions carry every line.</p>" +
+        "<p><b>Not drawn</b>, because each reuses a pattern that is: the campaign and ad set pages (as the creative page), Landing pages and Fatigue (as Ads and Campaigns), Extra costs, Store · Attribution and Products, Brands, the Notifications page, Connect your AI.</p>" +
+        "<p>Content is invented: the brand “Sidra”, its people and its numbers are not real. Fonts load from Google Fonts; offline, close system fonts stand in.</p></div>";
+      window.onhashchange = function () { location.reload(); };
+      return;
+    }
+    note.style.display = ""; $("#open").style.visibility = "";
+    note.innerHTML = "<summary><b>" + s.title + "</b> · " + s.covers + " <u>What this screen must do (" + s.must.length + ")</u></summary><ul>" + s.must.map(function (m) { return "<li>" + m.replace(/</g, "&lt;") + "</li>"; }).join("") + "</ul>";
+    $("#open").href = src(st.a, s);
+    var which = st.view === "all" ? A : A.filter(function (a) { return a.key === st.a; });
+    stage.innerHTML = which.map(function (a) {
+      return '<div class="frame' + (st.device === "phone" ? " phone" : "") + '"><span class="tag">' + a.key.toUpperCase() + " · " + a.name + '</span><iframe title="' + a.name + '" src="' + src(a.key, s) + '"></iframe></div>';
+    }).join("");
+    fit();
+  }
+  window.addEventListener("hashchange", function () { location.reload(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var i = S.findIndex(function (x) { return x.id === st.id; });
+    if (e.key === "1" || e.key === "2" || e.key === "3") { st.a = "abc"[+e.key - 1]; st.view = "single"; render(); }
+    else if (e.key === "ArrowDown" || e.key === "j") { st.id = S[Math.min(S.length - 1, i + 1)].id; render(); e.preventDefault(); }
+    else if (e.key === "ArrowUp" || e.key === "k") { st.id = i <= 0 ? "" : S[i - 1].id; render(); e.preventDefault(); }
+    else if (e.key === "s") { st.view = st.view === "all" ? "single" : "all"; render(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

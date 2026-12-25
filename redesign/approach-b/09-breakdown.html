@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyzers · Breakdown · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  .rank { display: grid; grid-template-columns: 16px 104px minmax(0, 1fr) 62px 84px; gap: 4px 8px; align-items: center; font-size: 12px; }
+  .rank .b { height: 12px; background: var(--s3); position: relative; }
+  .rank .b i { position: absolute; inset: 0 auto 0 0; background: var(--acc); }
+  .rank a:hover { color: var(--acc); text-decoration: underline; }
+  .sx td.pair { font-family: var(--f-mono); font-size: 11.5px; text-align: right; padding-left: 4px; padding-right: 6px; }
+  .sx th, .sx td.pin { padding-right: 6px; }
+  .sx td.pair b { font-weight: 400; color: var(--ink-3); margin-right: 6px; }
+  .gb { display: grid; grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 6px 10px; align-items: end; }
+  .gb .col { display: flex; align-items: flex-end; gap: 3px; height: 96px; border-bottom: 1px solid var(--line-2); }
+  .gb .col i { flex: 1; position: relative; }
+  .gb .col i::after { content: attr(data-v); position: absolute; top: -13px; left: 0; right: 0; text-align: center; font: 9.5px var(--f-mono); color: var(--ink-2); }
+  .gb .cap { font: 10.5px var(--f-mono); color: var(--ink-3); text-align: center; }
+</style>
+</head>
+<body data-page="09-breakdown">
+<main id="main"></main>
+<script>
+{
+// angle: creatives, spend, conversions, ctr, cvr, cpa, roas, hook, prevRoas
+const A = [["Unboxing", 19, 7240, 612, 2.4, 3.9, 11.8, 4.9, 34, 4.6], ["Gift", 24, 6890, 498, 2.0, 3.4, 13.8, 4.2, 29, 4.4], ["Before / after", 9, 4310, 301, 2.2, 3.6, 14.3, 4.4, 31, 3.9], ["Long-lasting", 21, 5120, 322, 1.7, 2.9, 15.9, 3.0, 26, 3.4], ["Hospitality", 18, 3980, 176, 1.4, 2.2, 22.6, 2.6, 22, 2.7], ["Price", 16, 2610, 142, 1.1, 2.4, 18.4, 1.7, 19, 2.3], ["Founder story", 4, 1130, 108, 2.6, 4.1, 10.5, 5.3, 38, 5.0], ["Ramadan", 12, 310, 23, 1.2, 2.5, 13.5, 2.4, 21, 2.9]];
+const totS = A.reduce((s, a) => s + a[2], 0), avgR = A.reduce((s, a) => s + a[2] * a[7], 0) / totS, avgShare = 1 / A.length;
+const verdict = a => { const sh = a[2] / totS; return a[7] > avgR && sh < avgShare ? ["too little", "ahead"] : a[7] < avgR && sh > avgShare ? ["too much", "behind"] : null; };
+const lib = n => `<a class="lnk" href="03-library.html" title="Open the Library with this angle chosen">${n}</a>`;
+const mxS = Math.max(...A.map(a => a[2]));
+const rank = `<div class="rank">${A.slice().sort((a, b) => b[7] - a[7]).map((a, i) => { const v = verdict(a); return `<span class="mono dim3">${i + 1}</span>${lib(a[0])}<span class="b"><i style="width:${(a[7] / 5.3 * 100).toFixed(0)}%"></i></span><span class="num mono">${B.x(a[7])}</span><span>${v ? B.chip(v[0], v[1]) : ""}</span>`; }).join("")}</div>
+<div class="mono dim3" style="font-size:11px;margin-top:8px">too little = ROAS above average (${B.x(avgR)}), share of spend below average · too much = the reverse</div>`;
+const rnd = CW.rng(21);
+const PL = ["instagram", "facebook", "tiktok", "snapchat"];
+const sx = `<table class="tbl sx"><thead><tr><th class="pin">Angle</th>${PL.map(p => `<th class="num">${B.plat(p)}</th>`).join("")}</tr></thead><tbody>${A.map(a => `<tr><td class="pin">${lib(a[0])}</td>${PL.map((p, i) => { const sh = a[2] / totS * (0.6 + rnd() * 0.8), ro = a[7] * (0.7 + rnd() * 0.55) * (i === 3 ? 0.6 : 1); return `<td class="pair ${ro >= 4.5 ? "h1" : ro >= 3.5 ? "h2" : ro < 1.8 ? "h5" : ro < 2.5 ? "h4" : ""}"><b>${(sh * 100).toFixed(0)}%</b>${B.x(ro)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+const cols = [
+  { k: 0, t: "Angle", pin: true, f: v => `<span class="nm">${lib(v)}</span>` }, { k: 1, t: "Creatives", num: true },
+  { k: 2, t: "Spend", num: true, bar: true, sorted: "↓", f: v => B.usd(v) }, { k: 3, t: "Conv.", num: true, f: v => B.num(v) },
+  { k: 4, t: "CTR", num: true, f: v => v.toFixed(1) + "%" }, { k: 5, t: "CvR", num: true, f: v => v.toFixed(1) + "%" }, { k: 6, t: "CPA", num: true, f: v => B.usd(v, 2) },
+  { k: 7, t: "ROAS", num: true, f: v => B.x(v), heat: v => v >= 4.5 ? "h1" : v >= 3.5 ? "h2" : v < 1.8 ? "h5" : v < 2.5 ? "h4" : "" },
+  { k: 9, t: "ROAS vs prev", num: true, f: (v, a) => B.delta(a[7] / v - 1) }, { k: 10, t: "ROAS vs avg", num: true, f: (v, a) => B.delta(a[7] / avgR - 1), raw: true }, { k: 11, t: "ROAS rank", num: true, raw: true, f: (v, a) => "#" + (A.slice().sort((x, y) => y[7] - x[7]).indexOf(a) + 1) },
+  { k: 8, t: "Hook", num: true, f: v => v + "%" },
+];
+const T = [["Video", "play", 21870, 0.69, 4.5, 2.2, 84, [4.3, 3.6, 5.0, 2.6]], ["Image", "img", 6140, 0.19, 2.4, 1.3, 27, [2.6, 2.2, 2.9, 1.4]], ["Slides", "grid", 3580, 0.12, 3.1, 1.5, 12, [3.2, 2.8, 0, 1.9]]];
+const tcols = ["var(--c1)", "var(--c2)", "var(--c6)"];
+const gb = `<div class="gb"><span></span>${PL.map(p => `<div><div class="col">${T.map((t, i) => `<i data-v="${t[7][PL.indexOf(p)] ? t[7][PL.indexOf(p)].toFixed(1) : "—"}" style="height:${t[7][PL.indexOf(p)] / 5.2 * 100}%;background:${tcols[i]};min-height:1px"></i>`).join("")}</div><div class="cap" style="margin-top:4px">${B.plat(p)}</div></div>`).join("")}</div>`;
+const trows = T.flatMap(t => PL.map((p, i) => ({ t: t[0], p, cr: Math.round(t[6] * [0.9, 0.7, 0.8, 0.4][i]), spend: t[2] * [0.27, 0.19, 0.44, 0.1][i] * (t[7][i] ? 1 : 0), roas: t[7][i] || null, ctr: t[5] * [1, 0.8, 1.25, 0.6][i] })).filter(r => r.spend));
+const ttab = B.table([
+  { k: "t", t: "Type", pin: true, f: (v, r) => `<a class="lnk" href="03-library.html" title="Open the Library with this type and platform">${v}</a>` }, { k: "p", t: "Platform", f: v => B.plat(v) }, { k: "cr", t: "Creatives", num: true },
+  { k: "spend", t: "Spend", num: true, bar: true, f: v => B.usd(v) }, { k: "impr", t: "Impr.", num: true, raw: true, f: (v, r) => B.num(r.spend / 6.3 * 1000) }, { k: "ctr", t: "CTR", num: true, f: v => v.toFixed(2) + "%" },
+  { k: "cpc", t: "CPC", num: true, raw: true, f: (v, r) => B.usd(0.63 / r.ctr, 2) }, { k: "cpa", t: "CPA", num: true, raw: true, f: (v, r) => B.usd(62 / r.roas, 2) }, { k: "roas", t: "ROAS", num: true, f: v => B.x(v), heat: v => v >= 4.5 ? "h1" : v >= 3.5 ? "h2" : v < 1.8 ? "h5" : v < 2.5 ? "h4" : "" }, { k: "cvr", t: "CvR", num: true, raw: true, f: (v, r) => (r.roas * 0.78).toFixed(1) + "%" },
+], trows);
+
+document.getElementById("main").innerHTML = `
+<div class="tabsbar"><a href="10-compare.html"><span class="n">1</span>Compare</a><a class="on" href="09-breakdown.html"><span class="n">2</span>Breakdown</a><a href="#"><span class="n">3</span>Fatigue</a></div>
+<div class="toolbar">
+  <span class="page-t">BREAKDOWN</span>
+  ${B.seg(["Angles", "Types", "Products"], 0)}
+  <span class="seg"><button>${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 30 days ▾</button><button>${B.ico("r")}</button></span>
+  <span class="seg" title="Platforms · Google is left out">${PL.map(k => `<button class="on">${B.plat(k)}</button>`).join("")}</span>
+  <span class="select">Product: all</span>
+  <span class="sp"></span>
+  <span class="mono dim3" style="font-size:11px">two-angle creatives count in both · Google left out</span>
+  ${B.sw("Excluded", false)}
+</div>
+<div class="tiles" style="grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)">
+  ${B.pane("What gets the money · what works", `<div class="ch" id="c-bub"></div>`, { meta: "bubble = number of creatives", tools: `<span class="lbl">Spend against</span>` + B.seg(["ROAS", "CPA", "CvR"], 0, "sm") + `<button class="btn sm icon quiet" title="Full screen">${B.ico("max")}</button>` })}
+  ${B.pane("Angle ranking", rank, { tools: `<span class="select" title="One of 9 numbers: spend, conversions, revenue, ROAS, CPA, CPM, CTR, CvR, hook rate" style="height:22px;font-size:11px">by ROAS</span>` + B.seg(["All", "IG", "FB", "TT", "SC"], 0, "sm") })}
+</div>
+<div class="tiles" style="grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)">
+  ${B.pane("Share of spend against ROAS", `<div class="tbl-wrap">${sx}</div>`, { flush: true, meta: "share · ROAS" })}
+  ${B.pane("Angles table", `<div class="tbl-wrap">${B.table(cols, A)}</div><div class="pager"><span>8 angles · no Total row: two-angle creatives count twice</span><span class="sp"></span><span>click an angle → Library filtered</span></div>`, { flush: true, tools: `<span class="lbl">Read as</span>` + B.seg(["Values", "Rank", "vs average", "vs previous"], 0, "sm") + `<button class="btn sm quiet">${B.ico("cols")} Columns 12/24</button><button class="btn sm quiet">${B.ico("down")} CSV</button>` })}
+</div>
+<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">${T.map((t, i) => `<div class="kpi"><div class="kpi-l"><span class="lbl" style="display:inline-flex;gap:6px;align-items:center"><u style="width:8px;height:8px;background:${tcols[i]}"></u>${B.ico(t[1])} ${t[0]}</span><span class="mono dim3" style="font-size:11px">${t[6]} creatives</span></div><div class="kpi-v">${B.usd(t[2])} <small>${Math.round(t[3] * 100)}% of spend</small></div><div class="kpi-s"><span>ROAS <b style="color:var(--ink)">${B.x(t[4])}</b></span><span>CTR <b style="color:var(--ink)">${t[5].toFixed(1)}%</b></span></div></div>`).join("")}</div>
+<div class="tiles" style="grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)">
+  ${B.pane("Each type on each platform", gb, { tools: `<span class="select" title="One of 7 numbers" style="height:22px;font-size:11px">ROAS</span>` })}
+  ${B.pane("Types table", `<div class="tbl-wrap">${ttab}</div>`, { flush: true, tools: `<button class="btn sm quiet">${B.ico("cols")} Columns 10/19</button><button class="btn sm quiet">${B.ico("down")} CSV</button>` })}
+</div>`;
+const col = a => { const v = verdict(a); return v ? `var(--${v[1]})` : "var(--acc)"; };
+B.draw("c-bub", w => B.bubble({ w, h: 290, xfmt: v => "$" + B.k(v), yfmt: v => v.toFixed(1) + "×", refY: 1, refLabel: "ROAS 1 · ads pay for themselves", xLabel: "spend", yLabel: "ROAS", points: A.map(a => ({ x: a[2], y: a[7], r: 4 + a[1] * 0.75, label: a[0], color: col(a) })) }));
+}
+</script>
+</body>
+</html>

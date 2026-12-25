@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+</head>
+<body data-page="01-home" data-range="Dec 1 – Dec 24">
+<main id="main"></main>
+<script>
+{
+const b = CW.budget, o = CW.overview, r = CW.pricing.results, P4 = CW.platforms.slice(0, 4);
+const spend = b.cards[0], rev = b.cards[1], roas = b.cards[2];
+const byPlat = b.platforms.map(p => [p.actual, B.pc(p.key), CW.platforms.find(x => x.key === p.key).label]);
+
+const tool = `<div class="toolbar">
+  <span class="page-t">HOME</span>
+  ${B.seg(["This month so far", "Last 7 days", "Last 30 days", "Custom…"], 0)}
+  <span class="btn quiet sm hide-phone">${B.ico("cal")} Dec 1 – Dec 24</span>
+  <span class="sp"></span>
+  <span class="mono dim3 hide-phone" style="font-size:11px">small figure = yesterday, Dec 24</span>
+</div>`;
+
+const kpis = `<div class="kpis" style="grid-template-columns:1.15fr 1fr 1.5fr 1fr">
+  <a class="kpi" href="02-overview.html" title="Open Ads overview">
+    <div class="kpi-l"><span class="lbl">Ad spend</span><span class="lbl acc">ads overview →</span></div>
+    <div class="kpi-v">${B.usd(spend.actual)}</div>
+    <div class="kpi-s"><span>yday ${B.usd(1412)}</span>${B.delta(0.08)}</div>
+    ${B.stack(byPlat, 6)}
+    <div class="split-legend">${b.platforms.map(p => `<span>${B.plat(p.key)} <b>${B.k(p.actual)}</b></span>`).join("")}</div>
+  </a>
+  <a class="kpi" href="15-store-orders.html" title="Open Store">
+    <div class="kpi-l"><span class="lbl">Store revenue</span><span class="lbl acc">store →</span></div>
+    <div class="kpi-v">${B.num(rev.actual)} <small>SAR</small></div>
+    <div class="kpi-s"><span>yday ${B.num(21840)} SAR</span>${B.delta(0.05)}</div>
+    <div class="kpi-s" style="margin-top:6px"><span class="lbl">ROAS from store</span><b class="mono" style="font-size:15px;color:var(--ink)">${B.x(roas.actual)}</b><span>yday 4.12×</span></div>
+  </a>
+  <a class="kpi" href="13-budget-daily.html" title="Open Budget · Daily">
+    <div class="kpi-l"><span class="lbl">On plan · December</span><span class="lbl acc">budget · daily →</span></div>
+    <div class="split2" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:2px">
+      ${[spend, rev].map(c => { const g = c.actual - c.expected; const tone = g > 0 ? "ahead" : "behind"; return `<div>
+        <div class="row" style="justify-content:space-between"><span class="dim" style="font-size:12px">${c.label}</span>${B.gap(g, g / c.expected, c.unit)}</div>
+        ${B.pace({ plan: c.plan, actual: c.actual, expected: c.expected, projected: c.projected, tone, n: 36 })}
+        <div class="kpi-s" style="margin-top:4px;justify-content:space-between"><span>${c.unit === "sar" ? B.k(c.actual) + " of " + B.k(c.plan) + " SAR" : B.usd(c.actual) + " of " + B.usd(c.plan)}</span><span class="dim3">proj ${c.unit === "sar" ? B.k(c.projected) : B.usd(c.projected)}</span></div>
+      </div>`; }).join("")}
+    </div>
+  </a>
+  <a class="kpi" href="19-pricing-results.html" title="Open Pricing · Results">
+    <div class="kpi-l"><span class="lbl">CML</span><span class="lbl acc">pricing · results →</span></div>
+    <div class="kpi-v">${B.pct(r.cml)} <small>plan ${B.pct(r.cmlPlan)}</small></div>
+    <div class="kpi-s"><span class="behind" title="behind the plan">−3.9 pt</span><span>yday 37.1%</span></div>
+    <div class="kpi-s" style="margin-top:6px"><span class="lbl">CML</span><b class="mono" style="font-size:15px;color:var(--ink)">${B.num(r.cmlSar)} SAR</b><span>plan 227,000</span></div>
+  </a>
+</div>`;
+
+const att = `<div class="list">${o.home.attention.map((a, i) => `<a href="#"><span class="mono dim3">${i + 1}</span><span>${a.text}${a.sub ? `<small>${a.sub}</small>` : ""}</span><span class="go">${a.to} →</span></a>`).join("")}
+  <div class="dim3 mono" style="font-size:11px">4 of 5 lines · most important first · when nothing needs you, this pane reads "Nothing needs attention."</div></div>`;
+
+const brands = B.table([
+  { k: "name", t: "Brand", pin: true, f: (v, x) => `<span class="nm"><i style="width:8px;height:8px;background:${x.color};flex:none"></i><a class="lnk" href="#">${v}</a> <span class="dim3 ar">${x.ar}</span></span>` },
+  { k: "spend", t: "Ad spend", num: true, bar: true, f: B.usd },
+  { k: "rev", t: "Store revenue", num: true, f: v => B.num(v) + " SAR" },
+  { k: "roas", t: "ROAS", num: true, f: B.x },
+  { k: "plan", t: "On plan · spend", f: v => v },
+  { k: "cml", t: "CML %", num: true, f: v => v },
+  { k: "fresh", t: "Ad data through", f: v => `<span class="mono dim">${v}</span>` },
+], [
+  { ...CW.brands[0], spend: 31480, rev: 471200, roas: 3.99, plan: B.gap(1530, 0.05), cml: `36.3% <span class="behind">−3.9</span>`, fresh: "Dec 24" },
+  { ...CW.brands[1], spend: 12940, rev: 201700, roas: 4.16, plan: B.gap(-410, -0.03), cml: `41.0% <span class="ahead">+1.0</span>`, fresh: "Dec 23" },
+  { ...CW.brands[2], spend: 4210, rev: 58300, roas: 3.69, plan: `<span class="dim3 mono" style="font-size:11px">no plan</span>`, cml: `<span class="dim3" title="held back: a sold product has no cost">held back</span>`, fresh: "Dec 20" },
+]);
+
+document.getElementById("main").innerHTML = tool + kpis +
+  `<div class="tiles" style="grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)">
+    ${B.pane("Ad spend and store revenue · day by day", `<div class="row" style="justify-content:space-between;margin-bottom:6px">${B.legend([{ name: "Ad spend · USD", color: "var(--c1)" }, { name: "Store revenue · SAR ÷ 10", color: "var(--c2)" }])}</div><div id="c-home"></div>`, { tools: `<button class="btn sm quiet icon" title="Full screen">${B.ico("max")}</button>` })}
+    ${B.pane("Needs attention", att, { flush: true, meta: "4" })}
+  </div>
+  <div class="tiles" style="grid-template-columns:minmax(0,1fr)">
+    ${B.pane("All your brands · this month so far", `<div class="tbl-wrap">${brands}</div>`, { flush: true, meta: "3 brands you may open" })}
+  </div>
+  <div class="mono dim3" style="font-size:11px;padding:8px 10px">Ad data through Dec 24 · Store data through Dec 24 · days follow Saudi time</div>`;
+
+const d = CW.days(24, "2026-12-24"), s1 = CW.series(11, 24, 1180, 9, 0.16), s2 = CW.series(12, 24, 1780, 11, 0.2);
+B.draw("c-home", w => B.line({ w, h: 250, labels: d, cross: 17, fmt: B.k, series: [{ name: "spend", color: "var(--c1)", data: s1, step: true, area: true }, { name: "revenue÷10", color: "var(--c2)", data: s2, step: true }] }));
+}
+</script>
+</body>
+</html>

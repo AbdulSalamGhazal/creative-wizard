@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .lib { display: grid; grid-template-columns: 316px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .fpanel { padding: 0; overflow: hidden; }
+  .fpanel section { padding: 18px 18px 16px; border-top: 1px solid var(--line); } .fpanel section:first-child { border-top: 0; }
+  .fpanel h4 { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .fpanel h4 .right { font-weight: 700; font-size: 12px; color: var(--ink-3); }
+  .vrow { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px 0 10px; border-radius: 12px; font-weight: 600; }
+  .vrow.on { background: var(--module-soft); color: var(--module-ink); font-weight: 700; } .vrow .acts { margin-left: auto; display: flex; gap: 2px; color: var(--ink-3); }
+  .vrow .acts span { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; } .vrow .acts .def { color: var(--behind); }
+  .fgroup { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fgroup .pill { height: 30px; padding: 0 11px; font-size: 13px; }
+  .optlist { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-height: 164px; overflow: auto; }
+  .optlist .o { display: flex; align-items: center; height: 32px; padding: 0 8px; border-radius: 10px; } .optlist .o:hover { background: var(--card-2); } .optlist .o .right { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .undo { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--ink); color: var(--card); font-size: 12.5px; font-weight: 600; }
+  .undo a { margin-left: auto; font-weight: 800; padding: 4px 10px; border-radius: 8px; background: color-mix(in srgb, var(--card) 18%, transparent); }
+  .scount { display: flex; align-items: center; gap: 12px; padding: 16px 18px; cursor: pointer; }
+  .scount b { font-size: 26px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; } .scount.on { outline: 2px solid var(--module); outline-offset: -2px; }
+  .cov { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  .cov h5 { margin: 0 0 8px; font-size: 12px; font-weight: 800; color: var(--ink-2); }
+  .covbar { display: grid; grid-template-columns: 92px 1fr 22px; gap: 8px; align-items: center; font-size: 12.5px; height: 22px; } .covbar i { display: block; height: 8px; border-radius: 99px; background: var(--module); } .covbar.gap i { background: var(--behind); } .covbar.gap span:first-child { color: color-mix(in srgb, var(--behind) 62%, var(--ink)); font-weight: 700; }
+  .covbar .t { background: var(--card-3); border-radius: 99px; height: 8px; } .covbar b { text-align: right; font-variant-numeric: tabular-nums; }
+  .cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; padding: 4px 22px 22px; }
+  .ccard { border-radius: 18px; background: var(--card-2); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .ccard .pic { height: 132px; border-radius: 12px; display: grid; place-items: center; color: #fff; position: relative; overflow: hidden; }
+  .ccard .pic .tl { position: absolute; left: 8px; top: 8px; } .ccard .pic .tr { position: absolute; left: 8px; bottom: 8px; }
+  .ccard.new { background: transparent; outline: 2px dashed var(--line-2); outline-offset: -2px; } .ccard.term { opacity: .5; }
+  .ccard b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .ccard .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); }
+  @media (max-width: 1100px) { .lib { grid-template-columns: minmax(0, 1fr); } .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cov { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="03-library">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, creatives, products, angles } = CW, I = C.icon, r = CW.rng(31);
+const counts = [["new", 14, "blue", "sparkle"], ["active", 61, "green", "play"], ["paused", 22, "amber", "pause"], ["terminated", 26, "", "x"]];
+const rows = [...creatives].sort((a, b) => b.launch.localeCompare(a.launch)).map((c) => ({ c, s7: c.status === "terminated" || c.status === "paused" ? 0 : c.spend * (0.2 + r() * 0.12), life: c.spend * (1.6 + r() * 2.4) }));
+const PCOL = ["var(--s1)", "var(--s4)", "var(--s2)", "var(--s3)", "var(--s7)"];
+const pcol = (name) => PCOL[products.findIndex((p) => p.name === name)] || "var(--s8)";
+const cov = (title, items, max) => `<div><h5>${title}</h5>${items.map(([l, n]) => `<div class="covbar ${n <= 4 ? "gap" : ""}"><span class="trunc">${l}</span><span class="t"><i style="width:${Math.max(4, n / max * 100)}%"></i></span><b>${n}</b></div>`).join("")}</div>`;
+const fsec = (title, n, opts, on) => `<div style="margin-top:14px"><div class="flabel" style="margin-bottom:7px">${title}${n ? ` <span class="chip mod">${n}</span>` : ""}</div><div class="fgroup">${opts.map((o) => `<span class="pill ${on.includes(o) ? "on" : ""}">${on.includes(o) ? I("check", 13) : ""}${o}</span>`).join("")}</div></div>`;
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Library</h1><div class="sub">Every creative we have: what is used, what is not, and where the gaps are.</div></div>
+  <div class="actions">
+    <a class="btn quiet" href="#">${I("box", 16)} Products <span class="chip">5</span></a>
+    <a class="btn quiet" href="#">${I("tag", 16)} Angles <span class="chip">8</span></a>
+    <button class="btn">${I("upload", 16)} Add many</button>
+    <button class="btn primary">${I("plus", 16)} Add creative</button>
+  </div></div>
+
+<div class="grid" style="margin-bottom:20px">
+  <div class="c5" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    ${counts.map(([s, n, tone, ic], i) => `<div class="card scount ${i === 1 ? "on" : ""}" title="Click to filter"><span class="bubble" style="${tone ? `background:color-mix(in srgb, var(--${tone === "blue" ? "ahead" : tone === "green" ? "good" : "behind"}) 16%, var(--card));color:var(--${tone === "blue" ? "ahead" : tone === "green" ? "good" : "behind"})` : "background:var(--card-3);color:var(--ink-2)"}">${I(ic, 16)}</span><div><b>${n}</b><div class="muted" style="font-size:12.5px;font-weight:600;text-transform:capitalize">${s}</div></div>${i === 1 ? `<span class="chip mod right">filtering</span>` : ""}</div>`).join("")}
+  </div>
+  <section class="card c7">
+    <div class="card-head" style="margin-bottom:12px"><h3>Coverage</h3><span class="muted">creatives per angle, stage and type · amber = a gap</span><div class="tools"><a class="go" href="09-breakdown.html">Open Breakdown ${I("arrowR", 14)}</a></div></div>
+    <div class="cov">
+      ${cov("Angle", [["Gift", 24], ["Long-lasting", 21], ["Price", 19], ["Unboxing", 17], ["Hospitality", 15], ["Before / after", 12], ["Ramadan", 4], ["Founder story", 3]].slice(0, 5).concat([["Ramadan", 4], ["Founder story", 3]]).slice(0, 6), 24)}
+      ${cov("Stage", [["Awareness", 47], ["Activation", 58], ["Retargeting", 14], ["No stage", 4]], 58)}
+      ${cov("Type", [["Video", 78], ["Image", 33], ["Slides", 12]], 78)}
+    </div>
+  </section>
+</div>
+
+<div class="bar">
+  <span class="search" style="min-width:300px">${I("search", 16)} Search name, angle or note</span>
+  <span class="pill on">${I("filter", 15)} Filters <span class="cnt">4</span></span>
+  <span class="pill tag">Status: Active <span class="x">${I("x", 11)}</span></span>
+  <span class="pill tag">Product: Smart Burner, Royal Oud Incense <span class="x">${I("x", 11)}</span></span>
+  <span class="pill tag">Angle: Gift, Unboxing <span class="x">${I("x", 11)}</span></span>
+  <span class="pill tag">Platform: TikTok <span class="x">${I("x", 11)}</span></span>
+  <a class="go" href="#">Clear</a>
+  <span class="right row g8">${C.seg([I("list", 15) + " List", I("grid", 15) + " Cards"], 0)}</span>
+</div>
+
+<div class="lib">
+  <aside class="card fpanel" aria-label="Views and filters">
+    <section>
+      <h4>${I("save", 15)} Saved views <span class="right">private to you</span></h4>
+      <div class="vrow on">Winners this month <span class="acts"><span class="def" title="Default view">${I("star", 14)}</span><span title="Delete">${I("trash", 14)}</span></span></div>
+      <div class="vrow">Not launched yet <span class="acts"><span title="Make default">${I("star", 14)}</span><span title="Delete">${I("trash", 14)}</span></span></div>
+      <div class="vrow">Ramadan angles <span class="acts"><span title="Make default">${I("star", 14)}</span><span title="Delete">${I("trash", 14)}</span></span></div>
+      <button class="btn sm soft" style="margin-top:8px;width:100%;justify-content:center">${I("plus", 14)} Save current view</button>
+      <div class="undo">Deleted “Paused videos” <span class="faint tn" style="color:inherit;opacity:.6">8s</span><a href="#">Undo</a></div>
+    </section>
+    <section>
+      <h4>${I("filter", 15)} Filters <span class="right"><a class="go" href="#">Clear all</a></span></h4>
+      <div class="flabel" style="margin-bottom:7px">Product <span class="chip mod">2</span></div>
+      <div class="search" style="display:flex;min-width:0;height:34px">${I("search", 14)} Search products</div>
+      <div class="optlist">${products.map((p, i) => `<div class="o">${C.check(p.name, i === 0 || i === 1)}<span class="right">${p.creatives}</span></div>`).join("")}</div>
+      ${fsec("Type", 0, ["Video", "Image", "Slides"], [])}
+      ${fsec("Status", 1, ["New", "Active", "Paused", "Terminated"], ["Active"])}
+      <div style="margin-top:14px"><div class="flabel" style="margin-bottom:7px">Angle <span class="chip mod">2</span></div>
+        <div class="search" style="display:flex;min-width:0;height:34px">${I("search", 14)} Search angles</div>
+        <div class="optlist" style="max-height:132px">${angles.map((a) => `<div class="o">${C.check(a, a === "Gift" || a === "Unboxing")}</div>`).join("")}</div></div>
+      ${fsec("Priority", 0, ["★", "★★", "★★★"], [])}
+      ${fsec("Stage", 0, ["Awareness", "Activation", "Retargeting"], [])}
+      <div style="margin-top:14px"><div class="flabel" style="margin-bottom:7px">Platform <span class="chip mod">1</span> ${C.tipIcon("Every creative stays in the list. The numbers on each row follow the chosen platforms.")}</div>
+        <div class="fgroup">${["instagram", "facebook", "tiktok", "snapchat", "google"].map((k) => `<span class="pill plat ${k === "tiktok" ? "on" : ""}" style="height:30px">${C.plat(k, { sm: true, label: false })}${CW.platforms.find((p) => p.key === k).short}</span>`).join("")}</div></div>
+    </section>
+  </aside>
+
+  <div class="col g20" style="min-width:0">
+    <section class="card flush">
+      <div class="card-head" style="padding-bottom:6px"><h3>Creatives</h3><span class="muted">${rows.length} of 123 · spend follows TikTok</span>
+        <div class="tools">
+          <span class="pill" style="height:32px">${I("sort", 14)} Sort: <b>Newest launch</b> ${I("down", 13)}</span>
+          <button class="btn sm">${I("columns", 15)} Columns <span class="faint">10 of 17</span></button>
+          <button class="btn sm">${I("download", 15)} CSV</button>
+        </div></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr>
+        <th class="pin"><span class="srt">Name ${I("sort", 12)}</span></th><th>Product</th><th>Type</th><th>Status</th><th>Priority</th><th>Stage</th><th class="sorted"><span class="srt">Launch date ${I("arrowD", 11)}</span></th><th class="n"><span class="srt">Spend · last 7 days</span></th><th class="n"><span class="srt">Lifetime spend</span></th><th>Angles</th></tr></thead>
+        <tbody>${rows.map((x, i) => `<tr class="${i === 2 ? "hover" : ""} ${x.c.status === "terminated" ? "dim" : ""}">
+          <td class="pin"><a class="name-cell" href="05-creative.html">${C.thumb(x.c)}<div><b>${x.c.name}</b><small>${i % 3 ? "Lina Farouk" : "Omar Haddad"}</small></div></a></td>
+          <td>${x.c.product}</td><td>${C.chip(x.c.type[0].toUpperCase() + x.c.type.slice(1), "outline")}</td><td>${C.status(x.c.status)}</td><td>${C.stars(x.c.priority)}</td><td>${x.c.stage}</td><td class="tn">${x.c.launch}</td>
+          <td class="n">${x.s7 ? F.usd(x.s7) : `<span class="faint">—</span>`}</td><td class="n"><b>${F.usd(x.life)}</b></td>
+          <td><span class="row g4">${x.c.angles.map((a) => C.chip(a, "violet")).join("")}</span></td></tr>`).join("")}</tbody></table></div>
+      ${C.pager("Showing 1–12 of 123 creatives", 1, 11)}
+    </section>
+
+    <section class="card flush">
+      <div class="card-head"><h3>The same list as cards</h3><span class="muted">the Cards switch · a new creative has a dashed frame, a terminated one is faded</span></div>
+      <div class="cards">${[rows.find((x) => x.c.status === "new"), rows[3], rows[5], rows.find((x) => x.c.status === "paused"), rows.find((x) => x.c.status === "terminated")].map((x) => `<a class="ccard ${x.c.status === "new" ? "new" : ""} ${x.c.status === "terminated" ? "term" : ""}" href="05-creative.html">
+        <div class="pic" style="background:${pcol(x.c.product)}"><span class="tl">${C.chip(x.c.type[0].toUpperCase() + x.c.type.slice(1))}</span><span class="tr">${C.status(x.c.status)}</span>${I(x.c.type === "video" ? "play" : x.c.type === "image" ? "image" : "slides", 30)}</div>
+        <b>${x.c.name}</b><div class="meta"><span>${x.c.product}</span><span class="tn">${x.c.launch.slice(5)}</span></div>
+        <div class="row between"><span class="row g4">${x.c.angles.slice(0, 1).map((a) => C.chip(a, "violet")).join("")}</span><b class="tn" style="font-size:13px">${F.usd(x.life)}</b></div></a>`).join("")}</div>
+    </section>
+  </div>
+</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

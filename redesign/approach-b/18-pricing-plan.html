@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing · Plan · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  main { position: relative; }
+  .trial { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 10px; background: var(--acc-soft); border-bottom: 1px solid var(--acc-line); font-size: 12px; }
+  .goal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: end; }
+  .goal .unit { width: 100%; } .goal .unit input { width: 100%; min-width: 0; }
+  .two { display: grid; grid-template-columns: 1.2fr 1.2fr .8fr; gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  .two .kpi-v { font-size: 34px; }
+  .sh { display: grid; grid-template-columns: minmax(0, 1fr) 74px 70px minmax(50px, .7fr); gap: 0 8px; align-items: center; padding: 4px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .sh.h { background: var(--s2); height: 26px; padding-top: 0; padding-bottom: 0; white-space: nowrap; }
+  .sh.o { background: var(--bg); color: var(--ink-2); } .sh.o > :first-child { padding-left: 20px; }
+  .sh .unit { height: 22px; width: 100%; } .sh .unit input { width: 100%; min-width: 0; font-size: 11.5px; }
+  .sh .unit.err { border-color: var(--behind); box-shadow: 0 0 0 2px var(--behind-soft); }
+  .sh .mb { height: 8px; background: var(--s3); position: relative; } .sh .mb i { position: absolute; inset: 0 auto 0 0; background: var(--acc); }
+  .rb { display: flex; height: 12px; gap: 1px; min-width: 110px; } .rb i { display: block; }
+  .cm { display: grid; grid-template-columns: 1.3fr repeat(4, auto); gap: 0; font: 12px var(--f-mono); border: 1px solid var(--line); }
+  .cm > * { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; } .cm > :nth-child(5n+1) { text-align: left; font-family: var(--f-ui); }
+  .cm > :nth-last-child(-n+5) { border-bottom: 0; } .cm .lbl { background: var(--s1); }
+  @media (max-width: 1000px) { .goal { grid-template-columns: 1fr 1fr; } .tiles { grid-template-columns: minmax(0, 1fr) !important; } .two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="18-pricing-plan" data-range="Plan · 12 Dec – 12 Jan">
+<main id="main"></main>
+<script>
+{
+const pr = CW.pricing, pl = pr.plan, ORD = 78 * 32;
+const unit = (pre, v, post, cls) => `<span class="unit ${cls || ""}">${pre ? `<span>${pre}</span>` : ""}<input value="${v}">${post ? `<span>${post}</span>` : ""}</span>`;
+const riyal = (c, a, m) => `<span class="rb" title="COGS ${Math.round(c * 100)}% · ads ${Math.round(a * 100)}% · CML ${Math.round(m * 100)}%"><i style="width:${c * 100}%;background:var(--ink-3)"></i><i style="width:${a * 100}%;background:var(--c4)"></i><i style="width:${m * 100}%;background:var(--ahead)"></i></span>`;
+
+const head = `<div class="toolbar">
+  <span class="page-t">PLAN</span>
+  <span class="select" style="min-width:214px" title="Switch setup: the live one or a scenario">${B.chip("live", "good")} 12 Dec – 12 Jan</span>
+  <span class="seg sm">${pr.setup.scenarios.map(s => `<button>${s}</button>`).join("")}</span>
+  <span class="sp"></span>
+  <span class="lbl">Show per</span>${B.seg(["Day", "Week", "Month", "Whole plan"], 3, "sm")}
+  <button class="btn quiet">${B.ico("msg")} 3</button>
+  <button class="btn primary" title="Nothing goes to Budget by itself">Commit to Budget <span class="kbd">⌘B</span></button>
+</div>
+<div class="trial">${B.chip("trial", "acc")}<span><b>1 change</b> to the live plan that only you see · orders per day 74 → <b class="mono">78</b></span><span style="flex:1"></span><button class="btn sm quiet">${B.ico("undo")} Undo all</button><button class="btn sm">${B.ico("save")} Save as scenario</button><button class="btn sm primary">Apply to live</button></div>
+<div class="callout warn" style="border-bottom:1px solid var(--line)">${B.ico("warn")}<span><b>Budget no longer matches.</b> December in Budget says revenue <span class="mono">600,000 SAR</span>, this plan gives it <span class="mono">387,500 SAR</span> for Dec 12–31. Budget wins until you commit again.</span><a class="btn sm" href="14-budget-plan.html">Open Budget · Plan</a></div>`;
+
+const goal = `<div class="pane-b"><div class="goal">
+  <label class="field"><span class="lbl">Start from</span>${B.seg(["Orders per day", "Revenue"], 0)}</label>
+  <label class="field"><span class="lbl">Orders per day</span>${unit("", "78", "/ day")}<span class="hint">or type 620,000 SAR and the page works out the orders</span></label>
+  <label class="field"><span class="lbl">CML needed</span>${unit("", "40", "%")}<span class="hint">allows $39,480 of ads · $15.82 per order</span></label>
+  <label class="field"><span class="lbl">Dates</span><span class="select">${B.ico("cal")} Dec 12, 2026 – Jan 12, 2027</span><span class="hint">32 days · real dates, not “a month of 30”</span></label>
+</div></div>`;
+
+const two = `<div class="two">
+  <div class="kpi"><span class="lbl">Revenue target</span><div class="kpi-v">620,000 <small>SAR</small></div><div class="kpi-s">19,375 SAR a day · net of VAT and lost orders 496,000</div></div>
+  <div class="kpi"><span class="lbl">Spend target</span><div class="kpi-v">$39,480 <small>148,050 SAR</small></div><div class="kpi-s">$1,234 a day · reads Budget’s extra costs for these dates: $2,040</div></div>
+  <div class="kpi"><span class="lbl">CML</span><div class="kpi-v ahead">40.2%</div><div class="kpi-s"><span class="ahead">reaches B 40%</span> · A 35%</div></div>
+</div>
+<div class="kpis" style="grid-template-columns:repeat(6,minmax(0,1fr))">${[["Orders", B.num(ORD)], ["Delivered orders", B.num(ORD * .8)], ["Units", "3,412"], ["CML · SAR", "199,400"], ["Blended ROAS", "4.19×"], ["ROAS needed · A / B", "3.62× / 4.10×"]].map((k, i) => `<div class="kpi sm"><span class="lbl">${k[0]}</span><div class="kpi-v ${i === 4 ? "ahead" : ""}">${k[1]}</div></div>`).join("")}</div>`;
+
+// what will sell
+const offersOf = { "Smart Burner": [["Full price", 55], ["Buy 2, 10% off", 25], ["Bundle + Linen Mist 339", 10]], "Linen Mist": [["Buy 2 get 1", 0]] };
+const shares = `<div class="sh h lbl"><span>Product · offer</span><span style="text-align:right">Share</span><span style="text-align:right">Orders</span><span></span></div>
+  ${pl.shares.map(s => { const of = offersOf[s[0]], n = Math.round(ORD * s[1]);
+    return `<div class="sh"><span class="row"><span class="dim3 mono" style="width:10px">${of ? "▾" : "▸"}</span><b style="font-weight:500">${s[0]}</b>${s[0] === "Other products" ? ` <span class="mono dim3" style="font-size:11px">expected revenue 18,600 · CML 30%</span>` : ""}</span>${unit("", (s[1] * 100).toFixed(0), "%")}${unit("", B.num(n))}<span class="mb"><i style="width:${s[1] / .4 * 100}%"></i></span></div>` +
+      (of ? of.map(o => `<div class="sh o"><span>${o[0]}</span>${unit("", o[1], "%", s[0] === "Smart Burner" ? "err" : o[1] === 0 ? "err" : "")}${unit("", B.num(n * o[1] / 100))}<span class="mb"><i style="width:${o[1]}%;background:var(--ink-3)"></i></span></div>`).join("") : "") +
+      (s[0] === "Smart Burner" ? `<div class="sh o" style="grid-template-columns:minmax(0,1fr) auto"><span class="behind mono" style="font-size:11.5px">90% of 100% · 10% has no offer</span><span class="row"><button class="btn sm">Scale to 100%</button><button class="btn sm quiet">Split evenly</button></span></div>` : "") +
+      (s[0] === "Linen Mist" ? `<div class="sh o" style="display:block;padding:0"><div class="callout warn">${B.ico("warn")}<span>Linen Mist has 9% of the orders and none of its offers has a share: <b class="mono">225 orders</b> are missing from the plan.</span><button class="btn sm">Give it all to “Buy 2 get 1”</button></div></div>` : ""); }).join("")}
+  <div class="sh" style="background:var(--s3)"><span><b>Total</b></span><span class="mono acc" style="text-align:right">100% of 100%</span><span class="mono" style="text-align:right">${B.num(ORD)}</span><span class="row" style="justify-content:flex-end"><button class="btn sm quiet" disabled>Fix</button><button class="btn sm quiet">Split evenly</button></span></div>`;
+
+// each product and offer
+const rows = [["Smart Burner", 849, 220700, 14300, .36, 4.11, .33, .26, .41, 1188, 0], ["· Full price", 467, 121300, 9060, .23, 3.57, .315, .28, .405, 467, 1], ["· Buy 2, 10% off", 212, 99400, 5240, .13, 5.06, .35, .25, .40, 424, 1],
+  ["Royal Oud Incense", 774, 168300, 11400, .29, 3.94, .31, .29, .40, 1210, 0], ["Night Musk", 349, 66400, 5700, .14, 3.11, .28, .37, .35, 349, 0], ["Hospitality Set", 225, 87700, 4800, .12, 4.87, .35, .24, .41, 225, 0], ["Linen Mist", 225, 27000, 1500, .04, 4.80, .43, .22, .35, 440, 0], ["Other products", 74, 18600, 1780, .05, 2.79, .42, .28, .30, null, 0]];
+const each = B.table([
+  { k: 0, t: "Product · offer", pin: true, f: (v, r) => r[10] ? `<span class="dim" style="padding-left:14px">${v.slice(2)}</span>` : `<b style="font-weight:500">${v}</b>` },
+  { k: 1, t: "Orders", num: true, f: v => B.num(v) }, { k: 2, t: "Revenue · SAR", num: true, bar: true, f: v => B.num(v) }, { k: 3, t: "Ad budget", num: true, f: v => B.usd(v) },
+  { k: 4, t: "Share of ads", num: true, f: v => B.pct(v, 0) }, { k: 5, t: "ROAS", num: true, f: v => B.x(v) }, { k: 6, t: "COGS", num: true, f: v => B.pct(v, 1) }, { k: 7, t: "Marketing", num: true, f: v => B.pct(v, 1) },
+  { k: 8, t: "CML", num: true, f: v => `<span class="${v >= .4 ? "ahead" : v < .35 ? "behind" : ""}">${B.pct(v, 1)}</span>` }, { k: 9, t: "Units", num: true, f: v => B.num(v) },
+  { k: "bar", t: "Where each riyal goes", raw: true, f: (v, r) => riyal(r[6], r[7], r[8]) },
+], rows, { style: "width:100%", rowCls: r => r[10] ? "sub" : "", total: { 0: "Whole plan", 1: ORD, 2: 620000, 3: 39480, 4: 1, 5: 4.19, 6: .331, 7: .267, 8: .402, 9: 3412, bar: "" } });
+const ladder = `<div class="pane-b">${B.hbars([["Hospitality Set", 4.87], ["Linen Mist", 4.80], ["Smart Burner", 4.11], ["Royal Oud", 3.94], ["Night Musk", 3.11], ["Other", 2.79]], { fmt: v => v.toFixed(2) + "×", max: 5.5 })}<div class="mono dim3" style="font-size:11px;margin-top:8px">ROAS ladder · blended 4.19× · need 3.62× for A, 4.10× for B</div>
+  <div class="lbl" style="margin-top:12px;margin-bottom:6px">Whole plan · where each riyal goes</div>${B.stack([[33.1, "var(--ink-3)", "COGS"], [26.7, "var(--c4)", "Ads"], [40.2, "var(--ahead)", "CML"]], 16)}<div class="row mono dim" style="font-size:11px;gap:12px;margin-top:5px"><span><i class="dot"></i> COGS 33.1%</span><span><i class="dot" style="background:var(--c4)"></i> ads 26.7%</span><span><i class="dot" style="background:var(--ahead)"></i> CML 40.2%</span></div></div>`;
+
+const dialog = `<div class="scrim"><div class="dialog" style="width:720px"><div class="dh">${B.ico("swap")}<span class="lbl">Commit to Budget</span><span class="mono dim3" style="font-size:11px">12 Dec – 12 Jan · split by days</span></div>
+  <div class="db">
+    <span style="font-size:12.5px">The plan runs across two months. Each month gets its own days; its other days stay as they are in Budget. The split between platforms does not change, only the totals.</span>
+    <div class="cm">
+      <span class="lbl">Month · days from this plan</span><span class="lbl">Revenue now</span><span class="lbl">becomes · SAR</span><span class="lbl">Spend now</span><span class="lbl">becomes</span>
+      <span><b>December 2026</b> <span class="mono dim3">· Dec 12–31 · 20 days</span></span><span class="dim">600,000</span><span class="ahead">620,000</span><span class="dim">$42,000</span><span>$42,000 <span class="dim3">=</span></span>
+      <span><b>January 2027</b> <span class="mono dim3">· Jan 1–12 · 12 days</span></span><span class="dim">540,000</span><span class="behind">522,500</span><span class="dim">$36,000</span><span class="behind">$35,140</span>
+    </div>
+    <dl class="kv"><dt>Dec 1–11 in Budget</dt><dd>kept · 232,500 SAR · $17,325</dd><dt>Jan 13–31 in Budget</dt><dd>kept · 290,000 SAR · $20,335</dd><dt>Platform split</dt><dd>unchanged</dd></dl>
+    <div class="callout info">${B.ico("info")}<span>A one-time copy. After it Budget wins: if someone changes the month there, this page says “Budget no longer matches” and changes nothing. Colleagues are told “Pricing plan committed to Budget”.</span></div>
+  </div>
+  <div class="df"><span class="hints"><span>↵ commit</span><span>esc cancel</span></span><button class="btn">Cancel</button><button class="btn primary">Commit 2 months</button></div></div></div>`;
+
+document.getElementById("main").innerHTML = head + `
+<div class="tiles" style="grid-template-columns:minmax(0,1fr)">${B.pane("Starting from a goal", goal, { flush: true })}</div>
+${two}
+<div class="tiles" style="grid-template-columns:minmax(0,1fr) minmax(0,1.75fr)">
+  ${B.pane("What will sell", shares, { flush: true, meta: "a share or a number of orders" })}
+  <div class="pane"><div class="tiles" style="grid-template-columns:minmax(0,1fr);border-bottom:0">
+    ${B.pane("Each product and offer", `<div class="tbl-wrap">${each}</div>`, { flush: true, meta: "whole plan · 32 days", tools: `<button class="btn sm quiet">${B.ico("cols")} Columns</button><button class="btn sm quiet">${B.ico("down")} CSV</button>` })}
+    ${B.pane("ROAS ladder", ladder, { flush: true })}
+  </div></div>
+</div>` + dialog;
+}
+</script>
+</body>
+</html>

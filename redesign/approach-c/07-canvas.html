@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canvas · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .map { position: relative; height: 846px; padding: 0; overflow: hidden; background:
+    radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1.2px, transparent 1.4px) 0 0 / 22px 22px, var(--card-2); }
+  .map svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .float { position: absolute; z-index: 5; }
+  .panel { background: var(--card); border-radius: 20px; box-shadow: var(--sh-2); border: 1px solid var(--line); }
+  .node { position: absolute; z-index: 3; background: var(--card); box-shadow: var(--sh-1); cursor: grab; }
+  .node.dimmed { opacity: .32; }
+  /* ad set / campaign box: a squared folder-like block with a platform spine */
+  .n-as { border-radius: 14px; padding: 10px 12px 10px 18px; border: 1.5px solid var(--st, var(--line-2)); }
+  .n-as::before { content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 5px; border-radius: 9px; background: var(--pc); }
+  .n-as b { display: block; font-size: 13px; line-height: 1.25; } .n-as .m { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
+  .n-as .big { font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; margin-left: auto; font-size: 13.5px; }
+  /* creative box: a pill with a round picture */
+  .n-cr { border-radius: 99px; padding: 6px 16px 6px 6px; display: flex; align-items: center; gap: 10px; border: 2px solid var(--st, var(--line-2)); }
+  .n-cr .pic { width: 44px; height: 44px; border-radius: 99px; display: grid; place-items: center; color: #fff; flex: none; }
+  .n-cr b { display: block; font-size: 12.5px; white-space: nowrap; } .n-cr .m { display: flex; gap: 6px; align-items: center; font-size: 11.5px; color: var(--ink-2); margin-top: 2px; white-space: nowrap; }
+  .n-cr.sel { box-shadow: 0 0 0 5px var(--module-soft-2), var(--sh-2); border-color: var(--module); }
+  .n-cr.idle { border-style: dashed; }
+  .tagx { position: absolute; top: -9px; right: 14px; }
+  .pat { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 8px 5px 10px; border-radius: 12px; font-weight: 600; font-size: 12.5px; line-height: 1.25; cursor: pointer; }
+  .pat:hover { background: var(--card-2); } .pat.on { background: var(--module-soft-2); color: var(--module-ink); font-weight: 700; } .pat .chip { margin-left: auto; }
+  .lgrow { display: flex; align-items: center; gap: 8px; font-size: 11.5px; height: 22px; white-space: nowrap; } .lgrow svg { flex: none; }
+  .mini { width: 132px; height: 110px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--sh-1); overflow: hidden; }
+  .mini i { position: absolute; border-radius: 2px; background: var(--ink-3); } .mini .vp { position: absolute; border: 2px solid var(--module); border-radius: 6px; background: var(--module-soft); opacity: .7; }
+  .zoom { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 99px; }
+  .conn { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px 12px; border-radius: 14px; background: var(--card-2); font-size: 12.5px; }
+  .conn.on { background: var(--module-soft); box-shadow: inset 0 0 0 1.5px var(--module); }
+  .tipline { position: absolute; z-index: 6; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .kv div { background: var(--card-2); border-radius: 14px; padding: 10px 12px; } .kv b { display: block; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; } .kv span { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+</style>
+</head>
+<body data-page="07-canvas">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, creatives } = CW, I = C.icon;
+const ST = { active: "var(--good)", new: "var(--ahead)", paused: "var(--behind)", terminated: "var(--ink-3)" };
+const AS = [
+  { id: "a1", name: "Broad 25–44 KSA", obj: "Sales", p: "tiktok", live: "3 of 5", spend: 7410, st: "active", y: 66, launched: false },
+  { id: "a2", name: "Lookalike buyers 2%", obj: "Sales", p: "tiktok", live: "2 of 3", spend: 3650, st: "active", y: 176 },
+  { id: "a3", name: "IG Reels · women 25–40", obj: "Sales", p: "instagram", live: "4 of 6", spend: 5410, st: "active", y: 286 },
+  { id: "a4", name: "FB Feed · gift buyers", obj: "Sales", p: "facebook", live: "2 of 4", spend: 4320, st: "active", y: 396 },
+  { id: "a5", name: "Riyadh + Jeddah 30+", obj: "Awareness", p: "snapchat", live: "1 of 3", spend: 3840, st: "active", y: 506 },
+  { id: "a6", name: "Retarget ATC 14d", obj: "Sales", p: "tiktok", live: "0 of 2", spend: 1160, st: "paused", y: 616 },
+];
+const pick = (n) => creatives.find((c) => c.name === n);
+const CR = [
+  { c: pick("OUD_UGC_unboxing_v3"), y: 60, sel: true }, { c: pick("BURNER_demo_15s"), y: 148 }, { c: pick("BURNER_founder_story"), y: 236 },
+  { c: pick("MUSK_night_routine"), y: 324 }, { c: pick("SET_host_like_a_pro"), y: 412 }, { c: pick("MUSK_3_reasons"), y: 500 },
+  { c: pick("MIST_bedtime_asmr"), y: 588, launched: true }, { c: pick("MIST_hotel_feeling"), y: 670, idle: true },
+];
+// from ad set, to creative index, spend, live
+const E = [["a1", 0, 4480, 1], ["a2", 0, 2410, 1], ["a3", 0, 4120, 1], ["a4", 0, 2310, 1], ["a5", 0, 1240, 0], ["a1", 1, 2930, 1], ["a3", 1, 1290, 1], ["a6", 1, 760, 0], ["a2", 2, 1240, 1], ["a4", 2, 1530, 1], ["a3", 3, 2140, 1], ["a1", 3, 1100, 0], ["a5", 4, 720, 1], ["a4", 4, 1410, 1], ["a6", 5, 400, 0], ["a3", 5, 1340, 1], ["a1", 6, 340, 1]];
+const AX = 268, AW = 232, CX = 640, AH = 62, DY = 62;
+const wires = E.map(([a, ci, sp, live]) => { const A = AS.find((x) => x.id === a), K = CR[ci], x1 = AX + AW, y1 = A.y + DY + AH / 2 + 4, x2 = CX, y2 = K.y + DY + 29, mx = (x1 + x2) / 2;
+  const hi = K.sel; return `<path d="M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${C.pcolor(A.p)}" stroke-width="${Math.max(1.5, sp / 520)}" ${live ? "" : 'stroke-dasharray="7 6"'} stroke-linecap="round" opacity="${hi ? 0.95 : 0.16}"/>`; }).join("");
+const asBox = (a) => { const hit = E.some(([id, ci]) => id === a.id && CR[ci].sel), w = 190 + Math.round(a.spend / 7410 * 42);
+  return `<div class="node n-as ${hit ? "" : "dimmed"}" style="left:${AX + (AW - w)}px;top:${a.y + DY}px;width:${w}px;--pc:${C.pcolor(a.p)};--st:${ST[a.st]}"><b>${a.name}</b>
+    <div class="m">${C.plat(a.p, { sm: true, label: false })}<span>${a.obj}</span><span class="chip ${a.st === "active" ? "green" : "amber"}" style="height:20px;padding:0 7px;font-size:11px">${a.live} spending</span><span class="big">${F.usd(a.spend)}</span></div></div>`; };
+const TYPE_ICON = { video: "play", image: "image", slides: "slides" };
+const PC = ["var(--s1)", "var(--s4)", "var(--s2)", "var(--s3)", "var(--s7)"];
+const crBox = (k) => { const c = k.c, col = PC[CW.products.findIndex((p) => p.name === c.product)];
+  return `<div class="node n-cr ${k.sel ? "sel" : "dimmed"} ${k.idle ? "idle" : ""}" style="left:${CX}px;top:${k.y + DY}px;--st:${ST[c.status]}">
+    ${k.launched ? `<span class="tagx chip blue" style="height:20px;font-size:11px">Launched</span>` : ""}${k.idle ? `<span class="tagx chip" style="height:20px;font-size:11px">idle</span>` : ""}
+    <span class="pic" style="background:${col}">${I(TYPE_ICON[c.type], 18)}</span><div><b>${c.name}</b><div class="m">${C.status(c.status).replace('class="chip', 'style="height:20px;padding:0 7px;font-size:11px" class="chip')}${C.stars(c.priority)}<b class="tn" style="display:inline;color:var(--ink);font-size:12.5px">${k.idle ? "$0" : F.usd(c.spend)}</b></div></div></div>`; };
+const patterns = [["Ad sets with no live creatives", 1], ["Active creatives with no spend", 1], ["Creatives losing everywhere", 1], ["Ad sets that lean on one creative", 2], ["Winners used in one ad set only", 1], ["Launched in these dates", 2], ["The most shared creative", 1, true]];
+const sel = CR[0].c;
+const conns = E.filter((e) => e[1] === 0).map(([a, , sp, live], i) => { const A = AS.find((x) => x.id === a); const roas = [5.4, 4.8, 4.6, 3.9, 2.8][i];
+  return `<div class="conn ${i === 0 ? "on" : ""}"><b class="row g6">${C.plat(A.p, { sm: true, label: false })}${A.name}</b><b class="tn">${F.usd(sp)}</b><span class="muted">${Math.round(sp / A.spend * 100)}% of the ad set · ${roas.toFixed(1)}× · ${C.rate(roas >= 4 ? "Good" : "Decent").replace('class="chip', 'style="height:18px;padding:0 6px;font-size:10.5px" class="chip')}</span><span class="${live ? "good" : "muted"}" style="font-weight:700;font-size:12px">${live ? "spending now" : "stopped Dec 17"}</span></div>`; }).join("");
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Canvas</h1><div class="sub">Which creatives run in which ad sets, where the money goes, and what is working.</div></div>
+  <div class="actions"><span class="chip amber">${I("info", 12)} Showing the 400 biggest boxes and 800 lines of 1,120</span><button class="btn">${I("link", 16)} Share link <span class="faint">opens on this box</span></button></div></div>
+
+<div class="bar">
+  ${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}
+  <span class="sepv"></span>${C.platPills(["instagram", "facebook", "tiktok", "snapchat"], true)}<span class="sepv"></span>
+  <span class="pill">Creative status: <b>New, Active, Paused</b> ${I("down", 13)}</span>
+  <span class="pill">Product: <b>All</b> ${I("down", 13)}</span>
+  <span class="pill">Stage: <b>All</b> ${I("down", 13)}</span>
+  <span class="pill">${C.check("Show terminated", false)}</span>
+  <span class="right">${C.switch("Include excluded", false, "sm")}</span>
+</div>
+
+<section class="card map">
+  <svg class="wires" aria-hidden="true">${wires}</svg>
+  ${AS.map(asBox).join("")}${CR.map(crBox).join("")}
+
+  <div class="float row g8" style="left:16px;top:16px">
+    <div class="panel" style="padding:4px;border-radius:99px">${C.seg(["Ad sets", "Campaigns"], 0, "sm")}</div>
+    <div class="panel" style="padding:4px;border-radius:99px">${C.seg([I("canvas", 14) + " Network", "By ad set", "By creative", "By angle"], 0, "sm")}</div>
+  </div>
+  <div class="float row g8" style="left:716px;top:16px;display:none"></div>
+
+  <div class="float panel" style="left:16px;top:70px;width:232px;padding:10px">
+    <div class="row between" style="padding:4px 6px 8px"><b style="font-size:13px;font-weight:800">Patterns</b><span class="faint" style="font-size:12px">click to light up</span></div>
+    ${patterns.map(([t, n, on]) => `<div class="pat ${on ? "on" : ""}">${t}<span class="chip ${on ? "mod" : ""}">${n}</span></div>`).join("")}
+  </div>
+
+  <div class="float panel" style="left:16px;bottom:64px;width:232px;padding:12px 14px">
+    <div class="row between" style="margin-bottom:6px"><b style="font-size:13px;font-weight:800">Legend</b><a class="iconbtn flat sm" style="width:24px;height:24px" aria-label="Close legend">${I("x", 13)}</a></div>
+    <div class="lgrow"><svg width="34" height="8"><path d="M0 4h34" stroke="var(--ink-2)" stroke-width="5" stroke-linecap="round"/></svg>thicker line = more spend</div>
+    <div class="lgrow"><svg width="34" height="8"><path d="M0 4h34" stroke="var(--ink-2)" stroke-width="2"/></svg>solid = spending now</div>
+    <div class="lgrow"><svg width="34" height="8"><path d="M0 4h34" stroke="var(--ink-2)" stroke-width="2" stroke-dasharray="6 5"/></svg>dashed = stopped there</div>
+    <div class="lgrow"><span style="width:34px;height:14px;border-radius:5px;border:1.5px solid var(--good)"></span>border = status · size = spend</div>
+    <div class="lgrow"><span style="width:34px;height:14px;border-radius:5px;border:1.5px solid var(--line-2);position:relative"><i style="position:absolute;left:3px;top:2px;bottom:2px;width:4px;border-radius:4px;background:var(--p-instagram)"></i></span>square block = ad set</div>
+    <div class="lgrow"><span style="width:34px;height:14px;border-radius:99px;border:1.5px solid var(--line-2)"></span>round pill = creative</div>
+  </div>
+  <div class="float panel zoom" style="left:16px;bottom:16px">
+    <a class="iconbtn flat sm" aria-label="Zoom out">${I("minus", 15)}</a><b class="tn" style="font-size:12.5px;width:42px;text-align:center">90%</b><a class="iconbtn flat sm" aria-label="Zoom in">${I("plus", 15)}</a><a class="iconbtn flat sm" title="Fit everything on the screen">${I("fit", 15)}</a><a class="iconbtn flat sm on" title="Legend">${I("info", 15)}</a><span style="width:1px;height:20px;background:var(--line-2);margin:0 4px"></span><button class="btn sm quiet" title="Boxes can be dragged. Your arrangement is saved for you.">${I("undo", 14)} Reset arrangement</button><span class="muted" style="font-size:12px;padding:0 10px 0 2px">drag any box · saved for you</span>
+  </div>
+
+  <div class="float row g8" style="right:348px;top:14px">
+    <span class="search panel" style="min-width:230px;box-shadow:var(--sh-1)">${I("search", 15)} Find a creative, ad set or campaign</span>
+  </div>
+  <div class="float col g8" style="left:986px;top:70px;width:92px;display:none"></div>
+  <div class="float panel row g8" style="left:268px;top:64px;padding:6px 8px 6px 14px;border-radius:99px;font-size:12.5px">
+    <span class="muted">Lines by</span>${C.seg(["Platform", "Rate"], 0, "sm")}<span class="sepv" style="width:1px;height:20px;background:var(--line-2)"></span>
+    <span class="muted">On a box</span>${[["Spend", 1], ["ROAS", 0], ["CPA", 0], ["Conversions", 0], ["Status", 1]].map(([l, on]) => `<span class="pill ${on ? "on" : ""}" style="height:28px;padding:0 10px;font-size:12.5px">${on ? I("check", 12) : ""}${l}</span>`).join("")}
+
+  </div>
+
+  <div class="tipline tooltip" style="left:500px;top:236px"><b>Broad 25–44 KSA → OUD_UGC_unboxing_v3</b><br>$4,480 · 60% of the ad set · ROAS 5.4× · Good<br>still spending</div>
+
+  <div class="float mini" style="right:348px;bottom:16px">${AS.map((a, i) => `<i style="left:18px;top:${12 + i * 15}px;width:34px;height:8px"></i>`).join("")}${CR.map((k, i) => `<i style="left:76px;top:${8 + i * 12}px;width:28px;height:7px;border-radius:9px;${k.sel ? "background:var(--module)" : ""}"></i>`).join("")}<span class="vp" style="left:8px;top:4px;width:112px;height:98px"></span></div>
+
+  <aside class="float panel" style="right:16px;top:16px;bottom:16px;width:316px;display:flex;flex-direction:column;overflow:hidden" aria-label="Selected box">
+    <div style="padding:16px 16px 12px">
+      <div class="row between"><span class="eyebrow">Creative · lit up everywhere it runs</span><a class="iconbtn flat sm" aria-label="Close">${I("x", 15)}</a></div>
+      <div class="row g8" style="margin-top:8px">${C.thumb(sel)}<div style="min-width:0"><b class="trunc" style="display:block">${sel.name}</b><div class="row g6" style="margin-top:3px">${C.status(sel.status)}${C.rate(sel.rate)}</div></div></div>
+      <div class="kv" style="margin-top:12px"><div><span>Spend</span><b>${F.usd(sel.spend)}</b></div><div><span>ROAS</span><b>${sel.roas.toFixed(2)}×</b></div><div><span>Conversions</span><b>${F.num(sel.conversions)}</b></div><div><span>CPA</span><b>${F.usd(sel.cpa, 2)}</b></div></div>
+      <div class="row g8" style="margin-top:12px"><a class="btn sm primary grow" style="justify-content:center" href="05-creative.html">Open its page ${I("arrowR", 14)}</a><button class="btn sm" title="Copy a link that opens on this box">${I("link", 14)}</button></div>
+    </div>
+    <div class="row between" style="padding:6px 16px"><b style="font-size:13px;font-weight:800">Connections <span class="chip">5</span></b><span class="row g4"><a class="iconbtn flat sm" aria-label="Previous connection">${I("up", 14)}</a><a class="iconbtn flat sm" aria-label="Next connection">${I("down", 14)}</a></span></div>
+    <div class="col g8" style="padding:4px 16px 16px;overflow:auto">${conns}</div>
+  </aside>
+</section>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

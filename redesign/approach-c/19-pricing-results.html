@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing · Results · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .ar { font-family: var(--font-ar); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .two > div { border-radius: 22px; padding: 18px 20px; background: var(--module-soft); }
+  .two b.v { display: block; font-size: 48px; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0; } .two b.v small { font-size: 17px; color: var(--ink-2); margin-left: 5px; font-weight: 700; }
+  .five { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; } .five > div { background: var(--card-2); border-radius: 14px; padding: 10px 12px; } .five b { display: block; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; } .five small { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .pm { position: relative; height: 12px; border-radius: 99px; background: var(--card-3); min-width: 120px; } .pm i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--tone); } .pm u { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 3px; background: var(--ink); }
+  .sub3 td { background: var(--module-soft) !important; } .sold { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 4px 0 8px; } .sold b { display: block; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; } .sold small { color: var(--ink-2); font-size: 12px; }
+  .ledger { display: grid; grid-template-columns: 1fr auto; gap: 7px 16px; font-size: 13.5px; } .ledger span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; } .ledger .tot { font-weight: 800; padding-top: 8px; border-top: 1px solid var(--line-2); font-size: 15px; }
+  .held { border-radius: 20px; background: repeating-linear-gradient(135deg, var(--card-2) 0 10px, var(--card-3) 10px 20px); padding: 22px; text-align: center; } .held b.v { font-size: 34px; font-weight: 800; color: var(--ink-3); letter-spacing: .1em; display: block; }
+  .nodata { display: inline-block; width: 22px; height: 10px; border-radius: 3px; vertical-align: -1px; background: repeating-linear-gradient(135deg, var(--line-2) 0 3px, transparent 3px 6px); }
+  .gapwrap { position: relative; } .gapwrap .gap { position: absolute; top: 12px; bottom: 30px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--card) 80%, transparent) 0 5px, color-mix(in srgb, var(--line-2) 80%, transparent) 5px 10px); border-radius: 6px; }
+  @media (max-width: 1000px) { .two { grid-template-columns: 1fr; } .five, .sold { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body data-page="19-pricing-results">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, pricing: P } = CW, I = C.icon, R = P.results;
+const pc = (v, d) => (v * 100).toFixed(d ?? 1) + "%", pt = (v) => (v > 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1) + " pt";
+const tone = (v) => (v >= 0 ? "ahead" : "behind");
+const lab = CW.days(30, "2026-12-24").map((d) => (d.slice(5, 7) === "11" ? "Nov " : "Dec ") + +d.slice(8));
+const cml = CW.series(19, 30, 0.37, -0.0004, 0.07);
+const worst = [...R.byProduct].sort((a, b) => a.gap - b.gap);
+
+const prodTable = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="pin">Product</th><th class="n">Orders</th><th class="n">Net revenue · SAR</th><th class="n">COGS</th><th class="n">Marketing</th><th class="n">CML</th><th class="n">Plan</th><th style="width:20%">Against plan</th><th class="n">Gap · SAR</th></tr></thead><tbody>
+  ${R.byProduct.map((p, i) => { const d = p.cml - p.planCml; return `<tr class="${i === 0 ? "hover" : ""}"><td class="pin"><span class="row g8">${I(i === 0 ? "down" : "right", 14)}<b>${p.name}</b></span></td><td class="n">${F.num(p.orders)}</td><td class="n">${F.num(p.net)}</td><td class="n">${pc(p.cogs, 0)}</td><td class="n">${pc(p.ads, 0)}</td><td class="n"><b class="${tone(d)}">${pc(p.cml, 0)}</b></td><td class="n muted">${pc(p.planCml, 0)}</td>
+    <td><div class="pm" style="--tone:var(--${tone(d)})" role="img" aria-label="${d >= 0 ? "ahead of" : "behind"} plan"><i style="width:${p.cml / 0.5 * 100}%"></i><u style="left:${p.planCml / 0.5 * 100}%" title="Plan ${pc(p.planCml, 0)}"></u></div></td>
+    <td class="n"><b class="${tone(p.gap)}">${p.gap > 0 ? "+" : "−"}${F.num(Math.abs(p.gap))}</b></td></tr>
+    ${i === 0 ? `<tr class="sub3"><td colspan="9"><div class="row between" style="padding:4px 0"><span class="eyebrow">How Smart Burner really sold</span><span class="ar muted" dir="auto">مبخرة ذكية</span></div>
+      <div class="sold"><div><small>Average price paid</small><b>291 SAR</b><small>plan 299</small></div><div><small>With a coupon</small><b>31%</b><small>plan 20%</small></div><div><small>Delivered</small><b>81%</b><small>plan 80%</small></div><div><small>Unit cost</small><b>82 SAR</b><small>plan 82</small></div><div><small>Cost per order</small><b>24.1 USD</b><small class="behind">plan 19.4</small></div></div>
+      <div class="row g8 wrap" style="padding-bottom:6px"><span class="chip outline">Full price · 58% of orders</span><span class="chip outline">Buy 2, 10% off · 34%</span><span class="chip outline">Not in the plan · 8%</span></div></td></tr>` : ""}`; }).join("")}
+  </tbody></table></div>`;
+
+const weeks = [["Nov 25 – Dec 1", 498, 112400, 0.35, 0.26, 0.39, 0.40], ["Dec 2 – Dec 8", 521, 118900, 0.35, 0.27, 0.38, 0.40], ["Dec 9 – Dec 15", 547, 123700, 0.36, 0.28, 0.36, 0.402], ["Dec 16 – Dec 22", 538, 120600, 0.36, 0.29, 0.35, 0.402], ["Dec 23 – Dec 24", 187, 42400, null, null, null, 0.402]];
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Results</h1><div class="sub">What the brand really earned, set against the plan.</div></div>
+  <div class="actions"><button class="btn">${I("download", 16)} CSV</button></div></div>
+
+<div class="bar">
+  ${C.dateBar(R.range, "Nov 25 – Dec 24")}
+  <span class="sepv"></span>
+  <span class="chip green lg2">${I("bolt", 12)} Live setup: 12 Dec – 12 Jan</span><span class="muted" style="font-size:13px">from Dec 12 · before that: “Autumn prices”</span>
+  <span class="right row g8">${C.seg(["Day", "Week", "Month"], 1, "sm")}</span>
+</div>
+
+<div class="grid">
+  <section class="card c8">
+    <div class="two">
+      <div><span class="eyebrow">Real CML</span><b class="v behind">${pc(R.cml)}</b><span class="row g8">${C.deltaText(pt(R.cml - R.cmlPlan), "behind")}<span class="muted" style="font-size:13px">plan ${pc(R.cmlPlan)}</span></span></div>
+      <div><span class="eyebrow">Net revenue</span><b class="v">${F.num(R.net)}<small>SAR</small></b><span class="row g8">${C.deltaText("−" + F.num(R.netPlan - R.net) + " (−8%)", "behind")}<span class="muted" style="font-size:13px">plan ${F.num(R.netPlan)}</span></span></div>
+    </div>
+    <div class="five">
+      <div><span class="eyebrow">COGS</span><b>${pc(R.cogs)}</b><small>plan 32.6% · ${C.deltaText("+2.8 pt", "behind")}</small></div>
+      <div><span class="eyebrow">Marketing</span><b>${pc(R.ads)}</b><small>plan 27.2% · ${C.deltaText("+0.4 pt", "behind")}</small></div>
+      <div><span class="eyebrow">Extra costs</span><b>${pc(R.extra)}</b><small>plan 0% · ${C.deltaText("+0.7 pt", "behind")}</small></div>
+      <div><span class="eyebrow">CML</span><b>${Math.round(R.cmlSar / 1000)}k <span class="muted" style="font-size:12px">SAR</span></b><small>plan 227k · ${C.deltaText("−39k", "behind")}</small></div>
+      <div><span class="eyebrow">Orders</span><b>${F.num(R.orders)}</b><small>plan 2,496 · ${C.deltaText("−205", "behind")}</small></div>
+    </div>
+  </section>
+
+  <section class="card c4">
+    <div class="card-head"><h3>When CML is held back</h3>${C.chip("Other state", "outline")}</div>
+    <div class="held"><span class="eyebrow">Real CML</span><b class="v">— —</b><span class="muted" style="font-size:13px">hidden: 1 sold product has no cost</span></div>
+    <div class="lrow" style="margin-top:10px"><span class="ic">${I("box", 17)}</span><div class="grow"><b class="ar" dir="auto">عطر مسك الليل · 100 مل</b><small>41 units sold, no unit cost</small></div><a class="btn sm primary" href="#">Add its cost ${I("arrowR", 13)}</a></div>
+    <div class="yday" style="margin-top:8px">A margin with a missing cost would look better than it is, so none is shown.</div>
+  </section>
+
+  <section class="card c12">
+    <div class="card-head"><h3>CML over time</h3><div class="tools"><span class="pill on" style="height:32px">All products ${I("down", 13)}</span>${C.seg(["CML %", "Shares of revenue"], 0, "sm")}${C.legend([{ label: "Real CML %", color: "var(--module)" }, { label: "Plan", color: "var(--ink-2)" }], true)}</div></div>
+    <div class="gapwrap">${C.line({ series: [{ name: "Real CML", color: "var(--module)", data: cml }, { name: "Plan", color: "var(--ink-2)", data: lab.map((_, i) => (i < 17 ? 0.40 : 0.402)), dash: true }], labels: lab, w: 1280, h: 260, area: "first", tip: 12, fmt: (v) => (v * 100).toFixed(0) + "%", min: 0.25, max: 0.5 })}
+      <div class="gap" style="left:94.2%;width:5%" title="Dec 23–24: ads not uploaded yet"></div></div>
+    <div class="row g16 wrap faint" style="font-size:12px;margin-top:6px"><span><span class="nodata"></span> Dec 23–24: no ads uploaded for Snapchat yet, so these days are not final</span><span>Dashed line = the plan of the setup that was live each day</span></div>
+  </section>
+
+  <section class="card c12 flush">
+    <div class="card-head"><h3>Breakdown by week</h3><div class="tools"><button class="btn sm quiet">${I("download", 14)} CSV</button></div></div>
+    ${C.table({ cls: "compact", cols: [{ k: 0, label: "Week", pin: true, fmt: (v, r) => `<b>${v}</b>${r[3] == null ? ` <span class="chip outline" style="margin-left:6px">ads missing</span>` : ""}` }, { k: 1, label: "Orders", n: true, fmt: (v) => F.num(v) }, { k: 2, label: "Net revenue · SAR", n: true, fmt: (v) => F.num(v) },
+      { k: 3, label: "COGS", n: true, fmt: (v) => v == null ? "—" : pc(v, 0) }, { k: 4, label: "Marketing", n: true, fmt: (v) => v == null ? "—" : pc(v, 0) }, { k: 5, label: "CML", n: true, fmt: (v, r) => v == null ? `<span class="faint">not final</span>` : `<b class="${tone(v - r[6])}">${pc(v, 0)}</b>` }, { k: 6, label: "Plan", n: true, fmt: (v) => `<span class="muted">${pc(v)}</span>` }], rows: weeks })}
+  </section>
+
+  <section class="card c12 flush">
+    <div class="card-head"><h3>By product</h3><span class="muted">open one to see how it really sold</span><div class="tools"><span class="chip amber lg2">Needs adjusting most: ${worst[0].name} · −${F.num(Math.abs(worst[0].gap))} SAR</span></div></div>
+    ${prodTable}
+  </section>
+
+  <section class="card c8">
+    <div class="card-head"><h3>From the plan to what happened</h3><span class="muted">CML in SAR</span></div>
+    <p style="font-size:15px;font-weight:600;margin:0 0 8px;max-width:760px">CML came in <span class="behind">39,000 SAR under plan</span>: mostly fewer orders than planned, partly made up by products that were not in the plan.</p>
+    ${C.walk({ steps: R.walk, w: 860, h: 290, fmt: (v) => Math.round(v / 1000) + "k" })}
+  </section>
+
+  <section class="card c4">
+    <div class="card-head"><h3>From the store's total to CML</h3></div>
+    <div class="ledger"><span>Store revenue, all orders</span><span>739,400</span><span>− Cancelled and refunded</span><span>− 103,400</span><span>− VAT</span><span>− 83,000</span><span>− Orders still open</span><span>− 35,000</span><span><b>Net revenue</b></span><span>518,000</span><span>− Cost of goods</span><span>− 183,400</span><span>− Ads · $38,130 at 3.75</span><span>− 143,000</span><span>− Extra costs</span><span>− 3,600</span><span class="tot">Real CML</span><span class="tot">188,000 SAR</span></div>
+    <div class="yday" style="margin-top:10px"><b>212 open orders</b> (35,000 SAR) are left out until they are delivered or cancelled.</div>
+  </section>
+</div>
+<div class="foot">Store through Dec 24, 21:42 · ads through Dec 24 (Snapchat Dec 22) · ahead of plan in blue, behind in amber</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

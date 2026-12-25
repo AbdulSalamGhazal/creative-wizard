@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OUD_UGC_unboxing_v3 · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .entity { display: grid; grid-template-columns: minmax(0, 1fr) 364px 56px; gap: 20px; align-items: start; }
+  .entity > .main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .side { position: sticky; top: 132px; max-height: calc(100vh - 152px); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+  .side .sheet-body { padding-bottom: 12px; }
+  .rail { position: sticky; top: 132px; display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 8px; border-radius: 99px; background: var(--card); box-shadow: var(--sh-1); }
+  .rail hr { width: 24px; border: 0; border-top: 1px solid var(--line-2); margin: 2px 0; }
+  .rail .iconbtn { box-shadow: none; }
+  .fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; }
+  .fgrid .w2 { grid-column: span 2; } .fgrid .w4 { grid-column: 1 / -1; }
+  .namefield { font-size: 24px; font-weight: 800; letter-spacing: -.02em; padding: 4px 10px; margin-left: -10px; border-radius: 12px; display: inline-flex; align-items: center; gap: 8px; }
+  .namefield:hover { background: var(--card-2); }
+  .prow { display: grid; grid-template-columns: 130px auto 1fr auto; gap: 12px; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 14px; background: var(--card-2); }
+  .pcard { border-radius: 18px; background: color-mix(in srgb, var(--gc) 7%, var(--card)); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .pcard dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; margin: 0; font-size: 13px; } .pcard dt { color: var(--ink-2); } .pcard dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  .mpills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .win { border-radius: 16px; background: var(--card-2); padding: 14px; } .win b.v { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .danger { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bad) 35%, var(--line)); }
+  @media (max-width: 1180px) { .entity { grid-template-columns: minmax(0, 1fr); } .side, .rail { position: static; max-height: none; } .rail { flex-direction: row; justify-content: center; order: -1; } .rail hr { width: 0; height: 24px; border-top: 0; border-left: 1px solid var(--line-2); } }
+  @media (max-width: 760px) { .fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fgrid > :first-child { grid-column: 1 / -1; } .wins { grid-template-columns: 1fr 1fr !important; } .win b.v { font-size: 19px; } .prow { grid-template-columns: 1fr auto; padding: 10px 12px; } .prow .hide-phone { display: none; } .grid4 { grid-template-columns: minmax(0, 1fr) !important; } }
+</style>
+</head>
+<body data-page="05-creative" data-parent="03-library" data-title="OUD_UGC_unboxing_v3" data-entity="1">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, creatives, platforms, comments, activity } = CW, I = C.icon, c = creatives[0], P4 = platforms.slice(0, 4);
+const days = CW.days(30, "2026-12-24").map((d) => (d.slice(5, 7) === "11" ? "Nov " : "Dec ") + (+d.slice(8)));
+const ser = [["tiktok", 61, 230, 0.4], ["instagram", 62, 140, 0.1], ["facebook", 63, 80, -0.1], ["snapchat", 64, 42, 0]].map(([k, s, b, t]) => ({ name: platforms.find((p) => p.key === k).label, color: C.pcolor(k), data: CW.series(s, 30, b, t, 0.16) }));
+const fat = { instagram: [5.1, 4.7, null, "Holding", "blue"], facebook: [4.9, 3.9, null, "Holding", "blue"], tiktok: [5.0, 5.3, null, "Improving", "green"], snapchat: [4.2, 2.8, null, "Fatigued", "amber"] };
+const mention = (t) => t.replace(/@(\w+)/g, '<span class="mention">@$1</span>');
+const kp = [["Spend", F.usd(c.spend), C.delta(0.12, { tone: "flat" })], ["Conversions", F.num(c.conversions), C.delta(0.18)], ["Revenue", F.usd(c.revenue), C.delta(0.15)], ["CPA", F.usd(c.cpa, 2), C.delta(-0.05, { invert: true })], ["ROAS", c.roas.toFixed(2) + "×", C.delta(0.03)]];
+const where = [["Broad 25–44 KSA", "TT | Sales | Burner | Dec", "tiktok", 4480, 5.4, 7.8], ["Lookalike buyers 2%", "TT | Sales | Burner | Dec", "tiktok", 2410, 4.8, 8.7], ["IG Reels · women 25–40", "META | Sales | Oud | Always-on", "instagram", 4120, 4.6, 9.8], ["FB Feed · gift buyers", "META | Sales | Oud | Always-on", "facebook", 2310, 3.9, 11.4], ["Riyadh + Jeddah 30+", "SNAP | Awareness | Set | Q4", "snapchat", 1240, 2.8, 14.9]];
+const recs = [["2026-12-24", "tiktok", "Broad 25–44 KSA", 162.4, 24100, 631, 21, 5.6, ""], ["2026-12-24", "instagram", "IG Reels · women 25–40", 141.0, 19800, 402, 14, 4.4, ""], ["2026-12-23", "tiktok", "Broad 25–44 KSA", 158.9, 23600, 610, 19, 5.1, ""], ["2026-12-23", "snapchat", "Riyadh + Jeddah 30+", 48.2, 9100, 104, 3, 2.6, "rule"], ["2026-12-22", "facebook", "FB Feed · gift buyers", 77.5, 11900, 196, 7, 3.8, "manual"], ["2026-12-22", "tiktok", "Lookalike buyers 2%", 84.0, 12700, 318, 10, 4.9, ""]];
+
+app.innerHTML = `
+<div class="row between wrap" style="margin:8px 0 16px">
+  <a class="btn quiet" href="03-library.html" style="margin-left:-12px">${I("left", 16)} Library <span class="faint">· same filters</span></a>
+  <div class="row g8"><span class="muted tn">1 of 12</span><a class="iconbtn sm" aria-label="Previous creative">${I("left", 16)}</a><a class="iconbtn sm" aria-label="Next creative">${I("right", 16)}</a></div>
+</div>
+
+<div class="entity">
+<div class="main">
+
+  <section class="card">
+    <div class="row top g24 wrap">
+      <div class="col g8" style="align-items:center">${C.thumb(c, "lg")}<button class="btn sm quiet">${I("camera", 14)} Change</button></div>
+      <div class="grow" style="min-width:260px">
+        <div class="row wrap g8"><span class="namefield" title="Click to rename">${c.name} ${I("edit", 15)}</span>${C.status(c.status)}<span class="saved">${I("check", 13)} Saved</span></div>
+        <div class="muted" style="font-size:12.5px;margin:2px 0 16px">The name must match the ad name on the platform exactly. Each field saves by itself when you leave it.</div>
+        <div class="fgrid">
+          ${C.field("Product", `<div class="select">${c.product}</div>`)}
+          <div class="field w2"><label>Type</label>${C.seg(["Video", "Image", "Slides"], 0)}</div>
+          ${C.field("Launch date", `<div class="input">${I("calendar", 15)}<span class="tn">${c.launch}</span></div>`)}
+          ${C.field("Priority", `<div class="input" style="background:none;box-shadow:none;padding:0">${C.stars(c.priority)} <span class="muted" style="font-size:12.5px">high</span></div>`)}
+          ${C.field("Stage", `<div class="select">${c.stage}</div>`)}
+          <div class="field w4"><label>Angles</label><div class="input focus" style="flex-wrap:wrap;padding:6px 10px;gap:6px">${c.angles.map((a) => `<span class="pill tag" style="height:26px">${a} <span class="x">${I("x", 10)}</span></span>`).join("")}<span>Long<span style="border-left:2px solid var(--module);margin-left:1px">&nbsp;</span></span><span class="faint right" style="font-size:12px">↵ adds “Long-lasting” · a new angle joins the list</span></div></div>
+          <div class="field w2"><label>Source link</label><div class="input">${I("link", 15)}<span class="trunc muted">drive.example.com/sidra/oud-ugc-v3</span></div></div>
+          <div class="field w4"><label>Notes</label><div class="textarea">Shot by Reem at home, natural light. Gift sleeve shows at second 4. Second cut with the sleeve first is planned.</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="card-head" style="margin-bottom:10px"><h3>Status on each platform</h3><span class="muted">overall: ${c.status} · Google counts as terminated, this creative never ran there</span></div>
+    <div class="col g8">
+      ${P4.map((p, i) => `<div class="prow">${C.plat(p.key)}${C.status(i === 3 ? "paused" : "active")}<span class="muted hide-phone" style="font-size:12.5px">${i === 3 ? "No spend since Dec 21" : "Spending now · last spend Dec 24"}</span><button class="btn sm ${i === 2 ? "" : "quiet"}">${I("pause", 13)} Terminate</button></div>`).join("")}
+      <div class="prow" style="opacity:.75">${C.plat("google")}${C.status("terminated")}<span class="muted hide-phone" style="font-size:12.5px">Terminated by Omar on Nov 18</span><button class="btn sm soft">${I("undo", 13)} Bring back</button></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Results</h3>
+      <div class="tools">${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}${C.switch("Include excluded", false, "sm")}</div></div>
+    <div class="grid5 wins" style="gap:12px">${kp.map((k) => `<div class="win"><div class="eyebrow">${k[0]}</div><b class="v">${k[1]}</b><div style="margin-top:6px">${k[2]}</div></div>`).join("")}</div>
+    <div class="row wrap g8" style="margin-top:14px"><span class="eyebrow">Rate</span>${C.rate(c.rate)}<span class="faint">overall</span><span class="sepv" style="width:1px;height:18px;background:var(--line-2)"></span>${P4.map((p, i) => `<span class="row g6">${C.plat(p.key, { sm: true, label: false })}${C.rate(["Good", "Decent", "Good", "Decent"][i])}</span>`).join("")}</div>
+    <div class="divider"></div>
+    <div class="row between wrap g8" style="margin-bottom:10px">
+      <div class="mpills">${["Spend", "Conversions", "Revenue", "CPA", "ROAS", "CPM", "CTR", "VOC", "CvR"].map((m, i) => `<span class="pill ${i === 0 ? "on" : ""}" style="height:30px;font-size:13px">${m}</span>`).join("")}</div>
+      <div class="row g8">${C.seg(["By platform", "Combined"], 0, "sm")}<button class="iconbtn flat sm" aria-label="Full screen">${I("expand", 16)}</button></div></div>
+    ${C.legend(ser.map((s) => ({ label: s.name, color: s.color })))}
+    ${C.line({ series: ser, labels: days, w: 860, h: 270, area: "all", tip: 22, fmt: (v) => "$" + C.short(v), tipFmt: (v) => F.usd(v) })}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Each platform, side by side</h3><span class="muted">results, Rate and fatigue without switching</span></div>
+    <div class="grid grid4" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+      ${P4.map((p, i) => { const m = c.plats[p.key], f = fat[p.key]; return `<div class="pcard" style="--gc:${C.pcolor(p.key)}"><div class="row between">${C.plat(p.key)}${C.rate(["Good", "Decent", "Good", "Decent"][i])}</div>
+        <div><b class="tn" style="font-size:24px;font-weight:800;letter-spacing:-.02em">${F.usd(m[0])}</b><div class="muted" style="font-size:12px">${(m[0] / c.spend * 100).toFixed(0)}% of spend</div></div>
+        ${C.spark(ser.find((s) => s.name === p.label).data, C.pcolor(p.key), 180, 36)}
+        <dl><dt>ROAS</dt><dd>${m[1].toFixed(2)}×</dd><dt>CPA</dt><dd>${F.usd(m[3], 2)}</dd><dt>CTR</dt><dd>${(m[2] * 100).toFixed(2)}%</dd><dt>Conversions</dt><dd>${F.num(m[0] / m[3])}</dd><dt>Fatigue</dt><dd>${C.chip(f[3], f[4])}</dd></dl></div>`; }).join("")}
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card c6">
+      <div class="card-head"><h3>Video</h3><span class="muted">where viewers leave</span></div>
+      <div class="row g8" style="margin-bottom:12px">${[["Hook rate", "34%", "watched 2 seconds"], ["Hold rate", "15%", "reached 50%"], ["Complete", "4.8%", "reached the end"]].map((v) => `<div class="win grow"><div class="eyebrow">${v[0]}</div><b class="v">${v[1]}</b><div class="faint" style="font-size:11.5px">${v[2]}</div></div>`).join("")}</div>
+      ${C.line({ series: [{ name: "Viewers", color: "var(--module)", data: [100, 34, 22, 15, 9, 4.8] }], labels: ["Impression", "2 s", "25%", "50%", "75%", "100%"], w: 520, h: 210, fmt: (v) => v + "%", tip: 3, tipLabel: "Halfway", tipFmt: (v) => v + "%" })}<div class="yday">Most viewers leave in the first 2 seconds: 100% → 34%.</div>
+    </section>
+    <section class="card c6">
+      <div class="card-head"><h3>Fatigue</h3><span class="chip blue lg2">Holding</span><span class="muted">ROAS from its launch day, Nov 18</span></div>
+      <div class="row g8" style="margin-bottom:12px">${[["Days 1–7", "4.92×", ""], ["Days 8–30", "4.61×", "−6%"], ["Days 31–90", "running", "day 37"]].map((v, i) => `<div class="win grow"><div class="eyebrow">${v[0]}</div><b class="v" style="${i === 2 ? "font-size:16px;color:var(--ink-2)" : ""}">${v[1]}</b><div class="faint" style="font-size:11.5px">${v[2] || "first window"}</div></div>`).join("")}</div>
+      ${C.table({ cls: "compact", cols: [{ k: "p", label: "Platform", fmt: (v) => C.plat(v, { sm: true }) }, { k: "a", label: "1–7", n: true }, { k: "b", label: "8–30", n: true }, { k: "d", label: "Change", n: true }, { k: "v", label: "Verdict", fmt: (v, r) => C.chip(v, r.t) }],
+        rows: P4.map((p) => { const f = fat[p.key]; return { p: p.key, a: f[0].toFixed(1) + "×", b: f[1].toFixed(1) + "×", d: ((f[1] / f[0] - 1) * 100).toFixed(0).replace("-", "−") + "%", v: f[3], t: f[4] }; }) })}
+      <div class="yday" style="margin-top:8px">Fatigued = ROAS fell 30% or more from the first window. A creative can be tired on one platform and fine on another.</div>
+    </section>
+  </div>
+
+  <section class="card flush">
+    <div class="card-head"><h3>Where it runs</h3><div class="tools">${C.seg(["By ad set", "By platform"], 0, "sm")}<button class="btn sm">${I("download", 14)} CSV</button></div></div>
+    ${C.table({ hover: 0, cols: [
+      { k: "a", label: "Ad set", pin: true, fmt: (v, r) => r.total ? `<b>Total</b>` : `<div class="name-cell"><div><a href="#"><b>${v}</b></a><small><a href="#">${r.c} ${I("external", 11).replace("<svg", '<svg style="display:inline;vertical-align:-1px"')}</a></small></div></div>` },
+      { k: "p", label: "Platform", fmt: (v) => v ? C.plat(v, { sm: true }) : "" }, { k: "s", label: "Spend", n: true, fmt: (v) => F.usd(v) }, { k: "sh", label: "Share", n: true },
+      { k: "cv", label: "Conversions", n: true }, { k: "cpa", label: "CPA", n: true, fmt: (v) => F.usd(v, 2) }, { k: "r", label: "ROAS", n: true, fmt: (v) => `<b>${v.toFixed(2)}×</b>` }, { k: "st", label: "Now", fmt: (v) => v ? C.status(v) : "" } ],
+      rows: where.map((w, i) => ({ a: w[0], c: w[1], p: w[2], s: w[3], sh: (w[3] / c.spend * 100).toFixed(0) + "%", cv: F.num(w[3] / w[5]), cpa: w[5], r: w[4], st: i === 4 ? "paused" : "active" })),
+      total: { total: true, s: c.spend, sh: "100%", cv: F.num(c.conversions), cpa: c.cpa, r: c.roas } })}
+  </section>
+
+  <section class="card flush">
+    <div class="card-head"><h3>Records in these dates</h3><span class="muted">raw uploaded rows · 118 records</span>
+      <div class="tools"><button class="btn sm">${I("columns", 14)} Columns <span class="faint">9 of 29</span></button><button class="btn sm">${I("download", 14)} CSV <span class="faint">always 26 columns</span></button></div></div>
+    ${C.table({ cls: "compact", cols: [
+      { k: 0, label: `<span class="srt">Date ${I("arrowD", 11)}</span>`, pin: true, cls: "tn" }, { k: 1, label: "Platform", fmt: (v) => C.plat(v, { sm: true }) }, { k: 2, label: "Ad set" },
+      { k: 3, label: "Spend", n: true, fmt: (v) => F.usd(v, 2) }, { k: 4, label: "Impressions", n: true, fmt: (v) => F.num(v) }, { k: 6, label: "Conversions", n: true }, { k: 7, label: "ROAS", n: true, fmt: (v) => v.toFixed(1) + "×" },
+      { k: 8, label: "Excluded", fmt: (v) => v === "rule" ? `<span class="row g6">${C.chip("Excluded", "amber")}<a class="go" href="12-ads-settings.html">Rule: Objective Awareness</a></span>` : v === "manual" ? `<span class="row g6">${C.chip("Excluded", "amber")}<span class="muted" style="font-size:12.5px">Omar · “test budget, wrong audience”</span></span>` : `<span class="faint">—</span>` },
+      { k: 9, label: "", fmt: (v, r) => r[8] === "rule" ? `<span class="reason">${I("lock", 13)} comes back only through its rule</span>` : r[8] === "manual" ? `<button class="btn sm soft">${I("undo", 13)} Bring back</button>` : `<button class="btn sm quiet">${I("eyeoff", 13)} Exclude</button>` } ],
+      rows: recs.map((x) => Object.assign({ ...x }, { _cls: x[8] ? "dim" : "" })) })}
+    <div style="padding:0 22px 6px"><div class="callout info" style="align-items:center"><span class="ic">${I("eyeoff", 15)}</span><div class="grow"><b>Exclude the Dec 24 TikTok record from all totals</b><div class="row g8" style="margin-top:8px"><div class="input focus" style="max-width:420px"><span class="ph">Reason, for example “pixel was down”</span></div><button class="btn sm primary">Exclude</button><button class="btn sm quiet">Cancel</button></div></div></div></div>
+    ${C.pager("Rows 1–6 of 118", 1, 20)}
+  </section>
+
+  <section class="card danger">
+    <div class="card-head"><h3 class="bad">Delete this creative</h3><span class="muted">needs the “Delete creatives and their records” permission</span></div>
+    <p class="muted" style="max-width:640px">Deletes <b style="color:var(--ink)">${c.name}</b> and its <b style="color:var(--ink)">118 records</b> ($14,560 of spend, Nov 18 – Dec 24) from every total. The ad sets and campaigns stay. This cannot be undone.</p>
+    <div class="row wrap g16" style="margin-top:14px">${C.check("I understand the records are deleted for good", true)}
+      <div class="input" style="max-width:300px"><span class="ph">Type the name to confirm</span></div><button class="btn danger" disabled>${I("trash", 15)} Delete creative</button></div>
+  </section>
+</div>
+
+<aside class="card side" aria-label="Comments">
+  <div class="sheet-head"><h3>Comments</h3><span class="chip mod">3</span><span class="right">${C.seg(["Comments", "Activity"], 0, "sm")}</span></div>
+  <div class="sheet-body col g16">
+    ${comments.map((m) => `<div class="cmt ${m.reply ? "reply" : ""}">${C.avatar(m.who, m.reply ? "sm" : "")}<div class="bub"><div><span class="who">${m.who}</span><span class="at">${m.at}</span></div><div style="margin-top:3px">${mention(m.text)}</div>
+      <div class="acts">${m.reactions ? `<span class="chip mod">${m.reactions}</span>` : `<span>${I("plus", 12).replace("<svg", '<svg style="display:inline;vertical-align:-2px"')} React</span>`}<span>Reply</span>${m.who === CW.user.name ? `<span>Edit</span><span class="bad">Delete</span>` : ""}<span class="faint" style="font-weight:500" title="Opens the page with the dates and filters its writer had">${I("eye", 12).replace("<svg", '<svg style="display:inline;vertical-align:-2px"')} as seen</span></div></div></div>`).join("")}
+    <div class="divider" style="margin:0"></div>
+    <div class="eyebrow">Activity</div>
+    <div class="tl">${activity.map((a) => `<div class="ev">${a.text}<small>${a.at}</small></div>`).join("")}</div>
+  </div>
+  <div style="padding:12px 16px 16px;border-top:1px solid var(--line)"><div class="composer"><div class="ph">Write a comment… use @ to mention</div><div class="row between" style="margin-top:10px"><span class="row g8 muted"><span class="mention chip mod">@</span>${I("sparkle", 15)}</span><button class="btn sm primary">Send</button></div></div></div>
+</aside>
+
+<nav class="rail" aria-label="This creative">
+  <button class="iconbtn on" title="Comments" aria-label="Comments">${I("comment", 18)}</button>
+  <button class="iconbtn flat" title="Activity" aria-label="Activity">${I("clock", 18)}</button>
+  <hr>
+  <a class="iconbtn flat" href="10-compare.html" title="Open in Compare" aria-label="Open in Compare">${I("compare", 18)}</a>
+  <a class="iconbtn flat" href="07-canvas.html" title="Open in Canvas" aria-label="Open in Canvas">${I("canvas", 18)}</a>
+  <button class="iconbtn flat" title="Copy link" aria-label="Copy link">${I("link", 18)}</button>
+</nav>
+</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

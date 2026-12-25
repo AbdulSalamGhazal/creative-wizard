@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign-in and states · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .vgrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); }
+  .v4 { grid-column: span 4; } .v5 { grid-column: span 5; } .v6 { grid-column: span 6; } .v7 { grid-column: span 7; } .v8 { grid-column: span 8; } .v12 { grid-column: 1 / -1; }
+  .vig .stage { align-content: center; grid-template-columns: minmax(0, 1fr); }
+  .vgrid > div > .vig { height: 100%; }
+  .vig .modal, .vig .pop { position: static; }
+  .signin { width: 380px; max-width: 100%; padding: 30px; border-radius: 28px; background: var(--card); box-shadow: var(--sh-2); display: flex; flex-direction: column; gap: 16px; }
+  .palette { width: 560px; max-width: 100%; border-radius: 24px; background: var(--card); box-shadow: var(--sh-3); border: 1px solid var(--line); overflow: hidden; }
+  .palette .q { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 600; }
+  .palette .list { padding: 8px; } .palette h5 { margin: 0; padding: 8px 10px 4px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .palette .foot2 { display: flex; gap: 14px; padding: 10px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 28px; width: 100%; } .keys div { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-weight: 600; font-size: 13.5px; }
+  .keys h5 { grid-column: 1 / -1; margin: 10px 0 2px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .note { display: flex; gap: 10px; padding: 10px; border-radius: 14px; } .note.unread { background: var(--module-soft); } .note small { color: var(--ink-3); } .note q { display: block; quotes: none; color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+  .qr { display: grid; grid-template-columns: 1fr; gap: 2px; width: 148px; flex: none; } .qr span { height: 30px; padding: 0 10px; border-radius: 9px; display: flex; align-items: center; font-weight: 600; font-size: 13px; } .qr span.on { background: var(--module-soft-2); color: var(--module-ink); font-weight: 800; }
+  .mcal { display: grid; grid-template-columns: repeat(7, 32px); gap: 2px 0; font-size: 12.5px; font-variant-numeric: tabular-nums; } .mcal span { height: 32px; display: grid; place-items: center; font-weight: 600; }
+  .mcal .h { color: var(--ink-3); font-size: 11px; font-weight: 700; } .mcal .in { background: var(--module-soft-2); } .mcal .a, .mcal .z { background: var(--module); color: var(--on-module); font-weight: 800; } .mcal .a { border-radius: 10px 0 0 10px; } .mcal .z { border-radius: 0 10px 10px 0; } .mcal .o { color: var(--ink-3); }
+  .statdock { display: flex; flex-direction: column; align-items: center; gap: 16px; } .statdock .dock, .statdock .dockpop { position: relative; left: auto; bottom: auto; transform: none; display: flex; } .statdock .dockpop { display: block; }
+  .statdock .dock a .lbl { display: none; } .statdock .dock a.on .lbl { display: inline; }
+  .tstack { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .bigcode { font-size: 64px; font-weight: 800; letter-spacing: -.04em; color: var(--module-ink); line-height: 1; }
+  .skd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; } .skd > div { background: var(--card); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--sh-1); }
+  @media (max-width: 1100px) { .v4, .v5, .v6, .v7, .v8 { grid-column: 1 / -1; } }
+</style>
+</head>
+<body data-page="22-states" data-module="ads" data-title="Sign-in and states">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, notifications, brands, quickRanges, nav } = CW, I = C.icon, V = C.vig;
+const kbd = (s) => `<span class="row g4">${s.split(" ").map((x) => `<kbd>${x}</kbd>`).join("")}</span>`;
+const mi = (ic, label, right, cls) => `<div class="menu-item ${cls || ""}">${I(ic, 16)}<span class="grow">${label}</span>${right ? `<span class="right">${right}</span>` : ""}</div>`;
+
+const signin = `<div class="signin"><div class="logo" style="display:flex;align-items:center;gap:10px">${C.logo(40)}</div><div><h3 style="font-size:24px;font-weight:800;letter-spacing:-.02em">Welcome back</h3><p class="muted">Sign in to open your brands.</p></div>
+  ${C.callout("bad", "Wrong email or password", "Check both and try again. After five tries the account waits 15 minutes.")}
+  ${C.field("Email", `<div class="input">salma@example.com</div>`)}
+  ${C.field("Password", `<div class="input err">••••••••••<span class="unit">${I("eye", 16)}</span></div>`)}
+  <button class="btn primary" style="height:46px;justify-content:center">Sign in</button>
+  <p class="faint" style="font-size:12.5px;text-align:center">Accounts are created by an admin. Forgot the password? Ask an admin to reset it.</p></div>`;
+
+const palette = `<div class="palette"><div class="q">${I("search", 18)}<span>oud<span style="border-left:2px solid var(--module);margin-left:1px">&nbsp;</span></span><span class="right"><kbd>esc</kbd></span></div>
+  <div class="list"><h5>Pages</h5>${mi("ads", "Ads", "Advertisements · G A", "on")}${mi("store", "Orders", "Store · S O")}
+  <h5>Creatives</h5><div class="menu-item">${C.thumb(CW.creatives[0], "sm")}<span class="grow">OUD_UGC_unboxing_v3</span>${C.status("active")}</div><div class="menu-item">${C.thumb(CW.creatives[7] || CW.creatives[1], "sm")}<span class="grow">OUD_price_drop_static</span>${C.status("paused")}</div>
+  <h5>Campaigns</h5>${mi("target", "META | Sales | Oud | Always-on", "Campaign")}
+  <h5>Ad sets</h5>${mi("list", "IG Reels · women 25–40", "Ad set")}
+  <h5>Saved views</h5>${mi("save", "Oud winners this month", "Ads · view")}</div>
+  <div class="foot2"><span class="row g6">${kbd("↑ ↓")} move</span><span class="row g6">${kbd("↵")} open</span><span class="row g6">${kbd("⌘ ↵")} new tab</span><span class="right">opens at every width</span></div></div>`;
+
+const keys = `<div class="modal" style="width:100%"><div class="row between"><h3>Keyboard shortcuts</h3>${kbd("?")}</div><div class="keys">
+  <h5>Anywhere</h5><div>Search or jump ${kbd("⌘ K")}</div><div>This list ${kbd("?")}</div><div>Comments panel ${kbd("C")}</div><div>Copy screenshot ${kbd("⌘ ⇧ S")}</div>
+  <h5>Go to · press G, then</h5><div>Home ${kbd("G H")}</div><div>Ads overview ${kbd("G D")}</div><div>Library ${kbd("G L")}</div><div>Ads ${kbd("G A")}</div><div>Campaigns ${kbd("G C")}</div><div>Canvas ${kbd("G N")}</div>
+  <h5>Budget and store</h5><div>Budget · Daily ${kbd("B D")}</div><div>Budget · Plan ${kbd("B P")}</div><div>Orders ${kbd("S O")}</div><div>Insights ${kbd("S I")}</div>
+  <h5>On a page</h5><div>Previous / next range ${kbd("[ ]")}</div><div>Filters ${kbd("F")}</div></div></div>`;
+
+const bell = `<div class="pop" style="width:380px;max-width:100%"><div class="row between" style="padding:8px 10px"><b style="font-size:16px;font-weight:800">Notifications <span class="chip mod">2 new</span></b><a class="go" href="#">Mark all read</a></div>
+  <div class="row g6" style="padding:0 10px 8px">${["All", "Mentions", "Replies", "Alerts"].map((t, i) => `<span class="pill ${i ? "" : "on"}" style="height:28px;font-size:12.5px">${t}</span>`).join("")}</div>
+  ${notifications.map((n) => `<div class="note ${n.unread ? "unread" : ""}">${n.alert ? `<span class="avatar" style="background:color-mix(in srgb,var(--behind) 22%,var(--card));color:var(--behind)">${I("alert", 15)}</span>` : C.avatar(n.who)}<div class="grow"><div><b>${n.alert ? "Alert" : n.who}</b> ${n.text}</div>${n.quote ? `<q>${n.quote}</q>` : ""}<small>${n.at}${n.unread ? "" : " · read"}</small></div>${n.unread ? `<i style="width:8px;height:8px;border-radius:9px;background:var(--module);flex:none;margin-top:6px"></i>` : ""}</div>`).join("")}
+  <div class="divider" style="margin:6px 0"></div>
+  <div class="row between" style="padding:6px 10px">${C.switch("Pop-up for new ones", true, "sm")}<a class="go" href="#">All notifications ${I("arrowR", 14)}</a></div></div>`;
+
+const account = `<div class="pop" style="width:290px;max-width:100%"><div class="row g8" style="padding:10px">${C.avatar(CW.user.name, "lg")}<div class="grow"><b>${CW.user.name}</b><div class="faint" style="font-size:12.5px">salma@example.com · Admin</div></div></div>
+  ${mi("camera", "Change photo")}${mi("key", "Change password")}
+  <div class="menu-item">${I("sun", 16)}<span class="grow">Theme</span>${C.seg(["Light", "Dark", "Auto"], 0, "sm")}</div>
+  ${mi("copy", "Copy screenshot", "⌘⇧S")}${mi("list", "Keyboard shortcuts", "?")}${mi("ai", "Connect your AI", "MCP")}
+  <div class="divider" style="margin:6px 0"></div>${mi("logout", "Sign out")}${mi("logout", "Sign out everywhere", "", "danger")}</div>`;
+
+const brandsw = `<div class="pop" style="width:300px;max-width:100%"><div class="search" style="display:flex;margin:4px 4px 8px;min-width:0">${I("search", 15)} Find a brand</div><h5>Your brands</h5>
+  ${brands.map((b, i) => `<div class="menu-item ${i ? "" : "on"}" style="min-height:48px"><span class="avatar" style="background:${b.color};border-radius:10px">${b.name[0]}</span><span class="grow"><b>${b.name}</b> <span class="faint" style="font-family:var(--font-ar)" dir="auto">${b.ar}</span><div class="faint" style="font-size:12px">ads through ${b.adsThrough}</div></span>${i ? "" : I("check", 16)}</div>`).join("")}
+  <div class="divider" style="margin:6px 0"></div>${mi("plus", "Add a brand", "admins")}<div class="faint" style="font-size:12px;padding:6px 10px">The brand is in the address, so each tab keeps its own.</div></div>`;
+
+const dec = Array.from({ length: 31 }, (_, i) => i + 1);
+const datepick = `<div class="pop" style="display:flex;gap:14px;padding:14px;max-width:100%;flex-wrap:wrap"><div class="qr">${quickRanges.map((q) => `<span class="${q === "Last 30 days" ? "on" : ""}">${q}</span>`).join("")}</div>
+  <div><div class="row between" style="margin-bottom:8px"><a class="iconbtn flat sm">${I("left", 15)}</a><b>December 2026</b><a class="iconbtn flat sm">${I("right", 15)}</a></div>
+  <div class="mcal">${["S", "M", "T", "W", "T", "F", "S"].map((d) => `<span class="h">${d}</span>`).join("")}<span class="o in" style="border-radius:10px 0 0 10px">29</span><span class="o in">30</span>${dec.map((d) => `<span class="${d < 24 ? "in" : d === 24 ? "z" : "o"}">${d}</span>`).join("")}</div>
+  <div class="row g8" style="margin-top:12px"><div class="input" style="min-height:34px"><span class="tn">2026-11-25</span></div><span class="faint">→</span><div class="input focus" style="min-height:34px"><span class="tn">2026-12-24</span></div></div>
+  <div class="faint" style="font-size:12px;margin-top:8px">First click starts the range, second click ends it.</div>
+  <div class="row between" style="margin-top:12px"><span class="row g6"><button class="btn sm">${I("left", 13)} 30 days back</button><button class="btn sm" disabled>Forward ${I("right", 13)}</button></span><button class="btn sm primary">Apply</button></div></div></div>`;
+
+const del = `<div class="modal" style="width:100%"><span class="bubble" style="background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad);width:44px;height:44px;border-radius:16px;display:grid;place-items:center">${I("trash", 20)}</span>
+  <h3 style="margin-top:14px">Delete OUD_price_drop_static?</h3><p class="lead">This cannot be undone.</p>
+  <div style="background:var(--card-2);border-radius:16px;padding:14px;margin:16px 0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><span class="eyebrow">Records</span><b class="tn" style="display:block;font-size:18px">64</b></div><div><span class="eyebrow">Spend</span><b class="tn" style="display:block;font-size:18px">$2,190</b></div><div><span class="eyebrow">Dates</span><b class="tn" style="display:block;font-size:14px;margin-top:4px">Nov 21 – Dec 19</b></div></div>
+  ${C.check("I understand its 64 records leave every total", true)}
+  <div class="field" style="margin-top:14px"><label>Type the name to confirm</label><div class="input focus">OUD_price_drop_stat<span style="border-left:2px solid var(--module);margin-left:1px">&nbsp;</span></div></div>
+  <div class="foot-row"><button class="btn quiet">Cancel</button><button class="btn danger" disabled>Delete creative</button></div></div>`;
+
+const toasts = `<div class="tstack">
+  <div class="toast"><span class="ic">${I("check", 14)}</span>Saved</div>
+  <div class="toast"><span class="ic bad">${I("x", 14)}</span>Could not save the plan<button>Retry</button></div>
+  <div class="toast"><span class="ic info">${I("undo", 14)}</span>Record excluded<span class="ring">8 s</span><button>Undo</button></div>
+  <div class="toast"><span class="ic info">${I("refresh", 14)}</span>This tab is out of date<button>Reload</button></div>
+  <span class="faint" style="font-size:12px">Toasts sit top centre and stack downward.</span></div>`;
+
+const emptyTbl = `<div style="width:100%"><table class="tbl"><thead><tr><th>Creative</th><th>Product</th><th>Status</th><th class="n">Spend</th><th class="n">ROAS</th></tr></thead></table>
+  <div class="empty" style="padding:22px 12px"><span class="art">${I("filter", 28)}</span><h4>Nothing matches these filters</h4><p>3 filters are on and the range is the last 7 days.</p><div class="row g8"><button class="btn sm soft">Show all dates</button><button class="btn sm">Clear filters</button></div></div></div>`;
+const first = `<div class="empty"><span class="art">${I("sparkle", 30)}</span><h4>Add your first creative</h4><p>Give it the exact name the ad has on the platform. Uploads match on that name.</p><div class="row g8"><button class="btn primary">${I("plus", 15)} New creative</button><button class="btn">${I("upload", 15)} Import a sheet</button></div></div>`;
+const noAds = `<div class="empty"><span class="art" style="background:var(--card-3);color:var(--ink-2)">${I("chart", 30)}</span><h4>No ad data yet</h4><p>Upload a platform export and the dashboards fill in. CSV or Excel, one platform per file.</p><a class="btn primary" href="11-upload.html">${I("upload", 15)} Upload ads</a></div>`;
+
+const err = (code, icon, title, text, act) => `<div class="empty">${code ? `<span class="bigcode">${code}</span>` : `<span class="art" style="background:color-mix(in srgb,var(--behind) 16%,var(--card));color:var(--behind)">${I(icon, 30)}</span>`}<h4>${title}</h4><p>${text}</p>${act}</div>`;
+
+const skDash = `<div style="width:100%;display:flex;flex-direction:column;gap:10px"><div class="skd">${[0, 1, 2, 3].map(() => `<div><div class="sk" style="height:12px;width:50%"></div><div class="sk" style="height:28px;width:75%"></div><div class="sk" style="height:34px"></div></div>`).join("")}</div>
+  <div style="background:var(--card);border-radius:16px;padding:14px;box-shadow:var(--sh-1)"><div class="sk" style="height:14px;width:160px;margin-bottom:12px"></div><div class="sk" style="height:150px;border-radius:14px"></div></div></div>`;
+const skTbl = `<div style="width:100%;background:var(--card);border-radius:16px;padding:14px;box-shadow:var(--sh-1)"><div class="row g8" style="margin-bottom:14px"><div class="sk" style="height:32px;width:180px;border-radius:99px"></div><div class="sk" style="height:32px;width:110px;border-radius:99px"></div><div class="sk right" style="height:32px;width:90px"></div></div>
+  ${[0, 1, 2, 3, 4, 5].map((i) => `<div class="row g16" style="height:48px;border-top:1px solid var(--line)"><div class="sk" style="width:36px;height:36px;border-radius:10px;flex:none"></div><div class="sk" style="height:12px;width:${[32, 26, 36, 22, 30, 28][i]}%"></div><div class="sk right" style="height:12px;width:8%"></div><div class="sk" style="height:12px;width:8%"></div><div class="sk" style="height:12px;width:8%"></div></div>`).join("")}</div>`;
+
+const MOD = { home: "home", ads: "ads", budget: "budget", store: "store", pricing: "pricing", admin: "admin" };
+const ads = nav.find((n) => n.key === "ads");
+const dock = `<div class="statdock"><div class="dockpop" style="--mc:var(--m-ads);--tail:27%"><h4>${I("ads", 15)}Advertisements</h4>${ads.pages.map((p, i) => `<a class="${i === 2 ? "on" : ""} ${p[1] ? "" : "off"}">${p[0]}<kbd>${["G D", "G L", "G A", "G C", "G N", "G F", "G P", "T C", "T B", "T F", "G E"][i] || ""}</kbd></a>`).join("")}</div>
+  <div class="dock">${nav.map((n) => `<a class="${n.key === "ads" ? "on" : ""}" style="--mc:var(--m-${n.key})" title="${n.label}">${I(MOD[n.key], 20)}<span class="lbl">${n.key === "ads" ? "Ads" : n.label}</span></a>`).join("")}</div>
+  <span class="faint" style="font-size:12px;text-align:center">Hover or press a module: its pages open above the dock. On a phone the dock is a tab bar and the pages open as a sheet.</span></div>`;
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Sign-in and states</h1><div class="sub">Everything that is not a page: sign-in, overlays, and the states every page falls back to.</div></div></div>
+
+<div class="section-title">Getting in and moving around</div>
+<div class="vgrid">
+  <div class="v4">${V("Sign-in", "with the error message", signin)}</div>
+  <div class="v8">${V("⌘K command palette", "pages, creatives, campaigns, ad sets, saved views", palette)}</div>
+  <div class="v5">${V("Dock, open", "the menu of approach C", dock)}</div>
+  <div class="v7">${V("Keyboard shortcuts", "G then A · ? opens this list", keys)}</div>
+</div>
+
+<div class="section-title">Menus from the header</div>
+<div class="vgrid">
+  <div class="v5">${V("Notification bell, open", "mentions, replies, alerts", bell)}</div>
+  <div class="v4">${V("Account menu", "", account)}</div>
+  <div class="v4" style="grid-column:span 3">${V("Brand switcher, open", "", brandsw)}</div>
+  <div class="v7">${V("Date range picker, open", "12 quick ranges, two-click calendar, step back / forward", datepick)}</div>
+  <div class="v5">${V("Delete dialog", "record summary, a tick, the typed name", del)}</div>
+</div>
+
+<div class="section-title">Feedback</div>
+<div class="vgrid">
+  <div class="v4">${V("Toasts", "saved · failed · undo · stale tab", toasts)}</div>
+  <div class="v4">${V("Loading: a dashboard", "skeleton", skDash)}</div>
+  <div class="v4">${V("Loading: a table", "skeleton", skTbl)}</div>
+</div>
+
+<div class="section-title">Empty</div>
+<div class="vgrid">
+  <div class="v4">${V("Empty table", "filters hide everything", emptyTbl, "plain")}</div>
+  <div class="v4">${V("First use", "nothing made yet", first, "plain")}</div>
+  <div class="v4">${V("No ad data yet", "a new brand", noAds, "plain")}</div>
+</div>
+
+<div class="section-title">When a page cannot show</div>
+<div class="vgrid">
+  <div class="v6" style="grid-column:span 3">${V("Error", "", err("", "alert", "Temporarily unavailable", "We could not reach the data just now. Nothing was lost.", `<button class="btn primary">${I("refresh", 15)} Try again</button>`), "plain")}</div>
+  <div class="v6" style="grid-column:span 3">${V("Page not found", "", err("404", "", "This page does not exist", "The link may be old, or the item was deleted.", `<a class="btn" href="01-home.html">${I("home", 15)} Go to Home</a>`), "plain")}</div>
+  <div class="v6" style="grid-column:span 3">${V("Access refused", "", err("", "lock", "You cannot open Budget · Plan", `Ask an admin for the permission <b style="color:var(--ink)">“Open Budget · Plan”</b>.`, `<button class="btn soft">${I("copy", 15)} Copy the request</button>`), "plain")}</div>
+  <div class="v6" style="grid-column:span 3">${V("Brand refused", "", err("", "lock", "You are not a member of Brisk", "This link belongs to a brand you cannot open. It was not swapped for another brand.", `<button class="btn">Open Sidra</button>`), "plain")}</div>
+</div>
+<div class="foot">Approach C · Studio · states sheet</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

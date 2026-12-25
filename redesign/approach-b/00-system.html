@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design system · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  .sec { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  .sec > aside { background: var(--s2); padding: 12px; }
+  .sec > aside b { font: 600 11px var(--f-mono); color: var(--acc); display: block; margin-bottom: 4px; }
+  .sec > aside h2 { font: 600 13px var(--f-mono); text-transform: uppercase; letter-spacing: .06em; }
+  .sec > aside p { font-size: 11.5px; color: var(--ink-3); margin-top: 6px; }
+  .sec > div { background: var(--bg); padding: 14px; min-width: 0; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .th { padding: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-width: 0; }
+  .sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin: 4px 0 12px; }
+  .sw > span { display: grid; gap: 2px; font: 10px var(--f-mono); color: var(--ink-2); }
+  .sw i { height: 30px; border: 1px solid var(--line-2); display: block; }
+  .sw em { font-style: normal; color: var(--ink-3); }
+  .cg { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1px; background: var(--s1); border: 1px solid var(--line); overflow: hidden; }
+  .c { background: var(--s1); outline: 1px solid var(--line); padding: 10px 12px 12px; min-width: 0; }
+  .c > .lbl { display: block; margin-bottom: 8px; }
+  .c .row { flex-wrap: wrap; }
+  .c.x2 { grid-column: span 2; }
+  .ty { display: grid; grid-template-columns: 150px 1fr; gap: 8px 14px; align-items: baseline; }
+  .ty > span:nth-child(odd) { font: 10.5px var(--f-mono); color: var(--ink-3); }
+  .sp-s { display: flex; align-items: flex-end; gap: 10px; font: 10px var(--f-mono); color: var(--ink-3); }
+  .sp-s i { display: block; background: var(--acc); width: 14px; }
+  @media (max-width: 900px) { .sec, .duo { grid-template-columns: 1fr; } .c.x2 { grid-column: auto; } }
+</style>
+</head>
+<body data-page="00-system" data-shell="bare" data-crumb="design system">
+<main id="main"></main>
+<script>
+{
+const DARK = { bg: "#0B0D10", s1: "#12151A", s2: "#181C22", s3: "#1F242C", line: "#232831", "line-2": "#323946", ink: "#E6E8EB", "ink-2": "#9AA3AF", "ink-3": "#5E6875", acc: "#C6F24E", "on-acc": "#0B0D10", good: "#4ADE80", bad: "#FF6B6B", ahead: "#5AA9FF", behind: "#F0B44C", warn: "#F0B44C", "p-instagram": "#E8589F", "p-facebook": "#5B9BFF", "p-tiktok": "#3ADBCB", "p-snapchat": "#F2DA1E", "p-google": "#F2705F", c1: "#C6F24E", c2: "#5AA9FF", c3: "#F0B44C", c4: "#E8589F", c5: "#3ADBCB", c6: "#B49CFF", c7: "#FF8F5E", c8: "#9AA3AF" };
+const LIGHT = { bg: "#F3F4F6", s1: "#FFFFFF", s2: "#F7F8FA", s3: "#ECEEF1", line: "#DADDE2", "line-2": "#C2C7D0", ink: "#0E1116", "ink-2": "#4A5361", "ink-3": "#7C8594", acc: "#4A6800", "on-acc": "#FFFFFF", good: "#15803D", bad: "#C52828", ahead: "#1D6FD6", behind: "#A86400", warn: "#A86400", "p-instagram": "#C13584", "p-facebook": "#2F6FE4", "p-tiktok": "#0E1116", "p-snapchat": "#B89600", "p-google": "#D93A2B", c1: "#4A6800", c2: "#1D6FD6", c3: "#A86400", c4: "#C13584", c5: "#0C8F84", c6: "#6D4FD6", c7: "#C8551F", c8: "#6B7483" };
+const scope = (T) => Object.entries(T).map(([k, v]) => `--${k}:${v}`).join(";");
+const GROUPS = [["Surfaces", ["bg", "s1", "s2", "s3"]], ["Lines", ["line", "line-2"]], ["Ink", ["ink", "ink-2", "ink-3"]], ["Accent", ["acc", "on-acc"]], ["Good / bad · period change, Rate", ["good", "bad"]], ["Ahead / behind · budget direction", ["ahead", "behind"]], ["Warning", ["warn"]], ["Platforms · IG FB TT SC GG", ["p-instagram", "p-facebook", "p-tiktok", "p-snapchat", "p-google"]], ["Chart series 1–8", ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"]]];
+const swatches = (T, name) => `<div class="th" style="${scope(T)}"><div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="lbl" style="color:${T.ink}">${name}</span><span class="mono" style="font-size:10.5px;color:${T["ink-3"]}">${name === "Dark" ? ":root · default" : '[data-theme="light"]'}</span></div>
+  ${GROUPS.map(g => `<span class="lbl">${g[0]}</span><div class="sw">${g[1].map(k => `<span><i style="background:${T[k]}"></i>--${k}<em>${T[k]}</em></span>`).join("")}</div>`).join("")}</div>`;
+
+const logoRow = (T, name) => `<div class="th" style="${scope(T)}"><span class="lbl">${name}</span>
+  <div class="row" style="gap:26px;align-items:flex-end;flex-wrap:wrap;margin-top:12px">
+    <span class="row" style="gap:12px">${B.mark(48)}${B.wordmark(34)}</span>
+    <span class="row" style="gap:8px">${B.mark(28)}${B.wordmark(18)}</span>
+    <span>${B.mark(48)}<span class="lbl" style="display:block;margin-top:4px">mark 48</span></span>
+    <span>${B.mark(24)}<span class="lbl" style="display:block;margin-top:4px">24</span></span>
+    <span>${B.mark(16)}<span class="lbl" style="display:block;margin-top:4px">16 · smallest</span></span>
+    <span><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 7px;background:${T.s2};border:1px solid ${T["line-2"]};border-bottom:0;font-size:11px;color:${T["ink-2"]}">${B.mark(14)} Ads · Sidra · Wizard</span><span class="lbl" style="display:block;margin-top:4px">tab icon</span></span>
+    <span>${B.wordmark(11)}<span class="lbl" style="display:block;margin-top:4px">wordmark 11 · smallest</span></span>
+  </div></div>`;
+
+const c = (t, body, cls) => `<div class="c ${cls || ""}"><span class="lbl">${t}</span>${body}</div>`;
+const demoTable = B.table([
+  { k: "n", t: "Creative", pin: true, sorted: "↑", f: (v, r) => r.tot ? "TOTAL" : `<span class="nm"><i class="dot ${r.s}"></i><a class="lnk">${v}</a></span>` },
+  { k: "p", t: "Product", f: (v) => v ? `<span dir="auto">${v}</span>` : "" },
+  { k: "spend", t: "Spend", num: true, bar: true, f: B.usd }, { k: "ctr", t: "CTR", num: true, f: v => B.pct(v, 2) },
+  { k: "roas", t: "ROAS", num: true, heat: v => v >= 4.5 ? "h1" : v >= 3.5 ? "h2" : v < 2 ? "h5" : "", f: B.x },
+  { k: "tr", t: "14 d", f: v => v ? B.spark(v, { w: 70, h: 14, step: true }) : "" },
+], [
+  { n: "OUD_UGC_unboxing_v3", s: "active", p: "بخور العود الملكي", spend: 14560, ctr: 0.0221, roas: 4.62, tr: CW.series(3, 14, 4.5, 0.01, 0.1) },
+  { n: "BURNER_demo_15s", s: "active", p: "مبخرة ذكية", spend: 12050, ctr: 0.0188, roas: 3.71, tr: CW.series(5, 14, 3.7, -0.01, 0.1) },
+  { n: "OUD_price_drop_static", s: "paused", p: "بخور العود الملكي", spend: 2210, ctr: 0.009, roas: 1.9, tr: CW.series(8, 14, 2.2, -0.03, 0.1) },
+], { total: { tot: 1, n: "", p: "", spend: 28820, ctr: 0.0193, roas: 4.03 } });
+
+const comps = `<div class="cg">
+  ${c("Buttons · 26 px", `<div class="row"><button class="btn primary">${B.ico("up")} Primary</button><button class="btn">Secondary</button><button class="btn quiet">Quiet</button><button class="btn danger">${B.ico("trash")} Danger</button><button class="btn icon" title="Icon">${B.ico("cols")}</button><button class="btn sm">Small 22</button></div><div class="row" style="margin-top:8px"><button class="btn primary" disabled>Make live</button><span class="why">${B.ico("lock")} needs “Pricing · make live”</span></div>`)}
+  ${c("Input · unit input", `<div class="row"><div class="field"><span class="lbl">Name <span class="saved">✓ saved</span></span><input class="input focus" value="OUD_UGC_unboxing_v3"></div><div class="field"><span class="lbl">Daily budget</span><span class="unit"><span>$</span><input value="420.00"></span></div><div class="field"><span class="lbl">Share</span><span class="unit"><input value="37.5"><span>%</span></span></div></div><div class="field" style="margin-top:8px"><input class="input err" value="OUD @gift"><span style="color:var(--bad);font-size:11.5px">A creative name cannot contain “ @”.</span></div>`)}
+  ${c("Select · search select (open)", `<div class="row" style="align-items:flex-start"><span class="select">Royal Oud Incense ▾</span><div class="pop" style="width:190px"><div style="padding:5px 6px;border-bottom:1px solid var(--line)"><input class="input focus" style="width:100%" value="mu"></div><div class="mi on">Night <b class="acc">Mu</b>sk <span class="r">↵</span></div><div class="mi" dir="auto">عطر مسك الليل</div><div class="mi dim3">${B.ico("plus")} New angle “mu”</div></div></div>`)}
+  ${c("Checkbox · switch · radio · segmented", `<div class="row" style="gap:14px">${B.chk("Checked", true)}${B.chk("Empty", false)}${B.sw("Excluded", true)}${B.sw("Off", false)}${B.radio("One", true)}${B.radio("Other", false)}</div><div class="row" style="margin-top:10px">${B.seg(["Calendar", "Bars", "Table"], 0)}${B.seg(["USD", "SAR"], 1, "sm")}</div>`)}
+  ${c("Tabs · numbered", `<div class="tabsbar" style="border:1px solid var(--line)"><button class="on">All <span class="n">2,291</span></button><button>In progress <span class="n">212</span></button><button>Delivered <span class="n">1,381</span></button></div>`)}
+  ${c("Date range · step back / forward", `<span class="seg"><button>${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 30 days <span class="mono dim3">Nov 25 – Dec 24</span> ▾</button><button>${B.ico("r")}</button></span><div class="mono dim3" style="font-size:11px;margin-top:6px">open picker → 22-states · 07</div>`)}
+  ${c("Query bar · filter button and tags · saved views", `<span class="qbar" style="width:100%"><span class="mono dim3">›</span>${B.tok("status", "active")}${B.tok("", "roas>=2 AND spend>=300", "rule")}<i class="caret"></i></span><div class="row" style="margin-top:8px"><button class="btn">${B.ico("filter")} Filters <span class="kbd">2</span></button><button class="btn quiet">Clear</button><span class="select">${B.ico("save")} View: Winners over $300 ★</span></div>`)}
+  ${c("Column picker", `<div class="pop" style="width:220px"><div class="pop-h"><span class="lbl">Columns</span><span class="mono dim3" style="font-size:11px">3 of 5</span></div>${[["Product", 1], ["Type", 1], ["Launch date", 1], ["Angles", 0], ["Notes", 0]].map(x => `<div class="mi"><span class="grip">⋮⋮</span>${B.chk(x[0], x[1])}</div>`).join("")}<div class="pop-f"><span>drag to reorder</span><span style="flex:1"></span><button class="btn sm quiet">Reset</button></div></div>`)}
+  ${c("Chip · status dot · platform mark · Rate · stars", `<div class="row">${B.chip("plain", "plain")}${B.chip("accent", "acc")}${B.chip("good", "good")}${B.chip("bad", "bad")}${B.chip("ahead", "ahead")}${B.chip("behind", "behind")}${B.chip("warn", "warn")}</div><div class="row" style="margin-top:8px;gap:12px">${["new", "active", "paused", "terminated"].map(s => B.status(s)).join("")}</div><div class="row" style="margin-top:8px">${CW.platforms.map(p => B.plat(p.key)).join("")}${B.plat("google", true)}<span class="sep"></span>${["Good", "Decent", "Bad", "Not rated"].map(r => B.rate(r)).join("")}<span class="sep"></span>${B.stars(3)} ${B.stars(1)}</div>`)}
+  ${c("KPI tile · tiled strip", `<div class="kpis" style="grid-template-columns:1fr 1fr;border:1px solid var(--line)"><div class="kpi on"><div class="kpi-l"><span class="lbl">ROAS</span>${B.delta(0.03)}</div><div class="kpi-v">4.03× <small>prev 3.91×</small></div><div class="kpi-s">${B.spark(CW.series(2, 20, 4, 0.01, 0.08), { w: 120, h: 18, step: true })}</div></div><div class="kpi"><div class="kpi-l"><span class="lbl">Spend</span>${B.gap(1530, 0.05)}</div><div class="kpi-v">$31,480</div>${B.pace({ plan: 39480, actual: 31480, expected: 29950, projected: 41300, tone: "ahead", n: 30 })}</div></div>`)}
+  ${c("Table · pinned column, in-cell bar, heat, sort, Total row · pager", `<div class="tbl-wrap" style="border:1px solid var(--line)">${demoTable}</div><div class="pager" style="border:1px solid var(--line);border-top:0"><span>3 of 12</span><span style="flex:1"></span><span class="select" style="height:22px;font-size:11px">50 / page</span><button class="btn sm quiet icon">${B.ico("l")}</button><span>1 / 1</span><button class="btn sm quiet icon">${B.ico("r")}</button></div>`, "x2")}
+  ${c("Callout", `<div class="col" style="gap:6px"><div class="callout">${B.ico("info")}<span>Revenue here is the whole brand, not a platform.</span></div><div class="callout info">${B.ico("info")}<span>TikTok is ahead of plan by $1,200.</span></div><div class="callout warn">${B.ico("warn")}<span>Snapchat is missing for Dec 23.</span><button class="btn sm">Upload</button></div><div class="callout bad">${B.ico("warn")}<span>E023 · landing code “@eid2” is not registered.</span></div></div>`)}
+  ${c("Dialog · typed-name confirm", `<div class="dialog danger" style="width:100%"><div class="dh">${B.ico("trash")}<span class="lbl bad">Delete ad set</span></div><div class="db"><span>94 records and $2,580 of spend go with it.</span>${B.chk("I understand", true)}<div class="field"><span class="lbl">Type the name</span><input class="input mono focus" value="Lookalike buyers 2%"></div></div><div class="df"><span class="hints"><span>↵ confirm</span><span>esc cancel</span></span><button class="btn">Cancel</button><button class="btn danger">Delete</button></div></div>`)}
+  ${c("Sheet · docked inspector / phone bottom sheet", `<div style="border:1px solid var(--line-2);background:var(--s2);box-shadow:var(--sh)"><div style="width:36px;height:3px;background:var(--line-2);margin:6px auto"></div><div class="pane-h"><span class="lbl">Order #48213</span><span class="tools"><button class="btn sm quiet icon">${B.ico("x")}</button></span></div><div class="pane-b"><dl class="kv"><dt>Total paid</dt><dd>448 SAR</dd><dt>Gross profit</dt><dd class="good">239 · 61%</dd></dl></div></div>`)}
+  ${c("Popover menu · tooltip · toast", `<div class="row" style="align-items:flex-start"><div class="pop" style="width:150px"><div class="mi on">${B.ico("edit")} Rename <span class="r">R</span></div><div class="mi">${B.ico("copy")} Duplicate</div><div class="msep"></div><div class="mi bad">${B.ico("trash")} Delete</div></div><span class="tip">Hook = 2-second views ÷ impressions</span></div><div class="toast" style="--tc:var(--good);margin-top:8px;width:100%"><span class="good">${B.ico("check")}</span><span class="t">Saved<small>plan · December 2026</small></span><button class="btn sm">Undo</button></div>`)}
+  ${c("Empty state · skeleton", `<div class="empty" style="border:1px solid var(--line);padding:14px"><h3>Nothing matches</h3><div class="acts"><button class="btn sm primary">Clear filters</button></div></div><div style="display:grid;gap:7px;margin-top:10px"><i class="skel" style="width:80%"></i><i class="skel" style="width:55%"></i><i class="skel" style="width:68%"></i></div>`)}
+  ${c("Avatar · comment", `<div class="row">${B.avatar("Salma Idris", true)}${B.avatar("Omar Haddad")}${B.avatar("Lina Farouk")}</div><div class="cmt" style="border:1px solid var(--line);margin-top:8px"><div class="who">${B.avatar("Omar Haddad")}<b>Omar Haddad</b><small>Dec 24, 16:10</small></div><div>TikTok ROAS is holding at 5.2. <span class="men">@Salma</span> can we add $100/day?</div><div class="acts"><span class="chip plain">👍 2</span><span>react</span><span>reply</span></div></div>`)}
+</div>`;
+
+const d = CW.days(30, "2026-12-24");
+const charts = `<div class="cg">
+  ${c("Line · step, dotted grid, crosshair readout, numbered legend", `${B.legend([{ name: "IG", color: "var(--c4)" }, { name: "TT", color: "var(--c5)" }, { name: "SC", color: "var(--p-snapchat)" }], [2])}<div id="s-line" style="margin-top:6px"></div>`, "x2")}
+  ${c("Area · one series", `<div id="s-area"></div>`)}
+  ${c("Bars · square, diverging by direction", `<div id="s-bars"></div>`)}
+  ${c("Stacked bar · horizontal bars", `${B.stack(CW.platforms.map((p, i) => [[41, 22, 17, 12, 8][i], B.pc(p.key), p.label]), 16)}<div style="margin-top:10px">${B.hbars([["Royal Oud Incense", 18770], ["Smart Burner", 11200], ["Night Musk", 6480], ["Hospitality Set", 4650]], { fmt: B.usd })}</div>`)}
+  ${c("Pace bar · ▾ expected · ▨ projected", `<div class="col" style="gap:10px"><div>${B.pace({ plan: 15960, actual: 13310, expected: 12110, projected: 17190, tone: "ahead", n: 40 })}<span class="mono dim" style="font-size:11px">ahead · blue ${B.gap(1200, 0.1)}</span></div><div>${B.pace({ plan: 4200, actual: 2480, expected: 3190, projected: 3200, tone: "behind", n: 40 })}<span class="mono dim" style="font-size:11px">behind · amber ${B.gap(-710, -0.22)}</span></div><div>${B.pace({ plan: 10920, actual: 8020, expected: 8290, projected: 10360, tone: "", n: 40 })}<span class="mono dim" style="font-size:11px">on track · neutral</span></div></div>`)}
+  ${c("Sparkline", `<div class="row" style="gap:18px">${B.spark(CW.series(1, 24, 10, 0.02, 0.15), { w: 120, h: 22, step: true })}${B.spark(CW.series(4, 24, 10, -0.02, 0.15), { w: 120, h: 22, color: "var(--bad)" })}${B.spark(CW.series(6, 24, 10, 0.03, 0.1), { w: 120, h: 22, step: true, color: "var(--ahead)" })}</div>`)}
+  ${c("Bubble · spend × ROAS, size = conversions", `<div id="s-bub"></div>`)}
+  ${c("Funnel · honest lengths, biggest drop marked", B.funnel([["Impressions", 4820000], ["Clicks", 93400], ["Landing views", 66300], ["Add to cart", 9100], ["Purchases", 5270]]))}
+  ${c("Heat grid", B.heat(["IG", "FB", "TT", "SC"], ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], [[.5, .55, .6, .7, .95, .9, .6], [.4, .42, .5, .52, .7, .66, .45], [.7, .72, .8, .85, 1, .96, .75], [.2, .25, .22, .3, .45, .4, .28]], v => (v * 5).toFixed(1)))}
+  ${c("Walk chart · price to margin", `<div id="s-walk"></div>`, "x2")}
+  ${c("Tooltip · axis · legend", `<div class="row" style="align-items:flex-start;gap:14px"><div class="pop" style="padding:6px 8px;font:11px var(--f-mono)"><div class="dim3">2026-12-14</div><div class="row" style="justify-content:space-between;gap:18px"><span style="color:var(--c4)">IG</span><span>5.2×</span></div><div class="row" style="justify-content:space-between;gap:18px"><span style="color:var(--c5)">TT</span><span>5.8×</span></div></div><div class="mono dim3" style="font-size:11px;line-height:1.7">axis: mono 10 px, ink-3, 5 ticks<br>grid: 1 px dotted · baseline solid<br>legend: numbered chips, press 1–9 to hide</div></div>`)}
+</div>`;
+
+const sec = (i, title, note, body) => `<section class="sec"><aside><b>${String(i).padStart(2, "0")}</b><h2>${title}</h2><p>${note}</p></aside><div>${body}</div></section>`;
+
+document.getElementById("main").innerHTML = `
+<div class="toolbar"><span class="page-t">DESIGN SYSTEM</span><span class="mono dim3" style="font-size:11px">B · Console — dark, compact, keyboard-first</span><span class="sp"></span><a class="btn quiet" href="?theme=dark">Dark</a><a class="btn quiet" href="?theme=light">Light</a><a class="btn quiet" href="22-states.html">States →</a></div>
+<section class="sec"><aside><b>00</b><h2>Principles</h2></aside><div><p style="max-width:780px;font-size:14px;line-height:1.55">Console treats Wizard as an instrument, not a brochure. Every screen is tiled panes with 1 px seams and no cards, so the numbers fill the frame. Figures are mono and tabular; labels are small mono capitals; rows are 28 px. One lime accent marks where you are and what the keyboard will do next. Colour carries meaning only: blue and amber for ahead and behind a plan, green and red for better and worse than before.</p></div></section>
+${sec(1, "Logo", "Lowercase mono wordmark with a cursor block. Mark: a W of two chevrons in a square outline.", `<div class="duo">${logoRow(DARK, "On dark")}${logoRow(LIGHT, "On light")}</div>`)}
+${sec(2, "Colour", "Both themes, side by side. Dark is the default.", `<div class="duo">${swatches(DARK, "Dark")}${swatches(LIGHT, "Light")}</div>`)}
+${sec(3, "Type", "IBM Plex Sans for words, IBM Plex Mono for figures, labels and headers, IBM Plex Sans Arabic for Arabic.", `<div class="ty">
+  <span>figure · mono 24 / 500</span><span class="mono" style="font-size:24px;font-weight:500;letter-spacing:-.02em">$48,920 · 4.03× · 739,480 SAR</span>
+  <span>page title · mono 13 / 600 caps</span><span class="page-t">ADS OVERVIEW</span>
+  <span>body · sans 13 / 400</span><span>Spend counts every uploaded record, excluded ones too.</span>
+  <span>table cell · sans 12 · 28 px row</span><span style="font-size:12px">OUD_UGC_unboxing_v3 · Royal Oud Incense · video</span>
+  <span>table figure · mono 12 tabular</span><span class="mono" style="font-size:12px;font-variant-numeric:tabular-nums">14,560.00 &nbsp; 1,557 &nbsp; 2.21% &nbsp; 9.35 &nbsp; 4.62×<br>&nbsp;2,210.00 &nbsp; &nbsp; 118 &nbsp; 0.90% &nbsp;18.73 &nbsp; 1.90×</span>
+  <span>label · mono 10.5 caps +.09em</span><span class="lbl">Needs attention</span>
+  <span>hint · mono 11 · ink-3</span><span class="mono dim3" style="font-size:11px">↵ confirm · esc cancel</span>
+  <span>Arabic · Plex Sans Arabic 13.5</span><span dir="auto" style="font-size:13.5px;text-align:left">بخور العود الملكي · مبخرة ذكية · طقم الضيافة · الرياض</span>
+  <span>mixed line · dir="auto"</span><span dir="auto" style="font-size:13.5px;text-align:left">معطر المفارش × 2 — 138 SAR</span>
+</div>`)}
+${sec(4, "Space, radius, depth, grid", "A 4 px base. Almost no radius. Depth only for things that float.", `<div class="row wrap" style="gap:34px;align-items:flex-end">
+  <div><span class="lbl">Spacing</span><div class="sp-s" style="margin-top:8px">${[2, 4, 6, 8, 12, 16, 24, 32].map(n => `<span><i style="height:${n}px"></i>${n}</span>`).join("")}</div></div>
+  <div><span class="lbl">Radius</span><div class="row" style="margin-top:8px;gap:10px">${[["0", "panes"], ["2px", "chips"], ["3px", "controls"]].map(r => `<span style="display:grid;gap:4px;font:10px var(--f-mono);color:var(--ink-3)"><i style="display:block;width:44px;height:30px;border:1px solid var(--ink-2);border-radius:${r[0]}"></i>${r[0]} · ${r[1]}</span>`).join("")}</div></div>
+  <div><span class="lbl">Elevation</span><div class="row" style="margin-top:8px;gap:16px">${[["flat · seam only", "none"], ["float · pop, dialog, toast", "var(--sh)"]].map(e => `<span style="display:grid;gap:6px;font:10px var(--f-mono);color:var(--ink-3)"><i style="display:block;width:120px;height:34px;background:var(--s2);box-shadow:${e[1]};${e[1] === "none" ? "border:1px solid var(--line)" : ""}"></i>${e[0]}</span>`).join("")}</div></div>
+  <div style="flex:1;min-width:300px"><span class="lbl">Page grid · 1440 × 900 · gutter 12</span><div style="margin-top:8px;display:grid;grid-template-columns:20px 62px 1fr;grid-template-rows:14px 74px 10px;gap:1px;background:var(--line);border:1px solid var(--line);font:9.5px var(--f-mono);color:var(--ink-3)">
+    <span style="grid-column:1/-1;background:var(--s2);padding:1px 6px">top strip 36</span><span style="background:var(--s1)" title="icon rail 48"></span><span style="background:var(--s1);padding:4px">page list 200</span>
+    <span style="background:var(--line);display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:1px"><span style="background:var(--bg);padding:4px">pane · 28 header</span><span style="background:var(--bg);padding:4px;grid-row:span 2">docked inspector</span><span style="background:var(--bg);padding:4px">pane · 1 px seams</span></span>
+    <span style="grid-column:1/-1;background:var(--acc-soft);padding:0 6px">status bar 24</span></div>
+    <span class="mono dim3" style="font-size:10.5px">phone ≤ 760: rail becomes a bottom bar, page list a sheet, panes one column</span></div>
+</div>`)}
+${sec(5, "Components", "One sheet. Every control is 26 px high; small is 22.", comps)}
+${sec(6, "Charts", "1 px lines, stepped where the data is daily, square bars, dotted grid, mono axis, readout on the crosshair.", charts)}`;
+
+B.draw("s-line", w => B.line({ w, h: 180, labels: d, cross: 19, fmt: v => v.toFixed(1) + "×", yMin: 0, ref: { y: 4, label: "Good ≥ 4×" }, series: [{ name: "IG", color: "var(--c4)", data: CW.series(30, 30, 4.6, 0, 0.1), step: true }, { name: "TT", color: "var(--c5)", data: CW.series(32, 30, 5.2, 0.01, 0.1), step: true }] }));
+B.draw("s-area", w => B.line({ w, h: 150, labels: d, fmt: B.k, series: [{ name: "spend", color: "var(--acc)", data: CW.series(11, 30, 1200, 4, 0.14), step: true, area: true }] }));
+B.draw("s-bars", w => B.bars({ w, h: 150, labels: d.slice(0, 23), data: CW.budget.calendar.filter(v => typeof v === "number"), fmt: v => v + "%", yMax: 25, yMin: -15, diverge: true, toneOf: v => v > 0 ? "var(--ahead)" : "var(--behind)" }));
+B.draw("s-bub", w => B.bubble({ w, h: 200, xLabel: "spend", yLabel: "ROAS", xfmt: B.k, yfmt: v => v.toFixed(1) + "×", refY: 4, points: CW.creatives.slice(0, 9).map((c, i) => ({ x: c.spend, y: c.roas, r: 4 + Math.sqrt(c.conversions) / 3, label: i < 3 ? c.name.split("_")[0] : "", color: `var(--c${(i % 6) + 1})` })) }));
+B.draw("s-walk", w => B.walk({ w, h: 190, fmt: v => Math.round(v) + "", steps: [["Price", 149], ["VAT", -19], ["Discount", -13], ["Cost", -38], ["Shipping", -12], ["Fees", -5], ["Ads", -31], ["Margin", 31]] }));
+}
+</script>
+</body>
+</html>

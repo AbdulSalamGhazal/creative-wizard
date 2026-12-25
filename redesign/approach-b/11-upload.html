@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uploads · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  .drop { border: 1px dashed var(--line-2); background: var(--bg); padding: 14px 12px; display: grid; gap: 6px; justify-items: center; text-align: center; color: var(--ink-2); font-size: 12px; }
+  .drop b { color: var(--ink); font-weight: 500; }
+  .file { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line-2); background: var(--bg); padding: 6px 8px; font: 12px var(--f-mono); }
+  .steps { display: flex; gap: 0; font: 10.5px var(--f-mono); text-transform: uppercase; letter-spacing: .05em; }
+  .steps span { white-space: nowrap; padding: 2px 6px; border: 1px solid var(--line); margin-left: -1px; color: var(--ink-3); }
+  .steps .ok { color: var(--good); } .steps .no { color: var(--bad); border-color: var(--bad); z-index: 1; }
+  .prob { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 2px 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 12px; align-items: start; }
+  .prob .code { font: 600 11.5px var(--f-mono); color: var(--bad); }
+  .prob .rows { font: 11px var(--f-mono); color: var(--ink-3); }
+  .prob .open { grid-column: 2; grid-row: 2; border: 1px solid var(--line); background: var(--bg); font: 11px var(--f-mono); color: var(--ink-2); padding: 4px 8px; display: grid; gap: 1px; margin-top: 3px; }
+  .prob .open b { color: var(--ink); font-weight: 400; }
+  .sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  .sum > div { background: var(--s1); padding: 7px 10px; display: grid; gap: 1px; }
+  .sum b { font: 500 14px var(--f-mono); white-space: nowrap; }
+  .wr { display: flex; gap: 8px; padding: 5px 10px; font-size: 12px; border-bottom: 1px solid var(--line); color: var(--ink-2); align-items: baseline; }
+  .wr .code { font: 600 11px var(--f-mono); color: var(--behind); }
+  .tbl tr.undone td { color: var(--ink-3); } .tbl tr.undone td.f { text-decoration: line-through; }
+  .undo { border-top: 1px solid var(--line-2); background: var(--s2); padding: 10px; display: grid; gap: 7px; font-size: 12px; }
+  .clean { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+</style>
+</head>
+<body data-page="11-upload" data-crumb="uploads">
+<main id="main"></main>
+<script>
+{
+const P = [
+  ["E020", "8 creative names are not registered", "rows 14, 15, 22, 23, 31, 47, 48, 61 +9", `<button class="btn sm">${B.ico("down")} Missing names, ready to import</button><a class="btn sm primary" href="#">Register creatives →</a>`,
+    [["14", "BURNER_demo_15s_v2"], ["22", "OUD_gift_box_reel"], ["31", "MUSK_layering_tip"]], "17 rows · 8 names"],
+  ["E030", "Campaign not found: “TT | Sales | Musk | Jan”", "rows 70–81", `<a class="btn sm" href="06-campaigns.html">Create campaign →</a>`, null, "12 rows"],
+  ["E031", "Ad set “Interest · home fragrance” is not in TT | Sales | Burner | Dec", "rows 90–96", `<a class="btn sm" href="#">Add ad set →</a>`, null, "7 rows"],
+  ["E072", "TT | Sales | Musk | Test has no budget setup", "rows 97–104", `<a class="btn sm" href="#">Set the budget setup →</a>`, null, "8 rows"],
+  ["E023", "Landing page code “@ny26” is not registered", "rows 110, 111", `<a class="btn sm" href="#">Add landing page →</a>`, null, "2 rows"],
+];
+const problems = P.map((p, i) => `<div class="prob"><span class="code">${p[0]}</span><div><b style="font-weight:500">${p[1]}</b><div class="rows">${p[5]} · ${p[2]} <a class="acc" href="#">${i === 0 ? "▾ hide rows" : "▸ open rows"}</a></div></div><span style="grid-column:2;display:flex;gap:6px;margin-top:4px">${p[3]}</span>${p[4] ? `<div class="open">${p[4].map(r => `<span>row ${r[0]} · Ad name = <b>${r[1]}</b></span>`).join("")}<span class="dim3">… 14 more rows</span></div>` : ""}</div>`).join("");
+
+const state1 = `<div style="padding:10px;display:grid;gap:8px;border-bottom:1px solid var(--line)">
+  <div class="file">${B.ico("copy")}<span>tiktok_dec18-24.xlsx</span><span class="dim3">412 rows · 1.3 MB</span><span class="sp"></span>${B.plat("tiktok")}</div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="steps"><span class="ok">1 file ✓</span><span class="ok">2 columns ✓</span><span class="no">3 names ✕</span><span class="no">4 rows ✕</span><span>5 duplicates</span></span><span class="sp"></span><button class="btn sm">${B.ico("down")} Download all problems</button><button class="btn sm quiet">Choose another file</button></div>
+</div>
+<div class="callout bad" style="border-bottom:1px solid var(--line)">${B.ico("x")}<span><b>Nothing was saved.</b> 5 problems cover 46 of 412 rows. Fix them and upload the file again.</span></div>
+${problems}`;
+
+const sum = [["Rows", "388"], ["Creatives", "41"], ["Ad sets", "9"], ["Dates", "Dec 18 → 24"], ["Spend", "$9,412.60"], ["Conversions", "702"], ["Revenue", "$41,280.10"], ["Rows updated", "0 · 388 new"]];
+const state2 = `<div style="padding:10px;display:grid;gap:8px;border-bottom:1px solid var(--line)">
+  <div class="file">${B.ico("copy")}<span>meta_dec18-24.csv</span><span class="dim3">388 rows · 0.4 MB</span><span class="sp"></span>${B.plat("instagram")}${B.plat("facebook")}</div>
+  <span class="steps"><span class="ok">1 file ✓</span><span class="ok">2 columns ✓</span><span class="ok">3 names ✓</span><span class="ok">4 rows ✓</span><span class="ok">5 duplicates ✓</span></span>
+</div>
+<div class="sum">${sum.map(s => `<div><span class="lbl">${s[0]}</span><b>${s[1]}</b></div>`).join("")}</div>
+<div style="padding:8px 10px;display:grid;gap:5px;border-bottom:1px solid var(--line);font-size:12px">
+  <div><span class="lbl">Landing pages used</span> &nbsp;<span class="chip">@gift25 · 64 rows</span> <span class="chip">@oud-lp · 31 rows</span> <span class="chip plain">product page · 293 rows</span></div>
+  <div><span class="lbl">Budgets changed</span> &nbsp;<span class="mono">META | Sales | Oud | Always-on</span> <span class="mono dim">$420 → $480 / day</span> · <span class="mono">IG + FB · viewers 7d</span> <span class="mono dim">first budget $120 / day</span></div>
+</div>
+<div class="pane-h" style="border-bottom:1px solid var(--line)"><span class="lbl">Warnings</span><span class="meta">3 · the file can still be saved</span></div>
+<div class="wr"><span class="code">W003</span><span>The workbook has 3 sheets. Only the first, “Ads”, was read.</span></div>
+<div class="wr"><span class="code">W004</span><span>Conversions: 14 cells were rounded to whole numbers.</span></div>
+<div class="wr"><span class="code">W005</span><span>Money was in SAR and was converted to USD at 3.75.</span></div>
+<div style="padding:10px;display:flex;gap:8px;align-items:center"><span class="mono behind" style="font-size:11.5px;white-space:nowrap;display:inline-flex;gap:5px;align-items:center">${B.ico("clock")} held 10 min · 08:42 left</span><span class="sp"></span><button class="btn">Cancel</button><button class="btn primary">${B.ico("check")} Confirm · 388 rows</button></div>`;
+
+const left = `<div style="display:grid;gap:10px">
+  <div class="drop">${B.ico("up")}<span><b>Drop one file here</b> or <a class="acc" href="#">choose a file</a></span><span class="mono dim3" style="font-size:11px">.csv · .xlsx · .xlsm · .xls · up to 4 MB</span></div>
+  <div class="field"><span class="lbl">Platform</span><span class="seg sm">${[["Meta", "instagram"], ["TikTok", "tiktok"], ["Snapchat", "snapchat"], ["Google", "google"]].map((p, i) => `<button class="${i === 1 ? "on" : ""}">${B.plat(p[1])} ${p[0]}</button>`).join("")}</span><span class="hint">Meta is one file for Instagram and Facebook; a Platform column says which.</span></div>
+  ${B.chk("Update rows that already exist", false)}
+  <span class="why">Off: a row already saved for the same ad, ad set, day and landing page is a problem. On: it is replaced.</span>
+  <div class="kv" style="border-top:1px solid var(--line);padding-top:8px"><dt>Ad data through</dt><dd class="mono">Dec 24</dd><dt>TikTok</dt><dd class="mono">Dec 17 <span class="behind">7 days behind</span></dd><dt>Meta</dt><dd class="mono">Dec 17 <span class="behind">7 days behind</span></dd><dt>Snapchat</dt><dd class="mono">Dec 24</dd><dt>Google</dt><dd class="mono">Dec 24</dd></div>
+</div>`;
+
+const who = CW.team.map(t => t.name);
+const H = [["snap_dec18-24.csv", "2026-12-25 09:12", "snapchat", 0, 96, "saved", 21], ["google_dec18-24.xlsx", "2026-12-25 09:05", "google", 0, 42, "saved", 21, true], ["tiktok_dec18-24.xlsx", "2026-12-25 08:51", "tiktok", 1, 412, "problems"], ["meta_dec11-17.csv", "2026-12-18 10:20", "instagram", 1, 371, "saved"], ["tiktok_dec11-17.xlsx", "2026-12-18 10:02", "tiktok", 1, 398, "undone"], ["tiktok_dec11-17_fixed.xlsx", "2026-12-18 10:31", "tiktok", 1, 398, "saved"], ["snap_dec11-17.csv", "2026-12-18 09:40", "snapchat", 2, 88, "cancelled"], ["google_dec11-17.xlsx", "2026-12-18 09:33", "google", 0, 39, "saved"]];
+const st = { saved: ["saved", "good"], problems: ["nothing saved", "bad"], undone: ["undone", "plain"], cancelled: ["cancelled", "plain"] };
+const hist = `<table class="tbl"><thead><tr><th class="pin">File</th><th>Date <span class="so">↓</span></th><th>Platform</th><th>Who</th><th class="num">Rows</th><th>Status</th><th></th></tr></thead><tbody>
+${H.map(h => `<tr class="${h[5] === "undone" ? "undone" : ""} ${h[7] ? "sel" : ""}"><td class="pin f mono">${h[0]}</td><td class="mono dim">${h[1].slice(5)}</td><td>${h[2] === "instagram" ? B.plat("instagram") + " " + B.plat("facebook") : B.plat(h[2])}</td><td>${who[h[3] % who.length]}</td><td class="num">${h[4]}</td><td>${B.chip(st[h[5]][0], st[h[5]][1])}</td><td>${h[6] ? `<button class="btn sm ${h[7] ? "" : "quiet"}">${B.ico("undo")} Undo · ${h[6]} h</button>` : h[5] === "saved" ? `<span class="dim3 mono" style="font-size:11px">past 24 h</span>` : ""}</td></tr>`).join("")}</tbody></table>
+<div class="undo">
+  <div style="display:flex;gap:8px;align-items:center">${B.ico("undo")}<b>Undo google_dec18-24.xlsx</b><span class="mono dim">42 rows · Dec 18 → 24 · 21 h left of 24</span><span class="sp"></span><span class="kbd">esc</span></div>
+  <div class="callout warn">${B.ico("warn")}<span>A later upload, <span class="mono">google_dec24_fix.csv</span>, changed 6 of the same rows. Undoing removes those 6 rows too; the later changes are lost.</span></div>
+  <div style="display:flex;gap:8px;align-items:center">${B.chk("I understand: 42 rows are removed and the upload stays in this list as undone", true)}<span class="sp"></span><button class="btn sm">Keep it</button><button class="btn sm danger">Undo this upload</button></div>
+</div>
+<div class="pager"><span>8 of the last 50 uploads</span><span class="sp"></span><span>an undone upload keeps its line</span></div>`;
+
+const sel = (l, v) => `<label class="field"><span class="lbl">${l}</span><span class="select">${v}</span></label>`;
+const clean = `<div style="display:grid;gap:10px">
+  <div class="clean">${sel("Platform", "Snapchat")}${sel("Dates", "Dec 1 – Dec 7")}${sel("Product", "any")}${sel("Creative", "any")}${sel("Campaign", "SNAP | Awareness | Set | Q4")}${sel("Ad set", "any")}</div>
+  <div class="callout bad">${B.ico("trash")}<span><b>Preview: 84 records</b> · 1 ad set · 12 creatives · $1,912.40 spend · 61 conversions. The creatives and the campaign are kept. This cannot be undone.</span></div>
+  <div style="display:flex;gap:8px;align-items:center"><span class="lbl">Type DELETE</span><input class="input focus mono" value="DELE" style="width:120px"><span class="sp"></span><button class="btn sm">Cancel</button><button class="btn sm danger" disabled>Delete 84 records</button></div>
+</div>`;
+
+document.getElementById("main").innerHTML = `
+<div class="toolbar">
+  <span class="page-t">UPLOADS</span>
+  <span class="mono dim" style="font-size:11px">the only way ad data enters · all or nothing</span>
+  <span class="sp"></span>
+  <a class="btn" href="#">${B.ico("down")} Column guide per platform</a>
+  <a class="btn" href="#clean">${B.ico("trash")} Clean up records</a>
+</div>
+<div class="tiles" style="grid-template-columns:320px minmax(0,1fr) minmax(0,1fr)">
+  ${B.pane("New upload", left)}
+  ${B.pane("State 1 · problems found", state1, { flush: true, meta: `<span class="bad">5 problems</span>` })}
+  ${B.pane("State 2 · clean file", state2, { flush: true, meta: `<span class="good">ready to confirm</span>` })}
+</div>
+<div class="tiles" style="grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)">
+  ${B.pane("History", `<div class="tbl-wrap">${hist.split("</table>")[0]}</table></div>${hist.split("</table>")[1]}`, { flush: true, meta: "last 50 uploads · undo within 24 hours" })}
+  ${B.pane("Clean up records", clean, { id: "clean", meta: "preview, then type DELETE" })}
+</div>`;
+}
+</script>
+</body>
+</html>

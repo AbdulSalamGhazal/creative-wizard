@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design system · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .vgrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); }
+  .v3 { grid-column: span 3; } .v4 { grid-column: span 4; } .v5 { grid-column: span 5; } .v6 { grid-column: span 6; } .v7 { grid-column: span 7; } .v8 { grid-column: span 8; } .v12 { grid-column: 1 / -1; }
+  .vgrid > div > .vig { height: 100%; } .vig .stage { grid-template-columns: minmax(0, 1fr); align-content: center; } .vig .stage.plain { align-content: start; }
+  .vig .modal, .vig .pop, .vig .sheet { position: static; }
+  .lead { font-size: 16px; line-height: 1.6; max-width: 820px; color: var(--ink-2); } .lead b { color: var(--ink); }
+  .panel { border-radius: 20px; padding: 26px; display: flex; flex-direction: column; gap: 22px; }
+  .panel.l { background: #F4F5F7; color: #16181D; } .panel.d { background: #111318; color: #F2F3F5; }
+  .panel .logo { font-size: inherit; } .lsz { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; } .lsz figure { margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; } .lsz figcaption { font-size: 11px; opacity: .6; font-weight: 600; }
+  .browsertab { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 10px 10px 0 0; background: var(--card); box-shadow: var(--sh-1); font-size: 12.5px; font-weight: 600; }
+  .swg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .sw2 { border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--card); font-size: 12px; }
+  .sw2 .pair { display: grid; grid-template-columns: 1fr 1fr; height: 46px; } .sw2 .pair i { display: block; box-shadow: inset 0 0 0 1px rgba(128,128,128,.18); }
+  .sw2 .meta { padding: 7px 9px; } .sw2 b { display: block; font-weight: 700; } .sw2 .hex { display: grid; grid-template-columns: 1fr 1fr; color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 10.5px; text-transform: uppercase; }
+  .tsc { display: grid; grid-template-columns: 150px 1fr; gap: 14px 20px; align-items: baseline; width: 100%; } .tsc small { color: var(--ink-3); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ar { font-family: var(--font-ar); }
+  .spc { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; } .spc div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-2); font-weight: 700; } .spc i { display: block; background: var(--module-soft-2); border-radius: 4px; height: 28px; }
+  .rad { display: flex; gap: 14px; flex-wrap: wrap; } .rad div { width: 84px; height: 64px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--module); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .elev { display: flex; gap: 22px; flex-wrap: wrap; } .elev div { width: 120px; height: 72px; border-radius: 18px; background: var(--card); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .gridshow { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; width: 100%; } .gridshow i { height: 44px; border-radius: 8px; background: var(--module-soft-2); display: block; }
+  .comp { display: flex; flex-direction: column; gap: 14px; width: 100%; } .comp .lbl { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: -6px; }
+  .comp .row { flex-wrap: wrap; }
+  @media (max-width: 1100px) { .v3, .v4, .v5, .v6, .v7, .v8 { grid-column: 1 / -1; } }
+</style>
+</head>
+<body data-page="00-system" data-module="ads" data-title="Design system">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, creatives, platforms, comments } = CW, I = C.icon, V = C.vig;
+const sw = (name, l, d, note) => `<div class="sw2"><div class="pair"><i style="background:${l}"></i><i style="background:${d}"></i></div><div class="meta"><b>${name}</b><div class="hex"><span>${l}</span><span>${d}</span></div>${note ? `<span class="faint" style="font-size:10.5px">${note}</span>` : ""}</div></div>`;
+const group = (title, list) => `<div><div class="eyebrow" style="margin:14px 0 8px">${title} <span class="faint" style="text-transform:none;letter-spacing:0">· left light, right dark</span></div><div class="swg">${list.map((x) => sw(...x)).join("")}</div></div>`;
+const colours = [
+  ["Surfaces", [["Page", "#F4F5F7", "#111318"], ["Card", "#FFFFFF", "#1A1D24"], ["Card 2 · rows, inputs", "#F7F8FA", "#20242C"], ["Card 3 · tracks", "#EEF0F4", "#282D37"]]],
+  ["Lines and ink", [["Line", "#E7E9EE", "#2A2E38"], ["Line 2", "#D5D9E1", "#3A404C"], ["Ink", "#16181D", "#F2F3F5"], ["Ink 2 · labels", "#646B78", "#A3AAB8"], ["Ink 3 · hints", "#9AA1AD", "#6C7482"]]],
+  ["Accent · one per module", [["Home", "#475569", "#94A3B8"], ["Advertisements", "#6D4AFF", "#8B6FFF", "also the logo"], ["Budget", "#2F7BF6", "#5B9BFF"], ["Store", "#F2762E", "#FF8D4D"], ["Pricing", "#12A27A", "#2CC79A"], ["Admin", "#3F3F46", "#A1A1AA"]]],
+  ["Meaning", [["Good", "#12A27A", "#2CC79A"], ["Bad", "#E5484D", "#FF6369"], ["Ahead · pace", "#2F7BF6", "#5B9BFF", "never green"], ["Behind · pace", "#E79A1B", "#F0B042", "never red"], ["Warning", "#E79A1B", "#F0B042"]]],
+  ["The five platforms", [["Instagram", "#D6409F", "#E85DB5"], ["Facebook", "#3B82F6", "#5B9BFF"], ["TikTok", "#16181D", "#E5E7EB"], ["Snapchat", "#F5C400", "#FFD84A"], ["Google", "#EA4335", "#FF6B5E"]]],
+  ["Chart series", [["Series 1", "#6D4AFF", "#8B6FFF"], ["Series 2", "#2F7BF6", "#5B9BFF"], ["Series 3", "#12A27A", "#2CC79A"], ["Series 4", "#F2762E", "#FF8D4D"], ["Series 5", "#D6409F", "#E85DB5"], ["Series 6", "#E79A1B", "#F0B042"], ["Series 7", "#0EA5B7", "#3CC6D6"], ["Series 8", "#8B95A5", "#7C8696"]]],
+];
+const logoPanel = (cls, name) => `<div class="panel ${cls}"><div class="eyebrow" style="color:inherit;opacity:.6">${name}</div>
+  <div class="lsz">${[[64, 34], [40, 24], [32, 20], [24, 16]].map(([s, f]) => `<figure><div class="logo" style="font-size:${f}px;gap:${s / 3.2}px">${C.logo(s)}</div><figcaption>${s}px</figcaption></figure>`).join("")}
+    <figure><div class="logo">${C.logo(16, false)}</div><figcaption>16px · smallest, mark only</figcaption></figure></div></div>`;
+const days = CW.days(14, "2026-12-24").map((d) => "Dec " + (+d.slice(8)));
+
+const buttons = `<div class="comp"><span class="lbl">Buttons · 40px, radius 12</span><div class="row g8"><button class="btn primary">${I("plus", 15)} Primary</button><button class="btn">Secondary</button><button class="btn soft">Soft</button><button class="btn quiet">Quiet</button><button class="btn danger">${I("trash", 15)} Danger</button><button class="btn danger-soft">Danger soft</button></div>
+  <div class="row g8"><button class="btn sm primary">Small</button><button class="btn sm">Small</button><button class="iconbtn" aria-label="Icon">${I("download", 17)}</button><button class="iconbtn flat" aria-label="Icon">${I("dots", 17)}</button><button class="iconbtn on" aria-label="Icon">${I("comment", 17)}</button></div>
+  <span class="lbl">Disabled, with its reason</span><div class="row g8"><button class="btn" disabled>${I("upload", 15)} Upload</button><span class="reason">${I("lock", 13)} needs the “Upload ads” permission</span></div></div>`;
+const inputs = `<div class="comp"><div class="grid" style="gap:12px">
+  <div class="c6">${C.field("Input", `<div class="input">BURNER_demo_15s</div>`)}</div><div class="c6">${C.field("Focused", `<div class="input focus">OUD_UGC<span style="border-left:2px solid var(--module);margin-left:1px">&nbsp;</span></div>`)}</div>
+  <div class="c6">${C.field("Unit input", `<div class="input"><span class="tn">42,000</span><span class="unit">USD</span></div>`)}</div><div class="c6">${C.field("Error", `<div class="input err">burner @eid</div>`)}<span class="bad" style="font-size:12px;font-weight:600">A name cannot contain “ @”.</span></div>
+  <div class="c6">${C.field("Select", `<div class="select">Activation</div>`)}</div>
+  <div class="c6">${C.field("Search select, open", `<div class="input focus">${I("search", 15)}<span>oud</span></div>`)}<div class="pop" style="margin-top:6px"><div class="menu-item on">Royal Oud Incense <span class="right ar" dir="auto">بخور العود الملكي</span></div><div class="menu-item">${I("plus", 14)} Create “oud”</div></div></div>
+  <div class="c12">${C.field("Textarea", `<div class="textarea">Shot at home, natural light.</div>`)}</div></div></div>`;
+const choices = `<div class="comp"><span class="lbl">Checkbox · radio · switch</span><div class="row g16">${C.check("Checked", true)}${C.check("Unchecked", false)}${C.check("Disabled", true, "dis")}</div>
+  <div class="row g16">${C.radio("This month", true)}${C.radio("Last month", false)}</div>
+  <div class="row g16">${C.switch("Include excluded", true)}${C.switch("Smooth", false)}${C.switch("Small", true, "sm")}</div>
+  <span class="lbl">Segmented control</span><div class="row g8">${C.seg(["By platform", "Combined"], 0)}${C.seg(["USD", "SAR"], 1, "sm")}</div>
+  <span class="lbl">Tabs, with counts</span><div class="tabs"><span class="tab on">All <span class="cnt">2,291</span></span><span class="tab">In progress <span class="cnt">212</span></span><span class="tab">Delivered <span class="cnt">1,381</span></span></div></div>`;
+const filters = `<div class="comp"><span class="lbl">Date range</span><div class="row g8">${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}</div>
+  <span class="lbl">Filter button and tags, ending in + Filter</span><div class="row g8"><span class="pill on">${I("filter", 15)} Filters <span class="cnt">2</span></span><span class="pill tag">Product: Smart Burner <span class="x">${I("x", 11)}</span></span><span class="pill tag">Type: Video <span class="x">${I("x", 11)}</span></span><span class="pill add">${I("plus", 14)} Filter</span></div>
+  <span class="lbl">Platform pills</span><div class="row g8">${C.platPills(["instagram", "tiktok"], true)}</div>
+  <span class="lbl">Saved views</span><div class="row top g8"><button class="btn soft">${I("save", 15)} Saved views ${I("down", 14)}</button><div class="pop" style="width:260px"><h5>Yours</h5><div class="menu-item on">${I("check", 14)}<span class="grow">Winners this month</span><span class="right">default</span></div><div class="menu-item"><span style="width:14px"></span><span class="grow">Paused, good ROAS</span></div><h5>Shared</h5><div class="menu-item"><span style="width:14px"></span><span class="grow">Weekly review</span><span class="right">Omar</span></div><div class="menu-item">${I("plus", 14)} Save this view</div></div></div></div>`;
+const colpick = `<div class="pop" style="width:270px"><div class="row between" style="padding:6px 8px"><b style="font-weight:800">Columns</b><a class="go">${I("undo", 13)} Reset</a></div>${[["Creative", 1, 1], ["Product", 1], ["Status", 1], ["Spend", 1], ["ROAS", 1], ["Angles", 0], ["Notes", 0]].map((c) => `<div class="menu-item"><span class="faint">${I("drag", 14)}</span>${C.check(c[0], c[1], c[2] ? "dis" : "")}${c[2] ? `<span class="right">${I("lock", 12)}</span>` : ""}</div>`).join("")}</div>`;
+const smalls = `<div class="comp"><span class="lbl">Chips</span><div class="row g8">${["", "violet", "blue", "amber", "green", "red", "orange", "outline"].map((t) => C.chip(t || "grey", t)).join("")}</div>
+  <span class="lbl">Status dot</span><div class="row g8">${["new", "active", "paused", "terminated"].map((s) => C.status(s)).join("")}</div>
+  <span class="lbl">Rate badge · stars</span><div class="row g8">${["Good", "Decent", "Bad", "Not rated"].map((s) => C.rate(s)).join("")}<span style="width:10px"></span>${C.stars(3)}${C.stars(2)}${C.stars(1)}</div>
+  <span class="lbl">Platform mark</span><div class="row g16">${platforms.map((p) => C.plat(p.key)).join("")}</div><div class="row g8">${platforms.map((p) => C.plat(p.key, { sm: true, label: false })).join("")}</div>
+  <span class="lbl">Delta · pace verdict</span><div class="row g8">${C.delta(0.08)}${C.delta(-0.03)}${C.delta(-0.05, { invert: true })}${C.deltaText("+$1,530 (+5%)", "ahead")}${C.deltaText("−$710 (−22%)", "behind")}</div>
+  <span class="lbl">Avatar · tooltip mark</span><div class="row g8">${C.avatar("Salma Idris", "lg")}${C.avatar("Omar Haddad")}${C.avatar("Lina Farouk", "sm")}${C.tipIcon("More about this number")}<span class="tooltip" style="position:static"><b>VOC</b> Landing page views out of clicks</span></div></div>`;
+const kpi = `<div class="grid" style="gap:14px;width:100%"><section class="card c6">${C.kpi({ icon: "wallet", label: "Spend", value: "$31,480", delta: C.delta(0.08, { tone: "flat" }), spark: C.spark(CW.series(3, 30, 900, 6, 0.15), "var(--module)", 240, 44), sub: "Yesterday $1,412" })}</section>
+  <section class="card c6">${C.kpi({ icon: "bolt", label: "ROAS", value: "4.19", unit: "×", delta: C.delta(-0.03), spark: C.spark(CW.series(5, 30, 4, -0.01, 0.08), "var(--module)", 240, 44), sub: "Yesterday 4.02×" })}</section></div>`;
+const tbl = C.table({ hover: 1, cols: [
+  { k: "name", label: "Creative", pin: true, th: `<span class="srt">Creative ${I("sort", 11)}</span>`, fmt: (v, r) => r.t ? `<b>Total</b>` : `<div class="name-cell">${C.thumb(r, "sm")}<div><b>${v}</b></div></div>` },
+  { k: "product", label: "Product", fmt: (v, r) => r.t ? "" : `${v} <span class="ar faint" dir="auto">${r.ar}</span>` }, { k: "status", label: "Status", fmt: (v) => v ? C.status(v) : "" }, { k: "rate", label: "Rate", fmt: (v) => v ? C.rate(v) : "" },
+  { k: "spend", label: "Spend", n: true, th: `<span class="srt">Spend ${I("arrowD", 11)}</span>`, cls: "sorted", fmt: (v) => F.usd(v) }, { k: "conversions", label: "Conv.", n: true, fmt: (v) => F.num(v) }, { k: "cpa", label: "CPA", n: true, fmt: (v) => F.usd(v, 2) }, { k: "roas", label: "ROAS", n: true, fmt: (v) => `<b>${v.toFixed(2)}×</b>` } ],
+  rows: creatives.slice(0, 4).map((c) => ({ ...c, ar: (CW.products.find((p) => p.name === c.product) || {}).ar || "" })), total: { t: true, spend: 40910, conversions: 3284, cpa: 12.46, roas: 4.41 } }) + C.pager("Rows 1–4 of 123", 1, 31);
+const dialog = `<div class="modal" style="width:100%"><h3>Move $1,680 to TikTok?</h3><p class="lead" style="font-size:14px">It comes out of the reserve. The plan keeps a note of who moved it.</p><div class="foot-row"><button class="btn quiet">Cancel</button><button class="btn primary">Move money</button></div></div>`;
+const typed = `<div class="modal" style="width:100%"><h3>Delete this campaign?</h3><p class="lead" style="font-size:14px">3 ad sets and 412 records go with it. The creatives stay.</p><div style="margin-top:14px">${C.check("I understand this cannot be undone", true)}</div><div class="field" style="margin-top:12px"><label>Type the name to confirm</label><div class="input"><span class="ph">TT | Sales | Burner | Dec</span></div></div><div class="foot-row"><button class="btn quiet">Cancel</button><button class="btn danger" disabled>Delete</button></div></div>`;
+const sheetV = `<div class="sheet" style="width:100%;height:300px;position:relative;top:auto;right:auto;bottom:auto"><div class="sheet-head"><h3>Move money</h3><span class="right"><a class="iconbtn flat sm">${I("x", 15)}</a></span></div><div class="sheet-body col">${C.field("From", `<div class="select">Reserve · $1,780 left</div>`)}${C.field("To", `<div class="select">TikTok</div>`)}${C.field("Amount", `<div class="input"><span class="tn">1,680</span><span class="unit">USD</span></div>`)}</div></div>`;
+const fb = `<div class="comp"><span class="lbl">Callout</span>${C.callout("", "Snapchat uploads are 2 days behind", "Its days show as not reported until then.", `<button class="btn sm">Upload</button>`)}${C.callout("info", "Changes stay a private trial until you apply them")}${C.callout("bad", "The file was not imported", "Row 14: creative name not found (E021).")}${C.callout("ok", "412 records imported")}
+  <span class="lbl">Toast · pill, top centre</span><div class="row g8"><div class="toast"><span class="ic">${I("check", 14)}</span>Saved</div><div class="toast"><span class="ic info">${I("undo", 14)}</span>Excluded<span class="ring">8 s</span><button>Undo</button></div></div>
+  <span class="lbl">Popover · tooltip</span><div class="row top g16"><div class="pop" style="width:200px"><div class="menu-item">${I("edit", 15)} Rename</div><div class="menu-item">${I("copy", 15)} Duplicate</div><div class="menu-item danger">${I("trash", 15)} Delete</div></div><span class="tooltip" style="position:static"><b>Dec 16</b> TikTok $548 · Instagram $285</span></div></div>`;
+const emptySk = `<div class="grid" style="gap:14px;width:100%"><div class="c6 card"><div class="empty" style="padding:14px"><span class="art">${I("sparkle", 28)}</span><h4>No saved views yet</h4><p>Set the filters you like, then save them.</p><button class="btn sm soft">Save this view</button></div></div>
+  <div class="c6 card col"><div class="sk" style="height:12px;width:40%"></div><div class="sk" style="height:30px;width:70%"></div><div class="sk" style="height:60px"></div><div class="row g8"><div class="sk" style="height:32px;width:32px;border-radius:99px"></div><div class="sk grow" style="height:12px"></div></div></div></div>`;
+const cmt = `<div class="col g16" style="width:100%">${comments.slice(0, 2).map((m) => `<div class="cmt ${m.reply ? "reply" : ""}">${C.avatar(m.who, m.reply ? "sm" : "")}<div class="bub"><div><span class="who">${m.who}</span><span class="at">${m.at}</span></div><div style="margin-top:3px">${m.text.replace(/@(\w+)/g, '<span class="mention">@$1</span>')}</div><div class="acts">${m.reactions ? `<span class="chip mod">${m.reactions}</span>` : ""}<span>Reply</span></div></div></div>`).join("")}<div class="composer"><div class="ph">Write a comment… use @ to mention</div></div></div>`;
+
+const lineS = [{ name: "TikTok", color: C.pcolor("tiktok"), data: CW.series(31, 14, 440, 4, 0.14) }, { name: "Instagram", color: C.pcolor("instagram"), data: CW.series(32, 14, 270, 1, 0.14) }];
+const charts = [
+  ["v6", "Line", "2.5px, smooth, no fill", C.legend(lineS.map((s) => ({ label: s.name, color: s.color }))) + C.line({ series: lineS, labels: days, w: 560, h: 220, area: false, fmt: (v) => "$" + C.short(v) })],
+  ["v6", "Area, with tooltip and axis", "gradient fill, dashed grid, rounded tooltip card", C.line({ series: [{ name: "Revenue", color: "var(--m-store)", data: CW.series(8, 14, 19000, 300, 0.12) }], labels: days, w: 560, h: 240, area: "all", tip: 9, fmt: (v) => C.short(v), tipFmt: (v) => F.num(v) + " SAR" })],
+  ["v4", "Bars", "rounded tops", C.bars({ items: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => ({ label: d, value: [310, 280, 295, 340, 420, 465, 390][i] })), w: 360, h: 200 })],
+  ["v4", "Stacked bar", "", `<div class="col g8" style="width:100%">${[["Overall", 68, 19, 13], ["TikTok", 88, 4, 8], ["Facebook", 52, 33, 15]].map((r) => `<div class="stackrow"><span>${r[0]}</span>${C.stack([{ label: "Video", value: r[1], color: "var(--s1)" }, { label: "Image", value: r[2], color: "var(--s6)" }, { label: "Slides", value: r[3], color: "var(--s3)" }], 16)}<span class="tn muted">${r[1]}%</span></div>`).join("")}${C.legend([{ label: "Video", color: "var(--s1)" }, { label: "Image", color: "var(--s6)" }, { label: "Slides", color: "var(--s3)" }], true)}</div>`],
+  ["v4", "Donut · legend pills", "", `<div class="row g16">${C.donut({ parts: [{ label: "A", value: 37, color: "var(--s1)" }, { label: "B", value: 31, color: "var(--s4)" }, { label: "C", value: 21, color: "var(--s2)" }, { label: "D", value: 11, color: "var(--s3)" }], center: `<b class="tn" style="font-size:20px;font-weight:800">$31.5k</b>` })}<div class="col g8">${C.legend([{ label: "Smart Burner", color: "var(--s1)", value: "37%" }, { label: "Royal Oud", color: "var(--s4)", value: "31%" }, { label: "Night Musk", color: "var(--s2)", value: "21%" }])}</div></div>`],
+  ["v6", "Pace bar", "track = plan · fill = spent · dot = expected today · stripes = projected", `<div style="width:100%"><div class="row between"><b>Ahead</b>${C.deltaText("+$1,530 (+5%)", "ahead")}</div>${C.pace({ plan: 39480, actual: 31480, expected: 29950, projected: 41300, tone: "ahead" })}<div class="row between" style="margin-top:14px"><b>Behind</b>${C.deltaText("−$710 (−22%)", "behind")}</div>${C.pace({ plan: 4200, actual: 2480, expected: 3190, projected: 3200, tone: "behind" })}<div class="pace-legend" style="margin-top:8px"><span>Ahead is blue, behind is amber. Never green or red.</span></div></div>`],
+  ["v6", "Sparkline", "in KPI cards and table cells", `<div class="row g24">${C.spark(CW.series(1, 30, 10, 0.1, 0.15), "var(--good)", 150, 44)}${C.spark(CW.series(2, 30, 10, -0.1, 0.15), "var(--bad)", 150, 44)}${C.spark(CW.series(4, 30, 10, 0.02, 0.1), "var(--module)", 150, 44, false)}</div>`],
+  ["v6", "Bubble", "x = spend, y = ROAS, size = conversions", C.bubble({ items: creatives.slice(0, 8).map((c, i) => ({ label: c.name.split("_")[0], x: c.spend, y: c.roas, r: 8 + Math.sqrt(c.conversions) / 2.4, color: `var(--s${(i % 5) + 1})` })), w: 560, h: 260, xfmt: (v) => "$" + C.short(v), yfmt: (v) => v.toFixed(1) + "×", ref: { y: 4, label: "Good from 4×" }, xlabel: "Spend", ylabel: "ROAS" })],
+  ["v6", "Funnel", "honest bar lengths, % lost between steps", C.funnel({ steps: [["Impressions", 4910000], ["Clicks", 94300], ["Landing page views", 66950], ["Add to cart", 9120], ["Purchases", 2189]] })],
+  ["v6", "Heat grid", "weekday × hour", C.heat({ rows: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], cols: ["0", "3", "6", "9", "12", "15", "18", "21"], values: Array.from({ length: 7 }, (_, r) => Array.from({ length: 8 }, (_, c) => Math.min(1, Math.max(0.04, (c > 4 ? 0.55 : 0.2) + (r > 3 ? 0.25 : 0) + ((r * 7 + c * 3) % 5) / 14 - (c < 2 ? 0.15 : 0))))), color: "var(--m-store)" })],
+  ["v6", "Walk chart", "plan → actual", C.walk({ steps: CW.pricing.results.walk, w: 560, h: 260, fmt: (v) => C.short(v) })],
+];
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Design system</h1><div class="sub">Approach C · Studio. One sheet for the logo, colour, type, space, every component and every chart.</div></div>
+  <div class="actions"><a class="btn" href="?theme=light">${I("sun", 15)} Light</a><a class="btn" href="?theme=dark">${I("moon", 15)} Dark</a></div></div>
+
+<section class="card"><div class="eyebrow">Principles</div>
+  <p class="lead" style="margin-top:8px"><b>Soft, roomy, one colour per place.</b> Every module owns one accent, so the colour tells you where you are before you read.
+  Numbers live in cards with one job each; tables sit in cards too, with no vertical lines and rows of about 52px.
+  The menu is a dock at the bottom centre, so the whole width belongs to the data.
+  Colour carries meaning only where it must: good and bad for results, <b class="ahead">blue</b> and <b class="behind">amber</b> for pace. A sign, a colour or a position speaks before a label does.</p></section>
+
+<div class="section-title">Logo <small>violet rounded square, a white four-point sparkle, the word “wizard” at weight 800</small></div>
+<div class="vgrid">
+  <div class="v6">${logoPanel("l", "On light")}</div><div class="v6">${logoPanel("d", "On dark")}</div>
+  <div class="v12 card"><div class="row wrap g24"><div><div class="eyebrow" style="margin-bottom:8px">Mark</div><div class="logo">${C.logo(56, false)}</div></div><div><div class="eyebrow" style="margin-bottom:8px">Wordmark</div><div class="logo" style="font-size:34px">wizard</div></div>
+    <div><div class="eyebrow" style="margin-bottom:8px">Tab icon</div><div style="background:var(--card-3);padding:10px 12px 0;border-radius:14px"><span class="browsertab">${C.logo(16, false)} Sidra · Ads · Wizard <span class="faint">${I("x", 12)}</span></span></div></div>
+    <div class="muted" style="max-width:300px;font-size:13px">Clear space is half the mark on every side. Under 24px the mark goes alone. The mark is never recoloured to a module colour.</div></div></div>
+</div>
+
+<div class="section-title">Colour <small>every token in both themes, light on the left, dark on the right</small></div>
+<section class="card">${colours.map((g) => group(...g)).join("")}</section>
+
+<div class="section-title">Type <small>Plus Jakarta Sans for Latin, Tajawal for Arabic</small></div>
+<div class="vgrid">
+  <div class="v7">${V("Scale", "", `<div class="tsc"><small>Display · 38 / 800</small><span style="font-size:38px;font-weight:800;letter-spacing:-.035em;line-height:1.05" class="tn">$31,480</span><small>Page title · 28 / 800</small><span style="font-size:28px;font-weight:800;letter-spacing:-.03em">Ads overview</span><small>Section · 20 / 800</small><span style="font-size:20px;font-weight:800;letter-spacing:-.02em">What changed</span><small>Card title · 16 / 800</small><span style="font-size:16px;font-weight:800">Spend over time</span><small>Body · 14 / 500</small><span>The performance of every creative, across all platforms.</span><small>Small · 12.5 / 600</small><span class="muted" style="font-size:12.5px;font-weight:600">Expected by now $29,950</span><small>Eyebrow · 11.5 / 800</small><span class="eyebrow">Needs attention</span></div>`, "plain")}</div>
+  <div class="v5">${V("Arabic · figures", "", `<div class="col g16" style="width:100%"><div><div class="ar" dir="auto" style="font-size:26px;font-weight:800">بخور العود الملكي</div><div class="ar muted" dir="auto" style="font-size:15px">مبخرة ذكية · عطر مسك الليل · طقم الضيافة · معطر المفارش</div><div class="faint" style="font-size:12px;margin-top:4px">Tajawal 500 / 700 / 800, set with dir="auto", one step larger than the Latin beside it.</div></div>
+    <table class="tbl compact"><thead><tr><th>Figures in tables</th><th class="n">Spend</th><th class="n">ROAS</th></tr></thead><tbody><tr><td>Tabular, right-aligned</td><td class="n">$14,560.00</td><td class="n">4.62×</td></tr><tr><td>Same width per digit</td><td class="n">$1,111.10</td><td class="n">11.08×</td></tr><tr><td>Nothing to show</td><td class="n">—</td><td class="n">—</td></tr></tbody></table></div>`, "plain")}</div>
+</div>
+
+<div class="section-title">Space, radius, elevation, grid</div>
+<div class="vgrid">
+  <div class="v6">${V("Spacing scale", "steps of 4", `<div class="spc">${[4, 8, 12, 16, 20, 24, 32, 48].map((s) => `<div><i style="width:${s}px"></i>${s}</div>`).join("")}</div><div class="faint" style="font-size:12px;margin-top:14px;text-align:center">Card padding 22 · gap between cards 20 · page gutter 32 (14 on a phone)</div>`)}</div>
+  <div class="v6">${V("Radius", "", `<div class="rad"><div style="border-radius:8px">8 · chips</div><div style="border-radius:12px">12 · buttons</div><div style="border-radius:20px">20 · cards</div><div style="border-radius:28px">28 · dialogs</div><div style="border-radius:99px">pill</div></div>`)}</div>
+  <div class="v6">${V("Elevation", "three soft shadows", `<div class="elev"><div style="box-shadow:var(--sh-1)">1 · cards</div><div style="box-shadow:var(--sh-2)">2 · popovers</div><div style="box-shadow:var(--sh-3)">3 · dock, dialogs</div></div>`)}</div>
+  <div class="v6">${V("Page grid", "12 columns · 20 gap · 32 gutter · 1440 wide", `<div class="gridshow">${Array(12).fill("<i></i>").join("")}</div><div class="gridshow" style="margin-top:8px"><i style="grid-column:span 8"></i><i style="grid-column:span 4"></i></div>`)}</div>
+</div>
+
+<div class="section-title">Components</div>
+<div class="vgrid">
+  <div class="v6">${V("Buttons", "primary, secondary, quiet, danger, icon, disabled", buttons, "plain")}</div>
+  <div class="v6">${V("Choices", "checkbox, switch, radio, segmented, tabs", choices, "plain")}</div>
+  <div class="v6">${V("Inputs", "input, unit input, select, search select", inputs, "plain")}</div>
+  <div class="v6">${V("Filters", "date range, filter button and tags, saved views", filters, "plain")}</div>
+  <div class="v8">${V("Small parts", "chip, status dot, platform mark, Rate badge, stars, avatar, tooltip", smalls, "plain")}</div>
+  <div class="v4">${V("Column picker", "drag to reorder, the name stays pinned", colpick)}</div>
+  <div class="v12">${V("KPI tile", "tinted icon bubble, big number, delta pill, small area chart", kpi)}</div>
+  <div class="v12">${V("Table", "in a card, no vertical lines, pinned column, hovered row as a rounded bar, Total as a tinted footer bar, sort, pager", `<div style="width:100%">${tbl}</div>`, "plain")}</div>
+  <div class="v4">${V("Dialog", "radius 28", dialog)}</div>
+  <div class="v4">${V("Typed-name confirm", "", typed)}</div>
+  <div class="v4">${V("Sheet", "floats 12px inside the edge, radius 24", sheetV)}</div>
+  <div class="v6">${V("Callout, toast, popover, tooltip", "", fb, "plain")}</div>
+  <div class="v6"><div class="col" style="gap:var(--gap);height:100%">${V("Empty state · skeleton", "", emptySk)}${V("Comment", "", cmt, "plain")}</div></div>
+</div>
+
+<div class="section-title">Charts <small>smooth 2.5px curves, gradient fills, rounded bars, legend pills, rounded tooltip card</small></div>
+<div class="vgrid">${charts.map((c) => `<div class="${c[0]}">${V(c[1], c[2], `<div style="width:100%">${c[3]}</div>`, "plain")}</div>`).join("")}</div>
+<div class="foot">Approach C · Studio · design system</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

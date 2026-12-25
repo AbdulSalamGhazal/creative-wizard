@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Store · Orders · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .salla { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; color: var(--ink-2); padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .salla .live { width: 7px; height: 7px; border-radius: 50%; background: var(--good); display: inline-block; margin-right: 6px; }
+  .totals { display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: baseline; padding: 14px 0 12px; font-size: 13px; color: var(--ink-2); }
+  .totals b { font: 500 21px/1 var(--serif); color: var(--ink); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .ost { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; }
+  .ost i { width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--ink-3)); }
+  tr.open td { background: var(--raised); } tr.open td.pin { box-shadow: inset 2px 0 0 var(--ink); }
+  .items td { padding: 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 13px; }
+  .items td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+  .items s { color: var(--ink-3); font-size: 12px; margin-right: 4px; }
+  .otabs { overflow-x: auto; scrollbar-width: none; } .otabs button { white-space: nowrap; }
+</style>
+</head>
+<body data-page="15-store-orders">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt, O = CW.orders;
+const SC = { "In progress": "var(--ahead)", "On the way": "var(--behind)", "Delivered": "var(--good)", "Cancelled": "var(--bad)", "Refunded": "var(--bad)", "Awaiting payment": "var(--ink-3)" };
+const ost = s => `<span class="ost" style="--c:${SC[s] || "var(--line-2)"}"><i></i>${s}</span>`;
+const sar = v => `${F.num(v)} <span class="faint" style="font-size:11px">SAR</span>`;
+const o = O[0];
+const lines = [["بخور العود الملكي", "OUD-ROYAL-50", 2, 149, 169, 38], ["معطر المفارش", "MIST-LINEN-250", 1, 95, null, 19]];
+const others = [["#46902", "2026-11-28", 318, "Delivered"], ["#44117", "2026-10-09", 149, "Delivered"], ["#41760", "2026-08-21", 264, "Refunded"]];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Orders</h1><p class="standing">Every order from Salla as it arrives, in riyals. ${F.num(CW.orderStages[0][1])} orders in the last 30 days; 85% of the settled ones were delivered.</p></div>
+  <div class="actions"><button class="btn">${A.icon("download", 14)}CSV</button><a class="btn primary" href="#" title="Upload a file; its history, undo, delete and field settings are in there">${A.icon("upload", 14)}Upload</a></div>
+</header>
+<div class="salla"><span style="color:var(--ink)"><span class="live"></span>Salla connected</span><span>last order <b style="font-weight:500;color:var(--ink)">4 min ago</b></span><span><b style="font-weight:500;color:var(--ink)" class="tn">71</b> orders today</span>
+  <span class="tone-behind" style="display:inline-flex;gap:6px;align-items:center">${A.icon("alert", 13)}Shown when late: “No order for 3 hours, the feed may be down”</span><span class="sp"></span><a class="link muted phone-hide" href="#">Upload history and field settings</a></div>
+
+<div class="margin-layout">
+<div class="main">
+  ${A.toolbar({ filters: 2, tags: [["Payment", "COD"], ["UTM source", "TikTok, Instagram"]],
+    extra: `<span class="searchfield">${A.icon("search", 14)}<input class="input" placeholder="Order no., customer, phone, email, coupon, tracking" style="min-width:300px"></span>` })}
+  <div class="row fw" style="gap:6px;padding:0 0 10px;font-size:12px"><span class="label">Filter by</span>${["Payment method", "COD / prepaid", "UTM source", "Channel", "Product", "Coupon", "Offer", "Country"].map((f, i) => `<button class="tag ${i === 1 || i === 2 ? "" : "dashed"}">${f}${A.icon("down", 10)}</button>`).join("")}</div>
+  <div class="tabs otabs">${CW.orderStages.map((s, i) => `<button class="${i === 0 ? "on" : ""}">${s[0]} <span class="count">${F.num(s[1])}</span></button>`).join("")}</div>
+  <div class="totals"><span><b>${F.num(412)}</b>orders</span><span><b>${F.num(128940)} <small style="font:400 12px var(--sans);color:var(--ink-3)">SAR</small></b>revenue</span><span><b>313 <small style="font:400 12px var(--sans);color:var(--ink-3)">SAR</small></b>average order</span><span><b>71%</b>delivery rate <span class="infotip" title="Delivered ÷ orders that reached an end: delivered, cancelled or refunded">i</span></span><span class="sp"></span><span class="faint">follows the filters</span></div>
+
+  <div class="tbl-meta" style="padding-top:0"><span>Sorted by date, newest first</span><span class="sp"></span><button class="btn sm">${A.icon("columns", 13)}Columns <span class="faint">8 of 21</span></button></div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th class="pin">Order</th><th class="sorted">Date and time</th><th class="num">Total</th><th>Products</th><th>Status</th><th>Payment</th><th>City</th><th>Coupon</th></tr></thead>
+    <tbody>${O.map((r, i) => `<tr class="${i === 0 ? "open" : ""}"><td class="pin"><a class="name link tn" href="#">${r.no}</a></td><td class="tn muted" style="white-space:nowrap">${r.at}</td><td class="num">${sar(r.total)}</td>
+      <td class="ar" dir="auto" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.items}</td><td>${ost(r.status)}</td><td style="white-space:nowrap">${r.pay}${r.cod ? ` <span class="chip warn">COD</span>` : ""}</td><td class="ar" dir="auto">${r.city}</td><td class="tn ${r.coupon === "—" ? "faint" : ""}">${r.coupon}</td></tr>`).join("")}</tbody>
+  </table></div>
+  <div class="tbl-meta"><span>1–${O.length} of 412</span><span class="sp"></span><select class="select sm inline"><option>50 per page</option><option>100 per page</option></select>
+    <span class="pager"><button disabled>${A.icon("left", 13)}</button><button class="on">1</button><button>2</button><button>3</button><span>…</span><button>9</button><button>${A.icon("right", 13)}</button></span></div>
+</div>
+
+<aside class="margin-col">
+  <div class="row"><span class="eyebrow" style="margin:0">Order</span><span class="sp"></span><button class="btn icon sm quiet" title="Previous order">${A.icon("left", 13)}</button><button class="btn icon sm quiet" title="Next order">${A.icon("right", 13)}</button><button class="btn icon sm quiet" title="Close">${A.icon("x", 13)}</button></div>
+  <div class="row" style="margin-top:4px"><h3 class="tn">${o.no}</h3><span class="sp"></span>${ost(o.status)}</div>
+  <div class="faint tn" style="font-size:12px">${o.at} · from the Salla feed</div>
+
+  <table class="items" style="width:100%;border-collapse:collapse;margin-top:14px;border-top:1px solid var(--ink)">
+    ${lines.map(l => `<tr><td><span class="ar" dir="auto" style="display:block">${l[0]}</span><span class="faint tn" style="font-size:11px">${l[1]} · cost ${l[5]} each</span></td><td class="num muted">× ${l[2]}</td><td class="num">${l[4] ? `<s>${l[4]}</s>` : ""}${l[3]}</td><td class="num">${l[2] * l[3]}</td></tr>`).join("")}
+  </table>
+  <div class="kv"><span>Products</span><span class="tn">393 SAR</span></div>
+  <div class="kv"><span>Discount · ${o.coupon}</span><span class="tn">−39 SAR</span></div>
+  <div class="kv"><span>Offer · 2 for less</span><span class="tn">−0 SAR</span></div>
+  <div class="kv"><span>Shipping</span><span class="tn">25 SAR</span></div>
+  <div class="kv"><span>Payment fee</span><span class="tn">2 SAR</span></div>
+  <div class="kv"><span>VAT (in the prices)</span><span class="tn">58 SAR</span></div>
+  <div class="kv total"><span>Total paid</span><span class="tn">381 SAR</span></div>
+  <div class="kv"><span>Product cost</span><span class="tn">−95 SAR</span></div>
+  <div class="kv total"><span>Gross profit</span><span class="tn" style="color:var(--good)">228 SAR · 60%</span></div>
+
+  <div class="eyebrow" style="margin-top:20px">Customer and delivery</div>
+  <dl class="dl" style="font-size:13px">
+    <dt>Customer</dt><dd>${o.customer} <span class="faint">· 4th order</span></dd>
+    <dt>City</dt><dd><span class="ar" dir="auto">${o.city}</span> <span class="faint">· Saudi Arabia</span></dd>
+    <dt>Payment</dt><dd>${o.pay} <span class="faint">· prepaid</span></dd>
+    <dt>Coupon</dt><dd class="tn">${o.coupon}</dd>
+    <dt>Shipping</dt><dd>SMSA <a class="link tn" href="#">SM-0048213-KSA</a></dd>
+    <dt>UTM source</dt><dd>${A.plat("tiktok")} <span class="faint tn">tiktok / paid / burner_dec</span></dd>
+    <dt>Channel</dt><dd>${o.channel}</dd>
+  </dl>
+
+  <div class="eyebrow" style="margin-top:20px">This customer's other orders</div>
+  ${others.map(r => `<div class="kv"><span><a class="link tn" href="#">${r[0]}</a> <span class="faint tn">${r[1]}</span></span><span>${ost(r[3])}</span><span class="tn" style="color:var(--ink);width:64px;text-align:right">${r[2]} SAR</span></div>`).join("")}
+  <div class="kv total"><span>4 orders</span><span class="tn">1,112 SAR</span></div>
+</aside>
+</div>`;
+})();
+</script>
+</body>
+</html>

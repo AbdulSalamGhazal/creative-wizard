@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ads · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  #grid { flex: 1; min-height: 0; position: relative; display: flex; }
+  #grid .tbl-wrap { flex: 1; }
+  #colpick { position: absolute; top: 4px; right: 10px; width: 260px; z-index: 6; }
+  .blkh { display: flex; align-items: center; gap: 6px; }
+  .blkh .mv { margin-left: auto; display: flex; gap: 2px; color: var(--ink-3); }
+  .blkh .mv button { width: 16px; height: 16px; padding: 0; background: none; border: 0; color: inherit; display: grid; place-items: center; }
+  .blkh .mv button:hover { color: var(--acc); }
+  .blkh .mv .ico { width: 11px; height: 11px; }
+  @media (max-width: 760px) { #colpick { display: none; } #grid { height: 70vh; } }
+</style>
+</head>
+<body data-page="04-ads">
+<main id="main" class="fixed"></main>
+<script>
+{
+const PL = ["instagram", "facebook", "tiktok", "snapchat"], LBL = Object.fromEntries(CW.platforms.map(p => [p.key, p.label]));
+const M = [["rate", "Rate"], ["spend", "Spend"], ["impr", "Impr."], ["clicks", "Clicks"], ["conv", "Conv."], ["ctr", "CTR"], ["cpm", "CPM"], ["cpc", "CPC"], ["cpa", "CPA"], ["roas", "ROAS"], ["hook", "Hook"], ["hold", "Hold"], ["comp", "Compl."], ["lpv", "LPV"], ["voc", "VOC"], ["cvr", "CvR"]];
+const rnd = CW.rng(7);
+// Derive the full metric set of a block from the four facts data.js carries (spend, ROAS, CTR, CPA).
+function block(p, video, scale) {
+  if (!p) return null;
+  const spend = p[0] * (scale || 1), cpm = 5 + rnd() * 3, impr = spend / cpm * 1000, clicks = impr * p[2], conv = spend / p[3], lpv = clicks * (0.62 + rnd() * 0.16);
+  return { spend, impr, clicks, conv, rev: spend * p[1], lpv, hookN: video ? impr * (0.24 + rnd() * 0.16) : null, holdN: video ? impr * (0.07 + rnd() * 0.06) : null, compN: video ? impr * (0.02 + rnd() * 0.03) : null };
+}
+const sum = (bs) => { const t = { spend: 0, impr: 0, clicks: 0, conv: 0, rev: 0, lpv: 0, hookN: 0, holdN: 0, compN: 0, vImpr: 0 }; bs.filter(Boolean).forEach(b => { for (const k in t) if (k !== "vImpr") t[k] += b[k] || 0; if (b.hookN != null) t.vImpr += b.impr; }); return t; };
+const rateOf = (b) => b.spend < 300 ? "Not rated" : b.rev / b.spend >= 4 ? "Good" : b.rev / b.spend >= 2 ? "Decent" : "Bad";
+const fin = (b, st) => b && b.spend ? { st, rate: rateOf(b), spend: b.spend, impr: b.impr, clicks: b.clicks, conv: b.conv, ctr: b.clicks / b.impr, cpm: b.spend / b.impr * 1000, cpc: b.spend / b.clicks, cpa: b.spend / b.conv, roas: b.rev / b.spend, hook: b.hookN != null && (b.vImpr ?? b.impr) ? b.hookN / (b.vImpr ?? b.impr) : null, hold: b.holdN != null && (b.vImpr ?? b.impr) ? b.holdN / (b.vImpr ?? b.impr) : null, comp: b.compN != null && (b.vImpr ?? b.impr) ? b.compN / (b.vImpr ?? b.impr) : null, lpv: b.lpv, voc: b.lpv / b.clicks, cvr: b.conv / b.lpv } : null;
+const people = ["Lina Farouk", "Omar Haddad", "Lina Farouk", "Salma Idris"];
+const rows = CW.creatives.map((c, i) => {
+  const raw = Object.fromEntries(PL.map(k => [k, block(c.plats[k], c.type === "video")]));
+  const r = { c, by: people[i % 4], raw, tot: fin(sum(PL.map(k => raw[k])), c.status) };
+  PL.forEach(k => r[k] = fin(raw[k], c.status === "active" && k === "snapchat" && i % 3 === 0 ? "paused" : c.status));
+  return r;
+});
+const totals = Object.fromEntries(PL.map(k => [k, fin(sum(rows.map(r => r.raw[k])), null)]));
+totals.tot = fin(sum(rows.flatMap(r => PL.map(k => r.raw[k]))), null);
+const maxSpend = Object.fromEntries([...PL, "tot"].map(k => [k, Math.max(...rows.map(r => r[k] ? r[k].spend : 0))]));
+
+const F = { rate: v => B.rate(v), spend: v => B.usd(v), impr: v => B.num(v), clicks: v => B.num(v), conv: v => B.num(v), ctr: v => B.pct(v, 2), cpm: v => B.usd(v, 2), cpc: v => B.usd(v, 2), cpa: v => B.usd(v, 2), roas: v => B.x(v), hook: v => B.pct(v, 0), hold: v => B.pct(v, 0), comp: v => B.pct(v, 1), lpv: v => B.num(v), voc: v => B.pct(v, 0), cvr: v => B.pct(v, 1) };
+const heat = v => v >= 4.5 ? "h1" : v >= 3.5 ? "h2" : v < 1.8 ? "h5" : v < 2.5 ? "h4" : "";
+const cells = (b, key, foot, withStatus) => {
+  let s = withStatus ? `<td class="blk">${b && b.st ? B.status(b.st) : foot ? "" : `<span class="dim3">—</span>`}</td>` : "";
+  M.forEach(([k], i) => {
+    const first = !withStatus && i === 0;
+    if (!b) { s += `<td class="num ${first ? "blk" : ""}"><span class="dim3">${k === "rate" ? "" : "—"}</span></td>`; return; }
+    const v = b[k];
+    let cls = "num" + (first ? " blk" : ""), st = "";
+    if (k === "rate") { s += `<td class="${first ? "blk" : ""}">${foot ? "" : F.rate(v)}</td>`; return; }
+    if (k === "spend" && !foot) { cls += " barc"; st = `--w:${(v / maxSpend[key] * 100).toFixed(1)};--bar:color-mix(in srgb, ${key === "tot" ? "var(--acc)" : B.pc(key)} 22%, transparent)`; }
+    if (k === "roas" && !foot) cls += " " + heat(v);
+    s += `<td class="${cls}" style="${st}">${v == null ? `<span class="dim3">—</span>` : F[k](v)}</td>`;
+  });
+  return s;
+};
+const meta = (c, by) => `<td>${c.product}</td><td>${c.type}</td><td>${B.stars(c.priority)}</td><td>${c.stage}</td><td class="mono dim">${c.launch}</td><td>${by}</td>`;
+const tr = (r, open) => `<tr class="${open ? "sel" : ""}"><td class="pin"><span class="nm"><span class="tw">${open ? "▾" : "▸"}</span><i class="dot ${r.c.status}" title="${r.c.status}"></i><a class="lnk" href="05-creative.html" title="Open with the same dates">${r.c.name}</a></span></td>${meta(r.c, r.by)}${PL.map(k => cells(r[k], k, false, true)).join("")}${cells(r.tot, "tot", false, false)}</tr>`;
+// One creative opened in place: its days.
+const dayRows = (r) => ["2026-12-24", "2026-12-23", "2026-12-22", "2026-12-21", "2026-12-20"].map((d, i) => {
+  const sc = [0.041, 0.038, 0.035, 0.044, 0.036][i];
+  const raw = Object.fromEntries(PL.map(k => [k, block(r.c.plats[k], r.c.type === "video", sc)]));
+  return `<tr class="sub"><td class="pin mono">${d}</td><td colspan="6" class="dim3 mono" style="font-size:11px">${i === 0 ? "break down by: day ▾ · week · month · ad set" : ""}</td>${PL.map(k => cells(fin(raw[k], null), k, true, true)).join("")}${cells(fin(sum(PL.map(k => raw[k])), null), "tot", true, false)}</tr>`;
+}).join("");
+
+const head = `<tr class="blocks"><th class="pin" rowspan="1"><span class="mono">12 creatives</span></th><th colspan="6">Creative</th>${PL.map((k, i) => `<th class="blk" colspan="${M.length + 1}"><span class="blkh">${B.plat(k)} ${LBL[k]}<span class="mv"><button title="Move block left" ${i === 0 ? "disabled" : ""}>${B.ico("l")}</button><button title="Move block right">${B.ico("r")}</button><button title="Hide block">${B.ico("x")}</button></span></span></th>`).join("")}<th class="blk" colspan="${M.length}"><span class="blkh"><span class="chip acc">Σ</span> Total · all platforms, Google included<span class="mv"><button title="Move block left">${B.ico("l")}</button><button title="Hide the Total block">${B.ico("x")}</button></span></span></th></tr>
+<tr><th class="pin">Creative <span class="so">↑</span></th><th>Product</th><th>Type</th><th>Pri.</th><th>Stage</th><th>Launch date</th><th>Created by</th>${PL.map(k => `<th class="blk">Status</th>` + M.map(([mk, t]) => `<th class="${mk === "rate" ? "" : "num"}">${t}${k === "tiktok" && mk === "roas" ? `<span class="so">↓</span>` : ""}</th>`).join("")).join("")}${M.map(([mk, t], i) => `<th class="${mk === "rate" ? "" : "num"} ${i === 0 ? "blk" : ""}">${t}</th>`).join("")}</tr>`;
+const foot = `<tfoot><tr><td class="pin">TOTAL <span class="dim3 mono" style="font-weight:400;font-size:10.5px">rates from sums</span></td><td colspan="6"></td>${PL.map(k => cells(totals[k], k, true, true)).join("")}${cells(totals.tot, "tot", true, false)}</tr></tfoot>`;
+const table = `<table class="tbl"><thead>${head}</thead><tbody>${rows.map((r, i) => tr(r, i === 1) + (i === 1 ? dayRows(r) : "")).join("")}</tbody>${foot}</table>`;
+
+const picker = `<div class="pop" id="colpick" role="dialog" aria-label="Columns">
+  <div class="pop-h"><span class="lbl">Columns</span><span class="mono dim3" style="font-size:11px">23 of 34 shown</span></div>
+  <div style="padding:6px 8px;border-bottom:1px solid var(--line)"><input class="input" style="width:100%" placeholder="Find a column…"></div>
+  <div class="lbl" style="padding:8px 10px 2px">Creative</div>
+  ${[["Product", 1], ["Type", 1], ["Priority", 1], ["Stage", 1], ["Launch date", 1], ["Created by", 1], ["Angles", 0], ["Notes", 0], ["Thumbnail", 0]].map(c => `<div class="mi"><span class="grip">⋮⋮</span>${B.chk(c[0], c[1])}</div>`).join("")}
+  <div class="lbl" style="padding:8px 10px 2px">In every block</div>
+  ${[["Status · Rate", 1], ["Spend", 1], ["Impressions · Clicks · Conv.", 1], ["CTR · CPM · CPC · CPA", 1], ["ROAS", 1], ["Hook · Hold · Complete", 1], ["LPV · VOC · CvR", 1], ["Revenue", 0], ["Average order", 0]].map(c => `<div class="mi"><span class="grip">⋮⋮</span>${B.chk(c[0], c[1])}</div>`).join("")}
+  <div class="pop-f"><span>drag ⋮⋮ to reorder</span><span class="sp"></span><button class="btn sm quiet">${B.ico("undo")} Reset</button><button class="btn sm primary">Done <span class="kbd">esc</span></button></div>
+</div>`;
+
+document.getElementById("main").innerHTML = `
+<div class="toolbar">
+  <span class="page-t">ADS</span>
+  <span class="seg"><button title="Step back">${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 30 days <span class="mono dim3 hide-phone">Nov 25 – Dec 24</span> ▾</button><button title="Step forward">${B.ico("r")}</button></span>
+  <span class="seg" title="Platforms in the filter">${PL.map(k => `<button class="on">${B.plat(k)}</button>`).join("")}</span>
+  <span class="input hide-phone" style="display:inline-flex;align-items:center;gap:6px;width:170px;color:var(--ink-3)">${B.ico("search")} creative name…</span>
+  <span class="sp"></span>
+  <span class="select hide-phone" title="Saved views: open, save current, make default, delete">${B.ico("save")} View: Winners over $300 ★</span>
+  <button class="btn">${B.ico("cols")}<span class="hide-phone"> Columns</span></button>
+  <button class="btn" title="Download the table as CSV, Rate included">${B.ico("down")}<span class="hide-phone"> CSV</span></button>
+  <a class="btn primary" href="11-upload.html">${B.ico("up")} Upload</a>
+</div>
+<div class="toolbar">
+  <span class="qbar"><span class="mono dim3">›</span>${B.tok("status", "active, new")}${B.tok("rate", "Good, Decent")}${B.tok("", "roas>=2 AND spend>=300", "rule")}<i class="caret"></i></span>
+  <button class="btn">${B.ico("filter")} Filters <span class="kbd">3</span></button>
+  <button class="btn quiet hide-phone">Clear</button>
+  <span class="sep hide-phone"></span>
+  <span class="lbl hide-phone" title="Judge status, Rate and number rules on the total or on one platform">Judge on</span><span class="select hide-phone">Total</span>
+  <span class="sep hide-phone"></span>
+  <span class="lbl hide-phone">Blocks</span>
+  <span class="seg sm hide-phone">${PL.map(k => `<button class="on">${CW.platforms.find(p => p.key === k).short}</button>`).join("")}<button class="on">Σ Total</button></span>
+  ${B.sw("Excluded", false)}
+</div>
+<div id="grid"><div class="tbl-wrap">${table}</div>${picker}</div>
+<div class="pager"><span>12 creatives · 5 rows of days open</span><span class="hide-phone">sorted by TikTok ROAS ↓ · click any header to sort</span><span class="sp"></span><span class="hide-phone">drag a header edge to resize</span><span>scroll → for Facebook, TikTok, Snapchat, Total</span></div>`;
+}
+</script>
+</body>
+</html>

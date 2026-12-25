@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .two { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); column-gap: 40px; align-items: start; }
+  .editor { border-left: 1px solid var(--ink); padding-left: 32px; }
+  .editor .who { display: flex; gap: 16px; align-items: center; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+  .editor .who h2 { font: 500 28px/1.1 var(--serif); letter-spacing: -.01em; }
+  .esec { padding: 20px 0; border-bottom: 1px solid var(--line); } .esec > .eyebrow { margin-bottom: 12px; }
+  .roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line-2); border-radius: var(--r2); }
+  .roles > div { padding: 12px 14px; border-left: 1px solid var(--line); cursor: pointer; } .roles > div:first-child { border-left: 0; }
+  .roles > div.on { box-shadow: inset 0 3px 0 var(--ink); background: var(--raised); }
+  .roles b { font: 500 18px/1.2 var(--serif); display: block; } .roles p { font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+  .pg { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 20px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .pg:first-of-type { border-top: 0; padding-top: 2px; }
+  .pg h4 { font: 500 17px/1.2 var(--serif); } .pg h4 + span { font-size: 12px; color: var(--ink-3); display: block; margin-top: 3px; }
+  .pg .sub { font: 600 10px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 8px; }
+  .pg .checks { display: flex; flex-wrap: wrap; gap: 7px 20px; } .pg .checks.col { display: grid; grid-template-columns: 1fr 1fr; }
+  .pg .check { font-size: 13px; }
+  .why { font-size: 11px; color: var(--ink-3); margin-left: 4px; font-style: italic; white-space: nowrap; } .pg .why { display: block; margin: 1px 0 0 24px; }
+  tr.sel td { background: var(--raised); } tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
+  .sec-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+  .sec-actions p { font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+  .invite { margin-top: 34px; border-top: 1px solid var(--ink); padding-top: 16px; }
+  .pw { display: flex; align-items: center; gap: 10px; border: 1px dashed var(--ink-2); border-radius: var(--r2); padding: 9px 12px; font: 500 15px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .04em; background: var(--raised); }
+  @media (max-width: 1100px) { .two { grid-template-columns: 1fr; } .editor { border-left: 0; padding-left: 0; margin-top: 30px; border-top: 1px solid var(--ink); padding-top: 22px; } }
+  @media (max-width: 860px) { .roles, .sec-actions { grid-template-columns: 1fr 1fr; } .pg { grid-template-columns: 1fr; row-gap: 8px; } .pg .checks.col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="20-team">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const T = CW.team, G = CW.permissionGroups;
+// Lina Farouk (Custom): what she holds. Everything else is off.
+const opens = ["Overview", "Library", "Ads", "Campaigns and ad sets", "Canvas", "Funnel", "Landing pages", "Orders", "Insights", "Daily"];
+const holds = ["Add creatives", "Edit creatives", "Manage angles", "Manage landing pages", "Exclude records from totals"];
+// What the person editing (shown as a manager who is not an admin) does not hold himself.
+const notMine = ["Delete creatives and their records", "Delete campaigns and ad sets, and their records", "Delete ad records in bulk", "Make live (change the live setup)", "Delete orders in bulk"];
+const sub = { Advertisements: "17 of 26 on", Budget: "1 of 4 on", Store: "2 of 7 on", Pricing: "none", Admin: "none" };
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Team</h1><p class="standing">Who can sign in, which brands they open, and what they may do there. A change takes effect on the person's next click.</p></div>
+  <div class="actions"><button class="btn primary">${A.icon("plus", 14)}Invite</button></div>
+</header>
+<div class="toolbar">
+  <span class="searchfield">${A.icon("search", 14)}<input class="input" placeholder="Search name or email" style="width:240px"></span>
+  ${A.seg(["Active · 4", "Deactivated · 1", "Everyone"], 2)}
+  <select class="select inline"><option>All brands</option>${CW.brands.map(b => `<option>${b.name}</option>`).join("")}</select>
+  <span class="sp"></span><span class="reason">${A.icon("info", 12)}Shown as Omar Haddad sees it: he manages the team without being an admin</span>
+</div>
+
+<div class="two">
+<div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th>Member</th><th>Role</th><th>Brands</th><th>Last sign-in</th></tr></thead>
+    <tbody>${T.map(m => `<tr class="${m.name === "Lina Farouk" ? "sel" : ""} ${m.status === "deactivated" ? "faded" : ""}"><td><span class="row" style="gap:10px">${A.avatar(m.name)}<span class="name">${m.name}${m.name === "Omar Haddad" ? ` <span class="faint" style="font-weight:400">· you</span>` : ""}<small>${m.email}</small></span></span></td>
+      <td>${m.role === "Admin" ? `<span class="chip accent">Admin</span>` : m.role === "Custom" ? `<span class="chip out">One by one</span>` : `<span class="chip">${m.role}</span>`}${m.status === "deactivated" ? ` <span class="chip warn">Deactivated</span>` : ""}</td>
+      <td class="muted" style="font-size:12px">${m.brands}</td><td class="tn muted" style="font-size:12px">${m.last}</td></tr>`).join("")}</tbody>
+  </table></div>
+  <div class="tbl-meta"><span>5 members · 4 active · 1 deactivated</span><span class="sp"></span><span>Removed members keep their name in the history</span></div>
+
+  <div class="invite">
+    <div class="eyebrow">Invite a member</div>
+    <div class="grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px 16px">
+      <div class="field"><label>Name</label><input class="input" value="Reem Aziz"></div>
+      <div class="field"><label>Email</label><input class="input" value="reem@example.com"></div>
+      <div class="field"><label>Role</label><select class="select"><option>Viewer</option><option>Editor</option><option>Admin</option><option>Pick one by one</option></select></div>
+      <div class="field"><label>Brands</label><select class="select"><option>Chosen: Sidra</option><option>Every brand</option></select></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label>First password · shown once</label><div class="pw"><span style="flex:1">tulip-Harbor-4821-kite</span><button class="btn sm">Copy</button></div><span class="help">Wizard sends no email. Pass it on yourself; she is asked to change it at first sign-in.</span></div>
+    <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn quiet">Cancel</button><button class="btn primary">Add Reem</button></div>
+  </div>
+</div>
+
+<div class="editor">
+  <div class="who">${A.avatar("Lina Farouk", "lg")}<div><h2>Lina Farouk</h2><div class="muted" style="font-size:13px;margin-top:3px">lina@example.com · Content creator · last signed in yesterday</div></div><span class="sp"></span><button class="btn sm">${A.icon("camera", 13)}Photo</button><button class="btn icon sm quiet" title="Close">${A.icon("x", 14)}</button></div>
+
+  <div class="esec">
+    <div class="eyebrow">Role</div>
+    <div class="roles">
+      <div title="You are not an admin, so you cannot make one" style="opacity:.5"><b>Admin</b><p>Everything, in every brand, the team and the brands included.</p><span class="why" style="margin:6px 0 0;display:block;white-space:normal">${A.icon("lock", 10)} only an admin can make an admin</span></div>
+      <div><b>Editor</b><p>Opens every page; adds, edits and uploads. Cannot delete records, make a setup live or manage the team.</p></div>
+      <div><b>Viewer</b><p>Opens every page and reads. Changes nothing.</p></div>
+      <div class="on"><b>One by one</b><p>Pick each page and each permission below.</p></div>
+    </div>
+  </div>
+
+  <div class="esec">
+    <div class="row" style="margin-bottom:10px"><span class="eyebrow" style="margin:0">Permissions, grouped like the menu</span><span class="sp"></span><span class="tn muted" style="font-size:12px">15 of 44 on</span><button class="btn sm quiet">Copy from another member ${A.icon("down", 11)}</button></div>
+    ${G.map(g => `<div class="pg"><div><h4>${g.label}</h4><span class="tn">${sub[g.label]}</span></div><div>
+      ${g.open.length ? `<div class="sub">Can open</div><div class="checks" style="margin-bottom:14px">${g.open.map(p => A.check(p, opens.includes(p))).join("")}</div>` : ""}
+      <div class="sub">Can do</div><div class="checks col">${g.perms.map(p => notMine.includes(p) || g.label === "Admin" ? `<span title="You don't hold this permission yourself, so you cannot give it">${A.check(p, "dis")}<span class="why">${A.icon("lock", 10)} you don't hold it</span></span>` : A.check(p, holds.includes(p))).join("")}</div>
+    </div></div>`).join("")}
+    <p class="reason" style="margin-top:6px">${A.icon("info", 12)}A permission you don't hold yourself is greyed and cannot be given. Ask an admin: Salma Idris.</p>
+  </div>
+
+  <div class="esec">
+    <div class="eyebrow">Brand access</div>
+    <div class="row fw" style="gap:20px;margin-bottom:12px"><span class="check radio"><i></i>Every brand, new ones included</span><span class="check radio on"><i></i>Chosen brands</span></div>
+    <div class="row fw" style="gap:8px 22px">${CW.brands.map((b, i) => `<span title="${i === 2 ? "You have no access to this brand, so you cannot give it" : ""}">${A.check(`<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${b.color};margin-right:6px"></i>${b.name}`, i === 0 ? true : i === 2 ? "dis" : false)}${i === 2 ? `<span class="why">${A.icon("lock", 10)} not one of yours</span>` : ""}</span>`).join("")}</div>
+  </div>
+
+  <div class="esec" style="border-bottom:0">
+    <div class="eyebrow">Security</div>
+    <div class="sec-actions">
+      <div><button class="btn sm">${A.icon("key", 13)}Set a new password</button><p>Shown once to copy. Signs her out everywhere.</p></div>
+      <div><button class="btn sm">${A.icon("out", 13)}Sign out everywhere</button><p>Ends every session and connected AI now.</p></div>
+      <div><button class="btn sm">${A.icon("lock", 13)}Deactivate</button><p>She cannot sign in. Can be undone at any time.</p></div>
+      <div><button class="btn sm danger" disabled>${A.icon("trash", 13)}Remove for good</button><p>Only an admin can remove. Her name stays on what she did; her email becomes free.</p></div>
+    </div>
+    <div class="row" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line)"><a class="link" href="21-audit.html">${A.icon("clock", 13)} What she did · 38 entries →</a><span class="sp"></span><span class="chip warn">2 unsaved changes</span><button class="btn quiet">Cancel</button><button class="btn primary">Save Lina's access</button></div>
+  </div>
+</div>
+</div>`;
+})();
+</script>
+</body>
+</html>

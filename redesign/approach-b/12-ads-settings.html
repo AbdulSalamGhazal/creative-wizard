@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ads settings · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  .frm { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .frm .unit { width: 100%; } .frm .unit input { width: 100%; flex: 1; min-width: 0; }
+  .prow { display: grid; grid-template-columns: 150px 96px repeat(3, minmax(0, 1fr)); gap: 0 10px; align-items: center; padding: 5px 10px; border-top: 1px solid var(--line); font-size: 12px; }
+  .prow.h { background: var(--s2); height: 26px; padding-top: 0; padding-bottom: 0; }
+  .prow .unit { height: 22px; width: 100%; } .prow .unit input { width: 100%; min-width: 0; font-size: 11.5px; }
+  .prow.inh .unit { opacity: .45; }
+  .lockd { opacity: .5; pointer-events: none; }
+  .addr { display: grid; grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; align-items: end; }
+  .map { font: 11.5px var(--f-mono); }
+  .map .miss { color: var(--behind); }
+  @media (max-width: 900px) { .frm { grid-template-columns: repeat(2, minmax(0, 1fr)); } .addr { grid-template-columns: 1fr; } #grid { grid-template-columns: minmax(0, 1fr) !important; } }
+</style>
+</head>
+<body data-page="12-ads-settings">
+<main id="main"></main>
+<script>
+{
+const unit = (pre, v, post, w) => `<span class="unit" ${w ? `style="width:${w}px"` : ""}>${pre ? `<span>${pre}</span>` : ""}<input value="${v}">${post ? `<span>${post}</span>` : ""}</span>`;
+const field = (label, body, hint, saved) => `<label class="field"><span class="lbl"><span>${label}</span>${saved ? `<span class="saved">saved ✓</span>` : ""}</span>${body}${hint ? `<span class="hint">${hint}</span>` : ""}</label>`;
+
+// 1 · rate rules
+const own = [["instagram", false, 300, 4, 2], ["facebook", false, 300, 4, 2], ["tiktok", true, 400, 4.5, 2.5], ["snapchat", true, 200, 3, 1.5]];
+const rate = `<div class="pane-b"><div class="frm">
+    ${field("Minimum spend", unit("$", "300"), "below it a creative is “not rated”", true)}
+    ${field("Fair-test window", unit("", "5", "days"), "more than $300 spent within 5 days")}
+    ${field("ROAS for Good", unit("≥", "4.00", "×"), B.rate("Good") + " at or above")}
+    ${field("ROAS for Decent", unit("≥", "2.00", "×"), B.rate("Decent") + " at or above · below is " + B.rate("Bad"))}
+  </div></div>
+  <div class="prow h lbl"><span>Platform</span><span>Own rules</span><span>Min spend</span><span>Good ≥</span><span>Decent ≥</span></div>
+  ${own.map(o => `<div class="prow ${o[1] ? "" : "inh"}"><span class="row">${B.plat(o[0])} ${CW.platforms.find(p => p.key === o[0]).label}</span><span>${B.sw(o[1] ? "own" : "general", o[1])}</span>${unit("$", o[2])}${unit("", o[3].toFixed(2), "×")}${unit("", o[4].toFixed(2), "×")}</div>`).join("")}
+  <div class="prow"><span class="row"><span class="plat off">Σ</span> Combined total</span><span class="mono dim3" style="font-size:11px;grid-column:2 / -1">always judged by the general rule · $300 · 4.00× · 2.00×</span></div>
+  <div class="callout info" style="border-top:1px solid var(--line)">${B.ico("info")}<span>Changing a rule re-rates every creative at once: <b class="mono">7 Good → 6</b>, <b class="mono">4 Decent → 5</b> with the values on screen.</span></div>`;
+
+// 2 · active window
+const win = `<div class="pane-b" style="display:grid;gap:10px">
+  <div class="row wrap">${B.seg(["24 h", "48 h", "72 h", "Custom"], 1)}<span class="lockd">${unit("", "48", "hours", 120)}</span></div>
+  <span class="hint dim" style="font-size:12px">A creative counts as <b>active</b> on a platform when it spent in the last <b class="mono">48 hours</b> of that platform’s own latest uploaded day.</span>
+  <dl class="kv" style="max-width:340px"><dt>Active now</dt><dd>7 creatives</dd><dt>With 24 h</dt><dd>6</dd><dt>With 72 h</dt><dd>8</dd></dl>
+  <div style="border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px">
+    <span class="lbl">Dollar to riyal rate</span>
+    <div class="row wrap"><span class="lockd">${unit("1 USD =", "3.75", "SAR", 190)}</span><button class="btn" disabled>${B.ico("lock")} Edit</button></div>
+    <div class="callout">${B.ico("lock")}<span>You can’t change this. Ask an admin for <b>Manage brands and the active window</b>. Old uploads keep the rate they were uploaded with.</span></div>
+  </div></div>`;
+
+// 3 · exclusion rules
+const rules = [
+  { kind: "Objective", target: "Awareness", note: "Reach campaigns never convert; keep them out of ROAS", rec: 214, spend: 3840, on: true, by: "Omar Haddad", at: "Dec 24" },
+  { kind: "Whole campaign", target: "GG | Search | Brand", note: "Brand search is not a creative test", rec: 96, spend: 1640, on: true, by: "Salma Idris", at: "Nov 30" },
+  { kind: "Ad set", target: "Retarget ATC 14d", note: "—", rec: 41, spend: 1160, on: false, by: "Omar Haddad", at: "Nov 12" },
+  { kind: "Creative", target: "OUD_ramadan_gift_box", note: "Seasonal, wrong price shown", rec: 18, spend: 310, on: true, by: "Lina Farouk", at: "Mar 20" },
+];
+const rtable = B.table([
+  { k: "kind", t: "Kind", f: v => v ? B.chip(v) : "" },
+  { k: "target", t: "Keeps out", pin: true, f: v => `<span class="mono">${v}</span>` },
+  { k: "note", t: "Note", f: v => `<span class="dim trunc" style="display:inline-block;max-width:150px;vertical-align:bottom">${v}</span>` },
+  { k: "rec", t: "Records", num: true, f: v => B.num(v) },
+  { k: "spend", t: "Spend hidden", num: true, bar: true, f: v => B.usd(v) },
+  { k: "on", t: "State", f: (v, r) => r.tot ? "" : v ? B.chip("active", "good") : B.chip("paused", "warn") },
+  { k: "by", t: "Added", f: (v, r) => r.tot ? "" : `${v} <span class="mono dim3">· ${r.at}</span>` },
+  { k: "x", t: "", raw: true, f: (v, r) => r.tot ? "" : `<span class="row" style="gap:2px"><button class="btn sm quiet" title="${r.on ? "Pause: its records come back" : "Restart: sweeps again"}">${r.on ? "Pause" : "Restart"}</button><button class="btn sm quiet icon" title="Edit">${B.ico("edit")}</button><button class="btn sm quiet icon" title="Delete">${B.ico("trash")}</button></span>` },
+], rules, { rowCls: r => r.on ? "" : "faded", total: { tot: 1, kind: "", target: "3 active · 1 paused", note: "", rec: 328, spend: 5790, on: null, by: "", x: "" } });
+const excl = `<div class="pane-b" style="display:grid;gap:10px;border-bottom:1px solid var(--line)">
+    <span class="lbl acc">+ New rule</span>
+    <div class="addr">
+      <label class="field"><span class="lbl">Keep out</span>${B.seg(["Objective", "Whole campaign", "Ad set", "Creative"], 1)}</label>
+      <label class="field"><span class="lbl">Which one</span><span class="select">SNAP | Awareness | Set | Q4</span></label>
+      <label class="field"><span class="lbl">Note</span><input class="input" value="Test budget, not a real campaign"></label>
+    </div>
+    <div class="callout warn">${B.ico("warn")}<span>Hides <b class="mono">214 records</b> · <b class="mono">$3,840</b> of spend from every total, now and in future uploads. It also covers ad sets added to this campaign later. Records someone excluded by hand are not touched.</span><span class="row" style="margin-left:auto;flex:none"><button class="btn quiet">Cancel <span class="kbd">esc</span></button><button class="btn primary">Add rule <span class="kbd">↵</span></button></span></div>
+  </div><div class="tbl-wrap">${rtable}</div>
+  <div class="mono dim3" style="font-size:11px;padding:6px 10px">a record hidden by a rule comes back only through the rule</div>`;
+
+// 4 · column names
+const fields = [["Creative name", "Ad name", "Ad Name"], ["Ad set", "Ad group name", "Adgroup"], ["Date", "By Day", "Date"], ["Spend", "Cost", "Spend"], ["Impressions", "Impressions", ""], ["Clicks", "Clicks (destination)", "Clicks"], ["Conversions", "Total purchase", "Purchases"], ["Revenue", "Total purchase value", ""], ["Video views 2s", "2-second video views", ""], ["Budget", "Ad group budget", ""], ["Currency", "Currency", ""], ["Landing page views", "", ""]];
+const cols = `<div class="toolbar"><span class="seg">${[["instagram", 1], ["facebook", 1], ["tiktok", 1], ["snapchat", 0], ["google", 1]].map((p, i) => `<button class="${i === 2 ? "on" : ""}">${B.plat(p[0])} ${p[1] ? `<span class="good mono" style="font-size:10.5px">ready</span>` : `<span class="behind mono" style="font-size:10.5px">1 missing</span>`}</button>`).join("")}</span><span class="sp"></span><button class="btn" disabled title="Needs: Edit column names">${B.ico("copy")} Copy names from…</button><button class="btn" disabled title="Needs: Edit column names">${B.ico("plus")} Add a name</button></div>
+  <div class="callout">${B.ico("lock")}<span>Read-only for you. Ask an admin for <b>Edit column names</b> to change which file column means what.</span></div>
+  <div class="tbl-wrap">${B.table([
+    { k: 0, t: "Means", pin: true }, { k: 1, t: "Column name in TikTok’s file", raw: true, f: v => v ? `<span class="map">${v}</span>` : `<span class="map miss">not set · optional for TikTok</span>` },
+    { k: 2, t: "Also accepted", raw: true, f: v => v ? `<span class="map dim">${v}</span>` : `<span class="dim3">—</span>` }, { k: 3, t: "", raw: true, f: () => `<button class="btn sm quiet icon" disabled>${B.ico("edit")}</button>` },
+  ], fields)}</div>`;
+
+document.getElementById("main").innerHTML = `
+<div class="toolbar"><span class="page-t">ADS SETTINGS</span><span class="mono dim3" style="font-size:11.5px">the rules that decide how ads are judged · each field saves on its own</span><span class="sp"></span><span class="mono dim" style="font-size:11px">last change Dec 24 · Omar Haddad</span><a class="btn quiet" href="21-audit.html">${B.ico("clock")} History</a></div>
+<div class="tabsbar">${[["Rate rules", "4 rules"], ["Active window", "48 h"], ["Exclusion rules", "3 active"], ["Column names", "4 of 5 ready"]].map((t, i) => `<button class="${i === 0 ? "on" : ""}"><span class="mono dim3">${i + 1}</span> ${t[0]} <span class="n">${t[1]}</span></button>`).join("")}<span class="mono dim3" style="font-size:11px;align-self:center;margin-left:auto;padding:0 10px">all four tiled at this width · a tab jumps to its pane</span></div>
+<div class="tiles" id="grid" style="grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)">
+  ${B.pane("1 · Rate rules", rate, { flush: true, meta: "the Rate is the verdict on a creative" })}
+  ${B.pane("2 · Active window", win, { flush: true, meta: "how recent spend must be" })}
+</div>
+<div class="tiles" id="grid" style="grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)">
+  ${B.pane("3 · Exclusion rules", excl, { flush: true, meta: "kept out of all totals, now and in future uploads" })}
+  ${B.pane("4 · Column names", cols, { flush: true, meta: "TikTok · 11 of 12 set", tools: B.chip("read-only", "warn") })}
+</div>`;
+}
+</script>
+</body>
+</html>

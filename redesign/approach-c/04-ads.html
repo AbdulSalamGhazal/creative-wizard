@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ads · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .adswrap { max-height: 720px; }
+  .adswrap .tbl td.pin, .adswrap .tbl th.pin { min-width: 270px; }
+  .grp .mv { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; color: var(--ink-2); cursor: pointer; }
+  .grp .mv:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .colpop { position: absolute; right: 22px; top: 64px; width: 320px; z-index: 12; max-height: 600px; overflow: auto; }
+  .colrow { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: 10px; font-weight: 600; font-size: 13.5px; }
+  .colrow:hover, .colrow.drag { background: var(--card-2); } .colrow.drag { box-shadow: var(--sh-1); }
+  .colrow .h { color: var(--ink-3); cursor: grab; } .colrow .right { color: var(--ink-3); font-size: 12px; }
+  .caret { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; color: var(--ink-2); flex: none; } .caret.open { background: var(--module-soft-2); color: var(--module-ink); }
+  tr.open td { background: var(--module-soft) !important; border-top-color: transparent; }
+  @media (max-width: 760px) {
+    .adswrap .tbl td.pin, .adswrap .tbl th.pin { min-width: 176px; max-width: 176px; } .adswrap .pin .thumb, .adswrap .pin small { display: none; } .adswrap .pin .name-cell b { white-space: normal; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.25; } .adswrap .pin .caret { width: 20px; }
+    .colpop { position: static; width: auto; margin: 0 12px 12px; max-height: 340px; }
+    .adswrap { max-height: 560px; }
+  }
+</style>
+</head>
+<body data-page="04-ads">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, creatives, platforms } = CW, I = C.icon;
+const P4 = platforms.slice(0, 4), r = CW.rng(77);
+// Derive a full metric set per platform from [spend, roas, ctr, cpa].
+const M = (p, video) => { if (!p) return null; const [spend, roas, ctr, cpa] = p, cpm = 5 + r() * 3.5, imp = spend / cpm * 1000, clicks = imp * ctr, conv = spend / cpa, lpv = clicks * (0.62 + r() * 0.16);
+  return { spend, imp, clicks, conv, ctr, cpm, cpc: spend / clicks, cpa, roas, hook: video ? 0.22 + r() * 0.2 : null, hold: video ? 0.08 + r() * 0.1 : null, comp: video ? 0.02 + r() * 0.05 : null, lpv, voc: lpv / clicks, cvr: conv / lpv }; };
+const sum = (ms) => { const a = ms.filter(Boolean); if (!a.length) return null; const s = (k) => a.reduce((t, m) => t + m[k], 0), spend = s("spend"), imp = s("imp"), clicks = s("clicks"), conv = s("conv"), lpv = s("lpv"), rev = a.reduce((t, m) => t + m.spend * m.roas, 0), wv = a.filter((m) => m.hook != null), wi = wv.reduce((t, m) => t + m.imp, 0);
+  const w = (k) => wi ? wv.reduce((t, m) => t + m[k] * m.imp, 0) / wi : null;
+  return { spend, imp, clicks, conv, ctr: clicks / imp, cpm: spend / imp * 1000, cpc: spend / clicks, cpa: spend / conv, roas: rev / spend, hook: w("hook"), hold: w("hold"), comp: w("comp"), lpv, voc: lpv / clicks, cvr: conv / lpv }; };
+const rateOf = (m) => !m ? null : m.spend < 300 ? "Not rated" : m.roas >= 4 ? "Good" : m.roas >= 2 ? "Decent" : "Bad";
+const rows = creatives.map((c) => { const ms = {}; P4.forEach((p) => ms[p.key] = M(c.plats[p.key], c.type === "video")); return { c, ms, tot: sum(Object.values(ms)) }; });
+const total = { ms: {}, tot: null }; P4.forEach((p) => total.ms[p.key] = sum(rows.map((x) => x.ms[p.key]))); total.tot = sum(Object.values(total.ms));
+const pc = (v, d) => v == null ? "—" : (v * 100).toFixed(d ?? 1) + "%";
+const MET = [["Spend", (m) => F.usd(m.spend)], ["Impr.", (m) => C.short(m.imp)], ["Clicks", (m) => F.num(m.clicks)], ["Conv.", (m) => F.num(m.conv)], ["CTR", (m) => pc(m.ctr, 2)], ["CPM", (m) => F.usd(m.cpm, 2)], ["CPC", (m) => F.usd(m.cpc, 2)], ["CPA", (m) => F.usd(m.cpa, 2)], ["ROAS", (m) => `<b>${m.roas.toFixed(2)}×</b>`], ["Hook", (m) => pc(m.hook, 0)], ["Hold", (m) => pc(m.hold, 0)], ["Complete", (m) => pc(m.comp, 1)], ["LPV", (m) => F.num(m.lpv)], ["VOC", (m) => pc(m.voc, 0)], ["CvR", (m) => pc(m.cvr, 1)]];
+const BL = [...P4.map((p) => ({ key: p.key, label: p.label, col: C.pcolor(p.key) })), { key: "total", label: "Total · all platforms", col: "var(--module)" }];
+const pstat = (c, k) => c.status === "terminated" ? "terminated" : k === "snapchat" && c.status === "active" ? "paused" : c.status;
+const block = (b, x, isTotal) => { const m = b.key === "total" ? x.tot : x.ms[b.key], g = `class="g0 gs" style="--gc:${b.col}"`, g2 = `class="g0 n" style="--gc:${b.col}"`;
+  if (!m) return `<td ${g}><span class="faint">Never ran</span></td><td class="g0" style="--gc:${b.col}"></td>` + MET.map(() => `<td ${g2}><span class="faint">—</span></td>`).join("");
+  return `<td ${g}>${isTotal ? "" : C.status(b.key === "total" ? x.c.status : pstat(x.c, b.key))}</td><td class="g0" style="--gc:${b.col}">${isTotal ? "" : C.rate(b.key === "total" ? x.c.rate : rateOf(m))}</td>` + MET.map((f) => `<td ${g2}>${f[1](m)}</td>`).join(""); };
+const dayRows = (x) => ["Dec 24", "Dec 23", "Dec 22", "Dec 21", "Dec 20"].map((d, i) => { const f = [0.041, 0.038, 0.035, 0.036, 0.031][i]; const scale = (m) => m && { ...m, spend: m.spend * f, imp: m.imp * f, clicks: m.clicks * f, conv: m.conv * f, lpv: m.lpv * f, roas: m.roas * (1 + (i - 2) * 0.04) };
+  const y = { c: x.c, ms: {}, tot: scale(x.tot) }; P4.forEach((p) => y.ms[p.key] = scale(x.ms[p.key]));
+  return `<tr class="sub"><td class="pin"><div class="name-cell" style="padding-left:38px"><span class="tn">${d}</span></div></td>${BL.map((b) => block(b, y, true)).join("")}<td colspan="6" class="gs"></td></tr>`; }).join("");
+
+const head1 = `<tr><th class="pin" rowspan="2" style="vertical-align:bottom;padding-bottom:10px"><span class="srt">Creative ${I("sort", 12)}</span> <span class="chip" style="margin-left:6px">${rows.length} creatives</span></th>
+  ${BL.map((b, i) => `<th colspan="${MET.length + 2}" class="grp gs"><span style="background:color-mix(in srgb, ${b.col} 16%, var(--card))"><a class="mv" title="Move left">${I("left", 13)}</a>${b.key === "total" ? I("grid", 14) : C.plat(b.key, { sm: true, label: false })} ${b.label} <a class="mv" title="Move right">${I("right", 13)}</a><a class="mv" title="Hide this block">${I("eyeoff", 13)}</a></span></th>`).join("")}<th colspan="6" class="grp gs"><span style="background:var(--card-3)">Creative details</span></th></tr>`;
+const head2 = `<tr>${BL.map((b) => `<th class="g0 gs" style="--gc:${b.col}">Status</th><th class="g0" style="--gc:${b.col}">Rate</th>` + MET.map((f) => `<th class="g0 n ${b.key === "total" && f[0] === "Spend" ? "sorted" : ""}" style="--gc:${b.col}"><span class="srt">${f[0]}${b.key === "total" && f[0] === "Spend" ? " " + I("arrowD", 11) : ""}</span></th>`).join("")).join("")}${["Product", "Type", "Priority", "Stage", "Launch date", "Created by"].map((h, i) => `<th class="${i ? "" : "gs"}">${h}</th>`).join("")}</tr>`;
+const sorted = [...rows].sort((a, b) => b.tot.spend - a.tot.spend);
+const body = sorted.map((x, i) => `<tr class="${i === 3 ? "hover" : ""} ${i === 1 ? "open" : ""}">
+  <td class="pin"><div class="name-cell"><span class="caret ${i === 1 ? "open" : ""}" title="Break down by day">${I(i === 1 ? "down" : "right", 14)}</span><a href="05-creative.html" class="row g8" style="gap:10px;min-width:0">${C.thumb(x.c)}<div style="min-width:0"><b>${x.c.name}</b><small>${C.status(x.c.status)}</small></div></a></div></td>
+  ${BL.map((b) => block(b, x)).join("")}
+  <td class="gs">${x.c.product}</td><td>${C.chip(x.c.type[0].toUpperCase() + x.c.type.slice(1), "outline")}</td><td>${C.stars(x.c.priority)}</td><td>${x.c.stage}</td><td class="tn">${x.c.launch}</td><td><span class="row g6">${C.avatar(i % 3 ? "Lina Farouk" : "Omar Haddad", "sm")}${i % 3 ? "Lina" : "Omar"}</span></td></tr>${i === 1 ? dayRows(x) : ""}`).join("");
+const totalRow = `<tr class="total"><td class="pin"><div class="name-cell"><span class="caret">${I("grid", 14)}</span><div><b>Total</b><small style="font-weight:600">${rows.length} creatives on screen · rates from the sums</small></div></div></td>${BL.map((b) => block(b, total, true)).join("")}<td colspan="6" class="gs"></td></tr>`;
+
+const cols = [["Creative", 1, "pinned"], ["Product", 1], ["Type", 1], ["Priority", 1], ["Stage", 1], ["Launch date", 1], ["Created by", 1], ["Angles", 0], ["Notes", 0], ["Thumbnail", 0], ["Date created", 0], ["Creator's email", 0]];
+const mcols = [["Status", 1], ["Rate", 1], ["Spend", 1], ["Impressions", 1], ["Clicks", 1], ["Conversions", 1], ["CTR", 1], ["CPM", 1], ["CPC", 1], ["CPA", 1], ["ROAS", 1], ["Hook rate", 1], ["Hold rate", 1], ["Complete rate", 1], ["Landing page views", 1], ["VOC", 1], ["CvR", 1], ["Revenue", 0], ["Average order", 0]];
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Ads</h1><div class="sub">The performance of every creative, across all platforms, in one table.</div></div>
+  <div class="actions"><a class="btn" href="11-upload.html">${I("upload", 16)} Upload</a><button class="btn">${I("download", 16)} CSV <span class="faint">with the Rate</span></button><button class="btn soft">${I("save", 16)} Saved views <span class="chip mod">Winners this month</span>${I("down", 14)}</button></div></div>
+
+<div class="bar">
+  ${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}
+  <span class="sepv"></span>${C.platPills(["instagram", "facebook", "tiktok", "snapchat"], false)}<span class="sepv"></span>
+  <span class="search">${I("search", 16)} Search creative name</span>
+  <span class="pill on">${I("filter", 15)} Filters <span class="cnt">3</span></span>
+  <span class="right">${C.switch("Include excluded", false, "sm")}</span>
+</div>
+<div class="bar" style="margin-top:-8px">
+  <span class="pill tag">Product: Smart Burner, Royal Oud <span class="x">${I("x", 11)}</span></span>
+  <span class="pill tag">Status: Active, New, Paused <span class="x">${I("x", 11)}</span></span>
+  <span class="pill tag">Rate: any <span class="x">${I("x", 11)}</span></span>
+  <span class="pill add">${I("plus", 14)} Filter <span class="faint">type · angle · priority · stage</span></span>
+  <span class="sepv"></span>
+  <span class="pill">Judge status and Rate on: <b>Total</b> ${I("down", 13)}</span>
+  <span class="pill tag" style="background:var(--card-3);color:var(--ink)">${I("target", 14)} ROAS ≥ 2 <span class="faint">and</span> Spend ≥ $300 <span class="faint">on Total</span> <span class="x">${I("x", 11)}</span></span>
+  <span class="pill add">${I("plus", 14)} Number rule</span>
+  <a class="go" href="#">Clear</a>
+</div>
+
+<section class="card flush">
+  <div class="card-head" style="padding-bottom:6px"><h3>All creatives</h3><span class="muted">sorted by Total spend · one row open by day</span>
+    <div class="tools">
+      <span class="muted" style="font-size:12.5px">Blocks</span>
+      ${P4.map((p) => `<span class="pill plat on" style="height:32px">${C.plat(p.key, { sm: true, label: false })}${p.short}</span>`).join("")}
+      <span class="pill on" style="height:32px">${I("eye", 14)} Total block</span>
+      <span class="pill" style="height:32px">Break down by: <b>Day</b> ${I("down", 13)}</span>
+      <button class="btn sm primary">${I("columns", 15)} Columns</button>
+    </div></div>
+
+  <div class="pop colpop" role="dialog" aria-label="Columns">
+    <div class="row between" style="padding:6px 8px 2px"><b style="font-size:15px;font-weight:800">Columns</b><a class="go" href="#">${I("undo", 13)} Reset to default</a></div>
+    <div class="search" style="display:flex;margin:6px 4px;min-width:0;box-shadow:inset 0 0 0 1px var(--line)">${I("search", 15)} Find a column</div>
+    <h5>Creative · drag to reorder</h5>
+    ${cols.map((c, i) => `<div class="colrow ${i === 4 ? "drag" : ""}"><span class="h">${I("drag", 15)}</span>${C.check(c[0], c[1], c[2] ? "dis" : "")}${c[2] ? `<span class="right">${I("lock", 12)} pinned</span>` : ""}</div>`).join("")}
+    <h5>In every platform block and the Total</h5>
+    ${mcols.map((c) => `<div class="colrow"><span class="h">${I("drag", 15)}</span>${C.check(c[0], c[1])}</div>`).join("")}
+  </div>
+
+  <div class="tbl-wrap adswrap"><table class="tbl"><thead>${head1}${head2}</thead><tbody>${body}${totalRow}</tbody></table></div>
+</section>
+<div class="foot">The Total block counts all platforms. Google is not on this page. Scroll sideways for every platform; the name stays in place.</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

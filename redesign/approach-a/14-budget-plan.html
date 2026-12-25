@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budget · Plan · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .big input { border: 0; border-bottom: 1px dotted var(--ink-3); background: none; font: 500 34px/1.1 var(--serif); letter-spacing: -.02em; width: 100%; max-width: 200px; padding: 0 0 2px; outline: none; font-variant-numeric: lining-nums tabular-nums; }
+  .big input:focus { border-bottom: 1px solid var(--ink); }
+  .pin2 { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+  .amt { width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+  .split-t td { height: 46px; } .split-t tr.child td { height: 36px; background: var(--sunk); }
+  .split-t .lm { border-left: 2px solid var(--ink-2); padding-left: 14px; }
+  .strip { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 3px; align-items: end; height: 150px; border-bottom: 1px solid var(--ink-2); position: relative; margin-top: 8px; }
+  .strip .d { position: relative; height: 100%; display: flex; align-items: flex-end; cursor: pointer; }
+  .strip .d u { display: block; width: 100%; background: var(--ink); min-height: 2px; }
+  .strip .d.wk { background: color-mix(in srgb, var(--sunk) 80%, transparent); }
+  .strip .d.past u { background: repeating-linear-gradient(135deg, var(--ink-3) 0 2px, transparent 2px 4px); outline: 1px solid var(--ink-3); outline-offset: -1px; }
+  .strip .d.sel u { background: var(--accent); } .strip .d.sel { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+  .strip .d.off u { background: none; border-top: 2px dashed var(--ink-3); min-height: 0; height: 0; }
+  .strip .normal { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink-3); pointer-events: none; }
+  .strip .normal span { position: absolute; right: 0; top: -18px; font: italic 13px var(--serif); color: var(--ink-2); background: var(--paper); padding-left: 6px; }
+  .dnums { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 3px; font-size: 10px; color: var(--ink-3); text-align: center; padding-top: 5px; font-variant-numeric: tabular-nums; }
+  .dnums b { color: var(--accent); }
+  .setbox { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 14px; }
+  .blocker li { margin: 2px 0; } .blocker ul { margin: 6px 0 0; padding-left: 18px; }
+  .arrow { color: var(--ink-3); padding: 0 4px; }
+  @media (max-width: 860px) { .strip { height: 110px; } .dnums span:nth-child(even) { visibility: hidden; } }
+</style>
+</head>
+<body data-page="14-budget-plan">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt, B = CW.budget, P = Object.fromEntries(CW.platforms.map(p => [p.key, p]));
+// The edit in progress: Snapchat lowered from 10% to 2%, so 8% is unassigned.
+const edit = { snapchat: 0.02 };
+const rows = B.platforms.map(p => Object.assign({}, p, { now: edit[p.key] != null ? edit[p.key] : p.pct }));
+const assigned = rows.reduce((a, p) => a + p.now, 0) + B.reserve.pct;
+const last = { tiktok: [0.36, 14980, 4.4, 15.6, 960], instagram: [0.27, 11240, 4.1, 12.8, 878], facebook: [0.17, 7070, 3.5, 15.1, 468], snapchat: [0.14, 5820, 2.1, 29.9, 195], google: [0.04, 1660, 7.0, 5.5, 302] };
+const stageNames = ["Awareness", "Activation", "Retargeting", "Other"];
+// Day curve: weekends (Fri, Sat) heavier, paydays 10 and 25 lifted, day 31 off.
+const curve = Array.from({ length: 31 }, (_, i) => { const d = i + 1, dow = (i + 2) % 7; let m = 1; if (dow === 5 || dow === 6) m = 1.25; if (d === 10 || d === 25) m = 1.6; if (d === 26) m = 1.45; if (d === 31) m = 0; return { d, dow, m }; });
+const special = [["Dec 10", "Payday", "1.6× · $2,030"], ["Dec 25", "Payday, Friday", "1.6× · $2,030"], ["Dec 26", "Saturday after payday", "1.45× · $1,840"], ["Dec 31", "Turned off", "$0"], ["Fridays and Saturdays", "8 days", "1.25× · $1,590"]];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Plan</h1><p class="standing" style="max-width:400px">December's money, its split and its days. Days that have passed keep the plan they had.</p></div>
+  <div class="actions" style="flex-wrap:nowrap;white-space:nowrap">
+    <button class="btn quiet">${A.icon("layers", 14)}Copy another month</button><button class="btn quiet">${A.icon("download", 14)}Download sheet</button><button class="btn quiet">${A.icon("upload", 14)}Upload a sheet</button><button class="btn quiet danger" style="border-color:transparent">${A.icon("trash", 14)}Delete plan</button>
+    <span style="width:1px;height:22px;background:var(--line-2)"></span>
+    <button class="btn">Cancel</button><button class="btn primary" disabled title="8.0% of the month is unassigned">Save plan</button>
+  </div>
+</header>
+<div class="toolbar">
+  <span class="datebtn" title="Finish editing first"><button disabled style="opacity:.4">${A.icon("left", 14)}</button><span class="main">${A.icon("calendar", 14)}December 2026${A.icon("down", 12)}</span><button disabled style="opacity:.4">${A.icon("right", 14)}</button></span>
+  <button class="btn" disabled>This month</button>
+  <span class="chip warn">${A.icon("edit", 12)}Editing · 2 unsaved changes</span>
+  <span class="reason">${A.icon("lock", 12)}Finish editing before switching month; leaving the page asks first</span>
+  <span class="sp"></span>${A.seg(["USD", "SAR"], 0)}
+</div>
+
+<div class="callout warn blocker" style="margin-bottom:22px">${A.icon("alert", 16)}<div class="body"><b>The plan can't be saved yet.</b><ul><li><b class="tn">8.0% unassigned</b> ($3,360): the reserve and the platforms add up to 92.0% of 100%.</li></ul></div>
+  <div class="row fw" style="gap:6px"><button class="btn sm">Share the rest evenly</button><button class="btn sm">Send the rest to the reserve</button><button class="btn sm">Scale everything to 100%</button></div></div>
+
+<div class="stats big">
+  <div class="stat"><div class="k">Total budget</div><div class="v"><span class="faint" style="font-size:22px">$</span><input style="width:130px" value="42,000" aria-label="Total budget in USD"></div><div class="d"><span>for December · typed in USD</span></div></div>
+  <div class="stat"><div class="k">Revenue target</div><div class="v"><input style="width:140px" value="620,000" aria-label="Revenue target in SAR"><small>SAR</small></div><div class="d"><span>committed from Pricing on Dec 12</span></div></div>
+  <div class="stat"><div class="k">Target ROAS <span class="infotip" title="Revenue target ÷ the money planned for platforms, at 3.75 SAR to the dollar. The reserve is left out.">i</span></div><div class="v">4.19×</div><div class="d"><span>the two numbers give this</span></div></div>
+  <div class="stat"><div class="k">Planned for platforms</div><div class="v">${F.usd(39480)}</div><div class="d"><span class="tn">94% of the total</span></div></div>
+  <div class="stat"><div class="k">Reserve</div><div class="v">${F.usd(B.reserve.amount)}</div><div class="d"><span class="tn">${F.usd(B.reserve.used)} used · ${F.usd(B.reserve.amount - B.reserve.used)} left</span></div></div>
+</div>
+
+<div class="margin-layout" style="margin-top:8px">
+<div class="main">
+
+<section class="sec" style="border-top:0">
+  <div class="sec-head"><h2>Split by platform</h2><span class="note tn"><b class="tone-behind" style="font-weight:600">${(assigned * 100).toFixed(1)}% of 100%</b></span>
+    <div class="tools"><span class="label">Last month beside it</span>${A.seg(["November", "Last 30 days"], 0, "sm")}</div></div>
+  ${A.stack([{ label: "Reserve", value: B.reserve.pct, color: "var(--line-2)" }, ...rows.map(p => ({ label: P[p.key].label, value: p.now, color: `var(--p-${p.key})` })), { label: "Unassigned", value: 1 - assigned, color: "var(--behind-soft)" }], { legend: true })}
+  <div class="tbl-frame" style="margin-top:18px"><table class="tbl split-t">
+    <thead><tr class="band"><th colspan="4"></th><th class="lm" colspan="4">November, as the platform reported it</th></tr>
+      <tr><th class="pin">Platform</th><th>On</th><th class="num">Share</th><th class="num">Amount</th><th class="num lm">Share of spend</th><th class="num">Spend</th><th class="num">ROAS</th><th class="num">Purchases</th></tr></thead>
+    <tbody>
+      <tr><td class="pin"><span class="row" style="gap:6px"><span style="width:13px"></span><b style="font-weight:600">Reserve</b> <span class="infotip" title="Not paced and not spread over the days. Used = what platforms spend beyond their own plan.">i</span></span></td><td class="faint" style="font-size:12px">first slice</td>
+        <td class="num"><input class="input sm pin2" value="6.0%"></td><td class="num"><input class="input sm amt" value="$2,520"></td><td class="lm muted" colspan="4" style="font-size:12px;white-space:normal">${F.usd(B.reserve.used)} used so far by TikTok and Facebook · ${F.usd(B.reserve.amount - B.reserve.used)} left for something that takes off</td></tr>
+      ${rows.map((p, i) => `<tr><td class="pin"><span class="row" style="gap:6px"><span class="faint">${A.icon(i === 0 ? "down" : "right", 13)}</span>${A.plat(p.key)}</span></td><td>${A.switchEl("", true)}</td>
+        <td class="num"><input class="input sm pin2 ${p.key === "snapchat" ? "focus" : ""}" value="${(p.now * 100).toFixed(1)}%"></td><td class="num"><input class="input sm amt" value="${F.usd(B.total * p.now)}"></td>
+        <td class="num lm muted">${Math.round(last[p.key][0] * 100)}%</td><td class="num muted">${F.usd(last[p.key][1])}</td><td class="num muted">${F.x(last[p.key][2])}</td><td class="num muted">${F.num(last[p.key][4])}</td></tr>
+        ${i === 0 ? stageNames.map((s, j) => { const sh = (p.stages[j] || [s, 0])[1]; return `<tr class="child"><td class="pin muted">${s}</td><td></td><td class="num"><input class="input sm pin2" value="${Math.round(sh * 100)}%"></td><td class="num"><input class="input sm amt" value="${F.usd(B.total * p.now * sh)}"></td>
+          <td class="num lm faint">${[28, 57, 15, 0][j]}%</td><td class="num faint">${F.usd([4190, 8540, 2250, 0][j])}</td><td class="num faint">${j < 3 ? F.x([3.0, 4.8, 6.1][j]) : "—"}</td><td class="num faint">${[166, 593, 234, 0][j]}</td></tr>`; }).join("") +
+          `<tr class="child"><td class="pin faint" style="font-size:12px">TikTok's stages</td><td></td><td class="num tn" style="font-size:12px;color:var(--ink-2)">100% of 100%</td><td colspan="5" class="lm" style="white-space:normal"><button class="btn sm quiet">Share the rest evenly</button><button class="btn sm quiet">Scale to 100%</button> <span class="infotip" title="Actual spend lands in a stage by the ad set's objective; anything else is Other">i</span></td></tr>` : ""}`).join("")}
+      <tr><td class="pin faint"><span class="row" style="gap:6px"><span style="width:13px"></span>Platform off</span></td><td>${A.switchEl("", false)}</td><td colspan="6" class="faint" style="font-size:12px;white-space:normal">A platform turned off gets nothing and shows as “not planned” on Daily if it spends.</td></tr>
+    </tbody>
+    <tfoot><tr><td class="pin">Month</td><td></td><td class="num tone-behind">${(assigned * 100).toFixed(1)}%</td><td class="num">${F.usd(B.total * assigned)}</td><td class="num lm">100%</td><td class="num">${F.usd(40770)}</td><td class="num">${F.x(4.05)}</td><td class="num">${F.num(2803)}</td></tr></tfoot>
+  </table></div>
+</section>
+
+<section class="sec tight">
+  <div class="sec-head"><span class="sec-label">Extra costs, beside the plan</span><span class="note">money no upload reports; counted as spent on its days, never in a platform's pace</span><div class="tools"><a class="link" href="#" style="font-size:13px">Open Extra costs →</a></div></div>
+  ${B.extraCosts.map(c => `<div class="kv"><span style="color:var(--ink)">${c.name} <span class="faint">· ${c.days}${c.platform !== "—" ? " · runs on " + c.platform : ""}</span></span><span class="tn">${F.usd(c.amount)}</span></div>`).join("")}
+  <div class="kv total"><span>December</span><span class="tn">${F.usd(2040)}</span></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>How the money spreads</h2><span class="note">one curve for every platform and for the revenue target · the month total never changes</span>
+    <div class="tools">${A.seg(["Strip of days", "Calendar"], 0, "sm")}<button class="btn sm quiet">${A.icon("undo", 13)}Reset the month</button></div></div>
+  <div class="row fw" style="gap:6px;font-size:12px"><span class="label">Quick pick</span>${["Weekends", "Fridays", "Paydays · 10th and 25th", "Last 7 days"].map((q, i) => `<button class="tag ${i === 2 ? "" : "dashed"}">${q}</button>`).join("")}<span class="sp"></span><span class="faint">click a day · drag across days · shift-click a run · ⌘-click to add</span></div>
+  <div class="strip">
+    <span class="normal" style="bottom:${100 / 1.7}%"><span>Normal day ≈ $1,270</span></span>
+    ${curve.map(c => `<div class="d ${c.dow === 5 || c.dow === 6 ? "wk" : ""} ${c.d < 25 ? "past" : ""} ${c.d === 25 || c.d === 26 ? "sel" : ""} ${c.m === 0 ? "off" : ""}" title="Dec ${c.d} · ${c.m ? F.usd(1270 * c.m) : "off"}${c.d < 25 ? " · passed, frozen" : ""}"><u style="height:${(c.m / 1.7) * 100}%"></u></div>`).join("")}
+  </div>
+  <div class="dnums">${curve.map(c => c.d === 25 || c.d === 26 ? `<b>${c.d}</b>` : `<span>${c.d}</span>`).join("")}</div>
+  <div class="pace-key" style="margin-top:10px"><span>▨ passed: frozen at the plan it had</span><span>■ still open, today included</span><span style="color:var(--accent)">■ selected</span><span>┄ turned off</span><span>shaded = Friday and Saturday</span></div>
+
+  <div class="setbox">
+    <div><div class="label" style="margin-bottom:8px">2 days selected · Dec 25 – 26</div><div class="row fw">
+      <div class="field"><span class="unit"><span>$</span><input value="2,030"><span class="after">per day</span></span></div><span class="faint">or</span>
+      <div class="field"><span class="unit"><input value="1.6" style="width:56px"><span class="after">× a normal day</span></span></div><span class="faint">or</span>
+      <div class="field"><span class="unit"><input value="10.3" style="width:56px"><span class="after">% of the month</span></span></div></div></div>
+    <span class="sp"></span>
+    <div class="row fw" style="gap:6px"><button class="btn sm" disabled title="Ramps need 3 or more days in a row">Ramp up</button><button class="btn sm" disabled title="Ramps need 3 or more days in a row">Ramp down</button><button class="btn sm">Turn off</button><button class="btn sm">Back to normal</button></div>
+  </div>
+  <p class="reason" style="margin-top:8px">${A.icon("info", 12)}Giving these days more takes it from the other open days, in proportion. A month can never have every day off.</p>
+
+  <div class="eyebrow" style="margin-top:22px">Special days</div>
+  ${special.map(s => `<div class="kv"><span style="color:var(--ink)">${s[0]} <span class="faint">· ${s[1]}</span></span><span class="row" style="gap:14px"><span class="tn">${s[2]}</span><a class="link faint" style="font-size:12px">Select</a><a class="link faint" style="font-size:12px">Reset</a></span></div>`).join("")}
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>History of plan changes</h2><span class="note">every save, upload, copy, move, restore and delete · the latest 50</span></div>
+  <div class="tbl-frame"><table class="tbl compact">
+    <thead><tr><th>When</th><th>Who</th><th>Note</th><th class="num">Planned total</th><th></th></tr></thead>
+    <tbody>${B.history.map((h, i) => `<tr><td class="tn muted">${h.at}</td><td><span class="row" style="gap:8px">${A.avatar(h.who, "sm")}${h.who}</span></td><td>${h.note} ${h.first ? `<span class="chip out">First plan</span>` : ""}${i === 0 ? `<span class="chip accent">Current</span>` : ""}</td><td class="num">${F.usd(h.total)}</td>
+      <td class="num"><button class="btn sm quiet">Open</button>${i ? `<button class="btn sm quiet" title="Shows what restoring would change, then asks">${A.icon("undo", 13)}Restore</button>` : ""}</td></tr>`).join("")}</tbody>
+  </table></div>
+</section>
+</div>
+
+<aside class="margin-col">
+  <div class="row"><span class="eyebrow" style="margin:0">${A.icon("move", 13)}Move money</span><span class="sp"></span><button class="btn icon sm quiet" title="Close">${A.icon("x", 13)}</button></div>
+  <h3 style="margin-top:6px">From the reserve to TikTok</h3>
+  <p class="muted" style="font-size:12px;margin-top:4px">The month total stays $42,000. Money moves only out of the remaining days; past days keep their plan.</p>
+  <div class="field" style="margin-top:16px"><label>From</label><select class="select"><option>Reserve · $1,780 left</option><option>Instagram</option><option>Facebook</option><option>Snapchat</option><option>Google</option><option>New money (grows the total)</option></select></div>
+  <div class="field" style="margin-top:12px"><label>To</label><select class="select"><option>TikTok</option><option>Instagram</option><option>Facebook</option><option>Snapchat</option><option>Google</option></select></div>
+  <div class="field" style="margin-top:12px"><label>Amount</label><span class="unit" style="width:100%"><span>$</span><input value="600" style="flex:1;width:auto"></span><span class="help">TikTok's stages each take their share: 30 / 55 / 15.</span></div>
+
+  <div class="eyebrow" style="margin-top:20px">What changes</div>
+  <table class="tbl compact snug"><thead><tr><th>Line</th><th class="num">Plan</th><th class="num">Needs / day</th></tr></thead><tbody>
+    <tr><td>Reserve</td><td class="num"><span class="faint">$2,520</span><span class="arrow">→</span>$1,920</td><td class="num faint">not paced</td></tr>
+    <tr><td>${A.plat("tiktok")}</td><td class="num"><span class="faint">$15,960</span><span class="arrow">→</span>$16,560</td><td class="num"><span class="faint">$379</span><span class="arrow">→</span>$464</td></tr>
+    <tr class="sub"><td style="padding-left:18px">Awareness</td><td class="num">$4,788 → $4,968</td><td class="num">$114 → $139</td></tr>
+    <tr class="sub"><td style="padding-left:18px">Activation</td><td class="num">$8,778 → $9,108</td><td class="num">$208 → $255</td></tr>
+    <tr class="sub"><td style="padding-left:18px">Retargeting</td><td class="num">$2,394 → $2,484</td><td class="num">$57 → $70</td></tr>
+  </tbody></table>
+  <div class="field" style="margin-top:16px"><label>Note</label><textarea class="input" rows="2">Unboxing v3 holds 5.2× on TikTok: +$100 a day to month end.</textarea><span class="help">Left empty it reads “Moved $600 from Reserve to TikTok”. Kept in the history.</span></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn quiet">Cancel</button><button class="btn primary">Move $600</button></div>
+  <p class="reason" style="margin-top:14px">${A.icon("info", 12)}Not offered on a month planned day by day from a sheet.</p>
+</aside>
+</div>`;
+})();
+</script>
+</body>
+</html>

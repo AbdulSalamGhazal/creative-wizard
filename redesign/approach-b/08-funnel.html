@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funnel · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  .kpi.big .kpi-v { font-size: 28px; }
+  .kpi.big { box-shadow: inset 0 2px 0 var(--acc-line); }
+  .fn { display: grid; grid-template-columns: 138px minmax(0, 1fr) 84px 64px 64px; gap: 0 8px; align-items: center; font-size: 12px; }
+  .fn .hd { font: 10.5px var(--f-mono); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; padding-bottom: 4px; }
+  .fn .bar { height: 18px; position: relative; }
+  .fn .bar i { position: absolute; inset: 0 auto 0 0; background: var(--acc); min-width: 2px; }
+  .fn .bar u { position: absolute; inset: auto auto 0 0; height: 3px; background: var(--ink-3); min-width: 2px; }
+  .fn .gapl { grid-column: 2 / -1; font: 11px var(--f-mono); color: var(--ink-3); padding: 2px 0 2px 2px; }
+  .fn .gapl.worst { color: var(--bad); }
+  .fn .worst i { background: var(--bad); }
+  .best { color: var(--good); font-weight: 600; }
+  .best::after { content: " ●"; font-size: 7px; vertical-align: 2px; }
+  .cmpb { display: inline-block; width: 34px; height: 5px; background: var(--s3); margin-left: 6px; position: relative; vertical-align: middle; }
+  .cmpb i { position: absolute; inset: 0 auto 0 0; background: var(--ink-2); }
+</style>
+</head>
+<body data-page="08-funnel">
+<main id="main"></main>
+<script>
+{
+const steps = CW.overview.funnel, prev = [4610000, 85200, 61900, 8010, 3720, 1972];
+const top = steps[0][1], lost = steps.map((s, i) => i ? 1 - s[1] / steps[i - 1][1] : 0);
+// "Biggest drop" is judged against the previous period's pass rate, so the natural impressions→clicks cliff doesn't always win.
+const pass = steps.map((s, i) => i ? s[1] / steps[i - 1][1] : 1), ppass = prev.map((v, i) => i ? v / prev[i - 1] : 1);
+const worse = pass.map((p, i) => i ? p / ppass[i] - 1 : 0), worst = worse.indexOf(Math.min(...worse));
+const funnel = `<div class="fn"><span class="hd">Step</span><span class="hd">Honest length <span class="dim3">▁ prev</span></span><span class="hd num">Volume</span><span class="hd num">Passes</span><span class="hd num">vs prev</span>
+${steps.map((s, i) => `${i ? `<span></span><span class="gapl ${i === worst ? "worst" : ""}">↓ ${(lost[i] * 100).toFixed(1)}% lost${i === worst ? ` · dropped most against the previous period (${Math.round(worse[i]*100)}%)` : ""}</span>` : ""}
+<span class="trunc">${s[0]}</span><span class="bar ${i === worst ? "worst" : ""}"><i style="width:${(s[1] / top * 100).toFixed(2)}%"></i><u style="width:${(prev[i] / top * 100).toFixed(2)}%"></u></span><span class="num mono">${B.num(s[1])}</span><span class="num mono">${i ? B.pct(pass[i], pass[i] < 0.1 ? 2 : 1) : "—"}</span><span class="num">${i ? B.delta(worse[i]) : B.delta(s[1] / prev[i] - 1)}</span>`).join("")}
+<span style="grid-column:1/-1;border-top:1px solid var(--line);margin-top:8px;padding-top:6px" class="mono dim">first → last: <b style="color:var(--ink)">${(steps[5][1] / top * 100).toFixed(3)}%</b> of impressions end in a purchase · previous period ${(prev[5] / prev[0] * 100).toFixed(3)}%</span></div>`;
+
+const R = [["CPM", "$6.42", 0.04, true, 1, 31], ["CTR", "1.92%", 0.2, false, 1, 32, true], ["CvR", "3.28%", 0.3, false, 1, 33, true], ["VOC", "71.0%", -2, false, 0, 34, true], ["Add to cart", "13.8%", 0.9, false, 0, 35, true], ["Add payment", "43.4%", -3.1, false, 0, 36, true], ["Purch. / pay.", "54.6%", 1.6, false, 0, 37, true]];
+const kpis = `<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1.35fr)) repeat(4,minmax(0,1fr))">${R.map(r => `<div class="kpi ${r[4] ? "big" : "sm"}"><div class="kpi-l"><span class="lbl">${r[0]}</span>${B.spark(CW.series(r[5], 30, 10, r[2] > 0 ? 0.06 : -0.05, 0.12), { w: r[4] ? 84 : 56, h: 18, color: r[4] ? "var(--acc)" : "var(--ink-2)" })}</div><div class="kpi-v">${r[1]}</div><div class="kpi-s">${B.delta(r[2], r[3], r[6])}<span class="dim3">vs prev 30 d</span></div></div>`).join("")}</div>`;
+
+const PL = [["instagram", 8020, 612, 13.1, 4.0, 7.1, 1.9, 69, 13.1, 44, 52, 3.1], ["facebook", 5630, 348, 16.2, 3.3, 5.6, 1.5, 66, 11.9, 41, 56, 2.6], ["tiktok", 13310, 893, 14.9, 4.6, 6.2, 2.4, 74, 14.9, 45, 55, 3.7], ["snapchat", 2480, 91, 27.4, 2.3, 4.9, 1.1, 71, 9.8, 38, 49, 1.8]];
+const lowBest = { 3: 1, 5: 1 };
+const bestOf = i => { const v = PL.map(p => p[i]); return lowBest[i] ? Math.min(...v) : Math.max(...v); };
+const mx = i => Math.max(...PL.map(p => p[i]));
+const fm = [null, B.usd, B.num, v => B.usd(v, 2), B.x, v => B.usd(v, 2), v => v.toFixed(1) + "%", v => v + "%", v => v.toFixed(1) + "%", v => v + "%", v => v + "%", v => v.toFixed(1) + "%"];
+const pcell = (p, i, sub) => `<td class="num ${i === 1 && !sub ? "barc" : ""}" style="${i === 1 ? `--w:${(p[i] / mx(1) * 100).toFixed(1)};--bar:color-mix(in srgb, ${B.pc(p[0]) || "var(--acc)"} 22%, transparent)` : ""}"><span class="${!sub && i > 2 && p[i] === bestOf(i) ? "best" : ""}">${fm[i](p[i])}</span>${!sub && i > 4 ? `<span class="cmpb"><i style="width:${(p[i] / mx(i) * 100).toFixed(0)}%"></i></span>` : ""}</td>`;
+const subs = [["TT | Sales | Burner | Dec", 12220, 804, 15.2, 4.5, 6.1, 2.5, 75, 15.2, 46, 56, 3.8], ["TT | Sales | Musk | Test", 1090, 89, 12.2, 5.4, 7.0, 2.0, 68, 12.4, 41, 50, 2.9]];
+const ptable = `<table class="tbl"><thead><tr><th class="pin">Platform</th><th class="num">Spend <span class="so">↓</span></th><th class="num">Conv.</th><th class="num">CPA</th><th class="num">ROAS</th><th class="num">CPM</th><th class="num">CTR</th><th class="num">VOC</th><th class="num">Add to cart</th><th class="num">Add payment</th><th class="num">Purch./pay.</th><th class="num">CvR</th></tr></thead><tbody>
+${PL.map(p => `<tr class="${p[0] === "tiktok" ? "sel" : ""}"><td class="pin"><span class="nm"><span class="tw">${p[0] === "tiktok" ? "▾" : "▸"}</span>${B.plat(p[0])}${CW.platforms.find(x => x.key === p[0]).label}</span></td>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => pcell(p, i)).join("")}</tr>${p[0] === "tiktok" ? `<tr class="sub"><td class="pin" colspan="12" style="font:11px var(--f-mono)">open as: ${B.seg(["Campaigns", "Ad sets"], 0, "sm")}</td></tr>` + subs.map(s => `<tr class="sub"><td class="pin"><a class="lnk" href="#">${s[0]}</a></td>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => pcell(s, i, true)).join("")}</tr>`).join("") : ""}`).join("")}</tbody></table>`;
+
+const rnd = CW.rng(3);
+const crow = CW.campaigns.filter(c => c.network !== "Google" && c.spend).flatMap(c => c.adsets.map(a => ({ name: a.name, camp: c.name, net: c.network, spend: a.spend, ds: (rnd() - 0.4) * 0.5, conv: Math.round(a.spend / a.cpa), roas: a.roas, impr: a.spend / (5 + rnd() * 3) * 1000, ctr: 1.2 + rnd() * 1.4, voc: 64 + rnd() * 12, atc: 9 + rnd() * 7, pay: 36 + rnd() * 12, pur: 48 + rnd() * 10, cvr: 1.6 + rnd() * 2.4 })));
+const ccols = [
+  { k: "name", t: "Ad set", pin: true, f: (v, r, foot) => foot ? `TOTAL <span class="dim3 mono" style="font-weight:400;font-size:10.5px">rates from sums</span>` : `<span class="nm"><a class="lnk" href="#" title="Open with the same dates">${v}</a></span>` },
+  { k: "camp", t: "Campaign", cls: "dim", f: v => v ? `<a class="lnk" href="#">${v}</a>` : "" },
+  { k: "net", t: "Platform", f: v => v === "Meta" ? `<span title="Meta is one row">${B.plat("instagram")} ${B.plat("facebook")}</span>` : v ? B.plat(v.toLowerCase()) : "" },
+  { k: "spend", t: "Spend", num: true, bar: true, sorted: "↓", f: v => B.usd(v) }, { k: "ds", t: "Δ spend", num: true, f: v => v == null ? "" : B.delta(v) },
+  { k: "conv", t: "Conv.", num: true, f: v => B.num(v) }, { k: "roas", t: "ROAS", num: true, f: v => B.x(v), heat: v => v >= 4.5 ? "h1" : v >= 3.5 ? "h2" : v < 2.5 ? "h4" : "" }, { k: "impr", t: "Impr.", num: true, f: v => B.num(v) },
+  { k: "cpm", t: "CPM", num: true, f: (v, r) => B.usd(r.spend / r.impr * 1000, 2), raw: true }, { k: "ctr", t: "CTR", num: true, f: v => v.toFixed(2) + "%" }, { k: "voc", t: "VOC", num: true, f: v => v.toFixed(0) + "%" },
+  { k: "atc", t: "Add to cart", num: true, f: v => v.toFixed(1) + "%" }, { k: "pay", t: "Add payment", num: true, f: v => v.toFixed(0) + "%" }, { k: "pur", t: "Purch./pay.", num: true, f: v => v.toFixed(0) + "%" }, { k: "cvr", t: "CvR", num: true, f: v => v.toFixed(2) + "%" },
+];
+const tot = { name: "", camp: "", net: "", spend: crow.reduce((s, r) => s + r.spend, 0), ds: 0.08, conv: crow.reduce((s, r) => s + r.conv, 0), roas: 4.19, impr: crow.reduce((s, r) => s + r.impr, 0), ctr: 1.92, voc: 71, atc: 13.8, pay: 43.4, pur: 54.6, cvr: 3.28 };
+
+const d = CW.days(30, "2026-12-24").map(x => x.slice(5));
+const S = [["CTR", "var(--c1)", 41, 1.8, 0.004], ["CvR", "var(--c2)", 42, 3.0, 0.01], ["VOC ÷ 20", "var(--c5)", 43, 3.6, -0.004], ["Add to cart ÷ 4", "var(--c4)", 44, 3.3, 0.006], ["Add payment ÷ 12", "var(--c6)", 45, 3.7, -0.008], ["Purchase/payment ÷ 16", "var(--c7)", 46, 3.4, 0.003]];
+
+document.getElementById("main").innerHTML = `
+<div class="toolbar">
+  <span class="page-t">FUNNEL</span>
+  <span class="seg"><button>${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 30 days <span class="mono dim3">Nov 25 – Dec 24</span> ▾</button><button>${B.ico("r")}</button></span>
+  <span class="seg" title="Platforms">${["instagram", "facebook", "tiktok", "snapchat"].map(k => `<button class="on">${B.plat(k)}</button>`).join("")}<button disabled title="Google is left out: it does not report these steps" style="opacity:.5">${B.plat("google", true)}</button></span>
+  <span class="mono dim3" style="font-size:11px">Google left out: no funnel steps</span>
+  <span class="sp"></span>
+  <span class="qbar" style="width:250px"><span class="mono dim3">›</span>${B.tok("product", "all")}${B.tok("type", "video")}<i class="caret"></i></span>
+  <button class="btn">${B.ico("filter")} Filters <span class="kbd">1</span></button>${B.sw("Excluded", false)}
+</div>
+${kpis}
+<div class="tiles" style="grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)">
+  ${B.pane("The drop · step by step", funnel, { tools: B.sw("Compare with previous period", true) })}
+  ${B.pane("Rates over time", `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">${B.legend(S.map(s => ({ name: s[0], color: s[1] })), [3, 4, 5])}</div><div class="ch" id="c-rates"></div><div class="mono dim3" style="font-size:11px;margin-top:4px">scaled to share one axis · dashed = previous period · CPM has no line here</div>`, { tools: B.sw("Smooth 7d", false) + B.sw("Previous period", true) + `<button class="btn sm icon quiet" title="Full screen">${B.ico("max")}</button>` })}
+</div>
+<div class="tiles" style="grid-template-columns:minmax(0,1fr)">
+  ${B.pane("Platform comparison", `<div class="tbl-wrap">${ptable}</div>`, { flush: true, meta: `<span class="best">best per rate</span> · bar compares the platforms · TikTok opened in place`, tools: `<button class="btn sm quiet">${B.ico("cols")} Columns 11/19</button><button class="btn sm quiet">${B.ico("down")} CSV</button>` })}
+  ${B.pane("By campaign or ad set", `<div class="tbl-wrap">${B.table(ccols, crow, { total: tot })}</div>`, { flush: true, meta: "the rate that dropped is in the Δ columns", tools: B.seg(["Campaigns", "Ad sets"], 1, "sm") + B.sw("Group by platform", false) + `<button class="btn sm quiet">${B.ico("cols")} Columns 15/23</button><button class="btn sm quiet">${B.ico("down")} CSV</button>` })}
+</div>`;
+B.draw("c-rates", w => B.line({ w, h: 262, labels: d, cross: 19, fmt: v => v.toFixed(1), series: S.slice(0, 3).flatMap(s => [{ name: s[0], color: s[1], data: CW.series(s[2], 30, s[3], s[4], 0.1) }, { name: s[0] + " prev", color: s[1], dash: true, data: CW.series(s[2] + 20, 30, s[3] * 0.94, s[4], 0.1) }]) }));
+}
+</script>
+</body>
+</html>

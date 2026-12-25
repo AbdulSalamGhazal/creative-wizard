@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit log · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .day { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px; } .day:first-of-type { margin-top: 0; } .day b { font-size: 15px; font-weight: 800; } .day i { flex: 1; height: 1px; background: var(--line-2); }
+  .al { display: grid; grid-template-columns: 56px 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 16px; min-height: 60px; } .al:hover, .al.hover { background: var(--card-2); }
+  .al .t { font-variant-numeric: tabular-nums; color: var(--ink-2); font-weight: 700; font-size: 13px; }
+  .al .what { font-weight: 600; } .al .what a { color: var(--module-ink); font-weight: 800; text-decoration: none; } .al .line { color: var(--ink-2); font-size: 13px; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .al .what a svg, .fold a svg { display: inline; vertical-align: -1px; }
+  .al.fail { background: color-mix(in srgb, var(--bad) 8%, var(--card)); } .al .sys { width: 36px; height: 36px; border-radius: 99px; background: var(--card-3); display: grid; place-items: center; color: var(--ink-2); }
+  .al.fail .sys { background: color-mix(in srgb, var(--bad) 16%, var(--card)); color: var(--bad); }
+  .fold { margin: 2px 0 6px 116px; padding: 4px 0 4px 14px; border-left: 2px solid var(--line-2); } .fold div { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; font-size: 13px; padding: 4px 0; font-variant-numeric: tabular-nums; } .fold .t { color: var(--ink-3); font-weight: 700; }
+  .side b.n { font-size: 26px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; display: block; }
+  @media (max-width: 760px) { .al { grid-template-columns: 44px 32px 1fr; } .al > :last-child { grid-column: 3; justify-self: start; } .fold { margin-left: 20px; } }
+</style>
+</head>
+<body data-page="21-audit">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { audit, team } = CW, I = C.icon;
+const tone = { Budget: "blue", Uploads: "violet", Creatives: "green", Pricing: "mod", Exclusions: "orange", "Sign-ins": "red", Team: "", Store: "amber" };
+const href = { Budget: "14-budget-plan.html", Creatives: "05-creative.html", Pricing: "17-pricing-lab.html", Exclusions: "12-ads-settings.html" };
+// Local filler for the third day: CW.audit carries two.
+const more = { day: "Tuesday · Dec 23", rows: [
+  { t: "17:36", who: "Salma Idris", what: "Changed a member's access", on: "Lina Farouk", line: "Added: Manage landing pages · brands unchanged", cat: "Team" },
+  { t: "15:10", who: "Omar Haddad", what: "Edited a product's cost", on: "Smart Burner", line: "Unit cost 79 → 82 SAR, from Dec 20", cat: "Store" },
+  { t: "09:48", who: "Lina Farouk", what: "Added creatives", on: "6 creatives", line: "MIST_bedtime_asmr and 5 more · product Linen Mist", cat: "Creatives", folded: 6 },
+] };
+const line = (r) => { const fail = r.what.startsWith("Failed"), sys = r.who === "—";
+  return `<div class="al ${fail ? "fail" : ""} ${r.folded === 24 ? "hover" : ""}"><span class="t">${r.t}</span>${sys ? `<span class="sys">${I(fail ? "lock" : "bolt", 16)}</span>` : C.avatar(r.who)}
+  <div style="min-width:0"><div class="what trunc">${sys ? "" : `<b>${r.who}</b> `}${sys ? r.what : r.what[0].toLowerCase() + r.what.slice(1)} · ${fail ? `<b>${r.on}</b>` : `<a href="${href[r.cat] || "#"}" title="Open ${r.on}">${r.on} ${I("arrowR", 12)}</a>`}</div><div class="line trunc">${r.line}</div></div>
+  <span class="row g8">${r.folded ? `<span class="pill" style="height:30px;font-size:12.5px">${I(r.folded === 24 ? "up" : "down", 12)} ${r.folded} ${r.folded === 24 ? "uploads" : "lines"}</span>` : ""}${fail ? C.chip("Always shown", "outline") : ""}${C.chip(r.cat, tone[r.cat])}</span></div>
+  ${r.folded === 24 ? `<div class="fold"><div><span class="t">08:52</span><span>tiktok_dec24.xlsx · TikTok · 1,204 rows</span><span class="muted">Dec 24</span></div><div><span class="t">08:49</span><span>ig_dec24.csv · Instagram · 986 rows</span><span class="muted">Dec 24</span></div><div><span class="t">08:47</span><span>fb_dec24.csv · Facebook · 912 rows</span><span class="muted">Dec 24</span></div><div><span class="t"></span><a class="go" href="#">Show the other 21 ${I("down", 12)}</a><span></span></div></div>` : ""}`; };
+const days = [...audit, more].map((d) => `<div class="day"><b>${d.day}</b><span class="chip tn">${d.rows.reduce((a, r) => a + (r.folded || 1), 0)} actions</span><i></i></div>${d.rows.map(line).join("")}`).join("");
+const cats = [["Uploads", 61], ["Creatives", 44], ["Budget", 12], ["Store", 9], ["Pricing", 7], ["Exclusions", 4], ["Team", 3]];
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Audit log</h1><div class="sub">Who changed what, and when. Nothing here can be edited or deleted.</div></div>
+  <div class="actions"><button class="btn">${I("download", 16)} CSV</button></div></div>
+
+<div class="bar">
+  ${C.dateBar("Last 7 days", "Dec 19 – Dec 25")}
+  <span class="search" style="min-width:260px">${I("search", 16)} Item, file name or change</span>
+  <span class="pill">Category: all ${I("down", 13)}</span>
+  <span class="pill">${C.avatar("Salma Idris", "sm")}${C.avatar("Omar Haddad", "sm")} Person: anyone ${I("down", 13)}</span>
+  <span class="sepv"></span>
+  ${C.switch("Show sign-ins", false)}
+  <span class="muted" style="font-size:13px">41 hidden · failed ones always show</span>
+</div>
+<div class="bar" style="margin-top:-4px"><span class="eyebrow">Category</span><span class="pill on">All <span class="cnt">140</span></span>${cats.map((c) => `<span class="pill">${c[0]} <span class="cnt">${c[1]}</span></span>`).join("")}<span class="pill" style="opacity:.6">Sign-ins <span class="cnt">41</span></span></div>
+
+<div class="grid">
+  <section class="card c9">
+    ${days}
+    <div class="row between" style="margin-top:18px;padding:0 12px"><span class="muted tn" style="font-size:13px">Showing 10 lines · 37 actions of 140</span><button class="btn">${I("down", 15)} Load older</button></div>
+  </section>
+  <div class="c3 col side" style="gap:var(--gap)">
+    <section class="card"><div class="card-head"><h3>These 7 days</h3></div>
+      <b class="n">140</b><span class="muted" style="font-size:13px">actions by 4 people</span>
+      <div style="margin-top:12px">${C.hbars(cats.slice(0, 5).map((c) => ({ label: c[0], value: c[1], right: c[1] })))}</div></section>
+    <section class="card"><div class="card-head"><h3>By person</h3></div>
+      ${[["Omar Haddad", 71], ["Lina Farouk", 44], ["Salma Idris", 24], ["Yousef Nasser", 1]].map((p) => `<div class="row between" style="padding:6px 0"><span class="row g8">${C.avatar(p[0], "sm")}<b style="font-size:13.5px">${p[0]}</b></span><b class="tn">${p[1]}</b></div>`).join("")}</section>
+    <section class="card"><div class="card-head"><h3>Sign-ins</h3></div>
+      <div class="row between" style="padding:4px 0"><span>Signed in</span><b class="tn">40</b></div><div class="row between" style="padding:4px 0"><span class="bad">Failed</span><b class="tn bad">1</b></div>
+      <div class="yday" style="margin-top:6px">Hidden from the list until you turn them on. A failed sign-in is never hidden.</div></section>
+  </div>
+</div>
+<div class="foot">Times are Riyadh time · the log keeps every action, including by removed members</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

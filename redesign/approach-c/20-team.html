@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .with-sheet { padding-right: 596px; }
+  .sheet { width: 560px; }
+  .sheet h4 { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 20px 0 8px; }
+  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .role { border-radius: 16px; padding: 12px 14px; background: var(--card-2); display: flex; gap: 10px; align-items: flex-start; cursor: pointer; } .role.on { background: var(--module-soft); box-shadow: inset 0 0 0 2px var(--module); }
+  .role b { display: block; } .role small { color: var(--ink-2); font-size: 12.5px; line-height: 1.35; display: block; }
+  .pg { border-radius: 18px; background: var(--card-2); padding: 12px 14px; margin-bottom: 8px; } .pg .ph2 { display: flex; align-items: center; gap: 10px; font-weight: 800; } .pg .ph2 .cnt { margin-left: auto; font-size: 12px; color: var(--ink-2); font-weight: 700; }
+  .pg .sub4 { font-size: 11.5px; font-weight: 700; color: var(--ink-3); margin: 10px 0 6px; }
+  .ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 14px; } .ticks .check { font-size: 13px; align-items: flex-start; line-height: 1.3; } .ticks .check i { width: 18px; height: 18px; border-radius: 6px; }
+  .opens { display: flex; flex-wrap: wrap; gap: 6px; } .opens .pill { height: 30px; font-size: 12.5px; padding: 0 11px; }
+  .why svg, .role small svg, .sheet .muted svg { display: inline; vertical-align: -1px; } .why { font-size: 11.5px; color: var(--ink-2); display: block; font-weight: 500; }
+  .bdot { width: 22px; height: 22px; border-radius: 8px; display: inline-grid; place-items: center; color: #fff; font-size: 11px; font-weight: 800; }
+  .secrow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); } .secrow:last-child { border: 0; } .secrow small { color: var(--ink-2); font-size: 12.5px; display: block; }
+  .inv { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pw { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--module-soft); } .pw code { font-size: 16px; font-weight: 800; letter-spacing: .06em; font-family: inherit; font-variant-numeric: tabular-nums; }
+  tr.cur td { background: var(--module-soft) !important; border-top-color: transparent; }
+  @media (min-width: 1321px) { .dock { left: calc((100vw - 596px) / 2); } }
+  @media (max-width: 1320px) { .with-sheet { padding-right: 0; } .sheet { position: static !important; width: auto !important; margin-top: 16px; } }
+  @media (max-width: 700px) { .roles, .ticks, .inv { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="20-team">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { team, permissionGroups: PG, brands } = CW, I = C.icon;
+const roleTone = { Admin: "mod", Editor: "blue", Viewer: "", Custom: "orange" };
+// Lina Farouk, a content creator: what she can open and do.
+const linaOpen = { Advertisements: ["Overview", "Library", "Ads", "Landing pages", "Compare"], Budget: [], Store: ["Products"], Pricing: [] };
+const linaPerm = ["Add creatives", "Edit creatives", "Manage angles", "Manage landing pages"];
+const lacks = { "Make live (change the live setup)": "You don't have this yourself, so you can't give it", "Manage the team and its access": "Only an admin can give Admin permissions", "Manage brands and the active window": "Only an admin can give Admin permissions", "View the audit log": "Only an admin can give Admin permissions", "Choose who is notified about what": "Only an admin can give Admin permissions" };
+const chk = (label, on, why) => `<span class="check ${on ? "on" : ""} ${why ? "dis" : ""}" ${why ? `title="${why}"` : ""}><i>${I("check", 12)}</i><span>${label}${why ? `<span class="why">${I("lock", 10)} ${why}</span>` : ""}</span></span>`;
+const groups = PG.map((g) => { const op = linaOpen[g.label] || [], n = op.length + g.perms.filter((p) => linaPerm.includes(p)).length, tot = g.open.length + g.perms.length;
+  return `<div class="pg"><div class="ph2">${I({ Advertisements: "ads", Budget: "budget", Store: "store", Pricing: "pricing", Admin: "admin" }[g.label], 16)}${g.label}<span class="cnt tn">${n} of ${tot}</span><a class="go" href="#" style="font-size:12px">${n ? "Clear" : "All"}</a></div>
+  ${g.open.length ? `<div class="sub4">Can open</div><div class="opens">${g.open.map((o) => `<span class="pill ${op.includes(o) ? "on" : ""}">${op.includes(o) ? I("check", 12) : ""}${o}</span>`).join("")}</div>` : ""}
+  <div class="sub4">Can do</div><div class="ticks">${g.perms.map((p) => chk(p, linaPerm.includes(p), lacks[p])).join("")}</div></div>`; }).join("");
+
+const sheet = `<aside class="sheet" aria-label="Edit member">
+  <div class="sheet-head">${C.avatar("Lina Farouk", "lg")}<div style="min-width:0"><h3>Lina Farouk</h3><div class="muted" style="font-size:13px">lina@example.com · Content creator</div></div>
+    <span class="right row g8"><span class="chip outline">${I("eye", 11)} as Omar Haddad sees it</span><a class="iconbtn flat sm" aria-label="Close">${I("x", 15)}</a></span></div>
+  <div class="sheet-body">
+    <div class="row g8">${C.field("Name", `<div class="input" style="width:236px">Lina Farouk</div>`)}${C.field("Job title", `<div class="input" style="width:236px">Content creator</div>`)}</div>
+    <h4>Role</h4>
+    <div class="roles">
+      <div class="role" style="opacity:.5;cursor:not-allowed" title="Only an admin can make someone an admin">${C.radio("", false)}<div><b>Admin</b><small>Everything, every brand. ${I("lock", 10)} Only an admin can give this.</small></div></div>
+      <div class="role">${C.radio("", false)}<div><b>Editor</b><small>Opens every page, adds and edits. No deleting, no team.</small></div></div>
+      <div class="role">${C.radio("", false)}<div><b>Viewer</b><small>Opens every page, changes nothing.</small></div></div>
+      <div class="role on">${C.radio("", true)}<div><b>Custom</b><small>Tick each page and action yourself.</small></div></div>
+    </div>
+    <h4>Permissions <span class="faint" style="text-transform:none;letter-spacing:0;font-weight:600">· 10 of 49 on</span></h4>
+    ${groups}
+    <h4>Brands</h4>
+    <div class="col g8">${brands.map((b, i) => `<div class="row g8"><span class="check ${i === 0 ? "on" : ""} ${i === 2 ? "dis" : ""}"><i>${I("check", 12)}</i></span><span class="bdot" style="background:${b.color}">${b.name[0]}</span><b>${b.name}</b><span class="muted" style="font-size:12.5px">${i === 2 ? `${I("lock", 10)} You are not in Brisk, so you can't add people to it` : i === 0 ? "sees and works in this brand" : ""}</span></div>`).join("")}</div>
+    <h4>Security</h4>
+    <div class="secrow">${I("key", 16)}<div class="grow"><b>Set a new password</b><small>She is signed out everywhere and uses the new one.</small></div><button class="btn sm">New password</button></div>
+    <div class="secrow">${I("logout", 16)}<div class="grow"><b>Sign out everywhere</b><small>Every device and connected AI, at once.</small></div><button class="btn sm">Sign out</button></div>
+    <div class="secrow">${I("pause", 16)}<div class="grow"><b>Deactivate</b><small>Can't sign in. Can be turned back on.</small></div><button class="btn sm">Deactivate</button></div>
+    <div class="secrow">${I("trash", 16)}<div class="grow"><b>Remove</b><small>Final. Her name stays on what she did; the email is freed.</small></div><button class="btn sm danger-soft">Remove</button></div>
+    <div class="secrow">${I("clock", 16)}<div class="grow"><b>What she did</b><small>38 actions in the last 30 days</small></div><a class="go" href="21-audit.html">Audit log ${I("arrowR", 13)}</a></div>
+    <div class="row g8" style="margin-top:18px;justify-content:flex-end"><button class="btn quiet">Cancel</button><button class="btn primary">Save changes</button></div>
+  </div>
+</aside>`;
+
+app.innerHTML = `
+<div class="with-sheet">
+<div class="page-head"><div><h1>Team</h1><div class="sub">Who can sign in, where and to do what.</div></div>
+  <div class="actions"><button class="btn primary">${I("plus", 16)} Invite</button></div></div>
+
+<div class="bar">
+  <span class="search" style="min-width:280px">${I("search", 16)} Name or email</span>
+  <span class="pill on">Active <span class="cnt">4</span></span><span class="pill">Deactivated <span class="cnt">1</span></span><span class="pill">Removed <span class="cnt">0</span></span>
+  <span class="sepv"></span><span class="pill">Role: all ${I("down", 13)}</span><span class="pill">Brand: all ${I("down", 13)}</span>
+</div>
+
+<section class="card flush">
+  ${C.table({ cols: [
+    { k: "name", label: "Member", pin: true, fmt: (v, r) => `<span class="row g8">${C.avatar(v)}<span><b>${v}</b>${r.name === CW.user.name ? ` <span class="chip">You</span>` : ""}<small class="muted" style="display:block;font-size:12px">${r.email}${r.title ? " · " + r.title : ""}</small></span></span>` },
+    { k: "role", label: "Role", fmt: (v) => C.chip(v, roleTone[v]) },
+    { k: "brands", label: "Brands" },
+    { k: "last", label: "Last sign-in", cls: "tn" },
+    { k: "status", label: "", fmt: (v) => v === "deactivated" ? C.chip("Deactivated", "amber") : `<a class="iconbtn flat sm" aria-label="Edit">${I("edit", 15)}</a>` },
+  ], rows: team.map((t, i) => ({ ...t, _cls: i === 2 ? "cur" : t.status === "deactivated" ? "dim" : "" })) })}
+</section>
+
+<section class="card mt">
+  <div class="card-head"><span class="bubble sm">${I("plus", 15)}</span><h3>Invite a person</h3><span class="muted">no email is sent: you hand over the password</span></div>
+  <div class="inv">
+    ${C.field("Name", `<div class="input">Huda Mansour</div>`)}
+    ${C.field("Email", `<div class="input focus">huda@example.com</div>`)}
+    ${C.field("Role", C.seg(["Editor", "Viewer", "Custom"], 0, "sm"))}
+    ${C.field("Brands", `<div class="row g8 wrap"><span class="pill on">${I("check", 12)} Sidra</span><span class="pill">Mishkah</span><span class="pill" style="opacity:.5" title="You are not in Brisk">Brisk</span></div>`)}
+  </div>
+  <div class="pw" style="margin-top:14px">${I("key", 18)}<div class="grow"><span class="eyebrow">First password · shown once</span><div><code>harbor-Lamp-4172</code></div></div><button class="btn sm">${I("copy", 14)} Copy</button><button class="btn sm quiet">${I("refresh", 14)} Another</button></div>
+  <div class="row between" style="margin-top:14px"><span class="yday">After you leave this page the password can't be shown again, only replaced.</span><span class="row g8"><button class="btn quiet">Cancel</button><button class="btn primary">Add Huda</button></span></div>
+</section>
+<div class="foot">5 members · the last active admin can't be demoted, deactivated or removed</div>
+</div>
+${sheet}`;
+C.shell();
+})();
+</script>
+</body>
+</html>

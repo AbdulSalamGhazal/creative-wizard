@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upload · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .drop { border: 1.5px dashed var(--line-2); border-radius: var(--r3); padding: 34px 24px; text-align: center; background: var(--raised); }
+  .drop h3 { font: 500 22px/1.2 var(--serif); margin: 10px 0 4px; }
+  .state { font: 600 10.5px/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--paper); background: var(--ink); padding: 4px 7px; border-radius: var(--r1); }
+  .file { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .file b { font-weight: 600; }
+  .prob { display: grid; grid-template-columns: 62px 1fr max-content; gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: start; }
+  .prob .code { font: 600 12px/1.6 ui-monospace, Menlo, monospace; color: var(--bad); }
+  .prob .code.w { color: var(--warn); }
+  .prob .t { font-weight: 500; } .prob .rows { font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+  .prob .cells { grid-column: 2 / 4; font: 12px/1.5 ui-monospace, Menlo, monospace; background: var(--sunk); border: 1px solid var(--line); padding: 8px 10px; margin-top: 8px; border-radius: var(--r1); color: var(--ink-2); }
+  .sum { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--ink); }
+  .sum > div { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); }
+  .sum .k { font: 600 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .sum .v { font: 500 22px/1.2 var(--serif); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .sum .v small { font: 400 12px var(--sans); color: var(--ink-3); }
+  .timer { font-variant-numeric: tabular-nums; }
+  .undo { padding: 14px 16px; display: grid; grid-template-columns: 1fr max-content; gap: 10px 24px; align-items: center; white-space: normal; }
+  .cleanup { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+  .dialog .body .callout .body { display: block; padding: 0; }
+  .sheet .select { width: 100%; } .sheet .datebtn { align-self: flex-start; }
+  .sheet { margin: 0 auto; width: 760px; }
+</style>
+</head>
+<body data-page="11-upload" data-module="ads" data-tab="Ads">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt;
+const people = (CW.team || []).map(t => t.name || t).concat(["Salam", "Noura", "Faisal"]);
+const st = { ok: `<span class="chip good">${A.icon("check", 11)}Saved</span>`, undone: `<span class="chip out">${A.icon("undo", 11)}Undone</span>`, repl: `<span class="chip">Saved · replaced rows</span>` };
+// file, date, platform, who, rows, status, undo hours left
+const H = [["tiktok_dec24.xlsx", "2026-12-25 09:12", "tiktok", 0, 412, "ok", 21], ["meta_ads_dec24.csv", "2026-12-25 09:06", "instagram", 0, 688, "repl", 21], ["snap_dec23.csv", "2026-12-24 10:40", "snapchat", 1, 96, "ok", 0.4],
+  ["meta_ads_dec23.csv", "2026-12-24 10:31", "facebook", 1, 671, "ok", null], ["google_w51.xlsx", "2026-12-23 16:02", "google", 2, 154, "undone", null], ["tiktok_dec22.xlsx", "2026-12-23 09:20", "tiktok", 0, 398, "ok", null], ["meta_ads_dec22.csv", "2026-12-23 09:14", "instagram", 0, 702, "ok", null]];
+const prob = (code, title, rows, fix, cells, w) => `<div class="prob"><span class="code${w ? " w" : ""}">${code}</span><div><div class="t">${title}</div><div class="rows">${rows}</div></div><div class="row" style="gap:6px">${fix ? `<a class="btn sm" href="#">${fix}${A.icon("right", 12)}</a>` : ""}<button class="btn sm quiet">${cells ? "Hide rows" : "Open the rows"}${A.icon(cells ? "up" : "down", 12)}</button></div>${cells ? `<div class="cells">${cells}</div>` : ""}</div>`;
+
+document.getElementById("page").innerHTML = `
+<div class="crumb"><a href="04-ads.html">Ads</a> / Upload</div>
+<header class="page-head">
+  <div><h1>Upload ads</h1><p class="standing">The only way numbers enter. A file is checked whole: one problem and nothing is saved; a clean file waits for your yes.</p></div>
+  <div class="actions"><a class="btn" href="12-ads-settings.html">${A.icon("sliders", 14)}Column names</a><a class="btn danger" href="#cleanup">${A.icon("trash", 14)}Clean up records</a></div>
+</header>
+
+<div class="grid" style="margin-top:8px">
+  <div class="c7">
+    <div class="drop"><span class="faint">${A.icon("upload", 28)}</span><h3>Drop one CSV or Excel file here</h3><p class="muted">or <a class="link">choose a file</a> · .csv .xlsx .xlsm .xls · 4 MB at most · an Excel file is read from its first sheet</p></div>
+  </div>
+  <div class="c5">
+    <div class="field"><label>Platform of this file</label>${A.platPick(["tiktok"], true)}<span class="help">One platform per file. Its column names come from Ads settings.</span></div>
+    <div class="field" style="margin-top:16px"><label>Rows that already exist</label>${A.check("Update rows that already exist", false)}<span class="help">Off: a row already saved for the same ad, ad set, day and landing page is a problem (E040). On: the new numbers replace the old ones.</span></div>
+    <div class="row" style="margin-top:16px"><button class="btn primary" disabled>Check the file</button><span class="reason">${A.icon("info", 12)}Choose a file first.</span></div>
+  </div>
+</div>
+
+<section class="sec" style="margin-top:36px">
+  <div class="sec-head"><span class="state">State 1</span><h2>The file has problems. Nothing is saved.</h2><div class="tools"><button class="btn sm">${A.icon("download", 13)}Download the problems</button><button class="btn sm">${A.icon("download", 13)}Missing creative names, ready to import</button></div></div>
+  <div class="file">${A.icon("alert", 15)}<b>meta_ads_dec24.csv</b><span class="muted">Instagram · 688 rows · 5 problems covering 41 rows, 1 warning</span><span class="sp"></span><a class="link">Choose another file</a></div>
+  ${prob("E020", "3 creative names are not in the Library", "Rows 14–19, 212, 388–391 · 11 rows · names are matched exactly after trimming spaces", "Register the creatives", `row 14 &nbsp; Ad name = <b>OUD_UGC_unboxing_v4</b><br>row 212 &nbsp; Ad name = <b>MUSK_night_routine_B</b><br>row 388 &nbsp; Ad name = <b>Burner_demo_15s</b> &nbsp;<span class="faint">(the Library has BURNER_demo_15s: capitals matter)</span>`)}
+  ${prob("E030", "A campaign is not registered", "Rows 402–419 · 18 rows · “META | Sales | Mist | Jan”", "Create the campaign")}
+  ${prob("E031", "An ad set is not registered under its campaign", "Rows 77–82 · 6 rows · “IG Stories · women 18–24” in META | Sales | Oud | Always-on", "Add the ad set")}
+  ${prob("E073", "A row spent money but has no budget", "Rows 520–523 · 4 rows · META | Retarget | All | Dec has no budget setup", "Set the budget")}
+  ${prob("E023", "A landing page code is not registered", "Rows 301, 302 · 2 rows · “… @oud-eid” after the ad name", "Add the landing page")}
+  ${prob("W004", "Counts were rounded to whole numbers", "Conversions: 23 cells · would be applied on save", "", "", true)}
+  <div class="row" style="margin-top:14px"><span class="reason">${A.icon("lock", 12)}Fix the five problems and upload the same file again. Warnings never block.</span></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="state">State 2</span><h2>The file is clean. Save it?</h2><div class="tools"><span class="chip warn timer">${A.icon("clock", 11)}Waits 10 minutes · 8:42 left</span></div></div>
+  <div class="file">${A.icon("check", 15)}<b>tiktok_dec24.xlsx</b><span class="muted">TikTok · read from the first sheet “Ads” of 3</span></div>
+  <div class="sum">
+    ${[["Rows", "412"], ["Creatives", "38"], ["Ad sets", "7 <small>in 3 campaigns</small>"], ["Dates", "Dec 24 <small>one day</small>"], ["Spend", "$1,486.20"], ["Conversions", "104"], ["Revenue", "$6,912.40"], ["Landing pages used", "3 <small>@burner-gift, @oud-gift, @mist</small>"]].map(k => `<div><div class="k">${k[0]}</div><div class="v">${k[1]}</div></div>`).join("")}
+  </div>
+  <div class="grid" style="margin-top:18px">
+    <div class="c6"><div class="label" style="margin-bottom:8px">Budgets that changed</div>
+      <div class="kv"><span>TT | Sales | Burner | Dec · campaign, daily</span><span class="tn">$400 → $460</span></div>
+      <div class="kv"><span>Lookalike buyers 2% · ad set, daily</span><span class="tn">$120 → $150</span></div>
+      <div class="kv" style="border:0"><span class="faint">Recorded for Dec 24, the file's last date.</span><span></span></div></div>
+    <div class="c6 ruled-l"><div class="label" style="margin-bottom:8px">3 warnings</div>
+      <div class="kv"><span><b class="tn" style="color:var(--warn)">W003</b> &nbsp;Only the first sheet was read; 2 others were ignored</span><span></span></div>
+      <div class="kv"><span><b class="tn" style="color:var(--warn)">W004</b> &nbsp;Conversions rounded to whole numbers in 9 cells</span><span></span></div>
+      <div class="kv" style="border:0"><span><b class="tn" style="color:var(--warn)">W005</b> &nbsp;Money converted from SAR to USD at 3.75</span><span></span></div></div>
+  </div>
+  <div class="row" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"><button class="btn primary">Confirm and save 412 rows</button><button class="btn">Cancel</button><span class="reason">${A.icon("info", 12)}Nothing is saved until you confirm. After 10 minutes the file must be checked again.</span></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>History</h2><span class="note">the last 50 uploads</span><div class="tools"><span class="faint" style="font-size:12px">An upload can be undone for 24 hours.</span></div></div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th>File</th><th class="sorted">Date</th><th>Platform</th><th>Who</th><th class="num">Rows</th><th>Status</th><th>Undo</th></tr></thead>
+    <tbody>${H.map((h, i) => `<tr class="${h[5] === "undone" ? "faded" : ""}"><td><span class="name" style="${h[5] === "undone" ? "text-decoration:line-through" : ""}">${h[0]}</span></td><td class="tn muted">${h[1]}</td><td>${A.plat(h[2])}</td><td><span class="row" style="gap:8px">${A.avatar(people[h[3]], "sm")}${people[h[3]]}</span></td><td class="num">${h[4]}</td><td>${st[h[5]]}${h[5] === "undone" ? ` <span class="faint" style="font-size:12px">by ${people[0]}, Dec 23 17:30</span>` : ""}</td>
+      <td>${h[6] == null ? `<span class="faint" style="font-size:12px">${h[5] === "undone" ? "—" : "24 hours passed"}</span>` : `<button class="btn sm${i === 1 ? "" : " quiet"}"${i === 1 ? ' style="border-color:var(--ink)"' : ""}>${A.icon("undo", 12)}Undo</button> <span class="tn ${h[6] < 1 ? "tone-behind" : "muted"}" style="font-size:12px">${h[6] < 1 ? "24 min left" : h[6] + " h left"}</span>`}</td></tr>` +
+      (i === 1 ? `<tr class="sub"><td colspan="7"><div class="undo"><div><div class="callout warn" style="margin:0 0 10px">${A.icon("alert", 15)}<div class="body"><b>A later upload changed some of the same rows.</b> tiktok_dec24.xlsx does not, but meta_ads_dec24.csv replaced 31 rows that meta_ads_dec23.csv had saved. Undoing removes all 688 rows; the 31 do not return to their older numbers.</div></div>${A.check("I understand: remove the 688 rows of meta_ads_dec24.csv", true)}</div><div class="row" style="gap:6px"><button class="btn sm">Keep it</button><button class="btn sm danger solid">Undo this upload</button></div></div></td></tr>` : "")).join("")}</tbody>
+  </table></div>
+  <div class="pager" style="margin-top:10px"><span class="faint" style="font-size:12px">7 of 50 shown</span><span class="sp"></span><a class="on">1</a><a>2</a><a>3</a><a>…</a><a>8</a></div>
+</section>
+
+<section class="sec" id="cleanup">
+  <div class="sec-head"><h2>Clean up records</h2><span class="note">open · removes saved records by filter, for good</span></div>
+  <div class="dialog danger sheet">
+    <header><h3>Delete ad records</h3><p>Choose what to remove. Creatives, campaigns and ad sets stay; only their saved numbers go. This cannot be undone.</p></header>
+    <div class="body">
+      <div class="cleanup">
+        <div class="field"><label>Platform</label><select class="select"><option>Snapchat</option></select></div>
+        <div class="field"><label>Dates</label>${A.dateBtn("Dec 1 – Dec 7", "7 days")}</div>
+        <div class="field"><label>Product</label><select class="select"><option>Any product</option></select></div>
+        <div class="field"><label>Creative</label><select class="select"><option>Any creative</option></select></div>
+        <div class="field"><label>Campaign</label><select class="select"><option>SNAP | Awareness | Set | Q4</option></select></div>
+        <div class="field"><label>Ad set</label><select class="select"><option>Riyadh + Jeddah 30+</option></select></div>
+      </div>
+      <div class="callout bad" style="margin:0">${A.icon("alert", 16)}<div class="body"><b>Preview: 84 records will be deleted.</b> 6 creatives · 1 ad set · Dec 1 – Dec 7 · $612.40 of spend and 19 conversions leave every total.</div><button class="btn sm">Refresh preview</button></div>
+      <div class="field"><label>Type DELETE to confirm</label><input class="input" value="DELE" style="width:220px;font-family:ui-monospace,Menlo,monospace"></div>
+    </div>
+    <footer><span class="reason">${A.icon("info", 12)}Written to the audit log with your name.</span><span class="sp"></span><button class="btn">Cancel</button><button class="btn danger solid" disabled>Delete 84 records</button></footer>
+  </div>
+</section>`;
+})();
+</script>
+</body>
+</html>

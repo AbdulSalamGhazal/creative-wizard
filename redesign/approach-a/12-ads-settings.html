@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ads settings · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .stabs { position: sticky; top: 102px; z-index: 5; background: var(--paper); }
+  .set { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; padding: 30px 0 36px; border-bottom: 1px solid var(--line); scroll-margin-top: 150px; }
+  .set > .about h2 { font: 500 24px/1.2 var(--serif); letter-spacing: -.01em; }
+  .set > .about p { color: var(--ink-2); font-size: 13px; margin-top: 8px; }
+  .set > .about .saved { margin-top: 14px; font-size: 12px; color: var(--ink-3); }
+  .frow { display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: flex-end; }
+  .frow .field { min-width: 0; }
+  .verdict { display: flex; gap: 22px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 20px; align-items: baseline; }
+  .verdict b { font: 500 20px/1 var(--serif); color: var(--ink); margin-right: 6px; }
+  .mini { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
+  .addrule { border-top: 1px solid var(--ink); margin-top: 26px; padding-top: 16px; }
+  .mono { font: 12px/1.3 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink); background: var(--sunk); padding: 3px 6px; border-radius: var(--r1); white-space: nowrap; }
+  .locked { opacity: .5; pointer-events: none; }
+  @media (max-width: 860px) { .set { grid-template-columns: 1fr; row-gap: 16px; } .stabs { top: 92px; } }
+</style>
+</head>
+<body data-page="12-ads-settings">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt;
+const rated = { Good: 0, Decent: 0, Bad: 0, "Not rated": 0 }; CW.creatives.forEach(c => rated[c.rate]++);
+const own = [["instagram", false, 300, 4, 2], ["facebook", false, 300, 4, 2], ["tiktok", true, 500, 4.5, 2.5], ["snapchat", true, 200, 3, 1.5]];
+const rules = [
+  ["Objective", "Awareness", "Awareness spend is not judged on sales", 214, 3840, "active", "Omar Haddad", "Dec 24"],
+  ["Whole campaign", "GG | Search | Brand", "Brand search would sell anyway", 96, 1640, "active", "Salma Idris", "Nov 30"],
+  ["Ad set", "Retarget ATC 14d", "Test budget, one week", 31, 1160, "paused", "Omar Haddad", "Nov 12"],
+  ["Creative", "OUD_ramadan_gift_box", "Seasonal, ended", 18, 310, "active", "Lina Farouk", "Apr 2"],
+];
+const cols = [["Ad name", "Ad name", "ok"], ["Campaign name", "Campaign name", "ok"], ["Ad set name", "Ad group name", "ok"], ["Date", "By day", "ok"], ["Spend", "Cost", "ok"], ["Impressions", "Impressions", "ok"], ["Clicks", "Clicks (destination)", "ok"], ["Conversions", "Complete payment", "ok"], ["Revenue", "Complete payment value", "ok"], ["Landing page views", "", "miss"], ["Video views at 2 s", "2-second video views", "ok"], ["Budget", "Budget", "ok"], ["Currency (optional)", "Currency", "ok"]];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Ads settings</h1><p class="standing">The rules that decide how ads are judged. Each change saves on its own and is written to the audit log.</p></div>
+  <div class="actions"><a class="btn" href="21-audit.html">${A.icon("clock", 14)}History of these settings</a></div>
+</header>
+<nav class="tabs stabs" aria-label="Settings">
+  <a class="on" href="#rate">Rate rules</a><a href="#window">Active window</a><a href="#excl">Exclusion rules <span class="count">${rules.length}</span></a><a href="#cols">Column names <span class="count" style="color:var(--behind)">1 missing</span></a>
+  <span class="sp"></span><span class="reason phone-hide" style="align-self:center">A tab jumps to its section; the page reads top to bottom</span>
+</nav>
+
+<section class="set" id="rate">
+  <div class="about"><div class="eyebrow">1 of 4</div><h2>Rate rules</h2><p>The Rate is the verdict on a creative: Good, Decent or Bad, once it had a fair test. Below the minimum spend it reads “Not rated”.</p><p class="saved">${A.icon("check", 12)} Saved · Salma Idris, Dec 18</p></div>
+  <div>
+    <div class="eyebrow">General rule</div>
+    <div class="frow">
+      <div class="field"><label>Minimum spend</label><span class="unit"><span>$</span><input value="300"></span></div>
+      <div class="field"><label>Within <span class="infotip" title="A fair test: the minimum spend reached inside this many days">i</span></label><span class="unit"><input value="5" style="width:56px"><span class="after">days</span></span></div>
+      <div class="field"><label>ROAS for Good</label><span class="unit"><input value="4.00" style="width:70px"><span class="after">× or more</span></span></div>
+      <div class="field"><label>ROAS for Decent</label><span class="unit"><input value="2.00" style="width:70px"><span class="after">× or more</span></span></div>
+      <div class="field"><label>Below that</label><span style="height:34px;display:flex;align-items:center">${A.rate("Bad")}</span></div>
+    </div>
+    <div class="verdict"><span class="label">With these rules, last 30 days</span><span><b>${rated.Good}</b>${A.rate("Good")}</span><span><b>${rated.Decent}</b>${A.rate("Decent")}</span><span><b>${rated.Bad}</b>${A.rate("Bad")}</span><span><b>${rated["Not rated"]}</b>${A.rate("Not rated")}</span><span class="sp"></span><a class="link" href="04-ads.html">See them on Ads →</a></div>
+
+    <div class="eyebrow" style="margin-top:28px">A platform's own rules</div>
+    <div class="tbl-frame"><table class="tbl compact">
+      <thead><tr><th>Platform</th><th>Own rules</th><th class="num">Minimum spend</th><th class="num">Good from</th><th class="num">Decent from</th><th>Then</th></tr></thead>
+      <tbody>${own.map(o => `<tr><td>${A.plat(o[0])}</td><td>${A.switchEl(o[1] ? "On" : "Uses the general rule", o[1])}</td>
+        <td class="num">${o[1] ? `<span class="unit" style="height:28px"><span>$</span><input value="${o[2]}" style="width:64px"></span>` : `<span class="faint">$${o[2]}</span>`}</td>
+        <td class="num">${o[1] ? `<input class="input sm mini" value="${o[3].toFixed(2)}×">` : `<span class="faint">${o[3].toFixed(2)}×</span>`}</td>
+        <td class="num">${o[1] ? `<input class="input sm mini" value="${o[4].toFixed(2)}×">` : `<span class="faint">${o[4].toFixed(2)}×</span>`}</td>
+        <td class="muted" style="font-size:12px">${o[1] ? "Judges this platform's block on Ads" : ""}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <p class="reason" style="margin-top:10px">${A.icon("info", 12)}A creative's combined total is always judged by the general rule. Google is not rated.</p>
+  </div>
+</section>
+
+<section class="set" id="window">
+  <div class="about"><div class="eyebrow">2 of 4</div><h2>Active window</h2><p>How recent the last spend must be for a creative, ad set or campaign to count as active. Each platform is measured from its own latest uploaded day.</p></div>
+  <div>
+    <div class="frow">
+      <div class="field"><label>Counts as active when it spent in the last</label>
+        <span class="row locked" aria-disabled="true">${A.seg(["24 hours", "48 hours", "72 hours", "Custom"], 1)}<span class="unit"><input value="48" style="width:56px" disabled><span class="after">hours</span></span></span></div>
+    </div>
+    <div class="callout" style="margin-top:14px">${A.icon("lock", 15)}<div class="body"><b>You can read this, not change it.</b> It needs the permission “Manage brands and the active window”. Ask an admin: Salma Idris.</div><a class="btn sm" href="20-team.html">Who has it</a></div>
+    <p class="reason" style="margin-top:12px">${A.icon("info", 12)}Shown as an Editor sees it. With the permission, the four choices and the hours field are live and save at once.</p>
+  </div>
+</section>
+
+<section class="set" id="excl">
+  <div class="about"><div class="eyebrow">3 of 4</div><h2>Exclusion rules</h2><p>Keep something out of every total, now and in future uploads. A record hidden by a rule comes back only through the rule; a rule never touches what someone excluded by hand.</p><p>A rule on a campaign also covers ad sets added to it later.</p></div>
+  <div>
+    <div class="row" style="margin-bottom:12px"><span class="muted" style="font-size:13px"><b class="tn" style="color:var(--ink);font-weight:600">359</b> records · <b class="tn" style="color:var(--ink);font-weight:600">$6,950</b> hidden by the three rules that are on</span><span class="sp"></span><button class="btn sm primary">${A.icon("plus", 13)}Add a rule</button></div>
+    <div class="tbl-frame"><table class="tbl">
+      <thead><tr><th>Keeps out</th><th>Note</th><th class="num">Records</th><th class="num">Spend hidden</th><th>State</th><th>Added</th><th></th></tr></thead>
+      <tbody>${rules.map(r => `<tr class="${r[5] === "paused" ? "faded" : ""}"><td><span class="name">${r[1]}<small>${r[0]}</small></span></td><td class="muted" style="white-space:normal;max-width:220px;font-size:12px">${r[2]}</td><td class="num">${r[3]}</td><td class="num">${F.usd(r[4])}</td>
+        <td>${r[5] === "active" ? `<span class="chip accent">On</span>` : `<span class="chip out">Paused</span>`}</td><td class="muted" style="font-size:12px">${r[6]} · ${r[7]}</td>
+        <td class="num"><button class="btn sm quiet">${r[5] === "active" ? "Pause" : "Restart"}</button><button class="btn sm quiet icon" title="Edit">${A.icon("edit", 13)}</button><button class="btn sm quiet icon" title="Delete: its records come back">${A.icon("trash", 13)}</button></td></tr>`).join("")}</tbody>
+    </table></div>
+
+    <div class="addrule">
+      <div class="eyebrow">New rule</div>
+      <div class="frow">
+        <div class="field"><label>Keep out</label>${A.seg(["An objective", "A whole campaign", "An ad set", "A creative"], 1)}</div>
+        <div class="field" style="flex:1;min-width:260px"><label>Which one</label><span class="searchfield" style="display:flex">${A.icon("search", 14)}<input class="input focus" value="SNAP | Awareness | Set | Q4" style="width:100%"></span></div>
+      </div>
+      <div class="field" style="margin-top:16px"><label>Note <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink-3)">optional, shown wherever a record reads “excluded by a rule”</span></label><input class="input" value="Awareness only: not judged on sales"></div>
+      <div class="callout warn" style="margin-top:16px">${A.icon("alert", 15)}<div class="body"><b>This hides 122 records and $3,840 of spend</b> from Nov 3 to Dec 22, across 1 ad set, and every record uploaded to this campaign later. Budget still counts the spend. Nothing is deleted.</div></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn quiet">Cancel</button><button class="btn primary">Add the rule and hide 122 records</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="set" id="cols" style="border-bottom:0">
+  <div class="about"><div class="eyebrow">4 of 4</div><h2>Column names</h2><p>Which column in each platform's file means spend, clicks and so on. An upload is refused while a needed column has no name.</p><p><a class="link" href="11-upload.html">Go to Upload ads →</a></p></div>
+  <div>
+    <div class="row fw" style="margin-bottom:14px">
+      <span class="seg"><button>${A.plat("instagram")} <span class="chip good">Ready</span></button><button>${A.plat("facebook")} <span class="chip good">Ready</span></button><button class="on">TikTok · Ready</button><button>${A.plat("snapchat")} <span class="chip behind">1 missing</span></button><button>${A.plat("google")} <span class="chip good">Ready</span></button></span>
+      <span class="sp"></span><button class="btn sm">Copy column names from… ${A.icon("down", 11)}</button>
+    </div>
+    <div class="tbl-frame"><table class="tbl compact">
+      <thead><tr><th>In Wizard</th><th>Column name in TikTok's file</th><th>Also accepted</th><th>State</th></tr></thead>
+      <tbody>${cols.map((c, i) => `<tr><td style="font-weight:500">${c[0]}</td><td>${c[2] === "miss" ? `<input class="input sm invalid" placeholder="Type the column's name" style="width:210px"> <span class="err">shown on Snapchat: no name yet</span>` : `<input class="input sm" value="${c[1]}" style="width:210px">`}</td>
+        <td>${i === 4 ? `<span class="mono">Cost (USD)</span> <span class="mono">Spend</span>` : i === 6 ? `<span class="mono">Clicks</span>` : `<span class="faint">—</span>`} <a class="link faint" style="font-size:12px;margin-left:6px">add</a></td>
+        <td>${c[2] === "miss" ? `<span class="chip behind">Missing</span>` : `<span class="st st-active"><i></i>Found in the last file</span>`}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <p class="reason" style="margin-top:10px">${A.icon("info", 12)}Names are matched exactly, after trimming spaces. One row here is drawn in its “missing” state to show it; TikTok itself is ready.</p>
+  </div>
+</section>`;
+})();
+</script>
+</body>
+</html>

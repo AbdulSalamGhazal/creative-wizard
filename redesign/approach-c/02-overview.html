@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ads overview · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .minibars { display: flex; align-items: flex-end; gap: 4px; height: 30px; margin-top: 2px; }
+  .minibars i { flex: 1; border-radius: 5px 5px 2px 2px; min-height: 3px; display: block; }
+  .ratebox { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--card-2); }
+  .ratebox b.v { font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .flow { display: grid; grid-template-columns: 110px 1fr 24px 1fr auto; gap: 10px; align-items: center; min-height: 40px; font-size: 13px; }
+  .onchart { position: absolute; top: 14px; right: 14px; }
+</style>
+</head>
+<body data-page="02-overview">
+<main class="page" id="app"></main>
+<script>
+const { fmt: F, overview: O, platforms, creatives } = CW, I = C.icon;
+const P4 = platforms.slice(0, 4);
+const fmtv = { usd: (v) => F.usd(v), usd2: (v) => F.usd(v, 2), num: (v) => F.num(v), x: (v) => v.toFixed(2) + "×" };
+const icons = { spend: "wallet", conversions: "cart", revenue: "chart", cpa: "target", roas: "bolt" };
+const days = CW.days(30, "2026-12-24").map((d) => (d.slice(5, 7) === "11" ? "Nov " : "Dec ") + (+d.slice(8)));
+const ser = [["tiktok", 31, 440, 2], ["instagram", 32, 270, 0.5], ["facebook", 33, 190, 0.2], ["snapchat", 34, 95, -0.6]].map(([k, s, b, t]) => ({ name: platforms.find((p) => p.key === k).label, color: C.pcolor(k), data: CW.series(s, 30, b, t, 0.14) }));
+const SC = { new: "var(--ahead)", active: "var(--good)", paused: "var(--behind)", terminated: "var(--s8)" };
+const RC = { Good: "var(--good)", Decent: "var(--behind)", Bad: "var(--bad)", "Not rated": "var(--s8)" };
+const LBL = { "Big drop": "red", Watch: "amber", Gone: "", New: "blue", Stable: "green", "Low spend": "outline" };
+const topC = [...creatives].filter((c) => c.spend >= 300).sort((a, b) => b.roas - a.roas).slice(0, 10);
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Ads overview</h1><div class="sub">How much we spent, what it brought back, which platform did it, and what changed.</div></div>
+  <div class="actions"><a class="btn" href="11-upload.html">${I("upload", 16)} Upload ads</a></div></div>
+
+<div class="bar">
+  ${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}
+  <span class="sepv"></span>
+  ${C.platPills(["instagram", "facebook", "tiktok", "snapchat"], true)}
+  <span class="sepv"></span>
+  <span class="pill on">${I("filter", 15)} Filters <span class="cnt">2</span></span>
+  <span class="pill tag">Product: Smart Burner <span class="x">${I("x", 11)}</span></span>
+  <span class="pill tag">Type: Video <span class="x">${I("x", 11)}</span></span>
+  <span class="pill add">${I("plus", 14)} Filter <span class="faint">product · type · angle</span></span>
+  <a class="go" href="#">Clear</a>
+  <span class="right">${C.switch("Include excluded", false, "sm")}</span>
+</div>
+
+<div class="grid5">
+  ${O.kpis.map((k, i) => { const max = Math.max(...k.by); return `<section class="card ${i === 0 ? "kpi-wrap" : ""}" style="${i === 0 ? "outline:2px solid var(--module);outline-offset:-2px" : "cursor:pointer"}" title="Click to draw on the chart">
+    ${i === 0 ? `<span class="chip mod onchart">On chart</span>` : ""}
+    ${C.kpi({ icon: icons[k.key], label: k.label, value: fmtv[k.fmt](k.value), cls: "md", sub: "", extra: `<div class="row between">${C.delta(k.delta, { invert: !!k.good })}<span class="faint" style="font-size:12px">vs prev. 30 days</span></div>
+      <div class="minibars" title="Split by platform">${k.by.map((v, j) => `<i style="height:${Math.max(10, v / max * 100)}%;background:${C.pcolor(P4[j].key)}" title="${P4[j].label} ${fmtv[k.fmt](v)}"></i>`).join("")}</div>
+      <div class="row between faint" style="font-size:10.5px;font-weight:700">${P4.map((p) => `<span style="flex:1;text-align:center">${p.short}</span>`).join("")}</div>` })}
+  </section>`; }).join("")}
+</div>
+
+<div class="grid mt">
+  <section class="card c8">
+    <div class="card-head"><h3>Spend over time</h3>
+      <div class="tools">${C.seg(["By platform", "Combined"], 0, "sm")}${C.switch("Smooth 7-day", false, "sm")}<button class="iconbtn flat sm" aria-label="Full screen">${I("expand", 16)}</button></div></div>
+    <div class="row wrap g8" style="margin-bottom:8px">${C.legend(ser.map((s) => ({ label: s.name, color: s.color })).concat([{ label: "Google", color: C.pcolor("google"), off: true }]))}<span class="faint" style="font-size:12px">Click a pill to hide a line · double-click to show only it</span></div>
+    ${C.line({ series: ser, labels: days, w: 880, h: 300, area: "all", tip: 21, fmt: (v) => "$" + C.short(v), tipFmt: (v) => F.usd(v) })}
+  </section>
+
+  <section class="card c4">
+    <div class="card-head"><h3>Funnel rates</h3>${C.tipIcon("Google is left out: it does not report these steps")}<div class="tools"><a class="go" href="08-funnel.html">Funnel ${I("arrowR", 14)}</a></div></div>
+    <div class="col g8">
+      ${O.rates.map((r, i) => `<div class="ratebox"><div><div class="eyebrow">${r[0]} ${i === 2 ? C.tipIcon("Landing page views out of clicks") : ""}</div><b class="v">${r[1]}</b> ${C.deltaText(r[2], r[3] ? "good" : "bad")}</div>${C.spark(CW.series(50 + i, 30, 10, r[3] ? 0.08 : -0.06, 0.12), r[3] ? "var(--good)" : "var(--bad)", 120, 38)}</div>`).join("")}
+    </div>
+  </section>
+
+  <section class="card c4">
+    <div class="card-head"><h3>Spend by product</h3></div>
+    <div class="row g16">${C.donut({ parts: [["Smart Burner", 37, "var(--s1)"], ["Royal Oud Incense", 31, "var(--s4)"], ["Night Musk", 16, "var(--s2)"], ["Hospitality Set", 11, "var(--s3)"], ["Linen Mist", 5, "var(--s5)"]].map(([label, value, color]) => ({ label, value, color })), center: `<div><b style="font-size:20px;font-weight:800" class="tn">$31.5k</b><div class="faint" style="font-size:11px">5 products</div></div>` })}
+      <div class="col g8 grow" style="font-size:13px">${[["Smart Burner", "37%", "var(--s1)"], ["Royal Oud Incense", "31%", "var(--s4)"], ["Night Musk", "16%", "var(--s2)"], ["Hospitality Set", "11%", "var(--s3)"], ["Linen Mist", "5%", "var(--s5)"]].map((p) => `<div class="row between g8"><span class="row g8 trunc"><i style="width:9px;height:9px;border-radius:9px;background:${p[2]};flex:none"></i><span class="trunc">${p[0]}</span></span><b class="tn">${p[1]}</b></div>`).join("")}</div></div>
+  </section>
+
+  <section class="card c4">
+    <div class="card-head"><h3>Spend by type</h3><div class="tools">${C.legend([{ label: "Video", color: "var(--s1)" }, { label: "Image", color: "var(--s6)" }, { label: "Slides", color: "var(--s3)" }], true)}</div></div>
+    <div class="col g4">
+      ${[["Overall", 68, 19, 13], ["Instagram", 61, 24, 15], ["Facebook", 52, 33, 15], ["TikTok", 88, 4, 8], ["Snapchat", 71, 9, 20]].map((r, i) => `<div class="stackrow" style="${i === 0 ? "font-weight:800" : ""}"><span>${i ? C.plat(r[0].toLowerCase(), { sm: true }) : "Overall"}</span>${C.stack([{ label: "Video", value: r[1], color: "var(--s1)" }, { label: "Image", value: r[2], color: "var(--s6)" }, { label: "Slides", value: r[3], color: "var(--s3)" }], i ? 12 : 18)}<span class="tn muted">${r[1]} · ${r[2]} · ${r[3]}%</span></div>`).join("")}
+    </div>
+  </section>
+
+  <section class="card c4">
+    <div class="card-head"><h3>Top 8 angles</h3><span class="muted">by spend</span><div class="tools"><a class="go" href="09-breakdown.html">Breakdown ${I("arrowR", 14)}</a></div></div>
+    ${C.hbars(CW.angles.map((a, i) => ({ label: a, value: [8900, 6400, 5200, 3900, 3100, 1900, 1300, 780][i] })), { fmt: (v) => F.usd(v) })}
+  </section>
+
+  <section class="card flush c12">
+    <div class="card-head"><h3>What changed</h3><span class="muted">against the previous 30 days, worst first</span>
+      <div class="tools">${C.seg(["Platform", "Campaign", "Ad set", "Creative", "All"], 4, "sm")}<span class="pill" style="height:32px">${I("sort", 14)} Worst first ${I("down", 13)}</span></div></div>
+    <div class="row wrap g8" style="padding:0 22px 12px">
+      ${[["1 big drop", "red"], ["2 to watch", "amber"], ["1 gone", ""], ["1 new", "blue"], ["1 stable", "green"], ["0 low spend", "outline"]].map((c) => `<span class="chip lg2 ${c[1]}">${c[0]}</span>`).join("")}
+      <span class="faint" style="font-size:12.5px">Watch = ROAS, CPA, CTR or CvR 25% worse · Big drop = 50% · under $150 never warns · other sort: spend moved most</span></div>
+    ${C.table({ hover: 0, cols: [
+      { k: "label", label: "", fmt: (v) => C.chip(v, LBL[v]) },
+      { k: "item", label: "Item", pin: true, fmt: (v, r) => `<div class="name-cell"><div><b>${v}</b><small>${r.kind}</small></div></div>` },
+      { k: "spend", label: "Spend", n: true, fmt: (v) => F.usd(v) },
+      { k: "share", label: "Share of spend", n: true },
+      { k: "roas", label: "ROAS", n: true, fmt: (v, r) => r.cause === "ROAS" ? `<b class="bad">${v}</b>` : v },
+      { k: "cpa", label: "CPA", n: true }, { k: "ctr", label: "CTR", n: true, fmt: (v, r) => String(r.cause).startsWith("CTR") ? `<b class="bad">${v}</b>` : v }, { k: "cvr", label: "CvR", n: true },
+      { k: "cause", label: "Caused by", fmt: (v) => v === "—" ? `<span class="faint">—</span>` : C.chip(v, "outline") },
+      { k: "go", label: "", fmt: () => `<span class="go">Open ${I("arrowR", 14)}</span>` },
+    ], rows: O.changed.map((r, i) => ({ ...r, cpa: ["$27.90 (+48%)", "$31.50 (+22%)", "$11.70 (+6%)", "—", "$7.90", "$15.20 (−1%)"][i], ctr: ["1.0% (−12%)", "0.9% (−8%)", "1.2% (−31%)", "—", "2.4%", "2.5% (+3%)"][i], cvr: ["1.9% (−40%)", "1.1% (−19%)", "3.1% (+2%)", "—", "3.6%", "3.9% (+1%)"][i] })) })}
+    <div class="pager"><span>Showing the 10 worst of 24 · the list here has 6</span><span class="right"><button class="btn sm soft">Show all 24</button></span></div>
+  </section>
+
+  <section class="card c7">
+    <div class="card-head"><h3>Status flow</h3><span class="muted">creatives at the start of the period → now</span><div class="tools">${C.legend(Object.entries(SC).map(([k, c]) => ({ label: k[0].toUpperCase() + k.slice(1), color: c })), true)}</div></div>
+    ${[["instagram", [6, 21, 5, 4], [3, 24, 6, 6], 9], ["facebook", [4, 17, 6, 5], [2, 18, 7, 8], 14], ["tiktok", [9, 19, 3, 2], [4, 25, 4, 4], 11], ["snapchat", [3, 8, 4, 3], [1, 7, 5, 6], 26]].map(([k, a, b, never]) => `<div class="flow">${C.plat(k)}${C.stack(a.map((v, i) => ({ label: Object.keys(SC)[i], value: v, color: Object.values(SC)[i] })), 14)}<span class="faint" style="text-align:center">${I("arrowR", 15)}</span>${C.stack(b.map((v, i) => ({ label: Object.keys(SC)[i], value: v, color: Object.values(SC)[i] })), 14)}<span class="muted tn nowrap" style="font-size:12.5px">${never} never ran</span></div>
+      <div class="flow faint tn" style="min-height:0;font-size:11.5px;margin:-6px 0 6px"><span></span><span>${a.join(" · ")}</span><span></span><span>${b.join(" · ")} <span class="muted">· ${b[1] - a[1] >= 0 ? "+" : ""}${b[1] - a[1]} active, +${b[3] - a[3]} terminated</span></span><span></span></div>`).join("")}
+    <div class="yday">Follows the platform filter and the excluded switch. Google is not in this chart.</div>
+  </section>
+
+  <section class="card c5">
+    <div class="card-head"><h3>Spend by rating</h3><div class="tools"><span class="pill" style="height:32px">Judged on: these dates ${I("down", 13)}</span></div></div>
+    <div class="col g4">
+      ${[["Overall", 52, 27, 14, 7], ["Instagram", 49, 30, 15, 6], ["Facebook", 38, 31, 24, 7], ["TikTok", 63, 24, 8, 5], ["Snapchat", 22, 41, 21, 16]].map((r, i) => `<div class="stackrow" style="${i === 0 ? "font-weight:800" : ""}"><span>${i ? C.plat(r[0].toLowerCase(), { sm: true }) : "Overall"}</span>${C.stack(Object.keys(RC).map((k, j) => ({ label: k, value: r[j + 1], color: RC[k] })), i ? 12 : 18)}<span class="tn muted">${r[1]}% good</span></div>`).join("")}
+    </div>
+    <div class="divider"></div>
+    <div class="row wrap between">${C.legend(Object.entries(RC).map(([k, c]) => ({ label: k, color: c })), true)}<span class="faint" style="font-size:12px">Other windows: + 7 days before · + 30 days before · lifetime</span></div>
+  </section>
+
+  <section class="card flush c12">
+    <div class="card-head"><h3>Top 10 creatives</h3><span class="muted">only creatives that spent $300 or more</span>
+      <div class="tools"><span class="pill" style="height:32px">Ranked by: ROAS ${I("down", 13)}</span><span class="faint" style="font-size:12px">spend · CPM · CTR · VOC · CvR · ROAS</span><button class="btn sm">${I("columns", 15)} Columns <span class="faint">+13</span></button></div></div>
+    ${C.table({ hover: 1, cols: [
+      { k: "i", label: "#", fmt: (v) => `<b class="tn muted">${v}</b>` },
+      { k: "name", label: "Creative", pin: true, fmt: (v, r) => `<a class="name-cell" href="05-creative.html">${C.thumb(r)}<div><b>${v}</b><small>${r.product}</small></div></a>` },
+      { k: "status", label: "Status", fmt: (v) => C.status(v) },
+      { k: "spend", label: "Spend", n: true, fmt: (v) => F.usd(v) }, { k: "cpm", label: "CPM", n: true }, { k: "ctr", label: "CTR", n: true }, { k: "voc", label: "VOC", n: true }, { k: "cvr", label: "CvR", n: true },
+      { k: "cpa", label: "CPA", n: true, fmt: (v) => F.usd(v, 2) }, { k: "roas", label: "ROAS", n: true, th: `<span class="srt">ROAS ${I("arrowD", 12)}</span>`, cls: "sorted", fmt: (v) => `<b>${v.toFixed(2)}×</b>` },
+      { k: "trend", label: "Trend", fmt: (v, r) => C.spark(CW.series(r.i * 7, 20, 10, r.i < 4 ? 0.1 : -0.05, 0.15), "var(--module)", 84, 28) },
+    ], rows: topC.map((c, i) => ({ ...c, i: i + 1, cpm: "$" + (5.2 + (i * 37 % 20) / 10).toFixed(2), ctr: (2.6 - i * 0.14).toFixed(2) + "%", voc: (76 - i * 1.3).toFixed(0) + "%", cvr: (4.1 - i * 0.2).toFixed(1) + "%" })) })}
+  </section>
+</div>
+<div class="foot">Ad data through Dec 24 · the previous period is the 30 days before Nov 25</div>`;
+C.shell();
+</script>
+</body>
+</html>

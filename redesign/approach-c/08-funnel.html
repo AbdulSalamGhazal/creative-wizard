@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funnel · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1.2fr)) repeat(2, minmax(0, 1.1fr)); gap: 20px; }
+  .rates .small { display: grid; grid-template-rows: 1fr 1fr; gap: 12px; }
+  .mini-rate { display: flex; align-items: center; gap: 8px; padding: 12px 14px; }
+  .mini-rate b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; display: block; line-height: 1.1; } .mini-rate span.l { white-space: nowrap; font-size: 12px; color: var(--ink-2); font-weight: 700; }
+  .step { display: grid; grid-template-columns: 170px minmax(0, 1fr) 150px; gap: 14px; align-items: center; }
+  .step .barw { height: 34px; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .step .barw i { display: block; height: 20px; border-radius: 8px; background: var(--module); min-width: 3px; } .step .barw i.prev { height: 6px; background: var(--ink-3); opacity: .5; border-radius: 99px; }
+  .step b.v { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .lost { display: grid; grid-template-columns: 170px minmax(0, 1fr) 150px; gap: 14px; height: 30px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
+  .lost .p { display: inline-flex; align-items: center; gap: 6px; } .lost.worst .p { color: color-mix(in srgb, var(--bad) 85%, var(--ink)); font-weight: 800; }
+  .best { color: var(--good); font-weight: 800; }
+  .cmp { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; } .cmp i { display: block; height: 5px; border-radius: 99px; background: var(--gc, var(--module)); opacity: .7; }
+  tr.child td { height: 42px; background: var(--card-2); font-size: 13px; } tr.child td.pin { background: var(--card-2); } tr.child .name-cell { padding-left: 38px; }
+  .caret { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; color: var(--ink-2); flex: none; background: var(--card-3); }
+</style>
+</head>
+<body data-page="08-funnel">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, overview, platforms, campaigns } = CW, I = C.icon, r = CW.rng(88);
+const steps = overview.funnel, prev = [4610000, 86900, 63400, 8120, 3660, 1972];
+const days = CW.days(30, "2026-12-24").map((d) => (d.slice(5, 7) === "11" ? "Nov " : "Dec ") + (+d.slice(8)));
+const big = [["CPM", "$6.42", 0.04, true, 71, 6.4, 0.01, "Cost of 1,000 impressions"], ["CTR", "1.92%", 0.11, false, 72, 1.9, 0.004, "Clicks out of impressions"], ["CvR", "3.28%", 0.09, false, 73, 3.2, 0.006, "Purchases out of landing page views"]];
+const small = [["VOC", "71.0%", -0.03, "Landing page views out of clicks"], ["Add to cart", "13.8%", 0.05, "out of landing page views"], ["Add payment", "43.4%", -0.02, "out of add to cart"], ["Purch. / payments", "54.6%", 0.03, "out of add payment"]];
+const lostPct = steps.slice(1).map((s, i) => 1 - s[1] / steps[i][1]);
+// honest lengths need a log-free scale: bars are true to scale from clicks down; impressions is capped and says so
+const maxV = steps[1][1];
+const stepRow = (s, i) => `<div class="step"><div><b>${s[0]}</b></div><div class="barw"><i style="width:${i === 0 ? 100 : Math.max(0.4, s[1] / maxV * 100)}%;${i === 0 ? "background:repeating-linear-gradient(135deg,var(--module) 0 10px,color-mix(in srgb,var(--module) 70%,var(--card)) 10px 20px)" : ""}"></i><i class="prev" style="width:${i === 0 ? 94 : Math.max(0.4, prev[i] / maxV * 100)}%"></i></div><div class="num"><b class="v">${F.num(s[1])}</b> ${C.delta(s[1] / prev[i] - 1)}</div></div>`;
+const lostRow = (i) => `<div class="lost ${i === 0 ? "" : lostPct[i] === Math.max(...lostPct.slice(1)) ? "worst" : ""}"><span></span><span class="p">${I("arrowD", 13)} ${(lostPct[i] * 100).toFixed(1)}% lost · ${((1 - lostPct[i]) * 100).toFixed(1)}% pass${lostPct[i] === Math.max(...lostPct.slice(1)) ? ` <span class="chip red">biggest drop after the click</span>` : ""}</span><span></span></div>`;
+const PL = [["tiktok", 13310, 893, 14.9, 4.6, 6.1, 2.6, 74, 15.1, 44, 57, 3.9], ["instagram", 8020, 612, 13.1, 4.0, 6.9, 1.9, 72, 13.9, 45, 54, 3.4], ["facebook", 5630, 348, 16.2, 3.3, 6.6, 1.5, 68, 12.2, 41, 52, 2.6], ["snapchat", 2480, 91, 27.4, 2.3, 5.4, 1.1, 61, 9.8, 38, 49, 1.8]];
+const RN = ["CPM", "CTR", "VOC", "Add to cart", "Add payment", "Purch. / pay", "CvR"];
+const bestIdx = (col, low) => { const v = PL.map((p) => p[col]); return v.indexOf(low ? Math.min(...v) : Math.max(...v)); };
+const rcell = (p, pi, col, f, low) => { const mx = Math.max(...PL.map((x) => x[col])); return `<td class="n"><span class="cmp" style="--gc:${C.pcolor(p[0])}"><i style="width:${p[col] / mx * 34}px"></i><span class="${bestIdx(col, low) === pi ? "best" : ""}">${f(p[col])}</span></span></td>`; };
+const prow = (p, pi) => `<tr class="${pi === 0 ? "" : ""}"><td class="pin"><div class="name-cell"><span class="caret">${I(pi === 0 ? "down" : "right", 14)}</span>${C.plat(p[0])}</div></td><td class="n"><b>${F.usd(p[1])}</b></td><td class="n">${F.num(p[2])}</td><td class="n"><span class="${bestIdx(3, true) === pi ? "best" : ""}">${F.usd(p[3], 2)}</span></td><td class="n"><span class="${bestIdx(4) === pi ? "best" : ""}">${p[4].toFixed(2)}×</span></td>
+  ${rcell(p, pi, 5, (v) => "$" + v.toFixed(2), true)}${rcell(p, pi, 6, (v) => v.toFixed(2) + "%")}${rcell(p, pi, 7, (v) => v + "%")}${rcell(p, pi, 8, (v) => v.toFixed(1) + "%")}${rcell(p, pi, 9, (v) => v + "%")}${rcell(p, pi, 10, (v) => v + "%")}${rcell(p, pi, 11, (v) => v.toFixed(1) + "%")}</tr>`;
+const ttChildren = campaigns.filter((c) => c.network === "TikTok" && c.spend).flatMap((c) => c.adsets.map((a) => `<tr class="child"><td class="pin"><a class="name-cell" href="#"><div><b>${a.name}</b><small>${c.name}</small></div></a></td><td class="n">${F.usd(a.spend)}</td><td class="n">${F.num(a.spend / a.cpa)}</td><td class="n">${F.usd(a.cpa, 2)}</td><td class="n">${a.roas.toFixed(2)}×</td>${[6.0, 2.7, 75, 15.6, 44, 58, 4.1].map((v, i) => `<td class="n">${i === 0 ? "$" + (v + r()).toFixed(2) : (v * (0.85 + r() * 0.3)).toFixed(i === 1 || i === 3 || i === 6 ? 1 : 0) + "%"}</td>`).join("")}</tr>`)).join("");
+const flat = campaigns.filter((c) => c.spend && c.network !== "Google").flatMap((c) => c.adsets.filter((a) => a.spend).map((a) => ({ c, a }))).sort((x, y) => y.a.spend - x.a.spend);
+const nk = { TikTok: "tiktok", Meta: "meta", Snapchat: "snapchat" };
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Funnel</h1><div class="sub">Where people drop between seeing the ad and buying, and which platform loses them.</div></div>
+  <div class="actions"><span class="chip">${I("info", 12)} Google is left out: it doesn’t report these steps</span></div></div>
+
+<div class="bar">
+  ${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}
+  <span class="sepv"></span>${C.platPills(["instagram", "facebook", "tiktok", "snapchat"], false)}<span class="sepv"></span>
+  <span class="pill">Product: <b>All</b> ${I("down", 13)}</span>
+  <span class="pill on">${I("filter", 15)} Filters <span class="cnt">1</span></span>
+  <span class="pill tag">Type: Video <span class="x">${I("x", 11)}</span></span>
+  <span class="pill add">${I("plus", 14)} Filter <span class="faint">angle</span></span>
+  <a class="go" href="#">Clear</a>
+  <span class="right">${C.switch("Include excluded", false, "sm")}</span>
+</div>
+
+<div class="rates">
+  ${big.map(([l, v, d, inv, seed, base, tr, tip]) => `<section class="card">${C.kpi({ icon: l === "CPM" ? "eye" : l === "CTR" ? "target" : "cart", label: l + " " , value: v, delta: C.delta(d, { invert: inv }), sub: tip, spark: C.spark(CW.series(seed, 30, base, tr, 0.12), "var(--module)", 120, 40) })}</section>`).join("")}
+  ${[0, 2].map((k) => `<div class="small">${small.slice(k, k + 2).map(([l, v, d, tip]) => `<div class="card mini-rate" title="${tip}"><div class="grow"><span class="l">${l}</span><b>${v}</b></div>${C.spark(CW.series(l.length * 7, 30, 10, d, 0.14), "var(--ink-3)", 46, 26, false)}${C.delta(d)}</div>`).join("")}</div>`).join("")}
+</div>
+
+<div class="grid mt">
+  <section class="card c7">
+    <div class="card-head"><h3>The drop, step by step</h3><span class="muted">honest bar lengths from Clicks down</span>
+      <div class="tools">${C.switch("Compare with Oct 26 – Nov 24", true, "sm")}</div></div>
+    <div class="col g4">${steps.map((s, i) => stepRow(s, i) + (i < steps.length - 1 ? lostRow(i) : "")).join("")}</div>
+    <div class="divider"></div>
+    <div class="row between wrap"><span class="muted">From the first step to the last: <b style="color:var(--ink)">0.045%</b> of impressions and <b style="color:var(--ink)">2.33%</b> of clicks became a purchase.</span>
+      <span class="row g8" style="font-size:12.5px"><span class="lg plain"><i style="background:var(--module)"></i>these dates</span><span class="lg plain"><i style="background:var(--ink-3)"></i>previous period</span><span class="lg plain" title="Impressions are 52 times the clicks; drawn full width with stripes so the other steps stay readable">${I("info", 12)} Impressions bar is cut</span></span></div>
+  </section>
+
+  <section class="card c5">
+    <div class="card-head"><h3>Rates over time</h3><div class="tools">${C.switch("7-day average", false, "sm")}${C.switch("Previous period", true, "sm")}<a class="iconbtn flat sm" title="Full screen">${I("expand", 15)}</a></div></div>
+    <div class="legend" style="margin-bottom:10px"><span class="lg"><i style="background:var(--s1)"></i>CTR</span><span class="lg"><i style="background:var(--s3)"></i>CvR</span><span class="lg"><i style="background:var(--s4)"></i>Add to cart</span><span class="lg off"><i style="background:var(--s2)"></i>VOC</span><span class="lg off"><i style="background:var(--s5)"></i>Add payment</span><span class="lg off"><i style="background:var(--s7)"></i>Purch. / pay</span></div>
+    ${C.line({ w: 520, h: 300, labels: days, area: false, tip: 21, fmt: (v) => v.toFixed(1) + "%", series: [
+      { name: "CTR", color: "var(--s1)", data: CW.series(5, 30, 1.8, 0.006, 0.1) }, { name: "CvR", color: "var(--s3)", data: CW.series(6, 30, 3.0, 0.01, 0.12) }, { name: "Add to cart", color: "var(--s4)", data: CW.series(7, 30, 13, 0.03, 0.08) },
+      { name: "CTR · prev", color: "var(--s1)", dash: true, data: CW.series(8, 30, 1.7, 0, 0.1) }, { name: "CvR · prev", color: "var(--s3)", dash: true, data: CW.series(9, 30, 2.8, 0, 0.12) }, { name: "Cart · prev", color: "var(--s4)", dash: true, data: CW.series(10, 30, 12.4, 0, 0.08) }] })}
+    <div class="muted" style="font-size:12.5px;margin-top:8px">Click a pill to hide or show a line. Dashed = the 30 days before. CPM has no line here.</div>
+  </section>
+</div>
+
+<section class="card flush mt">
+  <div class="card-head" style="padding-bottom:6px"><h3>Platform comparison</h3><span class="muted">green = the best platform for that rate</span>
+    <div class="tools"><span class="muted" style="font-size:12.5px">An open platform shows its</span>${C.seg(["Ad sets", "Campaigns"], 0, "sm")}<button class="btn sm">${I("columns", 15)} Columns <span class="faint">12 of 20</span></button><button class="btn sm">${I("download", 15)} CSV</button></div></div>
+  <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th class="pin">Platform</th><th class="n sorted"><span class="srt">Spend ${I("arrowD", 11)}</span></th><th class="n"><span class="srt">Conv.</span></th><th class="n"><span class="srt">CPA</span></th><th class="n"><span class="srt">ROAS</span></th>${RN.map((h) => `<th class="n"><span class="srt">${h}</span></th>`).join("")}</tr></thead>
+    <tbody>${prow(PL[0], 0)}${ttChildren}${PL.slice(1).map((p, i) => prow(p, i + 1)).join("")}</tbody></table></div>
+</section>
+
+<section class="card flush mt">
+  <div class="card-head" style="padding-bottom:6px"><h3>By ad set</h3><span class="muted">${flat.length} ad sets · Meta counts as one platform</span>
+    <div class="tools">${C.seg(["Ad sets", "Campaigns"], 0, "sm")}${C.switch("Group by platform", false, "sm")}<button class="btn sm">${I("columns", 15)} Columns <span class="faint">15 of 23</span></button><button class="btn sm">${I("download", 15)} CSV</button></div></div>
+  <div class="tbl-wrap"><table class="tbl compact"><thead><tr><th class="pin">Ad set</th><th>Platform</th><th class="n sorted"><span class="srt">Spend ${I("arrowD", 11)}</span></th><th class="n">Change in spend</th><th class="n">Impr.</th><th class="n">Conv.</th><th class="n">Carts</th><th class="n">Payments</th><th class="n">ROAS</th>${RN.map((h) => `<th class="n">${h}</th>`).join("")}</tr></thead>
+    <tbody>${flat.map(({ c, a }, i) => { const conv = a.spend / a.cpa, pay = conv / (0.5 + r() * 0.1), atc = pay / (0.4 + r() * 0.08), imp = a.spend / (5.5 + r() * 2) * 1000; return `<tr class="${i === 1 ? "hover" : ""}"><td class="pin"><a class="name-cell" href="#"><div><b>${a.name}</b><small>${c.name}</small></div></a></td><td>${C.plat(nk[c.network], { sm: true })}</td><td class="n"><b>${F.usd(a.spend)}</b></td><td class="n">${C.delta((r() - 0.4) * 0.5, { tone: "flat" })}</td><td class="n">${C.short(imp)}</td><td class="n">${F.num(conv)}</td><td class="n">${F.num(atc)}</td><td class="n">${F.num(pay)}</td><td class="n"><b>${a.roas.toFixed(2)}×</b></td>
+      <td class="n">$${(a.spend / imp * 1000).toFixed(2)}</td><td class="n">${(1.2 + r() * 1.6).toFixed(2)}%</td><td class="n">${Math.round(62 + r() * 14)}%</td><td class="n">${(10 + r() * 6).toFixed(1)}%</td><td class="n">${Math.round(38 + r() * 8)}%</td><td class="n">${Math.round(49 + r() * 9)}%</td><td class="n">${(1.8 + r() * 2.4).toFixed(1)}%</td></tr>`; }).join("")}
+    <tr class="total"><td class="pin"><div class="name-cell"><div><b>Total</b><small style="font-weight:600">rates from the sums</small></div></div></td><td></td><td class="n">${F.usd(29440)}</td><td class="n">${C.delta(0.08, { tone: "flat" })}</td><td class="n">4.9M</td><td class="n">1,944</td><td class="n">9,240</td><td class="n">4,010</td><td class="n">4.05×</td><td class="n">$6.42</td><td class="n">1.92%</td><td class="n">71%</td><td class="n">13.8%</td><td class="n">43%</td><td class="n">55%</td><td class="n">3.3%</td></tr>
+    </tbody></table></div>
+</section>
+<div class="foot">This page shows which rate dropped. What to do about it is decided elsewhere.</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

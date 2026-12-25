@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OUD_UGC_unboxing_v3 · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .details { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }
+  .platstat { display: grid; grid-template-columns: max-content max-content 1fr max-content; gap: 0 14px; align-items: center; font-size: 13px; }
+  .platstat > * { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .verdict { font: 600 11px/1 var(--sans); letter-spacing: .05em; text-transform: uppercase; }
+  .verdict.fat { color: var(--bad); } .verdict.hold { color: var(--ink-2); } .verdict.imp { color: var(--good); }
+  .raillinks { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  @media (max-width: 860px) { .details { grid-template-columns: minmax(0, 1fr); } .details .thumb.lg { width: 96px; height: 120px; } .details > div:first-child { margin-bottom: 10px; } .platstat { grid-template-columns: max-content max-content 1fr; } .platstat .last { display: none; } }
+</style>
+</head>
+<body data-page="05-creative" data-module="ads" data-tab="Library">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt, c = CW.creatives[0], PL = CW.platforms.slice(0, 4), T = A.platMetrics(c, "total");
+const M = Object.fromEntries(PL.map(p => [p.key, A.platMetrics(c, p.key)]));
+const metricTabs = ["Spend", "Conversions", "Revenue", "CPA", "ROAS", "CPM", "CTR", "VOC", "CvR"];
+const side = [["Rate", m => A.rate(m.rate)], ["Spend", m => F.usd(m.spend)], ["Conversions", m => F.num(m.conv)], ["Revenue", m => F.usd(m.revenue)], ["CPA", m => F.usd(m.cpa, 2)], ["ROAS", m => F.x(m.roas)], ["CPM", m => F.usd(m.cpm, 2)], ["CTR", m => F.pct(m.ctr, 2)], ["VOC", m => F.pct(m.voc, 0)], ["CvR", m => F.pct(m.cvr)], ["Hook", m => F.pct(m.hook)], ["Hold", m => F.pct(m.hold)], ["Complete", m => F.pct(m.comp)]];
+const fat = [["All platforms", 5.4, 4.9, 4.4, "hold", "−19%"], ["instagram", 5.1, 4.7, 4.3, "hold", "−16%"], ["facebook", 5.3, 4.0, 3.4, "fat", "−36%"], ["tiktok", 5.6, 5.3, 5.2, "hold", "−7%"], ["snapchat", 2.4, 2.8, null, "imp", "+17%"]];
+const vd = { fat: "Fatigued", hold: "Holding", imp: "Improving" };
+const runs = [["TT | Sales | Burner | Dec", "Broad 25–44 KSA", "tiktok", 4410, 5.4, 7.9], ["TT | Sales | Burner | Dec", "Lookalike buyers 2%", "tiktok", 2480, 4.8, 8.6], ["META | Sales | Oud | Always-on", "IG Reels · women 25–40", "instagram", 4120, 4.6, 9.8], ["META | Sales | Oud | Always-on", "FB Feed · gift buyers", "facebook", 2310, 3.9, 11.4], ["SNAP | Awareness | Set | Q4", "Riyadh + Jeddah 30+", "snapchat", 1240, 2.8, 14.9]];
+const recs = [["2026-12-24", "tiktok", "Broad 25–44 KSA", 182.4, 31200, 811, 23, 5.3, ""], ["2026-12-24", "instagram", "IG Reels · women 25–40", 141.1, 18400, 386, 14, 4.4, ""], ["2026-12-24", "facebook", "FB Feed · gift buyers", 78.9, 11900, 202, 7, 3.7, ""], ["2026-12-23", "tiktok", "Broad 25–44 KSA", 176.0, 30100, 783, 21, 5.1, ""], ["2026-12-23", "snapchat", "Riyadh + Jeddah 30+", 44.2, 9800, 118, 3, 2.6, "rule"], ["2026-12-22", "instagram", "IG Reels · women 25–40", 12.5, 2100, 30, 0, 0, "manual"]];
+
+document.getElementById("page").innerHTML = `
+<div class="crumb"><a class="link" href="03-library.html">← Library</a><span class="faint">with your filters</span><span class="sp"></span><a class="btn sm quiet" href="#">${A.icon("left", 13)}Previous</a><span class="faint tn">3 of 41</span><a class="btn sm quiet" href="#">Next${A.icon("right", 13)}</a></div>
+<header class="page-head">
+  <div><div class="eyebrow">Creative · Video</div><h1><span class="edit" title="Click to rename">${c.name}</span></h1>
+    <p class="standing row fw" style="gap:14px">${A.status(c.status)}${A.rate(c.rate)}${A.stars(c.priority)}<span>${c.product}</span><span class="faint">Launched ${c.launch}</span></p></div>
+  <div class="actions desk-hide"><button class="btn sm">${A.icon("comment", 13)}Comments 3</button><button class="btn sm">${A.icon("clock", 13)}Activity</button><button class="btn sm">${A.icon("compare", 13)}Compare</button><button class="btn sm">${A.icon("canvas", 13)}Canvas</button><button class="btn sm icon">${A.icon("link", 13)}</button></div>
+</header>
+
+<div class="margin-layout">
+<div class="main">
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Details</span><span class="note">every field saves when you leave it</span><div class="tools"><span class="chip good">${A.icon("check", 11)}Saved</span></div></div>
+  <div class="details">
+    <div><span class="thumb t1 lg">${A.icon("play", 30)}</span><a class="link muted" style="font-size:12px;display:block;margin-top:6px">Change thumbnail</a></div>
+    <dl class="dl">
+      <dt>Name</dt><dd><span class="edit">${c.name}</span><span class="infotip" title="Must match the ad name on the platform exactly">i</span></dd>
+      <dt>Product</dt><dd><span class="edit">${c.product}</span></dd>
+      <dt>Type</dt><dd>${A.seg(["Video", "Image", "Slides"], 0, "sm")}</dd>
+      <dt>Launch date</dt><dd><span class="edit tn">${c.launch}</span></dd>
+      <dt>Priority</dt><dd>${A.stars(c.priority)}</dd>
+      <dt>Stage</dt><dd>${A.seg(["Awareness", "Activation", "Retargeting"], 1, "sm")}</dd>
+    </dl>
+    <dl class="dl d2">
+      <dt>Angles</dt><dd>${c.angles.map(a => A.tag(a)).join("")}<input class="input sm" style="width:130px" placeholder="Add or type new…"></dd>
+      <dt>Source link</dt><dd><a class="link" href="#">drive.example.com/oud-unboxing-v3</a>${A.icon("external", 12)}</dd>
+      <dt>Notes</dt><dd><span class="edit" style="white-space:normal">Gift sleeve cut. Second unboxing with the sleeve is being shot this week.</span></dd>
+      <dt>Created</dt><dd class="muted">Lina Farouk · Nov 17</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Status on each platform</span><span class="note">overall: Active</span></div>
+  <div class="platstat">
+    ${PL.map((p, i) => `<span>${A.plat(p.key)}</span><span>${A.status(i === 3 ? "active" : "active")}</span><span class="muted last">last spend ${["Dec 24", "Dec 24", "Dec 24", "Dec 22"][i]} · live since ${["Nov 18", "Nov 18", "Nov 18", "Dec 19"][i]}</span><span><button class="btn sm">Terminate</button></span>`).join("")}
+    <span>${A.plat("google")}</span><span>${A.status("terminated")}</span><span class="muted last">never ran on Google, so it counts as terminated</span><span><button class="btn sm quiet">Bring back</button></span>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Results</h2><div class="tools">${A.dateBtn("Last 30 days", "Nov 25 – Dec 24")}${A.switchEl("Excluded records", false)}</div></div>
+  <div class="stats md">
+    ${[["Spend", F.usd(T.spend), .12, null], ["Conversions", F.num(T.conv), .15, true], ["Revenue", F.usd(T.revenue), .09, true], ["CPA", F.usd(T.cpa, 2), -.03, false], ["ROAS", F.x(T.roas), -.03, true]].map((k, i) => `<div class="stat${i === 4 ? " on" : ""}"><div class="k">${k[0]}</div><div class="v">${k[1]}</div><div class="d">${A.delta(k[2], { good: k[3] })}</div></div>`).join("")}
+    <div class="stat"><div class="k">Rate</div><div class="v" style="font-size:26px;padding-top:6px">${A.rate("Good").replace("rate ", "rate serif ")}</div><div class="d" style="gap:6px 10px">${PL.map(p => `<span>${p.short} ${A.rate(M[p.key].rate)}</span>`).join("")}</div></div>
+  </div>
+  <div class="tabs" style="margin:18px 0 12px;gap:20px">${metricTabs.map((t, i) => `<button class="${i === 4 ? "on" : ""}">${t}</button>`).join("")}<span class="sp"></span><span class="row" style="gap:14px">${A.switchEl("Combine", false)}${A.switchEl("Smooth", false)}<button class="btn icon sm quiet" title="Full screen">${A.icon("expand", 14)}</button></span></div>
+  <div id="ch1"></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Each platform, side by side</span></div>
+  <div class="tbl-frame"><table class="tbl compact">
+    <thead><tr><th class="pin">Number</th>${PL.map(p => `<th class="num">${A.plat(p.key)}</th>`).join("")}<th class="num blk">Total</th></tr></thead>
+    <tbody>${side.map(r => `<tr><td class="pin muted">${r[0]}</td>${PL.map(p => `<td class="num">${r[1](M[p.key])}</td>`).join("")}<td class="num blk"><b style="font-weight:600">${r[1](T)}</b></td></tr>`).join("")}</tbody>
+  </table></div>
+</section>
+
+<div class="grid">
+<section class="sec c5">
+  <div class="sec-head"><span class="sec-label">Video</span><span class="note">where viewers leave</span></div>
+  <div class="stats sm" style="border-top-color:var(--line)">${[["Hook", F.pct(T.hook), "2-second views"], ["Hold", F.pct(T.hold), "25% watched"], ["Complete", F.pct(T.comp), "100% watched"]].map(k => `<div class="stat"><div class="k">${k[0]}</div><div class="v">${k[1]}</div><div class="d faint">${k[2]}</div></div>`).join("")}</div>
+  <div id="ch2" style="margin-top:14px"></div>
+</section>
+<section class="sec c7 ruled-l">
+  <div class="sec-head"><span class="sec-label">Fatigue</span><span class="note">ROAS from its own launch day</span></div>
+  <div class="tbl-frame"><table class="tbl compact snug">
+    <thead><tr><th class="pin">Where</th><th class="num">Days 1–7</th><th class="num">8–30</th><th class="num">31–90</th><th class="num">Drop</th><th>Verdict</th></tr></thead>
+    <tbody>${fat.map((f, i) => `<tr><td class="pin">${i ? A.plat(f[0]) : `<b style="font-weight:600">${f[0]}</b>`}</td><td class="num">${F.x(f[1])}</td><td class="num">${F.x(f[2])}</td><td class="num">${f[3] ? F.x(f[3]) : `<span class="faint">not started</span>`}</td><td class="num">${f[5]}</td><td><span class="verdict ${f[4]}">${vd[f[4]]}</span></td></tr>`).join("")}</tbody>
+  </table></div>
+  <p class="faint" style="font-size:12px;margin-top:8px">Fatigued = ROAS fell 30% or more from the first window to the latest. Tired on Facebook, fine elsewhere.</p>
+</section>
+</div>
+
+<section class="sec">
+  <div class="sec-head"><h2>Where it runs</h2><div class="tools">${A.seg(["By ad set", "By platform"], 0, "sm")}<button class="btn sm">${A.icon("download", 13)}CSV</button></div></div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th class="pin">Ad set</th><th>Campaign</th><th>Platform</th><th class="num sorted">Spend</th><th class="num">Conv.</th><th class="num">CPA</th><th class="num">ROAS</th><th>Rate</th></tr></thead>
+    <tbody>${runs.map(r => `<tr><td class="pin"><a class="name link" href="#">${r[1]}</a></td><td><a class="link muted" href="#">${r[0]}</a></td><td>${A.plat(r[2])}</td><td class="num">${F.usd(r[3])}</td><td class="num">${F.num(r[3] / r[5])}</td><td class="num">${F.usd(r[5], 2)}</td><td class="num">${F.x(r[4])}</td><td>${A.rate(r[4] >= 4 ? "Good" : "Decent")}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td class="pin">Total · 5 ad sets</td><td></td><td></td><td class="num">${F.usd(T.spend)}</td><td class="num">${F.num(T.conv)}</td><td class="num">${F.usd(T.cpa, 2)}</td><td class="num">${F.x(T.roas)}</td><td>${A.rate("Good")}</td></tr></tfoot>
+  </table></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Records in these dates</h2><span class="note">the raw uploaded rows · 118</span><div class="tools"><button class="btn sm">${A.icon("columns", 13)}Columns <span class="faint">9 of 29</span></button><button class="btn sm">${A.icon("download", 13)}CSV</button></div></div>
+  <div class="tbl-frame"><table class="tbl compact">
+    <thead><tr><th class="pin sorted">Date</th><th>Platform</th><th>Ad set</th><th class="num">Spend</th><th class="num">Impr.</th><th class="num">Clicks</th><th class="num">Conv.</th><th class="num">ROAS</th><th>Excluded</th><th></th></tr></thead>
+    <tbody>${recs.map(r => `<tr class="${r[8] ? "faded" : ""}"><td class="pin tn">${r[0]}</td><td>${A.plat(r[1])}</td><td>${r[2]}</td><td class="num">${F.usd(r[3], 2)}</td><td class="num">${F.num(r[4])}</td><td class="num">${F.num(r[5])}</td><td class="num">${r[6]}</td><td class="num">${r[7] ? F.x(r[7]) : "—"}</td>
+      <td>${r[8] === "rule" ? `<span class="chip out">${A.icon("lock", 11)}Rule</span> <a class="link" href="12-ads-settings.html" style="font-size:12px">Objective: Awareness</a>` : r[8] === "manual" ? `<span class="chip out">By hand</span> <span style="font-size:12px">Omar Haddad · “test budget, wrong pixel”</span>` : ""}</td>
+      <td class="num">${r[8] === "rule" ? `<span class="reason">${A.icon("info", 12)}comes back through its rule</span>` : r[8] === "manual" ? `<button class="btn sm quiet">Bring back</button>` : `<button class="btn sm quiet">Exclude…</button>`}</td></tr>`).join("")}</tbody>
+  </table></div>
+  <div class="tbl-meta"><span>Showing 6 of 118</span><a class="link">Show all</a><span class="sp"></span><span>Excluding asks for a reason and leaves every total.</span></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label" style="color:var(--bad)">Danger zone</span></div>
+  <div class="grid"><div class="c7"><p><b style="font-weight:600">Delete this creative and its records.</b> 118 records, ${F.usd(T.spend)} of spend and 3 comments go with it. The ad sets and campaigns stay. This cannot be undone.</p>
+    <div style="margin-top:12px">${A.check("I understand that the records are deleted for good", true)}</div></div>
+    <div class="c5"><div class="field"><label>Type the name to confirm</label><input class="input" value="OUD_UGC_unbox"><span class="help">${c.name}</span></div>
+    <button class="btn danger" disabled style="margin-top:10px">${A.icon("trash", 14)}Delete creative</button></div></div>
+</section>
+</div>
+
+<aside class="margin-col">
+  <div class="raillinks phone-hide"><a class="btn sm" href="10-compare.html">${A.icon("compare", 13)}Open in Compare</a><a class="btn sm" href="07-canvas.html">${A.icon("canvas", 13)}Open in Canvas</a><button class="btn sm">${A.icon("link", 13)}Copy link</button></div>
+  <div class="tabs"><button class="on">Comments <span class="count">3</span></button><button>Activity <span class="count">5</span></button></div>
+  ${CW.comments.map((m, i) => `<div class="comment${m.reply ? " reply" : ""}">${A.avatar(m.who, "sm")}<div style="flex:1;min-width:0"><span class="who">${m.who}</span><span class="at">${m.at}</span>
+    <p>${m.text.replace(/@(\w+)/, '<span class="mention">@$1</span>')}</p>
+    <div class="acts">${m.reactions ? `<span class="react">${m.reactions}</span>` : `<span class="react">☺ +</span>`}<a class="link">Reply</a>${i === 1 ? `<a class="link">Edit</a><a class="link">Delete</a>` : ""}<a class="link" title="Open the page with the dates and filters its writer had">See what they saw</a></div></div></div>`).join("")}
+  <div class="composer"><div class="ph">Write a comment. Type @ to mention someone…</div><div class="bar">${A.icon("user", 14)}<span style="font-size:12px">@</span><span class="sp"></span><button class="btn sm primary">Comment</button></div></div>
+  <div class="eyebrow" style="margin-top:26px">Activity</div>
+  <div>${CW.activity.map(a => `<div class="kv"><span class="tn" style="width:52px;flex:none">${a.at}</span><span style="flex:1;color:var(--ink)">${a.text}</span></div>`).join("")}</div>
+</aside>
+</div>`;
+
+const lab = CW.days(30, "2026-12-24");
+A.chart("#ch1", w => A.line({ w, h: w < 520 ? 220 : 260, labels: lab, fmt: v => A.short(v) + "×", ref: { v: 4, label: "Good from 4×" },
+  series: PL.map((p, i) => ({ name: p.label, color: `var(--p-${p.key})`, data: CW.series(61 + i * 3, 30, [4.7, 4.3, 5.4, 2.6][i], [-.006, -.03, -.008, .012][i], .1) })) }));
+A.chart("#ch2", w => A.bars({ w, h: 170, data: [31.2, 12.4, 8.1, 5.9, 4.3], labels: ["2 s", "25%", "50%", "75%", "100%"], fmt: v => v + "%", colors: (v, i) => i === 1 ? "var(--bad)" : "var(--ink)" }));
+})();
+</script>
+</body>
+</html>

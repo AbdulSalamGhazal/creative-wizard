@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store · Insights · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  .ar { font-family: var(--f-ar); font-size: 13.5px; }
+  .cp { display: grid; grid-template-columns: 88px repeat(4, minmax(0, 1fr)); gap: 0 10px; font: 12px var(--f-mono); align-items: center; }
+  .cp > * { padding: 5px 0; border-bottom: 1px solid var(--line); text-align: right; } .cp > :nth-child(5n+1) { text-align: left; font-family: var(--f-ui); }
+  .cp.c4 > * { text-align: right !important; font-family: var(--f-mono) !important; } .cp.c4 > :nth-child(4n+1) { text-align: left !important; font-family: var(--f-ui) !important; }
+  .cp .lbl { padding: 2px 0 4px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) 44px 54px; gap: 6px; padding: 5px 10px; border-bottom: 1px solid var(--line); font-size: 12px; align-items: center; }
+  @media (max-width: 1000px) { .tiles { grid-template-columns: minmax(0, 1fr) !important; } }
+</style>
+</head>
+<body data-page="16-store-insights" data-range="Last 30 days">
+<main id="main"></main>
+<script>
+{
+const P = CW.products, days = CW.days(30, "2026-12-24").map(d => d.slice(5));
+const ord = CW.series(11, 30, 70, 0.4, 0.18), rev = ord.map((v, i) => v * (315 + (i % 5) * 4));
+const sm = (t) => `<table class="tbl" style="width:100%">${t}</table>`;
+const mini = (cols, rows, total) => B.table(cols, rows, { style: "width:100%", total });
+const lost = (v) => `<span class="${v >= 0.2 ? "bad" : v >= 0.12 ? "behind" : ""}">${B.pct(v, 0)}</span>`;
+
+const tool = `<div class="toolbar">
+  <span class="page-t">INSIGHTS</span>
+  <span class="seg"><button>${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 30 days <span class="mono dim3">Nov 25 – Dec 24</span> ▾</button><button>${B.ico("r")}</button></span>
+  <span class="seg" title="Platform, by the order’s UTM source">${CW.platforms.map(p => `<button class="on">${B.plat(p.key)}</button>`).join("")}</span>
+  <span class="lbl">Channel</span>${B.seg(["All", "Website", "App"], 0)}
+  <span class="sep"></span>${B.sw("Compare", false)}
+  <span class="sp"></span><span class="lbl">By</span>${B.seg(["Day", "Week", "Month"], 0)}
+</div>`;
+
+const k = CW.store.kpis.slice(); k.splice(6, 0, ["Cancelled or refunded", "14%", "+1 pt"]); k.splice(5, 0, ["Margin", "54%", "+0 pt"]);
+const kp = `<div class="kpis" style="grid-template-columns:repeat(9,minmax(0,1fr))">${k.map((x, i) => { const up = x[2][0] === "+", bad = (i === 7) ? up : !up; return `<div class="kpi" style="padding:8px 10px"><span class="lbl trunc">${x[0]}</span><div class="kpi-v" style="font-size:17px">${x[1].replace(" SAR", `<small> SAR</small>`)}</div><div class="kpi-s"><span class="${x[2].includes(" 0") ? "dim" : bad ? "bad" : "good"}">${x[2]}</span>${B.spark(CW.series(40 + i, 14, 10, up ? .2 : -.15, .15), { w: 44, h: 12, color: "var(--ink-3)" })}</div></div>`; }).join("")}</div>
+<div class="mono dim3" style="font-size:11px;padding:5px 10px;background:var(--s1);border-bottom:1px solid var(--line)">all money in SAR, store only · revenue counts every order placed · “kept” leaves out cancelled and refunded · delivery rate = delivered ÷ (delivered + cancelled + refunded) · change is against the 30 days before</div>`;
+
+// COD vs prepaid
+const c = CW.store.cod;
+const cod = `<div class="pane-b"><div class="cp">
+  <span class="lbl"></span><span class="lbl">Share of orders</span><span class="lbl">Average order</span><span class="lbl">Lost rate</span><span class="lbl">SAR lost</span>
+  <span class="row">${B.chip("COD", "warn")} 599</span><span>${B.pct(c.cod.share, 0)}</span><span>${c.cod.aov} SAR</span><span class="bad">${B.pct(c.cod.lost, 0)} · 271</span><span class="bad">81,600</span>
+  <span class="row">${B.chip("Prepaid", "good")} 1,692</span><span>${B.pct(c.prepaid.share, 0)}</span><span>${c.prepaid.aov} SAR</span><span>${B.pct(c.prepaid.lost, 0)} · 45</span><span>14,900</span></div>
+  <div class="row" style="justify-content:space-between;margin-top:10px"><span class="lbl">Lost rate over time</span>${B.legend([{ name: "COD", color: "var(--c3)" }, { name: "Prepaid", color: "var(--c2)" }])}</div><div id="ch-cod"></div>
+  <div class="lbl" style="margin-top:8px">Where the cancelled COD orders come from</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px">${B.hbars([["<span dir=auto class=ar>مكة المكرمة</span>", 58], ["<span dir=auto class=ar>جدة</span>", 71], ["<span dir=auto class=ar>الرياض</span>", 66], ["<span dir=auto class=ar>أبها</span>", 31]].sort((a, b) => b[1] - a[1]), { color: "var(--c3)" })}${B.hbars([["Snapchat", 74, B.pc("snapchat")], ["Facebook", 69, B.pc("facebook")], ["TikTok", 62, B.pc("tiktok")], ["Instagram", 41, B.pc("instagram")]])}</div></div>`;
+
+// sections
+const prodRows = P.map((p, i) => ({ ar: p.ar, en: p.name, units: p.units30, orders: Math.round(p.units30 * .78), sales: p.sales30, gp: Math.round(p.sales30 * (1 - p.cost / p.price) * .87), m: (1 - p.cost / p.price) * .87, lostU: Math.round(p.units30 * [.11, .16, .13, .09, .12][i]), md: [.04, .07, .02, .05, .09][i], open: i === 1 }));
+const prod = B.table([
+  { k: "ar", t: "Product", pin: true, f: (v, r) => r.sub ? `<span class="dim">${v}</span>` : `<span class="tw">${r.open ? "▾" : "▸"}</span><span dir="auto" class="ar">${v}</span> <span class="dim3" style="font-size:11px">${r.en}</span>` },
+  { k: "units", t: "Units", num: true, f: v => B.num(v) }, { k: "orders", t: "Orders", num: true, f: v => B.num(v) },
+  { k: "sales", t: "Sales", num: true, bar: true, f: v => B.num(v) }, { k: "gp", t: "Profit", num: true, f: v => B.num(v) },
+  { k: "m", t: "Margin", num: true, heat: v => v > .64 ? "h1" : v > .6 ? "h2" : "", f: v => B.pct(v, 0) },
+  { k: "lostU", t: "Lost", num: true, f: v => B.num(v) }, { k: "md", t: "Markdown", num: true, f: v => B.pct(v, 0) },
+], prodRows, { style: "width:100%", sub: r => r.open ? [["أسود · Black", .55], ["ذهبي · Gold", .31], ["أبيض · White", .14]].map(cl => ({ sub: 1, ar: `<span dir="auto" class="ar">${cl[0]}</span>`, units: r.units * cl[1], orders: r.orders * cl[1], sales: r.sales * cl[1], gp: r.gp * cl[1], m: r.m, lostU: r.lostU * cl[1], md: r.md })) : null,
+  total: { sub: 1, ar: "Total", units: 4463, orders: 2291, sales: 810600, gp: 402000, m: .54, lostU: 561, md: .05 } });
+
+const pay = mini([{ k: 0, t: "Method", pin: true }, { k: 1, t: "Share", num: true, bar: true, f: v => B.pct(v, 0) }, { k: 2, t: "Avg order", num: true }, { k: 3, t: "Lost", num: true, f: lost }], [["Mada", .38, 318, .03], ["COD", .26, 301, .45], ["Apple Pay", .19, 342, .02], ["Tabby", .09, 371, .04], ["Visa / MC", .08, 336, .03]]);
+const stat = mini([{ k: 0, t: "Status", pin: true, f: v => B.chip(v, { Delivered: "good", Cancelled: "bad", Refunded: "bad", "On the way": "acc", "In progress": "ahead", "Awaiting payment": "warn" }[v]) }, { k: 1, t: "Orders", num: true, f: v => B.num(v) }, { k: 2, t: "Share", num: true, bar: true, f: v => B.pct(v, 0) }, { k: 3, t: "Revenue", num: true, f: v => B.k(v) }], CW.orderStages.slice(1, 7).map(s => [s[0], s[1], s[1] / 2291, s[1] * 323]));
+const cust = `<div class="pane-b" style="display:grid;gap:8px">${B.stack([[76, "var(--c2)", "New"], [24, "var(--c1)", "Returning"]], 14)}
+  <div class="cp c4" style="grid-template-columns:88px repeat(3,minmax(0,1fr))"><span class="lbl"></span><span class="lbl">Share</span><span class="lbl">Avg order</span><span class="lbl">Orders</span>
+  <span style="text-align:left;font-family:var(--f-ui)"><i class="dot" style="background:var(--c2)"></i> New</span><span>76%</span><span>309 SAR</span><span>1,741</span><span style="text-align:left;font-family:var(--f-ui)"><i class="dot" style="background:var(--c1)"></i> Returning</span><span>24%</span><span>367 SAR</span><span>550</span></div>
+  <span class="mono dim" style="font-size:11.5px">212 customers bought more than once in these 30 days</span></div>`;
+const city = mini([{ k: 0, t: "City", pin: true, f: v => `<span dir="auto" class="ar">${v}</span>` }, { k: 1, t: "Share", num: true, bar: true, f: v => B.pct(v, 0) }, { k: 2, t: "Avg order", num: true }, { k: 3, t: "Lost", num: true, f: lost }], CW.store.cities);
+const disc = `<div class="pane-b" style="padding-bottom:6px"><dl class="kv"><dt>Coupons</dt><dd>21,400 SAR</dd><dt>Offers</dt><dd>38,900 SAR</dd><dt>Sale prices</dt><dd>12,700 SAR</dd><dt style="color:var(--ink)">Given away</dt><dd><b>73,000 SAR</b> <span class="dim3">· 9.0% of list</span></dd></dl></div>
+  ${mini([{ k: 0, t: "Top coupons and offers", pin: true, f: (v, r) => r[4] ? v : `<span class="mono">${v}</span>` }, { k: 1, t: "Orders", num: true }, { k: 2, t: "Gave away", num: true, f: v => B.num(v) }], [["OUD15", 214, 6100, 0, 0], ["WELCOME10", 188, 5900, 0, 0], ["HOST20", 61, 5400, 0, 0], ["Buy 2, 10% off", 173, 9300, 0, 1], ["3 for 399", 129, 6200, 0, 1]])}`;
+const ship = mini([{ k: 0, t: "Company", pin: true }, { k: 1, t: "Share", num: true, bar: true, f: v => B.pct(v, 0) }, { k: 2, t: "Days to deliver", num: true, f: v => v.toFixed(1) }, { k: 3, t: "Lost", num: true, f: lost }], [["SMSA", .44, 2.1, .09], ["Aramex", .31, 2.8, .13], ["Naqel", .17, 3.6, .22], ["Store pickup", .08, 0.4, .01]]);
+
+// weekday × hour
+const r = CW.rng(77), hrs = Array.from({ length: 24 }, (_, i) => i % 3 === 0 ? String(i).padStart(2, "0") : "");
+const grid = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, di) => Array.from({ length: 24 }, (_, h) => { const peak = Math.exp(-Math.pow((h - 21.5) / 3.2, 2)) + .45 * Math.exp(-Math.pow((h - 13.5) / 2.5, 2)) + (h < 2 ? .5 : 0); return Math.min(1, peak * (di >= 4 && di <= 5 ? 1.15 : .88) * (.8 + r() * .3)); }));
+const when = `<div class="pane-b">${B.heat(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], hrs, grid, v => Math.round(v * 31) + " orders")}<div class="row mono dim3" style="font-size:11px;margin-top:8px;justify-content:space-between"><span>busiest · Thu 21:00–23:00 · 31 orders an hour</span><span>Salla orders only: uploaded files carry no time · Saudi time</span></div></div>`;
+
+const pairs = [["بخور العود الملكي", "معطر المفارش", 184, 2.6], ["مبخرة ذكية", "بخور العود الملكي", 151, 2.1], ["طقم الضيافة", "عطر مسك الليل", 73, 3.4], ["عطر مسك الليل", "معطر المفارش", 66, 1.8], ["مبخرة ذكية", "طقم الضيافة", 42, 1.9]];
+const together = `<div class="pair lbl" style="background:var(--s2)"><span>Pair</span><span style="text-align:right">Orders</span><span style="text-align:right">Lift</span></div>${pairs.map(p => `<div class="pair"><span dir="auto" class="ar trunc">${p[0]} <span class="dim3">+</span> ${p[1]}</span><span class="mono" style="text-align:right">${p[2]}</span><span class="mono acc" style="text-align:right">${p[3].toFixed(1)}×</span></div>`).join("")}<div class="mono dim3" style="font-size:11px;padding:6px 10px">top pairs in the same order · for bundles and upsells</div>`;
+
+const bd = `<div class="toolbar"><span class="lbl">Field</span><span class="select" style="min-width:150px">Coupon</span><span class="mono dim3" style="font-size:11px">any order field: coupon · city · country · payment · shipping company · your own fields</span><span class="sp"></span><button class="btn sm">${B.ico("cols")} Columns</button><button class="btn sm">${B.ico("down")} CSV</button></div>
+  <div class="tbl-wrap">${B.table([{ k: 0, t: "Coupon", pin: true, sorted: "", f: v => v === "(none)" ? `<span class="dim3">no coupon</span>` : `<span class="mono">${v}</span>` }, { k: 1, t: "Orders", num: true, sorted: "↓", f: v => B.num(v) }, { k: 2, t: "Share", num: true, bar: true, f: v => B.pct(v, 1) }, { k: 3, t: "Revenue · SAR", num: true, f: v => B.num(v) }, { k: 4, t: "Average order", num: true }, { k: 5, t: "First order", f: v => `<span class="mono dim">${v}</span>` }, { k: 6, t: "Last order", f: v => `<span class="mono dim">${v}</span>` }],
+    [["(none)", 1728, .754, 561900, 325, "2026-11-25", "2026-12-24"], ["OUD15", 214, .093, 62300, 291, "2026-11-25", "2026-12-24"], ["WELCOME10", 188, .082, 58800, 313, "2026-11-25", "2026-12-24"], ["HOST20", 61, .027, 30100, 493, "2026-12-02", "2026-12-24"], ["REEM10", 100, .044, 26380, 264, "2026-12-10", "2026-12-18"]], { style: "width:100%", total: { 0: "Total", 1: 2291, 2: 1, 3: 739480, 4: 323, 5: "", 6: "" } })}</div>`;
+
+document.getElementById("main").innerHTML = tool + kp + `
+<div class="tiles" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+  ${B.pane("Orders and revenue over time", `<div class="row" style="justify-content:space-between">${B.legend([{ name: "Orders", color: "var(--c1)" }, { name: "Revenue · SAR ÷ 300", color: "var(--c2)" }])}<span class="mono dim3" style="font-size:11px">by day</span></div><div id="ch-time"></div>`, { tools: `<button class="btn sm quiet icon" title="Full screen">${B.ico("max")}</button>` })}
+  ${B.pane("COD against prepaid", cod, { flush: true, meta: "COD loses 45% of its orders" })}
+</div>
+<div class="tiles" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+  ${B.pane("Products and margin", `<div class="tbl-wrap">${prod}</div>`, { flush: true, meta: "as named on Products · a row opens to its colours", tools: `<button class="btn sm quiet">${B.ico("down")} CSV</button>` })}
+  ${B.pane("When customers order", when, { flush: true, meta: "weekday × hour" })}
+</div>
+<div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  ${B.pane("How customers pay", pay, { flush: true })}${B.pane("Where orders end up", stat, { flush: true })}${B.pane("New and returning customers", cust, { flush: true })}
+  ${B.pane("Cities", city, { flush: true, meta: "top 5 of 41" })}${B.pane("Discounts and offers", disc, { flush: true })}${B.pane("Shipping companies", ship, { flush: true })}
+</div>
+<div class="tiles" style="grid-template-columns:minmax(0,1fr) minmax(0,2.2fr)">
+  ${B.pane("Bought together", together, { flush: true, meta: "top pairs" })}
+  ${B.pane("Break down by", bd, { flush: true, meta: "5 values" })}
+</div>
+<div class="mono dim3" style="font-size:11px;padding:8px 10px">Store data through Dec 24 · Salla feed · store money is always SAR and never mixed with ad spend</div>`;
+
+B.draw("ch-time", w => B.line({ w, h: 210, labels: days, cross: 22, fmt: B.k, series: [{ name: "orders", color: "var(--c1)", data: ord, step: true, area: true }, { name: "revenue÷300", color: "var(--c2)", data: rev.map(v => v / 300), step: true }] }));
+B.draw("ch-cod", w => B.line({ w, h: 110, labels: days, fmt: v => Math.round(v) + "%", yMin: 0, series: [{ name: "COD", color: "var(--c3)", data: CW.series(5, 30, 41, .2, .12) }, { name: "Prepaid", color: "var(--c2)", data: CW.series(6, 30, 3, 0, .3) }] }));
+}
+</script>
+</body>
+</html>

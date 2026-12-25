@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campaigns · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  #page { position: relative; }
+  .scrim.local { position: absolute; align-items: start; padding-top: 96px; min-height: 100%; background: color-mix(in srgb, var(--ink) 14%, transparent); z-index: 20; }
+  .dialog.wide { width: 760px; }
+  .used { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+  .used u { display: block; width: 46px; height: 3px; background: var(--line); position: relative; }
+  .used u::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--w); background: var(--tone, var(--ink-2)); }
+  .used.low { color: var(--behind); --tone: var(--behind); } .used.cap { color: var(--ahead); --tone: var(--ahead); }
+  .tbl tr.camp td { font-weight: 500; } .tbl tr.child td { color: var(--ink-2); height: 38px; }
+  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+  .adsets { border-top: 1px solid var(--ink); }
+  .adsets .r { display: grid; grid-template-columns: 1.5fr 1fr 1.2fr 28px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .adsets .h { font: 600 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .match { font: 500 13px/1.5 ui-monospace, Menlo, monospace; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r1); padding: 8px 10px; }
+  .match div + div { border-top: 1px dashed var(--line-2); margin-top: 6px; padding-top: 6px; }
+</style>
+</head>
+<body data-page="06-campaigns">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt, C = CW.campaigns;
+const netKey = { TikTok: "tiktok", Meta: "instagram", Snapchat: "snapchat", Google: "google" };
+const net = n => n === "Meta" ? `<span class="plat" style="--c:var(--p-facebook)"><i></i>Meta</span>` : A.plat(netKey[n]);
+const dash = `<span class="faint">—</span>`;
+const used = u => u == null ? dash : `<span class="used ${u < .8 ? "low" : u >= .95 ? "cap" : ""}" title="${u < .8 ? "not spending its budget" : u >= .95 ? "at its limit" : "using its budget"}"><u style="--w:${Math.min(100, u * 100)}%"></u>${Math.round(u * 100)}%</span>`;
+function nums(o, seed) {
+  if (!o.spend) return Array(11).fill(`<td class="num">${dash}</td>`).join("");
+  const r = CW.rng(seed), cpm = 5.5 + r() * 3, impr = o.spend / cpm * 1000, ctr = .012 + r() * .014, clicks = impr * ctr, conv = o.spend / o.cpa, rev = o.spend * o.roas;
+  return [F.usd(o.spend), F.num(impr), F.num(clicks), F.num(conv), F.usd(rev), F.usd(o.cpa, 2), `<b style="font-weight:600">${F.x(o.roas)}</b>`, F.usd(rev / conv, 0), F.pct(ctr, 2), F.usd(cpm, 2), F.pct(conv / (clicks * .7), 1)].map(v => `<td class="num">${v}</td>`).join("");
+}
+const tot = C.reduce((t, c) => ({ spend: t.spend + c.spend, rev: t.rev + c.spend * (c.roas || 0), conv: t.conv + c.conv }), { spend: 0, rev: 0, conv: 0 });
+const heads = ["Spend", "Impr.", "Clicks", "Conv.", "Revenue", "CPA", "ROAS", "Avg. order", "CTR", "CPM", "CvR"];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Campaigns</h1><p class="standing">${C.length} campaigns and ${C.reduce((n, c) => n + c.adsets.length, 0)} ad sets, last 30 days. One campaign has no budget setup yet.</p></div>
+  <div class="actions"><button class="btn">${A.icon("bookmark", 14)}Views${A.icon("down", 12)}</button><button class="btn">${A.icon("download", 14)}CSV</button><button class="btn primary">${A.icon("plus", 14)}Add campaign</button></div>
+</header>
+${A.toolbar({ google: true, filters: 2, tags: [["Objective", "Sales, Awareness"], ["Status", "New, Active"]], excluded: false,
+  extra: `${A.check("Needs a budget setup only", false)}<span class="searchfield">${A.icon("search", 14)}<input class="input" placeholder="Campaign, ad set or creative" style="min-width:210px"></span>` })}
+
+<div class="callout warn" style="margin:6px 0 4px">${A.icon("alert", 16)}<div class="body"><b>1 campaign has no budget setup.</b> Uploads that contain it are refused until it has one: META | Retarget | All | Dec.</div><button class="btn sm">Set the budget setup of many…</button></div>
+
+<div class="tbl-meta"><b style="color:var(--ink);font-weight:600">${C.length} campaigns</b><span>A campaign that never ran is listed from the day it is added.</span><span class="sp"></span>
+  ${A.switchEl("Ad sets", true)}${A.seg(["Under their campaign", "Flat list of ad sets"], 0, "sm")}${A.seg(["No breakdown", "Day", "Week", "Month"], 0, "sm")}
+  <button class="btn sm">${A.icon("columns", 13)}Columns <span class="faint">19 of 28</span></button></div>
+<div class="tbl-frame"><table class="tbl compact">
+  <thead><tr><th class="pin">Campaign · ad set</th><th>Objective</th><th>Status</th><th>Platform</th><th class="num">Ad sets</th><th class="num">Creatives</th>${heads.map(h => `<th class="num${h === "Spend" ? " sorted" : ""}">${h}</th>`).join("")}<th>Last day</th><th>Budget</th><th class="num">Budget used</th></tr></thead>
+  <tbody>${C.map((c, i) => `<tr class="camp"><td class="pin"><span class="row" style="gap:8px"><span class="faint">${A.icon("down", 13)}</span><a class="name" href="#">${c.name}</a></span></td><td class="muted">${c.objective}</td><td>${A.status(c.status)}</td><td>${net(c.network)}</td><td class="num">${c.adsets.length}</td><td class="num">${c.adsets.reduce((n, a) => n + a.creatives, 0)}</td>${nums(c, i * 7 + 3)}<td class="tn muted">${c.spend ? "Dec 24" : "—"}</td>
+      <td>${c.budget ? `<span class="muted">${c.budget}</span>` : `<span class="chip warn">${A.icon("alert", 11)}No setup</span> <a class="link" style="font-size:12px">Set</a>`}</td><td class="num">${used(c.used)}</td></tr>` +
+    c.adsets.map((a, j) => `<tr class="child"><td class="pin"><a class="link" href="#" style="text-decoration-color:transparent">${a.name}</a></td><td>${a.objective}</td><td>${A.status(a.status)}</td><td>${c.network === "Meta" ? (j ? A.plat("facebook") : A.plat("instagram")) : net(c.network)}</td><td class="num"></td><td class="num">${a.creatives}</td>${nums(a, i * 13 + j + 40)}<td class="tn">${a.spend ? (a.status === "paused" ? "Dec 17" : "Dec 24") : "—"}</td><td class="faint">${c.budget && /ad set/.test(c.budget) ? "Daily $" + (190 - j * 40) : ""}</td><td class="num">${used(a.used)}</td></tr>`).join("")).join("")}</tbody>
+  <tfoot><tr><td class="pin">Total · ${C.length} campaigns</td><td colspan="5" class="muted" style="font-weight:400;font-size:12px">rates from the sums</td><td class="num">${F.usd(tot.spend)}</td><td class="num">${F.num(tot.spend / 6.4 * 1000)}</td><td class="num">${F.num(tot.spend / 6.4 * 19.2)}</td><td class="num">${F.num(tot.conv)}</td><td class="num">${F.usd(tot.rev)}</td><td class="num">${F.usd(tot.spend / tot.conv, 2)}</td><td class="num">${F.x(tot.rev / tot.spend)}</td><td class="num">${F.usd(tot.rev / tot.conv)}</td><td class="num">1.92%</td><td class="num">$6.40</td><td class="num">3.4%</td><td></td><td></td><td></td></tr></tfoot>
+</table></div>
+<div class="pace-key" style="margin-top:10px"><span><span class="tone-behind">■</span> under 80%: not spending its budget</span><span><span class="tone-ahead">■</span> 95% or more: at its limit</span><span>The campaign and ad set pages use the same colours.</span></div>
+
+<div class="scrim local"><div class="dialog wide">
+  <header><h3>Add a campaign</h3><p>Nothing is created by an upload. A campaign and its ad sets must exist here first, under the exact names the platform's file uses.</p></header>
+  <div class="body">
+    <div class="twocol">
+      <div class="field"><label>Campaign name</label><input class="input focus" value="TT | Sales | Mist | Jan"></div>
+      <div class="field"><label>Network</label>${A.seg(["Meta", "TikTok", "Snapchat", "Google"], 1)}<span class="help">Fixed once saved.</span></div>
+      <div class="field"><label>Where the budget lives</label>${A.seg(["On the campaign", "On each ad set"], 0)}</div>
+      <div class="field"><label>Budget type</label><div class="row">${A.seg(["Daily", "Lifetime"], 1)}<span class="row" style="gap:6px"><span class="label">Ends</span><input class="input" style="width:130px" value="2027-01-31"></span></div><span class="help">The amounts come from uploads, never typed here.</span></div>
+    </div>
+    <div>
+      <div class="row" style="margin-bottom:8px"><span class="label">Its ad sets</span><span class="sp"></span><a class="link" style="font-size:12px">Paste many names</a></div>
+      <div class="adsets">
+        <div class="r h"><span>Name</span><span>Objective</span><span>Placement</span><span></span></div>
+        <div class="r"><input class="input sm" value="Broad women 25–44"><select class="select sm"><option>Sales</option><option>Awareness</option><option>Traffic</option></select><span class="faint" style="font-size:12px">TikTok only. On Meta: Instagram, Facebook or both.</span><button class="btn icon sm quiet">${A.icon("trash", 13)}</button></div>
+        <div class="r"><input class="input sm" value="Retarget viewers 7d"><select class="select sm"><option>Sales</option></select><span class="faint" style="font-size:12px">TikTok only</span><button class="btn icon sm quiet">${A.icon("trash", 13)}</button></div>
+        <div class="r" style="border-bottom:0"><button class="tag dashed">${A.icon("plus", 11)}Add an ad set</button></div>
+      </div>
+    </div>
+    <div class="field"><label>The exact names an upload must match</label>
+      <div class="match"><div>TT | Sales | Mist | Jan — Broad women 25–44</div><div>TT | Sales | Mist | Jan — Retarget viewers 7d</div></div></div>
+  </div>
+  <footer><span class="reason">${A.icon("info", 12)}Budget setup is required: uploads are refused without it.</span><span class="sp"></span><button class="btn">Cancel</button><button class="btn primary">Add campaign and 2 ad sets</button></footer>
+</div></div>`;
+})();
+</script>
+</body>
+</html>

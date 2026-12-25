@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  #frame { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 660px; gap: 1px; background: var(--line); }
+  #frame > * { background: var(--bg); min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  #insp { background: var(--s1); overflow: auto; }
+  #list { overflow: auto; }
+  .who { display: flex; align-items: center; gap: 8px; min-width: 0; } .who small { display: block; font: 11px var(--f-mono); color: var(--ink-3); }
+  .hd { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .hd .input { height: 26px; }
+  .grp { border-bottom: 1px solid var(--line); }
+  .grp-h { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; background: var(--s2); border-bottom: 1px solid var(--line); }
+  .grp-b { display: grid; grid-template-columns: 208px minmax(0, 1fr); }
+  .grp-b > div { padding: 8px 12px; display: grid; gap: 4px; align-content: start; }
+  .grp-b > div + div { border-left: 1px solid var(--line); grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+  .grp-b .check { font-size: 12px; }
+  .no { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--ink-3); grid-column: 1 / -1; }
+  .no small { display: block; font: 11px var(--f-mono); color: var(--behind); }
+  .ba { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  .ba > div { background: var(--s1); padding: 8px 12px; display: grid; gap: 4px; font-size: 12px; }
+  .pw { display: flex; align-items: center; gap: 8px; font: 500 13px var(--f-mono); background: var(--bg); border: 1px dashed var(--acc-line); padding: 6px 10px; }
+  .inv { display: grid; grid-template-columns: 1.2fr 1.2fr .9fr auto; gap: 10px; align-items: end; }
+  @media (max-width: 1100px) { #frame { grid-template-columns: minmax(0, 1fr); } main.fixed { height: auto !important; overflow: visible !important; } #insp, #list { overflow: visible; } .grp-b { grid-template-columns: 1fr; } .grp-b > div + div { border-left: 0; border-top: 1px solid var(--line); } .inv { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="20-team">
+<main id="main" class="fixed"></main>
+<script>
+{
+const G = CW.permissionGroups;
+const tone = { Admin: "acc", Editor: "ahead", Viewer: "plain", Custom: "warn" };
+
+const tool = `<div class="toolbar">
+  <span class="page-t">TEAM</span>
+  <span class="qbar" style="flex:1;max-width:420px">${B.ico("search")}${B.tok("status", "active")}<span class="ph">name or email…</span><span class="caret"></span></span>
+  ${B.seg(["Active <span class='mono dim3'>4</span>", "Deactivated <span class='mono dim3'>1</span>", "All <span class='mono dim3'>5</span>"], 0)}
+  <span class="sp"></span>
+  <a class="btn quiet" href="21-audit.html">${B.ico("clock")} Audit log</a>
+  <button class="btn primary">${B.ico("plus")} Invite <span class="kbd">N</span></button>
+</div>`;
+
+const invite = `<div class="pane-b" style="display:grid;gap:10px;border-bottom:1px solid var(--line);background:var(--s1)">
+  <div class="row"><span class="lbl acc">+ Invite a member</span><span class="mono dim3" style="font-size:11px">just created · Rana Saleh</span></div>
+  <div class="inv">
+    <label class="field"><span class="lbl">Name</span><input class="input" value="Rana Saleh"></label>
+    <label class="field"><span class="lbl">Email</span><input class="input" value="rana@example.com"></label>
+    <label class="field"><span class="lbl">Starts as</span><span class="select">Viewer · Sidra</span></label>
+    <button class="btn" disabled>${B.ico("check")} Created</button>
+  </div>
+  <div class="callout warn">${B.ico("lock")}<span><b>First password, shown once.</b> Copy it now and send it to Rana yourself. It can’t be shown again; you can only reset it.</span></div>
+  <div class="row wrap"><span class="pw">sidra-Kq7v-mango-42 <button class="btn sm">${B.ico("copy")} Copy</button></span><span class="mono dim3" style="font-size:11px">she is asked to change it at first sign-in</span><span class="sp" style="flex:1"></span><button class="btn sm primary">Done <span class="kbd">↵</span></button></div>
+</div>`;
+
+const members = CW.team.concat([{ name: "Rana Saleh", email: "rana@example.com", role: "Viewer", brands: "Sidra", last: "never", status: "invited" }, { name: "Removed member", email: "—", role: "—", brands: "—", last: "Oct 02", status: "removed" }]);
+const table = B.table([
+  { k: "name", t: "Member", pin: true, raw: true, f: (v, r) => `<span class="who">${r.status === "removed" ? `<span class="avatar" style="opacity:.4">–</span>` : B.avatar(v)}<span><b style="font-weight:500">${v}</b>${r.title ? ` <span class="dim3" style="font-size:11px">${r.title}</span>` : ""}<small>${r.email}</small></span></span>` },
+  { k: "role", t: "Role · brands", raw: true, f: (v, r) => v === "—" ? `<span class="dim3">—</span>` : `${B.chip(v, tone[v])} <span class="dim" style="font-size:11.5px">${r.brands}</span>` },
+  { k: "can", t: "Can do", raw: true, f: (v, r) => `<span class="mono dim" style="font-size:11.5px">${({ Admin: "everything", Editor: "22 of 26", Custom: "5 of 26", Viewer: "view only" })[r.role] || "—"}</span>` },
+  { k: "status", t: "Status · last sign-in", raw: true, f: (v, r) => `${B.chip(v, { active: "good", deactivated: "warn", invited: "acc", removed: "plain" }[v])}<span class="mono dim3" style="display:block;font-size:11px">${r.last}</span>` },
+], members, { style: "width:100%", rowCls: r => r.name === "Lina Farouk" ? "sel" : r.status === "removed" || r.status === "deactivated" ? "faded" : "" });
+
+const list = `<div id="list">${invite}<div class="tbl-wrap" style="border:0">${table}</div>
+  <div class="mono dim3" style="font-size:11px;padding:8px 10px">4 active · 1 invited · 1 deactivated (can’t sign in, can come back) · 1 removed (final; history keeps the name, the email is free again) · you see only members you can manage</div></div>`;
+
+// editor: Lina Farouk, Custom
+const ON = { open: ["Overview", "Library", "Ads", "Campaigns and ad sets", "Canvas", "Landing pages", "Orders", "Products"], perms: ["Add creatives", "Edit creatives", "Manage landing pages", "Manage angles", "Exclude records from totals"] };
+const WHY = { "Delete creatives and their records": "you don’t hold this yourself", "Delete ad records in bulk": "you don’t hold this yourself", "Delete orders in bulk": "you don’t hold this yourself", "Make live (change the live setup)": "admins only on this brand" };
+const grp = (g) => { const on = g.open.filter(o => ON.open.includes(o)).length, pn = g.perms.filter(p => ON.perms.includes(p)).length;
+  return `<div class="grp"><div class="grp-h"><span class="lbl">${g.label}</span><span class="mono dim3" style="font-size:11px">${g.open.length ? `opens ${on} of ${g.open.length} · ` : ""}${pn} of ${g.perms.length} actions</span><span style="flex:1"></span><button class="btn sm quiet">All</button><button class="btn sm quiet">None</button></div>
+  <div class="grp-b"><div><span class="lbl" style="margin-bottom:2px">Can open</span>${g.open.length ? g.open.map(o => B.chk(o, ON.open.includes(o))).join("") : `<span class="dim3" style="font-size:12px">each admin page opens with its own action →</span>`}</div>
+  <div><span class="lbl" style="grid-column:1 / -1;margin-bottom:2px">Can do</span>${g.perms.map(p => WHY[p] ? `<span class="no" title="${WHY[p]}">${B.ico("lock")}<span>${p}<small>${WHY[p]}</small></span></span>` : B.chk(p, ON.perms.includes(p))).join("")}</div></div></div>`; };
+
+const editor = `<div class="pane-h"><span class="lbl">Member</span><span class="meta">3 of 5 · J / K to move</span><span class="tools">${B.chip("unsaved · 2 changes", "acc")}<button class="btn sm quiet icon" title="Close · esc">${B.ico("x")}</button></span></div>
+  <div class="hd">${B.avatar("Lina Farouk", true)}
+    <label class="field" style="flex:1;min-width:140px"><span class="lbl">Name</span><input class="input" value="Lina Farouk"></label>
+    <label class="field" style="flex:1;min-width:140px"><span class="lbl">Email</span><input class="input" value="lina@example.com"></label>
+    <label class="field" style="width:150px"><span class="lbl">Title</span><input class="input" value="Content creator"></label>
+    ${B.chip("active", "good")}</div>
+  <div class="hd" style="padding-top:8px;padding-bottom:8px"><span class="lbl">Role</span>${B.seg(["Admin", "Editor", "Viewer", "Custom"], 3)}<span class="mono dim" style="font-size:11.5px">a role is a starting set · every permission below can be changed on its own · admins skip every check</span></div>
+  ${G.map(grp).join("")}
+  <div class="grp-h"><span class="lbl">Brand access</span><span class="mono dim3" style="font-size:11px">which brands she can open · what she can do is the same in each</span></div>
+  <div class="ba">${CW.brands.map((b, i) => `<div><span class="row"><i class="dot" style="background:${b.color}"></i><b style="font-weight:500">${b.name}</b> <span dir="auto" class="dim3" style="font-family:var(--f-ar)">${b.ar}</span></span>${i === 2 ? `<span class="no">${B.ico("lock")}<span>No access<small>you aren’t a member of Brisk yourself</small></span></span>` : B.sw(i === 0 ? "Can open" : "No access", i === 0)}</div>`).join("")}</div>
+  <div class="grp-h"><span class="lbl">Security</span><span class="mono dim3" style="font-size:11px">last sign-in yesterday 17:42 · 2 devices</span></div>
+  <div class="hd"><button class="btn">${B.ico("lock")} Reset password</button><button class="btn" title="Every device, at once">Sign out everywhere</button><button class="btn">Deactivate</button><button class="btn danger">${B.ico("trash")} Remove</button><span class="sp" style="flex:1"></span><a class="btn quiet" href="21-audit.html">${B.ico("clock")} What they did →</a>
+    <span class="mono dim3" style="font-size:11px;flex-basis:100%">deactivate is reversible · remove is final and asks you to type her name · the last active admin can’t be demoted, deactivated or removed</span></div>
+  <div class="dialog" style="width:auto;box-shadow:none;background:var(--s2);position:sticky;bottom:0;border-left:0;border-right:0;border-bottom:0"><div class="df"><span class="hints"><span>⌘S save</span><span>esc cancel</span></span><span class="mono dim" style="font-size:11.5px">+ Manage landing pages · − Funnel</span><button class="btn">Cancel</button><button class="btn primary">Save 2 changes</button></div></div>`;
+
+document.getElementById("main").innerHTML = tool + `<div id="frame">${list}<aside id="insp">${editor}</aside></div>`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .planrow { display: grid; grid-template-columns: 64px 1fr; gap: 2px 10px; align-items: baseline; margin-top: 12px; }
+  .planrow .k2 { font-size: 12px; color: var(--ink-2); }
+  .planrow .g2 { font: 500 21px/1.1 var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .planrow .g2 small { font: 400 12px var(--sans); }
+  .planrow .pace { grid-column: 1 / 3; margin-top: 2px; }
+  .planrow .pj { grid-column: 1 / 3; font-size: 11px; color: var(--ink-3); }
+</style>
+</head>
+<body data-page="01-home">
+<div class="wrap" id="page"></div>
+<script>
+const F = CW.fmt, B = CW.budget, R = CW.pricing.results;
+const spend = B.cards[0], rev = B.cards[1], roas = B.cards[2];
+const sGap = spend.actual - spend.expected, rGap = rev.actual - rev.expected;
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div>
+    <div class="eyebrow"><span style="width:8px;height:8px;border-radius:50%;background:${CW.brand.color};display:inline-block"></span>${CW.brand.name} <span class="ar" style="letter-spacing:0;text-transform:none">${CW.brand.ar}</span></div>
+    <h1>December so far</h1>
+    <p class="standing">Day ${B.day} of ${B.daysInMonth}. Spend runs 5% ahead of the plan, store revenue 2% behind it, and four things need a decision.</p>
+  </div>
+  <div class="actions">${A.dateBtn("This month so far", "Dec 1 – Dec 24")}</div>
+</header>
+
+<div class="stats one">
+  <a class="stat" href="02-overview.html">
+    <div class="k">Ad spend</div>
+    <div class="v">${F.usd(spend.actual)}</div>
+    <div class="d"><span>yesterday <span class="tn">$1,412</span></span></div>
+    <div class="split">${B.platforms.map(p => `<div><span>${CW.platforms.find(x => x.key === p.key).short}</span><u style="--c:var(--p-${p.key});width:${p.actual / B.platforms[0].actual * 100}%"></u><span>${F.usd(p.actual)}</span></div>`).join("")}</div>
+    <div class="more link">Ads overview →</div>
+  </a>
+  <a class="stat" href="15-store-orders.html">
+    <div class="k">Store revenue <span class="infotip" title="From the store's own orders, not from the ad platforms">i</span></div>
+    <div class="v">${F.num(rev.actual)}<small>SAR</small></div>
+    <div class="d"><span>yesterday <span class="tn">21,300 SAR</span></span></div>
+    <div class="planrow" style="grid-template-columns:64px 1fr"><span class="k2">ROAS</span><span class="g2">${F.x(roas.actual)} <small class="muted">yesterday 4.02×</small></span>
+      <span class="pj">Store revenue ÷ ad spend, at ${CW.brand.rate} SAR to the dollar</span></div>
+    <div class="more link">Store →</div>
+  </a>
+  <a class="stat" href="13-budget-daily.html">
+    <div class="k">Against the plan</div>
+    <div class="planrow"><span class="k2">Spend</span><span class="g2">${A.gap("+" + F.usd(sGap), sGap / spend.expected)}</span>
+      ${A.pace({ plan: spend.plan, actual: spend.actual, expected: spend.expected, projected: spend.projected, tone: "ahead" })}
+      <span class="pj tn">${F.usd(spend.actual)} of ${F.usd(spend.plan)} · projected ${F.usd(spend.projected)}</span></div>
+    <div class="planrow"><span class="k2">Revenue</span><span class="g2">${A.gap("−" + F.num(-rGap) + " SAR", rGap / rev.expected)}</span>
+      ${A.pace({ plan: rev.plan, actual: rev.actual, expected: rev.expected, projected: rev.projected, tone: "behind" })}
+      <span class="pj tn">${F.num(rev.actual)} of ${F.num(rev.plan)} SAR · projected ${F.num(rev.projected)}</span></div>
+    <div class="more link">Budget · Daily →</div>
+  </a>
+  <a class="stat" href="19-pricing-results.html">
+    <div class="k">CML <span class="infotip" title="Clean Money Left, the same number as Pricing · Results. Shown only to people who may open Pricing.">i</span></div>
+    <div class="v">${F.pct(R.cml)}</div>
+    <div class="d"><span>plan ${F.pct(R.cmlPlan)}</span><span class="tone-behind tn" title="behind plan">−3.9 pt</span></div>
+    <div class="planrow" style="grid-template-columns:64px 1fr"><span class="k2">In riyals</span><span class="g2">${F.num(R.cmlSar)}<small class="muted"> SAR · plan ${F.num(227000)}</small></span>
+      <span class="pj">Last 30 days, judged against the setup that was live each day</span></div>
+    <div class="more link">Pricing · Results →</div>
+  </a>
+</div>
+
+<div class="grid">
+  <section class="sec c8">
+    <div class="sec-head"><span class="sec-label">Ad spend and store revenue, day by day</span><span class="note">Dec 1 – Dec 24</span></div>
+    <div id="ch" class="chart"></div>
+  </section>
+  <section class="sec c4 ruled-l">
+    <div class="sec-head"><span class="sec-label">Needs attention</span><span class="note">${CW.overview.home.attention.length} of 5 at most</span></div>
+    <div class="list">${CW.overview.home.attention.map((a, i) => `<a href="#"><span class="n">${i + 1}</span><span class="t"><b>${a.text}</b>${a.sub ? `<small>${a.sub}</small>` : ""}</span><span class="go link">${a.to} →</span></a>`).join("")}</div>
+    <p class="faint" style="font-size:12px;margin-top:10px">When nothing needs action, this list says so in one line.</p>
+  </section>
+</div>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">All your brands</span><span class="note">this month so far</span></div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th class="pin">Brand</th><th class="num">Ad spend</th><th class="num">Store revenue</th><th class="num">ROAS</th><th>Spend against plan</th><th>Revenue against plan</th><th class="num">CML</th><th>Store</th><th>Ads through</th></tr></thead>
+    <tbody>
+      ${[[CW.brands[0], 31480, 471200, 3.99, ["+$1,530", .05], ["−10,800 SAR", -.02], "36.3%"], [CW.brands[1], 18240, 262900, 3.84, ["−$2,910", -.14], ["−41,200 SAR", -.16], "38.9%"], [CW.brands[2], 6120, 118300, 5.15, ["+$140", .02], ["+6,400 SAR", .06], "41.4%"]].map(r => `
+      <tr><td class="pin"><span class="row" style="gap:8px"><span style="width:9px;height:9px;border-radius:50%;background:${r[0].color}"></span><a class="name" href="#">${r[0].name}</a><span class="ar faint">${r[0].ar}</span></span></td>
+        <td class="num">${F.usd(r[1])}</td><td class="num">${F.num(r[2])} SAR</td><td class="num">${F.x(r[3])}</td>
+        <td>${A.gap(r[4][0], r[4][1])}</td><td>${A.gap(r[5][0], r[5][1])}</td><td class="num">${r[6]}</td>
+        <td class="muted">${r[0].salla}</td><td class="muted tn">${r[0].adsThrough}</td></tr>`).join("")}
+    </tbody>
+  </table></div>
+</section>`;
+
+const lab = CW.days(24, "2026-12-24");
+A.chart("#ch", w => A.line({ w, h: w < 520 ? 220 : 300, dual: true, labels: lab,
+  series: [{ name: "Ad spend", color: "var(--s1)", data: CW.series(7, 24, 1180, 11, .16) }, { name: "Store revenue", color: "var(--s3)", data: CW.series(19, 24, 17800, 160, .22), area: true }],
+  fmt: v => "$" + A.short(v), fmt2: v => A.short(v) }));
+</script>
+</body>
+</html>

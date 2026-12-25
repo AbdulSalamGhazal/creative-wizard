@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pricing · Results · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .hero { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .hero > div { padding: 22px 32px 24px 0; } .hero > div + div { border-left: 1px solid var(--line); padding-left: 32px; }
+  .hero .k { font: 600 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .hero .v { font: 500 68px/1 var(--serif); letter-spacing: -.03em; margin-top: 12px; font-variant-numeric: lining-nums tabular-nums; }
+  .hero .v small { font: 400 18px var(--sans); color: var(--ink-2); margin-left: 8px; letter-spacing: 0; }
+  .hero .d { margin-top: 14px; color: var(--ink-2); font-size: 13px; display: flex; gap: 8px 22px; flex-wrap: wrap; align-items: baseline; }
+  .hero .d b { font-weight: 600; }
+  .pbar { position: relative; height: 8px; width: 150px; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+  .pbar u { position: absolute; inset: 0 auto 0 0; background: var(--c); } .pbar s { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+  .held { border: 1px dashed var(--ink-3); border-radius: var(--r2); padding: 18px 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; }
+  .held .ghost { font: 500 44px/1 var(--serif); color: var(--ink-3); letter-spacing: .04em; }
+  .ledger .kv span:first-child { color: var(--ink); } .ledger .kv.in span:first-child { padding-left: 16px; color: var(--ink-2); }
+  .sentence { font: italic 400 20px/1.45 var(--serif); max-width: 760px; margin-bottom: 8px; }
+  details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font: 500 20px/1.2 var(--serif); }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary small { font: 400 13px var(--sans); color: var(--ink-2); }
+  @media (max-width: 860px) { .hero, .held { grid-template-columns: 1fr; } .hero > div + div { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; } .hero .v { font-size: 46px; } }
+</style>
+</head>
+<body data-page="19-pricing-results">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt, R = CW.pricing.results;
+const pc = (v, d) => (v * 100).toFixed(d == null ? 1 : d) + "%";
+const tone = good => good ? "tone-ahead" : "tone-behind";
+const pts = (a, b) => { const d = (a - b) * 100; return (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1) + " pts"; };
+const walk = [["Plan CML", 227000], ["Fewer orders", -51000], ["Product mix", -9000], ["Delivery", -6000], ["Prices", 4000], ["Unit costs", -3000], ["Ads", -16000], ["Extra costs", -4000], ["Not in the plan", 46000], ["Real CML", 188000]];
+const days = CW.days(30, "2026-12-24");
+const cmlDay = CW.series(23, 30, 37.5, -.07, .09), planDay = days.map(() => 40.2);
+const noAds = [9, 10, 22]; // days without uploaded ads
+const weeks = [["Nov 25 – Dec 1", 508, 114200, .351, .262, .380], ["Dec 2 – 8", 541, 122900, .349, .270, .374], ["Dec 9 – 15", 566, 128100, .356, .281, .356], ["Dec 16 – 22", 548, 123600, .358, .285, .350], ["Dec 23 – 24", 128, 29200, .360, .289, .344]];
+const stat = (k, v, plan, good, sub) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="d"><span>plan ${plan}</span><span class="${tone(good)}" style="font-weight:600">${sub}</span></div></div>`;
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Results</h1><p class="standing">What the store and the ads really did, beside what the setup said they should. CML is 3.9 points under the plan, mostly because fewer orders came in.</p></div>
+  <div class="actions"><a class="btn" href="17-pricing-lab.html">Open the Lab</a></div>
+</header>
+<div class="toolbar">
+  ${A.dateBtn("Nov 25 – Dec 24, 2026", "Last 30 days")}
+  <span class="tag" title="The plan numbers on this page come from the setup that was live on each day">${A.icon("clock", 12)}Live setup: <b style="font-weight:600;margin-left:4px">Winter 2026</b><span class="faint" style="margin-left:6px">since Dec 12 · “Autumn 2026” before</span></span>
+  <span class="sp"></span>
+  <span class="reason">${A.icon("info", 12)}Delivered orders · net of VAT · settled through Dec 21</span>
+</div>
+
+<div class="hero">
+  <div><div class="k">CML %</div><div class="v">${pc(R.cml)}</div><div class="d"><span>plan <b class="tn" style="color:var(--ink)">${pc(R.cmlPlan)}</b></span><span class="tone-behind tn"><b>${pts(R.cml, R.cmlPlan)}</b> against the plan</span><span class="tn">${A.delta(-1.2, { pts: true, good: false })} from the 30 days before</span></div></div>
+  <div><div class="k">Net revenue</div><div class="v">${F.num(R.net)}<small>SAR</small></div><div class="d"><span>plan <b class="tn" style="color:var(--ink)">${F.num(R.netPlan)}</b></span><span class="tone-behind tn"><b>−${F.num(R.netPlan - R.net)} (−8.3%)</b></span><span class="tn">${A.delta(.06, { good: true })} from the 30 days before</span></div></div>
+</div>
+<div class="stats sm">
+  ${stat("COGS share", pc(R.cogs), "34.0%", false, "+1.4 pts")}
+  ${stat("Marketing share", pc(R.ads), "25.8%", false, "+1.8 pts")}
+  ${stat("Extra costs", pc(R.extra), "0.0%", false, "+0.7 pts")}
+  ${stat("CML", F.num(R.cmlSar) + "<small>SAR</small>", "227,000", false, "−39,000")}
+  ${stat("Orders", F.num(R.orders), "2,340", false, "−49")}
+</div>
+<div class="pace-key" style="margin-top:8px"><span class="tone-ahead">■ better than the plan</span><span class="tone-behind">■ worse than the plan</span></div>
+
+<section class="sec" style="border-top:0;padding-top:28px">
+  <div class="sec-head"><h2>Over time</h2><div class="tools"><select class="select sm inline"><option>All products</option>${R.byProduct.map(p => `<option>${p.name}</option>`).join("")}</select>${A.seg(["CML %", "Where each riyal goes"], 0, "sm")}${A.seg(["Day", "Week", "Month"], 0, "sm")}</div></div>
+  <div id="chT" style="position:relative"></div>
+  <div class="pace-key"><span>━ CML % each day</span><span>┄ the plan</span><span>░ no ads uploaded that day: marketing is missing, so the day reads too high</span></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Week by week</h2><div class="tools">${A.seg(["Day", "Week", "Month"], 1, "sm")}<button class="btn sm">${A.icon("download", 13)}CSV</button></div></div>
+  <div class="tbl-frame"><table class="tbl compact">
+    <thead><tr><th class="pin">Week</th><th class="num">Orders</th><th class="num">Net revenue</th><th class="num">COGS</th><th class="num">Marketing</th><th class="num">CML %</th><th class="num">Plan</th><th class="num">Against plan</th><th class="num">CML</th></tr></thead>
+    <tbody>${weeks.map(w => `<tr><td class="pin tn">${w[0]}</td><td class="num">${w[1]}</td><td class="num">${F.num(w[2])} <span class="faint" style="font-size:11px">SAR</span></td><td class="num">${pc(w[3])}</td><td class="num">${pc(w[4])}</td><td class="num" style="font-weight:600">${pc(w[5])}</td><td class="num muted">40.2%</td><td class="num ${tone(w[5] >= .402)}">${pts(w[5], .402)}</td><td class="num">${F.num(Math.round(w[2] * w[5] / 100) * 100)}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td class="pin">30 days</td><td class="num">${F.num(R.orders)}</td><td class="num">${F.num(R.net)} SAR</td><td class="num">${pc(R.cogs)}</td><td class="num">${pc(R.ads)}</td><td class="num">${pc(R.cml)}</td><td class="num">40.2%</td><td class="num tone-behind">${pts(R.cml, R.cmlPlan)}</td><td class="num">${F.num(R.cmlSar)}</td></tr></tfoot>
+  </table></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>By product</h2><span class="note">the bar is real CML %, the mark is the plan</span></div>
+  <div class="callout" style="margin-bottom:14px">${A.icon("alert", 15)}<div class="body"><b>Smart Burner needs adjusting most:</b> 25,100 SAR under its plan. Ads take 31% of its revenue, against 25% planned.</div><a class="btn sm" href="17-pricing-lab.html">Try a fix in the Lab</a></div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th class="pin">Product</th><th class="num">Orders</th><th class="num">Net revenue</th><th class="num">COGS</th><th class="num">Ads</th><th class="num">CML %</th><th class="num">Plan</th><th>Against plan</th><th class="num">CML</th><th class="num sorted">Gap to plan</th></tr></thead>
+    <tbody>${R.byProduct.map((p, i) => `<tr><td class="pin"><span class="row" style="gap:6px"><span class="faint">${A.icon(i === 0 ? "down" : "right", 13)}</span><b style="font-weight:${i === 0 ? 600 : 500}">${p.name}</b></span></td><td class="num">${p.orders}</td><td class="num">${F.num(p.net)} <span class="faint" style="font-size:11px">SAR</span></td><td class="num">${pc(p.cogs, 0)}</td><td class="num">${pc(p.ads, 0)}</td><td class="num" style="font-weight:600">${pc(p.cml, 0)}</td><td class="num muted">${pc(p.planCml, 0)}</td>
+      <td><span class="pbar" style="display:inline-block;--c:var(--${p.cml >= p.planCml ? "ahead" : "behind"})" role="img" aria-label="${p.cml >= p.planCml ? "ahead of" : "behind"} plan"><u style="width:${p.cml / .5 * 100}%"></u><s style="left:${p.planCml / .5 * 100}%"></s></span></td>
+      <td class="num">${F.num(Math.round(p.net * p.cml / 100) * 100)}</td><td class="num ${tone(p.gap >= 0)}" style="font-weight:600">${p.gap >= 0 ? "+" : "−"}${F.num(Math.abs(p.gap))}</td></tr>` +
+      (i === 0 ? `<tr class="child"><td colspan="10" style="white-space:normal;padding:14px 16px 16px 32px;background:var(--sunk)"><div class="grid"><div class="c7"><div class="eyebrow">How Smart Burner sold · by offer</div><table class="tbl compact snug"><thead><tr><th>Offer</th><th class="num">Orders</th><th class="num">Plan</th><th class="num">Average paid</th><th class="num">CML %</th></tr></thead><tbody>
+        <tr><td>Full price</td><td class="num">352</td><td class="num muted">467</td><td class="num">299 SAR</td><td class="num">39%</td></tr><tr><td>Buy 2, 10% off</td><td class="num">281</td><td class="num muted">255</td><td class="num">538 SAR</td><td class="num">34%</td></tr><tr><td>Gift wrap + mist</td><td class="num">108</td><td class="num muted">127</td><td class="num">349 SAR</td><td class="num">33%</td></tr></tbody></table></div>
+        <div class="c5 ruled-l"><div class="eyebrow">Why it is under</div><div class="kv"><span>Ads cost per delivered order</span><span class="tn tone-behind">$24.10 · plan $19.40</span></div><div class="kv"><span>Delivery rate</span><span class="tn tone-behind">78% · plan 80%</span></div><div class="kv"><span>Unit cost</span><span class="tn">82 SAR · as planned</span></div><div class="kv"><span>Colours sold</span><span class="tn">Black 56% · Gold 33% · White 11%</span></div></div></div></td></tr>` : "")).join("")}</tbody>
+  </table></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Plan against real</h2><span class="note">from the CML the plan expected to the CML that came in</span></div>
+  <p class="sentence">Most of the gap is orders: 49 fewer delivered than planned took 51,000 SAR off, and ads that cost more took another 16,000.</p>
+  <div id="chW"></div>
+</section>
+
+<details class="fold">
+  <summary>${A.icon("right", 14)}From the store's total to CML <small>and the orders still open · closed until you open it</small><span class="sp"></span><small class="tn">739,000 → 188,000 SAR</small></summary>
+  <div class="grid" style="padding:18px 0 6px"><div class="c7 ledger">
+    <div class="kv"><span>Store total, all orders placed</span><span class="tn">739,000 SAR</span></div>
+    <div class="kv in"><span>Cancelled and refunded</span><span class="tn">−96,500</span></div><div class="kv in"><span>Still open: not settled yet</span><span class="tn">−46,800</span></div><div class="kv in"><span>VAT inside the price</span><span class="tn">−77,700</span></div>
+    <div class="kv total"><span>Net revenue, delivered</span><span class="tn">518,000</span></div>
+    <div class="kv in"><span>Product cost</span><span class="tn">−183,400</span></div><div class="kv in"><span>Ads, platform-reported</span><span class="tn">−143,000</span></div><div class="kv in"><span>Extra costs</span><span class="tn">−3,600</span></div>
+    <div class="kv total"><span>CML</span><span class="tn">188,000 · 36.3%</span></div>
+  </div>
+  <div class="c5 ruled-l"><div class="eyebrow">Open orders, left out for now</div><div class="kv"><span>Out for delivery</span><span class="tn">88 · 28,400 SAR</span></div><div class="kv"><span>Processing</span><span class="tn">41 · 13,300 SAR</span></div><div class="kv"><span>Awaiting payment</span><span class="tn">16 · 5,100 SAR</span></div><p class="reason" style="margin-top:10px">${A.icon("info", 12)}They join the result when they are delivered, or drop out if they are lost.</p></div></div>
+</details>
+
+<section class="sec">
+  <div class="sec-head"><h2>When a cost is missing</h2><span class="note">the held-back state, shown here for reference</span></div>
+  <div class="held">
+    <div><div class="eyebrow">CML %</div><div class="ghost">— —</div><p class="muted" style="margin-top:10px;font-size:13px">CML is held back: <b style="color:var(--ink)">2 products that sold have no cost.</b> A number worked out without them would look better than it is, so none is shown. Revenue, orders and the ad share still show.</p></div>
+    <div><div class="kv"><span><span class="ar" dir="auto">معطر المفارش · عبوة ٥٠٠ مل</span></span><span class="tn">64 units sold</span></div><div class="kv"><span><span class="ar" dir="auto">مبخرة ذكية · أبيض لؤلؤي</span></span><span class="tn">97 units sold</span></div><div style="margin-top:12px"><a class="btn primary sm" href="#">Add the 2 costs on Store → Products</a></div></div>
+  </div>
+</section>`;
+
+A.chart("#chT", w => {
+  let svg = A.line({ w, h: 280, labels: days, fmt: v => Math.round(v) + "%", max: 50, series: [{ name: "Plan", color: "var(--ink-3)", data: planDay, dashed: true }, { name: "CML %", color: "var(--ink)", data: cmlDay }] });
+  // days without uploaded ads: hatched bands behind the line
+  const padL = 40, padR = w < 520 ? 74 : 124, step = (w - padL - padR) / 29;
+  const bands = noAds.map(i => `<rect x="${padL + step * (i - .5)}" y="14" width="${step}" height="242" fill="url(#hatch)"/>`).join("");
+  return svg.replace(/(<svg[^>]*>)/, `$1<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" style="stroke:var(--ink-3)" stroke-width="1"/></pattern></defs>${bands}`);
+});
+A.chart("#chW", w => A.walk({ w, h: 300, steps: walk }));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Library · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .fgroup { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .fgroup > .label { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .fgroup > .label small { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink-3); margin-left: auto; }
+  .fopts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 14px; }
+  .fopts.one { grid-template-columns: 1fr; }
+  .fopts .check { justify-content: flex-start; } .fopts .check em { font-style: normal; color: var(--ink-3); margin-left: auto; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .viewpop { right: 0; top: 40px; width: 290px; }
+  .cover { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 40px; }
+  .cover .cv { display: grid; grid-template-columns: max-content 1fr max-content; gap: 6px 10px; align-items: center; font-size: 12px; }
+  .cover .cv u { display: block; height: 3px; background: var(--ink); min-width: 1px; }
+  .cover .cv .gap { color: var(--behind); }
+  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+  .card1 .thumb.lg { aspect-ratio: 5/4; }
+  .card1.new .thumb.lg { border: 1.5px dashed var(--ahead); background: var(--raised); color: var(--ahead); }
+  .card1.term { opacity: .5; }
+  .card1 .nm { font-weight: 500; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card1 .mt { font-size: 12px; color: var(--ink-2); display: flex; gap: 8px; align-items: center; margin-top: 3px; flex-wrap: wrap; }
+  .statc { cursor: pointer; }
+  .margin-col .plats { flex-wrap: wrap; } .margin-col { overflow-x: hidden; }
+</style>
+</head>
+<body data-page="03-library">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt, rows = CW.creatives.slice().sort((a, b) => b.launch.localeCompare(a.launch));
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const cnt = s => rows.filter(c => c.status === s).length;
+const opt = (l, on, n) => `<span class="check${on ? " on" : ""}"><i></i>${l}${n != null ? `<em>${n}</em>` : ""}</span>`;
+const cov = (title, list) => `<div><div class="label" style="margin-bottom:10px">${title}</div><div class="cv">${list.map(r => `<span>${r[0]}</span><u style="width:${r[1] * 4}%"></u><span class="tn ${r[1] < 5 ? "gap" : "muted"}">${r[1]}${r[1] < 5 ? " · thin" : ""}</span>`).join("")}</div></div>`;
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Library</h1><p class="standing">123 creatives in the catalogue. ${rows.length} match your filters, latest launch first. <a class="link" href="#">Products · 5</a> &nbsp; <a class="link" href="#">Angles · 8</a></p></div>
+  <div class="actions" style="position:relative">
+    <button class="btn" style="border-color:var(--ink)">${A.icon("bookmark", 14)}Views: Active, by launch${A.icon("down", 12)}</button>
+    <button class="btn">${A.icon("download", 14)}CSV</button>
+    <a class="btn" href="#">${A.icon("upload", 14)}Add many</a><a class="btn primary" href="#">${A.icon("plus", 14)}Add creative</a>
+    <div class="pop float viewpop">
+      <h4>Saved views · private to you</h4>
+      <div class="item on">${A.icon("check", 13)}<span style="flex:1">Active, by launch</span><span class="chip out">Default</span></div>
+      <div class="item"><span style="width:13px"></span><span style="flex:1">Needs a second cut</span><a class="link faint" style="font-size:12px">Make default</a><span class="faint">${A.icon("trash", 13)}</span></div>
+      <div class="item"><span style="width:13px"></span><span style="flex:1">Ramadan shortlist</span><a class="link faint" style="font-size:12px">Make default</a><span class="faint">${A.icon("trash", 13)}</span></div>
+      <div class="sep"></div>
+      <div class="row" style="gap:6px"><input class="input sm" placeholder="Name this view…"><button class="btn sm primary">Save current</button></div>
+      <div class="faint" style="font-size:12px;margin-top:8px">Keeps the search, filters, columns and sorting. A deleted view can be undone for 8 seconds.</div>
+    </div>
+  </div>
+</header>
+
+<div class="stats sm">
+  ${CW.statuses.map((s, i) => `<a class="stat statc${s === "active" ? " on" : ""}" title="Click to filter"><div class="k">${A.status(s)}</div><div class="v">${[9, 71, 24, 19][i]}</div><div class="d faint">${["launched, no spend yet", "spent inside the active window", "no spend lately", "stopped on every platform"][i]}</div></a>`).join("")}
+</div>
+
+<section class="sec" style="border-top:0">
+  <div class="sec-head"><span class="sec-label">Coverage</span><span class="note">creatives per angle, stage and type; a thin line is a gap</span><div class="tools"><a class="link" href="09-breakdown.html" style="font-size:13px">Open Breakdown →</a></div></div>
+  <div class="cover">
+    ${cov("Angle", [["Gift", 21], ["Unboxing", 18], ["Long-lasting", 17], ["Price", 14], ["Hospitality", 12], ["Before / after", 9], ["Ramadan", 4], ["Founder story", 3]])}
+    ${cov("Stage", [["Awareness", 25], ["Activation", 22], ["Retargeting", 4]])}
+    ${cov("Type", [["Video", 24], ["Image", 13], ["Slides", 3]])}
+  </div>
+</section>
+
+<div class="margin-layout">
+<div class="main">
+  <div class="toolbar"><span class="searchfield">${A.icon("search", 14)}<input class="input" placeholder="Search name, angle or note"></span>${A.platPick(["instagram", "tiktok"], true)}
+    <button class="btn" style="border-color:var(--ink)">${A.icon("filter", 14)}Filters<span class="count-pill">4</span></button>
+    ${[["Status", "New, Active"], ["Product", "Royal Oud +2"], ["Type", "Video"], ["Stage", "Awareness, Activation"]].map(t => A.tag(t[0] + ": ", t[1])).join("")}<a class="link muted" style="font-size:12px">Clear</a></div>
+  <div class="tbl-meta"><b style="color:var(--ink);font-weight:600">${rows.length} creatives</b><span>Every number follows the chosen platforms: Instagram and TikTok.</span><span class="sp"></span>
+    <span class="label">Sort</span><select class="select sm inline"><option>Newest launch</option><option>Oldest launch</option><option>Name</option><option>Spend, last 7 days</option><option>Lifetime spend</option><option>Recently added</option></select>
+    ${A.seg([A.icon("menu", 13) + "List", A.icon("image", 13) + "Cards"], 0, "sm")}
+    <button class="btn sm">${A.icon("columns", 13)}Columns <span class="faint">10 of 17</span></button></div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th class="pin">Name</th><th>Product</th><th>Type</th><th>Status</th><th>Priority</th><th>Stage</th><th class="sorted">Launch date</th><th class="num">Spend · 7 days</th><th class="num">Lifetime spend</th><th>Angles</th></tr></thead>
+    <tbody>${rows.slice(0, 9).map((c, i) => `<tr class="${c.status === "terminated" ? "faded" : ""}"><td class="pin"><span class="row" style="gap:10px">${A.thumb(c.type, i)}<a class="name" href="05-creative.html">${c.name}</a></span></td>
+      <td class="muted">${c.product}</td><td class="muted">${cap(c.type)}</td><td>${A.status(c.status)}</td><td>${A.stars(c.priority)}</td><td class="muted">${c.stage}</td><td class="tn muted">${c.launch}</td>
+      <td class="num">${c.status === "terminated" || c.status === "paused" ? `<span class="faint">—</span>` : F.usd(((c.plats.instagram || [0])[0] + (c.plats.tiktok || [0])[0]) * .23)}</td><td class="num">${F.usd(((c.plats.instagram || [0])[0] + (c.plats.tiktok || [0])[0]) * 2.6)}</td>
+      <td>${c.angles.map(a => `<span class="chip">${a}</span>`).join(" ")}</td></tr>`).join("")}</tbody>
+  </table></div>
+
+  <section class="sec" style="margin-top:28px">
+    <div class="sec-head"><span class="sec-label">The same list as cards</span><span class="note">a new creative has a dashed frame, a terminated one is faded</span></div>
+    <div class="cards">${[rows[0], rows[1], rows[4], rows.find(c => c.status === "terminated")].map((c, i) => `<a class="card1 ${c.status === "new" ? "new" : c.status === "terminated" ? "term" : ""}" href="05-creative.html">
+      <span class="thumb lg t${i + 1}">${A.icon(c.type === "video" ? "play" : c.type === "slides" ? "layers" : "image", 28)}</span>
+      <div class="nm">${c.name}</div><div class="mt">${A.status(c.status)}<span>${cap(c.type)}</span><span>${c.product}</span></div>
+      <div class="mt">${c.angles.map(a => `<span class="chip">${a}</span>`).join("")}</div><div class="mt"><span class="tn">Launched ${c.launch}</span><span class="sp"></span><b class="tn" style="color:var(--ink);font-weight:600">${F.usd(c.spend)}</b></div></a>`).join("")}</div>
+  </section>
+</div>
+
+<aside class="margin-col">
+  <div class="row"><h3>Filters</h3><span class="count-pill">4</span><span class="sp"></span><a class="link muted" style="font-size:12px">Clear</a><button class="btn icon sm quiet" title="Close">${A.icon("x", 14)}</button></div>
+  <p class="faint" style="font-size:12px;margin:6px 0 4px">Applies as you tick. Remembered on every page with the same filter. Clear leaves the search and the platforms.</p>
+  <div class="fgroup"><div class="label">Status <small>2 chosen</small></div><div class="fopts">${opt("New", 1, 9)}${opt("Active", 1, 71)}${opt("Paused", 0, 24)}${opt("Terminated", 0, 19)}</div></div>
+  <div class="fgroup"><div class="label">Product <small>3 chosen</small></div><div class="fopts one">${CW.products.map((p, i) => opt(p.name, i < 3, p.creatives)).join("")}</div></div>
+  <div class="fgroup"><div class="label">Type <small>1 chosen</small></div><div class="fopts">${opt("Video", 1, 74)}${opt("Image", 0, 38)}${opt("Slides", 0, 11)}</div></div>
+  <div class="fgroup"><div class="label">Angle</div><span class="searchfield" style="width:100%;margin-bottom:10px">${A.icon("search", 13)}<input class="input sm" placeholder="Find an angle" style="min-width:0"></span><div class="fopts">${CW.angles.slice(0, 6).map(a => opt(a, 0)).join("")}</div><a class="link faint" style="font-size:12px;display:block;margin-top:8px">2 more</a></div>
+  <div class="fgroup"><div class="label">Priority</div><div class="fopts one" style="grid-template-columns:repeat(3,max-content)">${[3, 2, 1].map(n => `<span class="check"><i></i>${A.stars(n)}</span>`).join("")}</div></div>
+  <div class="fgroup"><div class="label">Stage <small>2 chosen</small></div><div class="fopts one">${opt("Awareness", 1)}${opt("Activation", 1)}${opt("Retargeting", 0)}</div></div>
+  <div class="fgroup" style="border-bottom:0"><div class="label">Platform <small>stays outside, always in view</small></div>${A.platPick(["instagram", "tiktok"], true)}</div>
+</aside>
+</div>`;
+})();
+</script>
+</body>
+</html>

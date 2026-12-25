@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyzers · Compare · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 200px; gap: 20px; }
+  .side { border-top: 5px solid var(--sc); padding-top: 18px; position: relative; }
+  .side h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; } .side h3 i { width: 12px; height: 12px; border-radius: 99px; background: var(--sc); }
+  .pk { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 8px; }
+  .pk .flabel { margin: 0; } .pk .select { min-width: 0; } .pk .select .trunc { display: block; }
+  .pk.narrowed .select { box-shadow: inset 0 0 0 1.5px var(--module); }
+  .addside { border-radius: var(--r-lg); border: 2px dashed var(--line-2); display: grid; place-items: center; text-align: center; color: var(--ink-2); padding: 20px; font-weight: 700; }
+  .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .charts .card-head { margin-bottom: 8px; } .charts h3 { font-size: 14px; }
+  .nums { display: grid; grid-template-columns: repeat(6, auto); gap: 6px; justify-content: start; }
+  .win { color: var(--good); font-weight: 800; } .diff { font-size: 12px; color: var(--ink-2); display: block; font-weight: 600; }
+  .more { margin-top: 10px; }
+</style>
+</head>
+<body data-page="10-compare">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F } = CW, I = C.icon;
+const SA = "var(--s1)", SB = "var(--s4)";
+const dayL = Array.from({ length: 21 }, (_, i) => "Day " + (i + 1));
+const NUMS = ["Spend", "Impressions", "Clicks", "Conversions", "Revenue", "CTR", "CvR", "CPA", "ROAS", "CPM", "Hook"];
+const ON = ["Spend", "ROAS", "CPA", "CTR", "CvR", "Hook"];
+const ch = (name, seedA, seedB, base, trA, trB, fmt) => `<section class="card"><div class="card-head"><h3>${name}</h3><div class="tools"><a class="iconbtn flat sm" title="Full screen">${I("expand", 14)}</a><a class="iconbtn flat sm" title="Remove this chart">${I("x", 14)}</a></div></div>
+  ${C.line({ w: 420, h: 190, labels: dayL, area: false, fmt, tip: name === "ROAS" ? 14 : undefined, series: [{ name: "Side A", color: SA, data: CW.series(seedA, 21, base, trA, 0.1) }, { name: "Side B", color: SB, data: CW.series(seedB, 21, base * 0.86, trB, 0.1) }] })}</section>`;
+const pick = (label, val, cls, ph) => `<div class="pk ${cls || ""}"><span class="flabel">${label}</span><div class="select"><span class="trunc ${ph ? "faint" : ""}">${val}</span></div></div>`;
+const T = [["Spend", "$7,410", "$5,410", "+$2,000", ""], ["Impressions", "1.21M", "775k", "+56%", ""], ["CTR", "2.60%", "1.90%", "+0.70 pt", "a"], ["CvR", "3.9%", "3.4%", "+0.5 pt", "a"], ["CPA", "$14.00", "$9.90", "+$4.10", "b"], ["ROAS", "4.90×", "4.50×", "+0.40×", "a"], ["Hook", "34%", "29%", "+5 pt", "a"]];
+
+app.innerHTML = `
+<div class="page-head"><div><div class="eyebrow">Analyzers</div><h1>Compare</h1><div class="sub">Put two or three slices of the ads side by side and read the gap.</div></div>
+  <div class="actions"><div class="tabs"><a class="tab on">${I("compare", 15)} Compare</a><a class="tab" href="09-breakdown.html">${I("chart", 15)} Breakdown</a><a class="tab" href="#">${I("trendDown", 15)} Fatigue</a></div>
+    <button class="btn">${I("link", 16)} Share as a link</button></div></div>
+
+<div class="bar">
+  ${C.seg(["One shared date range", "Each side its own"], 1)}
+  <span class="muted row g6" style="font-size:13px">${I("info", 13)} With separate dates the lines align by day 1, day 2… and each chart reads the side’s own dates.</span>
+  <span class="right">${C.switch("Include excluded", false, "sm")}</span>
+</div>
+
+<div class="sides">
+  <section class="card side" style="--sc:${SA}">
+    <div class="row between"><h3><i></i>Side A</h3><span class="row g8"><span class="datepill" style="height:32px">${I("calendar", 14)} <b>Dec 4 – Dec 24</b> <span class="faint">21 days</span></span><a class="go">Reset</a></span></div>
+    ${pick("Platform", `TikTok`, "")}
+    ${pick("Campaign", "TT | Sales | Burner | Dec", "narrowed")}
+    ${pick("Ad set", "Broad 25–44 KSA", "narrowed")}
+    ${pick("Creative", "All 5 creatives in this ad set", "narrowed", true)}
+    ${pick("Landing page", "Any landing page", "", true)}
+    <a class="go more">${I("down", 13)} More: product, angle, type</a>
+    <div class="divider"></div>
+    <div class="muted" style="font-size:12.5px"><b style="color:var(--ink)">Contains</b> · 1 ad set · 5 creatives · 2,940 records · <a class="go" href="06-campaigns.html">Open the ad set ${I("arrowR", 12)}</a></div>
+  </section>
+
+  <section class="card side" style="--sc:${SB}">
+    <div class="row between"><h3><i></i>Side B</h3><span class="row g8"><span class="datepill" style="height:32px">${I("calendar", 14)} <b>Nov 13 – Dec 3</b> <span class="faint">21 days</span></span><a class="go">Reset</a></span></div>
+    ${pick("Platform", "Instagram", "")}
+    ${pick("Campaign", "META | Sales | Oud | Always-on", "narrowed")}
+    <div class="pk narrowed" style="position:relative"><span class="flabel">Ad set</span><div class="select" style="box-shadow:inset 0 0 0 2px var(--module)"><span class="trunc">IG Reels · women 25–40</span></div>
+      <div class="pop" style="position:absolute;left:112px;right:0;top:44px;z-index:4;padding:8px"><div class="search" style="display:flex;min-width:0;height:34px;margin-bottom:6px">${I("search", 14)} Search 2 ad sets in this campaign</div>
+        <div class="row between" style="height:34px;padding:0 8px;border-radius:10px;background:var(--module-soft);font-weight:700;color:var(--module-ink)">IG Reels · women 25–40 ${I("check", 14)}</div>
+        <div class="row between" style="height:34px;padding:0 8px;opacity:.45" title="Runs on Facebook, not on the platform chosen above">FB Feed · gift buyers <span class="chip">Facebook</span></div>
+        <div class="muted" style="font-size:12px;padding:6px 8px 2px">Each choice narrows the next: only what fits the platform and campaign above is offered.</div></div></div>
+    ${pick("Creative", "All 6 creatives in this ad set", "narrowed", true)}
+    ${pick("Landing page", "Any landing page", "", true)}
+    <a class="go more">${I("down", 13)} More: product, angle, type</a>
+    <div class="divider"></div>
+    <div class="muted" style="font-size:12.5px"><b style="color:var(--ink)">Contains</b> · 1 ad set · 6 creatives · 3,410 records · <a class="go" href="06-campaigns.html">Open the ad set ${I("arrowR", 12)}</a></div>
+  </section>
+
+  <div class="addside"><div><span class="bubble" style="margin:0 auto 10px">${I("plus", 18)}</span>Add a third side<div class="muted" style="font-weight:500;font-size:12.5px;margin-top:4px">Side C · up to 3</div></div></div>
+</div>
+
+<section class="card mt">
+  <div class="card-head"><h3>Charts</h3><span class="muted">one per number · one line per side · 6 of 6 charts used</span>
+    <div class="tools"><span class="lg plain"><i style="background:${SA}"></i>Side A · Broad 25–44 KSA</span><span class="lg plain"><i style="background:${SB}"></i>Side B · IG Reels · women 25–40</span></div></div>
+  <div class="row g6 wrap">${NUMS.map((n) => `<span class="pill ${ON.includes(n) ? "on" : ""}" style="height:30px;padding:0 11px;font-size:13px;${ON.includes(n) ? "" : "opacity:.55"}" ${ON.includes(n) ? "" : 'title="Remove a chart first: 6 is the limit"'}>${ON.includes(n) ? I("check", 13) : ""}${n}</span>`).join("")}<span class="muted" style="font-size:12.5px;align-self:center;margin-left:6px">11 numbers · remove a chart to add another</span></div>
+</section>
+
+<div class="charts mt">
+  ${ch("Spend", 201, 202, 350, 0.6, 0.2, (v) => "$" + Math.round(v))}
+  ${ch("ROAS", 203, 204, 4.6, 0.02, 0.01, (v) => v.toFixed(1) + "×")}
+  ${ch("CPA", 205, 206, 14, -0.04, 0.02, (v) => "$" + v.toFixed(0))}
+  ${ch("CTR", 207, 208, 2.4, 0.01, 0, (v) => v.toFixed(1) + "%")}
+  ${ch("CvR", 209, 210, 3.7, 0.01, 0.005, (v) => v.toFixed(1) + "%")}
+  ${ch("Hook", 211, 212, 33, 0.05, -0.05, (v) => Math.round(v) + "%")}
+</div>
+
+<section class="card flush mt">
+  <div class="card-head" style="padding-bottom:6px"><h3>Totals</h3><span class="muted">green = the better side for that number</span>
+    <div class="tools"><button class="btn sm">${I("columns", 15)} Columns <span class="faint">7 of 14</span></button><button class="btn sm">${I("download", 15)} CSV</button></div></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="pin">Side</th><th>What it contains</th>${T.map((t) => `<th class="n">${t[0]}</th>`).join("")}<th></th></tr></thead>
+    <tbody>
+      <tr><td class="pin"><div class="name-cell"><span class="bubble sm" style="background:${SA};color:#fff"><b>A</b></span><div><b>Broad 25–44 KSA</b><small>Dec 4 – Dec 24</small></div></div></td><td><span class="row g4 wrap">${C.plat("tiktok", { sm: true })}${C.chip("1 campaign", "outline")}${C.chip("1 ad set", "outline")}${C.chip("5 creatives", "outline")}</span></td>${T.map((t) => `<td class="n"><span class="${t[4] === "a" ? "win" : ""}">${t[1]}</span></td>`).join("")}<td><a class="go" href="06-campaigns.html">Open ad set ${I("arrowR", 12)}</a></td></tr>
+      <tr><td class="pin"><div class="name-cell"><span class="bubble sm" style="background:${SB};color:#fff"><b>B</b></span><div><b>IG Reels · women 25–40</b><small>Nov 13 – Dec 3</small></div></div></td><td><span class="row g4 wrap">${C.plat("instagram", { sm: true })}${C.chip("1 campaign", "outline")}${C.chip("1 ad set", "outline")}${C.chip("6 creatives", "outline")}</span></td>${T.map((t) => `<td class="n"><span class="${t[4] === "b" ? "win" : ""}">${t[2]}</span></td>`).join("")}<td><a class="go" href="06-campaigns.html">Open ad set ${I("arrowR", 12)}</a></td></tr>
+      <tr class="total"><td class="pin"><div class="name-cell"><span class="bubble sm">${I("swap", 13)}</span><div><b>Difference</b><small style="font-weight:600">A against B</small></div></div></td><td></td>${T.map((t) => `<td class="n">${t[3]}</td>`).join("")}<td></td></tr>
+    </tbody></table></div>
+</section>
+<div class="foot">The link keeps both sides, their dates and the six charts, so it opens the same comparison for anyone in the brand.</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

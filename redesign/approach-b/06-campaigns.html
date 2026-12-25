@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaigns · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  #stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+  #stage .tbl-wrap { flex: 1; min-height: 0; }
+  .tbl tr.camp td { font-weight: 500; }
+  .tbl tr.sub td.pin .tree { color: var(--ink-3); margin-right: 6px; font-family: var(--f-mono); }
+  .used { display: inline-flex; align-items: center; gap: 6px; }
+  .used u { display: block; width: 44px; height: 6px; background: var(--s3); position: relative; text-decoration: none; }
+  .used u i { position: absolute; inset: 0 auto 0 0; background: var(--ink-2); }
+  .used.low u i { background: var(--behind); } .used.low { color: var(--behind); }
+  .used.cap u i { background: var(--ahead); } .used.cap { color: var(--ahead); }
+  .scrim { padding-top: 26px; }
+  #dlg { width: 620px; }
+  #dlg .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #dlg .as { display: grid; grid-template-columns: minmax(0, 1.5fr) 120px 150px 22px; gap: 6px; align-items: center; }
+  #dlg .match { font: 11.5px var(--f-mono); background: var(--bg); border: 1px dashed var(--line-2); padding: 6px 8px; color: var(--ink-2); display: grid; gap: 2px; }
+  #dlg .match b { color: var(--acc); font-weight: 500; }
+</style>
+</head>
+<body data-page="06-campaigns">
+<main id="main" class="fixed"></main>
+<script>
+{
+const net = { TikTok: ["tiktok"], Meta: ["instagram", "facebook"], Snapchat: ["snapchat"], Google: ["google"] };
+const rnd = CW.rng(5);
+const mk = (o, isCamp, camp) => {
+  const spend = o.spend, conv = o.cpa ? spend / o.cpa : 0, rev = spend * (o.roas || 0), impr = spend / (5.4 + rnd() * 2.5) * 1000, clicks = impr * (0.014 + rnd() * 0.012), lpv = clicks * 0.7;
+  return { ...o, isCamp, camp, plats: net[(camp || o).network], n_as: isCamp ? o.adsets.length : null, n_cr: isCamp ? o.adsets.reduce((s, a) => s + a.creatives, 0) : o.creatives, impr, clicks, conv, rev, aov: conv ? rev / conv : null, ctr: impr ? clicks / impr : null, cpm: impr ? spend / impr * 1000 : null, cvr: lpv ? conv / lpv : null, last: spend ? (o.status === "paused" ? "2026-12-19" : "2026-12-24") : null };
+};
+const camps = CW.campaigns.map(c => ({ c: mk(c, true), subs: c.adsets.map(a => mk(a, false, c)) }));
+const maxSpend = Math.max(...camps.map(x => x.c.spend));
+const heat = v => v >= 4.5 ? "h1" : v >= 3.5 ? "h2" : v < 1.8 ? "h5" : v < 2.5 ? "h4" : "";
+const dash = `<span class="dim3">—</span>`;
+const used = (u) => u == null ? dash : `<span class="used ${u < 0.8 ? "low" : u >= 0.95 ? "cap" : ""}" title="${u < 0.8 ? "not spending its budget" : u >= 0.95 ? "at its limit" : "within its budget"}"><u><i style="width:${Math.min(100, u * 100)}%"></i></u>${Math.round(u * 100)}%</span>`;
+const n = (v, f) => v ? f(v) : dash;
+const row = (r) => `<tr class="${r.isCamp ? "camp" : "sub"}">
+  <td class="pin"><span class="nm">${r.isCamp ? `<span class="tw">▾</span>` : `<span class="tree">└</span>`}<i class="dot ${r.status}"></i><a class="lnk" href="#" title="Open with the same dates">${r.name}</a>${r.isCamp && !r.budget ? ` <span class="chip warn" title="Uploads for this campaign are refused">no budget setup</span>` : ""}</span></td>
+  <td>${r.objective}</td><td>${B.status(r.status)}</td><td>${r.plats.map(p => B.plat(p)).join(" ")}</td>
+  <td class="num">${r.n_as ?? ""}</td><td class="num">${r.n_cr}</td>
+  <td class="num ${r.spend ? "barc" : ""}" style="--w:${(r.spend / maxSpend * 100).toFixed(1)}">${n(r.spend, B.usd)}</td>
+  <td class="num">${n(r.impr, B.num)}</td><td class="num">${n(r.clicks, B.num)}</td><td class="num">${n(r.conv, B.num)}</td><td class="num">${n(r.rev, B.usd)}</td>
+  <td class="num">${n(r.cpa, v => B.usd(v, 2))}</td><td class="num ${r.roas ? heat(r.roas) : ""}">${n(r.roas, B.x)}</td><td class="num">${n(r.aov, v => B.usd(v, 2))}</td>
+  <td class="num">${n(r.ctr, v => B.pct(v, 2))}</td><td class="num">${n(r.cpm, v => B.usd(v, 2))}</td><td class="num">${n(r.cvr, v => B.pct(v, 1))}</td>
+  <td class="${r.isCamp ? "" : "dim"}">${r.isCamp ? (r.budget || `<a class="acc" href="#">set the budget setup →</a>`) : (r.used != null && r.camp.budget && r.camp.budget.includes("ad set") ? "Daily $" + Math.round(r.spend / 30 / r.used / 10) * 10 : dash)}</td>
+  <td class="num">${used(r.used)}</td><td class="mono dim">${r.last || dash}</td></tr>`;
+const T = camps.reduce((t, x) => { ["spend", "impr", "clicks", "conv", "rev"].forEach(k => t[k] += x.c[k]); return t; }, { spend: 0, impr: 0, clicks: 0, conv: 0, rev: 0 });
+const table = `<table class="tbl"><thead><tr><th class="pin">Campaign › ad set</th><th>Objective</th><th>Status</th><th>Platform</th><th class="num">Ad sets</th><th class="num">Creatives</th><th class="num">Spend <span class="so">↓</span></th><th class="num">Impr.</th><th class="num">Clicks</th><th class="num">Conv.</th><th class="num">Revenue</th><th class="num">CPA</th><th class="num">ROAS</th><th class="num">Avg order</th><th class="num">CTR</th><th class="num">CPM</th><th class="num">CvR</th><th>Budget</th><th class="num">Budget used</th><th>Last day</th></tr></thead>
+<tbody>${camps.map(x => row(x.c) + x.subs.map(row).join("")).join("")}</tbody>
+<tfoot><tr><td class="pin">TOTAL <span class="dim3 mono" style="font-weight:400;font-size:10.5px">6 campaigns · 9 ad sets</span></td><td colspan="3"></td><td class="num">9</td><td class="num">30</td><td class="num">${B.usd(T.spend)}</td><td class="num">${B.num(T.impr)}</td><td class="num">${B.num(T.clicks)}</td><td class="num">${B.num(T.conv)}</td><td class="num">${B.usd(T.rev)}</td><td class="num">${B.usd(T.spend / T.conv, 2)}</td><td class="num">${B.x(T.rev / T.spend)}</td><td class="num">${B.usd(T.rev / T.conv, 2)}</td><td class="num">${B.pct(T.clicks / T.impr, 2)}</td><td class="num">${B.usd(T.spend / T.impr * 1000, 2)}</td><td class="num">${B.pct(T.conv / (T.clicks * 0.7), 1)}</td><td colspan="3"></td></tr></tfoot></table>`;
+
+const asRow = (name, obj, pl) => `<div class="as"><input class="input" value="${name}"><span class="select">${obj}</span><span class="seg sm">${["IG", "FB", "Both"].map(p => `<button class="${p === pl ? "on" : ""}">${p}</button>`).join("")}</span><button class="btn sm icon quiet" title="Remove">${B.ico("x")}</button></div>`;
+const dialog = `<div class="scrim"><div class="dialog" id="dlg" role="dialog" aria-label="Add campaign">
+  <div class="dh">${B.ico("plus")}<b>Add campaign</b><span class="sp"></span><span class="kbd">esc</span></div>
+  <div class="db">
+    <div class="row2">
+      <label class="field"><span class="lbl">Name</span><input class="input focus" value="META | Sales | Musk | Jan"></label>
+      <div class="field"><span class="lbl">Network <span class="dim3" style="text-transform:none;letter-spacing:0">fixed after saving</span></span>${B.seg(["Meta", "TikTok", "Snapchat", "Google"], 0)}</div>
+    </div>
+    <div class="row2">
+      <div class="field"><span class="lbl">Where the budget lives</span>${B.seg(["Campaign", "Ad set"], 0)}</div>
+      <div class="field"><span class="lbl">Budget type</span><span style="display:flex;gap:6px">${B.seg(["Daily", "Lifetime"], 1)}<span class="unit" title="End date for a lifetime budget"><span>ends</span><input value="2027-01-31" style="width:96px"></span></span><span class="hint">Amounts come only from uploads.</span></div>
+    </div>
+    <div class="field"><span class="lbl">Ad sets <span class="dim3" style="text-transform:none;letter-spacing:0">name · objective · on Meta: Instagram, Facebook or both</span></span>
+      ${asRow("IG Reels · women 20–35", "Sales", "IG")}${asRow("Retarget viewers 14d", "Sales", "Both")}
+      <button class="btn sm quiet" style="justify-self:start">${B.ico("plus")} Add ad set</button>
+    </div>
+    <div class="match"><span class="lbl">The exact names an upload must match</span>
+      <span><b>META | Sales | Musk | Jan</b> › <b>IG Reels · women 20–35</b> <span class="dim3">· instagram</span></span>
+      <span><b>META | Sales | Musk | Jan</b> › <b>Retarget viewers 14d</b> <span class="dim3">· instagram + facebook</span></span>
+    </div>
+  </div>
+  <div class="df"><span class="hints"><span><span class="kbd">↵</span> add</span><span><span class="kbd">esc</span> cancel</span></span><button class="btn">Cancel</button><button class="btn primary">Add campaign and 2 ad sets</button></div>
+</div></div>`;
+
+document.getElementById("main").innerHTML = `
+<div class="toolbar">
+  <span class="page-t">CAMPAIGNS</span>
+  <span class="seg"><button title="Step back">${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 30 days ▾</button><button title="Step forward">${B.ico("r")}</button></span>
+  <span class="seg" title="Platforms">${CW.platforms.map(p => `<button class="on">${B.plat(p.key)}</button>`).join("")}</span>
+  <span class="input" style="display:inline-flex;align-items:center;gap:6px;width:200px;color:var(--ink-3)">${B.ico("search")} campaign, ad set or creative…</span>
+  <span class="sp"></span>
+  <span class="select" title="Saved views: open, save current, make default, delete">${B.ico("save")} View: default</span>
+  <button class="btn">${B.ico("cols")} Columns <span class="kbd">20/29</span></button>
+  <button class="btn">${B.ico("down")} CSV</button>
+  <button class="btn primary">${B.ico("plus")} Add campaign</button>
+</div>
+<div class="toolbar">
+  <span class="qbar" style="flex:1"><span class="mono dim3">›</span>${B.tok("objective", "Sales, Awareness")}${B.tok("status", "active, new")}<i class="caret"></i></span>
+  <button class="btn">${B.ico("filter")} Filters <span class="kbd">2</span></button><button class="btn quiet">Clear</button>
+  <span class="sep"></span>
+  ${B.sw("Needs a budget setup only", false)}
+  <span class="sep"></span>
+  <span class="lbl">Rows</span>${B.seg(["Campaigns", "With ad sets", "Ad sets only"], 1, "sm")}
+  ${B.sw("Excluded", false)}
+</div>
+<div class="callout warn" style="border-bottom:1px solid var(--line)">${B.ico("warn")}<span><b>1 campaign has no budget setup.</b> Its uploads are refused until it has one: <span class="mono">META | Retarget | All | Dec</span></span><button class="btn sm">Set the budget setup of many in one step</button></div>
+<div id="stage"><div class="tbl-wrap">${table}</div>${dialog}
+<div class="pager"><span>6 campaigns · 9 ad sets</span><span>budget used: <span class="behind">under 80% not spending its budget</span> · <span class="ahead">95%+ at its limit</span></span><span class="sp"></span><span>an ad set with no results in these dates still shows, empty</span></div></div>`;
+}
+</script>
+</body>
+</html>

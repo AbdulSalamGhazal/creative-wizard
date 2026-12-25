@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing · Results · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  .two .kpi-v { font-size: 38px; } .two .kpi { padding: 12px 14px; }
+  .pb2 { position: relative; height: 12px; display: flex; gap: 1px; min-width: 150px; } .pb2 i { display: block; }
+  .pb2 u { position: absolute; top: -3px; bottom: -3px; border-left: 1px solid var(--ink); } .pb2 u::after { content: "▾"; position: absolute; top: -9px; left: -3.5px; font: 8px var(--f-mono); color: var(--ink); text-decoration: none; }
+  .fold { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; background: var(--s1); border-bottom: 1px solid var(--line); font-size: 12px; cursor: pointer; }
+  .fold:hover { background: var(--s2); }
+  .steps { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 16px; font: 11.5px var(--f-mono); max-width: 520px; }
+  .steps .s { font: 12px var(--f-ui); color: var(--ink-2); } .steps .t { border-top: 1px solid var(--line-2); padding-top: 3px; font-weight: 600; color: var(--ink); }
+  @media (max-width: 1000px) { .tiles { grid-template-columns: minmax(0, 1fr) !important; } .two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="19-pricing-results" data-range="Last 30 days">
+<main id="main"></main>
+<script>
+{
+const R = CW.pricing.results, days = CW.days(30, "2026-12-24").map(d => d.slice(5));
+const vs = (a, p, pts, lowerBetter) => { const d = a - p, better = lowerBetter ? d < 0 : d > 0; return `<span class="${d === 0 ? "dim" : better ? "ahead" : "behind"}" title="${better ? "better than" : "worse than"} the plan">${d > 0 ? "+" : "−"}${pts ? (Math.abs(d) * 100).toFixed(1) + " pt" : B.k(Math.abs(d))}</span>`; };
+
+const tool = `<div class="toolbar">
+  <span class="page-t">RESULTS</span>
+  <span class="seg"><button>${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 30 days <span class="mono dim3">Nov 25 – Dec 24</span> ▾</button><button>${B.ico("r")}</button></span>
+  <span class="row mono dim" style="font-size:11.5px" title="Each day is compared with the setup that was live on that day">${B.chip("live", "good")} 12 Dec – 12 Jan <span class="dim3">since Dec 12 · before it “Main”, Nov 25 – Dec 11</span></span>
+  <span class="sp"></span>
+  <a class="btn quiet" href="17-pricing-lab.html">${B.ico("edit")} Open the Lab</a><button class="btn">${B.ico("down")} CSV</button>
+</div>`;
+
+const two = `<div class="two">
+  <div class="kpi"><div class="kpi-l"><span class="lbl">CML % · clean money left</span><span class="mono" style="font-size:11.5px">${vs(R.cml, R.cmlPlan, true)} <span class="dim3">against plan</span></span></div>
+    <div class="kpi-v behind">${B.pct(R.cml, 1)} <small>plan ${B.pct(R.cmlPlan, 1)}</small></div>
+    <div class="kpi-s"><span>period before 37.1%</span>${B.delta(-0.8, false, true)}<span class="sp" style="flex:1"></span>${B.spark(CW.series(3, 30, 37, -.03, .08), { w: 150, h: 20, color: "var(--behind)" })}</div></div>
+  <div class="kpi"><div class="kpi-l"><span class="lbl">Net revenue</span><span class="mono" style="font-size:11.5px">${vs(R.net, R.netPlan)} SAR <span class="dim3">against plan</span></span></div>
+    <div class="kpi-v behind">${B.num(R.net)} <small>SAR · plan ${B.num(R.netPlan)}</small></div>
+    <div class="kpi-s"><span>period before 489,000</span>${B.delta(0.06)}<span class="sp" style="flex:1"></span>${B.spark(CW.series(4, 30, 16, .08, .15), { w: 150, h: 20, color: "var(--behind)" })}</div></div>
+</div>
+<div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">${[
+  ["COGS share", B.pct(R.cogs, 1), "plan 33.1%", vs(R.cogs, .331, true, true)], ["Marketing share", B.pct(R.ads, 1), "plan 26.7%", vs(R.ads, .267, true, true)],
+  ["Extra costs", B.pct(R.extra, 1), "plan 0.0% · 3,880 SAR", vs(R.extra, 0, true, true)], ["CML · SAR", B.num(R.cmlSar), "plan 227,000", vs(R.cmlSar, 227000)], ["Orders", B.num(R.orders), "plan 2,496", vs(R.orders, 2496)],
+].map(k => `<div class="kpi sm"><span class="lbl">${k[0]}</span><div class="kpi-v">${k[1]}</div><div class="kpi-s"><span>${k[2]}</span>${k[3]}</div></div>`).join("")}</div>`;
+
+// over time
+const cml = CW.series(21, 30, 37.4, -.07, .09).map((v, i) => (i === 12 || i === 27 ? null : v));
+const time = `<div class="toolbar" style="border-bottom:0;padding-left:0;padding-right:0;padding-top:0">${B.seg(["CML %", "Shares"], 0, "sm")}<span class="select" style="height:22px;font-size:11px">All products</span><span class="sp"></span>${B.legend([{ name: "CML %", color: "var(--c1)" }, { name: "Plan", color: "var(--ink-2)" }])}</div>
+  <div id="ch-cml"></div>
+  <div class="row mono dim3" style="font-size:11px;gap:14px"><span>▨ Dec 7 and Dec 22: no ads uploaded · left out of every percentage, so a missing upload never looks like better profit</span></div>
+  <div class="lbl" style="margin-top:10px;margin-bottom:5px">As shares · each week’s revenue split</div>
+  <div style="display:grid;grid-template-columns:70px minmax(0,1fr) 46px;gap:4px 8px;align-items:center;font:11px var(--f-mono);color:var(--ink-2)">${[["Nov 25", 34.6, 26.1, .4, 38.9], ["Dec 2", 35.1, 27.0, .6, 37.3], ["Dec 9", 35.8, 28.2, 1.2, 34.8], ["Dec 16", 35.6, 28.4, .6, 35.4]].map(w => `<span>wk ${w[0]}</span>${B.stack([[w[1], "var(--ink-3)", "COGS"], [w[2], "var(--c4)", "Ads"], [w[3], "var(--c3)", "Extra costs"], [w[4], "var(--ahead)", "CML"]], 12)}<span style="text-align:right;color:var(--ink)">${w[4].toFixed(1)}%</span>`).join("")}</div>
+  <div class="row mono dim" style="font-size:11px;gap:12px;margin-top:6px"><span><i class="dot"></i> COGS</span><span><i class="dot" style="background:var(--c4)"></i> ads</span><span><i class="dot" style="background:var(--c3)"></i> extra costs</span><span><i class="dot" style="background:var(--ahead)"></i> CML</span></div>`;
+
+const bd = B.table([{ k: 0, t: "Week of", pin: true, f: v => `<span class="mono">${v}</span>` }, { k: 1, t: "Orders", num: true, f: v => B.num(v) }, { k: 2, t: "Net revenue", num: true, bar: true, f: v => B.num(v) }, { k: 3, t: "COGS", num: true, f: v => B.pct(v, 1) }, { k: 4, t: "Marketing", num: true, f: v => B.pct(v, 1) }, { k: 5, t: "CML %", num: true, f: v => `<span class="${v >= .402 ? "ahead" : "behind"}">${B.pct(v, 1)}</span>` }, { k: 6, t: "CML · SAR", num: true, f: v => B.num(v) }],
+  [["2026-11-25", 548, 122400, .346, .261, .389, 47600], ["2026-12-02", 561, 126100, .351, .270, .373, 47000], ["2026-12-09", 603, 138900, .358, .282, .348, 48300], ["2026-12-16", 579, 130600, .356, .284, .354, 46200]],
+  { style: "width:100%", total: { 0: "Total", 1: 2291, 2: 518000, 3: .354, 4: .276, 5: .363, 6: 188000 } });
+
+// by product
+const prod = B.table([
+  { k: "name", t: "Product", pin: true, f: (v, r) => r.sub ? `<span class="dim">${v}</span>` : `<span class="tw">${r.open ? "▾" : "▸"}</span>${v}` },
+  { k: "orders", t: "Orders", num: true, f: (v, r) => r.sub ? B.pct(v, 0) : B.num(v) }, { k: "po", t: "Plan", num: true, f: (v, r) => r.sub ? B.pct(v, 0) : `<span class="dim">${B.num(v)}</span>` },
+  { k: "net", t: "Net revenue", num: true, bar: true, f: v => B.num(v) }, { k: "cogs", t: "COGS", num: true, f: v => B.pct(v, 0) }, { k: "ads", t: "Ads", num: true, f: v => B.pct(v, 0) },
+  { k: "cml", t: "CML %", num: true, f: (v, r) => `<span class="${v >= r.planCml ? "ahead" : "behind"}">${B.pct(v, 0)}</span>` }, { k: "planCml", t: "Plan", num: true, f: v => `<span class="dim">${B.pct(v, 0)}</span>` },
+  { k: "bar", t: "Where its revenue went · ▾ plan", raw: true, f: (v, r) => r.sub ? "" : `<span class="pb2"><i style="width:${r.cogs * 100}%;background:var(--ink-3)"></i><i style="width:${r.ads * 100}%;background:var(--c4)"></i><i style="width:${r.cml * 100}%;background:var(--ahead)"></i><u style="left:${(1 - r.planCml) * 100}%"></u></span>` },
+  { k: "cmlSar", t: "CML · SAR", num: true, f: (v, r) => r.sub ? "" : B.num(v) }, { k: "gap", t: "Against plan", num: true, sorted: "↑", f: (v, r) => r.sub ? "" : `<span class="${v >= 0 ? "ahead" : "behind"}">${v >= 0 ? "+" : "−"}${B.num(Math.abs(v))}</span>` },
+], R.byProduct.map((p, i) => ({ ...p, po: [849, 774, 349, 225, 225][i], cmlSar: Math.round(p.net * p.cml), open: i === 0 })).sort((a, b) => a.gap - b.gap),
+  { style: "width:100%", sub: r => r.open ? [["Full price", .58, .60], ["5% off · coupon", .09, .05], ["10% off · Buy 2", .27, .25], ["Two units and more", .06, .10]].map(s => ({ sub: 1, name: s[0], orders: s[1], po: s[2], net: r.net * s[1], cogs: r.cogs, ads: r.ads, cml: r.cml, planCml: r.planCml, cmlSar: null, gap: 0 })) : null,
+    total: { name: "Total · incl. products not in the plan", orders: 2291, po: 2496, net: 518000, cogs: .354, ads: .276, cml: .363, planCml: .402, bar: "", cmlSar: 188000, gap: -39000 } });
+
+const walk = `<div class="pane-b"><p style="font-size:13px;margin-bottom:8px"><b>Fewer orders cost the most: 51,000 SAR of CML.</b> <span class="dim">Higher ad spend cost another 16,000, while sales the plan does not have added 46,000.</span></p><div id="ch-walk"></div></div>`;
+
+const held = `<div class="pane-b" style="display:grid;gap:8px"><div class="row"><span class="lbl">CML %</span><span class="kpi-v dim3" style="font-size:24px">held back</span></div>
+  <div class="callout warn">${B.ico("lock")}<span>CML is hidden while a sold product has no cost: <b>Linen Mist · 250 ml refill</b> sold 14 units. Revenue and orders still show.</span><a class="btn sm" href="#">Add its cost →</a></div>
+  <div class="callout">${B.ico("info")}<span>Sold but not in the plan: <b>Oud Sampler</b> · 61 orders · 9,200 SAR.</span></div></div>`;
+
+document.getElementById("main").innerHTML = tool + two + `
+<div class="tiles" style="grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)">
+  ${B.pane("Over time", time, { meta: "CML % per day · plan dashed", tools: `<button class="btn sm quiet icon" title="Full screen">${B.ico("max")}</button>` })}
+  ${B.pane("Why the result is different from the plan", walk, { flush: true, meta: "from the plan’s CML to the real one · SAR" })}
+</div>
+<div class="tiles" style="grid-template-columns:minmax(0,1fr)">
+  ${B.pane("By product", `<div class="callout" style="border-bottom:1px solid var(--line)">${B.ico("warn")}<span><b>Needs adjusting most: Smart Burner</b> · <span class="behind mono">−25,100 SAR</span> of CML against the plan, then Night Musk <span class="behind mono">−19,800</span>.</span><a class="btn sm" href="17-pricing-lab.html">Open in the Lab</a></div><div class="tbl-wrap">${prod}</div>`, { flush: true, meta: "products from Store → Products · worst first · a row opens to how it sold against the plan’s shares", tools: `<button class="btn sm quiet">${B.ico("cols")} Columns</button><button class="btn sm quiet">${B.ico("down")} CSV</button>` })}
+</div>
+<div class="tiles" style="grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)">
+  ${B.pane("Break down by", `<div class="tbl-wrap">${bd}</div>`, { flush: true, tools: B.seg(["Day", "Week", "Month"], 1, "sm") + `<button class="btn sm quiet">${B.ico("down")} CSV</button>` })}
+  ${B.pane("When a number is held back", held, { flush: true, meta: "how this page looks then" })}
+</div>
+<div class="fold"><span class="mono dim3">▾</span><b style="font-weight:500">From the store total to CML</b><span class="mono dim3" style="font-size:11px">open · click to close</span></div>
+<div class="pane-b" style="background:var(--s1);border-bottom:1px solid var(--line)"><div class="steps">
+  <span class="s">All orders placed</span><span>739,480</span><span class="s">− VAT 15%</span><span class="dim">−96,450</span><span class="s">− Lost orders · cancelled and refunded</span><span class="dim">−89,700</span><span class="s">− Open orders expected to fail</span><span class="dim">−35,330</span>
+  <span class="s t">Net revenue</span><span class="t">518,000</span><span class="s">− COGS</span><span class="dim">−183,400</span><span class="s">− Ads · $38,130 × 3.75</span><span class="dim">−143,000</span><span class="s">− Extra costs</span><span class="dim">−3,600</span>
+  <span class="s t">CML</span><span class="t">188,000 · 36.3%</span></div></div>
+<div class="fold"><span class="mono dim3">▸</span><b style="font-weight:500">Open orders</b><span class="mono dim3" style="font-size:11px">594 still on their way · 475 expected to be delivered at the brand’s 80%</span></div>
+<div class="mono dim3" style="font-size:11px;padding:8px 10px">Ad data through Dec 24 · Store data through Dec 24 · better than plan is blue, worse is amber</div>`;
+
+B.draw("ch-cml", w => {
+  let svg = B.line({ w, h: 190, labels: days, cross: 19, fmt: v => v.toFixed(1) + "%", yMin: 30, series: [{ name: "CML %", color: "var(--c1)", data: cml.map((v, i) => v == null ? (cml[i - 1] + cml[i + 1]) / 2 : v) }, { name: "plan", color: "var(--ink-2)", dash: true, step: true, data: days.map((_, i) => i < 17 ? 39.0 : 40.2) }] });
+  // days with no ads uploaded: a hatched band, so the line through them reads as "no number"
+  const m = svg.match(/<path d="(M[^"]+)" fill="none"/);
+  if (m) { const xs = m[1].split(/[ML]/).filter(Boolean).map(p => parseFloat(p)), step = xs[1] - xs[0];
+    const bands = [12, 27].map(i => `<rect x="${(xs[i] - step / 2).toFixed(1)}" y="8" width="${step.toFixed(1)}" height="152" fill="url(#noads)"/><rect x="${(xs[i] - step / 2).toFixed(1)}" y="8" width="${step.toFixed(1)}" height="152" fill="var(--s1)" opacity=".55"/>`).join("");
+    svg = svg.replace(/<\/svg>\s*$/, `<defs><pattern id="noads" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="var(--ink-3)"/></pattern></defs>${bands}</svg>`); }
+  return svg; });
+B.draw("ch-walk", w => B.walk({ w, h: 250, steps: R.walk }));
+}
+</script>
+</body>
+</html>

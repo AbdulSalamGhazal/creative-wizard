@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget · Plan · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .with-sheet { padding-right: 456px; }
+  .sheet { width: 420px; }
+  .yday svg { display: inline; vertical-align: -2px; }
+  .editbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px 10px 16px; border-radius: 18px; background: var(--module-soft-2); margin-bottom: 16px; font-weight: 600; }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .hero .inp { background: var(--card-2); border-radius: 18px; padding: 14px 16px; box-shadow: inset 0 0 0 1px var(--line); } .hero .inp.focus { box-shadow: inset 0 0 0 2px var(--module); background: var(--card); }
+  .hero .inp b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.15; } .hero .inp b small { font-size: 15px; color: var(--ink-2); font-weight: 700; margin-left: 4px; }
+  .derived { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; } .derived > div { background: var(--module-soft); border-radius: 14px; padding: 10px 14px; } .derived b { display: block; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .split { display: grid; grid-template-columns: 54px 132px 96px 112px minmax(60px, 1fr) 250px; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 16px; min-height: 54px; }
+  .split.hd { min-height: 0; font-size: 12px; font-weight: 700; color: var(--ink-2); } .split.open { background: var(--module-soft); border-radius: 16px 16px 0 0; } .split.off { opacity: .5; }
+  .split .input { min-height: 36px; } .split .input.chg { box-shadow: inset 0 0 0 2px var(--behind); background: var(--card); }
+  .last { display: grid; grid-template-columns: 44px 1fr 1fr 1fr; gap: 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ink-2); } .last b { color: var(--ink); }
+  .stagebox { background: var(--module-soft); border-radius: 0 0 16px 16px; padding: 4px 10px 12px 64px; margin-bottom: 4px; }
+  .stg { display: grid; grid-template-columns: 122px 96px 112px 1fr; gap: 10px; align-items: center; min-height: 42px; font-size: 13.5px; } .stg .input { min-height: 34px; background: var(--card); }
+  .mini { height: 8px; border-radius: 99px; background: var(--card-3); overflow: hidden; } .mini i { display: block; height: 100%; border-radius: 99px; background: var(--tone, var(--module)); }
+  .strip { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 4px; align-items: end; height: 150px; margin-top: 10px; }
+  .strip .d { position: relative; border-radius: 7px 7px 3px 3px; background: var(--module); min-height: 4px; } .strip .d.we { background: color-mix(in srgb, var(--module) 70%, var(--ink)); }
+  .strip .d.past { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--module) 38%, var(--card)) 0 4px, color-mix(in srgb, var(--module) 20%, var(--card)) 4px 8px); } .strip .d.sel { outline: 2.5px solid var(--ink); outline-offset: 2px; } .strip .d.off { background: var(--card-3); min-height: 4px; }
+  .strip .d.today::after { content: "today"; position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 10.5px; font-weight: 800; color: var(--module-ink); }
+  .stripx { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 4px; margin-top: 6px; font-size: 10.5px; text-align: center; color: var(--ink-3); font-variant-numeric: tabular-nums; } .stripx .we { color: var(--ink); font-weight: 800; }
+  .setbox { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--card-2); margin-top: 14px; }
+  .mm { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 14px; font-size: 13.5px; align-items: center; } .mm .h { font-size: 11.5px; font-weight: 700; color: var(--ink-3); } .mm .n { text-align: right; font-variant-numeric: tabular-nums; }
+  .sheet h4 { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 18px 0 8px; }
+  @media (min-width: 1321px) { .dock { left: calc((100vw - 456px) / 2); } }
+  @media (max-width: 1320px) { .with-sheet { padding-right: 0; } .sheet { position: static !important; width: auto !important; margin-top: 16px; } }
+  @media (max-width: 900px) { .hero, .derived { grid-template-columns: 1fr; } .split { grid-template-columns: 54px 1fr 1fr; } .split > :nth-child(n+5) { grid-column: 1 / -1; } .stagebox { padding-left: 10px; } }
+</style>
+</head>
+<body data-page="14-budget-plan">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, budget: B, platforms } = CW, I = C.icon;
+const pk = (k) => platforms.find((p) => p.key === k);
+const inp = (v, unit, cls, w) => `<div class="input ${cls || ""}" style="${w ? "width:" + w + "px" : ""}"><span class="tn">${v}</span>${unit ? `<span class="unit">${unit}</span>` : ""}</div>`;
+// The edit in progress: Snapchat typed down from 10% to 2%, so 8% is unassigned.
+const edit = { snapchat: 0.02 };
+const lastM = { tiktok: [0.36, 4.4, 15.6, 812], instagram: [0.27, 3.9, 13.8, 590], facebook: [0.17, 3.4, 16.9, 331], snapchat: [0.14, 2.1, 29.8, 118], google: [0.06, 7.0, 5.6, 231] };
+const assigned = B.platforms.reduce((a, p) => a + (edit[p.key] ?? p.pct), 0) + B.reserve.pct;
+
+const stageRows = (p) => { const st = [...p.stages, ["Other", 0]]; return `<div class="stagebox">
+  <div class="stg" style="min-height:0;font-size:12px;font-weight:700;color:var(--ink-2)"><span>Funnel stage</span><span>Share</span><span>Amount</span><span class="row between"><span>of ${pk(p.key).label}'s ${F.usd(p.plan)}</span><span>last month: ROAS · CPA · purchases</span></span></div>
+  ${st.map((s, i) => `<div class="stg"><b>${s[0]}</b>${inp((s[1] * 100).toFixed(0), "%")}${inp(F.usd(p.plan * s[1]))}<span class="row between g16"><span class="mini" style="flex:1"><i style="width:${s[1] * 100}%"></i></span><span class="tn muted" style="font-size:12.5px;min-width:150px;text-align:right">${s[1] ? `${(p.roas * [0.5, 1.05, 1.5, 1][i]).toFixed(1)}× · ${F.usd(p.cpa * [1.9, 0.95, 0.7, 1][i], 2)} · ${F.num(p.purchases * s[1])}` : "—"}</span></span></div>`).join("")}
+  <div class="row between" style="margin-top:6px"><span class="chip green">${I("check", 12)} 100% of 100%</span><span class="row g8"><button class="btn sm quiet">Share the rest evenly</button><button class="btn sm quiet">Scale to 100%</button></span></div></div>`; };
+
+const split = B.platforms.map((p, i) => { const e = edit[p.key], pct = e ?? p.pct, l = lastM[p.key];
+  return `<div class="split ${i === 0 ? "open" : ""}">${C.switch("", true, "sm")}<span class="row g8">${I(i === 0 ? "down" : "right", 14)}${C.plat(p.key)}</span>
+    ${inp((pct * 100).toFixed(1), "%", e != null ? "chg" : "")}${inp(F.usd(B.total * pct), "", e != null ? "chg" : "")}
+    <span class="mini" style="--tone:${C.pcolor(p.key)}"><i style="width:${pct / 0.4 * 100}%"></i></span>
+    <span class="last"><b>${(l[0] * 100).toFixed(0)}%</b><span><b>${l[1].toFixed(1)}×</b></span><span><b>${F.usd(l[2], 2)}</b></span><span><b>${F.num(l[3])}</b></span></span></div>${i === 0 ? stageRows(p) : ""}`; }).join("");
+
+// The curve: one multiple per day; weekends (Fri, Sat) get more; Dec 10 and 25 are paydays.
+const dowOf = (d) => (d + 1) % 7; // Dec 1, 2026 = Tuesday → 0 = Sun
+const mult = Array.from({ length: 31 }, (_, i) => { const d = i + 1, w = dowOf(d); return d === 10 || d === 25 ? 1.6 : w === 5 || w === 6 ? 1.3 : d === 31 ? 0 : 1; });
+const strip = mult.map((m, i) => { const d = i + 1, w = dowOf(d), we = w === 5 || w === 6; return `<div class="d ${d < 24 ? "past" : ""} ${we && d >= 24 ? "we" : ""} ${d === 25 || d === 26 ? "sel" : ""} ${d === 24 ? "today" : ""} ${m === 0 ? "off" : ""}" style="height:${m ? m / 1.7 * 100 : 3}%" title="Dec ${d} · ${m ? F.usd(1274 * m) : "off"}"></div>`; }).join("");
+const stripx = mult.map((_, i) => { const w = dowOf(i + 1); return `<span class="${w === 5 || w === 6 ? "we" : ""}">${i + 1}</span>`; }).join("");
+
+const sheet = `<aside class="sheet" aria-label="Move money">
+  <div class="sheet-head"><span class="bubble">${I("swap", 18)}</span><div><div class="eyebrow">December 2026</div><h3>Move money</h3></div><span class="right"><a class="iconbtn flat sm" aria-label="Close">${I("x", 15)}</a></span></div>
+  <div class="sheet-body">
+    <div class="yday">The month total stays the same. Money moves only out of the remaining days: past days keep their plan.</div>
+    <h4>From</h4>
+    <div class="col g8"><div class="lrow hover" style="box-shadow:inset 0 0 0 2px var(--module)">${C.radio("", true)}<span class="ic">${I("reserve", 17)}</span><div class="grow"><b>Reserve</b><small>${F.usd(B.reserve.amount - B.reserve.used)} left</small></div></div>
+      <div class="lrow">${C.radio("", false)}<div class="grow"><b>A platform</b><small>Instagram, Facebook, Snapchat, Google…</small></div>${I("down", 14)}</div></div>
+    <h4>To</h4>
+    <div class="select">${C.plat("tiktok", { sm: true })}</div>
+    <h4>Amount</h4>
+    <div class="input focus" style="min-height:48px;font-size:20px;font-weight:800"><span class="tn">$700</span><span class="unit">of $1,780 left in the reserve</span></div>
+    <h4>What changes</h4>
+    <div class="mm"><span class="h">Line</span><span class="h n">Plan</span><span class="h n">Needs / day</span>
+      <b>Reserve</b><span class="n">$2,520 → <b>$1,820</b></span><span class="n muted">—</span>
+      <span class="row g8">${C.plat("tiktok", { sm: true })}</span><span class="n">$15,960 → <b class="ahead">$16,660</b></span><span class="n">$379 → <b>$479</b></span>
+      <span class="muted" style="padding-left:26px">Awareness</span><span class="n muted">$4,788 → $4,998</span><span class="n muted">$114 → $144</span>
+      <span class="muted" style="padding-left:26px">Activation</span><span class="n muted">$8,778 → $9,163</span><span class="n muted">$208 → $263</span>
+      <span class="muted" style="padding-left:26px">Retargeting</span><span class="n muted">$2,394 → $2,499</span><span class="n muted">$57 → $72</span>
+      <b>Month total</b><span class="n"><b>$42,000</b></span><span class="n muted">unchanged</span></div>
+    <div class="yday" style="margin-top:8px">Inside TikTok the money arrives in proportion to its stages.</div>
+    <h4>Note</h4>
+    <div class="textarea" style="min-height:56px">Unboxing video is holding at 5.2×: feed it for the last week.</div>
+    <div class="yday" style="margin-top:6px">Without a note the history says “Moved $700 from reserve to TikTok”.</div>
+    <div class="row g8" style="margin-top:18px;justify-content:flex-end"><button class="btn quiet">Cancel</button><button class="btn primary">Move $700</button></div>
+  </div>
+</aside>`;
+
+app.innerHTML = `
+<div class="with-sheet">
+<div class="page-head"><div><h1>Plan</h1><div class="sub">Where December's money is decided.</div></div>
+  <div class="actions"><button class="btn">${I("copy", 16)} Copy another month</button><button class="btn">${I("download", 16)} Sheet</button><button class="btn">${I("upload", 16)} Upload a sheet</button><button class="btn danger-soft">${I("trash", 16)} Delete plan</button></div></div>
+
+<div class="bar">
+  <span class="datepill" title="Finish editing first"><a class="step" aria-label="Previous month" style="opacity:.4">${I("left", 15)}</a><span class="mid">${I("calendar", 15)} <b>December 2026</b> ${I("down", 13)}</span><a class="step" aria-label="Next month" style="opacity:.4">${I("right", 15)}</a></span>
+  <span class="pill" style="opacity:.5" title="Finish editing first">This month</span>
+  <span class="chip outline lg2">${I("lock", 12)} Finish editing to change month</span>
+  <span class="right row g8">${C.seg(["USD", "SAR"], 0, "sm")}</span>
+</div>
+
+<div class="editbar"><span class="bubble sm">${I("edit", 15)}</span><b>Editing December</b><span class="chip amber lg2">Unsaved changes</span><span class="muted" style="font-size:13px">Leaving this page asks first.</span>
+  <span class="right row g8"><button class="btn">${I("swap", 16)} Move money</button><button class="btn quiet">Cancel</button><button class="btn primary" disabled title="8.0% unassigned">${I("save", 16)} Save plan</button></span></div>
+
+${C.callout("", "This plan can't be saved yet", `<b class="tn">8.0% unassigned</b> · the reserve and the platforms add up to ${(assigned * 100).toFixed(1)}% of 100%. Snapchat went from 10% to 2%.`, `<span class="row g8 wrap"><button class="btn sm">Share the rest evenly</button><button class="btn sm">Send the rest to the reserve</button><button class="btn sm">Scale everything to 100%</button></span>`)}
+
+<div class="grid mt">
+  <section class="card c7">
+    <div class="card-head"><h3>The two big numbers</h3></div>
+    <div class="hero">
+      <div class="inp focus"><span class="eyebrow">Total budget · USD</span><b>$42,000</b><span class="yday">${F.num(B.total * 3.75)} SAR at 3.75</span></div>
+      <div class="inp"><span class="eyebrow">Revenue target · SAR</span><b>620,000<small>SAR</small></b><span class="yday">from the store, whole brand</span></div>
+    </div>
+    <div class="derived"><div><span class="eyebrow">Target ROAS ${C.tipIcon("Revenue ÷ the money planned for platforms. The reserve is left out.")}</span><b>4.19×</b></div><div><span class="eyebrow">Planned for platforms</span><b>${F.usd(39480)}</b></div><div><span class="eyebrow">Reserve</span><b>${F.usd(B.reserve.amount)}</b></div></div>
+    <div class="yday" style="margin-top:10px">${I("link", 13)} Committed from Pricing on Dec 12. Changed here since: Budget wins.</div>
+  </section>
+
+  <div class="c5 col" style="gap:var(--gap)">
+    <section class="card">
+      <div class="card-head"><span class="bubble sm">${I("reserve", 15)}</span><h3>Reserve</h3><span class="muted">not spread over the days</span></div>
+      <div class="row g8">${inp("6.0", "%", "", 96)}${inp("$2,520", "", "", 120)}<span class="right tn" style="text-align:right"><b>$740</b> used · <b class="ahead">$1,780</b> left</span></div>
+      <div style="margin-top:10px">${C.pace({ plan: B.reserve.amount, actual: B.reserve.used, expected: B.reserve.used, tone: "behind", sm: true })}</div>
+      <div class="yday" style="margin-top:6px">Used = what platforms spent over their own plan.</div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h3>Extra costs</h3><span class="muted">beside the plan</span><div class="tools"><a class="go" href="#">Extra costs ${I("arrowR", 14)}</a></div></div>
+      ${B.extraCosts.map((e) => `<div class="row between" style="padding:6px 0"><div><b>${e.name}</b><div class="muted" style="font-size:12.5px">${e.days} · ${e.platform}</div></div><b class="tn">${F.usd(e.amount)}</b></div>`).join("")}
+    </section>
+  </div>
+
+  <section class="card c12">
+    <div class="card-head"><h3>Split by platform</h3><span class="chip amber lg2 tn">${(assigned * 100).toFixed(1)}% of 100%</span>
+      <div class="tools"><span class="muted" style="font-size:13px">Beside each platform: last month's</span>${C.seg(["Last full month", "Last 30 days"], 0, "sm")}</div></div>
+    ${C.stack([...B.platforms.map((p) => ({ label: pk(p.key).label, value: edit[p.key] ?? p.pct, color: C.pcolor(p.key) })), { label: "Reserve", value: B.reserve.pct, color: "var(--ink-3)" }, { label: "Unassigned", value: 0.08, color: "var(--card-3)" }], 22)}
+    <div style="margin:10px 0 14px">${C.legend([...B.platforms.map((p) => ({ label: pk(p.key).label, color: C.pcolor(p.key), value: ((edit[p.key] ?? p.pct) * 100).toFixed(0) + "%" })), { label: "Reserve", color: "var(--ink-3)", value: "6%" }, { label: "Unassigned", color: "var(--line-2)", value: "8%" }])}</div>
+    <div class="split hd"><span>On</span><span>Platform</span><span>Share</span><span>Amount</span><span></span><span class="last" style="font-size:12px"><span>Share</span><span>ROAS</span><span>CPA</span><span>Purch.</span></span></div>
+    ${split}
+    <div class="yday" style="margin-top:8px;padding:0 10px">Typing a share fills the amount, and the other way round. Last month's results are what each platform reported.</div>
+  </section>
+
+  <section class="card c12">
+    <div class="card-head"><h3>How the money spreads over the month</h3><span class="muted">one curve for every platform and for the revenue target</span>
+      <div class="tools"><span class="chip lg2 tn">Normal day ≈ $1,274</span>${C.seg(["Strip", "Calendar"], 0, "sm")}</div></div>
+    <div class="bar" style="margin-bottom:0"><span class="eyebrow">Quick picks</span><span class="pill on">Weekends</span><span class="pill">Fridays</span><span class="pill">Paydays · 10th, 25th</span><span class="pill">Last 7 days</span>
+      <span class="right muted" style="font-size:13px">Click or drag to select · shift-click a range · 2 days selected</span></div>
+    <div class="strip" style="margin-top:26px">${strip}</div>
+    <div class="stripx">${stripx}</div>
+    <div class="setbox"><b>Dec 25–26 get</b>${C.seg(["Amount / day", "× normal day", "Share of month"], 1, "sm")}${inp("1.3", "× normal", "focus", 130)}<span class="muted tn">= $1,656 a day</span>
+      <span class="right row g8"><button class="btn sm">${I("trendUp", 14)} Ramp</button><button class="btn sm">Turn off</button><button class="btn sm">Back to normal</button><button class="btn sm quiet">${I("undo", 14)} Reset the month</button></span></div>
+    <div class="row wrap g16" style="margin-top:14px;align-items:flex-start">
+      <div style="flex:1;min-width:260px"><div class="eyebrow" style="margin-bottom:6px">Special days</div><div class="row wrap g8">
+        <span class="pill tag">Dec 10 · payday · 1.6× <span class="x">${I("undo", 11)}</span></span><span class="pill tag">Dec 25 · payday · 1.6× <span class="x">${I("undo", 11)}</span></span><span class="pill tag">Fri + Sat · 1.3× <span class="x">${I("undo", 11)}</span></span><span class="pill tag">Dec 31 · off <span class="x">${I("undo", 11)}</span></span></div></div>
+      <div class="row wrap g16 faint" style="font-size:12px;max-width:520px"><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--module) 38%,var(--card)) 0 4px,color-mix(in srgb,var(--module) 20%,var(--card)) 4px 8px)"></i> Dec 1–23 have passed: frozen, their plan stays</span><span>The month total never changes: more for some days comes out of the others</span></div>
+    </div>
+  </section>
+
+  <section class="card c12">
+    <div class="card-head"><h3>History of plan changes</h3><span class="muted">the latest 50 versions of this month</span></div>
+    ${[{ at: "Now", who: "Salma Idris", note: "Unsaved: Snapchat 10% → 2%", total: 42000, draft: true }, ...B.history].map((h, i) => `<div class="lrow ${i === 1 ? "hover" : ""}">${C.avatar(h.who)}<div class="grow"><b>${h.note}</b> ${h.first ? C.chip("First plan", "mod") : ""}${h.draft ? C.chip("Not saved", "amber") : ""}<small>${h.who} · ${h.at}</small></div><b class="tn">${F.usd(h.total)}</b>
+      ${h.draft ? `<span style="width:178px"></span>` : `<span class="row g8"><button class="btn sm quiet">${I("eye", 14)} Open</button><button class="btn sm">${I("undo", 14)} Restore</button></span>`}</div>`).join("")}
+    <div class="yday" style="padding:6px 12px 0">Open shows a version in full and what restoring it would change. A restore becomes a new version.</div>
+  </section>
+</div>
+<div class="foot">${B.standing} · plans are typed in USD, revenue is always SAR</div>
+</div>
+${sheet}`;
+C.shell();
+})();
+</script>
+</body>
+</html>

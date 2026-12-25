@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign-in and states · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .vig > .n { font: italic 400 15px var(--serif); color: var(--ink-3); margin-right: 8px; }
+  .vig > h3 { display: inline; font: 500 20px/1.2 var(--serif); }
+  .vig > p { color: var(--ink-2); font-size: 13px; margin-top: 4px; }
+  .vig .stage { align-content: center; }
+  .vig .pop { position: static; text-align: left; }
+  .signin { width: 340px; text-align: left; }
+  .signin .logo { margin-bottom: 26px; }
+  .signin h4 { font: 500 26px/1.2 var(--serif); margin-bottom: 4px; }
+  .palette { width: 520px; padding: 0; overflow: hidden; }
+  .palette .q { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .palette .grp { font: 600 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); padding: 12px 16px 4px; }
+  .palette .item { margin: 0; padding: 7px 16px; border-radius: 0; }
+  .palette .item small { color: var(--ink-3); margin-left: auto; font-size: 12px; }
+  .palette footer { border-top: 1px solid var(--line); padding: 8px 16px; display: flex; gap: 16px; font-size: 11px; color: var(--ink-3); }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; width: 100%; max-width: 520px; text-align: left; }
+  .keys .kv span:last-child { display: inline-flex; gap: 4px; align-items: center; color: var(--ink-3); font-size: 11px; }
+  .bell { width: 380px; padding: 0; }
+  .bell .hd { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .bell .nt { display: flex; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .bell .nt.unread { background: var(--paper); box-shadow: inset 2px 0 0 var(--accent); }
+  .bell .nt q { display: block; quotes: none; color: var(--ink-2); font: italic 400 13px/1.4 var(--serif); margin-top: 3px; }
+  .bell .nt time { color: var(--ink-3); font-size: 11px; white-space: nowrap; margin-left: auto; }
+  .bell .ft { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 12px; }
+  .alertdot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--behind-soft); color: var(--behind); flex: none; }
+  .picker { display: grid; grid-template-columns: 150px 1fr; width: 640px; padding: 0; }
+  .picker .quick { border-right: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; }
+  .picker .quick button { text-align: left; border: 0; background: none; padding: 6px 10px; font: inherit; font-size: 13px; color: var(--ink-2); border-radius: var(--r1); cursor: pointer; }
+  .picker .quick button.on { background: var(--ink); color: var(--paper); }
+  .picker .cals { padding: 14px 16px; }
+  .picker .months { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .mcal { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+  .mcal b { grid-column: 1 / -1; font: 500 15px var(--serif); text-align: left; margin-bottom: 6px; }
+  .mcal em { font-style: normal; color: var(--ink-3); font-size: 10px; padding-bottom: 4px; }
+  .mcal span { padding: 5px 0; } .mcal .in { background: var(--sunk); } .mcal .end { background: var(--ink); color: var(--paper); border-radius: var(--r1); } .mcal .off { color: var(--line-2); }
+  .toasts { display: grid; gap: 10px; justify-items: start; }
+  .statepage { text-align: center; padding: 18px; } .statepage .code { font: italic 400 15px var(--serif); color: var(--ink-3); } .statepage h4 { font: 500 26px/1.2 var(--serif); margin: 6px 0; } .statepage p { color: var(--ink-2); font-size: 13px; max-width: 44ch; margin: 0 auto 14px; }
+  .four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; width: 100%; } .four > div { border-left: 1px solid var(--line); } .four > div:first-child { border-left: 0; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; width: 100%; align-items: start; }
+  @media (max-width: 860px) { .four, .three, .keys { grid-template-columns: 1fr; } .four > div { border-left: 0; border-top: 1px solid var(--line); } .picker { grid-template-columns: 1fr; width: 100%; } .picker .months { grid-template-columns: 1fr; } .palette, .bell, .signin { width: 100%; } }
+</style>
+</head>
+<body data-page="22-states">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt;
+let n = 0;
+const vig = (title, note, body, wide, plain) => `<div class="vig${wide ? " wide" : ""}"><span class="n">${++n}</span><h3>${title}</h3><p>${note}</p><div class="stage${plain ? " plain" : ""}">${body}</div></div>`;
+const month = (name, offset, days, from, to) => `<div class="mcal"><b>${name}</b>${["S", "M", "T", "W", "T", "F", "S"].map(d => `<em>${d}</em>`).join("")}${"<span></span>".repeat(offset)}${Array.from({ length: days }, (_, i) => { const d = i + 1; return `<span class="${d === from || d === to ? "end" : (from && d > from || !from && to) && (to ? d < to : true) && (from || to) ? "in" : ""}${name.startsWith("Dec") && d > 25 ? " off" : ""}">${d}</span>`; }).join("")}</div>`;
+const kbd = (...k) => k.map(x => `<span class="kbd">${x}</span>`).join(" then ").replace(/ then (?=<span class="kbd">\+)/g, " ");
+const skRow = w => `<tr>${w.map(x => `<td><div class="skel" style="width:${x}%"></div></td>`).join("")}</tr>`;
+
+document.getElementById("page").innerHTML = `
+<header class="page-head"><div><div class="eyebrow">System</div><h1>Sign-in and states</h1><p class="standing">Everything that is not a page: signing in, the overlays, and what a page shows when it is empty, loading, refused or broken.</p></div></header>
+<div class="vigs">
+
+${vig("Sign-in", "Email and password, with the error where it happened.", `<div class="signin">${A.logo(30)}<h4>Sign in</h4><p class="muted" style="font-size:13px;margin-bottom:18px">Accounts are created by your team's admin.</p>
+  <div class="field"><label>Email</label><input class="input" value="salma@example.com"></div>
+  <div class="field" style="margin-top:12px"><label>Password</label><input class="input" type="password" value="wrongpass" style="border-color:var(--bad)"><span class="help" style="color:var(--bad)">${A.icon("alert", 12)} That email and password do not match. Try again, or ask an admin to reset it.</span></div>
+  <button class="btn primary" style="width:100%;justify-content:center;margin-top:16px">Sign in</button></div>`)}
+
+${vig("⌘K command palette", "Opens at every width. Pages, creatives, campaigns, ad sets and saved views in one list.", `<div class="pop palette"><div class="q">${A.icon("search", 16)}<span>oud</span><span class="sp"></span><span class="kbd">esc</span></div>
+  <div class="grp">Pages</div><div class="item on">${A.icon("layers", 14)}Budget · Daily<small>G then B</small></div><div class="item">${A.icon("store", 14)}Store · Orders<small>G then O</small></div>
+  <div class="grp">Creatives</div><div class="item">${A.icon("play", 14)}OUD_UGC_unboxing_v3<small>Royal Oud Incense · Active</small></div><div class="item">${A.icon("play", 14)}OUD_ramadan_gift_box<small>Terminated</small></div>
+  <div class="grp">Campaigns</div><div class="item">${A.icon("layers", 14)}META | Sales | Oud | Always-on<small>2 ad sets</small></div>
+  <div class="grp">Ad sets</div><div class="item">${A.icon("layers", 14)}IG Reels · women 25–40<small>Instagram</small></div>
+  <div class="grp">Saved views</div><div class="item">${A.icon("bookmark", 14)}Oud winners this month<small>Ads</small></div>
+  <footer><span>↑ ↓ to move</span><span>↵ to open</span><span>⌘↵ in a new tab</span></footer></div>`)}
+
+${vig("Keyboard shortcuts", "Press ? anywhere. Go-to keys are G, then a letter.", `<div class="keys">
+  <div><div class="eyebrow">Go to</div>${[["Home", "G", "H"], ["Ads", "G", "A"], ["Library", "G", "L"], ["Campaigns", "G", "C"], ["Budget · Daily", "G", "B"], ["Store · Orders", "G", "O"], ["Pricing", "G", "P"]].map(k => `<div class="kv"><span>${k[0]}</span><span><span class="kbd">${k[1]}</span>then<span class="kbd">${k[2]}</span></span></div>`).join("")}</div>
+  <div><div class="eyebrow">Anywhere</div>${[["Search or jump", "⌘", "K"], ["This list", "?"], ["Comments", "C"], ["Previous / next range", "[", "]"], ["Columns", "⇧", "C"], ["Excluded records", "X"], ["Close a panel", "esc"]].map(k => `<div class="kv"><span>${k[0]}</span><span>${k.slice(1).map(x => `<span class="kbd">${x}</span>`).join("")}</span></div>`).join("")}</div></div>`)}
+
+${vig("Notification bell, open", "Mentions, replies and alerts. Opening it counts as seen.", `<div class="pop bell"><div class="hd"><b style="font:500 17px var(--serif)">Notifications</b><span class="chip accent">2 new</span><span class="sp"></span><a class="link muted" style="font-size:12px">Mark all read</a></div>
+  ${CW.notifications.map(x => `<div class="nt${x.unread ? " unread" : ""}">${x.alert ? `<span class="alertdot">${A.icon("alert", 13)}</span>` : A.avatar(x.who, "sm")}<div style="min-width:0">${x.alert ? `<b style="font-weight:500">${x.text}</b>` : `<b style="font-weight:600">${x.who}</b> ${x.text}`}${x.quote ? `<q>${x.quote}</q>` : ""}</div><time>${x.at}</time></div>`).join("")}
+  <div class="ft">${A.switchEl("Pop up new ones", true)}<span class="sp"></span><a class="link">All notifications →</a></div></div>`)}
+
+${vig("Account menu", "Your own settings, never the team's.", `<div class="pop" style="width:270px"><div class="row" style="gap:10px;margin-bottom:8px">${A.avatar(CW.user.name)}<div><b style="font-weight:600;display:block">${CW.user.name}</b><span class="faint" style="font-size:12px">${CW.user.email} · ${CW.user.role}</span></div></div><div class="sep"></div>
+  <div class="item">${A.icon("camera", 14)}Change photo</div><div class="item">${A.icon("key", 14)}Change password</div>
+  <div class="item">${A.icon("eye", 14)}Theme<span class="sp"></span>${A.seg(["Light", "Dark", "Auto"], 0, "sm")}</div>
+  <div class="item">${A.icon("camera", 14)}Copy screenshot of this page</div><div class="item">${A.icon("info", 14)}Keyboard shortcuts<span class="sp"></span><span class="kbd">?</span></div><div class="item">${A.icon("spark", 14)}Connect your AI</div>
+  <div class="sep"></div><div class="item">Sign out</div><div class="item" style="color:var(--bad)">Sign out everywhere</div></div>`)}
+
+${vig("Brand switcher, open", "Each tab keeps its own brand; a brand you cannot open is not listed.", `<div style="text-align:left"><span class="brandsw" style="margin-bottom:6px"><i></i>${CW.brand.name}<span class="ar faint" dir="auto">${CW.brands[0].ar}</span>${A.icon("down", 12)}</span>
+  <div class="pop" style="width:320px"><span class="searchfield" style="width:100%">${A.icon("search", 13)}<input class="input sm" placeholder="Find a brand" style="min-width:0"></span>
+  <div style="margin-top:6px">${CW.brands.map((b, i) => `<div class="item${i === 0 ? " on" : ""}"><span style="width:9px;height:9px;border-radius:50%;background:${b.color}"></span><div><span style="font-weight:${i === 0 ? 600 : 400}">${b.name}</span> <span class="ar faint" dir="auto">${b.ar}</span><div class="faint" style="font-size:11px">ads through ${b.adsThrough} · ${b.salla.split(" · ")[0]}</div></div><span class="sp"></span>${i === 0 ? A.icon("check", 14) : ""}</div>`).join("")}</div>
+  <div class="sep"></div><div class="item">${A.icon("plus", 14)}Add a brand</div><div class="item">${A.icon("external", 14)}Open another brand in a new tab</div></div></div>`)}
+
+${vig("Date range picker, open", "Twelve quick ranges, a two-click calendar, and the arrows that step by the range's own length.", `<div style="text-align:left"><div style="margin-bottom:6px">${A.dateBtn("Last 30 days", "Nov 25 – Dec 24")}</div>
+  <div class="pop picker"><div class="quick">${CW.quickRanges.map(q => `<button class="${q === "Last 30 days" ? "on" : ""}">${q}</button>`).join("")}</div>
+  <div class="cals"><div class="row" style="margin-bottom:10px"><button class="btn icon sm quiet">${A.icon("left", 13)}</button><span class="sp"></span><span class="faint" style="font-size:12px">Click a start day, then an end day</span><span class="sp"></span><button class="btn icon sm quiet">${A.icon("right", 13)}</button></div>
+    <div class="months">${month("November 2026", 0, 30, 25, null)}${month("December 2026", 2, 31, null, 24)}</div>
+    <div class="row" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><span class="tn" style="font-size:13px">2026-11-25 → 2026-12-24 <span class="faint">· 30 days</span></span><span class="sp"></span><button class="btn sm quiet">Cancel</button><button class="btn sm primary">Apply</button></div></div></div></div>`, true)}
+
+${vig("Delete dialog", "The friction matches the loss: what goes, a tick, then the name typed.", `<div class="dialog danger"><header><h3>Delete OUD_UGC_unboxing_v3?</h3><p>This removes the creative and everything recorded against it.</p></header>
+  <div class="body"><div><div class="kv"><span>Records</span><span class="tn">118</span></div><div class="kv"><span>Spend in those records</span><span class="tn">$14,560</span></div><div class="kv"><span>Platforms</span><span>Instagram, Facebook, TikTok, Snapchat</span></div><div class="kv"><span>Comments</span><span class="tn">3</span></div><div class="kv"><span>Ad sets and campaigns</span><span>stay</span></div></div>
+  ${A.check("I understand that the records are deleted for good", true)}
+  <div class="field"><label>Type the name to confirm</label><input class="input" value="OUD_UGC_unboxing_v3"><span class="help" style="color:var(--good)">${A.icon("check", 12)} Matches</span></div></div>
+  <footer><button class="btn quiet">Cancel</button><button class="btn danger solid">${A.icon("trash", 14)}Delete creative</button></footer></div>`)}
+
+${vig("Toasts", "A slim bar at the bottom left. One at a time; the newest replaces the last.", `<div class="toasts"><span class="toast">${A.icon("check", 14)}Plan saved</span>
+  <span class="toast bad">${A.icon("alert", 14)}Could not save the plan. Your changes are still here.<a>Retry</a></span>
+  <span class="toast">${A.icon("undo", 14)}3 records excluded<span class="timer" title="8 seconds"></span><span style="opacity:.7;font-size:11px">8 s</span><a>Undo</a></span>
+  <span class="toast">${A.icon("info", 14)}This tab is out of date: the app was updated.<a>Reload</a></span></div>`)}
+
+${vig("Empty states", "Designed, never blank: each says why it is empty and gives the way out.", `<div class="three">
+  <div><div class="eyebrow">Empty table</div><div class="empty"><div class="mark">${A.star(24)}</div><h4>No creatives match</h4><p>Nothing ran between Nov 25 and Dec 24 with these 3 filters.</p><button class="btn">Show all dates</button> <button class="btn quiet">Clear filters</button></div></div>
+  <div><div class="eyebrow">First use</div><div class="empty"><div class="mark">${A.star(24)}</div><h4>Start with your first creative</h4><p>Add it to the Library under the exact name the ad has on the platform. Uploads match by that name.</p><button class="btn primary">${A.icon("plus", 14)}New creative</button> <button class="btn">Import a sheet</button></div></div>
+  <div><div class="eyebrow">No ad data yet</div><div class="empty"><div class="mark">${A.star(24)}</div><h4>No ad data yet</h4><p>The Library has 12 creatives but no platform file has been uploaded for this brand.</p><button class="btn primary">${A.icon("upload", 14)}Upload a platform file</button></div></div></div>`, true, true)}
+
+${vig("Error, not found, refused", "Each is drawn inside the shell, so the way back is always there.", `<div class="four">
+  <div class="statepage"><div class="code">Error</div><h4>Temporarily unavailable</h4><p>The database did not answer. Nothing was lost; this usually clears in a minute.</p><button class="btn primary">Try again</button></div>
+  <div class="statepage"><div class="code">404</div><h4>Page not found</h4><p>This link points to something that was deleted or never existed in Sidra.</p><button class="btn">Go to Home</button> <button class="btn quiet">Search ${`<span class="kbd">⌘K</span>`}</button></div>
+  <div class="statepage"><div class="code">Access</div><h4>You cannot open Budget · Plan</h4><p>It needs the permission <b>Budget: open Plan</b>. Ask an admin to add it on the Team page.</p><button class="btn">${A.icon("link", 14)}Copy the request</button></div>
+  <div class="statepage"><div class="code">Brand</div><h4>You are not a member of Brisk</h4><p>This link belongs to another brand. You were not switched to one of yours.</p><button class="btn">Open Sidra</button></div></div>`, true, true)}
+
+${vig("Loading: a dashboard", "The skeleton has the page's own shape, so nothing jumps when the numbers land.", `<div style="width:100%"><div class="skel" style="width:160px;height:28px"></div><div class="skel" style="width:52%;margin-top:10px"></div>
+  <div class="stats" style="margin-top:20px">${[1, 2, 3, 4].map(() => `<div class="stat"><div class="skel" style="width:50%;height:9px"></div><div class="skel" style="width:72%;height:28px;margin-top:12px"></div><div class="skel" style="width:40%;height:9px;margin-top:12px"></div></div>`).join("")}</div>
+  <div class="skel" style="height:150px;margin-top:22px;opacity:.6"></div></div>`, false, true)}
+
+${vig("Loading: a table", "Header and column widths are real; only the cells wait.", `<table class="tbl compact"><thead><tr><th>Creative</th><th>Status</th><th class="num">Spend</th><th class="num">ROAS</th><th class="num">CPA</th></tr></thead>
+  <tbody>${skRow([78, 60, 55, 40, 50])}${skRow([62, 60, 60, 44, 46])}${skRow([84, 48, 50, 40, 52])}${skRow([55, 60, 58, 36, 48])}${skRow([70, 52, 54, 42, 50])}</tbody></table>`, false, true)}
+</div>`;
+})();
+</script>
+</body>
+</html>

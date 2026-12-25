@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compare · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .sides { display: grid; grid-template-columns: 1fr 1fr .62fr; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .side { padding: 18px 28px 20px 0; margin-right: 28px; border-right: 1px solid var(--line); }
+  .side:last-child { border-right: 0; margin-right: 0; padding-right: 0; }
+  .side .hd { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .side .ltr { width: 26px; height: 26px; display: grid; place-items: center; background: var(--c); color: var(--paper); font: 600 13px var(--sans); border-radius: var(--r1); }
+  .side .hd h3 { font: 500 20px/1.2 var(--serif); flex: 1; }
+  .pick { display: grid; grid-template-columns: 104px 1fr; gap: 8px 12px; align-items: center; font-size: 13px; }
+  .pick > span:nth-child(odd) { font: 600 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .pick .select, .pick .input { width: 100%; }
+  .pick .any { color: var(--ink-3); }
+  .side .narrow { font-size: 12px; color: var(--ink-3); margin-top: 10px; }
+  .side.add { display: grid; place-items: center; text-align: center; color: var(--ink-3); border: 1px dashed var(--line-2); margin: 18px 0 20px; padding: 18px; }
+  .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 36px; }
+  .charts .ct { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .charts .ct b { font: 500 18px var(--serif); } .charts .ct span { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .swA { color: var(--s1); } .swB { color: var(--s2); }
+  .win { color: var(--good); font-weight: 600; }
+  .numpick { top: 34px; right: 0; width: 250px; }
+</style>
+</head>
+<body data-page="10-compare">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt;
+const sel = (v, any) => `<select class="select sm${any ? " any" : ""}"><option>${v}</option></select>`;
+const side = (l, c, title, rows, narrow, own) => `<div class="side" style="--c:${c}"><div class="hd"><span class="ltr">${l}</span><h3>${title}</h3><button class="btn icon sm quiet" title="Clear this side">${A.icon("undo", 13)}</button></div>
+  <div class="pick">${rows.map(r => `<span>${r[0]}</span>${sel(r[1], r[2])}`).join("")}
+    <span>Dates</span><span class="row" style="gap:8px">${own ? A.dateBtn(own[0], own[1]) : `<span class="muted">the shared range</span>`}</span></div>
+  <div class="narrow">${narrow}</div>
+  <a class="link faint" style="font-size:12px;display:inline-flex;gap:4px;margin-top:8px">${A.icon("right", 11)}More: product, angle, type</a></div>`;
+// number, A, B, fmt, higher is better, base, trendA, trendB
+const CH = [["Spend", 7410, 5410, v => F.usd(v), null, 240], ["ROAS", 4.9, 4.5, v => v.toFixed(1) + "×", true, 4.6], ["CPA", 14.0, 9.9, v => "$" + v.toFixed(0), false, 12], ["CTR", 2.6, 1.9, v => v.toFixed(1) + "%", true, 2.2], ["CvR", 3.9, 3.4, v => v.toFixed(1) + "%", true, 3.6], ["Hook rate", 41, 33, v => v.toFixed(0) + "%", true, 37]];
+const NUMS = ["Spend", "Revenue", "Conversions", "ROAS", "CPA", "CTR", "CPM", "CvR", "Hook rate", "Hold rate", "Avg. order"];
+const better = (a, b, hi) => hi == null ? ["", ""] : (hi ? a > b : a < b) ? ["win", ""] : ["", "win"];
+// label, A, B, fmt, hi
+const T = [["Spend", 7410, 5410, v => F.usd(v), null], ["Impressions", 1300000, 795600, v => F.num(v), null], ["CTR", .026, .019, v => F.pct(v, 2), true], ["CvR", .039, .034, v => F.pct(v, 1), true], ["CPA", 14.0, 9.9, v => F.usd(v, 2), false], ["ROAS", 4.9, 4.5, v => F.x(v), true], ["Hook", .41, .33, v => F.pct(v, 0), true]];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><div class="eyebrow">Analyzers</div><h1>Compare</h1><p class="standing">Put two or three slices of the account side by side. TikTok Broad returns more per dollar; Instagram Reels buys a customer for $4 less.</p></div>
+  <div class="actions"><button class="btn">${A.icon("undo", 14)}Start over</button><button class="btn primary">${A.icon("link", 14)}Share this comparison</button></div>
+</header>
+<nav class="tabs"><a class="on" href="10-compare.html">Compare</a><a href="09-breakdown.html">Breakdown</a><a href="#">Fatigue</a></nav>
+
+<div class="toolbar"><span class="label">Dates</span>${A.seg(["One shared range", "Each side its own"], 0)}${A.dateBtn("Last 30 days", "Nov 25 – Dec 24")}<span class="sp"></span>
+  <span class="reason">${A.icon("info", 12)}With its own dates on each side, lines align by day 1, day 2… instead of the calendar.</span>${A.switchEl("Excluded records", false)}</div>
+
+<div class="sides">
+  ${side("A", "var(--s1)", "TikTok · Broad 25–44", [["Platform", "TikTok"], ["Campaign", "TT | Sales | Burner | Dec"], ["Ad set", "Broad 25–44 KSA"], ["Creative", "Any · 5 here", 1], ["Landing page", "Any · 2 here", 1]], "Each choice narrows the next: this campaign has 3 ad sets; this ad set ran 5 creatives.")}
+  ${side("B", "var(--s2)", "Instagram · Reels women 25–40", [["Platform", "Instagram"], ["Campaign", "META | Sales | Oud | Always-on"], ["Ad set", "IG Reels · women 25–40"], ["Creative", "Any · 6 here", 1], ["Landing page", "@oud-gift", 0]], "Narrowed to 1 landing page: 4 of the 6 creatives send people there.")}
+  <div class="side add"><div><span class="btn">${A.icon("plus", 14)}Add a third side</span><p style="font-size:12px;margin-top:10px">Any mix of platform, campaign, ad set, creative and landing page.</p></div></div>
+</div>
+
+<section class="sec" style="border-top:0">
+  <div class="sec-head"><h2>Over time</h2><span class="note"><span class="swA">━ A</span> &nbsp; <span class="swB">━ B</span> &nbsp; one chart per number</span>
+    <div class="tools"><span class="faint" style="font-size:12px">6 of 6 charts · untick one to choose another</span></div></div>
+  <div class="row fw" style="gap:6px;margin-bottom:18px"><span class="label" style="margin-right:4px">Numbers · 11</span>${NUMS.map(n => { const on = CH.some(c => c[0] === n); return `<span class="tag${on ? "" : " dashed"}" style="${on ? "border-color:var(--ink);color:var(--ink)" : "color:var(--ink-3)"}">${on ? A.icon("check", 11) : ""}${n}</span>`; }).join("")}</div>
+  <div class="charts">${CH.map((c, i) => { const b = better(c[1], c[2], c[4]); return `<div><div class="ct"><b>${c[0]}</b><span class="swA ${b[0]}">A ${c[3](c[1])}</span><span class="swB ${b[1]}">B ${c[3](c[2])}</span></div><div id="cc${i}"></div></div>`; }).join("")}</div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Totals</h2><span class="note">rates from the sums · the better side in green</span><div class="tools"><button class="btn sm">${A.icon("columns", 13)}Columns <span class="faint">7 of 12</span></button><button class="btn sm">${A.icon("download", 13)}CSV</button></div></div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th class="pin">Side</th><th>Contains</th>${T.map(t => `<th class="num">${t[0]}</th>`).join("")}<th></th></tr></thead>
+    <tbody>
+      <tr><td class="pin"><span class="row" style="gap:8px"><b class="swA">A</b><span class="name">TikTok · Broad 25–44</span></span></td><td class="muted" style="font-size:12px">1 ad set · 5 creatives · 2 landing pages</td>${T.map(t => `<td class="num ${better(t[1], t[2], t[4])[0]}">${t[3](t[1])}</td>`).join("")}<td><a class="link" href="#" style="font-size:12px;white-space:nowrap">Open the ad set →</a></td></tr>
+      <tr><td class="pin"><span class="row" style="gap:8px"><b class="swB">B</b><span class="name">Instagram · Reels women 25–40</span></span></td><td class="muted" style="font-size:12px">1 ad set · 4 creatives · 1 landing page</td>${T.map(t => `<td class="num ${better(t[1], t[2], t[4])[1]}">${t[3](t[2])}</td>`).join("")}<td><a class="link" href="#" style="font-size:12px;white-space:nowrap">Open the ad set →</a></td></tr>
+    </tbody>
+    <tfoot><tr><td class="pin">A against B</td><td class="muted" style="font-weight:400;font-size:12px">difference</td>${T.map(t => `<td class="num">${A.delta(t[1] / t[2] - 1, { good: t[4] })}</td>`).join("")}<td></td></tr></tfoot>
+  </table></div>
+  <p class="faint" style="font-size:12px;margin-top:8px">The link carries both sides, the dates and the chosen numbers. Whoever opens it sees only what their access allows.</p>
+</section>`;
+
+const lab = CW.days(30, "2026-12-24");
+CH.forEach((c, i) => A.chart("#cc" + i, w => A.line({ w, h: 150, labels: lab, fmt: c[3], series: [
+  { name: "A", color: "var(--s1)", data: CW.series(500 + i, 30, i ? c[1] : c[5], 0, .1) },
+  { name: "B", color: "var(--s2)", data: CW.series(540 + i, 30, i ? c[2] : c[5] * .73, 0, .1) }] })));
+})();
+</script>
+</body>
+</html>

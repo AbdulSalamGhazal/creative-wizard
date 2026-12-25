@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pricing · Lab · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .setupbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .setupbtn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border: 1px solid var(--ink); border-radius: var(--r2); background: var(--raised); font-weight: 500; font-size: 13px; }
+  .live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .targets { display: flex; flex-wrap: wrap; gap: 14px 36px; align-items: flex-end; padding: 16px 0 18px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .tgt { display: flex; align-items: flex-end; gap: 12px; } .tgt .big { font: 500 30px/1 var(--serif); letter-spacing: -.02em; border: 0; border-bottom: 1px dotted var(--ink-3); background: none; width: 78px; outline: none; }
+  .trials { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .trial { padding: 14px 20px 16px 0; margin-right: 20px; border-right: 1px solid var(--line); position: relative; }
+  .trial:last-child { border-right: 0; margin-right: 0; }
+  .trial.used::before { content: ""; position: absolute; left: 0; right: 20px; top: -1px; height: 3px; background: var(--ink); }
+  .trial .p { font: 500 30px/1 var(--serif); letter-spacing: -.02em; } .trial .p small { font: 400 13px var(--sans); color: var(--ink-2); margin-left: 4px; }
+  .trial .kv { font-size: 12px; padding: 5px 0; }
+  .trial.add { display: grid; place-items: center; color: var(--ink-3); }
+  .st3 { font: 600 11px/1 var(--sans); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+  .st3.B { color: var(--ahead); } .st3.A { color: var(--ink-2); } .st3.miss { color: var(--behind); }
+  .riyal { width: 150px; } .riyal .stack { height: 8px; }
+  .cmp { display: grid; grid-template-columns: max-content 1fr max-content; gap: 9px 12px; align-items: center; font-size: 13px; position: relative; }
+  .cmp .tr { height: 6px; position: relative; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; } .cmp .tr u { position: absolute; inset: 0 auto 0 0; background: var(--c); }
+  .cmp .tr .ln { position: absolute; top: -8px; bottom: -8px; width: 0; border-left: 1px dashed var(--ink-2); }
+  .cmp .tr .ln b { position: absolute; top: -16px; left: -3px; font: italic 12px var(--serif); color: var(--ink-2); white-space: nowrap; }
+  .calc .kv span:first-child { color: var(--ink); }
+  .ofr td { height: 48px; }
+  @media (max-width: 860px) { .trials { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body data-page="17-pricing-lab">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt, PZ = CW.pricing, PR = CW.products, T = PZ.targets;
+const pc = (v, d) => (v * 100).toFixed(d == null ? 1 : d) + "%";
+const stWord = { B: "Reaches B", A: "Reaches A", miss: "Misses" };
+const riyal = o => `<div class="riyal">${A.stack([{ label: "COGS", value: o.cogs, color: "var(--ink-3)" }, { label: "Ads", value: o.ads, color: "var(--s3)" }, { label: "CML", value: o.cml, color: "var(--accent)" }])}</div>`;
+const needA = o => (o.roas * (o.ads / (o.ads + o.cml - T.A))).toFixed(2) + "×", needB = o => (o.roas * (o.ads / Math.max(.05, o.ads + o.cml - T.B))).toFixed(2) + "×";
+const burnerOffers = [["Full price", "List price", 1, "—", "Brand · 80%", 0, "$19.40"], ["Buy 2, 10% off", "Percent off", 2, "—", "Brand · 80%", 1, "4.60×"], ["Gift wrap + mist", "Bundle price", 1, "HOST20", "Own · 86%", 2, "40%"]];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Lab</h1><p class="standing">Try prices and offers and see at once what is left, and how much an order may cost in ads. Every number follows as you type. Prices include 15% VAT.</p></div>
+  <div class="actions"><button class="btn">${A.icon("download", 14)}CSV of all offers</button></div>
+</header>
+
+<div class="setupbar">
+  <span class="label">Open</span>
+  <button class="setupbtn" title="Switch between the live setup and your scenarios"><span class="live"></span>${PZ.setup.name}<span class="chip accent">Live</span>${A.icon("down", 12)}</button>
+  <span class="label" style="margin-left:8px">Scenarios</span>${PZ.setup.scenarios.map(s => `<a class="tag" href="#">${s}</a>`).join("")}
+  <span class="sp"></span>
+  <button class="btn sm">${A.icon("plus", 13)}New ${A.icon("down", 11)}</button><button class="btn sm">Duplicate</button><button class="btn sm">Rename</button>
+  <button class="btn sm danger" disabled title="The live setup cannot be deleted">${A.icon("trash", 13)}Delete</button>
+  <button class="btn sm">${A.icon("compare", 13)}Compare scenarios</button>
+</div>
+<div class="callout info" style="margin-bottom:18px">${A.icon("edit", 15)}<div class="body"><b>A trial: 3 changes to the live setup that only you see.</b> Smart Burner 279 → 299 SAR · “Buy 2” 15% → 10% off · Night Musk ad cost $21.00 → $19.80. Scenarios save as you type; the live setup changes only when you apply.</div>
+  <div class="row fw" style="gap:6px"><button class="btn sm quiet">${A.icon("undo", 13)}Undo all</button><button class="btn sm">Save as scenario</button><button class="btn sm primary" title="Needs the permission “Make live”; shows what will change first">Apply to live</button></div></div>
+
+<div class="targets">
+  <div class="field"><label>Targets are set on</label><select class="select inline"><option>CML %</option><option>CML per order</option><option>CML per unit</option><option>ROAS</option><option>Cost per order</option><option>COGS share</option><option>Ad share</option><option>Net revenue</option><option>Real discount</option><option>Margin before ads</option></select></div>
+  <div class="tgt"><div class="field"><label>Target A · the minimum</label><input class="big tn" value="${pc(T.A, 0)}"></div>${A.switchEl("On", true)}</div>
+  <div class="tgt"><div class="field"><label>Target B · the goal</label><input class="big tn" value="${pc(T.B, 0)}"></div>${A.switchEl("On", true)}</div>
+  <div class="field"><label>“ROAS for A and B” come from</label><select class="select inline"><option>The CML % targets</option></select></div>
+  <span class="sp"></span>
+  <div class="muted tn" style="font-size:13px"><b style="color:var(--ahead);font-weight:600">4</b> offers reach B · <b style="color:var(--ink);font-weight:600">2</b> reach A · <b style="color:var(--behind);font-weight:600">1</b> misses</div>
+</div>
+
+<div class="margin-layout">
+<div class="main">
+<section class="sec" style="border-top:0">
+  <div class="sec-head"><h2>Products</h2><span class="note">picked from Store → Products; the name and the cost come from there</span><div class="tools"><button class="btn sm">${A.icon("plus", 13)}Add a product from Store</button></div></div>
+  <div class="tbl-frame"><table class="tbl compact">
+    <thead><tr><th style="width:20px"></th><th class="pin">Product</th><th>SKU</th><th class="num">List price</th><th class="num">Unit cost</th><th class="num">Offers</th><th>Notes</th><th></th></tr></thead>
+    <tbody>${PR.map((p, i) => `<tr style="${i === 1 ? "box-shadow:inset 2px 0 0 var(--ink)" : ""}"><td><span class="grip" title="Drag to reorder">⋮⋮</span></td><td class="pin"><span style="font-weight:${i === 1 ? 600 : 500}">${p.name}</span> <span class="ar faint" dir="auto" style="font-size:12px">${p.ar}</span></td><td class="tn muted" style="font-size:12px">${p.sku}</td>
+      <td class="num"><span class="unit" style="height:28px"><input value="${p.price}" style="width:60px"><span class="after">SAR</span></span></td>
+      <td class="num">${i === 2 ? `<span class="unit" style="height:28px"><input value="49" style="width:48px"><span class="after">test</span></span> <span class="faint" style="font-size:11px">Store ${p.cost}</span>` : `<span class="tn">${p.cost} SAR</span> <span class="faint" style="font-size:11px">from Store</span>`}</td>
+      <td class="num">${[2, 3, 1, 1, 1][i]}</td><td class="muted" style="font-size:12px">${["", "price test in this trial", "testing a cheaper bottle", "", ""][i]}</td>
+      <td class="num"><button class="btn sm quiet icon" title="Remove: its offers and its share in the plan go with it">${A.icon("trash", 13)}</button></td></tr>`).join("")}</tbody>
+  </table></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Smart Burner · trying prices</h2><span class="note">cost 82 SAR · delivery 80% · at the two targets</span></div>
+  <div class="trials">
+    ${PZ.trials.map(t => `<div class="trial ${t.used ? "used" : ""}"><div class="p tn">${t.price}<small>SAR</small></div>
+      <div class="kv" style="margin-top:10px"><span>Left before ads</span><span class="tn">${t.left} SAR</span></div><div class="kv"><span>Most per order, at B</span><span class="tn">$${t.maxCpo.toFixed(2)}</span></div><div class="kv"><span>ROAS needed for A</span><span class="tn">${t.roasA.toFixed(1)}×</span></div><div class="kv"><span>ROAS needed for B</span><span class="tn">${t.roasB.toFixed(1)}×</span></div>
+      <div style="margin-top:12px">${t.used ? `<span class="chip accent">${A.icon("check", 12)}In use</span>` : `<button class="btn sm">Use this price</button>`}</div></div>`).join("")}
+    <div class="trial add"><div style="text-align:center"><span class="unit"><input placeholder="349" style="width:64px"><span class="after">SAR</span></span><div style="margin-top:8px"><button class="btn sm quiet">${A.icon("plus", 13)}Try another price</button></div></div></div>
+  </div>
+</section>
+
+</div>
+
+<aside class="margin-col calc">
+  <div class="row"><span class="eyebrow" style="margin:0">How it's calculated</span><span class="sp"></span>${A.seg(["List", "Chart"], 0, "sm")}</div>
+  <h3 style="margin-top:6px">Smart Burner · Full price</h3>
+  <div style="margin-top:12px">
+    <div class="kv"><span>Customer pays</span><span class="tn">299.00 SAR</span></div>
+    <div class="kv"><span class="muted">VAT, 15% inside the price</span><span class="tn">−39.00</span></div>
+    <div class="kv total"><span>Net revenue</span><span class="tn">260.00</span></div>
+    <div class="kv"><span class="muted">Product cost · 82 SAR × 1</span><span class="tn">−82.00 · 31.5%</span></div>
+    <div class="kv"><span class="muted">Ads · $19.40 ÷ 80% delivered × 3.75</span><span class="tn">−72.80 · 28.0%</span></div>
+    <div class="kv total"><span>Clean money left</span><span class="tn" style="color:var(--ahead)">105.20 · 40.5%</span></div>
+  </div>
+
+  <div class="eyebrow" style="margin-top:22px">What would it take · Night Musk · Full price</div>
+  <p class="muted" style="font-size:12px;margin-bottom:6px">It keeps 33.0%. To reach A (35%), any one of:</p>
+  <div class="kv"><span>Price</span><span class="tn">219 → 226 SAR</span></div><div class="kv"><span>Cost per order</span><span class="tn">$19.80 → $18.79</span></div><div class="kv"><span>ROAS</span><span class="tn">2.90× → 3.06×</span></div><div class="kv"><span>Unit cost</span><span class="tn">54 → 50 SAR</span></div><div class="kv"><span>Delivery rate</span><span class="tn">80% → 84%</span></div>
+
+  <div class="tabs" style="margin-top:24px"><button class="on">Comments <span class="count">2</span></button><button>Activity</button></div>
+  <div class="comment">${A.avatar("Omar Haddad", "sm")}<div><span class="who">Omar Haddad</span><span class="at">Dec 23, 14:20</span><p>At 299 the Burner needs 4.1× for B. TikTok gives 4.5×, Meta does not. <span class="mention">@Salma</span></p><div class="acts"><span class="react">👍 1</span><a class="link">Reply</a></div></div></div>
+  <div class="comment reply">${A.avatar("Salma Idris", "sm")}<div><span class="who">Salma Idris</span><span class="at">Dec 23, 15:02</span><p>Keep 299. I will apply it after the weekend numbers.</p></div></div>
+  <div class="composer"><div class="ph">Comment on this setup…</div><div class="bar"><span class="sp"></span><button class="btn sm primary">Comment</button></div></div>
+</aside>
+</div>
+
+<section class="sec">
+  <div class="sec-head"><h2>Smart Burner · offers</h2><div class="tools"><select class="select sm inline"><option>Add from a template…</option><option>Percent off</option><option>Amount off</option><option>Buy X, get Y free</option><option>Buy X, get Y at a discount</option><option>Bundle price</option></select><button class="btn sm primary">${A.icon("plus", 13)}Add an offer</button></div></div>
+  <div class="tbl-frame"><table class="tbl ofr">
+    <thead><tr><th style="width:20px"></th><th class="pin">Offer</th><th>Kind</th><th class="num">Units</th><th>Coupon</th><th>Delivery</th><th>Ad cost typed as</th><th></th></tr></thead>
+    <tbody>${burnerOffers.map((o, i) => `<tr><td><span class="grip">⋮⋮</span></td><td class="pin"><span class="edit" style="font-weight:500">${o[0]}</span></td><td><select class="select sm inline"><option>${o[1]}</option></select></td><td class="num"><input class="input sm" value="${o[2]}" style="width:48px;text-align:right"></td><td class="tn ${o[3] === "—" ? "faint" : ""}">${o[3]}</td><td class="${o[4][0] === "B" ? "muted" : ""}" style="font-size:12px">${o[4]}</td>
+      <td><span class="row" style="gap:8px">${A.seg(["Cost per order", "ROAS", "Reach the target"], o[5], "sm")}<input class="input sm tn" value="${o[6]}" style="width:64px;text-align:right" ${o[5] === 2 ? "disabled" : ""}></span></td>
+      <td class="num"><button class="btn sm quiet" title="Each step from the customer's price to CML">How it's calculated</button><button class="btn sm quiet" title="How much one thing must change to reach the target">What would it take</button><button class="btn sm quiet icon" title="Duplicate">${A.icon("layers", 13)}</button><button class="btn sm quiet icon" title="Delete">${A.icon("trash", 13)}</button></td></tr>`).join("")}</tbody>
+  </table></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>All offers</h2><span class="note">${PZ.offers.length} offers across ${PR.length} products</span>
+    <div class="tools">${A.seg(["Grouped by product", "Ranked"], 0, "sm")}<select class="select sm inline"><option>Rank by CML %</option></select>${A.seg(["%", "SAR"], 0, "sm")}<button class="btn sm">${A.icon("columns", 13)}Columns <span class="faint">13 of 17</span></button><button class="btn sm">${A.icon("download", 13)}CSV</button></div></div>
+  <div class="tbl-frame"><table class="tbl compact">
+    <thead><tr><th class="pin">Offer</th><th class="num">Customer pays</th><th class="num">Net</th><th class="num">Discount</th><th class="num">COGS</th><th class="num">Marketing</th><th class="num sorted">CML %</th><th class="num">CML</th><th class="num">Cost / order</th><th class="num">ROAS</th><th class="num">For A</th><th class="num">For B</th><th>Each riyal</th><th>Status</th></tr></thead>
+    <tbody>${PZ.offers.map((o, i) => `${i === 0 || PZ.offers[i - 1].product !== o.product ? `<tr class="sub"><td class="pin" style="font-weight:600;color:var(--ink)">${o.product}</td><td colspan="13"></td></tr>` : ""}
+      <tr><td class="pin" style="padding-left:14px">${o.offer}</td><td class="num">${o.pays} SAR</td><td class="num muted">${o.net}</td><td class="num muted">${["0%", "10%", "0%", "11%", "0%", "6%", "33%"][i]}</td><td class="num">${pc(o.cogs)}</td><td class="num">${pc(o.ads)}</td>
+      <td class="num" style="font-weight:600">${pc(o.cml)}</td><td class="num">${o.cmlSar} SAR</td><td class="num">$${o.cpo.toFixed(2)}</td><td class="num">${o.roas.toFixed(2)}×</td><td class="num muted">${needA(o)}</td><td class="num muted">${needB(o)}</td><td>${riyal(o)}</td><td><span class="st3 ${o.status}">${stWord[o.status]}</span></td></tr>`).join("")}</tbody>
+  </table></div>
+  <div class="stack-legend"><span><i style="--c:var(--ink-3)"></i>COGS</span><span><i style="--c:var(--s3)"></i>Ads</span><span><i style="--c:var(--accent)"></i>CML</span><span class="faint">where each riyal of net revenue goes</span></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Offers compared</h2><div class="tools"><select class="select sm inline"><option>CML %</option><option>CML per order</option><option>ROAS</option><option>Cost per order</option></select></div></div>
+  <div class="cmp" style="margin-top:26px">${PZ.offers.map((o, i) => `<span>${o.product} <span class="faint">· ${o.offer}</span></span><span class="tr" style="--c:${o.status === "miss" ? "var(--behind)" : o.status === "B" ? "var(--ahead)" : "var(--ink-2)"}"><u style="width:${o.cml / .5 * 100}%"></u><span class="ln" style="left:${T.A / .5 * 100}%">${i ? "" : "<b>A · 35%</b>"}</span><span class="ln" style="left:${T.B / .5 * 100}%">${i ? "" : "<b>B · 40%</b>"}</span></span><span class="tn">${pc(o.cml)}</span>`).join("")}</div>
+</section>
+`;
+})();
+</script>
+</body>
+</html>

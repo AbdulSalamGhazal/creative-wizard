@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pricing · Plan · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .setupbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .setupbtn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border: 1px solid var(--ink); border-radius: var(--r2); background: var(--raised); font-weight: 500; font-size: 13px; }
+  .live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .inputs { display: flex; flex-wrap: wrap; gap: 16px 30px; align-items: flex-end; padding: 16px 0 18px; border-top: 1px solid var(--ink); }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .hero > div { padding: 22px 32px 24px 0; } .hero > div + div { border-left: 1px solid var(--line); padding-left: 32px; }
+  .hero .k { font: 600 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .hero .v { font: 500 64px/1 var(--serif); letter-spacing: -.03em; margin-top: 12px; font-variant-numeric: lining-nums tabular-nums; }
+  .hero .v small { font: 400 18px var(--sans); color: var(--ink-2); margin-left: 8px; letter-spacing: 0; }
+  .hero .d { margin-top: 12px; color: var(--ink-2); font-size: 13px; display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; }
+  .hero .d b { font: 500 22px/1 var(--serif); color: var(--ink); margin-right: 4px; }
+  .sh { width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+  .mix td { height: 40px; } .mix tr.child td { background: var(--sunk); height: 36px; }
+  .riyal { width: 130px; } .riyal .stack { height: 8px; }
+  .dlg-t td, .dlg-t th { padding-top: 9px; padding-bottom: 9px; }
+  .arrow { color: var(--ink-3); padding: 0 6px; }
+  .scrim { align-items: flex-start; padding-top: 70px; overflow: auto; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } .hero > div + div { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; } .hero .v { font-size: 44px; } }
+</style>
+</head>
+<body data-page="18-pricing-plan">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const F = CW.fmt, PZ = CW.pricing, PL = PZ.plan;
+const pc = (v, d) => (v * 100).toFixed(d == null ? 0 : d) + "%";
+const riyal = (c, a, m) => `<div class="riyal">${A.stack([{ label: "COGS", value: c, color: "var(--ink-3)" }, { label: "Ads", value: a, color: "var(--s3)" }, { label: "CML", value: m, color: "var(--accent)" }])}</div>`;
+// product: [name, share, orders, revenue, adSAR, roas, cogs, ads, cml, units, offers[[name, share|null, ...]]]
+const prods = [
+  ["Smart Burner", .34, 849, 222400, 55600, 4.00, .31, .25, .44, 1070, [["Full price", .55], ["Buy 2, 10% off", .30], ["Gift wrap + mist", .15]]],
+  ["Royal Oud Incense", .28, 699, 128900, 31600, 4.08, .26, .245, .495, 1210, [["Full price", .60], ["3 for 399", .40]]],
+  ["Night Musk", .16, 399, 76100, 27400, 2.78, .28, .36, .36, 399, [["Full price", null]]],
+  ["Hospitality Set", .12, 300, 117100, 26800, 4.37, .37, .23, .40, 300, [["With HOST20", 1]]],
+  ["Linen Mist", .07, 175, 15600, 6700, 2.33, .22, .43, .35, 350, [["Bundle of 2", 1]]],
+];
+const totalShare = prods.reduce((a, p) => a + p[1], 0) + .0;
+const months = [["December 2026", "Dec 12 – 31 · 20 days", 404000, 620000, 25470, 42000, "20 days planned · weekends 1.25× kept"], ["January 2027", "Jan 1 – 12 · 12 days", 242000, "No plan yet", 14010, "No plan yet", "12 days planned · the other 19 stay not planned"]];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Plan</h1><p class="standing">Type a target, get the money: how much revenue to aim for and how much to spend on ads to keep the CML you need. Then commit it to Budget.</p></div>
+  <div class="actions"><button class="btn primary">${A.icon("check", 14)}Commit to Budget</button></div>
+</header>
+
+<div class="setupbar">
+  <span class="label">Open</span>
+  <button class="setupbtn"><span class="live"></span>${PZ.setup.name}<span class="chip accent">Live</span>${A.icon("down", 12)}</button>
+  <span class="label" style="margin-left:8px">Scenarios</span>${PZ.setup.scenarios.map(s => `<a class="tag" href="#">${s}</a>`).join("")}
+  <span class="sp"></span><button class="btn sm">${A.icon("compare", 13)}Compare scenarios</button>
+</div>
+<div class="callout info">${A.icon("edit", 15)}<div class="body"><b>A trial: 3 changes to the live setup that only you see.</b> This plan is worked out with them. Commit to Budget uses the live setup, so apply first if they should count.</div>
+  <div class="row fw" style="gap:6px"><button class="btn sm quiet">${A.icon("undo", 13)}Undo all</button><button class="btn sm">Save as scenario</button><button class="btn sm primary">Apply to live</button></div></div>
+<div class="callout warn" style="margin-top:10px;margin-bottom:18px">${A.icon("alert", 15)}<div class="body"><b>Budget no longer matches this plan.</b> December was committed on Dec 12 with a spend target of $42,000; since then the plan changed (Burner price, the mix). Commit again to update Budget, or leave Budget as it is.</div><a class="btn sm" href="14-budget-plan.html">Open Budget</a></div>
+
+<div class="inputs">
+  <div class="field"><label>Start from</label>${A.seg(["Orders per day", "Revenue target"], 0)}</div>
+  <div class="field"><label>Orders per day</label><span class="unit"><input value="${PL.ordersPerDay}" style="width:64px"><span class="after">placed</span></span></div>
+  <div class="field"><label>CML needed</label><span class="unit"><input value="40" style="width:56px"><span class="after">%</span></span><span class="help">Target B · or type a SAR amount</span></div>
+  <div class="field"><label>Dates</label>${A.dateBtn(PL.dates, "32 days")}</div>
+  <div class="field"><label>Show numbers per</label>${A.seg(["Day", "Week", "Month", "Whole period"], 3)}</div>
+</div>
+
+<div class="hero">
+  <div><div class="k">Revenue target</div><div class="v">${F.num(PL.revenueTarget)}<small>SAR</small></div><div class="d"><span>net of VAT · delivered orders only</span><span class="tn">17,500 a day</span></div></div>
+  <div><div class="k">Spend target</div><div class="v">${F.usd(PL.spendTarget)}</div><div class="d"><span><b>${pc(PL.cml, 1)}</b>CML kept <span class="tone-ahead" style="font-weight:600">+0.2 pts over B</span></span><span class="tn">148,050 SAR · $1,234 a day</span></div></div>
+</div>
+<div class="stats sm">
+  <div class="stat"><div class="k">Orders placed</div><div class="v">${F.num(2496)}</div><div class="d"><span>78 a day</span></div></div>
+  <div class="stat"><div class="k">Delivered orders</div><div class="v">${F.num(1997)}</div><div class="d"><span>80% delivery rate</span></div></div>
+  <div class="stat"><div class="k">Units</div><div class="v">${F.num(3329)}</div><div class="d"><span>delivered</span></div></div>
+  <div class="stat"><div class="k">CML</div><div class="v">${F.num(225100)}<small>SAR</small></div><div class="d"><span>after product cost and ads</span></div></div>
+  <div class="stat"><div class="k">Blended ROAS</div><div class="v">3.78×</div><div class="d"><span class="tn">needs <b style="color:var(--ink)">3.34×</b> for A · <b style="color:var(--ink)">3.76×</b> for B</span></div></div>
+</div>
+
+<section class="sec" style="border-top:0;padding-top:30px">
+  <div class="sec-head"><h2>What will sell</h2><span class="note tn"><b class="tone-behind" style="font-weight:600">${pc(totalShare)} of 100%</b></span>
+    <div class="tools">${A.seg(["Share of orders", "Number of orders"], 0, "sm")}<button class="btn sm">Split evenly</button></div></div>
+  <div class="callout warn" style="margin-bottom:14px">${A.icon("alert", 15)}<div class="body"><b>The products add up to 97%, not 100%.</b> The numbers below are worked out as if the shares were scaled to 100%.</div><button class="btn sm primary">Make it 100%</button><button class="btn sm">Put the 3% in “Other products”</button></div>
+  <div class="tbl-frame"><table class="tbl mix">
+    <thead><tr><th class="pin">Product and offer</th><th class="num">Share</th><th class="num">Orders</th><th class="num">Units</th><th class="num">Revenue</th><th class="num">Ad budget</th><th class="num">Share of ads</th><th class="num">ROAS</th><th class="num">COGS</th><th class="num">Marketing</th><th class="num">CML</th><th>Each riyal</th></tr></thead>
+    <tbody>${prods.map((p, i) => `<tr><td class="pin"><span class="row" style="gap:6px"><span class="faint">${A.icon("down", 13)}</span><b style="font-weight:600">${p[0]}</b></span></td><td class="num"><input class="input sm sh" value="${pc(p[1])}"></td><td class="num">${F.num(p[2])}</td><td class="num">${F.num(p[9])}</td><td class="num">${F.num(p[3])} <span class="faint" style="font-size:11px">SAR</span></td><td class="num">${F.usd(p[4] / 3.75)}</td><td class="num muted">${pc(p[4] / 148100)}</td><td class="num">${p[5].toFixed(2)}×</td><td class="num">${pc(p[6])}</td><td class="num">${pc(p[7], 1)}</td><td class="num" style="font-weight:600">${pc(p[8], 1)}</td><td>${riyal(p[6], p[7], p[8])}</td></tr>` +
+      p[10].map(o => `<tr class="child"><td class="pin muted" style="padding-left:32px">${o[0]}</td><td class="num">${o[1] == null ? `<input class="input sm sh invalid" value="" placeholder="—">` : `<input class="input sm sh" value="${pc(o[1])}">`}</td><td class="num muted">${o[1] == null ? "—" : F.num(Math.round(p[2] * o[1]))}</td><td class="num muted">${o[1] == null ? "—" : F.num(Math.round(p[9] * o[1]))}</td><td class="num muted">${o[1] == null ? "—" : F.num(Math.round(p[3] * o[1] / 100) * 100)}</td><td class="num muted">${o[1] == null ? "—" : F.usd(p[4] * o[1] / 3.75)}</td><td colspan="6">${o[1] == null ? `<span class="err">${A.icon("alert", 12)} Night Musk has a 16% share and its offers have none.</span> <button class="btn sm">Give it all to “Full price”</button>` : ""}</td></tr>`).join("")).join("")}
+      <tr><td class="pin"><span class="row" style="gap:6px"><span style="width:13px"></span>Other products <span class="infotip" title="Sales of products that are not in this setup. Counted in orders and revenue at the brand's average; no ad budget of their own.">i</span></span></td><td class="num"><input class="input sm sh" value="0%"></td><td class="num faint">0</td><td class="num faint">0</td><td class="num faint">0</td><td colspan="7" class="faint" style="font-size:12px">In the last 30 days 4% of orders had none of these five products.</td></tr>
+    </tbody>
+    <tfoot><tr><td class="pin">Whole plan · 32 days</td><td class="num tone-behind">${pc(totalShare)}</td><td class="num">${F.num(2496)}</td><td class="num">${F.num(3329)}</td><td class="num">${F.num(560000)} SAR</td><td class="num">${F.usd(39480)}</td><td class="num">100%</td><td class="num">3.78×</td><td class="num">29.4%</td><td class="num">26.4%</td><td class="num">${pc(PL.cml, 1)}</td><td>${riyal(.294, .264, .402)}</td></tr></tfoot>
+  </table></div>
+  <div class="stack-legend"><span><i style="--c:var(--ink-3)"></i>COGS</span><span><i style="--c:var(--s3)"></i>Ads</span><span><i style="--c:var(--accent)"></i>CML</span><span class="faint">where each riyal of net revenue goes</span></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>Units to have in stock</h2><span class="note">delivered units by product, for the 32 days</span></div>
+  ${A.hbars(prods.map(p => ({ label: p[0], value: p[9], note: Math.round(p[9] / 32) + " a day" })), { fmt: F.num })}
+</section>
+
+<div class="scrim" role="dialog" aria-modal="true" aria-label="Commit to Budget">
+  <div class="dialog" style="width:min(760px,calc(100vw - 32px))">
+    <header><h3>Commit to Budget</h3><p>Writes this plan's two targets into Budget, month by month, on the plan's own days. After this, Budget is where they are changed.</p></header>
+    <div class="body">
+      <table class="tbl dlg-t">
+        <thead><tr><th>Month</th><th class="num">Revenue target</th><th class="num">Spend</th><th>Days</th></tr></thead>
+        <tbody>${months.map(m => `<tr><td><b style="font-weight:600">${m[0]}</b><br><span class="faint" style="font-size:12px">${m[1]}</span></td>
+          <td class="num"><span class="faint">${typeof m[3] === "number" ? F.num(m[3]) : m[3]}</span><span class="arrow">→</span><b style="font-weight:600">${F.num(m[2])} SAR</b></td>
+          <td class="num"><span class="faint">${typeof m[5] === "number" ? F.usd(m[5]) : m[5]}</span><span class="arrow">→</span><b style="font-weight:600">${F.usd(m[4])}</b></td>
+          <td class="muted" style="white-space:normal;font-size:12px;max-width:190px">${m[6]}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td>Both months</td><td class="num">${F.num(646000)} SAR</td><td class="num">${F.usd(39480)}</td><td class="muted" style="font-weight:400;font-size:12px">32 days</td></tr></tfoot>
+      </table>
+      <div class="callout warn">${A.icon("alert", 15)}<div style="flex:1;min-width:0"><b>December's plan gets smaller: $42,000 → $25,470.</b> Dec 1–11 are outside this plan and become “not planned”; the days already passed inside it (Dec 12–24) keep the plan they had. Each platform keeps its share, the reserve its 6%.</div></div>
+      <div class="field"><label>Split by days</label><div class="row fw" style="gap:18px"><span class="check radio on"><i></i>Keep Budget's curve inside the plan's days</span><span class="check radio"><i></i>Spread evenly</span></div></div>
+      <div class="field"><label>Note for the Budget history</label><input class="input" value="From Pricing · Live · Winter 2026: Burner at 299, new mix"></div>
+    </div>
+    <footer><span class="reason">${A.icon("info", 12)}Budget keeps the old plan in its history; it can be restored there.</span><span class="sp"></span><button class="btn quiet">Cancel</button><button class="btn primary">Commit 2 months to Budget</button></footer>
+  </div>
+</div>`;
+})();
+</script>
+</body>
+</html>

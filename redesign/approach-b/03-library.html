@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  #frame { flex: 1; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 1px; background: var(--line); }
+  #frame > * { background: var(--s1); min-height: 0; min-width: 0; }
+  #side { overflow: auto; display: flex; flex-direction: column; }
+  #side .sec { padding: 8px 10px; border-bottom: 1px solid var(--line); display: grid; gap: 5px; }
+  #side .sec > .lbl { display: flex; justify-content: space-between; }
+  #side .opts { display: grid; gap: 4px; }
+  #side .opts .check { justify-content: flex-start; }
+  #side .opts .check .n { margin-left: auto; font: 10.5px var(--f-mono); color: var(--ink-3); }
+  #side .pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  #side .pill { height: 20px; padding: 0 6px; font: 11px var(--f-mono); border: 1px solid var(--line-2); background: var(--bg); color: var(--ink-2); border-radius: var(--r2); display: inline-flex; align-items: center; gap: 4px; }
+  #side .pill.on { border-color: var(--acc); color: var(--acc); background: var(--acc-soft); }
+  #right { display: flex; flex-direction: column; }
+  #right .tbl-wrap { flex: 1; min-height: 0; }
+  .cov { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  .cov > div { background: var(--s1); padding: 6px 10px 8px; min-width: 0; }
+  .cov .row { display: flex; gap: 2px; align-items: flex-end; height: 26px; margin-top: 4px; }
+  .cov .row i { flex: 1; background: var(--line-2); position: relative; min-height: 2px; }
+  .cov .row i.gap { background: var(--behind); }
+  .cov .tags { display: flex; gap: 2px; font: 9.5px var(--f-mono); color: var(--ink-3); margin-top: 2px; }
+  .cov .tags span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+  .cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 8px 10px; }
+  .card { border: 1px solid var(--line-2); background: var(--bg); min-width: 0; }
+  .card.new { border-style: dashed; border-color: var(--ahead); }
+  .card.terminated { opacity: .45; }
+  .card .pic { height: 54px; background: linear-gradient(135deg, var(--s3), var(--line-2)); display: flex; align-items: flex-start; justify-content: space-between; padding: 4px; }
+  .card .bd { padding: 5px 6px; display: grid; gap: 2px; font-size: 11px; }
+  .card .bd b { font: 500 11.5px var(--f-mono); }
+  .angs { display: inline-flex; gap: 3px; }
+  @media (max-width: 900px) { #frame { grid-template-columns: 1fr; } .cards { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body data-page="03-library">
+<main id="main" class="fixed"></main>
+<script>
+{
+const r = CW.rng(11);
+const rows = CW.creatives.map(c => ({ ...c, s7: c.status === "active" || c.status === "new" ? c.spend * (0.18 + r() * 0.1) : 0, life: c.spend * (1.6 + r() * 2.4) }));
+const cols = [
+  { k: "name", t: `Name`, pin: true, f: (v, c) => `<span class="nm"><i class="dot ${c.status}"></i><a class="lnk" href="05-creative.html">${v}</a></span>` },
+  { k: "product", t: "Product" },
+  { k: "type", t: "Type", f: v => `<span style="display:inline-flex;gap:5px;align-items:center">${B.ico(v === "video" ? "play" : v === "image" ? "img" : "grid")}${v}</span>` },
+  { k: "status", t: "Status", f: v => B.status(v) },
+  { k: "priority", t: "Pri.", f: v => B.stars(v) },
+  { k: "stage", t: "Stage" },
+  { k: "launch", t: "Launch date", sorted: "↓", cls: "mono dim" },
+  { k: "s7", t: "Spend · last 7d", num: true, bar: true, f: v => v ? B.usd(v) : `<span class="dim3">—</span>` },
+  { k: "life", t: "Lifetime spend", num: true, f: v => B.usd(v) },
+  { k: "angles", t: "Angles", f: v => `<span class="angs">${v.map(a => B.chip(a, "plain")).join("")}</span>` },
+];
+const count = s => CW.creatives.filter(c => c.status === s).length;
+const statusKpis = `<div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr)) 1.4fr">${["new", "active", "paused", "terminated"].map((s, i) => `<button class="kpi sm ${i === 1 ? "on" : ""}" title="Click to filter"><div class="kpi-l"><span class="lbl">${B.status(s)}</span>${i === 1 ? `<span class="chip acc">filtered</span>` : ""}</div><div class="kpi-v">${[14, 61, 22, 26][i]}</div></button>`).join("")}<div class="kpi sm"><div class="kpi-l"><span class="lbl">Showing</span></div><div class="kpi-v">12 <small>of 123 creatives · latest launched first</small></div></div></div>`;
+const covBlock = (title, items, gapIdx) => { const mx = Math.max(...items.map(i => i[1])); return `<div><div class="lbl" style="display:flex;justify-content:space-between"><span>${title}</span><span class="behind" style="text-transform:none;letter-spacing:0">${gapIdx.length ? gapIdx.map(i => items[i][0] + " " + items[i][1]).join(" · ") : ""}</span></div><div class="row">${items.map((it, i) => `<i class="${gapIdx.includes(i) ? "gap" : ""}" style="height:${Math.max(6, it[1] / mx * 100)}%" title="${it[0]}: ${it[1]} creatives"></i>`).join("")}</div><div class="tags">${items.map(it => `<span>${it[0]} ${it[1]}</span>`).join("")}</div></div>`; };
+const cov = `<div class="cov">${covBlock("Coverage · by angle", [["Gift", 24], ["Hospit.", 18], ["Long-l.", 21], ["Price", 16], ["Unbox", 19], ["Ramadan", 12], ["B/A", 9], ["Founder", 4]], [7])}${covBlock("By stage", [["Awareness", 52], ["Activation", 58], ["Retargeting", 13]], [2])}${covBlock(`By type <a class="acc" href="09-breakdown.html" style="text-transform:none;letter-spacing:0;margin-left:8px">open Breakdown →</a>`, [["Video", 84], ["Image", 27], ["Slides", 12]], [])}</div>`;
+
+const opt = (l, on, n) => `<label class="check ${on ? "on" : ""}"><i></i>${l}<span class="n">${n}</span></label>`;
+const side = `<aside id="side">
+  <header class="pane-h"><span class="lbl">Saved views</span><span class="tools"><button class="btn sm quiet" title="Save the current dates, search, filters, columns and sorting">${B.ico("save")} Save current</button></span></header>
+  <div>
+    <div class="mi on">${B.ico("star")}<span>Active, by launch</span><span class="r">default</span></div>
+    <div class="mi"><span style="width:14px"></span><span>No thumbnail</span><span class="r" title="Make default · delete (8 seconds to undo)">☆ default · ×</span></div>
+    <div class="mi"><span style="width:14px"></span><span>Retargeting gaps</span><span class="r" title="Make default · delete (8 seconds to undo)">☆ default · ×</span></div>
+    <div class="toast" style="margin:6px 8px;width:auto"><span class="t">View “TikTok tests” deleted<small>undo within 8 s</small></span><button class="btn sm">${B.ico("undo")} Undo</button></div>
+  </div>
+  <header class="pane-h" style="border-top:1px solid var(--line)"><span class="lbl">Filters</span><span class="meta">3 active</span><span class="tools"><button class="btn sm quiet">Clear</button><button class="btn sm icon quiet" title="Close the panel">${B.ico("x")}</button></span></header>
+  <div class="sec"><span class="lbl">Product <span>multi</span></span><span class="input" style="display:flex;align-items:center;gap:6px;color:var(--ink-3)">${B.ico("search")} search products…</span><div class="opts">${CW.products.map((p, i) => opt(p.name, i < 2, p.creatives)).join("")}</div></div>
+  <div class="sec"><span class="lbl">Status</span><div class="pills">${["new", "active", "paused", "terminated"].map((s, i) => `<span class="pill ${i === 1 ? "on" : ""}"><i class="dot ${s}"></i>${s}</span>`).join("")}</div></div>
+  <div class="sec"><span class="lbl">Type</span><div class="pills">${["video", "image", "slides"].map(s => `<span class="pill">${s}</span>`).join("")}</div></div>
+  <div class="sec"><span class="lbl">Angle <span>multi</span></span><span class="input focus" style="display:flex;align-items:center;gap:6px">${B.ico("search")} gi<i style="width:6px;height:13px;background:var(--acc)"></i></span><div class="opts">${opt("Gift", false, 24)}</div></div>
+  <div class="sec"><span class="lbl">Priority</span><div class="pills">${[3, 2, 1].map(n => `<span class="pill">${B.stars(n)}</span>`).join("")}</div></div>
+  <div class="sec"><span class="lbl">Stage</span><div class="pills">${CW.stages.map(s => `<span class="pill">${s}</span>`).join("")}</div></div>
+  <div class="sec"><span class="lbl">Platform <span class="dim3" style="text-transform:none;letter-spacing:0">numbers follow it</span></span><div class="pills">${CW.platforms.map((p, i) => `<span class="pill ${i === 2 ? "on" : ""}">${B.plat(p.key, i !== 2)} ${p.label}</span>`).join("")}</div><span class="why">Every creative stays listed; one that did not spend there shows no spend.</span></div>
+</aside>`;
+
+const cards = `<div class="cards">${[rows[5], rows[0], rows[1], rows[6], rows[4], rows[7]].map(c => `<a class="card ${c.status}" href="05-creative.html"><div class="pic">${B.chip(c.type)}${B.status(c.status)}</div><div class="bd"><b class="trunc">${c.name}</b><span class="dim trunc">${c.product}</span><span class="angs">${c.angles.slice(0, 2).map(a => B.chip(a, "plain")).join("")}</span><span class="mono dim3" style="display:flex;justify-content:space-between"><span>${c.launch}</span><span>${B.usd(c.life)}</span></span></div></a>`).join("")}</div>`;
+
+document.getElementById("main").innerHTML = `
+<div class="toolbar">
+  <span class="page-t">LIBRARY</span>
+  <span class="input focus" style="display:inline-flex;align-items:center;gap:6px;width:190px">${B.ico("search")} <span class="dim3">name, angle or note…</span></span>
+  ${B.seg([`${B.ico("menu")} List`, `${B.ico("grid")} Cards`], 0)}
+  <span class="select" title="Sort the list and the cards">Newest launch</span>
+  <span class="sp"></span>
+  <a class="btn quiet" href="#" title="Add, rename, archive products">Products <span class="kbd">5</span></a>
+  <a class="btn quiet" href="#" title="Add, rename, delete angles">Angles <span class="kbd">8</span></a>
+  <span class="sep"></span>
+  <button class="btn">${B.ico("cols")} Columns <span class="kbd">10/17</span></button>
+  <button class="btn" title="Download the full list as CSV">${B.ico("down")} CSV</button>
+  <a class="btn" href="#" title="Template → upload CSV or Excel → check every row">${B.ico("up")} Add many</a>
+  <a class="btn primary" href="#">${B.ico("plus")} Add creative <span class="kbd">N</span></a>
+</div>
+<div class="toolbar">
+  <span class="qbar" style="flex:1"><span class="mono dim3">›</span>${B.tok("product", "Royal Oud Incense, Smart Burner")}${B.tok("status", "active")}${B.tok("platform", "tiktok")}<i class="caret"></i></span>
+  <button class="btn" style="box-shadow:inset 0 -2px 0 var(--acc)">${B.ico("filter")} Filters <span class="kbd">3</span></button>
+  <button class="btn quiet" title="Clears the filters; keeps search and platform">Clear</button>
+</div>
+${statusKpis}${cov}
+<div id="frame">${side}<div id="right">
+  <div class="tbl-wrap">${B.table(cols, rows, { rowCls: (c, i) => (c.status === "terminated" ? "faded" : "") + (i === 0 ? " sel" : "") })}</div>
+  <header class="pane-h" style="border-top:1px solid var(--line)"><span class="lbl">Cards view</span><span class="meta">the same list as thumbnails · dashed = new · faded = terminated</span><span class="tools"><button class="btn sm quiet">${B.ico("grid")} Switch to cards</button></span></header>
+  ${cards}
+  <div class="pager"><span>12 of 123 creatives</span><span>↵ open · J K next / previous in this order</span><span class="sp"></span><span>spend follows platform: TikTok</span></div>
+</div></div>`;
+}
+</script>
+</body>
+</html>

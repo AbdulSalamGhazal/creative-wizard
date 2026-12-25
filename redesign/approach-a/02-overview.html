@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ads overview · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .flow td .arrow { color: var(--ink-3); margin: 0 6px; }
+  .lbl { font: 600 10.5px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .lbl.drop { color: var(--bad); } .lbl.watch { color: var(--warn); } .lbl.gone, .lbl.low { color: var(--ink-3); } .lbl.new { color: var(--ahead); } .lbl.stable { color: var(--ink-2); }
+  .counts { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+  .counts b { font: 500 17px var(--serif); color: var(--ink); margin-right: 4px; }
+  .legend-toggles { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+</style>
+</head>
+<body data-page="02-overview">
+<div class="wrap" id="page"></div>
+<script>
+const F = CW.fmt, O = CW.overview, PL = CW.platforms.slice(0, 4);
+const fmtK = (k, v) => k === "usd" ? F.usd(v) : k === "usd2" ? F.usd(v, 2) : k === "x" ? F.x(v) : F.num(v);
+const lblCls = { "Big drop": "drop", Watch: "watch", Gone: "gone", New: "new", Stable: "stable", "Low spend": "low" };
+const topC = CW.creatives.filter(c => c.spend >= 300).sort((a, b) => b.roas - a.roas).slice(0, 10);
+const typeMix = [["Overall", [62, 21, 17]], ["Instagram", [58, 22, 20]], ["Facebook", [41, 38, 21]], ["TikTok", [88, 4, 8]], ["Snapchat", [70, 12, 18]]];
+const rateMix = [["Overall", [52, 27, 13, 8]], ["Instagram", [49, 30, 14, 7]], ["Facebook", [38, 31, 24, 7]], ["TikTok", [63, 24, 6, 7]], ["Snapchat", [22, 35, 28, 15]]];
+const rc = ["var(--good)", "var(--warn)", "var(--bad)", "var(--line-2)"], tc = ["var(--s1)", "var(--s3)", "var(--s4)"];
+const flow = [["instagram", [3, 2], [14, 17], [6, 5], [9, 10], 21], ["facebook", [2, 1], [11, 12], [7, 8], [10, 11], 24], ["tiktok", [5, 3], [16, 19], [4, 4], [6, 7], 19], ["snapchat", [1, 1], [6, 5], [5, 6], [8, 9], 38]];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Ads overview</h1><p class="standing">Last 30 days against the 30 before. Spend is up 8%, ROAS down 3%; one big drop and two items to watch.</p></div>
+</header>
+${A.toolbar({ google: true, filters: 2, tags: [["Product", "Smart Burner"], ["Type", "Video"]], excluded: false })}
+
+<div class="stats">
+  ${O.kpis.map((k, i) => `<button class="stat${i === 0 ? " on" : ""}" style="text-align:left;background:none;border-top:0;border-bottom:0;border-left:0;cursor:pointer" title="Draw ${k.label} on the chart">
+    <div class="k">${k.label}</div><div class="v">${fmtK(k.fmt, k.value)}</div>
+    <div class="d">${A.delta(k.delta, { good: k.key === "cpa" ? false : k.key === "spend" ? null : true })}<span class="faint">vs previous 30 days</span></div>
+    <div class="split">${PL.map((p, j) => `<div><span>${p.short}</span><u style="--c:var(--p-${p.key});width:${k.by[j] / Math.max(...k.by) * 100}%"></u><span>${fmtK(k.fmt === "usd" ? "usd" : k.fmt, k.by[j])}</span></div>`).join("")}</div>
+  </button>`).join("")}
+</div>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Spend, day by day</span><span class="note">one line for each platform · click a number above to change it</span>
+    <div class="tools">${A.switchEl("Combine platforms", false)}${A.switchEl("Smooth (7-day)", false)}<button class="btn sm quiet">Full range</button><button class="btn icon sm" title="Full screen">${A.icon("expand", 14)}</button></div></div>
+  <div id="ch1"></div>
+  <div class="legend-toggles">${PL.map(p => A.check(A.plat(p.key), true)).join("")}${A.check(A.plat("google"), false)}<span class="faint">Click a label to hide it, double-click to show only that line</span></div>
+</section>
+
+<div class="grid">
+  <section class="sec c4"><div class="sec-head"><span class="sec-label">Where the spend goes · product</span></div>
+    ${A.hbars(CW.products.map((p, i) => ({ label: p.name, value: [9800, 11900, 5400, 3300, 1080][i], note: ["31%", "38%", "17%", "10%", "3%"][i], color: "var(--s" + (i + 1) + ")" })), { fmt: F.usd })}</section>
+  <section class="sec c4 ruled-l"><div class="sec-head"><span class="sec-label">Type</span></div>
+    <div class="stackrows">${typeMix.map(r => `<span class="${r[0] === "Overall" ? "" : "muted"}">${r[0]}</span>${A.stack(r[1].map((v, i) => ({ label: ["Video", "Image", "Slides"][i], value: v, color: tc[i] })))}`).join("")}</div>
+    <div class="stack-legend">${["Video 62%", "Image 21%", "Slides 17%"].map((t, i) => `<span><i style="--c:${tc[i]}"></i>${t}</span>`).join("")}</div></section>
+  <section class="sec c4 ruled-l"><div class="sec-head"><span class="sec-label">Top 8 angles by spend</span></div>
+    ${A.hbars(CW.angles.map((a, i) => ({ label: a, value: [7400, 6100, 5200, 4300, 3900, 2100, 1600, 880][i] })), { fmt: F.usd })}</section>
+</div>
+
+<section class="sec">
+  <div class="sec-head"><span class="sec-label">Funnel rates</span><span class="note">Google is left out: it doesn't report these steps</span><div class="tools"><a class="link muted" href="08-funnel.html" style="font-size:12px">Funnel →</a></div></div>
+  <div class="stats sm" style="border-top-color:var(--line)">${O.rates.map((r, i) => `<div class="stat"><div class="k">${r[0]}${r[0] === "VOC" ? ` <span class="infotip" title="Landing page views out of clicks">i</span>` : ""}</div><div class="v">${r[1]} <span style="margin-left:8px">${A.spark(CW.series(40 + i, 30, 10, r[3] ? .08 : -.05, .12), { w: 96, h: 26 })}</span></div><div class="d"><span class="delta ${(r[0] === "CPM" ? !r[3] : r[3]) ? "good" : "bad"}">${r[2].startsWith("+") ? "▲" : "▼"} ${r[2].slice(1)}</span></div></div>`).join("")}</div>
+</section>
+
+<section class="sec">
+  <div class="sec-head"><h2>What changed</h2><span class="note">against the previous 30 days, worst first</span>
+    <div class="tools">${A.seg(["Platform", "Campaign", "Ad set", "Creative", "All"], 4, "sm")}<select class="select sm inline"><option>Sort: worst first</option><option>Sort: spend moved most</option></select></div></div>
+  <div class="counts" style="margin-bottom:14px"><span><b>1</b><span class="lbl drop">big drop</span></span><span><b>2</b><span class="lbl watch">to watch</span></span><span><b>1</b><span class="lbl gone">gone</span></span><span><b>1</b><span class="lbl new">new</span></span><span><b>14</b><span class="lbl stable">stable</span></span><span><b>4</b><span class="lbl low">low spend</span></span></div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th>Label</th><th class="pin">Item</th><th>Kind</th><th>Product / network</th><th class="num">Spend</th><th class="num">Share</th><th class="num">ROAS</th><th class="num">CPA</th><th class="num">CTR</th><th class="num">CvR</th><th>Cause</th></tr></thead>
+    <tbody>${O.changed.map((c, i) => `<tr><td><span class="lbl ${lblCls[c.label]}">${c.label}</span></td><td class="pin"><a class="name link" href="${c.kind === "Creative" ? "05-creative.html" : "#"}">${c.item}</a></td><td class="muted">${c.kind}</td><td class="muted">${["Night Musk", "Snapchat", "Meta", "Royal Oud Incense", "Linen Mist", "TikTok"][i]}</td>
+      <td class="num">${c.spend ? F.usd(c.spend) : "—"} ${i < 3 ? A.delta([.04, -.12, .09][i]) : ""}</td><td class="num">${c.share}</td><td class="num ${c.cause === "ROAS" ? "" : ""}">${c.cause === "ROAS" ? `<b style="color:var(--bad);font-weight:600">${c.roas}</b>` : c.roas}</td>
+      <td class="num">${["$27.90 ▲38%", "$31.50 ▲19%", "$11.70 ▲6%", "—", "$7.90", "$15.20 ▼1%"][i]}</td><td class="num">${["1.0% ▼12%", "0.9% ▼8%", c.cause.startsWith("CTR") ? `<b style="color:var(--bad);font-weight:600">1.2% ▼31%</b>` : "", "—", "2.4%", "2.4% ▲3%"][i]}</td><td class="num">${["2.1% ▼29%", "1.4% ▼11%", "3.3% ▲2%", "—", "3.9%", "3.6% ▲1%"][i]}</td><td class="muted">${c.cause}</td></tr>`).join("")}</tbody>
+  </table></div>
+  <div class="tbl-meta"><span>Showing the 10 worst of 23</span><a class="link">Show all 23</a><span class="sp"></span><span class="faint">Watch = ROAS, CPA, CTR or CvR at least 25% worse · big drop = 50% · under $150 in both periods never warns</span></div>
+</section>
+
+<div class="grid">
+  <section class="sec c7">
+    <div class="sec-head"><span class="sec-label">Status flow</span><span class="note">creatives at the start of the period → now</span></div>
+    <div class="tbl-frame"><table class="tbl compact flow">
+      <thead><tr><th class="pin">Platform</th><th class="num">New</th><th class="num">Active</th><th class="num">Paused</th><th class="num">Terminated</th><th class="num">Never ran</th><th>Now</th></tr></thead>
+      <tbody>${flow.map(f => `<tr><td class="pin">${A.plat(f[0])}</td>${[1, 2, 3, 4].map(i => `<td class="num">${f[i][0]}<span class="arrow">→</span><b style="font-weight:600">${f[i][1]}</b></td>`).join("")}<td class="num muted">${f[5]}</td>
+        <td style="min-width:120px">${A.stack([{ label: "New", value: f[1][1], color: "var(--ahead)" }, { label: "Active", value: f[2][1], color: "var(--good)" }, { label: "Paused", value: f[3][1], color: "var(--behind)" }, { label: "Terminated", value: f[4][1], color: "var(--line-2)" }])}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <p class="faint" style="font-size:12px;margin-top:8px">Moved in these dates on TikTok: 3 new → active, 1 active → paused, 1 paused → terminated.</p>
+  </section>
+  <section class="sec c5 ruled-l">
+    <div class="sec-head"><span class="sec-label">Spend by rating</span><div class="tools"><select class="select sm inline"><option>Judged on these dates</option><option>These dates + 7 days before</option><option>These dates + 30 days before</option><option>Lifetime</option></select></div></div>
+    <div class="stackrows">${rateMix.map(r => `<span class="${r[0] === "Overall" ? "" : "muted"}">${r[0]}</span>${A.stack(r[1].map((v, i) => ({ label: CW.rates[i], value: v, color: rc[i] })))}`).join("")}</div>
+    <div class="stack-legend">${["Good 52%", "Decent 27%", "Bad 13%", "Not rated 8%"].map((t, i) => `<span><i style="--c:${rc[i]}"></i>${t}</span>`).join("")}</div>
+  </section>
+</div>
+
+<section class="sec">
+  <div class="sec-head"><h2>Top creatives</h2><span class="note">spent $300 or more</span>
+    <div class="tools"><span class="muted" style="font-size:12px">Ranked by</span>${A.seg(["Spend", "CPM", "CTR", "VOC", "CvR", "ROAS"], 5, "sm")}<button class="btn sm">${A.icon("columns", 13)}Columns <span class="faint">10 of 23</span></button></div></div>
+  <div class="tbl-frame"><table class="tbl">
+    <thead><tr><th class="num" style="width:28px">#</th><th class="pin">Creative</th><th>Product</th><th>Status</th><th class="num">Spend</th><th class="num">CPM</th><th class="num">CTR</th><th class="num">VOC</th><th class="num">CvR</th><th class="num">CPA</th><th class="num sorted">ROAS</th><th>Trend</th></tr></thead>
+    <tbody>${topC.map((c, i) => { const m = A.platMetrics(c, "total"); return `<tr><td class="num faint serif" style="font-style:italic">${i + 1}</td><td class="pin"><span class="row" style="gap:10px">${A.thumb(c.type, i)}<a class="name" href="05-creative.html">${c.name}</a></span></td><td class="muted">${c.product}</td><td>${A.status(c.status)}</td>
+      <td class="num">${F.usd(m.spend)}</td><td class="num">${F.usd(m.cpm, 2)}</td><td class="num">${F.pct(m.ctr, 2)}</td><td class="num">${F.pct(m.voc, 0)}</td><td class="num">${F.pct(m.cvr)}</td><td class="num">${F.usd(m.cpa, 2)}</td><td class="num"><b style="font-weight:600">${F.x(m.roas)}</b></td><td>${A.spark(CW.series(i * 7 + 3, 30, 4, (i % 3 - 1) * .04, .15))}</td></tr>`; }).join("")}</tbody>
+  </table></div>
+</section>`;
+
+const lab = CW.days(30, "2026-12-24");
+A.chart("#ch1", w => A.line({ w, h: w < 520 ? 230 : 300, labels: lab, fmt: v => "$" + A.short(v),
+  series: PL.map((p, i) => ({ name: p.label, color: `var(--p-${p.key})`, data: CW.series(11 + i * 5, 30, [250, 180, 400, 90][i], [1.5, .4, 3.2, -.6][i], .18) })),
+  notes: [{ i: 16, text: "Burner price 279 → 299" }] }));
+</script>
+</body>
+</html>

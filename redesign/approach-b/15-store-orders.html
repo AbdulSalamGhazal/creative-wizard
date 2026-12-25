@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store · Orders · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  #frame { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 1px; background: var(--line); }
+  #frame > * { background: var(--s1); min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  #frame .tbl-wrap { flex: 1; }
+  #insp { overflow: auto; }
+  .li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 12px; padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 12.5px; align-items: baseline; }
+  .li .ar { font-size: 13.5px; }
+  .li s { color: var(--ink-3); font: 11px var(--f-mono); }
+  .salla { display: inline-flex; align-items: center; gap: 6px; font: 11.5px var(--f-mono); color: var(--ink-2); }
+  .salla i { width: 7px; height: 7px; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
+  @media (max-width: 760px) { #frame { display: block; } #frame .tbl-wrap { max-height: 46vh; } }
+</style>
+</head>
+<body data-page="15-store-orders" data-range="Last 7 days">
+<main id="main" class="fixed"></main>
+<script>
+{
+const ST = { "In progress": "ahead", "Awaiting payment": "warn", "On the way": "acc", "Delivered": "good", "Cancelled": "bad", "Refunded": "bad" };
+const table = B.table([
+  { k: "no", t: "Order", pin: true, f: v => `<a class="lnk mono" href="#">${v}</a>` },
+  { k: "at", t: "Date · time", sorted: "↓", f: v => `<span class="mono dim">${v.slice(5)}</span>` },
+  { k: "total", t: "Total · SAR", num: true, bar: true, f: v => B.num(v) },
+  { k: "items", t: "Products", f: v => `<span dir="auto" class="ar" style="display:inline-block;max-width:270px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">${v}</span>` },
+  { k: "status", t: "Status", f: v => B.chip(v, ST[v]) },
+  { k: "pay", t: "Payment", f: (v, r) => r.cod ? `${v} ${B.chip("COD", "warn")}` : v },
+  { k: "city", t: "City", f: v => `<span dir="auto" class="ar">${v}</span>` },
+  { k: "coupon", t: "Coupon", f: v => v === "—" ? `<span class="dim3">—</span>` : `<span class="mono">${v}</span>` },
+  { k: "utm", t: "UTM source", f: v => v === "—" ? `<span class="dim3">no UTM</span>` : `<span class="mono">${v}</span>` },
+  { k: "channel", t: "Channel" },
+], CW.orders, { rowCls: (r, i) => i === 0 ? "sel" : "" });
+
+const lines = [["بخور العود الملكي", "OUD-ROYAL-50", 2, 149, 134, 38], ["معطر المفارش", "MST-LINEN-250", 1, 69, 62, 17]];
+const insp = `<aside id="insp">
+  <div class="pane-h"><span class="lbl">Order #48213</span><span class="meta">Dec 24, 21:42</span><span class="tools">${B.chip("In progress", "ahead")}<button class="btn sm quiet icon" title="Previous order">${B.ico("u")}</button><button class="btn sm quiet icon" title="Next order">${B.ico("d")}</button><button class="btn sm quiet icon" title="Close · esc">${B.ico("x")}</button></span></div>
+  <div class="lbl" style="padding:8px 10px 4px">Products</div>
+  ${lines.map(l => `<div class="li"><span dir="auto" class="ar">${l[0]}</span><span class="mono dim">× ${l[2]}</span><span class="mono">${B.num(l[4] * l[2])}</span><span class="mono dim3" style="font-size:11px">${l[1]}</span><span></span><span><s>${B.num(l[3] * l[2])}</s></span></div>`).join("")}
+  <div class="pane-b"><dl class="kv">
+    <dt>Products</dt><dd>330</dd><dt>Coupon WELCOME10</dt><dd class="behind">−33</dd><dt>Shipping</dt><dd>25</dd><dt>COD fee</dt><dd class="dim3">0</dd><dt>VAT 15% · included</dt><dd class="dim">58</dd>
+    <dt style="color:var(--ink)">Total paid</dt><dd style="font-size:16px;font-weight:500">448 SAR</dd>
+    <dt>Product cost</dt><dd>93</dd><dt>Gross profit</dt><dd class="good">239 <span class="dim3">· 61%</span></dd></dl></div>
+  <div class="pane-h" style="border-top:1px solid var(--line)"><span class="lbl">Customer and delivery</span></div>
+  <div class="pane-b"><dl class="kv">
+    <dt>Customer</dt><dd style="font-family:var(--f-ui)">Customer A <span class="dim3 mono">· +966 5• ••• ••12</span></dd>
+    <dt>City</dt><dd dir="auto" style="font-family:var(--f-ar);font-size:13.5px">الرياض</dd><dt>Payment</dt><dd>Mada · prepaid</dd><dt>Coupon</dt><dd>WELCOME10</dd>
+    <dt>Shipping</dt><dd>SMSA · <a class="acc" href="#">SM2291847 ↗</a></dd><dt>Delivered</dt><dd class="dim3">not yet</dd>
+    <dt>UTM source</dt><dd>tiktok ${B.plat("tiktok")}</dd><dt>Channel</dt><dd>Website</dd><dt>Came in by</dt><dd>Salla feed</dd></dl></div>
+  <div class="pane-h" style="border-top:1px solid var(--line)"><span class="lbl">Same customer</span><span class="meta">2 other orders</span></div>
+  <div class="list"><a href="#"><span class="mono">#46102</span><span class="mono dim">Nov 28</span><span class="mono" style="margin-left:auto">298 SAR</span>${B.chip("Delivered", "good")}</a><a href="#"><span class="mono">#44871</span><span class="mono dim">Oct 30</span><span class="mono" style="margin-left:auto">149 SAR</span>${B.chip("Delivered", "good")}</a></div>
+</aside>`;
+
+document.getElementById("main").innerHTML = `
+<div class="toolbar">
+  <span class="page-t">ORDERS</span>
+  <span class="salla" title="Salla connection"><i></i>Salla · last order 4 min ago · 86 today</span>
+  <span class="sep hide-phone"></span>
+  <span class="seg"><button>${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 7 days <span class="mono dim3 hide-phone">Dec 18 – Dec 24</span> ▾</button><button>${B.ico("r")}</button></span>
+  <span class="sp"></span>
+  <button class="btn">${B.ico("cols")}<span class="hide-phone"> Columns <span class="dim3">10 / 31</span></span></button>
+  <button class="btn" title="Download the matching orders, up to 10,000">${B.ico("down")}<span class="hide-phone"> CSV</span></button>
+  <button class="btn primary" title="Upload orders · history, undo, delete, field settings">${B.ico("up")} Upload</button>
+</div>
+<div class="toolbar">
+  <span class="input" style="display:inline-flex;align-items:center;gap:6px;width:250px;max-width:100%;color:var(--ink-3)">${B.ico("search")} <span class="trunc" title="order, customer, phone, email, coupon, tracking">order, customer, phone, coupon…</span></span>
+  <span class="qbar"><span class="mono dim3">›</span>${B.tok("payment", "COD, Mada")}${B.tok("product", "Royal Oud Incense")}<i class="caret"></i><span class="ph hide-phone">utm · channel · coupon · offer · country…</span></span>
+  <button class="btn">${B.ico("filter")} Filters <span class="kbd">2</span></button><button class="btn quiet hide-phone">Clear</button>
+</div>
+<div class="tabsbar">${CW.orderStages.map((s, i) => `<button class="${i === 0 ? "on" : ""}">${s[0]} <span class="n">${B.num(s[1])}</span></button>`).join("")}</div>
+<div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[["Orders", "2,291"], ["Revenue", "739,480 SAR"], ["Average order", "323 SAR"], ["Delivery rate", "85%"]].map(k => `<div class="kpi sm" style="flex-direction:row;align-items:baseline;justify-content:space-between;padding:6px 12px"><span class="lbl">${k[0]}</span><span class="kpi-v">${k[1]}</span></div>`).join("")}</div>
+<div id="frame">
+  <section><div class="tbl-wrap">${table}</div>
+    <div class="pager"><span>2,291 orders · 739,480 SAR</span><span class="hide-phone">sorted over every matching order</span><span class="sp"></span><span class="select" style="height:22px;font-size:11px">50 / page</span><button class="btn sm quiet icon">${B.ico("l")}</button><span>1 / 46</span><button class="btn sm quiet icon">${B.ico("r")}</button></div></section>
+  ${insp}
+</div>`;
+}
+</script>
+</body>
+</html>

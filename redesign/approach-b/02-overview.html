@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+</head>
+<body data-page="02-overview">
+<main id="main"></main>
+<script>
+{
+const o = CW.overview, P4 = CW.platforms.slice(0, 4), PS = P4.map(p => ({ name: p.label, color: B.pc(p.key) }));
+const fmtOf = { usd: B.usd, num: B.num, usd2: v => B.usd(v, 2), x: B.x };
+
+const tool = `<div class="toolbar">
+  <span class="page-t">OVERVIEW</span>
+  <span class="seg"><button title="Step back 30 days">${B.ico("l")}</button><button class="on">${B.ico("cal")} Last 30 days <span class="mono dim3">Nov 25 – Dec 24</span> ▾</button><button title="Step forward 30 days">${B.ico("r")}</button></span>
+  <span class="seg" title="Platforms">${CW.platforms.map((p, i) => `<button class="${i < 4 ? "on" : ""}">${B.plat(p.key, i >= 4)}</button>`).join("")}</span>
+  <span class="qbar"><span class="mono dim3">›</span>${B.tok("product", "Smart Burner +1")}${B.tok("type", "video")}<i class="caret"></i><span class="ph">angle:…</span></span>
+  <button class="btn">${B.ico("filter")} Filters <span class="kbd">2</span></button>
+  <button class="btn quiet">Clear</button>
+  <span class="sep"></span>
+  ${B.sw("Excluded", false)}
+</div>`;
+
+const kpis = `<div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">${o.kpis.map((k, i) => {
+  const t = k.by.reduce((a, b) => a + b, 0), ratio = k.fmt === "x" || k.fmt === "usd2";
+  return `<button class="kpi ${i === 0 ? "on" : ""}" title="Draw ${k.label} on the chart">
+    <div class="kpi-l"><span class="lbl">${k.label}</span>${i === 0 ? `<span class="lbl acc">on chart</span>` : B.spark(CW.series(40 + i, 30, 10, 0.05 * (k.delta > 0 ? 1 : -1), 0.15), { w: 54, h: 14 })}</div>
+    <div class="kpi-v">${fmtOf[k.fmt](k.value)}</div>
+    <div class="kpi-s">${B.delta(k.delta, k.key === "cpa")}<span class="dim3">vs Oct 26 – Nov 24</span></div>
+    ${ratio ? `<div class="split-legend" style="margin-top:6px">${P4.map((p, j) => `<span>${B.plat(p.key)} <b>${fmtOf[k.fmt](k.by[j])}</b></span>`).join("")}</div>`
+      : B.stack(P4.map((p, j) => [k.by[j], B.pc(p.key), p.label]), 5) + `<div class="split-legend">${P4.map((p, j) => `<span>${p.short} <b>${Math.round(k.by[j] / t * 100)}%</b></span>`).join("")}</div>`}
+  </button>`; }).join("")}</div>`;
+
+const rates = `<div class="kpis one" style="grid-template-columns:1fr 1fr;border:0;height:100%">${o.rates.map((r, i) => `<div class="kpi sm"><div class="kpi-l"><span class="lbl">${r[0]}</span>${B.spark(CW.series(70 + i, 30, 10, r[3] ? 0.06 : -0.05, 0.12), { w: 70, h: 18, color: "var(--ink-2)" })}</div><div class="kpi-v">${r[1]}</div><div class="kpi-s"><span class="${(i === 0 ? !r[2].startsWith("+") : r[3]) ? "good" : "bad"}">${r[2]}</span></div></div>`).join("")}</div>
+  <div class="mono dim3" style="font-size:11px;padding:6px 10px;border-top:1px solid var(--line)">Google is left out: it does not report these steps.</div>`;
+
+const prodSpend = CW.products.map((p, i) => [p.name, [9870, 8420, 6110, 4020, 3060][i], `var(--c${i + 1})`]);
+const types = [["All", 21400, 5900, 4180], ["IG", 5300, 1640, 1080], ["FB", 3300, 1420, 910], ["TT", 11600, 1100, 610], ["SC", 1200, 740, 540]];
+const TC = ["var(--c2)", "var(--c3)", "var(--c6)"];
+const where = `<div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  ${B.pane("Spend · by product", B.stack(prodSpend.map(p => [p[1], p[2], p[0]]), 12) + `<div style="height:10px"></div>` + B.hbars(prodSpend, { fmt: B.usd }))}
+  ${B.pane("Spend · by type", `<div class="legend" style="margin-bottom:8px">${["Video", "Image", "Slides"].map((t, i) => `<span class="lg"><u style="background:${TC[i]}"></u>${t}</span>`).join("")}</div><div class="hb" style="grid-template-columns:28px 1fr auto">${types.map(t => { const s = t[1] + t[2] + t[3]; return `<span class="mono dim">${t[0]}</span>${B.stack([[t[1], TC[0], "Video"], [t[2], TC[1], "Image"], [t[3], TC[2], "Slides"]], 12)}<span class="v">${Math.round(t[1] / s * 100)}·${Math.round(t[2] / s * 100)}·${Math.round(t[3] / s * 100)}%</span>`; }).join("")}</div>`, { meta: "overall and per platform" })}
+  ${B.pane("Spend · top 8 angles", B.hbars(CW.angles.map((a, i) => [a, [8120, 6240, 5310, 4050, 3180, 2090, 1460, 1030][i]]), { fmt: B.usd, color: "var(--ink-2)" }))}
+</div>`;
+
+const LT = { "Big drop": "bad", "Watch": "warn", "Gone": "", "New": "ahead", "Stable": "good", "Low spend": "" };
+const changed = B.table([
+  { k: "label", t: "Label", f: v => B.chip(v, LT[v]) },
+  { k: "item", t: "Item", pin: true, f: (v, r) => `<span class="nm"><a class="lnk" href="${r.kind === "Creative" ? "05-creative.html" : "#"}" title="Open with the same dates">${v}</a></span>` },
+  { k: "kind", t: "Kind", f: v => `<span class="dim">${v}</span>` },
+  { k: "spend", t: "Spend", num: true, bar: true, f: B.usd },
+  { k: "moved", t: "Spend moved", num: true, sorted: "↓", f: v => v },
+  { k: "roas", t: "ROAS", num: true },
+  { k: "cpa", t: "CPA", num: true },
+  { k: "ctr", t: "CTR", num: true },
+  { k: "cvr", t: "CvR", num: true },
+  { k: "cause", t: "Cause", f: v => v === "—" ? `<span class="dim3">—</span>` : `<span class="behind mono" style="font-size:11.5px">${v}</span>` },
+  { k: "share", t: "Share", num: true },
+], o.changed.map((c, i) => ({ ...c, moved: ["−$1,940", "+$620", "−$310", "−$310", "+$550", "+$240"][i], cpa: ["$27.90 (+48%)", "$31.50 (+21%)", "$11.70 (+6%)", "—", "$8.00", "$15.20 (−1%)"][i], ctr: ["1.0% (−19%)", "0.9% (−8%)", "1.2% (−31%)", "—", "2.4%", "2.5% (+3%)"][i], cvr: ["2.1% (−30%)", "1.4% (−12%)", "3.0% (+4%)", "—", "3.9%", "3.6% (+1%)"][i] })));
+
+const flowRows = P4.map((p, i) => ({ p: p.key, n0: [4, 3, 5, 2][i], n1: [2, 1, 3, 1][i], a0: [18, 14, 21, 6][i], a1: [21, 15, 24, 5][i], pa0: [6, 7, 4, 3][i], pa1: [5, 7, 5, 4][i], t0: [9, 11, 6, 4][i], t1: [10, 12, 6, 5][i], never: [22, 24, 23, 44][i] }));
+const fl = (a, b) => `${a} <span class="dim3">→</span> <b style="font-weight:500">${b}</b> ${b > a ? `<span class="dim3">+${b - a}</span>` : b < a ? `<span class="dim3">−${a - b}</span>` : ""}`;
+const flow = B.table([
+  { k: "p", t: "Platform", pin: true, f: v => `<span class="nm">${B.plat(v)} ${CW.platforms.find(x => x.key === v).label}</span>` },
+  { k: "n0", t: `<i class="dot new"></i> New`, num: true, f: (v, r) => fl(v, r.n1) },
+  { k: "a0", t: `<i class="dot active"></i> Active`, num: true, f: (v, r) => fl(v, r.a1) },
+  { k: "pa0", t: `<i class="dot paused"></i> Paused`, num: true, f: (v, r) => fl(v, r.pa1) },
+  { k: "t0", t: `<i class="dot terminated"></i> Terminated`, num: true, f: (v, r) => fl(v, r.t1) },
+  { k: "never", t: "Never ran", num: true },
+], flowRows);
+
+const RC = ["var(--good)", "var(--ahead)", "var(--bad)", "var(--ink-3)"];
+const rating = [["All", 18900, 7900, 3300, 1380], ["IG", 4900, 2000, 900, 220], ["FB", 2900, 1600, 900, 230], ["TT", 9800, 3000, 300, 210], ["SC", 1300, 1300, 1200, 720]];
+const ratingHtml = `<div class="row wrap" style="justify-content:space-between;margin-bottom:8px"><div class="legend">${CW.rates.map((t, i) => `<span class="lg"><u style="background:${RC[i]}"></u>${t}</span>`).join("")}</div></div>
+  <div class="hb" style="grid-template-columns:28px 1fr auto">${rating.map(t => `<span class="mono dim">${t[0]}</span>${B.stack(t.slice(1).map((v, i) => [v, RC[i], CW.rates[i]]), 12)}<span class="v">${B.usd(t.slice(1).reduce((a, b) => a + b, 0))}</span>`).join("")}</div>
+  <div class="row wrap" style="margin-top:10px"><span class="lbl">Judge each creative on</span>${B.seg(["These dates", "+ 7 days before", "+ 30 days before", "Lifetime"], 0, "sm")}</div>`;
+
+const top = CW.creatives.filter(c => c.spend >= 300).sort((a, b) => b.roas - a.roas).slice(0, 10).map((c, i) => ({ ...c, rank: i + 1, cpm: 5.2 + (i % 4) * 0.7, ctr: 0.026 - i * 0.0015, voc: 0.74 - i * 0.012, cvr: 0.041 - i * 0.0022, tr: CW.series(90 + i, 14, 4, 0.02 * (i < 5 ? 1 : -1), 0.2) }));
+const topT = B.table([
+  { k: "rank", t: "#", num: true },
+  { k: "name", t: "Creative", pin: true, f: (v, r) => `<span class="nm"><span class="thumb">${r.type[0].toUpperCase()}</span><a class="lnk" href="05-creative.html">${v}</a></span>` },
+  { k: "product", t: "Product" },
+  { k: "status", t: "Status", f: B.status },
+  { k: "spend", t: "Spend", num: true, bar: true, f: B.usd },
+  { k: "cpm", t: "CPM", num: true, f: v => B.usd(v, 2) },
+  { k: "ctr", t: "CTR", num: true, f: v => B.pct(v, 2) },
+  { k: "voc", t: "VOC", num: true, f: v => B.pct(v, 0) },
+  { k: "cvr", t: "CvR", num: true, f: v => B.pct(v, 1) },
+  { k: "cpa", t: "CPA", num: true, f: v => B.usd(v, 2) },
+  { k: "roas", t: "ROAS", num: true, sorted: "↓", heat: v => v >= 4.5 ? "h1" : v >= 3.5 ? "h2" : v < 2 ? "h5" : v < 2.6 ? "h4" : "", f: B.x },
+  { k: "tr", t: "Trend", f: v => B.spark(v, { w: 70, h: 14 }) },
+], top);
+
+document.getElementById("main").innerHTML = tool + kpis +
+  `<div class="tiles" style="grid-template-columns:minmax(0,2.4fr) minmax(0,1fr)">
+    ${B.pane("Spend · over time", `<div class="row wrap" style="justify-content:space-between;margin-bottom:6px">${B.legend(PS)}<span class="row">${B.sw("Combine into one line", false)}${B.sw("Smooth · 7-day", false)}</span></div><div id="c-over"></div><div class="mono dim3" style="font-size:11px;margin-top:4px">click a chip or press 1–4 to hide a line · shift-click = only that line · Dec 12 is far above the rest: chart fits normal days <a class="acc" href="#">show full range</a></div>`, { meta: "one line per platform · daily", tools: `<button class="btn sm quiet icon" title="Full screen">${B.ico("max")}</button>` })}
+    ${B.pane("Funnel rates", rates, { flush: true, meta: "vs previous period" })}
+  </div>` + where +
+  `<div class="tiles" style="grid-template-columns:minmax(0,1fr)">
+    ${B.pane("What changed", `<div class="toolbar" style="border-bottom:1px solid var(--line)">${B.seg(["Platform", "Campaign", "Ad set", "Creative"], 3, "sm")}<span class="sep"></span>${B.chip("1 big drop", "bad")}${B.chip("2 to watch", "warn")}${B.chip("1 gone", "")}${B.chip("1 new", "ahead")}${B.chip("1 stable", "good")}${B.chip("0 low spend", "")}<span class="sp"></span><span class="lbl">Sort</span><span class="select">Worst first</span><span class="select">Spend moved most</span></div><div class="tbl-wrap">${changed}</div><div class="pager"><span>10 worst of 37</span><span class="sp"></span><button class="btn sm">Show all 37</button><button class="btn sm quiet">${B.ico("down")} CSV</button></div>`, { flush: true, meta: "against Oct 26 – Nov 24 · watch = ROAS, CPA, CTR or CvR 25% worse · big drop = 50% · under $150 never warns" })}
+  </div>
+  <div class="tiles" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+    ${B.pane("Status flow · creatives", `<div class="tbl-wrap">${flow}</div>`, { flush: true, meta: "start of period → now" })}
+    ${B.pane("Spend by rating", ratingHtml)}
+  </div>
+  <div class="tiles" style="grid-template-columns:minmax(0,1fr)">
+    ${B.pane("Top 10 creatives", `<div class="toolbar"><span class="lbl">Rank by</span>${B.seg(["Spend", "CPM", "CTR", "VOC", "CvR", "ROAS"], 5, "sm")}<span class="mono dim3" style="font-size:11px">only creatives that spent $300 or more</span><span class="sp"></span><button class="btn sm">${B.ico("cols")} Columns <span class="dim3">12 / 25</span></button><button class="btn sm quiet">${B.ico("down")} CSV</button></div><div class="tbl-wrap">${topT}</div>`, { flush: true })}
+  </div>`;
+
+const d = CW.days(30, "2026-12-24");
+B.draw("c-over", w => B.line({ w, h: 260, labels: d, cross: 21, fmt: v => "$" + B.k(v), series: P4.map((p, i) => ({ name: p.short, color: B.pc(p.key), step: true, data: CW.series(20 + i, 30, [260, 180, 430, 80][i], [0.6, 0.2, 1.8, 0.1][i], 0.22) })) }));
+}
+</script>
+</body>
+</html>

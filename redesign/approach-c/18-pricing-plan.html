@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing · Plan · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .trial { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px 10px 16px; border-radius: 18px; background: var(--module-soft-2); margin-bottom: 16px; font-weight: 600; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .two > div { border-radius: 22px; padding: 18px 20px; background: var(--module-soft); }
+  .two b.v { display: block; font-size: 44px; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0; } .two b.v small { font-size: 17px; color: var(--ink-2); margin-left: 5px; font-weight: 700; }
+  .six { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 14px; } .six > div { background: var(--card-2); border-radius: 14px; padding: 10px 12px; } .six b { display: block; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .sh { display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px minmax(60px, 1.2fr) 70px; gap: 10px; align-items: center; min-height: 46px; padding: 4px 8px; border-radius: 14px; } .sh .input { min-height: 34px; }
+  .sh.off { padding-left: 40px; grid-template-columns: minmax(0, 1fr) 96px minmax(60px, 1.2fr) 70px; font-size: 13.5px; min-height: 40px; } .sh.warn b { white-space: nowrap; } .sh.warn { background: color-mix(in srgb, var(--behind) 11%, var(--card)); } .sh.other { color: var(--ink-2); }
+  .mini { height: 8px; border-radius: 99px; background: var(--card-3); overflow: hidden; } .mini i { display: block; height: 100%; border-radius: 99px; background: var(--tone, var(--module)); }
+  .cm { display: grid; grid-template-columns: 1.2fr 1fr 22px 1fr 1fr; gap: 8px 12px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; } .cm .h { font-size: 11.5px; font-weight: 700; color: var(--ink-3); } .cm .n { text-align: right; }
+  .cm .row2 { display: contents; } .modal { width: 640px; max-width: calc(100vw - 32px); }
+  @media (max-width: 1000px) { .sh.warn { grid-template-columns: 1fr !important; } .sh.warn b { white-space: normal; } .two { grid-template-columns: 1fr; } .six { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body data-page="18-pricing-plan">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, pricing: P } = CW, I = C.icon, PL = P.plan;
+const inp = (v, unit, cls, w) => `<div class="input ${cls || ""}" style="${w ? "width:" + w + "px" : ""}"><span class="tn">${v}</span>${unit ? `<span class="unit">${unit}</span>` : ""}</div>`;
+const pc = (v, d) => (v * 100).toFixed(d ?? 0) + "%";
+const col = (i) => `var(--s${i + 1})`;
+const offerShares = { "Smart Burner": [["Full price", 0.6], ["Buy 2, 10% off", 0.4]], "Royal Oud Incense": [["Full price", 0.55], ["3 for 399", 0.4]] };
+const shares = PL.shares.map((s, i) => { const other = s[0] === "Other products", os = offerShares[s[0]], bad = s[0] === "Royal Oud Incense", none = s[0] === "Night Musk";
+  return `<div class="sh ${other ? "other" : ""}">${other ? `<span></span>` : I(os ? "down" : "right", 14)}<b>${s[0]}${other ? ` ${C.tipIcon("Products outside this setup. Counted in orders and revenue, at the average margin.")}` : ""}</b>${inp((s[1] * 100).toFixed(0), "%")}<span class="mini" style="--tone:${other ? "var(--ink-3)" : col(i)}"><i style="width:${s[1] / 0.34 * 100}%"></i></span><span class="tn muted" style="text-align:right">${Math.round(PL.ordersPerDay * s[1])}/day</span></div>
+  ${os ? os.map((o) => `<div class="sh off"><span>${o[0]}</span>${inp((o[1] * 100).toFixed(0), "%")}<span class="mini"><i style="width:${o[1] * 100}%;opacity:.55"></i></span><span class="tn muted" style="text-align:right">${Math.round(PL.ordersPerDay * s[1] * o[1])}/day</span></div>`).join("") : ""}
+  ${bad ? `<div class="sh off warn" style="grid-template-columns:1fr auto"><span class="row g8">${I("alert", 15)}<b>Doesn't add up to 100%</b><span class="muted">95%</span></span><span class="row g8"><button class="btn sm">Put the 5% on Full price</button><button class="btn sm">Split evenly</button></span></div>` : ""}
+  ${none ? `<div class="sh off warn" style="grid-template-columns:1fr auto"><span class="row g8">${I("alert", 15)}<b>Has a share, no offer shares</b></span><button class="btn sm">Split evenly</button></div>` : ""}`; }).join("");
+
+const rows = [["Smart Burner", "Full price", 16, 127900, 5880, 0.149, 4.1, 0.315, 0.28, 0.405], ["Smart Burner", "Buy 2, 10% off", 11, 158200, 6410, 0.162, 4.6, 0.35, 0.25, 0.40], ["Royal Oud Incense", "Full price", 13, 53100, 3250, 0.082, 3.5, 0.29, 0.33, 0.38], ["Royal Oud Incense", "3 for 399", 10, 106700, 5100, 0.129, 4.4, 0.33, 0.26, 0.41], ["Night Musk", "Full price", 11, 64200, 4600, 0.117, 2.9, 0.28, 0.39, 0.33], ["Hospitality Set", "Gift wrap bundle", 7, 83900, 3700, 0.094, 4.8, 0.35, 0.24, 0.41], ["Linen Mist", "Buy 2 get 1", 7, 25800, 1050, 0.027, 5.2, 0.43, 0.22, 0.35]]
+  .map((r) => ({ product: r[0], offer: r[1], orders: r[2], rev: r[3], ad: r[4], share: r[4] / 29990, roas: r[6], cogs: r[7], mk: r[8], cml: r[9] }));
+const units = [["Smart Burner", 1178], ["Royal Oud Incense", 1674], ["Night Musk", 341], ["Hospitality Set", 217], ["Linen Mist", 651]];
+
+const modal = `<div class="scrim"></div><div class="modal-center"><div class="modal" role="dialog" aria-label="Commit to Budget">
+  <div class="row g8" style="margin-bottom:10px"><span class="bubble">${I("budget", 18)}</span><div><h3 style="margin:0">Commit this plan to Budget</h3><div class="muted" style="font-size:13px">12 Dec – 12 Jan · 32 days · two months change</div></div></div>
+  <p class="lead">Budget gets this plan's spend and revenue for its days. Every other day of each month stays as it is.</p>
+  <div class="cm" style="margin-top:14px">
+    <span class="h">Month</span><span class="h n">Now</span><span></span><span class="h n">Becomes</span><span class="h n">Days from this plan</span>
+    <b>December 2026</b><span class="n">$42,000</span><span class="faint">${I("arrowR", 14)}</span><b class="n">$44,180</b><span class="n muted">Dec 12–31 · 20 days</span>
+    <span class="muted" style="padding-left:14px">Revenue target</span><span class="n muted">620,000 SAR</span><span class="faint">${I("arrowR", 14)}</span><span class="n">648,500 SAR</span><span></span>
+    <span class="muted" style="padding-left:14px">Dec 12–24 · already passed</span><span class="n muted">kept</span><span></span><span class="n muted">kept</span><span class="n muted">13 days frozen</span>
+    <b style="padding-top:8px">January 2027</b><span class="n" style="padding-top:8px">no plan</span><span class="faint" style="padding-top:8px">${I("arrowR", 14)}</span><b class="n" style="padding-top:8px">$14,810</b><span class="n muted" style="padding-top:8px">Jan 1–12 · 12 days</span>
+    <span class="muted" style="padding-left:14px">Revenue target</span><span class="n muted">—</span><span class="faint">${I("arrowR", 14)}</span><span class="n">232,500 SAR</span><span></span>
+    <span class="muted" style="padding-left:14px">Jan 13–31</span><span class="n muted">not planned</span><span></span><span class="n muted">not planned</span><span class="n muted">left empty</span>
+  </div>
+  <div class="divider"></div>
+  ${C.field("Past days in the range", C.seg(["Keep what was planned", "Overwrite them too"], 0, "sm"))}
+  <div class="yday" style="margin-top:10px">Budget's platform split and reserve stay as they are. After this, Budget wins: edits there are not sent back here.</div>
+  <div class="foot-row"><button class="btn quiet">Cancel</button><button class="btn primary">${I("check", 15)} Commit to Budget</button></div>
+</div></div>`;
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Plan</h1><div class="sub">Turn the setup into a dated plan: orders, revenue and ad money.</div></div>
+  <div class="actions"><button class="btn primary">${I("budget", 16)} Commit to Budget</button></div></div>
+
+<div class="bar">
+  <span class="pill on" style="height:42px;padding:0 16px" title="Switch, new, duplicate, rename, delete, compare">${C.chip("Live", "green")} <b>${P.setup.name}</b> ${I("down", 14)}</span>
+  <span class="datepill"><span class="mid">${I("calendar", 15)} <b>12 Dec 2026 – 12 Jan 2027</b> <span class="faint">32 days</span> ${I("down", 13)}</span></span>
+  <span class="right row g8">${C.seg(["Per day", "Per week", "Per month"], 2, "sm")}</span>
+</div>
+
+<div class="trial"><span class="bubble sm">${I("sparkle", 15)}</span><b>Your trial</b><span class="chip amber lg2">2 changes, only you see them</span><span class="muted" style="font-size:13px">this plan is counted with them</span>
+  <span class="right row g8"><button class="btn quiet">${I("undo", 15)} Undo all</button><button class="btn">${I("save", 15)} Save as a scenario</button><button class="btn primary">${I("bolt", 15)} Apply to live</button></span></div>
+
+${C.callout("", "Budget no longer matches this plan", "December's plan was edited in Budget on Dec 25 (TikTok 34% → 38%). Budget keeps its version unless you commit again.", `<a class="go" href="14-budget-plan.html">Open Budget ${I("arrowR", 14)}</a>`)}
+
+<div class="grid mt">
+  <section class="card c8">
+    <div class="card-head"><h3>What the plan asks for</h3><span class="muted">per month · ${PL.dates}</span><div class="tools">${C.field("", `<div class="row g8"><span class="muted" style="font-size:13px">Start from</span>${C.seg(["Orders a day", "A revenue figure"], 0, "sm")}${inp(PL.ordersPerDay, "orders / day", "focus", 170)}</div>`)}</div></div>
+    <div class="two">
+      <div><span class="eyebrow">Revenue target</span><b class="v">${F.num(PL.revenueTarget)}<small>SAR</small></b><span class="muted" style="font-size:13px">net of VAT, delivered orders</span></div>
+      <div><span class="eyebrow">Spend target</span><b class="v">${F.usd(PL.spendTarget)}</b><span class="row g8"><span class="chip mod lg2 tn">CML ${pc(PL.cml, 1)}</span><span class="muted" style="font-size:13px">${F.num(PL.spendTarget * 3.75)} SAR at 3.75</span></span></div>
+    </div>
+    <div class="six">
+      <div><span class="eyebrow">Orders</span><b>2,496</b></div><div><span class="eyebrow">Delivered</span><b>2,022</b></div><div><span class="eyebrow">Units</span><b>4,061</b></div><div><span class="eyebrow">CML</span><b>249k <span class="muted" style="font-size:12px">SAR</span></b></div>
+      <div><span class="eyebrow">Blended ROAS</span><b>4.19×</b></div><div><span class="eyebrow">ROAS for A · B</span><b>3.4× · 4.0×</b></div>
+    </div>
+    <div class="yday" style="margin-top:10px">Blended ROAS 4.19× is ${C.deltaText("above B's 4.0×", "ahead")} · CML needed for A <b>217k SAR</b>, for B <b>248k SAR</b></div>
+  </section>
+
+  <section class="card c4">
+    <div class="card-head"><h3>Where each riyal goes</h3></div>
+    <div class="row g16" style="align-items:center">${C.donut({ parts: [{ label: "COGS", value: 32.6, color: "var(--ink-3)" }, { label: "Ads", value: 27.2, color: "var(--behind)" }, { label: "CML", value: 40.2, color: "var(--module)" }], size: 140, thick: 20, center: `<b style="font-size:22px;font-weight:800">40.2%</b><small class="muted" style="font-size:11px;display:block">CML</small>` })}
+      <div class="col g8 tn" style="font-size:13.5px;flex:1"><div class="row between"><span class="row g8"><i style="width:9px;height:9px;border-radius:9px;background:var(--ink-3)"></i>Cost of goods</span><b>202k</b></div><div class="row between"><span class="row g8"><i style="width:9px;height:9px;border-radius:9px;background:var(--behind)"></i>Ads</span><b>169k</b></div><div class="row between"><span class="row g8"><i style="width:9px;height:9px;border-radius:9px;background:var(--module)"></i>CML</span><b>249k</b></div><div class="row between muted"><span>Net revenue</span><b>620k SAR</b></div></div></div>
+    <div class="divider"></div>
+    <div class="eyebrow" style="margin-bottom:6px">Units to stock</div>
+    ${C.hbars(units.map((u, i) => ({ label: u[0], value: u[1], color: col(i), right: F.num(u[1]) })))}
+  </section>
+
+  <section class="card c5">
+    <div class="card-head"><h3>Who sells what</h3><div class="tools">${C.seg(["Shares", "Order counts"], 0, "sm")}</div></div>
+    <div class="row between" style="margin-bottom:8px"><span class="chip green lg2">${I("check", 12)} Products add up to 100%</span><button class="btn sm quiet">Split evenly</button></div>
+    ${shares}
+  </section>
+
+  <section class="card c7 flush">
+    <div class="card-head"><h3>Per product and offer</h3><span class="muted">per month</span><div class="tools"><button class="btn sm quiet">${I("download", 14)} CSV</button></div></div>
+    ${C.table({ cls: "compact", cols: [
+      { k: "offer", label: "Offer", pin: true, fmt: (v, r) => `<b>${v}</b><small class="muted" style="display:block;font-size:12px">${r.product}</small>` },
+      { k: "orders", label: "Orders / day", n: true },
+      { k: "rev", label: "Revenue · SAR", n: true, fmt: (v) => `<b>${F.num(v)}</b>` },
+      { k: "ad", label: "Ad budget", n: true, fmt: (v) => F.usd(v) },
+      { k: "share", label: "Share", n: true, fmt: (v) => pc(v, 1) },
+      { k: "roas", label: "ROAS", n: true, fmt: (v) => v.toFixed(1) + "×" },
+      { k: "cogs", label: "COGS", n: true, fmt: (v) => pc(v, 1) },
+      { k: "mk", label: "Mktg", n: true, fmt: (v) => pc(v, 1) },
+      { k: "cml", label: "CML", n: true, fmt: (v) => `<b class="${v < 0.35 ? "behind" : ""}">${pc(v, 1)}</b>` },
+    ], rows, total: { offer: "Plan total", product: "7 offers", orders: 75, rev: 619800, ad: 29990, share: 1, roas: 4.19, cogs: 0.326, mk: 0.272, cml: 0.402 } })}
+    <div class="yday" style="padding:10px 18px 14px">Other products: 3 orders a day at the average margin. Night Musk is ${C.deltaText("below target A", "behind")} at this ad cost.</div>
+  </section>
+</div>
+<div class="foot">Revenue and margin in SAR · ad budget in USD at 3.75 · delivered orders at the brand's 80% unless an offer has its own</div>
+${modal}`;
+C.shell();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing · Lab · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  .trial { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 10px; background: var(--acc-soft); border-bottom: 1px solid var(--acc-line); font-size: 12px; }
+  .tg { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; background: var(--s1); border-bottom: 1px solid var(--line); }
+  .tg .unit { height: 24px; } .tg .unit input { width: 44px; }
+  .pl > div { display: grid; grid-template-columns: 14px minmax(0, 1fr) 66px 66px 22px; gap: 0 6px; align-items: center; padding: 5px 8px 5px 6px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .pl > .on { background: var(--s2); box-shadow: inset 2px 0 0 var(--acc); }
+  .pl .unit { height: 22px; width: 100%; } .pl .unit input { width: 100%; min-width: 0; font-size: 11.5px; }
+  .pl .grip { color: var(--ink-3); letter-spacing: -2px; cursor: grab; }
+  .tp { display: grid; grid-template-columns: 124px repeat(3, minmax(0, 1fr)) 34px; gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  .tp > * { background: var(--s1); padding: 5px 10px; font: 12px var(--f-mono); text-align: right; display: flex; align-items: center; justify-content: flex-end; }
+  .tp > .l { justify-content: flex-start; font: 10.5px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); background: var(--s2); }
+  .tp > .u { background: var(--acc-soft); } .tp .unit { height: 24px; width: 100%; } .tp .unit input { width: 100%; min-width: 0; font-weight: 600; }
+  .of > div { display: grid; grid-template-columns: 14px minmax(0, 1fr) 62px 62px 56px 52px 88px; gap: 0 8px; align-items: center; padding: 5px 8px 5px 6px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .of > .on { background: var(--s2); box-shadow: inset 2px 0 0 var(--acc); }
+  .of > div > * { min-width: 0; white-space: nowrap; }
+  .of .n { font: 11.5px var(--f-mono); text-align: right; }
+  .ed { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .ed .unit { width: 100%; } .ed .unit input { width: 100%; min-width: 0; }
+  .calc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; font: 11.5px var(--f-mono); }
+  .calc .s { color: var(--ink-2); font-family: var(--f-ui); font-size: 12px; } .calc .t { border-top: 1px solid var(--line-2); padding-top: 3px; font-weight: 600; }
+  .rb { display: flex; height: 12px; gap: 1px; min-width: 120px; } .rb i { display: block; }
+  .cb { display: grid; grid-template-columns: 150px minmax(0, 1fr) 44px; gap: 4px 8px; align-items: center; font-size: 12px; position: relative; }
+  .cb .b { height: 12px; background: var(--s3); position: relative; } .cb .b i { position: absolute; inset: 0 auto 0 0; }
+  .cb .b u { position: absolute; top: -3px; bottom: -3px; border-left: 1px dashed var(--ink-2); } .cb .b u.B { border-left: 1px solid var(--ink); }
+  #frame { display: grid; grid-template-columns: 318px minmax(0, 1fr); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  #frame > * { background: var(--s1); min-width: 0; }
+  @media (max-width: 1000px) { #frame { grid-template-columns: minmax(0, 1fr); } .ed { grid-template-columns: 1fr 1fr; } .tiles { grid-template-columns: minmax(0, 1fr) !important; } }
+</style>
+</head>
+<body data-page="17-pricing-lab" data-range="Setup · 12 Dec – 12 Jan">
+<main id="main"></main>
+<script>
+{
+const pr = CW.pricing, T = pr.targets;
+const unit = (pre, v, post, w) => `<span class="unit" ${w ? `style="width:${w}px"` : ""}>${pre ? `<span>${pre}</span>` : ""}<input value="${v}">${post ? `<span>${post}</span>` : ""}</span>`;
+const stat = (s) => s === "B" ? B.chip("reaches B", "ahead") : s === "A" ? B.chip("reaches A") : B.chip("misses", "behind");
+const riyal = (o) => `<span class="rb" title="COGS ${B.pct(o.cogs, 0)} · ads ${B.pct(o.ads, 0)} · CML ${B.pct(o.cml, 0)}"><i style="width:${o.cogs * 100}%;background:var(--ink-3)"></i><i style="width:${o.ads * 100}%;background:var(--c4)"></i><i style="width:${o.cml * 100}%;background:var(--ahead)"></i></span>`;
+
+const setupBar = `<div class="toolbar">
+  <span class="page-t">LAB</span>
+  <span class="select" style="min-width:214px" title="Switch setup: the live one or a scenario">${B.chip("live", "good")} 12 Dec – 12 Jan</span>
+  <span class="seg sm" title="Scenarios">${pr.setup.scenarios.map(s => `<button>${s}</button>`).join("")}</span>
+  <button class="btn sm quiet" title="New: from the live setup, from a copy, or empty">${B.ico("plus")} New</button><button class="btn sm quiet">${B.ico("copy")} Duplicate</button><button class="btn sm quiet">${B.ico("edit")} Rename</button><button class="btn sm quiet" disabled title="The live setup cannot be deleted">${B.ico("trash")} Delete</button><button class="btn sm">${B.ico("cmp")} Compare scenarios</button>
+  <span class="sp"></span>
+  <button class="btn quiet" title="Comments on this setup">${B.ico("msg")} 3</button><button class="btn quiet" title="Activity on this setup">${B.ico("clock")} Activity</button>
+</div>
+<div class="trial">${B.chip("trial", "acc")}<span><b>3 changes</b> to the live setup that only you see · Smart Burner 279 → <b class="mono">299 SAR</b> · offer “Buy 2, 10% off” added · target B 38% → <b class="mono">40%</b></span><span style="flex:1"></span><button class="btn sm quiet">${B.ico("undo")} Undo all</button><button class="btn sm">${B.ico("save")} Save as scenario</button><button class="btn sm primary" title="Shows what will change before confirming">Apply to live <span class="kbd">⌘↵</span></button></div>
+<div class="tg"><span class="lbl">Targets on</span><span class="select">CML %</span><span class="mono dim3" style="font-size:11px">or one of nine other numbers</span><span class="sep" style="width:1px;height:18px;background:var(--line)"></span>
+  ${B.sw("", true)}<span class="lbl">A · minimum</span>${unit("", "35", "%")}
+  ${B.sw("", true)}<span class="lbl">B · goal</span>${unit("", "40", "%")}
+  <span class="lbl" style="margin-left:8px">ROAS for A and B come from</span><span class="select">CML %</span>
+  <span style="flex:1"></span><span class="mono" style="font-size:11.5px"><span class="ahead">4 reach B</span> · 2 reach A · <span class="behind">1 misses</span></span></div>`;
+
+// products column
+const plist = `<div class="pane-h"><span class="lbl">Products</span><span class="meta">5 · drag to reorder</span><span class="tools"><button class="btn sm" title="Pick from Store → Products. The name comes from there.">${B.ico("plus")} From Store</button></span></div>
+  <div class="pl"><div class="lbl" style="background:var(--s2);padding-top:3px;padding-bottom:3px"><span></span><span>Product</span><span style="text-align:right">Price</span><span style="text-align:right">Cost</span><span></span></div>
+  ${CW.products.map((p, i) => `<div class="${i === 1 ? "on" : ""}"><span class="grip">⋮⋮</span><span class="trunc">${p.name}<br><span class="mono dim3" style="font-size:10.5px">${p.sku}</span></span>${unit("", i === 1 ? "299" : p.price)}${i === 2 ? unit("", "49") : `<span class="mono dim" style="text-align:right;font-size:11.5px" title="From Store → Products">${p.cost} ${B.ico("lock")}</span>`}<button class="btn sm quiet icon" title="Remove: its offers and its share in the plan go with it">${B.ico("x")}</button></div>`).join("")}</div>
+  <div class="pane-b" style="display:grid;gap:6px"><span class="mono dim3" style="font-size:11px">${B.ico("lock")} cost comes from Store → Products · Night Musk uses a <span class="acc">test cost 49</span> (store says 54)</span>
+    <label class="field"><span class="lbl">Notes · Smart Burner</span><textarea class="input" style="height:44px;padding:5px 8px;resize:none">Supplier price rises in February. Test 299 before then.</textarea></label></div>`;
+
+// price trials
+const t = pr.trials;
+const trow = (l, f, cls) => `<span class="l">${l}</span>${t.map(x => `<span class="${x.used ? "u" : ""} ${cls || ""}">${f(x)}</span>`).join("")}<span></span>`;
+const trials = `<div class="tp">
+  <span class="l">Price · SAR</span>${t.map(x => `<span class="${x.used ? "u" : ""}">${unit("", x.price)}</span>`).join("")}<span style="justify-content:center"><button class="btn sm quiet icon" title="Add a price to try">${B.ico("plus")}</button></span>
+  ${trow("Left before ads", x => B.num(x.left) + " SAR")}
+  ${trow("Most per order", x => `<b>${B.usd(x.maxCpo, 2)}</b>`)}
+  ${trow("ROAS needed · A", x => B.x(x.roasA))}
+  ${trow("ROAS needed · B", x => B.x(x.roasB))}
+  <span class="l"></span>${t.map(x => `<span class="${x.used ? "u" : ""}">${x.used ? B.chip("in use ✓", "acc") : `<button class="btn sm">Use this price</button>`}</span>`).join("")}<span></span></div>`;
+
+// offers of Smart Burner
+const offs = [["Full price", 299, 1, 0.405, 19.4, "B"], ["Buy 2, 10% off", 538, 2, 0.40, 31.2, "B"], ["Bundle + Linen Mist 339", 339, 2, 0.37, 21.0, "A"]];
+const olist = `<div class="of"><div class="lbl" style="background:var(--s2);padding-top:3px;padding-bottom:3px"><span></span><span>Offer</span><span style="text-align:right">Pays</span><span style="text-align:right">Units</span><span style="text-align:right">CML %</span><span style="text-align:right">$/order</span><span></span></div>
+  ${offs.map((o, i) => `<div class="${i === 1 ? "on" : ""}"><span class="grip" style="color:var(--ink-3);letter-spacing:-2px">⋮⋮</span><span class="trunc">${o[0]}</span><span class="n">${o[1]}</span><span class="n">${o[2]}</span><span class="n ${o[5] === "B" ? "ahead" : ""}">${B.pct(o[3], 1)}</span><span class="n">${B.usd(o[4], 2)}</span>${stat(o[5])}</div>`).join("")}</div>
+  <div class="toolbar" style="border-bottom:0"><button class="btn sm">${B.ico("plus")} Add offer</button><span class="lbl">Templates</span>${["10% off", "Buy 2 get 1", "Bundle price", "Amount off"].map(x => `<button class="btn sm quiet">${x}</button>`).join("")}</div>`;
+const editor = `<div class="pane-b" style="display:grid;gap:10px">
+  <div class="row wrap"><input class="input" value="Buy 2, 10% off" style="flex:1;min-width:140px;font-weight:500"><button class="btn sm quiet">${B.ico("copy")} Duplicate</button><button class="btn sm quiet icon" title="Move up">${B.ico("u")}</button><button class="btn sm quiet icon" title="Move down">${B.ico("d")}</button><button class="btn sm quiet danger" title="Delete offer">${B.ico("trash")}</button></div>
+  <label class="field"><span class="lbl">Kind</span><span class="select">Percent off</span><span class="hint">or amount off · buy X get Y free · buy X, Y at a discount · bundle price</span></label>
+  <div class="ed"><label class="field"><span class="lbl">Discount</span>${unit("", "10", "%")}</label><label class="field"><span class="lbl">Units per order</span>${unit("", "2", "units")}</label><label class="field"><span class="lbl">Extra coupon</span>${unit("", "0", "%")}</label><label class="field"><span class="lbl">Delivery rate</span><span class="row">${B.sw("own", false)}<span class="mono dim" style="font-size:11.5px">brand 80%</span></span></label></div>
+  <label class="field"><span class="lbl">Ad cost of this offer</span><span class="row wrap">${B.seg(["Cost per order", "ROAS", "Reach the target"], 2, "sm")}<span class="mono" style="font-size:11.5px">target B 40% → <b>$31.20</b> per order · ROAS <b>4.60×</b> <span class="dim3">· filled by the system, follows the price</span></span></span></label>
+  <div class="row wrap"><button class="btn sm">${B.ico("info")} How it’s calculated</button><button class="btn sm">${B.ico("wand")} What would it take</button><span class="mono dim3" style="font-size:11px">to reach B: already there · to reach 45%: price +31 SAR, or $/order −$7.10, or unit cost −13 SAR</span></div></div>`;
+const calc = `<div class="pane-b"><div class="calc">
+  <span class="s">Customer pays · 2 × 299 − 10%</span><span>538.00</span><span class="s">− VAT 15% (included)</span><span class="dim">−70.17</span><span class="s">× delivery rate 80%</span><span class="dim">−93.57</span>
+  <span class="s t">Net revenue · per order placed</span><span class="t">374.26</span>
+  <span class="s">− COGS · 2 × 82 × 80%</span><span class="dim">−131.20</span><span class="s">− Ads · $31.20 × 3.75</span><span class="dim">−117.00</span>
+  <span class="s t">CML · Clean Money Left</span><span class="t ahead">126.06 · 40.0%</span>
+  <span class="s">CML per unit</span><span>63.03</span><span class="s">Real discount against list</span><span>10.0%</span></div>
+  <div style="margin-top:10px">${B.stack([[35, "var(--ink-3)", "COGS"], [25, "var(--c4)", "Ads"], [40, "var(--ahead)", "CML"]], 14)}<div class="row mono dim" style="font-size:11px;gap:12px;margin-top:5px"><span><i class="dot"></i> COGS 35%</span><span><i class="dot" style="background:var(--c4)"></i> ads 25%</span><span><i class="dot" style="background:var(--ahead)"></i> CML 40%</span></div></div></div>`;
+
+// all offers
+const all = B.table([
+  { k: "offer", t: "Offer", pin: true, f: (v, r) => `<span class="dim">${r.product} ·</span> ${v}` },
+  { k: "pays", t: "Price", num: true, f: v => B.num(v) }, { k: "disc", t: "Discount", num: true, f: v => v ? B.pct(v, 0) : `<span class="dim3">—</span>`, raw: true },
+  { k: "cogs", t: "COGS", num: true, f: v => B.pct(v, 1) }, { k: "ads", t: "Marketing", num: true, f: v => B.pct(v, 1) },
+  { k: "cml", t: "CML %", num: true, sorted: "↓", f: (v, r) => `<span class="${r.status === "B" ? "ahead" : r.status === "miss" ? "behind" : ""}">${B.pct(v, 1)}</span>` },
+  { k: "cmlSar", t: "CML · SAR", num: true, bar: "var(--ahead-soft)", f: v => B.num(v) }, { k: "cpo", t: "$ / order", num: true, f: v => B.usd(v, 2) },
+  { k: "roas", t: "ROAS", num: true, f: v => B.x(v) }, { k: "ra", t: "Need · A", num: true, f: v => B.x(v) }, { k: "rb", t: "Need · B", num: true, f: v => B.x(v) },
+  { k: "bar", t: "Where each riyal goes", raw: true, f: (v, r) => riyal(r) }, { k: "status", t: "Target", f: stat },
+], pr.offers.map((o, i) => ({ ...o, disc: [0, .1, 0, .11, 0, .05, .33][i], ra: o.roas * (o.ads / (1 - o.cogs - T.A)), rb: o.roas * (o.ads / (1 - o.cogs - T.B)) })).sort((a, b) => b.cml - a.cml), { style: "width:100%" });
+const cmp = `<div class="pane-b"><div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="row"><span class="lbl">Number</span><span class="select">CML %</span></span><span class="mono dim" style="font-size:11px">┆ A 35% &nbsp; │ B 40%</span></div>
+  <div class="cb">${pr.offers.map(o => `<span class="trunc"><span class="dim">${o.product.split(" ")[0]} ·</span> ${o.offer}</span><span class="b"><i style="width:${o.cml / .5 * 100}%;background:var(--${o.status === "miss" ? "behind" : o.status === "B" ? "ahead" : "ink-3"})"></i><u style="left:70%"></u><u class="B" style="left:80%"></u></span><span class="mono" style="text-align:right;font-size:11.5px">${B.pct(o.cml, 1)}</span>`).join("")}</div></div>`;
+
+document.getElementById("main").innerHTML = setupBar + `<div id="frame"><aside>${plist}</aside><div>
+    <div class="tiles" style="grid-template-columns:minmax(0,1fr);border-bottom:0">
+      ${B.pane("Trying prices · Smart Burner", trials, { flush: true, meta: "side by side · every number follows as you type" })}
+    </div>
+    <div class="tiles" style="grid-template-columns:minmax(0,1fr);border-bottom:0">
+      ${B.pane("Offers · Smart Burner", olist, { flush: true, meta: "3 · drag to reorder" })}
+    </div>
+    <div class="tiles" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);border-bottom:0">
+      ${B.pane("Offer", editor, { flush: true, meta: "saves as you type, inside your trial" })}
+      ${B.pane("How it’s calculated", calc, { flush: true, meta: "SAR · per order", tools: B.seg(["List", "Chart"], 0, "sm") })}
+    </div></div></div>
+  <div class="tiles" style="grid-template-columns:minmax(0,2.1fr) minmax(0,1fr)">
+    ${B.pane("All offers", `<div class="tbl-wrap">${all}</div>`, { flush: true, meta: "7 offers · ranked by CML %", tools: B.seg(["By product", "Rank"], 1, "sm") + B.seg(["%", "SAR"], 0, "sm") + `<button class="btn sm quiet icon" title="Columns">${B.ico("cols")}</button><button class="btn sm quiet icon" title="CSV">${B.ico("down")}</button>` })}
+    ${B.pane("Compare offers", cmp, { flush: true, meta: "lines for A and B" })}
+  </div>
+  <div class="mono dim3" style="font-size:11px;padding:8px 10px">Pricing money is SAR · ad cost also in USD at 3.75 · VAT is always 15% and prices include it · delivery rate 80% from Admin · Brands</div>`;
+}
+</script>
+</body>
+</html>

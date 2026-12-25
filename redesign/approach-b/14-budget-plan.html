@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget · Plan · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  #frame { display: grid; grid-template-columns: minmax(0, 1fr) 348px; gap: 1px; background: var(--line); align-items: start; }
+  #frame > * { background: var(--bg); min-width: 0; }
+  #insp { background: var(--s1); align-self: stretch; }
+  .big { display: grid; grid-template-columns: 1.15fr 1.15fr .8fr .9fr .9fr; gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+  .big .unit { height: 34px; width: 100%; } .big .unit input { width: 100%; min-width: 0; font-size: 20px; font-weight: 500; } .big .unit span { font-size: 12px; }
+  .sp-row { display: grid; grid-template-columns: 34px 132px 86px 104px minmax(60px, 1fr) 64px 78px 58px 62px 60px; gap: 0 8px; align-items: center; padding: 4px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .sp-row.h { background: var(--s2); height: 26px; padding-top: 0; padding-bottom: 0; white-space: nowrap; }
+  .sd > div { white-space: nowrap; }
+  .sp-row.stage { background: var(--bg); color: var(--ink-2); }
+  .sp-row .unit { height: 22px; width: 100%; } .sp-row .unit input { width: 100%; min-width: 0; font-size: 11.5px; }
+  .sp-row .num { font: 11.5px var(--f-mono); text-align: right; }
+  .sp-row .err .unit, .unit.err { border-color: var(--behind); box-shadow: 0 0 0 2px var(--behind-soft); }
+  .sp-row.off { opacity: .45; }
+  .mb { height: 8px; background: var(--s3); position: relative; } .mb i { position: absolute; inset: 0 auto 0 0; }
+  .days { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 1px; align-items: end; height: 132px; padding-top: 14px; }
+  .days .d { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; cursor: pointer; }
+  .days .d i { display: block; background: var(--s3); border-top: 2px solid var(--ink-3); }
+  .days .d.we i { background: color-mix(in srgb, var(--ink-3) 30%, var(--s3)); }
+  .days .d.past i { background: repeating-linear-gradient(135deg, var(--s2) 0 3px, var(--s3) 3px 6px); border-top-color: var(--line-2); }
+  .days .d.sp i { background: var(--ahead-soft); border-top-color: var(--ahead); }
+  .days .d.sel i { background: var(--acc-soft); border-top-color: var(--acc); outline: 1px solid var(--acc); outline-offset: -1px; }
+  .days .d.zero i { border-top: 1px dashed var(--ink-3); background: none; min-height: 2px; }
+  .days .d b { position: absolute; left: 0; right: 0; text-align: center; font: 500 9.5px var(--f-mono); color: var(--ink-2); }
+  .dn { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 1px; font: 9.5px var(--f-mono); color: var(--ink-3); text-align: center; padding-top: 3px; }
+  .dn .t { color: var(--acc); font-weight: 600; }
+  .mm { display: grid; grid-template-columns: minmax(0, 1fr) 72px 14px 72px; gap: 3px 6px; font: 11.5px var(--f-mono); align-items: center; }
+  .mm .lbl { grid-column: auto; }
+  @media (max-width: 1000px) { #frame { grid-template-columns: minmax(0, 1fr); } .big { grid-template-columns: 1fr 1fr; } .sp-row { grid-template-columns: 34px 110px 80px 96px minmax(0, 1fr); } .sp-row > :nth-child(n+6) { display: none; } }
+</style>
+</head>
+<body data-page="14-budget-plan" data-range="December 2026">
+<main id="main"></main>
+<script>
+{
+const b = CW.budget, LBL = Object.fromEntries(CW.platforms.map(p => [p.key, p]));
+const unit = (pre, v, post, cls) => `<span class="unit ${cls || ""}">${pre ? `<span>${pre}</span>` : ""}<input value="${v}">${post ? `<span>${post}</span>` : ""}</span>`;
+const DRAFT = { snapchat: 0.02 };                       // being typed: Snapchat 10% → 2%, 8.0% unassigned
+const sumPct = b.reserve.pct + b.platforms.reduce((a, p) => a + (DRAFT[p.key] ?? p.pct), 0);
+
+const tool = `<div class="toolbar">
+  <span class="page-t">PLAN</span>
+  <span class="seg" title="Finish editing first"><button disabled>${B.ico("l")}</button><button class="on">${B.ico("cal")} December 2026</button><button disabled>${B.ico("r")}</button></span>
+  <span class="select" style="opacity:.5">2026</span><button class="btn quiet" disabled>This month</button>
+  <span title="Leaving this page asks first · finish editing to switch month">${B.chip("editing · unsaved changes", "acc")}</span>
+  <span class="sp"></span>
+  <button class="btn quiet" title="Copy another month’s whole plan · replaces this one">${B.ico("copy")} Copy month</button>
+  <button class="btn quiet" title="Download days × platform × stage">${B.ico("down")} Sheet</button>
+  <button class="btn quiet" title="Plan the month day by day from a CSV or Excel sheet">${B.ico("up")} Upload sheet</button>
+  <button class="btn quiet danger" title="Delete this month’s plan · it stays in the history">${B.ico("trash")}</button>
+  <span class="sep"></span>
+  <button class="btn">Cancel <span class="kbd">esc</span></button>
+  <button class="btn primary" disabled title="8.0% unassigned">${B.ico("save")} Save <span class="kbd">⌘S</span></button>
+</div>
+<div class="callout warn" style="border-bottom:1px solid var(--line)">${B.ico("warn")}<span><b>The plan can’t be saved yet.</b> <span class="mono">8.0% unassigned</span> · platforms and reserve add up to <span class="mono">${(sumPct * 100).toFixed(1)}% of 100%</span>.</span>
+  <span class="row" style="margin-left:auto;flex:none"><span class="lbl">Fix</span><button class="btn sm">Share the rest evenly</button><button class="btn sm">Send to reserve</button><button class="btn sm">Scale to 100%</button></span></div>`;
+
+const planned = b.total * (1 - b.reserve.pct);
+const big = `<div class="big">
+  <div class="kpi"><span class="lbl">Total budget · month</span>${unit("$", "42,000", "USD")}<div class="kpi-s">every share keeps its % when this changes</div></div>
+  <div class="kpi"><span class="lbl">Revenue target</span>${unit("", "620,000", "SAR")}<div class="kpi-s">committed from Pricing · Dec 12 <span class="acc">matches</span></div></div>
+  <div class="kpi"><span class="lbl">Target ROAS</span><div class="kpi-v">4.19×</div><div class="kpi-s">revenue ÷ platform money · 3.75 SAR/USD</div></div>
+  <div class="kpi"><span class="lbl">Planned for platforms</span><div class="kpi-v">${B.usd(planned)}</div><div class="kpi-s">94% of the total</div></div>
+  <div class="kpi"><span class="lbl">Reserve</span><div class="kpi-v">${B.usd(b.reserve.amount)}</div><div class="kpi-s">${B.usd(b.reserve.used)} used · <span class="ahead">${B.usd(b.reserve.amount - b.reserve.used)} left</span></div></div>
+</div>`;
+
+const bar = `<div class="pane-b" style="padding-bottom:8px">${B.stack(b.platforms.map(p => [(DRAFT[p.key] ?? p.pct) * 100, B.pc(p.key), LBL[p.key].label]).concat([[8, "repeating-linear-gradient(135deg,var(--behind-soft) 0 4px,transparent 4px 8px)", "unassigned"], [6, "var(--ink-3)", "Reserve"]]), 18)}
+  <div class="row wrap mono dim" style="font-size:11px;gap:12px;margin-top:6px">${b.platforms.map(p => `<span class="row" style="gap:4px">${B.plat(p.key)} ${((DRAFT[p.key] ?? p.pct) * 100).toFixed(0)}%</span>`).join("")}<span class="behind">▨ unassigned 8%</span><span class="row" style="gap:4px"><span class="plat off">RS</span> reserve 6%</span></div></div>`;
+
+const last = { tiktok: [0.34, 12810, 4.4, 15.6, 821], instagram: [0.27, 10150, 3.9, 13.4, 757], facebook: [0.18, 6770, 3.4, 15.9, 426], snapchat: [0.14, 5270, 2.1, 29.3, 180], google: [0.04, 1510, 7.6, 5.0, 302] };
+const prow = (p) => { const pct = DRAFT[p.key] ?? p.pct, l = last[p.key], err = p.key in DRAFT;
+  return `<div class="sp-row"><span>${B.sw("", true)}</span><span class="row">${B.plat(p.key)} <b style="font-weight:500">${LBL[p.key].label}</b></span><span class="${err ? "err" : ""}">${unit("", (pct * 100).toFixed(1), "%")}</span><span class="${err ? "err" : ""}">${unit("$", B.num(b.total * pct))}</span><span class="mb" title="share of the month"><i style="width:${pct / 0.4 * 100}%;background:${B.pc(p.key)}"></i></span><span class="num dim">${(l[0] * 100).toFixed(0)}%</span><span class="num dim">${B.usd(l[1])}</span><span class="num dim">${l[2].toFixed(1)}×</span><span class="num dim">${B.usd(l[3], 2)}</span><span class="num dim">${l[4]}</span></div>`; };
+const tt = b.platforms[0];
+const srow = (name, pct) => `<div class="sp-row stage"><span></span><span style="padding-left:24px">${name}</span><span>${unit("", (pct * 100).toFixed(1), "%")}</span><span>${unit("$", B.num(tt.plan * pct))}</span><span class="mb"><i style="width:${pct * 100}%;background:var(--ink-3)"></i></span><span class="num dim3">${["Awareness", "Activation"].includes(name) ? (name === "Awareness" ? "28%" : "58%") : name === "Other" ? "2%" : "12%"}</span><span></span><span></span><span></span><span></span></div>`;
+const split = `<div class="sp-row h lbl"><span>On</span><span>Platform</span><span>Share</span><span>Amount</span><span class="trunc">${(sumPct * 100).toFixed(1)}% of 100% <span class="behind">· 8.0% left</span></span><span style="text-align:right" title="last month’s share of spend">LM share</span><span style="text-align:right">LM spend</span><span style="text-align:right">ROAS</span><span style="text-align:right">CPA</span><span style="text-align:right">Purch.</span></div>
+  ${prow(tt)}
+  ${[["Awareness", 0.3], ["Activation", 0.55], ["Retargeting", 0.15], ["Other", 0]].map(s => srow(s[0], s[1])).join("")}
+  <div class="sp-row stage"><span></span><span style="padding-left:24px" class="mono acc">100.0% of 100%</span><span style="grid-column:3 / -1" class="row"><button class="btn sm quiet">Share the rest evenly</button><button class="btn sm quiet">Scale to 100%</button><span class="mono dim3" style="font-size:11px;margin-left:auto">spend lands in a stage by the ad set’s objective · anything else is Other</span></span></div>
+  ${b.platforms.slice(1).map(prow).join("")}
+  <div class="sp-row"><span></span><span class="row"><span class="plat off">RS</span> <b style="font-weight:500">Reserve</b></span><span>${unit("", "6.0", "%")}</span><span>${unit("$", "2,520")}</span><span class="mb" title="used"><i style="width:${b.reserve.used / b.reserve.amount * 100}%;background:var(--ahead)"></i></span><span class="num dim trunc" style="grid-column:6 / -1">not paced · ${B.usd(b.reserve.used)} used · <span class="ahead">${B.usd(b.reserve.amount - b.reserve.used)} left</span></span></div>`;
+
+// day curve · Dec 1 2026 is a Tuesday. Fridays and Saturdays are the weekend.
+const wd = (i) => (i + 2) % 7, mult = (i) => (i === 9 || i === 24 ? 1.6 : wd(i) === 5 ? 1.3 : wd(i) === 6 ? 1.15 : i === 30 ? 0 : 1);
+const curve = `<div class="toolbar"><span class="lbl">Pick</span>${["Weekends", "Fridays", "Paydays · 10, 25", "Last 7 days"].map((q, i) => `<button class="btn sm">${q}</button>`).join("")}<span class="sep"></span>
+    <span class="lbl">Set 1 selected day to</span>${B.seg(["$ / day", "× normal", "% of month"], 1, "sm")}${unit("×", "1.30")}
+    <button class="btn sm" disabled title="Select 3 or more days in a row">Ramp ▲</button><button class="btn sm" disabled title="Select 3 or more days in a row">Ramp ▼</button><button class="btn sm">Turn off</button><button class="btn sm">Back to normal</button>
+    <span class="sp"></span><button class="btn sm quiet">${B.ico("undo")} Reset month</button></div>
+  <div class="pane-b">
+    <div class="days">${Array.from({ length: 31 }, (_, i) => { const m = mult(i), past = i < 24, sel = i === 24 && false || (i === 25), cls = [past ? "past" : "", wd(i) >= 5 ? "we" : "", m !== 1 && m !== 0 && !past ? "sp" : "", sel ? "sel" : "", m === 0 ? "zero" : ""].join(" ");
+      return `<div class="d ${cls}" title="Dec ${i + 1} · ${B.usd(1180 * m)}">${m !== 1 ? `<b style="bottom:calc(${m / 1.7 * 100}% + 3px)">${m === 0 ? "off" : m.toFixed(m === 1.15 ? 2 : 1) + "×"}</b>` : ""}<i style="height:${m / 1.7 * 100}%"></i></div>`; }).join("")}</div>
+    <div class="dn">${Array.from({ length: 31 }, (_, i) => `<span class="${i === 24 ? "t" : ""}">${i + 1}</span>`).join("")}</div>
+    <div class="row wrap mono dim" style="font-size:11px;gap:14px;margin-top:8px"><span>Normal day ≈ <b style="color:var(--ink)">$1,180</b></span><span>▨ Dec 1–24 have passed: frozen, a change applies from today</span><span class="acc">■ selected · Sat Dec 26</span><span class="ahead">■ special</span><span>shaded = weekend</span><span>the month total never changes</span><span>click · drag · shift-click · ⌘-click</span></div>
+  </div>
+  <div style="border-top:1px solid var(--line)"><div class="pane-h" style="border-bottom:1px solid var(--line)"><span class="lbl">Special days</span><span class="meta">5 that aren’t normal · one curve for every platform and the revenue target</span></div>
+    <div class="list sd" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr))">${[["Thu Dec 10", "1.6× · payday", 1], ["Fri Dec 25", "1.6× · payday · today", 0], ["Sat Dec 26", "1.30× · selected", 0], ["Every Fri / Sat", "1.3× / 1.15×", 0], ["Thu Dec 31", "off", 0]].map(s => `<div style="align-items:center"><span class="mono">${s[0]}</span><span class="mono dim">${s[1]}</span>${s[2] ? B.chip("frozen") : ""}<span class="row" style="margin-left:auto;gap:2px"><button class="btn sm quiet">Select</button><button class="btn sm quiet" ${s[2] ? "disabled" : ""}>Reset</button></span></div>`).join("")}</div></div>`;
+
+const extra = `<div class="list">${b.extraCosts.map(e => `<div style="align-items:center"><span>${e.name}<small>${e.days} · ${e.platform === "—" ? "no platform" : "runs on " + e.platform}</small></span><span class="mono" style="margin-left:auto">${B.usd(e.amount)}</span></div>`).join("")}
+  <div style="align-items:center"><span class="dim">Sit beside the plan: they count as spend and in ROAS, never in a platform’s pace.</span><a class="btn sm" style="margin-left:auto" href="#">Extra costs →</a></div></div>`;
+
+// docked: move money
+const mv = [["Reserve", 2520, 840, null, null], ["TikTok", 15960, 17640, 379, 619], ["· Awareness 30%", 4788, 5292, 114, 186], ["· Activation 55%", 8778, 9702, 208, 340], ["· Retargeting 15%", 2394, 2646, 57, 93]];
+const move = `<div class="pane-h"><span class="lbl">Move money</span><span class="meta">the month total stays $42,000</span><span class="tools"><button class="btn sm quiet icon" title="Close · esc">${B.ico("x")}</button></span></div>
+  <div class="pane-b" style="display:grid;gap:10px">
+    <div class="row"><label class="field" style="flex:1"><span class="lbl">From</span><span class="select">Reserve · $2,520</span></label><span class="dim3" style="padding-top:16px">${B.ico("r")}</span><label class="field" style="flex:1"><span class="lbl">To</span><span class="select">${B.plat("tiktok")} TikTok</span></label></div>
+    <div class="row"><label class="field" style="flex:1"><span class="lbl">Amount</span>${unit("$", "1,680")}</label><label class="field" style="flex:1"><span class="lbl">Or</span><span class="select">New money · grows the total</span></label></div>
+    <div><span class="lbl">Preview · plan before → after · needs per day</span>
+      <div class="mm" style="margin-top:6px">${mv.map(m => `<span style="font-family:var(--f-ui);font-size:12px" class="${m[0][0] === "·" ? "dim" : ""}">${m[0]}</span><span style="text-align:right" class="dim">${B.usd(m[1])}</span><span class="dim3">→</span><span style="text-align:right" class="${m[2] > m[1] ? "ahead" : "behind"}">${B.usd(m[2])}</span>${m[3] ? `<span></span><span style="text-align:right" class="dim3">${B.usd(m[3])}/d</span><span class="dim3">→</span><span style="text-align:right">${B.usd(m[4])}/d</span>` : ""}`).join("")}</div></div>
+    <span class="hint mono dim3" style="font-size:11px">money moves only out of the remaining days · past days keep their plan · inside TikTok it arrives in proportion to its stages</span>
+    <label class="field"><span class="lbl">Note</span><input class="input" value="" placeholder="Moved $1,680 from Reserve to TikTok"></label>
+  </div>
+  <div class="dialog" style="width:auto;box-shadow:none;background:none"><div class="df"><span class="hints"><span>↵ move</span><span>esc cancel</span></span><button class="btn">Cancel</button><button class="btn primary">Move $1,680</button></div></div>`;
+const hist = `<div class="pane-h" style="border-top:1px solid var(--line)"><span class="lbl">History of plan changes</span><span class="meta">3 of 50 kept</span></div>
+  <div class="list">${b.history.map((h, i) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px"><span>${h.note} ${h.first ? B.chip("first plan", "acc") : ""}${i === 0 ? B.chip("current") : ""}<small>${h.at} · ${h.who}</small></span><span class="mono" style="text-align:right">${B.usd(h.total)}</span><span class="row" style="grid-column:1 / -1;gap:2px"><button class="btn sm quiet">${B.ico("eye")} Open</button><button class="btn sm quiet" ${i === 0 ? "disabled" : ""} title="Shows what restoring would change · becomes a new version">${B.ico("undo")} Restore</button></span></div>`).join("")}</div>`;
+
+document.getElementById("main").innerHTML = tool + big + `<div id="frame"><div>
+  <div class="tiles" style="grid-template-columns:minmax(0,1fr)">
+    ${B.pane("The month as one bar", bar, { flush: true, meta: "by platform, reserve at the end" })}
+    ${B.pane("Split by platform and funnel stage", split, { flush: true, meta: "type a % or an amount · one fills the other", tools: B.seg(["Last full month", "Last 30 days"], 0, "sm") })}
+    ${B.pane("How the money spreads over the month", curve, { flush: true, tools: B.seg(["Strip", "Calendar"], 0, "sm") })}
+    ${B.pane("Extra costs", extra, { flush: true, meta: "2 · $2,040 · money no upload reports" })}
+  </div></div>
+  <aside id="insp">${move}${hist}</aside></div>`;
+}
+</script>
+</body>
+</html>

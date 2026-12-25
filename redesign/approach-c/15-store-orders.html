@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store · Orders · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .with-sheet { padding-right: 476px; }
+  .salla { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; border-radius: 16px; background: var(--card); box-shadow: var(--sh-1); font-size: 13.5px; margin-bottom: 14px; }
+  @media (max-width: 760px) { .salla .chip { white-space: normal; height: auto; padding: 5px 9px; border-radius: 12px; line-height: 1.3; } }
+  .salla .live { width: 9px; height: 9px; border-radius: 9px; background: var(--good); box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 22%, transparent); }
+  .totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+  .totals > div { background: var(--card); border-radius: 18px; box-shadow: var(--sh-1); padding: 14px 16px; } .totals b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .totals small { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .ar { font-family: var(--font-ar); }
+  .oline { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .oline .sw2 { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 800; }
+  .money { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; font-size: 13.5px; margin: 12px 0; } .money span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .money .tot { font-size: 16px; font-weight: 800; padding-top: 8px; border-top: 1px solid var(--line-2); }
+  .kv { display: grid; grid-template-columns: 116px 1fr; gap: 8px 12px; font-size: 13.5px; } .kv dt { color: var(--ink-2); } .kv dd { margin: 0; font-weight: 600; min-width: 0; }
+  .sheet h4 { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 18px 0 8px; }
+  .profit { border-radius: 16px; background: color-mix(in srgb, var(--good) 10%, var(--card)); padding: 12px 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; } .profit b { display: block; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  tr.cur td { background: var(--module-soft) !important; border-top-color: transparent; }
+  @media (max-width: 1180px) { .with-sheet { padding-right: 0; } .sheet { position: static !important; width: auto !important; margin-top: 16px; } }
+  @media (max-width: 760px) { .totals { grid-template-columns: 1fr 1fr; } .totals b { font-size: 19px; } }
+</style>
+</head>
+<body data-page="15-store-orders">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, orders, orderStages, products } = CW, I = C.icon;
+const ST = { "In progress": "blue", "Awaiting payment": "amber", "On the way": "violet", Delivered: "green", Cancelled: "red", Refunded: "orange", "No status": "" };
+const sar = (v) => `${F.num(v)} <span class="faint" style="font-weight:600">SAR</span>`;
+const o = orders[3], pc = (n) => C.prodColor ? C.prodColor(n) : "var(--module)";
+
+const sheet = `<aside class="sheet" aria-label="Order ${o.no}">
+  <div class="sheet-head"><div><div class="eyebrow">Order</div><h3 class="tn">${o.no}</h3></div>${C.chip(o.status, ST[o.status])}<span class="right row g8"><a class="iconbtn flat sm" aria-label="Previous order">${I("up", 15)}</a><a class="iconbtn flat sm" aria-label="Next order">${I("down", 15)}</a><a class="iconbtn flat sm" aria-label="Close">${I("x", 15)}</a></span></div>
+  <div class="sheet-body">
+    <div class="muted tn" style="font-size:13px">${o.at} · ${o.channel} · from Salla</div>
+    <h4>Products</h4>
+    <div class="oline"><span class="sw2" style="background:var(--s4)">${I("box", 18)}</span><div><b class="ar" dir="auto">بخور العود الملكي</b><div class="muted" style="font-size:12.5px">Royal Oud Incense · OUD-ROYAL-50 · × 1</div></div><div class="tn" style="text-align:right"><b>139.00</b><div class="faint" style="font-size:12px"><s>149.00</s></div></div></div>
+    <div class="money">
+      <span class="muted">Products at sale price <span class="faint">· regular <s>149.00</s></span></span><span>139.00</span>
+      <span class="muted">Discount · coupon ${o.coupon} (15%)</span><span class="bad">−20.85</span>
+      <span class="muted">Shipping</span><span>25.00</span>
+      <span class="muted">Payment fee · ${o.pay}</span><span>5.85</span>
+      <span class="muted">VAT 15%, included</span><span class="faint">19.43</span>
+      <span class="tot">Total paid</span><span class="tot">${F.num(o.total)}.00 SAR</span>
+    </div>
+    <div class="profit"><div><span class="eyebrow">Product cost</span><b>38 SAR</b></div><div><span class="eyebrow">Gross profit</span><b class="good">65 SAR</b></div><div><span class="eyebrow">Margin</span><b>63%</b></div></div>
+    <h4>Customer and delivery</h4>
+    <dl class="kv">
+      <dt>Customer</dt><dd>${o.customer} <span class="chip green">Returning · 3rd order</span></dd>
+      <dt>City</dt><dd><span class="ar" dir="auto">${o.city}</span> · Saudi Arabia</dd>
+      <dt>Payment</dt><dd>${o.pay} · prepaid</dd>
+      <dt>Coupon</dt><dd><span class="chip outline tn">${o.coupon}</span> 15% off</dd>
+      <dt>Shipping</dt><dd>SMSA Express · <a class="go tn" href="#">SM-48210-7741 ${I("external", 12)}</a></dd>
+      <dt>UTM source</dt><dd><span class="row g6">${C.plat(o.utm, { sm: true })}<span class="faint">· campaign oud_dec</span></span></dd>
+      <dt>Channel</dt><dd>${o.channel}</dd>
+    </dl>
+    <h4>This customer's other orders</h4>
+    ${[["#47102", "2026-11-28", 299, "Delivered"], ["#44871", "2026-10-03", 149, "Delivered"]].map((x) => `<a class="lrow" href="#" style="padding:10px 12px;background:var(--card-2);margin-bottom:6px"><div class="grow"><b class="tn">${x[0]}</b><small class="tn">${x[1]}</small></div>${C.chip(x[3], "green")}<b class="tn">${x[2]} SAR</b></a>`).join("")}
+  </div>
+</aside>`;
+
+app.innerHTML = `
+<div class="with-sheet">
+<div class="page-head"><div><h1>Orders</h1><div class="sub">Every order from the store, as Salla sends it.</div></div>
+  <div class="actions"><button class="btn">${I("download", 16)} CSV</button><button class="btn primary" title="Opens the upload with its history, undo, delete and field settings">${I("upload", 16)} Upload</button></div></div>
+
+<div class="salla"><span class="live"></span><b>Salla is connected</b><span class="muted">last order 4 minutes ago · <b class="tn" style="color:var(--ink)">86</b> orders today</span>
+  <span class="chip amber" style="margin-left:auto">${I("alert", 12)} A warning shows here when no order arrives for 3 hours</span><a class="go" href="#">Feed settings ${I("arrowR", 14)}</a></div>
+
+<div class="bar">
+  ${C.dateBar("This month", "Dec 1 – Dec 24")}
+  <span class="search" style="min-width:300px">${I("search", 16)} Order no., customer, phone, email, coupon, tracking</span>
+  <span class="pill on">${I("filter", 15)} Filters <span class="cnt">2</span></span>
+</div>
+<div class="tabs" role="tablist">${orderStages.map((s, i) => `<span class="tab ${i === 0 ? "on" : ""}" role="tab" style="${s[1] ? "" : "opacity:.55"}">${s[0]} <span class="cnt">${F.num(s[1])}</span></span>`).join("")}</div>
+<div class="bar" style="margin-top:12px;margin-bottom:0">
+  <span class="pill tag">Payment: Mada, Apple Pay, COD <span class="x">${I("x", 11)}</span></span>
+  <span class="pill tag">Country: Saudi Arabia <span class="x">${I("x", 11)}</span></span>
+  <span class="pill add">${I("plus", 14)} Filter <span class="faint">COD / prepaid · UTM source · channel · product · coupon · offer</span></span>
+  <a class="go" href="#">Clear</a>
+</div>
+
+<div class="totals" aria-label="Totals for these filters">
+  <div><small>Orders</small><b>2,291</b></div><div><small>Revenue</small><b>739,400 <span class="faint" style="font-size:13px">SAR</span></b></div><div><small>Average order</small><b>323 <span class="faint" style="font-size:13px">SAR</span></b></div><div><small>Delivery rate</small><b>85%</b></div>
+</div>
+
+<section class="card flush">
+  <div class="card-head"><h3>All orders</h3><span class="muted">newest first · totals follow the filters</span><div class="tools"><button class="btn sm">${I("columns", 15)} Columns <span class="faint">8 of 14</span></button></div></div>
+  ${C.table({ hover: 1, cols: [
+    { k: "no", label: "Order", pin: true, fmt: (v, r) => `<b class="tn">${v}</b>${r.cod ? ` <span class="chip outline" style="margin-left:4px">COD</span>` : ""}` },
+    { k: "at", label: "Date and time", th: `<span class="srt">Date and time ${I("arrowD", 11)}</span>`, cls: "tn sorted" },
+    { k: "total", label: "Total", n: true, th: `<span class="srt">Total · SAR ${I("sort", 11)}</span>`, fmt: (v) => `<b>${F.num(v)}</b>` },
+    { k: "items", label: "Products", fmt: (v) => `<span class="ar trunc" dir="auto" style="display:block;max-width:250px">${v}</span>` },
+    { k: "status", label: "Status", fmt: (v) => C.chip(v, ST[v]) },
+    { k: "pay", label: "Payment" },
+    { k: "city", label: "City", fmt: (v) => `<span class="ar" dir="auto">${v}</span>` },
+    { k: "coupon", label: "Coupon", fmt: (v) => v === "—" ? `<span class="faint">—</span>` : `<span class="chip outline tn">${v}</span>` },
+  ], rows: orders.map((x, i) => ({ ...x, _cls: i === 3 ? "cur" : "" })) })}
+  ${C.pager("Orders 1–" + orders.length + " of 2,291", 1, 115)}
+</section>
+<div class="foot">Store data through Dec 24, 21:42 · amounts in SAR, never converted</div>
+</div>
+${sheet}`;
+C.shell();
+})();
+</script>
+</body>
+</html>

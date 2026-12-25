@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store · Insights · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .ar { font-family: var(--font-ar); }
+  .k8 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
+  .k8 .card { padding: 16px 18px; } .k8 .v { font-size: 28px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 8px; } .k8 .v small { font-size: 14px; color: var(--ink-2); font-weight: 700; margin-left: 3px; }
+  .k8 .prev { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .duo > div { border-radius: 18px; padding: 16px; background: var(--card-2); } .duo .cod { background: color-mix(in srgb, var(--behind) 11%, var(--card)); }
+  .duo h4 { font-size: 15px; font-weight: 800; } .duo .big { font-size: 30px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .duo dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; margin: 10px 0 0; font-size: 13.5px; } .duo dt { color: var(--ink-2); } .duo dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+  .pair { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; } .pair:nth-child(odd) { background: var(--card-2); }
+  .sub2 td { background: var(--card-2); font-size: 13px; } .sub2 td:first-child { padding-left: 44px !important; }
+  @media (max-width: 900px) { .k8 { grid-template-columns: 1fr 1fr; } .duo { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="16-store-insights">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, store: S, products } = CW, I = C.icon;
+const lab = CW.days(30, "2026-12-24").map((d) => "Dec " + +d.slice(8)).map((l, i) => (i < 6 ? "Nov " + (25 + i) : l));
+const ord = CW.series(31, 30, 70, 0.45, 0.16), rev = ord.map((v, i) => v * (310 + (i % 5) * 9));
+const prevKpi = ["2,161", "678k", "594k", "314", "372k", "86%", "13%", "22%"];
+const kp = [["Orders", "2,291", "", 0.06, "cart"], ["Revenue", "739k", "SAR", 0.09, "wallet"], ["Revenue kept", "636k", "SAR", 0.07, "check", "Without cancelled and refunded orders"], ["Average order", "323", "SAR", 0.03, "tag"], ["Gross profit · margin", "402k", "SAR · 63%", 0.08, "trendUp", "Counts only orders that were not lost"], ["Delivery rate", "85%", "", -0.01, "truck", "Delivered ÷ (delivered + cancelled + refunded). Orders on the way are left out."], ["Cancelled or refunded", "14%", "", 0.01, "x", "", true], ["Returning customers", "24%", "", 0.02, "users"]];
+const kpis = kp.map((k, i) => `<section class="card"><div class="row between"><span class="row g8"><span class="bubble sm">${I(k[4], 15)}</span><b style="font-size:13.5px;color:var(--ink-2)">${k[0]}</b>${k[5] ? C.tipIcon(k[5]) : ""}</span>${i >= 5 ? C.deltaText((k[3] > 0 ? "+" : "−") + Math.abs(k[3] * 100) + " pt", (k[3] > 0) !== !!k[6] ? "good" : "bad") : C.delta(k[3])}</div>
+  <div class="v">${k[1]}${k[2] ? `<small>${k[2]}</small>` : ""}</div><div class="prev">period before: ${prevKpi[i]}</div></section>`).join("");
+
+const colours = [["بخور العود الملكي · 50 جم", 980, 912, 136900, 0.74], ["بخور العود الملكي · 100 جم", 440, 398, 61500, 0.72]];
+const prodRows = products.map((p, i) => ({ ...p, orders: Math.round(p.units30 * 0.86), gp: p.sales30 * (1 - p.cost / p.price) * 0.87, margin: (1 - p.cost / p.price) * 0.87, lost: [84, 61, 49, 22, 71][i], md: [0.06, 0.03, 0.08, 0.04, 0.11][i] }));
+const prodTable = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="pin">Product</th><th class="n">Units</th><th class="n">Orders</th><th class="n">Sales · SAR</th><th class="n">Gross profit</th><th class="n">Margin</th><th class="n">Lost units</th><th class="n">Sale markdown</th></tr></thead><tbody>
+  ${prodRows.map((p, i) => `<tr class="${i === 0 ? "hover" : ""}"><td class="pin"><span class="row g8">${I(i === 0 ? "down" : "right", 14)}<span><b class="ar" dir="auto">${p.ar}</b><small class="muted" style="display:block;font-size:12px">${p.name}</small></span></span></td><td class="n">${F.num(p.units30)}</td><td class="n">${F.num(p.orders)}</td><td class="n"><b>${F.num(p.sales30)}</b></td><td class="n">${F.num(p.gp)}</td><td class="n">${(p.margin * 100).toFixed(0)}%</td><td class="n">${p.lost}</td><td class="n">${(p.md * 100).toFixed(0)}%</td></tr>
+    ${i === 0 ? colours.map((c) => `<tr class="sub2"><td class="pin"><span class="ar" dir="auto">${c[0]}</span></td><td class="n">${F.num(c[1])}</td><td class="n">${F.num(c[2])}</td><td class="n">${F.num(c[3])}</td><td class="n">${F.num(c[3] * c[4])}</td><td class="n">${(c[4] * 100).toFixed(0)}%</td><td class="n faint">—</td><td class="n faint">—</td></tr>`).join("") : ""}`).join("")}
+  </tbody></table></div>`;
+
+const pay = [["Mada", 0.38, 334, 0.03], ["COD", 0.26, 301, 0.45], ["Apple Pay", 0.21, 341, 0.02], ["Tabby", 0.09, 318, 0.04], ["Visa / Mastercard", 0.06, 312, 0.03]];
+const ends = [["Delivered", 0.603, 445800, "var(--good)"], ["On the way", 0.139, 102700, "var(--s2)"], ["In progress", 0.093, 68500, "var(--s1)"], ["Cancelled", 0.108, 79600, "var(--bad)"], ["Refunded", 0.03, 22300, "var(--warn)"], ["Awaiting payment", 0.028, 20500, "var(--ink-3)"]];
+const ship = [["SMSA", 0.44, 2.1, 0.09], ["Aramex", 0.31, 2.6, 0.13], ["J&T Express", 0.17, 3.4, 0.19], ["Store pickup", 0.08, 0.4, 0.01]];
+const mini = (rows, cols, fm) => C.table({ cls: "compact", cols: cols.map((c, i) => ({ k: i, label: c, n: i > 0, pin: i === 0, fmt: fm[i] })), rows });
+const pc = (v) => (v * 100).toFixed(0) + "%", lostF = (v) => `<b class="${v > 0.15 ? "bad" : ""}">${pc(v)}</b>`;
+const hours = ["00", "", "", "03", "", "", "06", "", "", "09", "", "", "12", "", "", "15", "", "", "18", "", "", "21", "", ""];
+const r = CW.rng(7), hv = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((_, d) => hours.map((_, h) => Math.min(1, Math.max(0.03, (Math.exp(-Math.pow(h - 21.5, 2) / 14) + 0.45 * Math.exp(-Math.pow(h - 14, 2) / 10) + (h < 2 ? 0.5 : 0)) * (d >= 4 ? 1.15 : 0.85) * (0.8 + r() * 0.4)))));
+const pairs = [["بخور العود الملكي + معطر المفارش", 212], ["مبخرة ذكية + بخور العود الملكي", 187], ["طقم الضيافة + عطر مسك الليل", 96], ["مبخرة ذكية + عطر مسك الليل", 74], ["عطر مسك الليل + معطر المفارش", 58]];
+const byCoupon = [["OUD15", 318, 0.139, 52400, 165, "Nov 25", "Dec 24"], ["WELCOME10", 204, 0.089, 61900, 303, "Nov 25", "Dec 24"], ["HOST20", 97, 0.042, 58800, 606, "Dec 02", "Dec 24"], ["No coupon", 1672, 0.73, 566300, 339, "Nov 25", "Dec 24"]];
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Insights</h1><div class="sub">What the orders themselves say. Store facts only, in SAR.</div></div>
+  <div class="actions"><button class="btn">${I("download", 16)} CSV</button></div></div>
+
+<div class="bar">
+  ${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}
+  <span class="sepv"></span>
+  <span class="pill on">${I("filter", 15)} Platform: all</span><span class="pill">Channel: Website + App ${I("down", 13)}</span>
+  <span class="sepv"></span>
+  ${C.switch("Compare with the 30 days before", true)}
+  <span class="right row g8">${C.seg(["Day", "Week", "Month"], 0, "sm")}</span>
+</div>
+
+<div class="k8">${kpis}</div>
+
+<div class="grid mt">
+  <section class="card c8">
+    <div class="card-head"><h3>Orders and revenue over time</h3><div class="tools">${C.legend([{ label: "Revenue · SAR", color: "var(--module)" }, { label: "Orders", color: "var(--s2)" }, { label: "Period before", color: "var(--ink-3)" }])}<a class="iconbtn flat sm" aria-label="Full screen">${I("expand", 15)}</a></div></div>
+    ${C.line({ series: [{ name: "Revenue", color: "var(--module)", data: rev }, { name: "Orders × 300", color: "var(--s2)", data: ord.map((v) => v * 300) }, { name: "Before", color: "var(--ink-3)", data: rev.map((v, i) => v * (0.86 + (i % 4) * 0.03)), dash: true }], labels: lab, w: 820, h: 280, area: "first", tip: 22, fmt: (v) => Math.round(v / 1000) + "k" })}
+  </section>
+
+  <section class="card c4">
+    <div class="card-head"><h3>COD against prepaid</h3>${C.tipIcon("Lost = cancelled or refunded")}</div>
+    <div class="duo">
+      <div class="cod"><h4>COD</h4><div class="big behind">45%</div><div class="muted" style="font-size:12.5px">lost · 271 of 599</div><dl><dt>Share of orders</dt><dd>${pc(S.cod.cod.share)}</dd><dt>Average order</dt><dd>${S.cod.cod.aov} SAR</dd><dt>Delivery rate</dt><dd>55%</dd><dt>SAR lost</dt><dd class="behind">81,600</dd></dl></div>
+      <div><h4>Prepaid</h4><div class="big">3%</div><div class="muted" style="font-size:12.5px">lost · 45 of 1,692</div><dl><dt>Share of orders</dt><dd>${pc(S.cod.prepaid.share)}</dd><dt>Average order</dt><dd>${S.cod.prepaid.aov} SAR</dd><dt>Delivery rate</dt><dd>97%</dd><dt>SAR lost</dt><dd>14,900</dd></dl></div>
+    </div>
+    <div class="eyebrow" style="margin:14px 0 2px">COD lost rate over time</div>
+    ${C.line({ series: [{ name: "COD", color: "var(--behind)", data: CW.series(5, 30, 0.42, 0.002, 0.12) }, { name: "Prepaid", color: "var(--ink-3)", data: CW.series(6, 30, 0.03, 0, 0.3) }], labels: lab, w: 400, h: 120, area: "first", fmt: (v) => (v * 100).toFixed(0) + "%", min: 0 })}
+    <div class="yday">Most cancelled COD orders: <span class="ar" dir="auto">مكة المكرمة</span> 61%, Facebook 52%.</div>
+  </section>
+
+  <section class="card c12 flush">
+    <div class="card-head"><h3>Products and margin</h3><span class="muted">your products as named on Products · open one to see its colours</span><div class="tools"><button class="btn sm">${I("columns", 15)} Columns</button><button class="btn sm quiet">${I("download", 14)} CSV</button></div></div>
+    ${prodTable}
+  </section>
+
+  <section class="card c4"><div class="card-head"><h3>How customers pay</h3></div>
+    ${mini(pay, ["Method", "Share", "Avg order", "Lost"], [(v) => `<b>${v}</b>`, pc, (v) => v + " SAR", lostF])}</section>
+  <section class="card c4"><div class="card-head"><h3>Where orders end up</h3></div>
+    <div class="row g16" style="align-items:center">${C.donut({ parts: ends.map((e) => ({ label: e[0], value: e[1], color: e[3] })), size: 132, thick: 18, center: `<b style="font-size:20px;font-weight:800">85%</b><small class="muted" style="font-size:10.5px;display:block">delivered</small>` })}
+      <div style="flex:1;min-width:0">${ends.map((e) => `<div class="row between tn" style="font-size:13px;padding:3px 0"><span class="row g8"><i style="width:9px;height:9px;border-radius:9px;background:${e[3]}"></i>${e[0]}</span><span><b>${(e[1] * 100).toFixed(1)}%</b> <span class="faint">${Math.round(e[2] / 1000)}k</span></span></div>`).join("")}</div></div></section>
+  <section class="card c4"><div class="card-head"><h3>New and returning</h3></div>
+    ${C.stack([{ label: "New", value: 76, color: "var(--module)" }, { label: "Returning", value: 24, color: "var(--s2)" }], 18)}
+    <div style="margin:10px 0">${C.legend([{ label: "New", color: "var(--module)", value: "76%" }, { label: "Returning", color: "var(--s2)", value: "24%" }])}</div>
+    <div class="duo" style="gap:10px"><div><span class="eyebrow">Average order</span><dl style="margin-top:4px"><dt>New</dt><dd>309 SAR</dd><dt>Returning</dt><dd>366 SAR</dd></dl></div><div><span class="eyebrow">Bought more than once</span><div class="big" style="font-size:26px">412</div><div class="muted" style="font-size:12.5px">customers in these dates</div></div></div></section>
+
+  <section class="card c4"><div class="card-head"><h3>Cities</h3></div>
+    ${mini(S.cities, ["City", "Share", "Avg order", "Lost"], [(v) => `<b class="ar" dir="auto">${v}</b>`, pc, (v) => v + " SAR", lostF])}</section>
+  <section class="card c4"><div class="card-head"><h3>Discounts and offers</h3></div>
+    ${C.hbars([{ label: "Sale prices", value: 41200, color: "var(--module)", right: "41,200 SAR" }, { label: "Coupons", value: 28700, color: "var(--s2)", right: "28,700 SAR" }, { label: "Offers", value: 19300, color: "var(--s3)", right: "19,300 SAR" }])}
+    <div class="divider" style="margin:12px 0"></div>
+    <div class="eyebrow" style="margin-bottom:6px">Top coupons and offers</div>
+    <div class="row wrap g8"><span class="chip outline tn">OUD15 · 318</span><span class="chip outline tn">WELCOME10 · 204</span><span class="chip outline tn">HOST20 · 97</span><span class="chip orange">3 for 399 · 142</span><span class="chip orange">Buy 2 get 1 · 88</span></div>
+    <div class="yday" style="margin-top:10px">Given away: <b>89,200 SAR</b>, 12% of revenue.</div></section>
+  <section class="card c4"><div class="card-head"><h3>Shipping companies</h3></div>
+    ${mini(ship, ["Company", "Share", "Days", "Lost"], [(v) => `<b>${v}</b>`, pc, (v) => v.toFixed(1), lostF])}</section>
+
+  <section class="card c8">
+    <div class="card-head"><h3>When customers order</h3><span class="muted">weekday by hour · Salla orders only, uploaded files have no time</span></div>
+    ${C.heat({ rows: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], cols: hours, values: hv, color: "var(--module)" })}
+    <div class="row between" style="margin-top:10px"><span class="yday">Busiest: <b>Friday 21:00–23:00</b> · quietest: 04:00–07:00</span><span class="row g8 faint" style="font-size:12px">fewer <span style="display:inline-flex;gap:2px">${[10, 30, 55, 80, 100].map((o) => `<i style="width:14px;height:10px;border-radius:3px;background:color-mix(in srgb,var(--module) ${o}%,var(--card-3))"></i>`).join("")}</span> more</span></div>
+  </section>
+  <section class="card c4"><div class="card-head"><h3>Bought together</h3><span class="muted">top pairs</span></div>
+    ${pairs.map((p) => `<div class="pair"><span class="ar trunc" dir="auto">${p[0]}</span><b class="tn">${p[1]} orders</b></div>`).join("")}
+    <div class="yday" style="margin-top:8px">Ideas for bundles and upsells.</div></section>
+
+  <section class="card c12 flush">
+    <div class="card-head"><h3>Break down by</h3><span class="pill on" style="height:32px">Coupon ${I("down", 13)}</span><span class="muted">any field: coupon, city, payment, channel, your own fields</span><div class="tools"><button class="btn sm quiet">${I("download", 14)} CSV</button></div></div>
+    ${C.table({ cols: [{ k: 0, label: "Coupon", pin: true, fmt: (v) => `<b class="tn">${v}</b>` }, { k: 1, label: "Orders", n: true, fmt: (v) => F.num(v) }, { k: 2, label: "Share", n: true, fmt: (v) => (v * 100).toFixed(1) + "%" }, { k: 3, label: "Revenue · SAR", n: true, fmt: (v) => `<b>${F.num(v)}</b>` }, { k: 4, label: "Average order", n: true }, { k: 5, label: "First order", cls: "tn" }, { k: 6, label: "Last order", cls: "tn" }], rows: byCoupon })}
+  </section>
+</div>
+<div class="foot">Store data through Dec 24, 21:42 · every order is counted whatever its status, unless a number says otherwise</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

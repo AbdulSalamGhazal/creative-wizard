@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .hero-greet { font-size: 30px; font-weight: 800; letter-spacing: -.03em; }
+  .platline { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 13px; min-height: 26px; }
+  .platline .track { height: 8px; border-radius: 99px; background: var(--card-3); overflow: hidden; } .platline .track i { display: block; height: 100%; border-radius: 99px; }
+  .planrow + .planrow { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .homecard { display: flex; flex-direction: column; }
+  .homecard .go { margin-top: auto; padding-top: 14px; }
+</style>
+</head>
+<body data-page="01-home" data-dock="ads">
+<main class="page" id="app"></main>
+<script>
+const { fmt: F, budget: B, pricing: P, overview: O, brands } = CW, I = C.icon;
+const k = (v) => (v / 1000).toFixed(v < 1e5 ? 1 : 0) + "k";
+const spendCard = B.cards[0], revCard = B.cards[1], roasCard = B.cards[2];
+const plats = B.platforms, maxP = Math.max(...plats.map((p) => p.actual));
+const spendDaily = CW.series(11, 24, 1180, 8, 0.16), revDaily = CW.series(23, 24, 17800, 120, 0.2);
+const dl = CW.days(24, "2026-12-24").map((d) => "Dec " + (+d.slice(8)));
+const gap = (c, f) => { const g = c.actual - c.expected, t = g >= 0 ? "ahead" : "behind"; return { t, txt: `${g >= 0 ? "+" : "−"}${f(Math.abs(g))} (${g >= 0 ? "+" : "−"}${Math.abs(g / c.expected * 100).toFixed(0)}%)` }; };
+const gs = gap(spendCard, (v) => F.usd(v)), gr = gap(revCard, (v) => k(v) + " SAR");
+
+app.innerHTML = `
+<div class="page-head">
+  <div><h1>Good morning, Salma</h1><div class="sub">Sidra <span class="ar" dir="auto">سدرة</span> · ${B.standing}</div></div>
+  <div class="actions">${C.dateBar("This month so far", "Dec 1 – Dec 24")}<span class="chip lg2 outline">${I("clock", 13)} Yesterday beside each figure</span></div>
+</div>
+
+<div class="grid">
+  <a class="card link homecard c4" href="02-overview.html">
+    ${C.kpi({ icon: "ads", label: "Ad spend", value: F.usd(spendCard.actual), delta: C.delta(0.08, { tone: "flat" }), sub: `Yesterday <b>$1,512</b>`, spark: C.spark(spendDaily, "var(--m-ads)", 110, 40) })}
+    <div class="divider"></div>
+    <div class="col g4">${plats.map((p) => `<div class="platline">${C.plat(p.key, { sm: true })}<span class="track"><i style="width:${p.actual / maxP * 100}%;background:${C.pcolor(p.key)}"></i></span><b class="tn">${F.usd(p.actual)}</b></div>`).join("")}</div>
+    <span class="go">Ads overview ${I("arrowR", 14)}</span>
+  </a>
+
+  <a class="card link homecard c4" href="15-store-orders.html">
+    ${C.kpi({ icon: "store", label: "Store revenue", value: F.num(revCard.actual), unit: "SAR", delta: C.delta(0.09), sub: `Yesterday <b>21,400 SAR</b> · from the store, not the ad platforms`, spark: C.spark(revDaily, "var(--m-store)", 110, 40) })}
+    <div class="divider"></div>
+    <div class="row between"><div><div class="eyebrow">ROAS from store revenue</div><div class="kpi md"><div class="value">${roasCard.actual.toFixed(2)}<small>×</small></div></div></div>
+      <div style="text-align:right"><div class="eyebrow">Yesterday</div><b class="tn" style="font-size:18px">3.77×</b></div></div>
+    <div class="yday" style="margin-top:8px">Revenue ÷ spend at the brand's rate, ${CW.brand.rate} SAR per dollar</div>
+    <span class="go">Store · Orders ${I("arrowR", 14)}</span>
+  </a>
+
+  <a class="card link homecard c4" href="19-pricing-results.html">
+    ${C.kpi({ icon: "pricing", label: "CML — clean money left", value: (P.results.cml * 100).toFixed(1), unit: "%", delta: C.deltaText("−3.9 pt vs plan", "behind"), sub: `Plan <b>${(P.results.cmlPlan * 100).toFixed(1)}%</b> · yesterday <b>35.1%</b>` })}
+    <div class="divider"></div>
+    <div class="row between"><div><div class="eyebrow">CML in riyals</div><div class="kpi md"><div class="value">${k(P.results.cmlSar)}<small>SAR</small></div></div></div>
+      <div style="text-align:right"><div class="eyebrow">Plan</div><b class="tn" style="font-size:18px">227k SAR</b></div></div>
+    <div style="margin-top:10px">${C.stack([{ label: "COGS", value: P.results.cogs, color: "var(--s8)" }, { label: "Ads", value: P.results.ads, color: "var(--m-ads)" }, { label: "Extra costs", value: P.results.extra, color: "var(--s6)" }, { label: "CML", value: P.results.cml, color: "var(--m-pricing)" }], 12)}
+      <div style="margin-top:8px">${C.legend([{ label: "COGS", color: "var(--s8)", value: "35.4%" }, { label: "Ads", color: "var(--m-ads)", value: "27.6%" }, { label: "Extra", color: "var(--s6)", value: "0.7%" }, { label: "CML", color: "var(--m-pricing)", value: "36.3%" }], true)}</div></div>
+    <span class="go">Pricing · Results ${I("arrowR", 14)} <span class="faint" style="font-weight:500;margin-left:6px">shown only with Pricing access</span></span>
+  </a>
+
+  <section class="card c8">
+    <div class="card-head"><h3>Ad spend and store revenue</h3><span class="muted">day by day</span>
+      <div class="tools">${C.legend([{ label: "Ad spend · USD", color: "var(--m-ads)" }, { label: "Store revenue · SAR", color: "var(--m-store)" }])}<button class="iconbtn flat sm" aria-label="Full screen">${I("expand", 16)}</button></div></div>
+    <div class="grid" style="gap:0">
+      <div class="c12">${C.line({ series: [{ name: "Store revenue", color: "var(--m-store)", data: revDaily }, { name: "Ad spend × 10", color: "var(--m-ads)", data: spendDaily.map((v) => v * 10) }], labels: dl, h: 290, w: 860, area: "all", tip: 17, tipFmt: (v) => v > 9000 && v < 16000 ? F.usd(v / 10) : F.num(v) + " SAR", fmt: (v) => C.short(v) })}</div>
+    </div>
+    <div class="yday">Left axis in SAR. Spend is drawn ×10 so both lines read on one scale; the tooltip shows the real figures.</div>
+  </section>
+
+  <a class="card link homecard c4" href="13-budget-daily.html">
+    <div class="card-head" style="margin-bottom:12px"><span class="bubble" style="--module:var(--m-budget)">${I("budget", 18)}</span><h3>On plan?</h3><span class="muted">December</span></div>
+    <div class="planrow">
+      <div class="row between"><span class="eyebrow">Spend</span>${C.deltaText(gs.txt, gs.t)}</div>
+      <div class="row between" style="margin-top:6px;align-items:baseline"><b class="tn" style="font-size:22px;letter-spacing:-.02em">${F.usd(spendCard.actual)}</b><span class="muted tn">of ${F.usd(spendCard.plan)}</span></div>
+      ${C.pace({ ...spendCard, tone: gs.t })}
+      <div class="pace-legend"><span>Expected by now <b>${F.usd(spendCard.expected)}</b></span><span>Projected <b>${F.usd(spendCard.projected)}</b></span></div>
+    </div>
+    <div class="planrow">
+      <div class="row between"><span class="eyebrow">Revenue</span>${C.deltaText(gr.txt, gr.t)}</div>
+      <div class="row between" style="margin-top:6px;align-items:baseline"><b class="tn" style="font-size:22px;letter-spacing:-.02em">${k(revCard.actual)} SAR</b><span class="muted tn">of ${k(revCard.plan)} SAR</span></div>
+      ${C.pace({ ...revCard, tone: gr.t })}
+      <div class="pace-legend"><span>Expected by now <b>${k(revCard.expected)}</b></span><span>Projected <b>${k(revCard.projected)}</b></span></div>
+    </div>
+    <div class="row g16" style="margin-top:14px;font-size:12px"><span class="row g6"><i style="width:10px;height:10px;border-radius:9px;background:var(--ahead)"></i>Ahead of plan</span><span class="row g6"><i style="width:10px;height:10px;border-radius:9px;background:var(--behind)"></i>Behind plan</span></div>
+    <span class="go">Budget · Daily ${I("arrowR", 14)}</span>
+  </a>
+
+  <section class="card c5">
+    <div class="card-head"><h3>Needs attention</h3><span class="chip amber">${O.home.attention.length} of 5 at most</span></div>
+    <div class="col g4" style="margin:0 -10px">
+      ${O.home.attention.map((a, i) => `<a class="lrow ${i === 0 ? "hover" : ""}" href="#"><span class="ic ${i < 2 ? "behind" : ""}">${I(["upload", "pricing", "bolt", "budget"][i], 17)}</span><span class="grow"><b>${a.text}</b>${a.sub ? `<small>${a.sub}</small>` : ""}</span><span class="go nowrap">${a.to} ${I("arrowR", 14)}</span></a>`).join("")}
+    </div>
+    <div class="divider"></div>
+    <div class="row g8 muted" style="font-size:12.5px">${I("check", 15)} When nothing needs you, this card says one line: “Nothing needs attention today.”</div>
+  </section>
+
+  <section class="card flush c7">
+    <div class="card-head"><h3>All your brands</h3><span class="muted">December so far</span></div>
+    ${C.table({ hover: 0, cols: [
+      { k: "name", label: "Brand", pin: true, fmt: (v, r) => `<div class="name-cell"><span class="avatar" style="background:${r.color};border-radius:11px">${v[0]}</span><div><b>${v}</b><small class="ar" dir="auto">${r.ar}</small></div></div>` },
+      { k: "spend", label: "Ad spend", n: true, fmt: (v) => F.usd(v) },
+      { k: "rev", label: "Store revenue", n: true, fmt: (v) => F.num(v) + " SAR" },
+      { k: "plan", label: "On plan", fmt: (v) => C.deltaText(v[0], v[1]) },
+      { k: "cml", label: "CML %", n: true, fmt: (v, r) => `<b>${v}</b> <span class="faint">plan ${r.cmlp}</span>` },
+      { k: "go", label: "", fmt: () => `<span class="go">Open ${I("arrowR", 14)}</span>` },
+    ], rows: [
+      { ...brands[0], spend: 31480, rev: 471200, plan: ["+5% spend", "ahead"], cml: "36.3%", cmlp: "40.2%" },
+      { ...brands[1], spend: 18240, rev: 252900, plan: ["−12% spend", "behind"], cml: "41.0%", cmlp: "40.0%" },
+      { ...brands[2], spend: 6120, rev: 98300, plan: ["on plan", "flat"], cml: "38.4%", cmlp: "38.0%" },
+    ] })}
+  </section>
+</div>
+<div class="foot">Ad data through Dec 24 · Store data through Dec 24 · days follow Saudi time</div>`;
+C.shell();
+</script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload ads · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .drop { border: 2px dashed var(--line-2); border-radius: var(--r-lg); background: var(--card-2); padding: 26px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .drop b { font-size: 16px; } .drop .bubble { width: 48px; height: 48px; }
+  .statehead { display: flex; align-items: center; gap: 10px; margin: 36px 0 14px; } .statehead h2 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
+  .statehead .n { width: 30px; height: 30px; border-radius: 99px; display: grid; place-items: center; font-weight: 800; background: var(--ink); color: var(--card); font-size: 14px; }
+  .filebar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: var(--card-2); margin-bottom: 16px; flex-wrap: wrap; }
+  .prob { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); } .prob:first-of-type { border-top: 0; }
+  .code { font: 700 12.5px/1 ui-monospace, Menlo, monospace; padding: 7px 0; border-radius: 9px; text-align: center; background: color-mix(in srgb, var(--bad) 13%, var(--card)); color: color-mix(in srgb, var(--bad) 80%, var(--ink)); }
+  .code.w { background: color-mix(in srgb, var(--behind) 18%, var(--card)); color: color-mix(in srgb, var(--behind) 60%, var(--ink)); }
+  .prob p { margin: 3px 0 0; color: var(--ink-2); font-size: 13px; } .prob .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .rowsopen { grid-column: 2 / 4; background: var(--card-2); border-radius: 14px; padding: 4px 6px; margin-top: -2px; }
+  .sum { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .sum div { background: var(--card-2); border-radius: 16px; padding: 14px 16px; } .sum span { font-size: 12px; font-weight: 700; color: var(--ink-2); } .sum b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 16px; margin-top: 16px; } .facts h5 { margin: 0 0 8px; font-size: 12.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .facts .li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 5px 0; } .facts .li span:last-child { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+  .wait { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+  .hrs { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12.5px; } .hrs .t { width: 44px; height: 6px; border-radius: 99px; background: var(--card-3); overflow: hidden; } .hrs .t i { display: block; height: 100%; background: var(--ahead); border-radius: 99px; }
+  tr.undone td { color: var(--ink-3); } tr.undone .name-cell b { text-decoration: line-through; font-weight: 600; }
+  .undo-box { background: var(--card-2); border-radius: 16px; padding: 14px 16px; margin: 0 22px 14px; }
+  .cl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1000px) { .sum { grid-template-columns: repeat(2, 1fr); } .facts, .cl { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="11-upload" data-parent="04-ads" data-title="Upload ads" data-module="ads">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F } = CW, I = C.icon;
+const prob = (code, title, text, rows, acts, extra) => `<div class="prob"><span class="code ${code[0] === "W" ? "w" : ""}">${code}</span><div><b>${title}</b> <span class="chip">${rows}</span><p>${text}</p></div><div class="acts">${acts}</div>${extra || ""}</div>`;
+const fix = (ic, label) => `<a class="btn sm soft" href="#">${I(ic, 14)} ${label}</a>`;
+const openRows = `<a class="btn sm quiet">${I("down", 14)} Open the rows</a>`;
+const HIST = [
+  ["tiktok_dec18-24.xlsx", "2026-12-25 09:12", "tiktok", "Lina Farouk", 412, "ok", 21, true],
+  ["meta_dec18-24.csv", "2026-12-25 09:04", "instagram", "Lina Farouk", 688, "ok", 21, false],
+  ["snap_dec18-24.csv", "2026-12-24 16:40", "snapchat", "Omar Haddad", 96, "ok", 5, false],
+  ["google_dec_w3.xlsx", "2026-12-24 11:02", "google", "Omar Haddad", 54, "undone", 0, false],
+  ["meta_dec11-17.csv", "2026-12-18 08:51", "facebook", "Lina Farouk", 702, "ok", -1, false],
+  ["tiktok_dec11-17.xlsx", "2026-12-18 08:47", "tiktok", "Lina Farouk", 398, "ok", -1, false],
+  ["tiktok_dec11-17.xlsx", "2026-12-18 08:41", "tiktok", "Lina Farouk", 0, "refused", -1, false],
+];
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Upload ads</h1><div class="sub">Bring a platform export in. It is checked first, and nothing is saved until the whole file is clean and you confirm.</div></div>
+  <div class="actions"><a class="btn quiet" href="04-ads.html">${I("left", 16)} Back to Ads</a><a class="btn" href="#history">${I("clock", 16)} History</a><a class="btn danger-soft" href="#cleanup">${I("trash", 16)} Clean up records</a></div></div>
+
+<section class="card">
+  <div class="grid" style="align-items:stretch">
+    <div class="c7"><div class="drop"><span class="bubble">${I("upload", 22)}</span><b>Drop one file here</b><span class="muted">CSV or Excel (.csv, .xlsx, .xlsm, .xls) · up to 4 MB · one file at a time</span><button class="btn primary" style="margin-top:6px">Choose a file</button></div></div>
+    <div class="c5 col g16">
+      <div><div class="flabel" style="margin-bottom:8px">Platform of this file</div><div class="row g6 wrap">${["instagram", "facebook", "tiktok", "snapchat", "google"].map((k) => `<span class="pill plat ${k === "tiktok" ? "on" : ""}">${C.plat(k, { sm: true, label: false })}${CW.platforms.find((p) => p.key === k).label}</span>`).join("")}</div></div>
+      <div style="background:var(--card-2);border-radius:16px;padding:14px 16px">${C.check("Update rows that already exist", true)}<div class="muted" style="font-size:12.5px;margin:6px 0 0 30px">A row with the same creative, ad set, day and landing page replaces the saved one. Left off, such a row is a problem and the file is refused.</div></div>
+      <div class="muted row g6 top" style="font-size:12.5px"><span style="flex:none;margin-top:2px">${I("info", 13)}</span><span>An ad name may end in <b style="font-family:ui-monospace,Menlo,monospace">&nbsp;@code</b> to name its landing page. Names match exactly, capital letters included.</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="statehead"><span class="n">1</span><h2>The file has problems</h2><span class="chip red">nothing saved</span><span class="muted">what the page shows after a file fails its check</span></div>
+<section class="card">
+  <div class="filebar">${C.plat("tiktok")}<b>tiktok_dec18-24.xlsx</b><span class="muted">412 rows · 86 KB · checked 09:02</span><span class="chip red">3 problems · 47 rows</span><span class="chip amber">1 warning</span>
+    <span class="right row g8"><button class="btn sm">${I("download", 14)} Download the problems</button><button class="btn sm">${I("download", 14)} Missing creative names, ready to import <span class="faint">2</span></button><button class="btn sm primary">${I("upload", 14)} Upload the fixed file</button></span></div>
+
+  ${prob("E020", "Creative is not in the Library", "MUSK_gift_wrap_v2 and OUD_majlis_story are named in the file but not registered. Names match exactly.", "31 rows", openRows.replace("down", "up") + fix("plus", "Register the creative"),
+    `<div class="rowsopen"><table class="tbl compact"><thead><tr><th>Row</th><th>Ad name in the file</th><th>Ad set</th><th>Day</th><th class="n">Spend</th></tr></thead><tbody>
+      <tr><td class="tn">14</td><td><b>MUSK_gift_wrap_v2</b></td><td>Broad 25–44 KSA</td><td class="tn">2026-12-18</td><td class="n">$84.20</td></tr>
+      <tr><td class="tn">15</td><td><b>MUSK_gift_wrap_v2</b></td><td>Lookalike buyers 2%</td><td class="tn">2026-12-18</td><td class="n">$41.75</td></tr>
+      <tr><td class="tn">22</td><td><b>OUD_majlis_story</b></td><td>Broad 25–44 KSA</td><td class="tn">2026-12-19</td><td class="n">$63.10</td></tr>
+      <tr><td colspan="5"><a class="go">Show the other 28 rows</a></td></tr></tbody></table></div>`)}
+  ${prob("E031", "Campaign or ad set is not registered", "“TT | Sales | Musk | Jan — Broad women 20–35” has no campaign and no ad set with that exact name.", "9 rows", openRows + fix("plus", "Create the campaign") + fix("plus", "Add the ad set"))}
+  ${prob("E073", "A row spent money but its budget cell is empty", "Retarget ATC 14d spent on Dec 22 – 24 and the Budget column is blank on those rows.", "3 rows", openRows + fix("wallet", "Set the budget"))}
+  ${prob("E023", "Landing page code is not registered", "The ad name ends in @eid-bundle and no landing page has that code.", "4 rows", openRows + fix("link", "Add the landing page"))}
+  ${prob("W004", "Counts were rounded to whole numbers", "Conversions had decimals in 12 cells. This is a warning: it does not stop the file.", "12 cells", openRows)}
+</section>
+
+<div class="statehead"><span class="n">2</span><h2>The file is clean</h2><span class="chip green">ready to save</span><span class="muted">what the page shows before you confirm</span></div>
+<section class="card">
+  <div class="filebar">${C.plat("tiktok")}<b>tiktok_dec18-24.xlsx</b><span class="muted">412 rows · 86 KB</span><span class="chip green">${I("check", 12)} No problems</span><span class="chip amber">3 warnings</span><span class="chip mod">updates 38 rows that already exist</span>
+    <span class="right wait">${I("clock", 14)} Waits for you 10 minutes · 8:41 left</span></div>
+  <div class="sum">
+    <div><span>Rows</span><b>412</b></div><div><span>Creatives</span><b>23</b></div><div><span>Ad sets</span><b>4</b></div><div><span>Spend</span><b>$3,912</b></div><div><span>Conversions</span><b>268</b></div><div><span>Revenue</span><b>$17,640</b></div>
+  </div>
+  <div class="facts">
+    <div><h5>${I("calendar", 13)} Dates and landing pages</h5>
+      <div class="li"><span>Dates in the file</span><span>Dec 18 – Dec 24</span></div><div class="li"><span>Product’s own page</span><span>371 rows</span></div><div class="li"><span>@gift-set</span><span>29 rows</span></div><div class="li"><span>@burner-demo</span><span>12 rows</span></div></div>
+    <div><h5>${I("wallet", 13)} Budgets that changed</h5>
+      <div class="li"><span class="trunc">TT | Sales | Burner | Dec</span><span>$420 → $480 / day</span></div><div class="li"><span class="trunc">Retarget ATC 14d</span><span>$60 → $45 / day</span></div><div class="li"><span class="muted">2 other budgets are the same</span><span></span></div></div>
+    <div><h5>${I("alert", 13)} Warnings</h5>
+      <div class="li"><span><span class="code w" style="display:inline-block;padding:4px 7px;margin-right:6px">W003</span>Only the first sheet was read, “Ads”. 2 other sheets were ignored.</span></div>
+      <div class="li"><span><span class="code w" style="display:inline-block;padding:4px 7px;margin-right:6px">W004</span>Counts rounded to whole numbers in 12 cells.</span></div>
+      <div class="li"><span><span class="code w" style="display:inline-block;padding:4px 7px;margin-right:6px">W005</span>Money was in SAR and was converted to USD at 3.75.</span></div></div>
+  </div>
+  <div class="divider"></div>
+  <div class="row between wrap g12"><span class="muted">Nothing is saved until you confirm. After that you can undo it for 24 hours.</span><span class="row g8"><button class="btn quiet">Cancel</button><button class="btn primary">${I("check", 16)} Confirm and save 412 rows</button></span></div>
+</section>
+
+<section class="card flush mt" id="history">
+  <div class="card-head"><h3>History</h3><span class="muted">the last 50 uploads</span><div class="tools"><span class="pill" style="height:32px">Platform: <b>All</b> ${I("down", 13)}</span></div></div>
+  <div class="undo-box">
+    <div class="row between wrap g12"><div><b>Undo tiktok_dec18-24.xlsx?</b><div class="muted" style="font-size:13px;margin-top:2px">Its 412 rows are removed and the 38 rows it replaced come back. The line stays in this list, marked undone.</div></div><span class="hrs"><span class="t"><i style="width:88%"></i></span>21 h left of 24</span></div>
+    ${C.callout("", "A later upload changed some of the same rows", "tiktok_dec24_fix.xlsx, saved after this one, changed 6 of its rows. Undoing puts those 6 back to their older values.")}
+    <div class="row between wrap g12" style="margin-top:12px">${C.check("I understand, undo this upload", true)}<span class="row g8"><button class="btn sm quiet">Keep it</button><button class="btn sm danger">${I("undo", 14)} Undo the upload</button></span></div>
+  </div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="pin">File</th><th>Date</th><th>Platform</th><th>Who</th><th class="n">Rows</th><th>Status</th><th>Undo · within 24 hours</th></tr></thead>
+    <tbody>${HIST.map(([f, d, p, who, rows, st, h, open]) => `<tr class="${st === "undone" ? "undone" : ""} ${open ? "hover" : ""}"><td class="pin"><div class="name-cell"><span class="bubble sm">${I(f.endsWith("csv") ? "list" : "grid", 13)}</span><div><b>${f}</b></div></div></td><td class="tn">${d}</td><td>${C.plat(p, { sm: true })}</td><td><span class="row g6">${C.avatar(who, "sm")}${who}</span></td><td class="n">${rows ? F.num(rows) : "—"}</td>
+      <td>${st === "ok" ? C.chip("Saved", "green") : st === "undone" ? C.chip("Undone · Dec 24 14:10 by Omar Haddad", "") : C.chip("Refused · 3 problems", "red")}</td>
+      <td>${st === "ok" && h > 0 ? `<span class="row g12"><span class="hrs"><span class="t"><i style="width:${h / 24 * 100}%"></i></span>${h} h left</span><button class="btn sm ${open ? "soft" : ""}">${I("undo", 13)} Undo</button>${open ? `<span class="chip amber">${I("alert", 11)} later upload</span>` : ""}</span>` : st === "ok" ? `<span class="faint">24 hours passed</span>` : `<span class="faint">—</span>`}</td></tr>`).join("")}</tbody></table></div>
+  ${C.pager("Showing 1–7 of 50 uploads", 1, 8)}
+</section>
+
+<section class="card mt" id="cleanup">
+  <div class="card-head"><h3>Clean up records</h3><span class="chip red">cannot be undone</span><span class="muted">delete saved rows by what they are, when a file should never have gone in</span></div>
+  <div class="cl">
+    ${C.field("Platform", `<div class="select">Snapchat</div>`)}
+    ${C.field("Dates", `<div class="input">${I("calendar", 15)} 2026-11-01 – 2026-11-14</div>`)}
+    ${C.field("Product", `<div class="select"><span class="faint">Any product</span></div>`)}
+    ${C.field("Creative", `<div class="select"><span class="faint">Any creative</span></div>`)}
+    ${C.field("Campaign", `<div class="select">SNAP | Awareness | Set | Q4</div>`)}
+    ${C.field("Ad set", `<div class="select"><span class="faint">Any ad set in it</span></div>`)}
+  </div>
+  <div class="row g8" style="margin-top:14px"><button class="btn sm soft">${I("eye", 14)} Preview</button><span class="muted" style="font-size:12.5px">The preview counts first. Nothing is deleted until you type the word.</span></div>
+  <div class="divider"></div>
+  <div class="grid" style="align-items:center">
+    <div class="c7">${C.callout("bad", "This deletes 182 records", "Snapchat · Nov 1 – Nov 14 · SNAP | Awareness | Set | Q4 · 3 ad sets · 7 creatives · $1,264 of spend and 41 conversions. The creatives and the campaign stay. The deletion is written to the audit log.")}</div>
+    <div class="c5"><div class="flabel" style="margin-bottom:6px">Type DELETE to confirm</div><div class="row g8"><div class="input focus grow" style="font-family:ui-monospace,Menlo,monospace;font-weight:700">DELETE</div><button class="btn danger">${I("trash", 15)} Delete 182 records</button></div></div>
+  </div>
+</section>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

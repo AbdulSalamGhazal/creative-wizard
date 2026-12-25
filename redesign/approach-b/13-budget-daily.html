@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget · Daily · Wizard — B · Console</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<script src="b.js"></script>
+<style>
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .cal > * { background: var(--s1); min-height: 54px; padding: 4px 6px; display: flex; flex-direction: column; justify-content: space-between; font-family: var(--f-mono); }
+  .cal .dow { min-height: 0; padding: 3px 6px; background: var(--s2); font-size: 10px; letter-spacing: .08em; color: var(--ink-3); }
+  .cal .dn { font-size: 10.5px; color: var(--ink-3); display: flex; justify-content: space-between; }
+  .cal .g { font-size: 14px; font-weight: 500; }
+  .cal .sm { font-size: 10.5px; color: var(--ink-3); }
+  .cal .a1 { background: color-mix(in srgb, var(--ahead) 9%, var(--s1)); } .cal .a2 { background: color-mix(in srgb, var(--ahead) 24%, var(--s1)); }
+  .cal .b1 { background: color-mix(in srgb, var(--behind) 9%, var(--s1)); } .cal .b2 { background: color-mix(in srgb, var(--behind) 24%, var(--s1)); }
+  .cal .sel { outline: 1px solid var(--acc); outline-offset: -1px; box-shadow: inset 0 2px 0 var(--acc); }
+  .cal .out { background: var(--bg); }
+  .cal .nr { background: repeating-linear-gradient(135deg, var(--s1) 0 5px, var(--s2) 5px 10px); }
+  .pb { display: grid; grid-template-columns: 138px minmax(120px, 1.3fr) 76px 128px 128px 86px 60px 66px 62px; gap: 0 12px; align-items: center; padding: 5px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .pb.h { background: var(--s2); padding: 0 10px; height: 26px; }
+  .pb.stage { background: var(--bg); color: var(--ink-2); padding-top: 3px; padding-bottom: 3px; }
+  .pb.stage > :first-child { padding-left: 26px; }
+  .pb .num { font-family: var(--f-mono); font-size: 11.5px; }
+  .stg { display: grid; grid-template-columns: 86px 1fr 64px; gap: 2px 8px; align-items: center; font-size: 11.5px; color: var(--ink-2); padding-left: 26px; }
+  .stg .b { height: 6px; background: var(--s3); position: relative; } .stg .b i { position: absolute; inset: 0 auto 0 0; }
+  .stg .b u { position: absolute; top: -2px; bottom: -2px; border-left: 1px solid var(--ink); }
+  @media (max-width: 760px) {
+    .cal > * { min-height: 42px; padding: 3px; } .cal .g { font-size: 11px; } .cal .sm { display: none; }
+    .pb { grid-template-columns: 96px minmax(0, 1fr) 84px; gap: 2px 8px; } .pb > :nth-child(n+4) { display: none; } .pb.h { display: none; }
+  }
+</style>
+</head>
+<body data-page="13-budget-daily" data-range="December 2026">
+<main id="main"></main>
+<script>
+{
+const b = CW.budget, LBL = Object.fromEntries(CW.platforms.map(p => [p.key, p]));
+const money = (c, v) => c.unit === "sar" ? B.num(v) + " SAR" : c.unit === "x" ? B.x(v) : B.usd(v);
+
+const tool = `<div class="toolbar">
+  <span class="page-t">DAILY</span>
+  <span class="seg"><button title="Previous month">${B.ico("l")}</button><button class="on">${B.ico("cal")} December 2026</button><button title="Next month">${B.ico("r")}</button></span>
+  <span class="select hide-phone">2026</span><button class="btn quiet hide-phone">This month</button>
+  <span class="seg" title="Platforms: changes every spend figure. Revenue and ROAS stay whole-brand.">${CW.platforms.map(p => `<button class="on">${B.plat(p.key)}</button>`).join("")}</span>
+  <span class="seg" title="Show money in"><button class="on">USD</button><button>SAR</button></span>
+  <span class="sp"></span>
+  <button class="btn quiet" title="Comments on this month">${B.ico("msg")} 2</button>
+  <button class="btn">${B.ico("swap")} Move money</button>
+  <a class="btn primary" href="14-budget-plan.html">${B.ico("edit")} Edit plan</a>
+</div>
+<div class="toolbar" style="padding-top:4px;padding-bottom:4px"><span class="mono" style="font-size:11.5px">${b.standing}</span><span class="sp"></span><span class="mono dim3 hide-phone" style="font-size:11px">spend counts every uploaded record, excluded ones too · each platform is judged up to its own last uploaded day</span></div>`;
+
+const cards = `<div class="kpis one" style="grid-template-columns:repeat(3,minmax(0,1fr))">${b.cards.map(c => {
+  const g = c.actual - c.expected, tone = g > 0 ? "ahead" : "behind";
+  return `<div class="kpi"><div class="kpi-l"><span class="lbl">${c.label}${c.unit !== "usd" ? " · whole brand" : ""}</span>${B.gap(g, g / c.expected, c.unit)}</div>
+    <div class="kpi-v">${money(c, c.actual)} <small>expected ${money(c, c.expected)}</small></div>
+    ${B.pace({ plan: c.plan, actual: c.actual, expected: c.expected, projected: c.projected, tone, n: 60 })}
+    <div class="kpi-s" style="justify-content:space-between;margin-top:3px"><span>plan ${money(c, c.plan)}</span><span>▾ expected by Dec 24</span><span><span class="${tone}">▨</span> projected ${money(c, c.projected)}</span></div></div>`; }).join("")}</div>`;
+
+// calendar: Dec 1 2026 is a Tuesday; Sunday first
+const dow = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map(d => `<div class="dow">${d}</div>`).join("");
+const planDay = (i) => Math.round(1180 * ((i + 2) % 7 === 5 || (i + 2) % 7 === 6 ? 1.25 : 1));
+let cal = dow + `<div class="out"></div><div class="out"></div>`;
+b.calendar.forEach((v, i) => {
+  const n = i + 1, sel = n === 23;
+  if (v === "plan") cal += `<div><span class="dn"><span>${n}</span></span><span class="sm" title="planned">plan</span><span class="g dim">${B.usd(planDay(i))}</span></div>`;
+  else if (v == null) cal += `<div class="nr"><span class="dn"><span>${n}</span></span><span class="g dim3" style="font-size:11px">not reported</span><span class="sm">4 of 5</span></div>`;
+  else { const cls = v >= 15 ? "a2" : v > 0 ? "a1" : v <= -15 ? "b2" : "b1"; cal += `<div class="${cls} ${sel ? "sel" : ""}" title="${v > 0 ? "over" : "under"} the plan"><span class="dn"><span>${n}</span></span><span class="g ${v > 0 ? "ahead" : "behind"}">${v > 0 ? "+" : "−"}${Math.abs(v)}%</span><span class="sm">${B.usd(planDay(i) * (1 + v / 100))}</span></div>`; }
+});
+cal += `<div class="out"></div><div class="out"></div>`;
+const reported = b.calendar.filter(v => typeof v === "number");
+const calPane = B.pane("Calendar", `<div class="cal">${cal}</div><div class="row wrap mono dim" style="font-size:11px;margin-top:8px;gap:14px"><span>${reported.length} days reported · ${reported.filter(v => v > 0).length} over · ${reported.filter(v => v < 0).length} under</span><span><i class="dot" style="background:var(--ahead)"></i> over the plan</span><span><i class="dot" style="background:var(--behind)"></i> under</span><span>strong = 15% or more</span></div>`, { tools: B.seg(["Calendar", "Bars", "Table"], 0, "sm") + `<button class="btn sm quiet hide-phone" title="Table view: sort, columns, CSV">${B.ico("down")} CSV</button>`, meta: "gap with the plan, each day" });
+
+// day panel · Dec 23
+const dayP = [["tiktok", 520, 603, [["Awareness", 156, 170], ["Activation", 286, 351], ["Retargeting", 78, 82]], 41, 4.8, 14.7], ["instagram", 356, 338, [["Awareness", 89, 80], ["Activation", 178, 176], ["Retargeting", 89, 82]], 27, 4.1, 12.5], ["facebook", 219, 244, [["Awareness", 44, 52], ["Activation", 110, 121], ["Retargeting", 65, 71]], 15, 3.2, 16.3], ["google", 55, 58, [["Activation", 55, 58]], 11, 7.0, 5.3]];
+const dayHtml = `<div class="kpis one" style="grid-template-columns:repeat(3,1fr)">${[["Planned", "$1,287"], ["Spent", "$1,243"], ["Gap", B.gap(-44, -0.034)]].map(k => `<div class="kpi sm"><span class="lbl">${k[0]}</span><div class="kpi-v">${k[1]}</div></div>`).join("")}</div>
+  <div class="callout warn" style="border-bottom:1px solid var(--line)">${B.ico("warn")}<span>4 of 5 platforms have reported this day. Snapchat is missing.</span><a class="btn sm" href="11-upload.html">Upload</a></div>
+  ${dayP.map(p => `<div style="padding:8px 10px;border-bottom:1px solid var(--line)">
+    <div class="row" style="justify-content:space-between"><span class="row">${B.plat(p[0])} <b style="font-weight:500">${LBL[p[0]].label}</b></span><span class="mono" style="font-size:11.5px">${B.usd(p[2])} <span class="dim3">of ${B.usd(p[1])}</span> ${B.gap(p[2] - p[1], (p[2] - p[1]) / p[1])}</span></div>
+    <div class="stg" style="margin-top:5px">${p[3].map(s => `<span>${s[0]}</span><span class="b"><i style="width:${Math.min(100, s[2] / 360 * 100)}%;background:${B.pc(p[0])}"></i><u style="left:${Math.min(100, s[1] / 360 * 100)}%" title="planned"></u></span><span class="num">${B.usd(s[2])}</span>`).join("")}</div>
+    <div class="mono dim3" style="font-size:11px;margin-top:5px;padding-left:26px">${p[4]} purchases · ROAS ${p[5].toFixed(1)}× · CPA ${B.usd(p[6], 2)} <span title="as the platform reports them">· platform-reported</span></div></div>`).join("")}
+  <div style="padding:8px 10px;border-bottom:1px solid var(--line)" class="dim3"><div class="row" style="justify-content:space-between"><span class="row">${B.plat("snapchat", true)} Snapchat</span><span class="mono" style="font-size:11.5px">not reported · plan ${B.usd(137)}</span></div></div>
+  <div class="pane-b"><span class="lbl">Month so far, through Dec 23</span><div class="kv" style="margin-top:6px"><dt>Expected</dt><dd>${B.usd(28770)}</dd><dt>Actual</dt><dd>${B.usd(30237)}</dd><dt>Gap</dt><dd>${B.gap(1467, 0.051)}</dd></div></div>`;
+const dayPane = B.pane("Day · Wed Dec 23", dayHtml, { flush: true, tools: `<button class="btn sm quiet icon" title="Previous day">${B.ico("l")}</button><button class="btn sm quiet icon" title="Next day">${B.ico("r")}</button>` });
+
+const att = `<div class="list">${b.attention.map(a => `<a href="#"><span class="dot" style="margin-top:5px;background:${a.tone ? `var(--${a.tone})` : "var(--ink-3)"}"></span><span><span class="${a.tone || ""}">${a.text}</span><small>${a.sub}</small></span><span class="go">${a.to} →</span></a>`).join("")}</div>`;
+
+// pace board
+const prow = (p) => { const g = p.actual - p.expected, off = Math.abs(g / p.expected) >= 0.15, tone = g > 0 ? "ahead" : "behind";
+  return `<div class="pb"><span class="row">${B.plat(p.key)} <b style="font-weight:500">${LBL[p.key].label}</b></span>${B.pace({ plan: p.plan, actual: p.actual, expected: p.expected, projected: p.actual / 24 * 31, tone: Math.abs(g / p.expected) >= 0.04 ? tone : "", n: 40 })}<span>${B.spark(CW.series(p.plan, 24, p.plan / 31, g > 0 ? 3 : -2, 0.2), { w: 76, h: 16, step: true, color: `var(--${tone})` })}</span><span class="num">${B.gap(g, g / p.expected)}${off ? "" : ""}</span><span class="num">${B.usd(p.actual)} <span class="dim3">of ${B.usd(p.plan)}</span></span><span class="num">${B.usd(p.perDay)}<span class="dim3">/day</span></span><span class="num">${p.roas.toFixed(1)}×</span><span class="num">${B.usd(p.cpa, 2)}</span><span class="num">${p.purchases}</span></div>`; };
+const srow = (p, s, d) => `<div class="pb stage"><span>${s[0]}</span>${B.pace({ plan: p.plan * s[1], actual: p.actual * s[1] * d, expected: p.expected * s[1], projected: p.actual * s[1] * d / 24 * 31, tone: d > 1 ? "ahead" : "behind", n: 40 })}<span></span><span class="num">${B.gap(p.actual * s[1] * d - p.expected * s[1], (p.actual * d - p.expected) / p.expected)}</span><span class="num">${B.usd(p.actual * s[1] * d)} <span class="dim3">of ${B.usd(p.plan * s[1])}</span></span><span class="num">${B.usd(p.perDay * s[1])}<span class="dim3">/day</span></span><span class="num dim3">—</span><span class="num dim3">—</span><span class="num dim3">—</span></div>`;
+const board = `<div class="toolbar"><span class="mono" style="font-size:11.5px"><span class="ahead">2 ahead</span> · 2 on track · <span class="behind">1 behind</span></span><span class="sep"></span>${B.sw("Only off pace", false)}<span class="sp"></span><span class="lbl hide-phone">Sort</span><span class="hide-phone">${B.seg(["Plan size", "Most off pace"], 0, "sm")}</span>${B.seg(["Board", "Table"], 0, "sm")}</div>
+  <div class="pb h lbl"><span>Platform · stage</span><span>Pace · ▾ expected · ▨ projected</span><span>Daily</span><span style="text-align:right">Gap</span><span style="text-align:right">Spent of plan</span><span style="text-align:right">Needs</span><span style="text-align:right">ROAS</span><span style="text-align:right">CPA</span><span style="text-align:right">Purch.</span></div>
+  ${b.platforms.map((p, i) => prow(p) + (i === 0 ? p.stages.map((s, j) => srow(p, s, [1.12, 1.08, 1.02][j])).join("") + `<div class="pb stage"><span class="behind">Other</span><span class="mono behind" style="font-size:11px">$310 spent in a stage the plan does not fund</span><span></span><span></span><span class="num">${B.usd(310)} <span class="dim3">of $0</span></span><span></span><span></span><span></span><span></span></div>` : "")).join("")}
+  <div class="pb"><span class="row"><span class="plat off">RS</span> <b style="font-weight:500">Reserve</b></span>${B.pace({ plan: b.reserve.amount, actual: b.reserve.used, expected: null, projected: 1820, tone: "ahead", n: 40 })}<span></span><span></span><span class="num">${B.usd(b.reserve.used)} used <span class="dim3">of ${B.usd(b.reserve.amount)}</span></span><span class="num">${B.usd(b.reserve.amount - b.reserve.used)} <span class="dim3">left</span></span><span></span><span></span><span></span></div>`;
+
+document.getElementById("main").innerHTML = tool + cards +
+  `<div class="tiles" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr) minmax(0,.9fr)">${calPane}${dayPane}${B.pane("Needs attention", att, { flush: true, meta: "4 · while the month is running" })}</div>
+  <div class="tiles" style="grid-template-columns:minmax(0,1fr)">${B.pane("Pace board", board, { flush: true, meta: "results are what each platform reports, raw" })}</div>
+  <div class="mono dim3" style="font-size:11px;padding:8px 10px">Ad data through Dec 24 · Store data through Dec 24 · 15% off the plan is the line for “off pace” · ahead is blue, behind is amber</div>`;
+}
+</script>
+</body>
+</html>

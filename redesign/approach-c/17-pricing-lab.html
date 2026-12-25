@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing · Lab · Wizard — C · Studio</title>
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<script src="c.js"></script>
+<style>
+  .ar { font-family: var(--font-ar); }
+  .setups { padding: 14px 10px 10px; } .setups .menu-item { justify-content: space-between; }
+  .trial { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px 10px 16px; border-radius: 18px; background: var(--module-soft-2); margin-bottom: 16px; font-weight: 600; }
+  .tgt { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .tgt > div { border-radius: 18px; padding: 14px 16px; background: var(--card-2); } .tgt b.v { font-size: 30px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; display: block; }
+  .prod { display: grid; grid-template-columns: 22px minmax(0, 1fr) 104px 124px 30px; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 16px; min-height: 58px; } .prod.on { background: var(--module-soft); } .prod .input { min-height: 36px; }
+  .prod .sw3 { width: 10px; height: 34px; border-radius: 6px; }
+  .trials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .tr { border-radius: 20px; padding: 16px; background: var(--card-2); position: relative; } .tr.used { background: var(--module-soft); box-shadow: inset 0 0 0 2px var(--module); }
+  .tr .p { font-size: 30px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .tr .p small { font-size: 14px; color: var(--ink-2); margin-left: 3px; }
+  .tr dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; margin: 10px 0 14px; font-size: 13.5px; } .tr dt { color: var(--ink-2); } .tr dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .offer { border-radius: 20px; background: var(--card-2); padding: 14px 16px; } .offer + .offer { margin-top: 10px; } .offer.open { background: var(--card); box-shadow: inset 0 0 0 2px var(--module); }
+  .offer .oh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .offer .oh b { font-size: 15px; }
+  .og { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+  .res { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; } .res > div { background: var(--module-soft); border-radius: 14px; padding: 10px 12px; } .res b { display: block; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rb { display: grid; grid-template-columns: 210px 1fr 76px; gap: 12px; align-items: center; padding: 7px 0; font-size: 13.5px; } .rb .bar3 { position: relative; height: 22px; } .rb .bar3 .stack { height: 22px; } .rb .bar3 u { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 2px; background: var(--ink); } .rb .bar3 u.b { background: none; border-left: 2px dashed var(--ink); }
+  .how { display: grid; grid-template-columns: 1fr auto; gap: 7px 16px; font-size: 13.5px; } .how span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; } .how .tot { font-weight: 800; padding-top: 8px; border-top: 1px solid var(--line-2); }
+  @media (max-width: 1000px) { .trials, .og, .res { grid-template-columns: 1fr 1fr; } .rb { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="17-pricing-lab" data-entity="1">
+<main class="page" id="app"></main>
+<script>
+(function () {
+const { fmt: F, pricing: P, products } = CW, I = C.icon;
+const inp = (v, unit, cls) => `<div class="input ${cls || ""}"><span class="tn">${v}</span>${unit ? `<span class="unit">${unit}</span>` : ""}</div>`;
+const pc = (v) => (v * 100).toFixed(1) + "%";
+const st = { A: C.chip("Reaches A", "blue"), B: C.chip("Reaches B", "mod"), miss: C.chip("Below A", "amber") };
+const prodCost = ["from Store", "from Store", "test cost", "from Store", "from Store"];
+const prodRows = products.map((p, i) => `<div class="prod ${i === 1 ? "on" : ""}"><span class="faint" title="Drag to reorder">${I("drag", 16)}</span>
+  <span class="row g8" style="min-width:0"><i class="sw3" style="background:${C.prodColor ? C.prodColor(i) : "var(--s" + (i + 1) + ")"}"></i><span style="min-width:0"><b class="ar trunc" dir="auto" style="display:block">${p.ar}</b><small class="muted" style="font-size:12px">${p.name}</small></span></span>
+  ${inp(i === 1 ? 299 : p.price, "SAR", i === 1 ? "focus" : "")}
+  <span>${inp(p.cost, "SAR")}<small class="${prodCost[i] === "test cost" ? "behind" : "faint"}" style="font-size:11.5px;display:block;margin-top:2px">${prodCost[i] === "test cost" ? "Test cost · Store has none" : "Cost from Store"}</small></span>
+  <a class="iconbtn flat sm" aria-label="Remove ${p.name}" title="Remove">${I("x", 14)}</a></div>`).join("");
+
+const trials = P.trials.map((t) => `<div class="tr ${t.used ? "used" : ""}">${t.used ? `<span class="chip mod" style="position:absolute;top:14px;right:14px">${I("check", 11)} In use</span>` : ""}
+  <span class="eyebrow">Trial price</span><div class="p">${t.price}<small>SAR</small></div>
+  <dl><dt>Left per order</dt><dd>${t.left} SAR</dd><dt>Max cost per order</dt><dd>${t.maxCpo.toFixed(1)} USD</dd><dt>ROAS for A · 35%</dt><dd>${t.roasA.toFixed(1)}×</dd><dt>ROAS for B · 40%</dt><dd>${t.roasB.toFixed(1)}×</dd></dl>
+  ${t.used ? `<button class="btn sm" disabled style="width:100%">This is the price</button>` : `<button class="btn sm primary" style="width:100%">Use this price</button>`}</div>`).join("");
+
+const o2 = P.offers[1];
+const offerOpen = `<div class="offer open">
+  <div class="oh">${I("drag", 16)}<div class="input" style="min-height:36px;width:210px"><b>Buy 2, 10% off</b></div>${st.B}
+    <span class="right row g8"><a class="iconbtn flat sm" title="Move up" aria-label="Move up">${I("arrowU", 14)}</a><a class="iconbtn flat sm" title="Move down" aria-label="Move down">${I("arrowD", 14)}</a><button class="btn sm quiet">${I("copy", 14)} Duplicate</button><button class="btn sm danger-soft">${I("trash", 14)} Delete</button></span></div>
+  <div class="og">
+    ${C.field("Type", `<div class="select">Percent off</div>`)}
+    ${C.field("Units", inp(2, "units"))}
+    ${C.field("Discount", inp(10, "%"))}
+    ${C.field("Coupon", C.switch("OUD15 · 15% more", false))}
+    ${C.field(`Delivery rate ${C.tipIcon("Leave empty to use the brand's 80%")}`, inp(86, "% own"))}
+    <div style="grid-column:span 3">${C.field("Ad cost, typed as", `<div class="row g8 wrap">${C.seg(["Cost per order", "ROAS", "Reach the target"], 2, "sm")}${C.seg(["Target A · 35%", "Target B · 40%"], 1, "sm")}<span class="muted tn" style="font-size:13px">= 31.2 USD per order · ROAS 4.6×</span></div>`)}</div>
+  </div>
+  <div class="row wrap g8" style="margin-top:12px"><span class="eyebrow">Templates</span><span class="pill">Full price</span><span class="pill on">Buy 2, 10% off</span><span class="pill">Buy 2 get 1</span><span class="pill">3 for a fixed price</span><span class="pill">Fixed amount off</span><span class="pill">Free gift</span></div>
+  <div class="res"><div><span class="eyebrow">Customer pays</span><b>${o2.pays} SAR</b></div><div><span class="eyebrow">Net of VAT</span><b>${o2.net} SAR</b></div><div><span class="eyebrow">COGS</span><b>${pc(o2.cogs)}</b></div><div><span class="eyebrow">Marketing</span><b>${pc(o2.ads)}</b></div><div><span class="eyebrow">CML</span><b>${pc(o2.cml)} <span class="muted" style="font-size:12px">${o2.cmlSar} SAR</span></b></div></div>
+</div>`;
+const offerShut = (o, sel) => `<div class="offer"><div class="oh">${I("drag", 16)}${I("right", 14)}<b>${o.offer}</b>${st[o.status]}<span class="muted tn" style="font-size:13px">${o.pays} SAR · CML ${pc(o.cml)} · ROAS ${o.roas.toFixed(1)}×</span><span class="right faint">${I("dots", 16)}</span></div></div>`;
+
+const bars = P.offers.map((o) => { const scale = o.net / 470 * 100; return `<div class="rb"><span class="trunc"><b>${o.product}</b> <span class="muted">· ${o.offer}</span></span>
+  <span class="bar3" style="width:${scale}%">${C.stack([{ label: "COGS", value: o.cogs, color: "var(--ink-3)" }, { label: "Ads", value: o.ads, color: "var(--behind)" }, { label: "CML", value: o.cml, color: "var(--module)" }], 22)}<u style="left:65%" title="Target A"></u><u class="b" style="left:60%" title="Target B"></u></span>
+  <b class="tn" style="text-align:right">${o.net} SAR</b></div>`; }).join("");
+
+app.innerHTML = `
+<div class="page-head"><div><h1>Lab</h1><div class="sub">Try a price, an offer or an ad cost and see what is left.</div></div>
+  <div class="actions"><button class="btn">${I("compare", 16)} Compare setups</button><button class="btn">${I("comment", 16)} Comments <span class="chip">3</span></button><button class="btn">${I("clock", 16)} Activity</button></div></div>
+
+<div class="bar">
+  <span class="pill on" style="height:42px;padding:0 16px">${C.chip("Live", "green")} <b>${P.setup.name}</b> ${I("up", 14)}</span>
+  <span class="muted" style="font-size:13px">live since Dec 12 · saved by Salma Idris</span>
+  <span class="right row g8">${C.seg(["%", "SAR"], 0, "sm")}</span>
+</div>
+
+<div class="trial"><span class="bubble sm">${I("sparkle", 15)}</span><b>Your trial</b><span class="chip amber lg2">2 changes, only you see them</span><span class="muted" style="font-size:13px">Smart Burner 279 → 299 SAR · new offer “Buy 2, 10% off”</span>
+  <span class="right row g8"><button class="btn quiet">${I("undo", 15)} Undo all</button><button class="btn">${I("save", 15)} Save as a scenario</button><button class="btn primary">${I("bolt", 15)} Apply to live</button></span></div>
+
+<div class="grid">
+  <div class="c5 col" style="gap:var(--gap)">
+  <section class="card setups"><h5 class="eyebrow" style="margin:0 0 6px 12px">Setups · menu open</h5>
+      <a class="menu-item on"><span class="row g8">${I("check", 14)}<b>${P.setup.name}</b></span>${C.chip("Live", "green")}</a>
+      ${P.setup.scenarios.map((s) => `<a class="menu-item"><span class="row g8"><span style="width:14px"></span>${s}</span>${C.chip("Scenario", "outline")}</a>`).join("")}
+      <div class="divider" style="margin:6px 0"></div>
+      <a class="menu-item"><span class="row g8">${I("plus", 14)} New scenario</span></a>
+      <a class="menu-item"><span class="row g8">${I("copy", 14)} Duplicate this setup</span></a>
+      <a class="menu-item"><span class="row g8">${I("edit", 14)} Rename</span></a>
+      <a class="menu-item"><span class="row g8">${I("compare", 14)} Compare two setups</span></a>
+      <a class="menu-item" style="opacity:.5;cursor:not-allowed" title="The live setup can't be deleted"><span class="row g8">${I("trash", 14)} Delete</span><span class="faint" style="font-size:12px">not the live one</span></a></section>
+  <section class="card">
+    <div class="card-head"><h3>Products</h3><span class="muted" style="white-space:nowrap">from Store → Products</span><div class="tools"><button class="btn sm">${I("plus", 14)} Add</button></div></div>
+    <div class="prod" style="min-height:0;font-size:12px;font-weight:700;color:var(--ink-2)"><span></span><span>Product</span><span>List price</span><span>Unit cost</span><span></span></div>
+    ${prodRows}
+  </section>
+  </div>
+
+  <div class="c7 col" style="gap:var(--gap)">
+    <section class="card">
+    <div class="card-head"><h3>Targets</h3>${C.tipIcon("Contribution margin after logistics, as a share of net revenue")}</div>
+    <div class="tgt"><div><div class="row between"><span class="eyebrow">Target A</span>${C.switch("", true, "sm")}</div><b class="v">35%</b><span class="muted" style="font-size:12.5px">solid line on charts</span></div>
+      <div><div class="row between"><span class="eyebrow">Target B</span>${C.switch("", true, "sm")}</div><b class="v">40%</b><span class="muted" style="font-size:12.5px">dashed line</span></div></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h3>Price trials · Smart Burner</h3><span class="ar muted" dir="auto">مبخرة ذكية</span><div class="tools"><button class="btn sm">${I("plus", 14)} Add a price</button></div></div>
+      <div class="trials">${trials}</div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h3>Offers · Smart Burner</h3><span class="muted">2 offers</span><div class="tools"><button class="btn sm">${I("plus", 14)} New offer</button></div></div>
+      ${offerShut(P.offers[0])}${offerOpen}
+    </section>
+  </div>
+
+  <section class="card c12 flush">
+    <div class="card-head"><h3>All offers</h3><div class="tools">${C.seg(["By product", "Ranked"], 0, "sm")}${C.seg(["%", "SAR"], 0, "sm")}<button class="btn sm">${I("columns", 15)} Columns</button><button class="btn sm quiet">${I("download", 14)} CSV</button></div></div>
+    ${C.table({ hover: 1, cols: [
+      { k: "offer", label: "Offer", pin: true, fmt: (v, r) => `<b>${v}</b><small class="muted" style="display:block;font-size:12px">${r.product}</small>` },
+      { k: "pays", label: "Price · SAR", n: true },
+      { k: "disc", label: "Discount", n: true },
+      { k: "cogs", label: "COGS", n: true, fmt: pc },
+      { k: "ads", label: "Marketing", n: true, fmt: pc },
+      { k: "cml", label: "CML %", n: true, fmt: (v) => `<b>${pc(v)}</b>` },
+      { k: "cmlSar", label: "CML · SAR", n: true },
+      { k: "cpo", label: "CPO · USD", n: true, fmt: (v) => v.toFixed(1) },
+      { k: "roas", label: "ROAS", n: true, fmt: (v) => v.toFixed(1) + "×" },
+      { k: "ra", label: "ROAS for A", n: true }, { k: "rb", label: "ROAS for B", n: true },
+      { k: "status", label: "Status", fmt: (v) => st[v] },
+    ], rows: P.offers.map((o, i) => ({ ...o, disc: ["—", "10%", "—", "11%", "—", "5%", "33%"][i], ra: (1 / (1 - o.cogs - 0.35) ).toFixed(1) + "×", rb: (1 / (1 - o.cogs - 0.40)).toFixed(1) + "×" })) })}
+  </section>
+
+  <section class="card c7">
+    <div class="card-head"><h3>Where each riyal goes</h3><div class="tools">${C.legend([{ label: "COGS", color: "var(--ink-3)" }, { label: "Ads", color: "var(--behind)" }, { label: "CML", color: "var(--module)" }], true)}</div></div>
+    ${bars}
+    <div class="yday" style="margin-top:8px">Bar length = net revenue per order. Solid mark = target A, dashed = target B: CML must start left of it.</div>
+  </section>
+  <section class="card c5">
+    <div class="card-head"><h3>Compare offers</h3><span class="muted">CML %</span></div>
+    ${C.bars({ items: P.offers.map((o) => ({ label: o.product.split(" ")[0], value: o.cml * 100, color: o.status === "miss" ? "var(--behind)" : "var(--module)" })), w: 480, h: 230, fmt: (v) => Math.round(v) + "%" })}
+    <div class="row g16 faint" style="font-size:12px;margin-top:4px"><span><i style="display:inline-block;width:18px;border-top:2px solid var(--ink);vertical-align:middle"></i> Target A · 35%</span><span><i style="display:inline-block;width:18px;border-top:2px dashed var(--ink);vertical-align:middle"></i> Target B · 40%</span><span class="behind">Below A: Night Musk</span></div>
+  </section>
+
+  <section class="card c6">
+    <div class="card-head"><h3>How it's calculated</h3><span class="muted">Buy 2, 10% off</span></div>
+    <div class="how"><span>List price × 2 units</span><span>598 SAR</span><span>− 10% discount</span><span>− 60 SAR</span><span><b>Customer pays</b></span><span>538 SAR</span><span>− VAT 15%</span><span>− 70 SAR</span><span><b>Net revenue</b></span><span>468 SAR</span><span>− Cost of goods · 2 × 82</span><span>− 164 SAR</span><span>− Ads · 31.2 USD × 3.75</span><span>− 117 SAR</span><span class="tot">Contribution margin</span><span class="tot">187 SAR · 40.0%</span></div>
+    <div class="yday" style="margin-top:8px">Counted per delivered order at this offer's own 86% delivery rate.</div>
+  </section>
+  <section class="card c6">
+    <div class="card-head"><h3>What would it take</h3><span class="muted">Night Musk · Full price is below A</span></div>
+    <div class="col g8">
+      <div class="lrow"><span class="ic">${I("tag", 17)}</span><div class="grow"><b>Raise the price to 235 SAR</b><small>from 219 · reaches A at today's ad cost</small></div><button class="btn sm">Try it</button></div>
+      <div class="lrow"><span class="ic">${I("target", 17)}</span><div class="grow"><b>Or bring ROAS up to 3.5×</b><small>from 2.9× · cost per order 16.4 USD</small></div><button class="btn sm">Try it</button></div>
+      <div class="lrow"><span class="ic">${I("box", 17)}</span><div class="grow"><b>Or cut the unit cost to 49 SAR</b><small>from 62 SAR</small></div><button class="btn sm">Try it</button></div>
+    </div>
+  </section>
+</div>
+<div class="foot">Prices and margins in SAR · ad cost in USD at 3.75 · nothing here changes Budget until Plan commits it</div>`;
+C.shell();
+})();
+</script>
+</body>
+</html>

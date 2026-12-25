@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audit log · Ledger</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="a.css"><script src="a.js"></script>
+<style>
+  .day { display: grid; grid-template-columns: 190px minmax(0, 1fr); column-gap: 32px; border-top: 1px solid var(--ink); padding: 16px 0 22px; }
+  .day > h2 { font: 500 22px/1.2 var(--serif); position: sticky; top: 112px; align-self: start; }
+  .day > h2 small { display: block; font: 400 12px var(--sans); color: var(--ink-3); margin-top: 4px; }
+  .ln { display: grid; grid-template-columns: 52px 150px minmax(0, 1fr) max-content; column-gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); align-items: baseline; font-size: 13px; }
+  .ln:first-child { border-top: 0; padding-top: 2px; }
+  .ln .t { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .ln .who { display: flex; gap: 8px; align-items: center; align-self: center; font-weight: 500; white-space: nowrap; }
+  .ln .what b { font-weight: 600; } .ln .what a { border-bottom: 1px solid var(--line-2); } .ln .what a:hover { border-color: var(--ink); }
+  .ln .detail { color: var(--ink-2); font-size: 12px; margin-top: 3px; }
+  .ln.fail .what b, .ln.fail .t { color: var(--bad); }
+  .ln.kid { grid-template-columns: 52px 150px minmax(0, 1fr) max-content; background: var(--sunk); padding: 7px 0; font-size: 12px; }
+  .ln.kid .t { padding-left: 8px; }
+  .foldbtn { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-2); border: 1px solid var(--line-2); border-radius: var(--r2); padding: 1px 7px; margin-left: 8px; }
+  .hidden-note { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px dashed var(--line-2); color: var(--ink-3); font-size: 12px; }
+  @media (max-width: 860px) { .day { grid-template-columns: 1fr; row-gap: 10px; } .day > h2 { position: static; } .ln, .ln.kid { grid-template-columns: 44px minmax(0, 1fr); } .ln .who { grid-column: 2; } .ln .what, .ln .cat { grid-column: 2; } }
+</style>
+</head>
+<body data-page="21-audit">
+<div class="wrap" id="page"></div>
+<script>
+(function () {
+const more = [
+  { day: "Tuesday · Dec 23", rows: [
+    { t: "17:40", who: "Salma Idris", what: "Changed a member's access", on: "Lina Farouk", line: "Added: Manage landing pages · Exclude records from totals", cat: "Team" },
+    { t: "15:02", who: "Lina Farouk", what: "Added creatives", on: "6 creatives", line: "BURNER_demo_15s_v2 and 5 more · Smart Burner", cat: "Creatives", folded: 6 },
+    { t: "12:18", who: "Omar Haddad", what: "Moved money in the plan", on: "December 2026", line: "$400 from Snapchat to TikTok", cat: "Budget" },
+    { t: "09:31", who: "Salla feed", what: "Orders came in from the store", on: "212 orders", line: "198 new · 14 updated", cat: "Store", folded: 212, sys: true },
+    { t: "08:07", who: "—", what: "Failed sign-in", on: "omar@example.com", line: "Wrong password, twice · then signed in at 08:09", cat: "Sign-ins" },
+  ] },
+  { day: "Monday · Dec 22", rows: [
+    { t: "16:55", who: "Salma Idris", what: "Edited the rate rules", on: "TikTok", line: "Good from 4.0× → 4.5× · minimum spend $300 → $500", cat: "Settings" },
+    { t: "14:20", who: "Omar Haddad", what: "Deleted an ad set", on: "TT | Test | Broad 18–24", line: "41 records went with it · the 3 creatives were kept", cat: "Campaigns" },
+    { t: "10:11", who: "Yousef Nasser", what: "Connected an AI", on: "Claude", line: "Read-only · Sidra", cat: "Team" },
+  ] },
+];
+const days = CW.audit.concat(more);
+const href = c => ({ Budget: "14-budget-plan.html", Uploads: "11-upload.html", Creatives: "05-creative.html", Pricing: "17-pricing-lab.html", Exclusions: "12-ads-settings.html#excl", Team: "20-team.html", Settings: "12-ads-settings.html", Campaigns: "06-campaigns.html", Store: "15-store-orders.html" })[c] || "#";
+const cats = ["Creatives", "Campaigns", "Uploads", "Exclusions", "Budget", "Store", "Pricing", "Team", "Settings", "Brands", "Sign-ins"];
+const line = (r, open) => `<div class="ln ${r.what.startsWith("Failed") ? "fail" : ""}"><span class="t">${r.t}</span>
+  <span class="who">${r.who === "—" ? `<span class="avatar sm sys">?</span><span class="muted" style="font-weight:400">No one</span>` : r.sys ? `<span class="avatar sm sys">S</span>${r.who}` : A.avatar(r.who, "sm") + r.who}</span>
+  <div class="what"><b>${r.what}</b> · ${r.what.startsWith("Failed") ? `<span class="tn">${r.on}</span>` : `<a href="${href(r.cat)}" title="Open it">${r.on}</a>`}${r.folded ? `<button class="foldbtn" title="${open ? "Fold" : "Show each one"}">${A.icon(open ? "up" : "down", 11)}${open ? "Fold" : "Show all " + r.folded}</button>` : ""}<div class="detail">${r.line}</div></div>
+  <span class="cat">${r.what.startsWith("Failed") ? `<span class="chip bad">Failed sign-in</span>` : `<span class="chip out">${r.cat}</span>`}</span></div>`;
+const kids = [["08:52", "tiktok_dec24.csv", "TikTok · 1,204 rows · Dec 24"], ["08:51", "ig_dec24.xlsx", "Instagram · 988 rows · Dec 24"], ["08:49", "fb_dec24.xlsx", "Facebook · 902 rows · Dec 24"], ["08:47", "snap_dec24.csv", "Snapchat · 118 rows · Dec 24"]];
+
+document.getElementById("page").innerHTML = `
+<header class="page-head">
+  <div><h1>Audit log</h1><p class="standing">Every change, who made it and when. Nothing here can be edited or deleted.</p></div>
+  <div class="actions"><button class="btn">${A.icon("download", 14)}CSV</button></div>
+</header>
+<div class="toolbar">
+  <span class="searchfield">${A.icon("search", 14)}<input class="input" placeholder="Search by the name of a creative, campaign, file, member…" style="width:340px"></span>
+  <select class="select inline"><option>All categories</option>${cats.map(c => `<option>${c}</option>`).join("")}</select>
+  <select class="select inline"><option>Everyone</option>${CW.team.map(m => `<option>${m.name}</option>`).join("")}<option>Salla feed</option></select>
+  ${A.dateBtn("Dec 18 – 25, 2026", "Last 7 days")}
+  <span class="sp"></span><span class="tn muted" style="font-size:12px">15 lines · 264 changes</span>
+</div>
+<div class="row fw" style="gap:6px;margin:-6px 0 18px">${["All", ...cats].map((c, i) => `<button class="tag ${i === 0 ? "" : "dashed"}">${c}${c === "Sign-ins" ? ` <span class="faint" style="margin-left:4px">41 hidden</span>` : ""}</button>`).join("")}</div>
+
+${days.map((d, di) => `<section class="day"><h2>${d.day.split(" · ")[0]}<small>${d.day.split(" · ")[1]}, 2026 · ${d.rows.length} lines</small></h2><div>
+  ${d.rows.map((r, ri) => line(r, di === 0 && ri === 1) + (di === 0 && ri === 1 ? kids.map(k => `<div class="ln kid"><span class="t">${k[0]}</span><span></span><div><a class="link" href="11-upload.html">${k[1]}</a> <span class="muted">· ${k[2]}</span></div><span></span></div>`).join("") + `<div class="ln kid"><span></span><span></span><div class="muted">and 20 more uploads between 08:12 and 08:47 · <a class="link">show them</a></div><span></span></div>` : "")).join("")}
+  ${di < 2 ? `<div class="hidden-note">${A.icon("eye", 13)}${di === 0 ? "6" : "9"} sign-ins that worked are not shown. <a class="link" style="color:var(--ink-2)">Choose the Sign-ins category to see them</a> · failed sign-ins always show.</div>` : ""}
+</div></section>`).join("")}
+
+<div class="pager" style="display:flex;border-top:1px solid var(--ink);padding-top:14px"><span class="muted">Showing Dec 22 – 25 · 15 of 48 lines</span><span class="sp"></span><button class="btn">Load 25 more</button><button class="btn icon" disabled>${A.icon("left", 14)}</button><span class="tn muted">Page 1 of 2</span><button class="btn icon">${A.icon("right", 14)}</button></div>`;
+})();
+</script>
+</body>
+</html>
