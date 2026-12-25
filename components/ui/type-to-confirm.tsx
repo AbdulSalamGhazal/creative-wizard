@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +25,7 @@ export function TypeToConfirm({
   onChange,
   disabled,
   className,
-  inputClassName = "mt-1 h-8 max-w-[220px]",
+  inputClassName = "h-8 max-w-[220px]",
 }: {
   /** What must be typed — shown in the label, and as the placeholder. */
   phrase: string;
@@ -36,10 +37,17 @@ export function TypeToConfirm({
 }) {
   const id = useId();
   return (
-    <div className={className}>
-      <label htmlFor={id} className="text-[11px] text-ink-3">
-        Type <span className="break-all font-mono text-neg">{phrase}</span> to confirm
-      </label>
+    <Field
+      htmlFor={id}
+      className={className}
+      // One span: the label is a flex row, which would split a long name off
+      // the words around it.
+      label={
+        <span className="leading-snug">
+          Type <span className="break-all font-mono text-neg">{phrase}</span> to confirm
+        </span>
+      }
+    >
       <Input
         id={id}
         value={value}
@@ -48,8 +56,9 @@ export function TypeToConfirm({
         disabled={disabled}
         autoComplete="off"
         spellCheck={false}
-        className={cn(inputClassName)}
+        // `Field` owns the gap; a caller's own margin would add to it.
+        className={cn(inputClassName, "mt-0")}
       />
-    </div>
+    </Field>
   );
 }
