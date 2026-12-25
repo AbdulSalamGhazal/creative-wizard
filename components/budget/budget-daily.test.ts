@@ -201,7 +201,7 @@ describe("Daily — the month's figures", () => {
   it("a month at target with a lagging store upload reads 2.00×, not 1.36× (B-04)", () => {
     const t = text(month());
     const card = t.slice(t.indexOf("ROAS"), t.indexOf("ROAS") + 120);
-    expect(card).toContain("ROAS 2.00×");
+    expect(card).toContain("2.00× of 2.00× planned");
     expect(card).not.toContain("1.36");
   });
 
@@ -209,10 +209,9 @@ describe("Daily — the month's figures", () => {
     const t = text(month());
     expect(t).toContain("Day 22 of 31");
     expect(t).toContain("Today");
-    expect(t).toContain("Data through");
-    expect(t).toMatch(/Instagram Oct 22/);
-    expect(t).toMatch(/Store Oct 15/);
-    expect(t).toContain("Pace board");
+    expect(t).toMatch(/Instagram through Oct 22/);
+    expect(t).toMatch(/Store through Oct 15/);
+    expect(t.split("Pace by platform")).toHaveLength(2);
     // On plan: nothing wants a decision, so the list isn't drawn.
     expect(t).not.toContain("Needs attention");
   });
@@ -261,9 +260,17 @@ describe("Daily — extra costs", () => {
   });
 
   it("the day it falls on lists it", () => {
-    const t = text(daily({ ...props, costs: [cost()], day: "2026-10-10" }));
-    expect(t).toContain("Noura story");
-    expect(text(daily({ ...props, costs: [cost()], day: "2026-10-11" }))).not.toContain("Noura story");
+    // The month's own Extra costs card lists it whatever the day: read the day panel.
+    const dayPanel = (day: string, heading: string) => {
+      const t = text(daily({ ...props, costs: [cost()], day }));
+      const from = t.indexOf(heading);
+      const to = t.indexOf("Pace by platform");
+      expect(from).toBeGreaterThan(-1);
+      expect(to).toBeGreaterThan(from);
+      return t.slice(from, to);
+    };
+    expect(dayPanel("2026-10-10", "Oct 10, 2026")).toContain("Noura story");
+    expect(dayPanel("2026-10-11", "Oct 11, 2026")).not.toContain("Noura story");
   });
 
   it("one taken from a platform leaves the total alone, and a cancelled one counts nowhere", () => {
