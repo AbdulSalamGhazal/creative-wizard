@@ -1,5 +1,6 @@
 "use client";
 
+import { useNow } from "@/components/layout/server-render";
 import { useRef, useState, useTransition } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -55,10 +56,12 @@ const EMPTY = "empty";
 
 /** When something last arrived: a calendar day as it is, a moment as "2h ago". */
 function LastSeen({ at }: { at: string | null }) {
+  const now = useNow();
   if (!at) return <span className="text-ink-3">Never</span>;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(at);
   return (
-    <span className="whitespace-nowrap tabular-nums text-ink-2" title={dateTimeLabel(at)}>
-      {/^\d{4}-\d{2}-\d{2}$/.test(at) ? at : relativeTime(at)}
+    <span className="whitespace-nowrap tabular-nums text-ink-2" title={day ? undefined : dateTimeLabel(at)}>
+      {day ? at : relativeTime(at, now)}
     </span>
   );
 }

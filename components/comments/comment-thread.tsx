@@ -21,7 +21,7 @@ import {
 import { deleteComment, restoreComment, updateComment } from "@/app/actions/comments";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
-import { useMinuteTick } from "@/lib/use-minute-tick";
+import { useNow } from "@/components/layout/server-render";
 import { CommentBody } from "@/components/comments/comment-body";
 import { CommentComposer } from "@/components/comments/comment-composer";
 import {
@@ -102,7 +102,7 @@ export function CommentThread({
   const highlightRef = useRef<HTMLDivElement>(null);
   const dividerRef = useRef<HTMLDivElement>(null);
   // "3m ago" stays true while the panel sits open — one interval per thread.
-  useMinuteTick();
+  const now = useNow();
   // ONE reaction state for the whole thread: optimistic, serialised per
   // comment and kind, and it reloads the thread once its writes have landed.
   const reactions = useCommentReactions(comments, onChanged);
@@ -275,7 +275,7 @@ export function CommentThread({
                   title={dateTimeLabel(comment.createdAt)}
                   className="shrink-0 text-[10px] text-ink-2"
                 >
-                  {relativeTime(comment.createdAt)}
+                  {relativeTime(comment.createdAt, now)}
                 </time>
               )}
               {comment.editedAt && !deleted && (

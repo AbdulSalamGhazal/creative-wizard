@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopBar } from "@/components/layout/top-bar";
 import { TabBar } from "@/components/layout/tab-bar";
+import { ServerRenderProvider } from "@/components/layout/server-render";
 import { ShellFrame } from "@/components/layout/shell-frame";
 import { menuPanelClass } from "@/components/layout/shell-styles";
 import { navOpenCookieName, parseNavOpen } from "@/components/layout/nav-open";
@@ -114,6 +115,7 @@ export default async function DashboardLayout({
   const openGroups = parseNavOpen((await cookies()).get(navOpenCookieName(user.id))?.value);
 
   return (
+    <ServerRenderProvider at={Date.now()} search={search}>
     <PermissionsProvider granted={granted}>
       <TablePrefsProvider prefs={tablePrefs}>
       {/* Which thing the comment drawer points at — an entity page registers
@@ -184,5 +186,6 @@ export default async function DashboardLayout({
       </CommentAnchorProvider>
       </TablePrefsProvider>
     </PermissionsProvider>
+    </ServerRenderProvider>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useNow } from "@/components/layout/server-render";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "@/lib/brand-nav";
 import {
@@ -82,6 +83,7 @@ export function NotificationCenter({
   const pathname = usePathname();
   const [, startNav] = useNavTransition();
   const [isPending, startTransition] = useTransition();
+  const now = useNow();
   const [search, setSearch] = useState(q);
   /** Which collapsed bursts the reader has opened (by their first row's id). */
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -324,7 +326,7 @@ export function NotificationCenter({
                           )}
                         </button>
                         <span className="text-xs text-ink-2">
-                          {relativeTime(first.createdAt)}
+                          {relativeTime(first.createdAt, now)}
                         </span>
                         {/* Mark-read acts on the GROUP: the collapse is the row
                             now, so its action has to be the row's action. */}
@@ -414,6 +416,7 @@ function NotificationRow({
     fn: () => Promise<{ ok: boolean; error?: string; affected?: number; stale?: boolean }>,
   ) => void;
 }) {
+  const now = useNow();
   const category = categoryForType(row.type);
   const unreadRow = row.readAt === null;
   const actor = row.actorName;
@@ -443,7 +446,7 @@ function NotificationRow({
           <bdi>{actor ?? "System"}</bdi>
           <span aria-hidden>·</span>
           <time dateTime={row.createdAt.toISOString()} title={dateTimeLabel(row.createdAt)}>
-            {relativeTime(row.createdAt)}
+            {relativeTime(row.createdAt, now)}
           </time>
         </div>
         {/* The title is an English template — LTR — with the names inside
@@ -487,7 +490,7 @@ function NotificationRow({
                 onClick={() => onAct(() => safeAction(() => markNotificationRead({ id: row.id })))}
               >
                 <Check className="h-3.5 w-3.5" />
-                Read
+                <span className="max-sm:sr-only">Read</span>
               </Button>
             )}
             <Button
@@ -499,7 +502,7 @@ function NotificationRow({
               onClick={() => onAct(() => safeAction(() => archiveNotification({ id: row.id })))}
             >
               <Archive className="h-3.5 w-3.5" />
-              Clear
+              <span className="max-sm:sr-only">Clear</span>
             </Button>
           </>
         ) : (
@@ -511,7 +514,7 @@ function NotificationRow({
             onClick={() => onAct(() => safeAction(() => unarchiveNotification({ id: row.id })))}
           >
             <ArchiveRestore className="h-3.5 w-3.5" />
-            Restore
+            <span className="max-sm:sr-only">Restore</span>
           </Button>
         )}
       </div>

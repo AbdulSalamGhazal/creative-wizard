@@ -13,7 +13,7 @@ import { CommentBody } from "@/components/comments/comment-body";
 import { anchorIcon } from "@/components/filters/filter-icons";
 import { dateTimeLabel, relativeTime } from "@/lib/format";
 import { useNavTransition } from "@/lib/nav-progress";
-import { useMinuteTick } from "@/lib/use-minute-tick";
+import { useNow } from "@/components/layout/server-render";
 import { cn } from "@/lib/utils";
 import { groupNotifications } from "@/lib/notifications";
 import { COMMENT_ANCHOR_TYPES, type CommentAnchorType } from "@/lib/comments";
@@ -89,8 +89,6 @@ export function ActivityFeed({
   const navigate = useActivityNav(params);
   const [search, setSearch] = useState(params.q);
   useEffect(() => setSearch(params.q), [params.q]);
-  // "3m ago" stays true while the page sits open — one tick per surface.
-  useMinuteTick();
 
   const submitSearch = (value: string) => navigate({ q: value.trim() });
   const toggleType = (type: CommentAnchorType) => {
@@ -248,6 +246,7 @@ function ActivityComment({
   row: ActivityRow;
   onOpen: (row: ActivityRow) => void;
 }) {
+  const now = useNow();
   const isReply = row.parentId !== null;
   const live = row.anchorPath !== null;
   const name = row.authorName ?? "Former member";
@@ -291,7 +290,7 @@ function ActivityComment({
             <bdi className="min-w-0 truncate text-xs font-medium text-ink">{name}</bdi>
           )}
           <time dateTime={row.createdAt.toISOString()} title={dateTimeLabel(row.createdAt)}>
-            {relativeTime(row.createdAt)}
+            {relativeTime(row.createdAt, now)}
           </time>
           {row.editedAt && <span>· edited</span>}
           {isReply && (

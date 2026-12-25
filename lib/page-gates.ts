@@ -225,6 +225,13 @@ export function pathGate(path: string): Gate {
   return route ? gatePermissions(PAGE_REFUSAL_GATES[route]) : null;
 }
 
+/** Does the page at `path` refuse the holder of `has`? The Pricing module's
+ *  bare address opens with any of its three pages. */
+export function pageRefused(path: string, has: (perm: Permission) => boolean): boolean {
+  const gate = path === "/price-structure" ? PRICE_STRUCTURE_PAGES : pathGate(path);
+  return !passes(gate, has);
+}
+
 /**
  * The first page the holder of `has` can open, in menu order — where "/" and a
  * refusal send someone Home is closed to. Notifications is everyone's.

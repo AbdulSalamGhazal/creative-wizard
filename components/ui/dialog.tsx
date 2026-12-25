@@ -85,7 +85,9 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      // Left at every width, clear of the X: centred, a long title on a phone
+      // ran under it and stood off its own tone disc.
+      className={cn("flex flex-col gap-2 pr-8 text-left", className)}
       {...props}
     />
   )

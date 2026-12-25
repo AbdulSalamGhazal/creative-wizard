@@ -286,12 +286,22 @@ and as-you-type name validation.
   grids), and a form's inline failure is `FormError` (`role="alert"`),
   referenced by the input's `aria-describedby` with `aria-invalid`. Toggles
   are the shared `Switch` (R-053, R-032, R-114).
+- **What the server and the browser can disagree on comes from
+  `components/layout/server-render.tsx`** (2026-12-26): a client component
+  reads the time with `useNow()` and passes it to `relativeTime(x, now)`, and
+  the address's query with `useServerSearch()`. Its own clock or
+  `window.location` on the first pass is a hydration error (guard:
+  `server-render.test.ts`). `dateTimeLabel` is always Riyadh time.
+- **A scroller inside a sheet or a panel is `relative`:** an `sr-only` label
+  is absolute, so without it the label sizes the SHEET, which then scrolls its
+  own content out of sight on a keyboard move (2026-12-26).
 - **Dialogs:** `DialogContent` scrolls inside `100dvh`, `DialogFooter` is
   sticky — its sticky offset equals its negative margin (`-bottom-6 -mb-6`),
   because `bottom-0` counts from the padding-inset edge and lifted the footer
   over a short dialog's last line (2026-12-22; `dialog-footer.test.ts`) —
   and every destructive confirm opens with `ToneDialogTitle`. Every
-  modal surface is the house Dialog, never a `role="dialog"` div (R-025,
+  modal surface is the house Dialog, never a `role="dialog"` div; its header
+  is left-aligned at every width, clear of the X (R-025,
   R-107, R-020).
 - **A disabled control explains itself through `DisabledReason`**, never a
   `title` alone (R-007).

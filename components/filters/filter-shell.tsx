@@ -281,7 +281,7 @@ function FilterDialog({
               </div>
 
               <div
-                className="min-h-0 flex-1 overflow-y-auto sm:max-h-[min(60vh,32rem)]"
+                className="relative min-h-0 flex-1 overflow-y-auto sm:max-h-[min(60vh,32rem)]"
                 onKeyDown={onListKeyDown}
               >
                 {filters.map((def) => (
@@ -439,7 +439,7 @@ function FilterDetail({ def, onBack }: { def: FilterDef; onBack: () => void }) {
       </div>
 
       {def.type === "custom" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{def.render({ fullWidth: true })}</div>
+        <div className="relative min-h-0 flex-1 overflow-y-auto p-4">{def.render({ fullWidth: true })}</div>
       ) : (
         <>
           {withSearch && (
@@ -459,7 +459,7 @@ function FilterDetail({ def, onBack }: { def: FilterDef; onBack: () => void }) {
               />
             </div>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto p-1 max-sm:max-h-none sm:max-h-[min(50vh,24rem)]">
+          <div className="relative min-h-0 flex-1 overflow-y-auto p-1 max-sm:max-h-none sm:max-h-[min(50vh,24rem)]">
             <OptionList def={def} query={query} />
           </div>
         </>

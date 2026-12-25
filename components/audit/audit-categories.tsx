@@ -12,6 +12,9 @@ export interface AuditCategoryCount {
   count: number;
 }
 
+/** The row scrolls: a pill keeps its width, and its focus ring is drawn inside. */
+const PILL = "shrink-0 whitespace-nowrap focus-visible:-outline-offset-2";
+
 /**
  * How the log splits by category, each one click from being the filter (the
  * bar's own `category` param). Pills over the feed on a narrow page (`pills`),
@@ -39,12 +42,14 @@ export function AuditCategories({
 
   if (view === "pills") {
     return (
-      <div role="group" aria-label="Category" className="flex flex-wrap gap-1.5 @5xl/main:hidden">
+      <div role="group" aria-label="Category" // One row that scrolls sideways, to the screen's edge on a phone:
+        // wrapped, eleven categories stood four rows deep over the log.
+        className="-mx-[var(--gutter)] flex gap-1.5 overflow-x-auto overscroll-x-contain px-[var(--gutter)] py-0.5 [scrollbar-width:none] @5xl/main:hidden [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           aria-pressed={active === null}
           onClick={() => pick(null)}
-          className={pillClass(active === null)}
+          className={pillClass(active === null, PILL)}
         >
           All
         </button>
@@ -54,7 +59,7 @@ export function AuditCategories({
             type="button"
             aria-pressed={active === c.value}
             onClick={() => pick(active === c.value ? null : c.value)}
-            className={pillClass(active === c.value)}
+            className={pillClass(active === c.value, PILL)}
           >
             {c.label}
             <span className="text-xs tabular-nums">{int(c.count)}</span>

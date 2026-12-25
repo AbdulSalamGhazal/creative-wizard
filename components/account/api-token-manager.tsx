@@ -69,11 +69,11 @@ export function ApiTokenManager({ tokens }: { tokens: TokenRow[] }) {
             >
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold text-ink">{t.name}</div>
-                <div className="flex flex-wrap items-center gap-2 font-code text-xs text-ink-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-code text-xs text-ink-2">
                   <span>{t.prefix}…</span>
-                  <span className="font-sans">· created {t.createdAt}</span>
+                  <span className="font-sans">created {t.createdAt}</span>
                   <span className="font-sans">
-                    · {t.lastUsedAt ? `last used ${t.lastUsedAt}` : "never used"}
+                    {t.lastUsedAt ? `last used ${t.lastUsedAt}` : "never used"}
                   </span>
                 </div>
               </div>

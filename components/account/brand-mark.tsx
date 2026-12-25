@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { photoBroken } from "@/lib/avatar";
 import { brandColor, brandInitial } from "@/lib/brand-style";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +41,14 @@ export function BrandMark({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const src = brand.logoUrl;
   const showLogo = Boolean(src) && src !== failedSrc;
+  // An error that fires before hydration never reaches onError: ask the
+  // mounted element whether it already failed (the UserAvatar rule).
+  const checkLoaded = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (img && src && photoBroken(img)) setFailedSrc(src);
+    },
+    [src],
+  );
   return (
     <span
       aria-hidden
@@ -61,6 +70,7 @@ export function BrandMark({
           alt=""
           decoding="async"
           draggable={false}
+          ref={checkLoaded}
           onError={() => setFailedSrc(src)}
           className="absolute inset-0 h-full w-full bg-white object-contain p-px"
         />

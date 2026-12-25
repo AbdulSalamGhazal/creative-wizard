@@ -4,7 +4,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { panelClass } from "@/components/ui/panel";
 import { StatusDot } from "@/components/ui/status-dot";
 import { dateTimeLabel, int, relativeTime } from "@/lib/format";
-import { useMinuteTick } from "@/lib/use-minute-tick";
+import { useNow } from "@/components/layout/server-render";
 import { cn } from "@/lib/utils";
 import type { StoreConnectionStatus } from "@/db/queries/store-connector";
 
@@ -41,10 +41,10 @@ const STATE_WORD: Record<ConnectionState, string> = {
  * linked to a store — an unlinked brand's page is exactly as it was.
  */
 export function StoreConnectionLine({ status }: { status: StoreConnectionStatus }) {
-  useMinuteTick();
-  const state = connectionState(status, Date.now());
+  const now = useNow();
+  const state = connectionState(status, now);
   const parts = [
-    status.lastEventAt ? `last order ${relativeTime(status.lastEventAt)}` : "waiting for the first order",
+    status.lastEventAt ? `last order ${relativeTime(status.lastEventAt, now)}` : "waiting for the first order",
   ];
   if (status.ordersToday > 0) parts.push(`${int(status.ordersToday)} today`);
   if (status.lastPullError) parts.push("catch-up failed");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useNow } from "@/components/layout/server-render";
 import { KeyRound, LogOut, MoreHorizontal, Settings2, UserCheck, UserMinus, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -79,6 +80,7 @@ export function MemberRow({
   onDialog: (dialog: MemberDialog, member: TeamMember) => void;
 }) {
   const status = memberStatus({ deactivatedAt: member.deactivatedAt, removedAt: null });
+  const now = useNow();
   const deactivated = status === "deactivated";
   const can = memberAbilities(member, isSelf, scope);
   const anyAction = can.password || can.sessions || can.status || can.remove;
@@ -93,7 +95,7 @@ export function MemberRow({
           : `Last sign-in ${dateTimeLabel(member.lastSignInAt)}`
       }
     >
-      {neverSignedIn ? "Never signed in" : relativeTime(member.lastSignInAt)}
+      {neverSignedIn ? "Never signed in" : relativeTime(member.lastSignInAt, now)}
     </span>
   );
 

@@ -61,9 +61,9 @@ export function OauthGrants({ grants }: { grants: GrantRow[] }) {
             >
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold text-ink">{g.clientName}</div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-2">
                   <span>connected {g.createdAt}</span>
-                  <span>· {g.lastUsedAt ? `last used ${g.lastUsedAt}` : "not used yet"}</span>
+                  <span>{g.lastUsedAt ? `last used ${g.lastUsedAt}` : "not used yet"}</span>
                 </div>
               </div>
               <Button

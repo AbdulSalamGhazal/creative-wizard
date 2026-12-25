@@ -28,7 +28,9 @@
   `isEntityRoute` (lib/comments.ts) — a new entity page joins there and renders
   `<CommentAnchor>`. `createCommentSchema` and `listCommentsSchema` accept
   `LIVE_ANCHOR_TYPES` only; `view` stays in `COMMENT_ANCHOR_TYPES` for the old
-  rows alone.
+  rows alone. A page that REFUSES the viewer offers neither: the phone
+  button, the panel and the rail ask `pageRefused` (`lib/page-gates.ts`, the
+  page's own gate) as well as the address (2026-12-26).
 - **Old page comments are READ-ONLY** — no new comment, no reply. They are
   listed in "All comments" under their page's name (`LEGACY_VIEW_PAGES`, still
   derived from the nav), lead nowhere (`anchorPathFor("view")` is null), and a
@@ -774,7 +776,7 @@ quote.
   photo is already a tiny square, and the optimizer would add a round trip
   per size. `AVATAR_CHANGED_EVENT` reloads the open thread after a change.
 - **The row.** Avatar leading (smaller for replies), NAME · `<time>` (title =
-  absolute date; one `useMinuteTick` per surface keeps "3m ago" true) ·
+  absolute date; `useNow` keeps "3m ago" true, one interval for the app) ·
   edited, body below. Headers are NOT merged for consecutive messages by one
   author (judgment call: threads are short, and each comment keeps its
   time). The panel's helper sentence became an ⓘ InfoTip; the empty states

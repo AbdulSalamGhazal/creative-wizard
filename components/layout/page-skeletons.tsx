@@ -14,9 +14,12 @@ export function FilterBarSkeleton() {
   return (
     <div className="mx-[calc(var(--gutter)*-1)] px-[var(--gutter)] py-3">
       <div className="flex items-center gap-2 flex-wrap">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className="h-9 w-28 rounded-full" />
-        ))}
+        {/* The search box takes the phone's first row, then its pills — as the
+            real bar does; five equal pills stood three rows tall there. */}
+        <Skeleton className="h-9 w-full rounded-full sm:w-56" />
+        <Skeleton className="h-9 w-28 rounded-full" />
+        <Skeleton className="h-9 w-28 rounded-full" />
+        <Skeleton className="hidden h-9 w-28 rounded-full sm:block" />
       </div>
     </div>
   );

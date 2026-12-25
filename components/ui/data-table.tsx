@@ -634,7 +634,7 @@ export function DataTable<T>({
         {showTotals && (
           <tfoot className="sticky bottom-0 z-10 bg-surface">
             <tr className="text-ink">
-              {cols.map((c, i) => (
+              {cols.map((c) => (
                 <td
                   key={c.key}
                   style={styleFor(c.key)}

@@ -162,7 +162,7 @@ export function TabBar({ granted }: { granted: string[] }) {
                   {shown.label}
                 </SheetTitle>
               </SheetHeader>
-              <div className="min-h-0 overflow-y-auto px-3">
+              <div className="relative min-h-0 overflow-y-auto px-3">
                 {pagesOf(shown.items, pathname, linkProps).map((p) => (
                   <Link
                     key={p.key}

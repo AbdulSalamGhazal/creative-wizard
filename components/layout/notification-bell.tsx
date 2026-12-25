@@ -35,7 +35,7 @@ import { safeAction } from "@/lib/action-failure";
 import { useNavTransition } from "@/lib/nav-progress";
 import { afterNavigation } from "@/lib/router-queue";
 import { toastActionFailure } from "@/lib/action-toast";
-import { useMinuteTick } from "@/lib/use-minute-tick";
+import { useNow } from "@/components/layout/server-render";
 import { NotificationAvatar } from "@/components/notifications/notification-avatar";
 import { ALL_COMMENTS_TITLE } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
@@ -134,7 +134,7 @@ export function NotificationBell({
   /** Set while the bell plays its one-shot shake (unread went UP). */
   const [shake, setShake] = useState(false);
   const prevCount = useRef<number | null>(null);
-  useMinuteTick();
+  const now = useNow();
 
   const openHref = useCallback(
     (href: string | null) => {
@@ -429,7 +429,7 @@ export function NotificationBell({
                         title={dateTimeLabel(item.createdAt)}
                         className="mt-0.5 block text-[10px] text-ink-2"
                       >
-                        {relativeTime(item.createdAt)}
+                        {relativeTime(item.createdAt, now)}
                       </time>
                     </span>
                     {isNew && (

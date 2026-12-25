@@ -1,5 +1,6 @@
 "use client";
 
+import { useNow } from "@/components/layout/server-render";
 import { useCallback, useState, type ReactNode } from "react";
 import { ArrowRight, History, KeyRound, LogOut, UserCheck, UserMinus, UserX } from "lucide-react";
 import { toast } from "sonner";
@@ -48,6 +49,7 @@ export function MemberDrawer({
   onClose: () => void;
   onDialog: (dialog: MemberDialog, member: TeamMember) => void;
 }) {
+  const now = useNow();
   const [accessDirty, setAccessDirty] = useState(false);
   const [brandsDirty, setBrandsDirty] = useState(false);
   const onAccessDirty = useCallback((d: boolean) => setAccessDirty(d), []);
@@ -108,7 +110,7 @@ export function MemberDrawer({
               </div>
             </SheetHeader>
 
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">
+            <div className="relative min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">
               <MemberAccessEditor
                 user={member}
                 isSelf={isSelf}
@@ -135,7 +137,7 @@ export function MemberDrawer({
                   <p className="text-xs tabular-nums text-ink-2">
                     <span title={member.lastSignInAt ? dateTimeLabel(member.lastSignInAt) : undefined}>
                       {member.lastSignInAt
-                        ? `Last sign-in ${relativeTime(member.lastSignInAt)}`
+                        ? `Last sign-in ${relativeTime(member.lastSignInAt, now)}`
                         : "Never signed in"}
                     </span>{" "}
                     · Joined {isoDate(member.createdAt)}

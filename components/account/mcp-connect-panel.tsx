@@ -108,8 +108,8 @@ export function TokenSnippets() {
             <CopyButton label={s.label} text={s.code} />
           </div>
           {s.hint && <p className="text-xs text-ink-2">{s.hint}</p>}
-          <pre className="overflow-x-auto rounded-md bg-surface-2 p-3 text-[11px] leading-relaxed text-ink-2">
-            <code>{s.code}</code>
+          <pre className="overflow-x-auto rounded-md bg-surface-2 p-3 font-code text-[11px] leading-relaxed text-ink-2">
+            <code className="font-code">{s.code}</code>
           </pre>
         </div>
       ))}

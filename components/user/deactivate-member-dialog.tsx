@@ -66,7 +66,7 @@ export function DeactivateMemberDialog({
             access, brands and work stay exactly as they are.
           </DialogDescription>
         </DialogHeader>
-        <p className="rounded-md border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2">
+        <p className="rounded-md bg-surface-2 px-3.5 py-2.5 text-xs text-ink-2">
           Reversible — reactivate from their row at any time.
         </p>
         <DialogFooter>

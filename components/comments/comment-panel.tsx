@@ -24,6 +24,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { COMMENT_PARAM, isEntityRoute, type CommentAnchor } from "@/lib/comments";
 import { RailLabel, RailLinkGroup, railItemClass } from "@/components/layout/rail-links";
+import { useHas } from "@/components/auth/permissions-context";
+import { pageRefused } from "@/lib/page-gates";
 import { shellButtonClass } from "@/components/layout/shell-styles";
 
 /**
@@ -92,6 +94,16 @@ export function usePanel(): PanelState {
   return value;
 }
 
+/**
+ * An entity's own page the viewer can OPEN: a refused one has no thread or
+ * history of theirs, so it offers neither (2026-12-26).
+ */
+function useOnEntityPage(): boolean {
+  const pathname = usePathname();
+  const has = useHas();
+  return isEntityRoute(pathname) && !pageRefused(pathname, has);
+}
+
 export const anchorKeyOf = (anchor: CommentAnchor | null) =>
   anchor ? `${anchor.type}:${anchor.id}` : null;
 
@@ -107,8 +119,7 @@ export function preloadCommentPanel(): void {
 export function CommentPanelProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpenState] = useState(false);
   const [mode, setModeState] = useState<PanelMode>("comments");
-  const pathname = usePathname();
-  const onEntityPage = isEntityRoute(pathname);
+  const onEntityPage = useOnEntityPage();
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [deepLinkId, setDeepLinkId] = useState<string | null>(null);
 
@@ -211,12 +222,11 @@ export function CommentPanelProvider({ children }: { children: React.ReactNode }
  */
 function DeepLinkOpener() {
   const searchParams = useSearchParams();
-  const pathname = usePathname();
   const { setOpen, setDeepLinkId, mode, toggleMode } = usePanel();
   const id = searchParams.get(COMMENT_PARAM);
   // Only an entity page has the panel; `/activity?comment=` is the feed's own
   // one-comment view and never opens it.
-  const here = isEntityRoute(pathname);
+  const here = useOnEntityPage();
   useEffect(() => {
     if (!id || !here) return;
     if (mode !== "comments") toggleMode("comments");
@@ -244,8 +254,7 @@ export function PanelToggles({
   className?: string;
 }) {
   const { open, mode, toggleMode } = usePanel();
-  const pathname = usePathname();
-  if (!isEntityRoute(pathname)) return null;
+  if (!useOnEntityPage()) return null;
   const rail = orientation === "vertical";
   const button = (face: PanelMode) =>
     cn(
@@ -341,8 +350,7 @@ export function PanelToggles({
  * shows its name on hover and keyboard focus (`RailLabel`).
  */
 export function EntityRail() {
-  const pathname = usePathname();
-  if (!isEntityRoute(pathname)) return null;
+  if (!useOnEntityPage()) return null;
   return (
     <aside
       aria-label="Comments and activity"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fxRate, int, isoDate, num, pct, pct1, roas, sar, signedInt, signedPct, usd, plural, sarBare } from "@/lib/format";
+import { dateTimeLabel, fxRate, int, isoDate, num, pct, pct1, relativeTime, roas, sar, signedInt, signedPct, usd, plural, sarBare } from "@/lib/format";
 
 /**
  * The dash is load-bearing: `—` means "no value", and a real `0` must never
@@ -164,5 +164,18 @@ describe("fxRate — the USD→SAR rate at its stored 4dp, never fewer than 2", 
   it("null and NaN are a dash, never a fabricated zero", () => {
     expect(fxRate(null)).toBe("—");
     expect(fxRate(Number.NaN)).toBe("—");
+  });
+});
+
+describe("times read the same on the server and in the browser", () => {
+  it("relativeTime measures from the `now` it is given", () => {
+    const at = "2026-12-26T10:00:00Z";
+    expect(relativeTime(at, Date.parse("2026-12-26T10:55:00Z"))).toBe("55m ago");
+    expect(relativeTime(at, Date.parse("2026-12-26T10:56:00Z"))).toBe("56m ago");
+    expect(relativeTime(null, 0)).toBe("—");
+  });
+
+  it("dateTimeLabel is Riyadh time whatever the machine's zone, with plain spaces", () => {
+    expect(dateTimeLabel("2026-12-25T22:06:00Z")).toBe("Dec 26, 2026, 1:06 AM");
   });
 });

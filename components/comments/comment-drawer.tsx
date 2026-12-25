@@ -279,7 +279,7 @@ export function CommentPanelBody({
           {/* `data-comment-scroll`: the thread reveals a comment by setting
               THIS box's scrollTop — never scrollIntoView, which would scroll
               the page beside the panel too (ui-system invariant). */}
-          <div data-comment-scroll className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+          <div data-comment-scroll className="relative min-h-0 flex-1 overflow-y-auto px-3 py-3">
             {rows === null && loadFailed ? (
               <div className="py-8 text-center text-xs text-ink-3">
                 <p>Couldn&rsquo;t load comments</p>

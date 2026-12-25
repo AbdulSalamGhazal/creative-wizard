@@ -9,7 +9,7 @@ import { UserAvatar } from "@/components/user/user-avatar";
 import { useCommentAnchor } from "@/components/comments/comment-anchor-context";
 import { anchorKeyOf } from "@/components/comments/comment-panel";
 import { dateTimeLabel, relativeTime } from "@/lib/format";
-import { useMinuteTick } from "@/lib/use-minute-tick";
+import { useNow } from "@/components/layout/server-render";
 import { dayGroupLabel, utcDay } from "@/lib/notifications";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { ACTION_SETTLED_EVENT } from "@/lib/action-failure";
@@ -72,7 +72,6 @@ export function EntityActivityBody({
   // An answer about an entity the reader already left must not land.
   const current = useRef(anchorKey);
   current.current = anchorKey;
-  useMinuteTick();
 
   const fetchPage = useCallback(
     async (before: number | null) => {
@@ -196,7 +195,7 @@ export function EntityActivityBody({
         </Button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-3 py-3">
         {!anchor || (data === null && !failed) ? (
           <ActivitySkeleton />
         ) : failed ? (
@@ -258,6 +257,7 @@ export function EntityActivityBody({
 
 /** One action: who (avatar + name), what, the detail line, when. */
 function EventRow({ row }: { row: EntityActivityRow }) {
+  const now = useNow();
   const name = row.actor?.name ?? "System";
   return (
     <li className="flex gap-2.5 rounded-md px-1.5 py-2 hover:bg-surface-2/60">
@@ -270,7 +270,7 @@ function EventRow({ row }: { row: EntityActivityRow }) {
             dateTime={row.at}
             title={dateTimeLabel(row.at)}
           >
-            {relativeTime(row.at)}
+            {relativeTime(row.at, now)}
           </time>
         </div>
         <p className="text-xs text-ink-2">

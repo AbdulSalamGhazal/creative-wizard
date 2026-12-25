@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useCallback, useContext, useMemo } from "react";
 import type { Permission } from "@/lib/permissions";
 
 /**
@@ -31,6 +31,11 @@ export function useCan(perm: Permission): boolean {
   return useContext(PermissionsContext).has(perm);
 }
 
+/** The whole question at once, for a gate from `lib/page-gates.ts`. */
+export function useHas(): (perm: Permission) => boolean {
+  const granted = useContext(PermissionsContext);
+  return useCallback((perm) => granted.has(perm), [granted]);
+}
 
 /** Renders `children` only for a holder of `perm` — for a server component's link. */
 export function IfCan({ perm, children }: { perm: Permission; children: React.ReactNode }) {

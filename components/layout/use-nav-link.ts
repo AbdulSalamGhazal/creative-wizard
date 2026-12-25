@@ -3,6 +3,7 @@
 import { useCallback, type MouseEvent } from "react";
 import { currentAppPathname, useRouter } from "@/lib/brand-nav";
 import { useNavTransition } from "@/lib/nav-progress";
+import { useServerSearch } from "@/components/layout/server-render";
 import { carriesParam, navItemHref, type NavItem } from "@/components/layout/nav-items";
 
 type LinkableItem = Pick<NavItem, "href" | "group">;
@@ -35,10 +36,12 @@ export function useNavLinkProps(
 ): (item: LinkableItem) => NavLinkProps {
   const router = useRouter();
   const [, startNav] = useNavTransition();
+  // Pricing writes `?v=` into the address before the menu has hydrated.
+  const serverSearch = useServerSearch();
 
   return useCallback(
     (item: LinkableItem): NavLinkProps => {
-      const href = navItemHref(item, pathname, search);
+      const href = navItemHref(item, pathname, serverSearch ?? search);
       // Only param-carrying links need click-time resolution.
       if (!carriesParam(item.group)) return { href };
 
@@ -67,6 +70,6 @@ export function useNavLinkProps(
         },
       };
     },
-    [pathname, search, router, startNav],
+    [pathname, search, serverSearch, router, startNav],
   );
 }

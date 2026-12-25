@@ -293,14 +293,29 @@ export function dateTimeLabel(value: Date | string | null | undefined): string {
   if (!value) return EM_DASH;
   const d = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return EM_DASH;
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(d);
+  // The business clock, named: the server runs in UTC and drew every tooltip
+  // three hours early. The space before AM/PM differs between Node and a browser.
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: BUSINESS_TZ,
+  })
+    .format(d)
+    .replace(/\u202f/g, " ");
 }
 
-export function relativeTime(value: Date | string | null | undefined): string {
+/**
+ * "3m ago". A CLIENT component passes `now` from `useNow()`: its own clock on
+ * the first pass would disagree with the server's text.
+ */
+export function relativeTime(
+  value: Date | string | null | undefined,
+  now: number = Date.now(),
+): string {
   if (!value) return EM_DASH;
   const d = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return EM_DASH;
-  const diffMs = Date.now() - d.getTime();
+  const diffMs = now - d.getTime();
   const s = Math.round(diffMs / 1000);
   if (s < 45) return "just now";
   const m = Math.round(s / 60);
