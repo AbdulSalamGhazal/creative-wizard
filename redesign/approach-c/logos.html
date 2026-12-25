@@ -80,6 +80,29 @@
     ["wand2", "Two-tone wand", "Option 2 with a blue-to-violet trend line and an orange spark at its tip."],
     ["ring2", "Share ring", "Option 5 as a real chart: a ring with one orange slice, and the spark in the middle."],
   ];
+  /* ── Bars of data that make the W ── */
+  const vt = `<rect width="48" height="48" rx="15" fill="${P.v}"/>`;
+  const barsW = (hs, w, gap, fill, base) => { const x0 = (48 - (hs.length * w + (hs.length - 1) * gap)) / 2; base = base || 38;
+    return hs.map((h, i) => `<rect x="${(x0 + i * (w + gap)).toFixed(3)}" y="${base - h}" width="${w}" height="${h}" rx="${Math.min(2.600, w / 2)}" fill="${typeof fill === "function" ? fill(i) : fill}"/>`).join(""); };
+  const floatW = (cs, w, gap, len, fill) => { const x0 = (48 - (cs.length * w + (cs.length - 1) * gap)) / 2;
+    return cs.map((c, i) => `<rect x="${(x0 + i * (w + gap)).toFixed(3)}" y="${c - len / 2}" width="${w}" height="${len}" rx="${w / 2}" fill="${typeof fill === "function" ? fill(i) : fill}"/>`).join(""); };
+  const H5 = [28, 11, 20, 11, 28], H7 = [28, 18, 9, 17, 9, 18, 28], C9 = [12, 21, 30, 23.500, 17, 23.500, 30, 21, 12];
+  Object.assign(G2, {
+    w5: () => vt + barsW(H5, 5.600, 2, "#fff"),
+    w7: () => vt + barsW(H7, 4, 1.500, "#fff"),
+    w5s: (d) => bg(d) + barsW(H5, 5.600, 2, d ? P.v2 : P.v, 40) + spark(24, 10, 5.500, d ? P.a : P.o),
+    wslant: (d) => bg(d) + [[8.500, 12, 15.500, 35.500, P.b], [24, 19, 15.500, 35.500, P.g], [24, 19, 32.500, 35.500, P.o], [39.500, 12, 32.500, 35.500, d ? P.v2 : P.v]].map(([x1, y1, x2, y2, c]) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="5.600" stroke-linecap="round"/>`).join(""),
+    wfloat: () => vt + floatW(C9, 3.100, 1.200, 12, "#fff"),
+    wgrad: (d) => bg(d) + barsW(H7, 4, 1.500, (i) => [P.b, "#4C63FA", P.v, "#A54AE0", P.p, "#EC5F5C", P.o][i]),
+  });
+  const opts3 = [
+    ["w5", "Five bars", "A bar chart whose tops draw the W: tall, short, middle, short, tall. The simplest, and it holds at 16 px."],
+    ["w7", "Seven bars", "The same idea with thinner bars, so the W is smoother and it looks more like real data."],
+    ["w5s", "Five bars and a spark", "The five-bar W in violet, with an orange spark resting in the middle: data below, idea above."],
+    ["wslant", "Four strokes", "The W's four strokes are four bars, one per module colour. The most readable W, the least like a chart."],
+    ["wfloat", "Floating bars", "Nine short bars follow the W's line, like a range chart. The W is filled, not hollow."],
+    ["wgrad", "Seven bars, cool to warm", "The seven-bar W running from analytics blue to creative orange."],
+  ];
   const card1 = ([k, name, say], i) => `
       <div class="card lcard">
         <div class="big">${tile(k, 112)}</div>
@@ -117,8 +140,10 @@
       </div>`;
 
   app.innerHTML = `
-    <div class="page-head"><div><h1>Logo options</h1><div class="sub">Twelve candidates for Studio. Each joins the two halves of Wizard: a spark for creativity, a chart for analytics.</div></div></div>
-    <h2 class="section-title" style="margin:0 0 14px">In colour · creativity warm, analytics cool</h2>
+    <div class="page-head"><div><h1>Logo options</h1><div class="sub">Eighteen candidates for Studio. Each joins the two halves of Wizard: a spark for creativity, a chart for analytics.</div></div></div>
+    <h2 class="section-title" style="margin:0 0 14px">Bars of data that make the W</h2>
+    <div class="lgrid">${opts3.map((o, i) => card2(o, i + 6)).join("")}</div>
+    <h2 class="section-title" style="margin:36px 0 14px">In colour · creativity warm, analytics cool</h2>
     <div class="lgrid">${opts2.map(card2).join("")}</div>
     <h2 class="section-title" style="margin:36px 0 14px">One colour</h2>
     <div class="lgrid">${opts.map(card1).join("")}</div>
