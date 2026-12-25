@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import {
   CartesianGrid,
@@ -268,7 +269,11 @@ export function LandingPagesChart({
                   onChange={setPlatformPick}
                   options={[
                     { value: "all" as const, label: "All" },
-                    ...platforms.map((pl) => ({ value: pl, label: PLATFORM_LABEL[pl] })),
+                    ...platforms.map((pl) => ({
+                      value: pl,
+                      label: PLATFORM_LABEL[pl],
+                      icon: <PlatformLogo platform={pl} />,
+                    })),
                   ]}
                 />
               )}

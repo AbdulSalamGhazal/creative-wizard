@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Columns3, GripVertical, Lock } from "lucide-react";
 import {
   Popover,
@@ -32,6 +32,8 @@ import { cn, REVEAL_ON_HOVER } from "@/lib/utils";
 export interface ColumnsControlItem {
   key: string;
   label: string;
+  /** Drawn before the label — a platform group's logo. Decorative. */
+  icon?: ReactNode;
   pinned?: boolean;
   /**
    * A heading this item sits under. The GROUPED tables (Ads, Attribution's
@@ -200,11 +202,12 @@ export function TableColumnsControl({
                       <label
                         htmlFor={`${columnsKey}-col-${item.key}`}
                         className={cn(
-                          "min-w-0 flex-1 cursor-pointer truncate",
+                          "inline-flex min-w-0 flex-1 cursor-pointer items-center gap-1.5",
                           isHidden ? "text-ink-3" : "text-ink-2",
                         )}
                       >
-                        {item.label}
+                        {item.icon}
+                        <span className="truncate">{item.label}</span>
                       </label>
                       {/* Visible on hover/focus, but ALWAYS reachable by tab —
                           hiding an affordance from the keyboard is hiding it. */}

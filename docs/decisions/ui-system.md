@@ -360,23 +360,13 @@ and as-you-type name validation.
 **Navigation, states, touch**
 - **⌘K opens at every width** (a Search icon below md) and lists pages,
   creatives, campaigns, ad sets and the user's saved views (R-001, R-027).
-- **Both navs show "you are here" the same way:** `surface-2` plus a 2px
-  `bg-brand` bar; `bg-brand-soft` means only "filter applied". Hub items are
-  headings in the mobile nav; collapsed-rail tooltips use
-  `qualifiedNavLabel` (R-035, R-042, R-088).
-- **The nav's sections are an ACCORDION (2026-11-08, user):** at most one
-  section open, in the sidebar and the mobile Sheet alike — one hook,
-  `useOpenSection`, and one header, `NavSectionToggle`. The current page's
-  section opens by default (`sectionForPath`; a page outside the nav opens
-  the first), every navigation re-opens the arrived-at page's section, and a
-  folded section holding the current page carries the 2px brand mark on its
-  header. The collapsed icon rail has no headers, so it shows every icon.
-  **Header look = design A (2026-11-08, user, picked from three mockups):**
-  each header is the section's own icon + its name at item size
-  (`text-sm font-medium text-ink`), with a 1px rule between sections. The
-  icons live on `NAV_SECTIONS` and never repeat an item's: Advertisements
-  `MonitorPlay` (Campaigns has the megaphone), Budget `DollarSign`, Store
-  `Store`, Pricing `Calculator`, Admin `Shield`.
+- **The shell (Studio, 2026-12-25)** is described once, in tech-spec.md §8: a
+  floating menu from `lg`, a bottom tab bar below it, and a header that names
+  Module › Page. `bg-brand-soft` in a page means only "filter applied".
+- **The menu's groups open INDEPENDENTLY** (user, 2026-12-25, replacing the
+  one-open accordion of 2026-11-08): the open set is remembered per person, and
+  arriving on a page opens its group. Group icons live on `NAV_SECTIONS` and
+  never repeat an item's.
 - **Page shortcuts are two LETTERS, declared on the nav data (2026-11-22,
   user-approved key map).** Group key then page key: G Advertisements,
   T Analyzers, B Budget, S Store, P Pricing, A Admin — B P is Budget · Plan.
@@ -538,10 +528,10 @@ as it stood before the restructure.*
     `StatusSquare`.
     **Nav is one source:** `components/layout/nav-items.ts`
     (`NAV_ITEMS`/`isActive`/`navSections`) drives BOTH the desktop `Sidebar` and
-    the mobile `MobileNav` (hamburger + Sheet, `lg:hidden`, in the TopBar). Items
-    carry a `group` (`ads`|`budget`|`store`|`pricing`|`admin`); `navSections()` buckets the
-    visible items into the five labeled `NAV_SECTIONS` so both navs render the same
-    eyebrow-labelled sections — restructure grouping there, never per-surface.
+    the phone's tab bar. Items carry a `group`
+    (`ads`|`budget`|`store`|`pricing`|`admin`); `navSections()` buckets the
+    visible items into the five `NAV_SECTIONS` for both — restructure grouping
+    there, never per-surface.
   - **`middleware.ts`** is the real auth boundary (Edge Web-Crypto HMAC verify of
     the `ccms_session` cookie); the dashboard layout check is now belt-and-braces.
   - **`MetricCard` has an `empty` prop** that suppresses the delta chip (no more

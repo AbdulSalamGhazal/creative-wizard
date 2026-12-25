@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -36,7 +37,11 @@ export function MappingPlatformSwitch({
               else q.set("platform", p);
             }, "replace")
           }
-          options={panels.map((p) => ({ value: p.platform, label: p.label }))}
+          options={panels.map((p) => ({
+            value: p.platform,
+            label: p.label,
+            icon: <PlatformLogo platform={p.platform} />,
+          }))}
         />
       </div>
       {panels.map((p) => (

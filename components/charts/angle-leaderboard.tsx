@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import Link from "@/components/nav/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -151,7 +152,11 @@ export function AngleLeaderboard({
               ariaLabel={`Rank the ${noun}s on all platforms or on one`}
               options={[
                 { value: "all", label: "All" },
-                ...platformOptions.map((p) => ({ value: p, label: PLATFORM_LABEL[p] })),
+                ...platformOptions.map((p) => ({
+                  value: p,
+                  label: PLATFORM_LABEL[p],
+                  icon: <PlatformLogo platform={p} />,
+                })),
               ]}
               value={platform}
               onChange={(v) => setPlatform(v as PlatformKey | "all")}

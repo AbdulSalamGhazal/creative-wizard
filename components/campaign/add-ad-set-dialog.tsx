@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
@@ -209,6 +210,7 @@ export function AddAdSetDialog(props: Props) {
                     id: c.id,
                     name: c.name,
                     hint: AD_NETWORK_LABEL[c.network],
+                    hintIcon: <PlatformLogo platform={c.network} />,
                   }))}
                   value={pickedId}
                   onChange={pick}

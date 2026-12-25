@@ -1,3 +1,4 @@
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { brandRedirect } from "@/lib/brand-redirect";
 import { auth, can } from "@/lib/auth";
 import { ADS_SETTINGS_TABS, passes } from "@/lib/page-gates";
@@ -103,6 +104,7 @@ async function ExclusionsTab() {
         id: p.id,
         name: p.name,
         hint: `${AD_NETWORK_LABEL[p.network]} · ${plural(p.adSets, "ad set")}`,
+        hintIcon: <PlatformLogo platform={p.network} />,
       }))}
       campaigns={ruleCampaigns}
       creatives={ruleCreatives.map((c) => ({ id: c.id, name: c.name, hint: c.productName }))}

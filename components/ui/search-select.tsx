@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -17,6 +17,8 @@ export interface SearchSelectOption {
   id: string;
   name: string;
   hint?: string;
+  /** Drawn before the hint — the network's logo. Decorative. */
+  hintIcon?: ReactNode;
 }
 
 /**
@@ -57,13 +59,16 @@ export function SearchSelect({
           type="button"
           id={id}
           disabled={disabled}
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 text-sm hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-3 text-sm hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <span className={cn("truncate", selected ? "text-ink" : "text-ink-3")} dir="auto">
             {selected ? selected.name : placeholder}
           </span>
           {hintInTrigger && selected?.hint && (
-            <span className="ml-auto shrink-0 text-[11px] text-ink-2">{selected.hint}</span>
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-[11px] text-ink-2">
+              {selected.hintIcon}
+              {selected.hint}
+            </span>
           )}
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
         </button>
@@ -92,7 +97,10 @@ export function SearchSelect({
                 />
                 <span className="truncate text-xs">{o.name}</span>
                 {o.hint && (
-                  <span className="ml-auto truncate text-[11px] text-ink-3">{o.hint}</span>
+                  <span className="ml-auto inline-flex min-w-0 items-center gap-1.5 text-[11px] text-ink-2">
+                    {o.hintIcon}
+                    <span className="truncate">{o.hint}</span>
+                  </span>
                 )}
               </CommandItem>
             ))}

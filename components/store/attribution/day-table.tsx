@@ -538,6 +538,7 @@ function ByPlatformTable({
           ...ordered.map((p) => ({
             key: p as string,
             label: PLATFORM_LABEL[p],
+            icon: <PlatformLogo platform={p} />,
             section: "Platform groups",
             // A platform group exists because that platform has data; the
             // control orders them, it doesn't invent or remove them.

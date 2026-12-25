@@ -22,16 +22,18 @@ export interface BreakdownBar {
  *
  * `100cqi` is the card's own content width, so the caller must give the card
  * `@container` (the query box already excludes its padding). The divisor is the
- * string's width in ems: Instrument Serif has no tabular figures, so glyphs vary
- * (a `1` is 0.25em, a `%` 0.59em), and 0.42em/char is an upper bound for the
- * long, digit-and-separator-heavy strings that are the only ones at risk —
- * short wide ones like `0%` average more but are nowhere near filling a card.
+ * string's width in ems, added up from the glyphs of Plus Jakarta Sans 800
+ * (measured, rounded up): a tabular digit is 0.7em, a `,` or `.` 0.41em, a `%`
+ * 1.07em. One average per character let "$86,897" out of a phone's tile.
  * Because it's a `min()`, anything that already fits still renders at exactly
- * `max`: every value that wasn't clipping is pixel-identical, at every width.
+ * `max`.
  */
 export function displayValueFontSize(value: string, max = "2.6rem"): string {
-  const ems = Math.max(1, value.length) * 0.6;
-  return `min(${max}, 100cqi / ${ems.toFixed(2)})`;
+  let ems = 0;
+  for (const ch of value) {
+    ems += /\d/.test(ch) ? 0.7 : /[.,]/.test(ch) ? 0.41 : /\s/.test(ch) ? 0.25 : ch === "%" ? 1.07 : 0.75;
+  }
+  return `min(${max}, 100cqi / ${Math.max(1, ems).toFixed(2)})`;
 }
 
 /** The tile frame, shared with its skeletons so a stream-in never jumps. */

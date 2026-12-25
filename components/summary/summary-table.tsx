@@ -324,6 +324,7 @@ export function SummaryTable({
         g === ADS_TOTAL_KEY
           ? "Blended total"
           : ((PLATFORM_LABEL as Record<string, string>)[g] ?? g),
+      icon: g === ADS_TOTAL_KEY ? undefined : <PlatformLogo platform={g} />,
       section: "Column groups",
       // A platform group is REORDERED here; whether it exists at all is the
       // platforms filter's question. The Blended total is this table's own,

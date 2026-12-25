@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,6 +26,8 @@ export function SegmentedControl<T extends string>({
   options: ReadonlyArray<{
     value: T;
     label: string;
+    /** Drawn before the label — a platform's logo. Decorative: the label names it. */
+    icon?: ReactNode;
     disabled?: boolean;
     title?: string;
   }>;
@@ -88,13 +90,14 @@ export function SegmentedControl<T extends string>({
           className={cn(
             // On touch the 28px option's hit box grows 8px up and down only, so
             // neighbours never overlap (R-036).
-            "relative px-3 h-7 rounded-full transition-colors whitespace-nowrap pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2 pointer-coarse:after:content-['']",
+            "relative inline-flex items-center gap-1.5 px-3 h-7 rounded-full transition-colors whitespace-nowrap pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2 pointer-coarse:after:content-['']",
             value === o.value ? "bg-surface font-semibold text-ink shadow-xs" : "text-ink-2 hover:text-ink",
             // An unavailable option stays readable but visibly out of reach —
             // hiding it would leave the reader wondering where it went.
             o.disabled && "cursor-not-allowed opacity-40 hover:text-ink-2",
           )}
         >
+          {o.icon}
           {o.label}
         </button>
       ))}
