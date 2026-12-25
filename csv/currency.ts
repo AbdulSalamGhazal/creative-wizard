@@ -11,7 +11,7 @@
  * - `SAR` / `USD`, any case → that currency. Anything else → E075; nothing is
  *   guessed, so a wrong currency is never stored.
  * - The rate is the BRAND's one USD→SAR rate (2026-12-05, user rule: one rate
- *   for the whole system, set on Configuration → Brands — `db/queries/fx.ts`);
+ *   for the whole system, set on Admin → Brands — `db/queries/fx.ts`);
  *   the route reads it and hands it in. A past upload keeps the rate it used
  *   (its rows are stored in USD): the commit's audit names it.
  * - The original SAR cells stay in the record's raw payload, untouched.

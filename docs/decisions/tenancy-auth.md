@@ -23,6 +23,32 @@
   bounded by a `creatives WHERE account_id` subquery.
 - Zero allowed brands throws `NO_BRAND_ACCESS`, which the dashboard layout
   pre-empts before any tenant query runs.
+- **Every page has its own "can open" (2026-12-25, user decision).** Each page
+  of Advertisements, Budget, Store and Pricing is one `open.*` permission,
+  listed under "Can open" beside the module's "Can change", with one tick for
+  the whole module. `PAGE_PERMS` (lib/page-gates.ts) is the ONE map from page
+  to permission: the page's guard (`refusePage`), the menu, ⌘K, comments and
+  activity, notifications and the MCP (`TOOL_GATES`) all read it. The Editor
+  and Viewer presets hold every page, so nobody lost one; a member whose
+  permissions were hand-picked was given them all by the migration. Pages that
+  only an action opens (Upload, Ads settings, Admin) stay behind that action's
+  permission. `/` sends a member without Overview to `firstOpenPage`.
+- **A brand is deleted by an admin, from ANOTHER brand (2026-12-25).** The
+  dialog counts what goes (`brandDeletionSummary`), asks for the tick and the
+  name, and `deleteBrand` empties `BRAND_TABLES` children first in one
+  transaction. Its audit log goes with it, so `account.delete` is written to
+  the log of the brand the admin is standing in.
+  `tests/db/brand-admin.test.ts` fails on a brand-owned table the list misses.
+- **A new brand may start from another (2026-12-25).** Column names, rate
+  rules, active window, dollar rate and delivery rate are copied; products,
+  ads and orders never. Either way its admins are told about
+  `DEFAULT_ROUTED_EVENTS`. What is still missing shows on Overview
+  (`BRAND_SETUP`), each line only to someone who can do it.
+- **The audit log opens without plain sign-ins and sign-outs (2026-12-25)**;
+  they are the "Sign-ins" category. A failed or throttled sign-in, a sign-out
+  everywhere and a password change always show. Days are KSA days; three or
+  more of the same thing in a row by one person are one line that opens
+  (`groupAudit`). A member's "What they did" is `?actor=<id>`.
 - Permissions DERIVE from `PERMISSION_GROUPS`; every mutating action or route
   calls `requirePermission`. **UI gating is UX-only** — the server is the gate.
 - **A gated PAGE refuses in words, not with a crash (R-011, 2026-11-07).** It
@@ -30,8 +56,7 @@
   `requirePriceStructureAccess()`), and a refusal renders `AccessRefused`
   (components/layout/access-refused.tsx) inside the app shell: "You don't
   have access to «Team»", the permission to ask for in the Team page's own
-  words, and "Go to Dashboard". Configuration refuses the same way (it used
-  to 404). Actions keep the bare throw — the failure toast is their channel.
+  words, and a way to a page they can open. Actions keep the bare throw — the failure toast is their channel.
 - **Below admin, "Manage users & access" works WITHIN the manager's own
   access (D1, 2026-10-23).** ONE guard — `teamGuard` in `lib/team-guard.ts`
   — runs on every Team write: invite, access (role + permissions), brands,
@@ -106,7 +131,7 @@
   The ads commit pins it in its validation session; the Store upload, the bulk
   creative import and EVERY Budget plan-page writer (save · delete · upload,
   convert to the editor, copy from a month, restore a revision; the USD→SAR
-  rate moved to Configuration → Brands, which names its brand) resolve the cookie at commit, so their preview (or the page render)
+  rate moved to Admin → Brands, which names its brand) resolve the cookie at commit, so their preview (or the page render)
   hands the client its brand and the write refuses a moved one through
   `brandChanged` (lib/action-failure.ts — the stale-tab failure, so the toast
   offers Reload), checked BEFORE any brand-scoped read. Without it, preview in

@@ -3,6 +3,7 @@ import { LANDING_PAGES_TABS, passes } from "@/lib/page-gates";
 import { PageTabs, type PageTab } from "@/components/layout/page-tabs";
 import { LandingPagesTable as LandingPagesRegistry } from "@/components/landing-page/landing-pages-table";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { defaultDateRange } from "@/lib/date-presets";
 import {
@@ -49,6 +50,9 @@ export default async function LandingPagesPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/landing-pages", "Landing pages");
+  if (refused) return refused;
+
   const params = await searchParams;
   const user = await requireAuth();
 

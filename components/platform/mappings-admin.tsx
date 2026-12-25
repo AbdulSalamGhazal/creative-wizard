@@ -8,6 +8,9 @@ import {
   isFieldUnavailableOn,
   type InternalField,
 } from "@/csv/platforms/types";
+import { CopyColumnNames } from "@/components/platform/copy-column-names";
+import { missingColumnNames } from "@/db/queries/brands";
+import { getActiveAccountId, listAccounts } from "@/lib/tenant";
 import { PlatformsAdmin } from "@/components/platform/platforms-admin";
 import { panelClass } from "@/components/ui/panel";
 import { MappingPlatformSwitch } from "@/components/platform/mapping-platform-switch";
@@ -19,7 +22,17 @@ import { MappingPlatformSwitch } from "@/components/platform/mapping-platform-sw
  * mapping is upload configuration, so it sits with the uploads it governs.
  */
 export async function MappingsAdmin() {
-  const rows = await listAllMappings();
+  const [rows, brands, acct] = await Promise.all([
+    listAllMappings(),
+    listAccounts(),
+    getActiveAccountId(),
+  ]);
+  const others = brands.filter((b) => b.id !== acct);
+  const missing = await missingColumnNames(acct, others.map((b) => b.id));
+  const sources = others.flatMap((b) => {
+    const n = missing.get(b.id) ?? 0;
+    return n > 0 ? [{ id: b.id, name: b.name, missing: n }] : [];
+  });
 
   // One platform at a time (R-081): every panel renders here, the switch
   // shows one. The tab is capped at the admin lane (max-w-4xl) like the
@@ -115,7 +128,7 @@ export async function MappingsAdmin() {
 
   return (
     <div className="space-y-8">
-      <PlatformsAdmin />
+      <PlatformsAdmin action={<CopyColumnNames brands={sources} />} />
 
       <MappingPlatformSwitch panels={panels} />
 

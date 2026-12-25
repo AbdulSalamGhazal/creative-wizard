@@ -340,7 +340,7 @@ describe("the three grants (2026-11-06; the third is Make live since 2026-12-25)
   };
 
   it("a viewer opens, polls and bootstraps, but changes nothing", async () => {
-    grants = new Set(["price_structure.view"]);
+    grants = new Set(["open.price_lab"]);
     const boot = await bootstrapVersion();
     expect(boot.ok && boot.created).toBe(true);
     if (!boot.ok) return;
@@ -359,7 +359,7 @@ describe("the three grants (2026-11-06; the third is Make live since 2026-12-25)
 
   it("an editor works in scenarios and trials, and never touches the live setup", async () => {
     const { live, scenario } = await setup();
-    grants = new Set(["price_structure.edit"]);
+    grants = new Set(["open.price_lab", "price_structure.edit"]);
     expect((await saveVersion({ ...at(scenario), name: "Renamed", notes: "n", data: edited(scenario.data) })).ok).toBe(true);
     expect((await saveTrial({ versionId: live.id, base: live.data, data: scenario.data })).ok).toBe(true);
     const made = await createVersion({ name: "Mine", notes: "", from: { kind: "copy", id: live.id } });
@@ -373,7 +373,7 @@ describe("the three grants (2026-11-06; the third is Make live since 2026-12-25)
 
   it("Make live alone changes the live setup, not a scenario", async () => {
     const { live, scenario } = await setup();
-    grants = new Set(["price_structure.versions"]);
+    grants = new Set(["open.price_lab", "price_structure.versions"]);
     const save = await saveVersion({ ...at(scenario), name: scenario.name, notes: "", data: edited(scenario.data) });
     expect(!save.ok && save.error).toBe("Missing permission: price_structure.edit");
     expect((await makeLive({ ...at(scenario), replaces: at(live) })).ok).toBe(true);

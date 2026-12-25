@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { auth, can } from "@/lib/auth";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { attributionFiltersSchema } from "@/validators/store";
 import { resolveIncludeExcluded, resolvePreferredRange } from "@/db/queries/user-prefs";
@@ -44,6 +45,9 @@ export default async function StoreAttributionPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/store/attribution", "Store · Attribution");
+  if (refused) return refused;
+
   const sp = await searchParams;
   const f = attributionFiltersSchema.parse({ from: pick(sp.from), to: pick(sp.to) });
 

@@ -124,7 +124,7 @@ function insightTitle(
       return view === "campaign" || view === "angle"
         ? "Lights the Idle creatives cluster."
         : "Focuses the active creatives with no spend in this range.";
-    // The Rate patterns use your Rate rules (Configuration › Rate rules).
+    // The Rate patterns use your Rate rules (Ads settings › Rate rules).
     case "losing-everywhere":
       return `Rated Bad in two or more ${many} and not Good or Decent in any — pairings too small to judge don't count.`;
     case "leans-on-one":

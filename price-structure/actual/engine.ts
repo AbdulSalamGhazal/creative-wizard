@@ -28,7 +28,7 @@ import { noSide, type PlanCell, type Planned, type PlanSide } from "./planned";
  *               carries them, so a product's CML never moves with one.
  *
  * OPEN ORDERS (user decision 2026-12-05, `openDays`): each ORDER DAY is held
- * to the brand's delivery rate (Configuration → Brands), counted in ORDERS,
+ * to the brand's delivery rate (Admin → Brands), counted in ORDERS,
  * never money. The rate says what share of the day's orders ends undelivered;
  * the ones already lost count toward it, and only the rest is taken from the
  * day's open orders, evenly. A day already past the rate projects nothing

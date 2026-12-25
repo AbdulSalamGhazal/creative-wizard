@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, isNull, not, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, not, notInArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   campaigns,
@@ -19,7 +19,7 @@ import {
   viewLabel,
   type CommentAnchorType,
 } from "@/lib/comments";
-import { refusedRoutes, viewAnchorRefused } from "@/lib/page-gates";
+import { refusedAnchorTypes, refusedRoutes } from "@/lib/page-gates";
 import type { ActivityParams } from "@/lib/activity";
 
 /**
@@ -27,9 +27,9 @@ import type { ActivityParams } from "@/lib/activity";
  * newest first, server-paginated.
  *
  * Scope is the BRAND, like every comment read (`listComments` shows anyone
- * any anchor's thread) — with one subtraction: a comment on a page whose
- * PAGE refuses this viewer (`refusedRoutes`: Configuration, Team, Audit)
- * is left out, so no row leads to a 403. Deleted comments never appear;
+ * any anchor's thread) — with one subtraction: a comment on a page that
+ * refuses this viewer (`refusedRoutes`, and an entity's page through
+ * `refusedAnchorTypes`) is left out, so no row leads to a 403. Deleted comments never appear;
  * the thread, which has to keep a deleted row's place, is the only surface
  * that shows one.
  */
@@ -92,11 +92,10 @@ export async function listActivity(params: ActivityParams): Promise<ActivityResu
       not(and(eq(comments.anchorType, "view"), inArray(comments.anchorId, refused))!),
     );
   }
-  // A Price Structure version's thread is for the module's members only
-  // (2026-11-07) — the same rule its thread endpoint applies.
-  if (viewAnchorRefused("ps_version", "", (perm) => can(user, perm))) {
-    filters.push(not(eq(comments.anchorType, "ps_version")));
-  }
+  // Nor a comment on an entity whose page is closed to them (2026-12-25; the
+  // Pricing setups since 2026-11-07) — the rule its thread endpoint applies.
+  const closed = refusedAnchorTypes((perm) => can(user, perm));
+  if (closed.length > 0) filters.push(notInArray(comments.anchorType, closed));
   const where = and(...filters);
 
   const [rows, [count]] = await Promise.all([

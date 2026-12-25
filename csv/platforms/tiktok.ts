@@ -1,6 +1,6 @@
 /**
  * TikTok Ads CSV adapter.
- * **Placeholder headers** — admins can re-map them in Configuration → CSV mapping.
+ * **Placeholder headers** — admins can re-map them in Ads settings → Column names.
  */
 import type { InternalField, PlatformAdapter } from "@/csv/platforms/types";
 
@@ -35,7 +35,7 @@ export const tiktokAdapter: PlatformAdapter = {
     conversions: ["Conversions", "Total complete payment"],
     conversion_value: ["Total complete payment value", "Conversion value"],
     landing_page_views: ["Landing page views", "Page views"],
-    // No built-in defaults — mapped only via Configuration → CSV mapping.
+    // No built-in defaults — mapped only via Ads settings → Column names.
     add_to_cart: [],
     add_payment: [],
     video_views_2s: ["2-second video views", "Video views at 2s"],
@@ -44,7 +44,7 @@ export const tiktokAdapter: PlatformAdapter = {
     video_views_75: ["Video views at 75%", "75% video views"],
     video_views_100: ["Video views at 100%", "100% video views"],
     // Budgets (2026-12) — ASSUMED export names; a brand fixes them in
-    // Configuration → CSV mapping. Which one is read depends on the
+    // Ads settings → Column names. Which one is read depends on the
     // campaign's budget level (lib/campaign-budget.ts).
     adset_budget: ["Ad group budget", "Ad Group Budget"],
     campaign_budget: ["Campaign budget", "Campaign Budget"],

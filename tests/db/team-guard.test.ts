@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
+import { MEMBER_PAGES } from "@/lib/permissions";
+import { grantRefusal, removeRefusal } from "@/lib/team-guard";
 import { ACCOUNT_A, ACCOUNT_B } from "./config";
 
 /**
@@ -44,12 +46,12 @@ const ACTORS = {
   },
   lead: {
     id: LEAD, email: "lead@test.local", name: "Lead", role: "editor",
-    permissions: ["users.manage", "creative.create", "creative.edit"],
+    permissions: [...MEMBER_PAGES, "users.manage", "creative.create", "creative.edit"],
     allAccounts: true, avatarUrl: null,
   },
   rlead: {
     id: RLEAD, email: "rlead@test.local", name: "Restricted Lead", role: "editor",
-    permissions: ["users.manage", "creative.edit"], allAccounts: false, avatarUrl: null,
+    permissions: [...MEMBER_PAGES, "users.manage", "creative.edit"], allAccounts: false, avatarUrl: null,
   },
 } satisfies Record<string, Actor>;
 
@@ -176,7 +178,7 @@ describe("invite — below admin", () => {
     const res = await invite({ role: "editor" });
     expect(res).toEqual({
       ok: false,
-      error: "You can't grant «Delete creatives (removes their records)» — you don't have it yourself.",
+      error: grantRefusal("creative.delete"),
     });
     expect(await byEmail("new@test.local")).toBeNull();
   });
@@ -250,7 +252,7 @@ describe("access — below admin", () => {
     });
     expect(res).toEqual({
       ok: false,
-      error: "You can't grant «View audit log» — you don't have it yourself.",
+      error: grantRefusal("audit.view"),
     });
     expect((await row(JUNIOR)).permissions).toEqual(["creative.edit"]);
   });
@@ -260,7 +262,7 @@ describe("access — below admin", () => {
     const res = await updateUserAccess({ userId: AUDITOR, role: "viewer", permissions: [] });
     expect(res).toEqual({
       ok: false,
-      error: "You can't remove «View audit log» — you don't have it yourself.",
+      error: removeRefusal("audit.view"),
     });
     expect((await row(AUDITOR)).permissions).toEqual(["audit.view"]);
   });
@@ -279,7 +281,7 @@ describe("access — below admin", () => {
     const res = await updateUserAccess({ userId: JUNIOR, role: "editor", permissions: null });
     expect(res.ok).toBe(false);
     expect(res.error).toBe(
-      "You can't grant «Delete creatives (removes their records)» — you don't have it yourself.",
+      grantRefusal("creative.delete"),
     );
     expect((await row(JUNIOR)).role).toBe("viewer");
   });

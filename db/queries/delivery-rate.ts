@@ -5,7 +5,7 @@ import { accounts } from "@/db/schema";
 /**
  * THE brand's delivery rate (2026-12-05, user rule: moved out of every Pricing
  * version into configuration, beside the USD → SAR rate). It lives on the
- * brand (`accounts.delivery_rate`) and is edited only on Configuration →
+ * brand (`accounts.delivery_rate`) and is edited only on Admin →
  * Brands. Every Pricing version read carries it in `settings.deliveryRate`
  * (`db/queries/price-structure.ts`), so the plan model and Pricing · Results —
  * which holds each order day's open orders to it — read the one rate.

@@ -64,6 +64,7 @@ const HAND_ROLLED_OK: Record<string, string> = {
   "components/summary/summary-table.tsx": "a grouped-header twin (per-platform column groups)",
   "components/store/attribution/day-table.tsx": "a grouped-header twin (Store · Claim · Δ · Δ% per platform)",
   "components/account/accounts-admin.tsx": "an admin list with inline edit rows, not a data table (D22)",
+  "components/notifications/notification-routes-admin.tsx": "a grid of ticks: events by people",
   "components/angle/angles-table.tsx": "an admin list with inline rename/delete rows (D22)",
   "components/landing-page/landing-pages-table.tsx": "an admin list with inline edit rows (D22)",
   "components/platform/mappings-admin.tsx": "an admin editor of header mappings (D22)",

@@ -1,22 +1,45 @@
-import { and, desc, eq, inArray, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, ilike, inArray, lt, notInArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { auditEvents, campaigns, parentCampaigns, users } from "@/db/schema";
+import { BUSINESS_TZ, shiftIso, type DateRangeValue } from "@/lib/date-presets";
 import { adSetPath, campaignPath } from "@/lib/campaign";
 import type { AuditAction, AuditEntityType } from "@/lib/audit";
 import { getActiveAccountId } from "@/lib/tenant";
 
-export interface AuditFeedFilters {
-  /** Filter by action (e.g. "creative.update") or category ("creative"). */
-  category?: AuditEntityType;
-  /** Restrict to events for a specific entity instance. */
-  entityType?: AuditEntityType;
-  entityId?: string;
-  /** Restrict to a specific actor. */
+/** What the log can be narrowed by, whatever the category. */
+export interface AuditScope {
   actorUserId?: string;
+  /** Business days (KSA), both included. */
+  range?: DateRangeValue | null;
+  /** Part of the name of the thing the line is about. */
+  q?: string;
+}
+
+export interface AuditFeedFilters extends AuditScope {
+  category?: AuditEntityType;
   /** Cursor: only events strictly before this id. */
   beforeId?: number;
   /** Max rows. Hard-capped to avoid runaway lists. */
   limit?: number;
+}
+
+/**
+ * Coming and going is noise in a log of changes (2026-12-25, list 3.6): these
+ * two show only when "Sign-ins" is chosen. A FAILED sign-in always shows.
+ */
+const ROUTINE_AUTH: AuditAction[] = ["auth.signin", "auth.signout"];
+
+const dayStart = (day: string) => sql`(${day}::date)::timestamp AT TIME ZONE ${sql.raw(`'${BUSINESS_TZ}'`)}`;
+
+function scopeConds(acct: string, scope: AuditScope): SQL[] {
+  const conds: SQL[] = [eq(auditEvents.accountId, acct)];
+  if (scope.actorUserId) conds.push(eq(auditEvents.actorUserId, scope.actorUserId));
+  if (scope.range) {
+    conds.push(sql`${auditEvents.at} >= ${dayStart(scope.range.from)}`);
+    conds.push(sql`${auditEvents.at} < ${dayStart(shiftIso(scope.range.to, 1))}`);
+  }
+  if (scope.q) conds.push(ilike(auditEvents.entityLabel, `%${scope.q.replace(/[\\%_]/g, "\\$&")}%`));
+  return conds;
 }
 
 export interface AuditFeedRow {
@@ -86,17 +109,9 @@ export async function listAuditEvents(
 ): Promise<AuditFeedRow[]> {
   const limit = Math.min(Math.max(filters.limit ?? 100, 1), 500);
   const acct = await getActiveAccountId();
-  const conds: SQL[] = [eq(auditEvents.accountId, acct)];
+  const conds = scopeConds(acct, filters);
   if (filters.category) conds.push(eq(auditEvents.entityType, filters.category));
-  if (filters.entityType && !filters.category) {
-    conds.push(eq(auditEvents.entityType, filters.entityType));
-  }
-  if (filters.entityId) {
-    conds.push(eq(auditEvents.entityId, filters.entityId));
-  }
-  if (filters.actorUserId) {
-    conds.push(eq(auditEvents.actorUserId, filters.actorUserId));
-  }
+  if (filters.category !== "auth") conds.push(notInArray(auditEvents.action, ROUTINE_AUTH));
   if (filters.beforeId !== undefined) {
     conds.push(lt(auditEvents.id, filters.beforeId));
   }
@@ -143,18 +158,36 @@ export async function listAuditEvents(
   }));
 }
 
-/** Quick counts grouped by category for header chips. */
-export async function auditCategoryCounts(): Promise<
-  Array<{ category: string; count: number }>
-> {
+/** How many lines each category holds under the same person, days and search. */
+export async function auditCategoryCounts(
+  scope: AuditScope = {},
+): Promise<Array<{ category: string; count: number; routine: number }>> {
   const acct = await getActiveAccountId();
-  const rows = await db
+  return db
     .select({
       category: auditEvents.entityType,
       count: sql<number>`count(*)::int`,
+      /** Of those, the sign-ins and sign-outs the open log leaves out. */
+      routine: sql<number>`count(*) FILTER (WHERE ${inArray(auditEvents.action, ROUTINE_AUTH)})::int`,
     })
     .from(auditEvents)
-    .where(eq(auditEvents.accountId, acct))
+    .where(and(...scopeConds(acct, scope)))
     .groupBy(auditEvents.entityType);
-  return rows;
+}
+
+/** Everyone with a line in this brand's log, people who left included. */
+export async function auditActors(): Promise<Array<{ id: string; name: string; email: string }>> {
+  const acct = await getActiveAccountId();
+  return db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(auditEvents)
+          .where(and(eq(auditEvents.accountId, acct), eq(auditEvents.actorUserId, users.id))),
+      ),
+    )
+    .orderBy(asc(users.name));
 }

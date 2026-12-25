@@ -1,6 +1,6 @@
 import {
   ALL_PERMISSIONS,
-  PERMISSION_GROUPS,
+  permissionLabel,
   presetPermissions,
   resolvePermissions,
   type Permission,
@@ -105,16 +105,12 @@ export const TEAM_REFUSAL = {
   adminSessions: "Only an admin can end an admin's sessions.",
 } as const;
 
-const PERMISSION_LABEL: ReadonlyMap<string, string> = new Map(
-  PERMISSION_GROUPS.flatMap((g) => g.perms.map((p) => [p.key, p.label] as const)),
-);
-
 export function grantRefusal(perm: Permission): string {
-  return `You can't grant «${PERMISSION_LABEL.get(perm) ?? perm}» — you don't have it yourself.`;
+  return `You can't grant «${permissionLabel(perm)}» — you don't have it yourself.`;
 }
 
 export function removeRefusal(perm: Permission): string {
-  return `You can't remove «${PERMISSION_LABEL.get(perm) ?? perm}» — you don't have it yourself.`;
+  return `You can't remove «${permissionLabel(perm)}» — you don't have it yourself.`;
 }
 
 /** The scope of an admin — everything, everywhere. */

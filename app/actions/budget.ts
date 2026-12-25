@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { brandUsdToSar } from "@/db/queries/fx";
-import { requireAuth, requirePermission } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
 import { brandChanged } from "@/lib/action-failure";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
@@ -76,6 +76,7 @@ import { computePlan, planDates, planExtraPerDay, planOf } from "@/price-structu
 import { VERSION_GONE_MESSAGE } from "@/price-structure/messages";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { notifyRoutes } from "@/db/queries/notifications";
+import { isolate } from "@/lib/bidi";
 import { usd } from "@/lib/format";
 
 /**
@@ -176,6 +177,8 @@ async function writePlan(tx: Tx, input: PlanWrite): Promise<BudgetPlanInput> {
     href: `/budget/plan?month=${month}`,
     actorUserId: userId,
     entity: { type: "budget", id: monthStartIso(month) },
+    // A commit is one act over several months: "committed to Budget" says it.
+    unlessTold: source === "pricing" ? "pricing.committed" : undefined,
   });
   return plan;
 }
@@ -379,7 +382,7 @@ function planShapeProblem(
   return null;
 }
 
-/** The brand's one USD→SAR rate (Configuration → Brands). */
+/** The brand's one USD→SAR rate (Admin → Brands). */
 const brandRate = (acct: string): Promise<number> => brandUsdToSar(acct);
 
 /**
@@ -575,14 +578,13 @@ export async function copyBudgetFromMonth(input: unknown): Promise<BudgetActionR
 /**
  * ONE revision's snapshot, for the Plan drawer to show when it is picked (D14,
  * 2026-10) — READ-ONLY: no revalidation, no audit, nothing written. Reading
- * the history needs no permission (every signed-in member may view a plan),
- * and the read is account-scoped: another brand's id is simply not found.
+ * the history needs what opening Plan needs, and the read is account-scoped: another brand's id is simply not found.
  */
 export async function loadPlanRevision(
   input: unknown,
 ): Promise<{ ok: true; snapshot: BudgetPlanSnapshot } | { ok: false; error: string }> {
   try {
-    await requireAuth();
+    await requirePermission("open.budget_plan");
     const parsed = restoreRevisionSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: "Invalid revision." };
     const revision = await getPlanRevision(parsed.data.revisionId);
@@ -957,6 +959,13 @@ export async function commitPlanToBudget(input: unknown): Promise<BudgetActionRe
       const out: BudgetPlanInput[] = [];
       for (const w of writes) out.push(await writePlan(tx, w));
       await markCommitted(tx, acct, work.version.id);
+      await notifyRoutes(tx, acct, "pricing.committed", {
+        title: `${isolate(work.version.name)} was committed to Budget`,
+        body: work.months.map((m) => monthLabel(m.span.month)).join(", "),
+        href: `/budget/plan?month=${work.months[0]!.span.month}`,
+        actorUserId: user.id,
+        entity: { type: "budget", id: monthStartIso(work.months[0]!.span.month) },
+      });
       return out;
     });
     revalidateBudget();

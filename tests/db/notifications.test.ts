@@ -53,8 +53,8 @@ import {
   listNotifications,
   notifyRoutes,
   bellNotifications,
-  replaceEventRoutes,
   routeRecipients,
+  setRoute,
   unreadCount,
 } from "@/db/queries/notifications";
 import {
@@ -174,29 +174,15 @@ describe("routing — who gets told", () => {
     expect(await db.select().from(notifications)).toHaveLength(0);
   });
 
-  it("replaces an event's recipients atomically, and dedupes the input", async () => {
-    await db.transaction((tx) =>
-      replaceEventRoutes(tx, ACCOUNT_A, "budget.plan_saved", [ALICE, BOB, ALICE]),
-    );
-    let routes = await db
-      .select()
-      .from(notificationRoutes)
-      .where(eq(notificationRoutes.eventType, "budget.plan_saved"));
-    expect(routes).toHaveLength(2); // the duplicate ALICE collapsed
-
-    await db.transaction((tx) =>
-      replaceEventRoutes(tx, ACCOUNT_A, "budget.plan_saved", [BOB]),
-    );
-    routes = await db
-      .select()
-      .from(notificationRoutes)
-      .where(eq(notificationRoutes.eventType, "budget.plan_saved"));
-    expect(routes.map((r) => r.userId)).toEqual([BOB]);
-
-    // Clearing the set is valid: the event then notifies nobody.
-    await db.transaction((tx) =>
-      replaceEventRoutes(tx, ACCOUNT_A, "budget.plan_saved", []),
-    );
+  it("ticks one person on and off, and a second tick is not a second row", async () => {
+    await setRoute(ACCOUNT_A, "budget.plan_saved", ALICE, true);
+    await setRoute(ACCOUNT_A, "budget.plan_saved", ALICE, true);
+    await setRoute(ACCOUNT_A, "budget.plan_saved", BOB, true);
+    expect([...(await routeRecipients())["budget.plan_saved"]!].sort()).toEqual([ALICE, BOB].sort());
+    await setRoute(ACCOUNT_A, "budget.plan_saved", ALICE, false);
+    expect(await routeRecipients()).toEqual({ "budget.plan_saved": [BOB] });
+    // Nobody left is valid: the event then notifies nobody.
+    await setRoute(ACCOUNT_A, "budget.plan_saved", BOB, false);
     expect(await routeRecipients()).toEqual({});
   });
 

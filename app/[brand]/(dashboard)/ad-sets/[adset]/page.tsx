@@ -37,6 +37,7 @@ import { parseCampaignDetailParams } from "@/validators/campaign";
 import { PLATFORM_LABEL, PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { safeDecodeURIComponent, withDateRange } from "@/lib/url";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { CommentAnchor } from "@/components/comments/comment-anchor-context";
 import { isoDate, int } from "@/lib/format";
@@ -97,6 +98,9 @@ export default async function AdSetDetailPage({
     open?: string;
   }>;
 }) {
+  const refused = await refusePage("/campaigns", "Ad sets");
+  if (refused) return refused;
+
   const { adset } = await params;
   const sp = await searchParams;
   const decoded = safeDecodeURIComponent(adset);

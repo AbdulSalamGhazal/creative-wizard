@@ -15,7 +15,7 @@ import { toastActionFailure } from "@/lib/action-toast";
 import { cn } from "@/lib/utils";
 
 /**
- * A brand's look (Configuration → Brands, 2026-11). The brand's mark IS the
+ * A brand's look (Admin → Brands, 2026-11). The brand's mark IS the
  * button — the profile-photo pattern — and opens a popover with the colour
  * swatches and the logo's upload / remove. A swatch saves on click (the
  * action revalidates, so the page and the top bar arrive re-rendered in its

@@ -1,4 +1,5 @@
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { listStoreFields } from "@/db/queries/store";
 import {
@@ -48,6 +49,9 @@ export default async function StoreInsightsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/store/insights", "Store · Insights");
+  if (refused) return refused;
+
   const sp = await searchParams;
 
   // The dimension list is DERIVED from this brand's field config, so it is

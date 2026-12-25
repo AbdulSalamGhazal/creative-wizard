@@ -1,5 +1,6 @@
 import { auth, can } from "@/lib/auth";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { listAdSources, listStoreProducts } from "@/db/queries/store-costs";
 import { brandPricingProducts } from "@/db/queries/price-structure";
@@ -24,6 +25,9 @@ export const metadata = { title: "Store · Products" };
  * edits how each advertised product's spend is shared. Read-open to any brand member; editing needs `config.store`.
  */
 export default async function StoreProductsPage() {
+  const refused = await refusePage("/store/products", "Store · Products");
+  if (refused) return refused;
+
   const user = await auth();
   const canEdit = user ? can(user, "config.store") : false;
   const today = todayIso();

@@ -14,7 +14,7 @@
 /**
  * What the engine computes with. NONE of it is a version's own choice any
  * more (2026-12-05, user rule): every read fills it from the brand —
- * `usdToSar` and `deliveryRate` from Configuration → Brands, VAT fixed at
+ * `usdToSar` and `deliveryRate` from Admin → Brands, VAT fixed at
  * `FIXED_VAT`. The document keeps the keys so old documents and exports
  * still parse; nothing reads what it stores.
  */

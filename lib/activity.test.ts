@@ -11,7 +11,15 @@ import {
   isActivityFiltered,
   type ActivityParams,
 } from "@/lib/activity";
-import { PAGE_REFUSAL_GATES, PRICE_STRUCTURE_ROUTES, refusedRoutes, viewAnchorRefused } from "@/lib/page-gates";
+import { LIVE_ANCHOR_TYPES } from "@/lib/comments";
+import {
+  ANCHOR_GATES,
+  PAGE_REFUSAL_GATES,
+  firstOpenPage,
+  pathGate,
+  refusedRoutes,
+  viewAnchorRefused,
+} from "@/lib/page-gates";
 import { activityParamsSchema } from "@/validators/activity";
 
 const DEFAULT: ActivityParams = { who: "all", types: [], q: "", page: 1, comment: null };
@@ -74,30 +82,41 @@ describe("refusedRoutes — the pages whose PAGE refuses, not the sidebar's gate
   });
 
   it("users.manage opens Team only", () => {
-    expect(refusedRoutes((p) => p === "users.manage")).toEqual([
-      "/admin/catalog",
-      "/ads-settings",
-      "/admin/audit",
-      ...PRICE_STRUCTURE_ROUTES,
-    ]);
+    expect(refusedRoutes((p) => p === "users.manage")).toEqual(
+      Object.keys(PAGE_REFUSAL_GATES).filter((r) => r !== "/admin/users"),
+    );
   });
 
   it("ANY Ads settings tab opens Ads settings (Exclusions left Configuration)", () => {
-    expect(refusedRoutes((p) => p === "record.exclude")).toEqual([
-      "/admin/catalog",
-      "/admin/users",
-      "/admin/audit",
-      ...PRICE_STRUCTURE_ROUTES,
-    ]);
+    expect(refusedRoutes((p) => p === "record.exclude")).toEqual(
+      Object.keys(PAGE_REFUSAL_GATES).filter((r) => r !== "/ads-settings"),
+    );
   });
 
   it("an admin — every permission — is refused nowhere", () => {
     expect(refusedRoutes(() => true)).toEqual([]);
   });
 
-  it("the upload pages are never refused: their history renders for every member", () => {
-    expect(Object.keys(PAGE_REFUSAL_GATES)).not.toContain("/uploads");
-    expect(Object.keys(PAGE_REFUSAL_GATES)).not.toContain("/store/uploads");
+  it("the upload pages open to whoever opens what they feed, or can act on them", () => {
+    expect(refusedRoutes((p) => p === "open.ads")).not.toContain("/uploads");
+    expect(refusedRoutes((p) => p === "upload.import")).not.toContain("/uploads");
+    expect(refusedRoutes((p) => p === "open.orders")).not.toContain("/store/uploads");
+    expect(refusedRoutes((p) => p === "open.budget_plan")).toEqual(expect.arrayContaining(["/uploads", "/store/uploads", "/budget"]));
+  });
+
+  it("the first page someone can open, in menu order", () => {
+    expect(firstOpenPage(() => true)).toBe("/");
+    expect(firstOpenPage((p) => p === "open.insights" || p === "open.price_lab")).toBe("/store/insights");
+    expect(firstOpenPage((p) => p === "audit.view")).toBe("/admin/audit");
+    expect(firstOpenPage(() => false)).toBe("/notifications");
+  });
+
+  it("a path is gated by its longest page", () => {
+    expect(pathGate("/budget/plan?month=2026-12")).toEqual(["open.budget_plan"]);
+    expect(pathGate("/budget")).toEqual(["open.budget_daily"]);
+    expect(pathGate("/library/new")).toEqual(["open.library"]);
+    expect(pathGate("/")).toEqual(["open.overview"]);
+    expect(pathGate("/notifications")).toBeNull();
   });
 });
 
@@ -112,15 +131,24 @@ describe("viewAnchorRefused — a refused page's THREAD is refused too", () => {
   it("passes the page's own holders, admins, and every page that doesn't refuse", () => {
     expect(viewAnchorRefused("view", "/admin/users", (p) => p === "users.manage")).toBe(false);
     expect(viewAnchorRefused("view", "/admin/users", () => true)).toBe(false);
-    expect(viewAnchorRefused("view", "/uploads", () => false)).toBe(false);
-    // A Price Structure version: any one of the module's three grants opens it.
+    expect(viewAnchorRefused("view", "/notifications", () => false)).toBe(false);
+    // A Pricing setup: any one of the module's three pages opens it.
     expect(viewAnchorRefused("ps_version", "v1", () => false)).toBe(true);
-    expect(viewAnchorRefused("ps_version", "v1", (p) => p === "price_structure.view")).toBe(false);
-    expect(viewAnchorRefused("ps_version", "v1", (p) => p === "price_structure.edit")).toBe(false);
+    expect(viewAnchorRefused("ps_version", "v1", (p) => p === "open.price_plan")).toBe(false);
+    expect(viewAnchorRefused("ps_version", "v1", (p) => p === "price_structure.edit")).toBe(true);
   });
 
-  it("never applies to an entity anchor", () => {
-    expect(viewAnchorRefused("creative", "/admin/users", () => false)).toBe(false);
+  it("an entity's thread follows its own page", () => {
+    expect(viewAnchorRefused("creative", "c1", () => false)).toBe(true);
+    expect(viewAnchorRefused("creative", "c1", (p) => p === "open.library")).toBe(false);
+    expect(viewAnchorRefused("campaign", "c1", (p) => p === "open.library")).toBe(true);
+    expect(viewAnchorRefused("budget_month", "2026-12", (p) => p === "open.budget_plan")).toBe(false);
+    // Not an anchor at all (an upload's notification): nothing to refuse.
+    expect(viewAnchorRefused("upload_batch", "u1", () => false)).toBe(false);
+  });
+
+  it("every live anchor type has its page", () => {
+    expect(Object.keys(ANCHOR_GATES).sort()).toEqual([...LIVE_ANCHOR_TYPES].sort());
   });
 });
 

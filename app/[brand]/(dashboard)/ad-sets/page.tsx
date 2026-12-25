@@ -43,6 +43,7 @@ import { CAMPAIGN_TABLE_COLUMNS } from "@/components/portfolio/portfolio-columns
 import { BUDGET_COLUMN_KEYS, CAMPAIGN_DEFAULT_HIDDEN } from "@/components/portfolio/portfolio-columns";
 import { attachBudgets } from "@/db/queries/campaign-budget";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { FilterBarSkeleton } from "@/components/layout/page-skeletons";
 import { pickFirst } from "@/lib/url";
@@ -68,6 +69,9 @@ export default async function AdSetsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/campaigns", "Ad sets");
+  if (refused) return refused;
+
   const params = await searchParams;
   const user = await requireAuth();
 

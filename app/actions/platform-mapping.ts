@@ -7,7 +7,8 @@ import { requirePermission } from "@/lib/auth";
 import { platformFieldMappings } from "@/db/schema";
 import { isFieldUnavailableOn } from "@/csv/platforms/types";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
-import { getActiveAccountId } from "@/lib/tenant";
+import { copyColumnNames } from "@/db/queries/brands";
+import { getActiveAccountId, listAccounts } from "@/lib/tenant";
 import { actionError } from "@/lib/action-error";
 import { platformMappingSchema } from "@/validators/platform-mapping";
 import { uuidSchema } from "@/validators/shared";
@@ -95,6 +96,37 @@ export async function addHeaderMapping(input: unknown): Promise<MutationResult> 
   }
 }
 
+/**
+ * "Copy column names from…" (2026-12-25, list 1.11): add the names another
+ * brand has and this one doesn't. Nothing here is replaced or removed.
+ */
+export async function copyHeaderMappings(
+  input: unknown,
+): Promise<{ ok: true; added: number } | { ok: false; error: string }> {
+  try {
+    const user = await requirePermission("config.mappings");
+    const from = uuidSchema.safeParse(input);
+    const acct = await getActiveAccountId();
+    const source = from.success ? (await listAccounts()).find((a) => a.id === from.data) : undefined;
+    if (!source || source.id === acct) return { ok: false, error: "Unknown brand." };
+    const added = await db.transaction((tx) => copyColumnNames(tx, source.id, acct, user.id));
+    if (added > 0) {
+      await logAudit({
+        action: AUDIT_ACTIONS.MAPPING_COPY,
+        entityType: "mapping",
+        entityLabel: `From ${source.name}`,
+        actorUserId: user.id,
+        accountId: acct,
+        meta: { from: source.name, added },
+      });
+    }
+    revalidatePath("/ads-settings");
+    return { ok: true, added };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "platform_mapping.copy") };
+  }
+}
+
 export async function removeHeaderMapping(id: string): Promise<MutationResult> {
   try {
     const me = await requirePermission("config.mappings");
@@ -125,7 +157,7 @@ export async function removeHeaderMapping(id: string): Promise<MutationResult> {
         ),
       );
     try {
-      revalidatePath("/admin/platforms");
+      revalidatePath("/ads-settings");
     } catch (err) {
       console.warn("revalidatePath failed:", err);
     }

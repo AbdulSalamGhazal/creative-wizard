@@ -18,6 +18,7 @@ import {
 import { adSetPath, campaignPath } from "@/lib/campaign";
 import { withDateRange } from "@/lib/url";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { resolveIncludeExcluded, resolvePreferredRange } from "@/db/queries/user-prefs";
 import {
@@ -95,6 +96,9 @@ export default async function ComparePage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/compare", "Compare");
+  if (refused) return refused;
+
   const params = await searchParams;
   const parsed = compareFiltersSchema.parse({
     aPlatforms: pickFirst(params.aPlatforms),

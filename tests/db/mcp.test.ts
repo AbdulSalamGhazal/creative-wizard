@@ -592,13 +592,13 @@ describe("get_store — delivery and COD vs prepaid (2026-12-24)", () => {
 describe("Pricing on the MCP: get_actual_cml (Results) and get_pricing_setup", () => {
   const call = (user: SessionUser, args: Record<string, unknown>) =>
     runWithMcpActor({ user, tokenId: "t" }, () => loadTools().get("get_actual_cml")!(args, {}));
-  const viewer: SessionUser = { ...restricted, permissions: ["price_structure.view"] };
+  const viewer: SessionUser = { ...restricted, permissions: ["open.price_results", "open.price_lab"] };
   const noPricing: SessionUser = { ...restricted, permissions: [] };
 
-  it("refuses a member without price_structure.view, and a brand with no version", async () => {
+  it("refuses a member Pricing is closed to, and a brand with no version", async () => {
     const refused = await call(noPricing, {});
     expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toContain("price_structure.view");
+    expect(refused.content[0]!.text).toContain("Open Pricing · Results");
     const none = await call(viewer, {});
     expect(none.isError).toBe(true);
     expect(none.content[0]!.text).toContain("no Pricing setup");

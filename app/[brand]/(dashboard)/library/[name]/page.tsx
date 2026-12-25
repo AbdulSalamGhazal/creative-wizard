@@ -26,6 +26,7 @@ import { AnalyticsDateFilter } from "@/components/creative/analytics-date-filter
 import { NotesPanel } from "@/components/creative/notes-panel";
 import { CommentAnchor } from "@/components/comments/comment-anchor-context";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { defaultDateRange } from "@/lib/date-presets";
 import { resolvePreferredRange, resolveIncludeExcluded } from "@/db/queries/user-prefs";
 import { safeDecodeURIComponent, pickFirst } from "@/lib/url";
@@ -86,6 +87,9 @@ export default async function CreativeDetailPage({
   params: Promise<{ name: string }>;
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/library", "Library");
+  if (refused) return refused;
+
   const { name } = await params;
   const sp = await searchParams;
   const decoded = safeDecodeURIComponent(name);

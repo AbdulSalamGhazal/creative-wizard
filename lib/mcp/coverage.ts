@@ -100,6 +100,7 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   activity: { mcp: "no", why: "The brand's comment feed; see comments." },
   "entity-activity": { mcp: "no", why: "Per-entity edit history for the Activity tab; not requested for the MCP." },
   audit: { mcp: "no", why: "Admin audit log — access-controlled history, not analytics." },
+  brands: { mcp: "no", why: "A brand's setup, its copy and its deletion — admin upkeep; get_data_freshness answers when data last arrived." },
   team: { mcp: "no", why: "Members and permissions — admin data." },
   auth: { mcp: "no", why: "Sign-in and session reads." },
   values: { mcp: "no", why: "Shared row-value coercion helpers, not a data source." },

@@ -41,8 +41,9 @@ import {
   LANDING_PAGES_TABS,
   LIBRARY_TABS,
   NAV_ROUTE_GATES,
-  UPLOAD_ADS_ACTIONS,
   UPLOAD_ORDERS_TABS,
+  passes,
+  pathGate,
   type Gate,
   type GatedTab,
 } from "@/lib/page-gates";
@@ -77,7 +78,7 @@ const EXTRA_PAGES: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   /** Shown only if the user holds this permission — or, for a list, ANY of
-   *  them (nav items self-gate). */
+   *  them — AND can open the page it is on (nav items self-gate). */
   perm?: Permission | readonly Permission[];
 }> = [
   { href: "/library/new", label: "New creative", icon: Plus, perm: "creative.create" },
@@ -88,7 +89,7 @@ const EXTRA_PAGES: Array<{
   ...tabEntries("/landing-pages", "Landing pages", LANDING_PAGES_TABS, { pages: Link2 }),
   // Upload ads left the sidebar for a button on Ads (15.1): the palette still
   // finds it, for the same people the sidebar used to show it to.
-  { href: "/uploads", label: "Upload ads", icon: Upload, perm: UPLOAD_ADS_ACTIONS },
+  { href: "/uploads", label: "Upload ads", icon: Upload, perm: NAV_ROUTE_GATES["/uploads"] },
   { href: "/uploads/new", label: "New ad upload", icon: Upload, perm: "upload.import" },
   { href: "/store/uploads/new", label: "New order upload", icon: Upload, perm: "store.upload" },
   // It left the sidebar for a button on Orders (1.14), like Upload ads.
@@ -104,7 +105,7 @@ const EXTRA_PAGES: Array<{
   // every member and otherwise unreachable by search (R-001 / A3-20).
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/activity", label: ALL_COMMENTS_TITLE, icon: MessagesSquare },
-  { href: "/account/api", label: "API access", icon: Plug },
+  { href: "/account/api", label: "Connect your AI", icon: Plug },
 ];
 
 /**
@@ -141,7 +142,8 @@ function usePages(granted: string[]) {
     for (const e of EXTRA_PAGES) {
       const perms: readonly Permission[] =
         e.perm === undefined ? [] : typeof e.perm === "string" ? [e.perm] : e.perm;
-      if (perms.length === 0 || perms.some((p) => held.has(p))) {
+      const opens = passes(pathGate(e.href), (p) => held.has(p));
+      if (opens && (perms.length === 0 || perms.some((p) => held.has(p)))) {
         out.push({ href: e.href, label: e.label, icon: e.icon });
       }
     }
@@ -178,7 +180,12 @@ export function CommandPaletteDialog({
   const campaigns = lists?.campaigns ?? [];
   const parentCampaigns = lists?.parentCampaigns ?? [];
   // A view whose page this build doesn't know is skipped, never mis-linked.
-  const views = (lists?.views ?? []).filter((v) => v.page in SAVED_VIEW_PATH);
+  // Nor is one whose page is closed to this person (the server drops the
+  // closed creatives and campaigns itself).
+  const held = new Set(granted);
+  const views = (lists?.views ?? []).filter(
+    (v) => v.page in SAVED_VIEW_PATH && passes(pathGate(SAVED_VIEW_PATH[v.page]!), (p) => held.has(p)),
+  );
   const router = useRouter();
   const [, startNav] = useNavTransition();
   const PAGES = usePages(granted);

@@ -23,6 +23,7 @@ import {
   Target,
   Ticket,
   TriangleAlert,
+  UserRound,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -42,6 +43,8 @@ import type { CommentAnchorType } from "@/lib/comments";
  * align, but nothing invents a glyph for a filter nobody chose one for.
  */
 export const FILTER_KEY_ICONS: Readonly<Record<string, LucideIcon>> = {
+  // The audit log: who did it.
+  actor: UserRound,
   // The tier-1 control on most pages; a tier-2 def on Store Insights, where
   // it is the mapped platform LENS — the same question, so the same icon.
   platforms: Share2,

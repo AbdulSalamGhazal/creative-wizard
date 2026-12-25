@@ -152,7 +152,7 @@ so links and comment anchors keep resolving).
   payment methods or a trailing window any more.
   COGS = units × the Product cost in force on the order's day. Ad spend =
   every platform's spend over the range, RAW like Budget (no exclusion
-  filter), × the brand's USD → SAR (Configuration → Brands). **Budget's extra
+  filter), × the brand's USD → SAR (Admin → Brands). **Budget's extra
   costs lower the real CML too** (2026-12-24, user decision): each counts on its
   own days once they come, whole-brand and never spread over products, as its
   own line on Results. The engine (`price-structure/actual/
@@ -304,7 +304,7 @@ so links and comment anchors keep resolving).
   an InfoTip beside the title — like every other page (ux-standards, Show,
   don't label). The module records no exception.
 - **A version has NO settings of its own** (user rules 2026-12-05). The USD
-  → SAR rate and the DELIVERY RATE are the BRAND's, set on Configuration →
+  → SAR rate and the DELIVERY RATE are the BRAND's, set on Admin →
   Brands (`accounts.usd_to_sar_rate`, `accounts.delivery_rate`; read through
   `db/queries/fx.ts` and `db/queries/delivery-rate.ts`); VAT is always Saudi
   15% with prices including it (`FIXED_VAT`). Every read of a version
@@ -449,7 +449,7 @@ so links and comment anchors keep resolving).
 - **2026-12-05 — one USD → SAR rate.** Checking November's CML, the versions
   disagreed with Budget (3.75 in some, 3.77 in Budget and SAR uploads). The
   user ruled one rate for every place, kept in configuration: it is the
-  brand's, set on Configuration → Brands, and every version — old ones too —
+  brand's, set on Admin → Brands, and every version — old ones too —
   now computes at it. A version saved at 3.75 moved its SAR ad-spend figures
   by about 0.5%.
 - **2026-12-05 (later) — open orders held to the brand's rate, per order
@@ -463,7 +463,7 @@ so links and comment anchors keep resolving).
   per ORDER DAY (so a closed day's surplus never lends itself to this week's
   open orders, and the daily chart still adds up), with no floor (user: "too
   much"). In the same change the user moved the delivery rate to
-  Configuration → Brands and removed the version's VAT settings (always 15%,
+  Admin → Brands and removed the version's VAT settings (always 15%,
   prices always include it), so the Settings drawer went. Migrations
   `brand_delivery_rate` (the column, default 0.85) and
   `brand_delivery_rate_backfill` (each brand takes its most recently opened

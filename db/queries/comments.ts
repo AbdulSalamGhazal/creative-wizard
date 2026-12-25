@@ -383,16 +383,15 @@ export async function anchorBelongsToAccount(
 
 /**
  * Of `userIds`, the NAMES of those the anchor's page would refuse (2026-11-07):
- * mentioning someone who can't open a Price Structure version would notify
- * them about a thread they can't read — refused out loud, like a non-member.
- * Empty for every anchor that refuses nobody (one query only when it might).
+ * mentioning someone who can't open the page would notify them about a thread
+ * they can't read — refused out loud, like a non-member.
  */
 export async function mentionsRefusedByAnchor(
   anchorType: CommentAnchorType,
   anchorId: string,
   userIds: readonly string[],
 ): Promise<string[]> {
-  if (anchorType !== "ps_version" || userIds.length === 0) return [];
+  if (userIds.length === 0) return [];
   const rows = await db
     .select({ name: users.name, role: users.role, permissions: users.permissions })
     .from(users)

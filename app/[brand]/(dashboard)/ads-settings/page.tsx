@@ -28,10 +28,10 @@ type TabKey = (typeof ADS_SETTINGS_TABS)[number]["key"];
 /**
  * Ads settings (16.12, 2026-12): the rules that decide how ads are judged and
  * read, in ONE page — Rate rules and Exclusions (from Configuration), the
- * Active window (from Configuration → Brands, for the brand in the URL) and
+ * Active window (from the brands table, for the brand in the URL) and
  * Column names (from Upload ads). Each tab keeps the permission it had; the
  * old addresses redirect here. The brand-wide settings (USD→SAR, delivery
- * rate, notification routing) stay on Configuration.
+ * rate, notification routing) live on Admin → Brands and Notifications.
  */
 export default async function AdsSettingsPage({
   searchParams,

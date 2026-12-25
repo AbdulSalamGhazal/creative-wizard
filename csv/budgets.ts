@@ -162,7 +162,7 @@ export function readBudgets(
     errors.push({
       code: "E072",
       severity: "ERROR",
-      message: `The file has no ${FIELD_META[field].label.toLowerCase()} column, which ${list.length === 1 ? "campaign" : "campaigns"} ${list.map((n) => `\`'${n}'\``).join(", ")} ${list.length === 1 ? "needs" : "need"}. Add it to the export, or map its header in Configuration → CSV mapping.`,
+      message: `The file has no ${FIELD_META[field].label.toLowerCase()} column, which ${list.length === 1 ? "campaign" : "campaigns"} ${list.map((n) => `\`'${n}'\``).join(", ")} ${list.length === 1 ? "needs" : "need"}. Add it to the export, or map its header in Ads settings → Column names.`,
       field,
     });
   }

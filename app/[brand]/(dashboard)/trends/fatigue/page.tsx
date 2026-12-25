@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { ParamSwitch } from "@/components/filters/param-switch";
 import { launchFatigue, type LaunchFatigueFilters } from "@/db/queries/performance";
@@ -50,6 +51,9 @@ export default async function FatiguePage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/trends/fatigue", "Fatigue");
+  if (refused) return refused;
+
   const params = await searchParams;
   const [products, angles] = await Promise.all([listProducts(), listAllAngles()]);
   // Remembered filters (D20): only the ones this page's queries apply.

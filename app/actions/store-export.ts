@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { storeOrdersForExport, listStoreFields } from "@/db/queries/store";
 import { storeConnectionStatus } from "@/db/queries/store-connector";
 import { ORDER_SOURCE_COLUMN_KEY, orderSourceLabel } from "@/store/order-status";
@@ -26,7 +26,7 @@ export async function exportStoreOrders(
   input: unknown,
 ): Promise<{ ok: boolean; csv?: string; truncated?: boolean; error?: string }> {
   try {
-    await requireAuth(); // brand scoping happens in the queries
+    await requirePermission("open.orders"); // brand scoping happens in the queries
     // The page's own resolution (URL → remembered → none): a remembered
     // filter the button's params don't carry still narrows the file.
     const params = exportParamsSchema.parse(input ?? {});

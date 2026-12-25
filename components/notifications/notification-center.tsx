@@ -19,7 +19,7 @@ import { useNavTransition } from "@/lib/nav-progress";
 import { cn } from "@/lib/utils";
 import {
   CATEGORY_LABEL,
-  NOTIFICATION_CATEGORIES,
+  PRODUCED_CATEGORIES,
   announceNotificationsChanged,
   anchorLabelFromTitle,
   burstLabel,
@@ -169,7 +169,7 @@ export function NotificationCenter({
           ? { title: "No matches", body: "Try a different search or fewer categories." }
           : {
               title: "Nothing yet",
-              body: "Events only notify the people they're routed to. An admin sets that up under Configuration → Notifications.",
+              body: "You are told when someone mentions you, and about the events this brand tells you about.",
             };
 
   return (
@@ -236,10 +236,10 @@ export function NotificationCenter({
             aria-label="Search notifications"
           />
         </div>
-        {/* All five categories, even the ones phase 1 never produces — the
-            shape of the system is visible from day one. */}
+        {/* Only what something really sends (2026-12-25): a chip nothing can
+            ever fill is a dead filter. */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {NOTIFICATION_CATEGORIES.map((category) => {
+          {PRODUCED_CATEGORIES.map((category) => {
             const on = categories.includes(category);
             return (
               <button

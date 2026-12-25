@@ -1,6 +1,7 @@
 import Link from "@/components/nav/link";
 import {
   Building2,
+  ChevronDown,
   Clock,
   Coins,
   Palette,
@@ -31,26 +32,24 @@ import {
 import type { AuditFeedRow } from "@/db/queries/audit";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
-import { relativeTime } from "@/lib/format";
+import { int, relativeTime } from "@/lib/format";
+import { auditTime, groupAudit } from "@/lib/audit-groups";
+import { cn } from "@/lib/utils";
 import { metaSummary } from "@/lib/audit-summary";
 import { Chip } from "@/components/ui/chip";
 
 /**
- * Renders an append-only audit feed. Used by /admin/audit (full feed) and
- * by the per-creative Activity tab (filtered to one entity).
- *
- * The rows already arrive newest-first from `listAuditEvents`. Each row is a
- * line-item: actor avatar, action label, link to the affected entity when we
- * can derive one, and a relative timestamp. The `meta` jsonb is shown as a
- * single muted line summarizing the most useful fields per action type.
+ * The audit log's lines (/admin/audit): by day, each with its exact time, and
+ * a run of the same thing by the same person in ONE line that opens
+ * (`groupAudit`). `meta` is a single muted line (`metaSummary`).
  */
 
 interface Props {
   rows: AuditFeedRow[];
-  /** When true (per-creative tab), suppress the actor's email/role chip. */
-  compact?: boolean;
-  /** A category filter is on — the empty state then offers to clear it. */
+  /** Something narrows the log — the empty state then offers to clear it. */
   filtered?: boolean;
+  /** Today in KSA, from the server. */
+  today: string;
 }
 
 function entityHref(row: AuditFeedRow): string | null {
@@ -106,6 +105,7 @@ function ActionIcon({ action }: { action: AuditAction }) {
     "user.remove": UserMinus,
     "user.sessions_end": LogOut,
     "mapping.add": Layers3,
+    "mapping.copy": Layers3,
     "mapping.remove": Layers3,
     "angle.create": AnglesIcon,
     "angle.rename": AnglesIcon,
@@ -118,6 +118,7 @@ function ActionIcon({ action }: { action: AuditAction }) {
     "auth.password_change": ShieldAlert,
     "account.create": Building2,
     "account.rename": Building2,
+    "account.delete": Building2,
     "account.window_update": Clock,
     "account.rate_update": Coins,
     "account.style_update": Palette,
@@ -149,97 +150,146 @@ function categoryColor(category: AuditEntityType): string {
   }
 }
 
-export function AuditFeed({ rows, compact = false, filtered = false }: Props) {
+export function AuditFeed({ rows, filtered = false, today }: Props) {
   if (rows.length === 0) {
-    // Filtered to one category: say so, and offer the bar's own Clear (D24).
     return filtered ? (
-      <EmptyState title="No activity in this category." kind="filters" />
+      <EmptyState title="No activity matches." kind="filters" />
     ) : (
       <EmptyState title="No activity yet." />
     );
   }
 
   return (
-    <ol className="space-y-1">
-      {rows.map((row) => {
-        const href = entityHref(row);
-        const summary = metaSummary(row);
-        const category = row.entityType as AuditEntityType;
+    <div className="space-y-5">
+      {groupAudit(rows, today).map((day) => (
+        <section key={day.runs[0]!.rows[0]!.id} aria-label={day.label}>
+          <h2 className="mb-1.5 text-xs font-medium text-ink-2">{day.label}</h2>
+          <ol className="space-y-1">
+            {day.runs.map(({ rows: run }) => (
+              <li key={run[0]!.id}>
+                {run.length === 1 ? <Line row={run[0]!} /> : <Fold rows={run} />}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
+  );
+}
 
-        const actorBlock = compact ? null : row.actor ? (
-          <div className="flex items-center gap-2 shrink-0">
-            {/* THE avatar (W3-4): photo, else the house initials + colour —
-                the log had its own two-letter circle with no photo. */}
-            <UserAvatar
-              name={row.actor.name || row.actor.email}
-              src={row.actor.avatarUrl}
-              size="sm"
-            />
-            <div className="leading-tight">
-              <div className="text-xs text-ink">{row.actor.name || row.actor.email}</div>
-              <div className="text-[10px] text-ink-2 font-mono">{row.actor.email}</div>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 shrink-0">
-            <div
-              className="w-6 h-6 rounded-full border border-dashed border-line text-[10px] flex items-center justify-center text-ink-2"
-              aria-hidden
-              title="System / anonymous event"
-            >
-              ?
-            </div>
-            <div className="text-xs text-ink-3">System</div>
-          </div>
-        );
+const LINE =
+  "@container flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border border-line bg-surface px-3 py-2.5 transition-colors hover:bg-surface-2/50";
 
-        return (
-          <li
-            key={row.id}
-            className="@container flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-2.5 rounded-md border border-line bg-surface hover:bg-surface-2/50 transition-colors"
-          >
-            {actorBlock}
-            {/* A NARROW row (a phone, a docked comment panel) drops the action
-                line under the actor and the time: three columns left it 98px,
-                and a one-line chip like "Updated store source mapping" (180px)
-                ran over the timestamp and out of the card. */}
-            <div className="flex-1 min-w-0 @max-[28rem]:order-last @max-[28rem]:basis-full">
-              <div className="flex items-center flex-wrap gap-2">
-                {/* One line, always: in a phone's narrow column the chip
-                    shrank and broke "Deleted a / view" out of its border (W3). */}
-                <Chip className={`inline-flex shrink-0 whitespace-nowrap ${categoryColor(category)}`}>
-                  <ActionIcon action={row.action} />
-                  {auditLabel(row.action)}
-                </Chip>
-                {row.entityLabel &&
-                  (href ? (
-                    <Link
-                      prefetch="intent"
-                      href={href}
-                      className="font-mono text-xs text-ink hover:text-brand transition-colors truncate"
-                    >
-                      {row.entityLabel}
-                    </Link>
-                  ) : (
-                    <span className="font-mono text-xs text-ink-2 truncate">
-                      {row.entityLabel}
-                    </span>
-                  ))}
-              </div>
-              {summary && (
-                <div className="text-[11px] text-ink-3 mt-0.5 break-words">{summary}</div>
-              )}
-            </div>
-            <time
-              className="ml-auto text-[11px] text-ink-3 shrink-0 tabular-nums"
-              dateTime={row.at.toISOString()}
-              title={row.at.toISOString()}
-            >
-              {relativeTime(row.at)}
-            </time>
+/** A run of one thing by one person: how many, when, and every line inside. */
+function Fold({ rows }: { rows: AuditFeedRow[] }) {
+  const newest = rows[0]!;
+  const oldest = rows[rows.length - 1]!;
+  return (
+    <details className="group">
+      <summary className={cn(LINE, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
+        <Actor row={newest} />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 @max-[28rem]:order-last @max-[28rem]:basis-full">
+          <ActionChip row={newest} />
+          <span className="text-xs font-medium tabular-nums text-ink">{int(rows.length)}×</span>
+          <ChevronDown
+            className="h-3.5 w-3.5 text-ink-3 transition-transform group-open:rotate-180"
+            aria-hidden
+          />
+        </div>
+        <span className="ml-auto shrink-0 text-[11px] tabular-nums text-ink-2">
+          {auditTime(oldest.at)} – {auditTime(newest.at)}
+        </span>
+      </summary>
+      <ol className="ml-4 mt-1 space-y-1 border-l border-line pl-3">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <Line row={row} inFold />
           </li>
-        );
-      })}
-    </ol>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function Line({ row, inFold = false }: { row: AuditFeedRow; inFold?: boolean }) {
+  const href = entityHref(row);
+  const summary = metaSummary(row);
+  return (
+    <div className={LINE}>
+      {!inFold && <Actor row={row} />}
+      {/* A NARROW row (a phone, a docked comment panel) drops the action line
+          under the actor and the time: three columns left it 98px. Inside a
+          fold there is no actor, so it stays on the first line. */}
+      <div
+        className={cn(
+          "min-w-0 flex-1",
+          !inFold && "@max-[28rem]:order-last @max-[28rem]:basis-full",
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {!inFold && <ActionChip row={row} />}
+          {row.entityLabel ? (
+            href ? (
+              <Link
+                prefetch="intent"
+                href={href}
+                className="max-w-full truncate font-mono text-xs text-ink transition-colors hover:text-brand"
+              >
+                {row.entityLabel}
+              </Link>
+            ) : (
+              <span className="max-w-full truncate font-mono text-xs text-ink-2">{row.entityLabel}</span>
+            )
+          ) : (
+            inFold && <ActionChip row={row} />
+          )}
+        </div>
+        {summary && summary !== row.entityLabel && <div className="mt-0.5 break-words text-[11px] text-ink-2">{summary}</div>}
+      </div>
+      <time
+        className="ml-auto shrink-0 text-[11px] tabular-nums text-ink-2"
+        dateTime={row.at.toISOString()}
+        title={relativeTime(row.at)}
+      >
+        {auditTime(row.at)}
+      </time>
+    </div>
+  );
+}
+
+function ActionChip({ row }: { row: AuditFeedRow }) {
+  return (
+    // One line, always: in a phone's narrow column the chip shrank and broke
+    // "Deleted a / view" out of its border (W3).
+    <Chip
+      className={`inline-flex shrink-0 whitespace-nowrap ${categoryColor(row.entityType as AuditEntityType)}`}
+    >
+      <ActionIcon action={row.action} />
+      {auditLabel(row.action)}
+    </Chip>
+  );
+}
+
+function Actor({ row }: { row: AuditFeedRow }) {
+  if (!row.actor) {
+    return (
+      <div className="flex shrink-0 items-center gap-2">
+        <div
+          className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-line text-[10px] text-ink-2"
+          aria-hidden
+          title="Nobody signed in"
+        >
+          ?
+        </div>
+        <div className="text-xs text-ink-2">System</div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex shrink-0 items-center gap-2" title={row.actor.email}>
+      {/* THE avatar (W3-4): photo, else the house initials + colour. */}
+      <UserAvatar name={row.actor.name || row.actor.email} src={row.actor.avatarUrl} size="sm" />
+      <div className="text-xs text-ink">{row.actor.name || row.actor.email}</div>
+    </div>
   );
 }

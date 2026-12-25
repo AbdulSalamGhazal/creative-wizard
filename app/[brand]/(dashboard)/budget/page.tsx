@@ -1,6 +1,7 @@
 import { auth, can } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { todayIso } from "@/lib/date-presets";
 import { isValidIsoDate, monthEndIso, monthStartIso } from "@/lib/budget";
@@ -45,6 +46,9 @@ export default async function BudgetDailyPage({
 }: {
   searchParams: Promise<{ month?: string; day?: string; platforms?: string }>;
 }) {
+  const refused = await refusePage("/budget", "Budget · Daily");
+  if (refused) return refused;
+
   const sp = await searchParams;
   const today = todayIso();
   // A day link carries its own month.

@@ -4,19 +4,12 @@ import { longDate } from "@/lib/format";
  * Notifications — the vocabulary, and the single source every surface derives
  * from (the page's filter chips, the routing config's rows, the producers).
  *
- * PHASE 1 is the spine: per-user in-app notifications, a bell, a page, and
- * centrally-configured routing. Comments/mentions (phase 2), alert evaluators
- * and reminders (phase 3) and email (phase 4) are not built — but the frame is
- * theirs too: all five categories exist from day one, and `notifications
- * .dedupe_key` is reserved so a phase-3 evaluator can upsert "still over
- * budget" instead of filing a duplicate every hour.
+ * Per-user in-app notifications, a bell, a page, and per-brand routing.
+ * `notifications.dedupe_key` is there so an alert that is still true is told
+ * once, not every time it is checked.
  */
 
-/**
- * Every category a notification can belong to. Phase 1 only PRODUCES "system",
- * and the page still renders all five chips: the shape of the system is the
- * thing being agreed on here, not the current output.
- */
+/** Every category a stored notification can belong to. */
 export const NOTIFICATION_CATEGORIES = [
   "system",
   "mention",
@@ -39,8 +32,13 @@ export function isNotificationCategory(value: string): value is NotificationCate
   return (NOTIFICATION_CATEGORIES as readonly string[]).includes(value);
 }
 
+/** Sent to one person because of what they wrote or were named in. */
+const PERSONAL_CATEGORIES: readonly NotificationCategory[] = ["mention", "reply"];
+
 interface EventTypeEntry {
   key: string;
+  /** The page it is about: only someone who may open it can be told. */
+  page: string;
   label: string;
   category: NotificationCategory;
   /** Shown under the label in the routing config — what firing it means. */
@@ -59,19 +57,22 @@ interface EventTypeEntry {
 export const EVENT_TYPES = [
   {
     key: "upload.committed",
-    label: "Ads upload committed",
+    page: "/uploads",
+    label: "Ads uploaded",
     category: "system",
     description: "A performance-data upload finished importing.",
   },
   {
     key: "store.upload_committed",
-    label: "Store upload committed",
+    page: "/store/uploads",
+    label: "Orders uploaded",
     category: "system",
     description: "A Salla order file finished importing.",
   },
   {
     key: "upload.rolled_back",
-    label: "Ads upload rolled back",
+    page: "/uploads",
+    label: "Ads upload undone",
     category: "system",
     description: "A batch was rolled back inside its 24-hour window.",
   },
@@ -79,37 +80,78 @@ export const EVENT_TYPES = [
     // D30 (2026-10): the Store twin of the ads rollback — it used to roll
     // back silently while the ads one notified.
     key: "store.upload_rolled_back",
-    label: "Store upload rolled back",
+    page: "/store/uploads",
+    label: "Orders upload undone",
     category: "system",
     description: "An order batch was rolled back inside its 24-hour window.",
   },
   {
     key: "budget.plan_saved",
+    page: "/budget/plan",
     label: "Budget plan saved",
     category: "system",
     description: "A month's budget plan or an extra cost was edited and saved.",
   },
   {
     key: "budget.plan_restored",
+    page: "/budget/plan",
     label: "Budget plan restored",
     category: "system",
     description: "A month's plan was restored from an earlier revision.",
   },
   {
     key: "exclusion.rule_created",
+    page: "/ads-settings",
     label: "Exclusion rule created",
     category: "system",
     description: "A new rule started excluding records from aggregates.",
   },
   {
     key: "exclusion.rule_deactivated",
-    label: "Exclusion rule deactivated",
+    page: "/ads-settings",
+    label: "Exclusion rule switched off",
     category: "system",
     description: "A rule was switched off and its records returned to aggregates.",
+  },
+  {
+    key: "pricing.live_changed",
+    page: "/price-structure/lab",
+    label: "Live pricing setup changed",
+    category: "system",
+    description: "Changes were applied to the live setup, or another one was made live.",
+  },
+  {
+    key: "pricing.committed",
+    page: "/budget/plan",
+    label: "Pricing plan committed to Budget",
+    category: "system",
+    description: "A Pricing plan became the budget of the months it covers.",
   },
 ] as const satisfies readonly EventTypeEntry[];
 
 export type EventType = (typeof EVENT_TYPES)[number]["key"];
+
+/**
+ * What a new brand's admins are told about from its first day (user decision,
+ * 2026-12-25): an upload undone, the plan changed, the live prices changed.
+ */
+export const DEFAULT_ROUTED_EVENTS: readonly EventType[] = [
+  "upload.rolled_back",
+  "store.upload_rolled_back",
+  "budget.plan_saved",
+  "budget.plan_restored",
+  "pricing.live_changed",
+  "pricing.committed",
+];
+
+/**
+ * The categories something really sends: every routed event's, and the two
+ * comments send themselves. The page offers a chip for these only
+ * (2026-12-25) — "Alerts" returns with the first alert.
+ */
+export const PRODUCED_CATEGORIES: readonly NotificationCategory[] = NOTIFICATION_CATEGORIES.filter(
+  (c) => PERSONAL_CATEGORIES.includes(c) || EVENT_TYPES.some((e) => e.category === c),
+);
 
 /** Derived — never hand-list the keys. */
 export const EVENT_TYPE_KEYS: readonly EventType[] = EVENT_TYPES.map((e) => e.key);
@@ -374,9 +416,6 @@ export function isToastScope(value: unknown): value is ToastScope {
 export function toToastScope(value: unknown): ToastScope {
   return isToastScope(value) ? value : DEFAULT_TOAST_SCOPE;
 }
-
-/** The categories that are personal BY DEFINITION — somebody addressed you. */
-const PERSONAL_CATEGORIES: readonly NotificationCategory[] = ["mention", "reply"];
 
 /**
  * "Personal" — the one definition, derived rather than listed twice: a mention

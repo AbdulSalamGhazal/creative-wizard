@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { PageShell } from "@/components/layout/page-shell";
+import { BrandSetupList } from "@/components/account/brand-setup-list";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   dashboardKpis,
@@ -31,6 +32,9 @@ import {
 } from "@/validators/filters";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
 import { pickFirst } from "@/lib/url";
+import { can, requireAuth } from "@/lib/auth";
+import { firstOpenPage } from "@/lib/page-gates";
+import { brandRedirect } from "@/lib/brand-redirect";
 
 const TRAILING_DAYS_DEFAULT = 7; // every Ads page opens on the last 7 days (2026-12)
 
@@ -45,6 +49,12 @@ export default async function OverviewPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  // The brand's front door: someone it is closed to lands on the first page
+  // they can open, never on a refusal.
+  const user = await requireAuth();
+  const open = firstOpenPage((p) => can(user, p));
+  if (open !== "/") return brandRedirect(open);
+
   const params = await searchParams;
   const [products, angles] = await Promise.all([listProducts(), listAllAngles()]);
   // Remembered filters (D20): URL → saved preference → nothing, per key.
@@ -111,6 +121,9 @@ export default async function OverviewPage({
           singlePlatform ? <LevelSwitch level={level} /> : undefined
         }
       />
+      <Suspense fallback={null}>
+        <BrandSetupList />
+      </Suspense>
       <FilterStrip
         includeExcludedDefault={includeExcluded}
         products={products}

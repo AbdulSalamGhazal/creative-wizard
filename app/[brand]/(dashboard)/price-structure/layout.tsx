@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { getActiveAccountId } from "@/lib/tenant";
 import {
   requirePriceStructureAccess,
-  VIEW_PERM,
   type PriceStructureAccess,
 } from "@/lib/price-structure-access";
 import { refusable } from "@/lib/auth";
@@ -23,16 +22,15 @@ export const dynamic = "force-dynamic";
  * setups are read once here — a few KB each — because the setup menu lists
  * them all and Compare reads every one's data.
  *
- * Any of the module's three grants opens it (view · edit · make live); each
- * page re-checks, so the sidebar's derived gate and the pages agree
- * (nav-gates.test.ts). What the member may CHANGE travels to the provider as
+ * Any of the module's three page grants opens it; each page then checks its
+ * own, so the sidebar's derived gate and the pages agree (nav-gates.test.ts). What the member may CHANGE travels to the provider as
  * `access`, which hides or disables the controls — the actions are the gate.
  */
 export default async function PriceStructureLayout({ children }: { children: React.ReactNode }) {
-  // A member without any of the three grants is told so, in the app shell
+  // A member none of the three pages is open to is told so, in the app shell
   // (R-011) — not thrown into the error boundary.
   const allowed = await refusable(() => requirePriceStructureAccess());
-  if (!allowed) return <AccessRefused page="Pricing" perm={VIEW_PERM} />;
+  if (!allowed) return <AccessRefused page="Pricing" />;
   const { user: me, access } = allowed;
   return (
     // The provider reads `?v=` with useSearchParams. The versions read happens

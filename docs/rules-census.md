@@ -69,7 +69,7 @@ introducing the violation and watching it fail:
 | Schema changes go through migrations; never edit a generated one | prose | a process rule about files we don't regenerate |
 | Every filtered/joined/sorted column has an index | prose | requires a query plan, not a grep |
 | performance_records unique on (creative, platform, campaign, date, landing page) NULLS NOT DISTINCT | enforced | `tests/db/landing-pages.test.ts` + the `perf_identity_uq` constraint itself |
-| Exactly four sanctioned exit paths from performance_records | enforced | `tests/db/cleanup.test.ts`, `tests/db/creatives.test.ts` (deletion summaries) |
+| Exactly five sanctioned exit paths from performance_records | enforced | `tests/db/cleanup.test.ts`, `tests/db/brand-admin.test.ts`, `tests/db/creatives.test.ts` (deletion summaries) |
 | Every creative has a product_id | enforced | `validators/creative.test.ts` + NOT NULL + `tests/db/creative-patch.test.ts` |
 
 ### Aggregation rules
@@ -351,7 +351,7 @@ introducing the violation and watching it fail:
 | Counts round at normalization; W004 | enforced | `tests/db/fractional-counts.test.ts` |
 | A new field means all five places; the UI derives | enforced | `csv/cross-platform.test.ts` |
 | Upsert reuses import validation; updates aren't rollback-able | enforced | `tests/db/performance.test.ts` |
-| Four sanctioned exits from performance_records | enforced | `tests/db/cleanup.test.ts` |
+| Five sanctioned exits from performance_records | enforced | `tests/db/cleanup.test.ts`, `tests/db/brand-admin.test.ts` |
 
 ## Findings — raised by the census, all four resolved
 

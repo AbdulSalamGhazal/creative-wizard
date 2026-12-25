@@ -2,11 +2,13 @@ import { and, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizz
 import { db } from "@/lib/db";
 import { notificationRoutes, notifications, userAccounts, users } from "@/db/schema";
 import { auth, can, type SessionUser } from "@/lib/auth";
-import { viewAnchorRefused } from "@/lib/page-gates";
+import { passes, pathGate, viewAnchorRefused } from "@/lib/page-gates";
+import type { Permission } from "@/lib/permissions";
 import { getActiveAccountId } from "@/lib/tenant";
 import {
   BELL_RECENT_LIMIT,
   BELL_UNREAD_CAP,
+  EVENT_TYPES,
   NOTIFICATIONS_PAGE_SIZE,
   categoryForType,
   type EventType,
@@ -129,8 +131,8 @@ async function toCurrentMembers(tx: Exec, rows: NewNotification[]): Promise<NewN
     members.filter((m) => m.accountId !== null).map((m) => `${m.userId}\u0001${m.accountId}`),
   );
   // …and only someone the thing's page would let IN (2026-11-07): a comment
-  // notification is stamped with its anchor, and a Price Structure version's
-  // thread is for the module's members alone — a reply, a follow-up or a
+  // notification is stamped with its anchor, and a closed
+  // page's thread is for those it is open to — a reply, a follow-up or a
   // reaction must not reach someone whose grant was removed since.
   const holder = new Map(
     members.map((m) => [m.userId, { role: m.role as SessionUser["role"], permissions: m.permissions }]),
@@ -140,12 +142,11 @@ async function toCurrentMembers(tx: Exec, rows: NewNotification[]): Promise<NewN
       return false;
     }
     const who = holder.get(r.recipientUserId);
-    return !(
-      who &&
-      r.entityType &&
-      r.entityId &&
-      viewAnchorRefused(r.entityType, r.entityId, (p) => can(who, p))
-    );
+    if (!who) return true;
+    const has = (p: Permission) => can(who, p);
+    if (r.entityType && r.entityId && viewAnchorRefused(r.entityType, r.entityId, has)) return false;
+    // Nor a link that would refuse them ("/" sends each to a page of theirs).
+    return !r.href || r.href === "/" || passes(pathGate(r.href), has);
   });
 }
 
@@ -201,6 +202,8 @@ export interface NotifyInput {
   /** The person who caused it — deliberately EXCLUDED from the recipients. */
   actorUserId?: string | null;
   entity?: { type: string; id: string } | null;
+  /** Whoever hears of this same act through THAT event is not told twice. */
+  unlessTold?: EventType;
 }
 
 /**
@@ -218,15 +221,18 @@ export async function notifyRoutes(
   eventType: EventType,
   input: NotifyInput,
 ): Promise<number> {
-  const routed = await tx
-    .select({ userId: notificationRoutes.userId })
+  const { unlessTold } = input;
+  const routes = await tx
+    .select({ userId: notificationRoutes.userId, eventType: notificationRoutes.eventType })
     .from(notificationRoutes)
     .where(
       and(
         eq(notificationRoutes.accountId, accountId),
-        eq(notificationRoutes.eventType, eventType),
+        inArray(notificationRoutes.eventType, unlessTold ? [eventType, unlessTold] : [eventType]),
       ),
     );
+  const told = new Set(routes.filter((r) => r.eventType === unlessTold).map((r) => r.userId));
+  const routed = routes.filter((r) => r.eventType === eventType && !told.has(r.userId));
 
   // You don't get told about the thing you just did.
   const recipients = [
@@ -448,28 +454,55 @@ export async function brandMembers(): Promise<BrandMember[]> {
     .orderBy(users.name);
 }
 
-/**
- * Replace one event's recipients in one brand. Delete-then-insert inside the
- * caller's transaction, so a save is all-or-nothing and the unique index can
- * never see a half-applied set.
- */
-export async function replaceEventRoutes(
-  tx: Exec,
+/** A member as "Who is told" shows them: the events whose page is closed to them. */
+export interface RoutableMember {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  closed: EventType[];
+}
+
+export async function routableMembers(): Promise<RoutableMember[]> {
+  const members = await brandMembers();
+  if (members.length === 0) return [];
+  const holders = await db
+    .select({ id: users.id, role: users.role, permissions: users.permissions })
+    .from(users)
+    .where(inArray(users.id, members.map((m) => m.id)));
+  const holder = new Map(holders.map((h) => [h.id, h]));
+  return members.map(({ id, name, email, avatarUrl }) => ({
+    id,
+    name,
+    email,
+    avatarUrl,
+    closed: EVENT_TYPES.filter(
+      (e) => {
+        const who = holder.get(id);
+        return !who || !passes(pathGate(e.page), (p) => can(who, p));
+      },
+    ).map((e) => e.key),
+  }));
+}
+
+/** One person, one event, on or off. */
+export async function setRoute(
   accountId: string,
   eventType: EventType,
-  userIds: string[],
+  userId: string,
+  on: boolean,
 ): Promise<void> {
-  await tx
+  if (on) {
+    await db.insert(notificationRoutes).values({ accountId, eventType, userId }).onConflictDoNothing();
+    return;
+  }
+  await db
     .delete(notificationRoutes)
     .where(
       and(
         eq(notificationRoutes.accountId, accountId),
         eq(notificationRoutes.eventType, eventType),
+        eq(notificationRoutes.userId, userId),
       ),
     );
-  const unique = [...new Set(userIds)];
-  if (unique.length === 0) return;
-  await tx
-    .insert(notificationRoutes)
-    .values(unique.map((userId) => ({ accountId, eventType, userId })));
 }

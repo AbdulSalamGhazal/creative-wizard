@@ -1285,7 +1285,7 @@ function Legend({
           <p className="mt-1 text-[10px] text-ink-2">
             ROAS of the pairing in these dates; N/A = under the min spend, or
             spend on fewer than {MIN_SPEND_DAYS} days. Brand defaults — a platform
-            can override them (Configuration › Rate rules).
+            can override them (Ads settings › Rate rules).
           </p>
         </>
       )}

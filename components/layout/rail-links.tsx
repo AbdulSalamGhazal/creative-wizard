@@ -5,6 +5,8 @@ import { GitCompare, Link2, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import Link from "@/components/nav/link";
 import { useCommentAnchor } from "@/components/comments/comment-anchor-context";
+import { useCan } from "@/components/auth/permissions-context";
+import { PAGE_PERMS } from "@/lib/page-gates";
 import { brandHref, usePathname } from "@/lib/brand-nav";
 import { entityShareHref } from "@/lib/comments";
 import { cn } from "@/lib/utils";
@@ -141,9 +143,15 @@ export function RailLinkGroup() {
 export function RailLinks({ compare, canvas }: RailLinkHrefs) {
   const { register } = useContext(RailLinksContext);
   const path = usePathname();
+  // Only toward a page that will open.
+  const canCompare = useCan(PAGE_PERMS["/compare"]);
+  const canCanvas = useCan(PAGE_PERMS["/canvas"]);
   useEffect(() => {
-    register({ path, links: { compare, canvas } }, path);
+    register(
+      { path, links: { compare: canCompare ? compare : undefined, canvas: canCanvas ? canvas : undefined } },
+      path,
+    );
     return () => register(null, path);
-  }, [register, path, compare, canvas]);
+  }, [register, path, compare, canvas, canCompare, canCanvas]);
   return null;
 }

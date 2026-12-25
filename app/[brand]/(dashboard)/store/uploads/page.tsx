@@ -5,6 +5,7 @@ import { auth, can } from "@/lib/auth";
 import { listStoreBatches, storeBatchRowsUpdatedSince } from "@/db/queries/store";
 import { getActiveAccountId } from "@/lib/tenant";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageTabs, type PageTab } from "@/components/layout/page-tabs";
 import { StoreFieldsAdmin } from "@/components/store/store-fields-admin";
@@ -15,7 +16,7 @@ import { StoreRollbackButton } from "@/components/store/store-rollback-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { plural } from "@/lib/format";
-import { UPLOAD_ORDERS_TABS, passes } from "@/lib/page-gates";
+import { UPLOAD_ORDERS_TABS, passes, STORE_UPLOADS_GATE } from "@/lib/page-gates";
 import { StoreCleanupTool } from "@/components/store/store-cleanup-tool";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,9 @@ export default async function StoreUploadsPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
+  const refused = await refusePage("/store/orders", "Store · Uploads and fields", STORE_UPLOADS_GATE);
+  if (refused) return refused;
+
   const user = await auth();
   const canUpload = user ? can(user, "store.upload") : false;
   const canRollback = user ? can(user, "upload.rollback") : false;

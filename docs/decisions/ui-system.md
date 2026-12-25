@@ -19,9 +19,8 @@
   button on Ads (the page's own derived gate, `NAV_ROUTE_GATES["/uploads"]`)
   and ⌘K lead there, and the page names its way back. **Ads settings** holds
   Rate rules · Active window · Exclusions · Column names, each behind the
-  permission it had; **Configuration** keeps only the brand-wide Brands
-  (USD→SAR, delivery rate — Budget and Pricing read them too) and
-  Notification routing. Products and Angles open from small links under the
+  permission it had; **Configuration** is gone (2026-12-25):
+  Brands is its own Admin page and who is told is a tab of Notifications. Products and Angles open from small links under the
   Library's title, never tabs equal to the creatives. Every old address
   redirects (`/admin/catalog?tab=rating|exclusions|status|mapping|platforms`,
   `/uploads?tab=mapping`, `/library?tab=landing-pages`, `/trends/landing-pages`

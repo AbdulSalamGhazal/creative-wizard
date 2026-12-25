@@ -323,8 +323,14 @@ export function metaSummary(row: AuditSummaryInput): string | null {
     }
     case "product.create": {
       const slug = m.slug as string | undefined;
-      return slug ? `slug: ${slug}` : null;
+      return join([slug && `slug: ${slug}`, typeof m.from === "string" && `started from ${m.from}`]);
     }
+    case "account.delete":
+      return join([
+        typeof m.creatives === "number" && plural(m.creatives, "creative"),
+        typeof m.adRecords === "number" && plural(m.adRecords, "ad record"),
+        typeof m.orders === "number" && plural(m.orders, "order"),
+      ]);
     case "landing_page.create":
     case "landing_page.delete": {
       const code = m.code as string | undefined;
@@ -343,6 +349,8 @@ export function metaSummary(row: AuditSummaryInput): string | null {
         ? `${platformLabel(platform)} · ${field} ← "${header}"`
         : null;
     }
+    case "mapping.copy":
+      return typeof m.added === "number" ? plural(m.added, "name") : null;
     case "user.invite":
       return join([
         m.email as string | undefined,

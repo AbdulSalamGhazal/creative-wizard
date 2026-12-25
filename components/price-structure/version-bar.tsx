@@ -26,7 +26,7 @@ type Window = "new" | "rename" | "delete" | "live" | "compare";
  * scenario, and everything done to one. Sits in every page header's right
  * slot beside the save status. There is no Settings button (2026-12-05): VAT
  * is fixed at 15% with prices including it, and the USD → SAR and delivery
- * rates are the brand's, set on Configuration → Brands.
+ * rates are the brand's, set on Admin → Brands.
  */
 export function VersionBar() {
   const { access, versions, open, stored, live, saveState, switchTo, create, retry } = useVersion();

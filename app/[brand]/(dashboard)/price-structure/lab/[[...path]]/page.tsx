@@ -1,6 +1,4 @@
-import { requirePriceStructureAccess, VIEW_PERM } from "@/lib/price-structure-access";
-import { refusable } from "@/lib/auth";
-import { AccessRefused } from "@/components/layout/access-refused";
+import { refusePage } from "@/components/layout/access-refused";
 import { storeProductChoices, versionNameFor } from "@/db/queries/price-structure";
 import { PageShell } from "@/components/layout/page-shell";
 import { LabView } from "@/components/price-structure/lab/lab-view";
@@ -19,9 +17,9 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
 
 /** `/price-structure/lab/:productId?/:offerId?` — the selection lives in the path. */
 export default async function Page({ params }: { params: Params }) {
-  if (!(await refusable(() => requirePriceStructureAccess()))) {
-    return <AccessRefused page="Pricing" perm={VIEW_PERM} />;
-  }
+  const refused = await refusePage("/price-structure/lab", "Pricing · Lab");
+  if (refused) return refused;
+
   const { path = [] } = await params;
   const storeProducts = await storeProductChoices();
   return (

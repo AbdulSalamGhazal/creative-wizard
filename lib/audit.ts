@@ -103,6 +103,8 @@ export const AUDIT_ACTIONS = {
   // Platform header mappings
   MAPPING_ADD: "mapping.add",
   MAPPING_REMOVE: "mapping.remove",
+  /** Column names another brand had and this one didn't. */
+  MAPPING_COPY: "mapping.copy",
 
   // Auth
   AUTH_SIGNIN: "auth.signin",
@@ -169,6 +171,7 @@ export const AUDIT_ACTIONS = {
   // Brands (accounts)
   ACCOUNT_CREATE: "account.create",
   ACCOUNT_RENAME: "account.rename",
+  ACCOUNT_DELETE: "account.delete",
   ACCOUNT_WINDOW_UPDATE: "account.window_update",
   // The brand's one USD→SAR rate (2026-12-05, db/queries/fx.ts).
   ACCOUNT_RATE_UPDATE: "account.rate_update",
@@ -376,6 +379,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "store.products_update": "Changed the products list",
   "mapping.add": "Added CSV mapping",
   "mapping.remove": "Removed CSV mapping",
+  "mapping.copy": "Copied column names",
   "auth.signin": "Signed in",
   "auth.signin_failed": "Failed sign-in",
   "auth.signin_throttled": "Sign-in throttled",
@@ -408,6 +412,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "price_structure.ad_share_update": "Changed how ad spend is shared between products",
   "account.create": "Created brand",
   "account.rename": "Renamed brand",
+  "account.delete": "Deleted brand",
   "account.window_update": "Changed status window",
   "account.rate_update": "Changed USD → SAR rate",
   "account.delivery_rate_update": "Changed delivery rate",

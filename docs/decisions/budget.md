@@ -32,7 +32,7 @@
   Every platform ticked is NO filter (`coversAllPlatforms`).
 - The USD↔SAR toggle is display-only, but **ROAS is always computed through
   `accounts.usd_to_sar_rate`** (default 3.77). That rate is the brand's ONE
-  rate (2026-12-05): set only on Configuration → Brands, never on a Budget
+  rate (2026-12-05): set only on Admin → Brands, never on a Budget
   page, and Budget pages print no rate.
 - **Every plan-to-date number goes through `buildPlanSeries`.** Never expand a
   curve or read day cells in a page again.

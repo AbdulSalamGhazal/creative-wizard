@@ -1,11 +1,12 @@
 import Link from "@/components/nav/link";
 import { int } from "@/lib/format";
-import { parseAuditBefore } from "@/validators/audit";
+import { todayIso } from "@/lib/date-presets";
+import { parseAuditBefore, parseAuditFilters } from "@/validators/audit";
 import { Button } from "@/components/ui/button";
 import { refusable, requirePermission } from "@/lib/auth";
 import { AccessRefused } from "@/components/layout/access-refused";
 import { AUDIT_GATE } from "@/lib/page-gates";
-import { listAuditEvents, auditCategoryCounts } from "@/db/queries/audit";
+import { auditActors, auditCategoryCounts, listAuditEvents } from "@/db/queries/audit";
 import type { AuditEntityType } from "@/lib/audit";
 import { AuditFeed } from "@/components/audit/audit-feed";
 import { AuditFilterBar } from "@/components/audit/audit-filter-bar";
@@ -37,92 +38,96 @@ const CATEGORY_LABELS: Record<AuditEntityType, string> = {
   comment: "Comments",
   price_structure: "Pricing",
   exclusion: "Exclusions",
-  user: "Users",
-  mapping: "CSV mapping",
-  auth: "Auth",
+  user: "Team",
+  mapping: "Column names",
+  auth: "Sign-ins",
   view: "Views",
   rating: "Rate rules",
   account: "Brands",
 };
 
-const CATEGORY_OPTIONS: Array<{ value: AuditEntityType | "all"; label: string }> = [
-  { value: "all", label: "All activity" },
-  ...(Object.entries(CATEGORY_LABELS) as Array<[AuditEntityType, string]>).map(
-    ([value, label]) => ({ value, label }),
-  ),
-];
+const CATEGORY_OPTIONS = (Object.entries(CATEGORY_LABELS) as Array<[AuditEntityType, string]>).map(
+  ([value, label]) => ({ value, label }),
+);
 
 interface Props {
-  searchParams: Promise<{ category?: string; before?: string }>;
+  searchParams: Promise<{
+    category?: string;
+    actor?: string;
+    from?: string;
+    to?: string;
+    q?: string;
+    before?: string;
+  }>;
 }
 
 export const metadata = { title: "Audit log" };
 
 const PAGE_SIZE = 200;
 
-function pageHref({ category, before }: { category: string; before: number | undefined }): string {
-  const q = new URLSearchParams();
-  if (category !== "all") q.set("category", category);
-  if (before !== undefined) q.set("before", String(before));
-  const qs = q.toString();
-  return qs ? `/admin/audit?${qs}` : "/admin/audit";
-}
-
+/**
+ * Everything done in this brand, newest first, by day. It opens without the
+ * plain sign-ins and sign-outs (they are under "Sign-ins"); a failed sign-in
+ * always shows. `?actor=` is where a member's "What they did" lands.
+ */
 export default async function AuditPage({ searchParams }: Props) {
   if (!(await refusable(() => requirePermission(AUDIT_GATE)))) {
     return <AccessRefused page="Audit log" perm={AUDIT_GATE} />;
   }
-  const { category, before: rawBefore } = await searchParams;
+  const raw = await searchParams;
   // "Load older" pages by cursor (R-117): events strictly before this id.
-  const before = parseAuditBefore(rawBefore);
+  const before = parseAuditBefore(raw.before);
+  const { actor, range, q } = parseAuditFilters(raw);
+  const scope = { actorUserId: actor, range, q };
 
-  const selected = CATEGORY_OPTIONS.find((c) => c.value === category)?.value ?? "all";
-  const [rows, counts] = await Promise.all([
-    listAuditEvents({
-      category: selected === "all" ? undefined : selected,
-      beforeId: before,
-      limit: PAGE_SIZE,
-    }),
-    auditCategoryCounts(),
+  const category = CATEGORY_OPTIONS.find((c) => c.value === raw.category)?.value;
+  const [rows, counts, people] = await Promise.all([
+    listAuditEvents({ ...scope, category, beforeId: before, limit: PAGE_SIZE }),
+    auditCategoryCounts(scope),
+    auditActors(),
   ]);
   const countByCat = new Map(counts.map((c) => [c.category, c.count]));
-  const total = counts.reduce((s, c) => s + c.count, 0);
+  const total = category
+    ? (countByCat.get(category) ?? 0)
+    : counts.reduce((s, c) => s + c.count - c.routine, 0);
+
+  const pageHref = (cursor: number | undefined): string => {
+    const params = new URLSearchParams();
+    const keep = { category, actor, from: range?.from, to: range?.to, q };
+    for (const [key, value] of Object.entries(keep)) if (value) params.set(key, value);
+    if (cursor !== undefined) params.set("before", String(cursor));
+    const qs = params.toString();
+    return qs ? `/admin/audit?${qs}` : "/admin/audit";
+  };
 
   return (
     <PageShell width="admin">
       <PageHeader
         eyebrow="Admin"
         title="Audit log"
-        subtitle={
-          <>
-            {int(total)} event{total === 1 ? "" : "s"}
-          </>
-        }
+        subtitle={`${int(total)} event${total === 1 ? "" : "s"}`}
       />
 
       <AuditFilterBar
-        category={selected === "all" ? null : selected}
-        options={CATEGORY_OPTIONS.filter((o) => o.value !== "all").map((o) => ({
-          value: o.value,
-          label: o.label,
-          hint: int(countByCat.get(o.value) ?? 0),
-        }))}
+        category={category ?? null}
+        options={CATEGORY_OPTIONS.map((o) => ({ ...o, hint: int(countByCat.get(o.value) ?? 0) }))}
+        actor={actor ?? null}
+        today={todayIso()}
+        people={people.map((p) => ({ value: p.id, label: p.name || p.email }))}
       />
 
-      <AuditFeed rows={rows} filtered={selected !== "all"} />
+      <AuditFeed rows={rows} filtered={!!(category || actor || range || q)} today={todayIso()} />
 
       {(rows.length === PAGE_SIZE || before !== undefined) && (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {before !== undefined && (
             <Button asChild variant="outline" size="sm">
-              <Link href={pageHref({ category: selected, before: undefined })}>Newest</Link>
+              <Link href={pageHref(undefined)}>Newest</Link>
             </Button>
           )}
           {rows.length === PAGE_SIZE && (
             <Button asChild variant="outline" size="sm">
-              <Link href={pageHref({ category: selected, before: rows[rows.length - 1]!.id })}>
-                Load older
-              </Link>
+              <Link href={pageHref(rows[rows.length - 1]!.id)}>Load older</Link>
             </Button>
           )}
         </div>

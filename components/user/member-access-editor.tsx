@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +16,8 @@ import {
   ALL_PERMISSIONS,
   EDITOR_PRESET,
   PERMISSION_GROUPS,
+  VIEWER_PRESET,
+  withPermissions,
   type Permission,
 } from "@/lib/permissions";
 import {
@@ -115,19 +117,16 @@ export function MemberAccessEditor({
     setPreset(p);
     if (p === "admin") setChecked(new Set(ALL_PERMISSIONS));
     else if (p === "editor") setChecked(new Set(EDITOR_PRESET));
-    else if (p === "viewer") setChecked(new Set());
+    else if (p === "viewer") setChecked(new Set(VIEWER_PRESET));
     // custom: keep the current checkboxes
   }
 
-  function toggle(perm: Permission) {
-    if (isAdmin || readOnly || outOfReach(perm)) return;
-    setChecked((prev) => {
-      const next = new Set(prev);
-      if (next.has(perm)) next.delete(perm);
-      else next.add(perm);
-      setPreset(classifyChecked(next));
-      return next;
-    });
+  /** Switch some permissions together; a page and what is done on it stay coherent. */
+  function set(perms: readonly Permission[], on: boolean) {
+    if (isAdmin || readOnly) return;
+    const next = withPermissions(checked, perms, on, (p) => !outOfReach(p));
+    setChecked(next);
+    setPreset(classifyChecked(next));
   }
 
   function discard() {
@@ -193,61 +192,58 @@ export function MemberAccessEditor({
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {PERMISSION_GROUPS.map((group) => (
-          <div key={group.key} className="space-y-1.5">
-            <div className="text-[11px] font-medium text-ink-2">{group.label}</div>
-            <div className="space-y-0.5">
-              {group.perms.map((perm) => {
-                const on = checked.has(perm.key);
-                // Out of reach = the manager doesn't hold it; it stays as is.
-                const unheld = !isAdmin && !readOnly && outOfReach(perm.key);
-                const locked = isAdmin || readOnly || unheld;
-                // Named EXPLICITLY by its visible label (+ the out-of-reach
-                // note): left to name-from-content, the label in its own span
-                // read as an unnamed checkbox in the accessibility tree.
-                const name = unheld
-                  ? `${perm.label} (you don't have this permission yourself)`
-                  : perm.label;
-                return (
-                  <button
-                    key={perm.key}
-                    type="button"
-                    // The visual is a custom checkbox (the inner span is
-                    // aria-hidden), so the semantics have to be stated here or
-                    // a screen reader just hears "button".
-                    role="checkbox"
-                    aria-checked={on}
-                    aria-label={name}
-                    onClick={() => toggle(perm.key)}
-                    disabled={locked}
-                    title={unheld ? "You don't have this permission yourself." : undefined}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors",
-                      locked ? "cursor-default" : "hover:bg-surface-2",
-                      // Greyed out: shown as it is, not yours to change.
-                      unheld && "opacity-50",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
-                        on
-                          ? "border-transparent bg-brand text-primary-foreground"
-                          : "border-line",
-                        locked && "opacity-70",
-                      )}
-                      aria-hidden
-                    >
-                      {on && <Check className="h-3 w-3" strokeWidth={3} />}
-                    </span>
-                    <span className={cn("text-ink-2", on && "text-ink")}>{perm.label}</span>
-                  </button>
-                );
-              })}
+      <div className="divide-y divide-line">
+        {PERMISSION_GROUPS.map((group) => {
+          const row = (perm: { key: Permission; label: string }, name = perm.label) => {
+            // Out of reach = the manager doesn't hold it; it stays as is.
+            const unheld = !isAdmin && !readOnly && outOfReach(perm.key);
+            return (
+              <PermissionCheck
+                key={perm.key}
+                label={perm.label}
+                name={name}
+                state={checked.has(perm.key)}
+                locked={isAdmin || readOnly || unheld}
+                unheld={unheld}
+                onToggle={() => set([perm.key], !checked.has(perm.key))}
+              />
+            );
+          };
+          const pages: readonly { key: Permission; label: string }[] = group.pages;
+          const open = pages.filter((p) => checked.has(p.key)).length;
+          const reachable = pages.filter((p) => !outOfReach(p.key));
+          const all = pages.length > 0 && open === pages.length;
+          return (
+            <div key={group.key} role="group" aria-label={group.label} className="space-y-1 py-3 first:pt-0">
+              {pages.length === 0 ? (
+                <div className="px-2 text-xs font-medium text-ink">{group.label}</div>
+              ) : (
+                // The whole module in one tick.
+                <PermissionCheck
+                  strong
+                  label={group.label}
+                  name={`Open every ${group.label} page`}
+                  state={all ? true : open > 0 ? "mixed" : false}
+                  locked={isAdmin || readOnly || reachable.length === 0}
+                  unheld={!isAdmin && !readOnly && reachable.length === 0}
+                  onToggle={() => set(pages.map((p) => p.key), !all)}
+                />
+              )}
+              <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                {pages.length > 0 && (
+                  <div className="pl-6">
+                    <div className="px-2 pb-0.5 text-[11px] text-ink-2">Can open</div>
+                    {pages.map((p) => row(p, `Open ${group.label} · ${p.label}`))}
+                  </div>
+                )}
+                <div className={pages.length > 0 ? "pl-6 sm:pl-0" : "sm:col-span-2"}>
+                  {pages.length > 0 && <div className="px-2 pb-0.5 text-[11px] text-ink-2">Can change</div>}
+                  {group.perms.map((p) => row(p))}
+                </div>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {dirty && (
@@ -264,5 +260,64 @@ export function MemberAccessEditor({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * One tick in the grid. The visual is a custom checkbox (the inner span is
+ * aria-hidden), so the semantics are stated here, and it is named EXPLICITLY:
+ * left to name-from-content, the label in its own span read as an unnamed
+ * checkbox in the accessibility tree.
+ */
+function PermissionCheck({
+  label,
+  name,
+  state,
+  locked,
+  unheld,
+  strong = false,
+  onToggle,
+}: {
+  label: string;
+  name: string;
+  state: boolean | "mixed";
+  locked: boolean;
+  /** The manager doesn't hold it themselves: shown as it is, not theirs to change. */
+  unheld: boolean;
+  strong?: boolean;
+  onToggle: () => void;
+}) {
+  const on = state !== false;
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={state}
+      aria-label={unheld ? `${name} (you don't have this permission yourself)` : name}
+      onClick={onToggle}
+      disabled={locked}
+      title={unheld ? "You don't have this permission yourself." : undefined}
+      className={cn(
+        "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors",
+        locked ? "cursor-default" : "hover:bg-surface-2",
+        unheld && "opacity-50",
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
+          on ? "border-transparent bg-brand text-primary-foreground" : "border-line",
+          locked && "opacity-70",
+        )}
+        aria-hidden
+      >
+        {state === "mixed" ? (
+          <Minus className="h-3 w-3" strokeWidth={3} />
+        ) : (
+          on && <Check className="h-3 w-3" strokeWidth={3} />
+        )}
+      </span>
+      <span className={cn(strong ? "font-medium text-ink" : "text-ink-2", on && "text-ink")}>{label}</span>
+    </button>
   );
 }

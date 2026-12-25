@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
 
   // Every campaign's budget level (null = no setup yet → E070), 2026-12.
   const campaignBudgetLevels = await budgetLevelsForUpload(acct);
-  // An SAR row converts at the brand's one rate (Configuration → Brands).
+  // An SAR row converts at the brand's one rate (Admin → Brands).
   const sarPerUsd = await brandUsdToSar(acct);
 
   const adapter = await resolveAdapter(platform);

@@ -7,7 +7,6 @@ import {
   Link2,
   Settings2,
   ShoppingBag,
-  SlidersHorizontal,
   Filter,
   Megaphone,
   Scale,
@@ -25,9 +24,10 @@ import {
   Calculator,
   Shield,
   Receipt,
+  Building2,
 } from "lucide-react";
 import type { Permission } from "@/lib/permissions";
-import { NAV_ROUTE_GATES } from "@/lib/page-gates";
+import { NAV_ROUTE_GATES, PAGE_PERMS, type PageRoute } from "@/lib/page-gates";
 
 /**
  * Single source of truth for the app's navigation. Consumed by both the desktop
@@ -45,7 +45,12 @@ export interface NavChild {
   label: string;
   /** Its keyboard shortcut — the hub's key then its own (`nav-shortcuts.ts`). */
   keys: string;
+  /** Its page's own gate — see `NavItem.perms`. */
+  perms: Permission[];
 }
+
+/** A page's sidebar gate: the grant that opens it. */
+const opens = (route: PageRoute): Permission[] => [PAGE_PERMS[route]];
 
 /**
  * The sidebar sections, in display order. Each header is its icon + label
@@ -89,7 +94,7 @@ export interface NavItem {
   exact?: boolean;
   /**
    * Permissions that unlock this item — shown when the user holds AT LEAST ONE.
-   * Omit for items every signed-in user may see (the read-only dashboards).
+   * Every page has one since 2026-12-25; a hub's children carry their own.
    * Admins hold every permission, so they always see gated items. NEVER a
    * hand-written list: a gated item reads its route's `NAV_ROUTE_GATES`
    * entry, derived from the page's own tab and action gates (D18).
@@ -105,9 +110,9 @@ export interface NavItem {
  * Landing pages. Every old `/trends/*` address redirects with its query.
  */
 export const ANALYZERS_CHILDREN: NavChild[] = [
-  { href: "/compare", label: "Compare", keys: "tc" },
-  { href: "/trends/breakdown", label: "Breakdown", keys: "tb" },
-  { href: "/trends/fatigue", label: "Fatigue", keys: "tf" },
+  { href: "/compare", label: "Compare", keys: "tc", perms: opens("/compare") },
+  { href: "/trends/breakdown", label: "Breakdown", keys: "tb", perms: opens("/trends/breakdown") },
+  { href: "/trends/fatigue", label: "Fatigue", keys: "tf", perms: opens("/trends/fatigue") },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
@@ -120,16 +125,16 @@ export const NAV_ITEMS: NavItem[] = [
   // "Overview" since 2026-12 (user decision): the Dashboard with Changes'
   // What changed merged in. "d" stays its key — muscle memory, and "o" is free
   // of meaning here anyway.
-  { href: "/", label: "Overview", icon: LayoutDashboard, group: "ads", keys: "gd" },
-  { href: "/library", label: "Library", icon: Images, group: "ads", keys: "gl" },
-  { href: "/summary", label: "Ads", icon: Table2, group: "ads", keys: "ga" },
-  { href: "/campaigns", label: "Campaigns", icon: Megaphone, group: "ads", keys: "gc" },
+  { href: "/", label: "Overview", icon: LayoutDashboard, group: "ads", keys: "gd", perms: opens("/") },
+  { href: "/library", label: "Library", icon: Images, group: "ads", keys: "gl", perms: opens("/library") },
+  { href: "/summary", label: "Ads", icon: Table2, group: "ads", keys: "ga", perms: opens("/summary") },
+  { href: "/campaigns", label: "Campaigns", icon: Megaphone, group: "ads", keys: "gc", perms: opens("/campaigns") },
   // The campaign↔creative graph — read-only, sits with the two things it joins.
-  { href: "/canvas", label: "Canvas", icon: Workflow, group: "ads", keys: "gn" },
-  { href: "/funnel", label: "Funnel", icon: Filter, group: "ads", keys: "gf" },
+  { href: "/canvas", label: "Canvas", icon: Workflow, group: "ads", keys: "gn", perms: opens("/canvas") },
+  { href: "/funnel", label: "Funnel", icon: Filter, group: "ads", keys: "gf", perms: opens("/funnel") },
   // Performance by the landing page an ad sent traffic to (its ` @code`), and
   // the registry of pages — one place for everything about them (10.1, 2.33).
-  { href: "/landing-pages", label: "Landing pages", icon: Link2, group: "ads", keys: "gp" },
+  { href: "/landing-pages", label: "Landing pages", icon: Link2, group: "ads", keys: "gp", perms: opens("/landing-pages") },
   // Analyzers is a hub, not a page: the href is its first child (used when the
   // desktop rail is collapsed to icons).
   {
@@ -152,24 +157,24 @@ export const NAV_ITEMS: NavItem[] = [
   },
 
   // ── Budget ───────────────────────────────────────────────────────────────
-  // Monthly plan-vs-actual (open to any brand member; editing is permission-
-  // gated behind budget.manage). Daily is the section's index route, so it
+  // Monthly plan-vs-actual (editing is gated behind budget.manage). Daily is the section's index route, so it
   // matches exactly — otherwise it would stay lit on every sibling page.
   // Three pages since 2026-12-24: Today and the day page merged into Daily;
   // Analysis and Review are gone (their addresses redirect).
-  { href: "/budget", label: "Daily", icon: CalendarDays, group: "budget", keys: "bd", exact: true },
-  { href: "/budget/plan", label: "Plan", icon: NotebookPen, group: "budget", keys: "bp" },
+  { href: "/budget", label: "Daily", icon: CalendarDays, group: "budget", keys: "bd", exact: true, perms: opens("/budget") },
+  { href: "/budget/plan", label: "Plan", icon: NotebookPen, group: "budget", keys: "bp", perms: opens("/budget/plan") },
   // Influencer deals, partnership ads: money no upload reports.
-  { href: "/budget/costs", label: "Extra costs", icon: Receipt, group: "budget", keys: "bc" },
+  { href: "/budget/costs", label: "Extra costs", icon: Receipt, group: "budget", keys: "bc", perms: opens("/budget/costs") },
 
   // ── Store ────────────────────────────────────────────────────────────────
   {
-    // The orders table — open to any brand member, like the ads data pages.
+    // The orders table.
     href: "/store/orders",
     keys: "so",
     label: "Orders",
     icon: ShoppingBag,
     group: "store",
+    perms: opens("/store/orders"),
   },
   {
     // What the orders themselves say (volume, revenue, AOV, breakdowns) —
@@ -180,6 +185,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Insights",
     icon: ChartPie,
     group: "store",
+    perms: opens("/store/insights"),
   },
   {
     // How far each platform's claimed orders can be believed, against the
@@ -189,23 +195,24 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Attribution",
     icon: Scale,
     group: "store",
+    perms: opens("/store/attribution"),
   },
   {
     // The brand's products (2026-12-04, was "Product costs"): each Salla SKU
     // in one product, and what each costs per unit — the COGS input.
-    // Read-open; editing needs config.store. Uploading orders is a
+    // Editing needs config.store. Uploading orders is a
     // button on Orders (2026-12-24), not an entry here.
     href: "/store/products",
     keys: "sp",
     label: "Products",
     icon: Receipt,
     group: "store",
+    perms: opens("/store/products"),
   },
 
   // ── Price structure ──────────────────────────────────────────────────────
   // Offer pricing → Clean Money Left → the ROAS each offer and mix needs
-  // (2026-11). ONE permission opens the whole module, so every entry carries
-  // the same derived gate; the live setup and its scenarios are switched in the
+  // (2026-11). The live setup and its scenarios are switched in the
   // page header's menu, not here. Links carry the open one (`?v=`) like Budget's month.
   {
     href: "/price-structure/results",
@@ -213,7 +220,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Results",
     icon: Wallet,
     group: "pricing",
-    perms: [...NAV_ROUTE_GATES["/price-structure/results"]],
+    perms: opens("/price-structure/results"),
   },
   {
     href: "/price-structure/lab",
@@ -221,7 +228,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Lab",
     icon: FlaskConical,
     group: "pricing",
-    perms: [...NAV_ROUTE_GATES["/price-structure/lab"]],
+    perms: opens("/price-structure/lab"),
   },
   {
     href: "/price-structure/plan",
@@ -229,19 +236,17 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Plan",
     icon: TrendingUp,
     group: "pricing",
-    perms: [...NAV_ROUTE_GATES["/price-structure/plan"]],
+    perms: opens("/price-structure/plan"),
   },
 
   // ── Admin ────────────────────────────────────────────────────────────────
   {
-    href: "/admin/catalog",
-    keys: "ac",
-    label: "Configuration",
-    icon: SlidersHorizontal,
+    href: "/admin/brands",
+    keys: "ab",
+    label: "Brands",
+    icon: Building2,
     group: "admin",
-    // Anyone who can open at least one of its tabs (D18) — editors see it for
-    // Exclusions; a Library-tab permission alone no longer leads to a 404.
-    perms: [...NAV_ROUTE_GATES["/admin/catalog"]],
+    perms: [...NAV_ROUTE_GATES["/admin/brands"]],
   },
   {
     href: "/admin/users",
@@ -262,15 +267,19 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 /**
- * Nav items visible to a user holding `granted` permissions. An item with no
- * `perms` is always shown; one with `perms` needs at least one match. (Admins
+ * Nav items visible to a user holding `granted` permissions: an item needs at
+ * least one of its `perms`, a hub at least one visible child. (Admins
  * hold every permission, so they see everything.)
  */
 export function visibleNavItems(granted: Iterable<string>): NavItem[] {
   const set = granted instanceof Set ? granted : new Set(granted);
-  return NAV_ITEMS.filter(
-    (item) => !item.perms || item.perms.some((p) => set.has(p)),
-  );
+  const shown = (perms: readonly Permission[] | undefined) => !perms || perms.some((p) => set.has(p));
+  return NAV_ITEMS.flatMap((item) => {
+    if (!item.children) return shown(item.perms) ? [item] : [];
+    // A hub shows for what is left in it, and leads to the first of them.
+    const children = item.children.filter((c) => shown(c.perms));
+    return children.length > 0 ? [{ ...item, href: children[0]!.href, children }] : [];
+  });
 }
 
 /**

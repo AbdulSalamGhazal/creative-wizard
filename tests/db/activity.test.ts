@@ -20,7 +20,8 @@ vi.mock("@/lib/auth", () => ({
   requirePermission: vi.fn(async () => ({ id: ALICE, name: "Alice", role: "editor" })),
   requireAuth: vi.fn(async () => ({ id: ALICE, name: "Alice", role: "editor" })),
   auth: vi.fn(async () => ({ id: ALICE, name: "Alice", role: "editor" })),
-  can: vi.fn(() => false),
+  // A member who can open every page and change nothing (2026-12-25).
+  can: vi.fn((_user: unknown, perm: string) => perm.startsWith("open.")),
 }));
 
 import { auth, can, requireAuth } from "@/lib/auth";
@@ -78,7 +79,7 @@ beforeEach(async () => {
   ]);
   setAccount(ACCOUNT_A);
   setUser(ALICE, "Alice");
-  vi.mocked(can).mockReturnValue(false);
+  vi.mocked(can).mockImplementation((_user, perm) => perm.startsWith("open."));
 });
 
 describe("scope", () => {

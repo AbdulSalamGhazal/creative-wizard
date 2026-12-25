@@ -1,4 +1,5 @@
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { ParamSwitch } from "@/components/filters/param-switch";
 import { defaultDateRange } from "@/lib/date-presets";
@@ -49,6 +50,9 @@ export default async function BreakdownPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/trends/breakdown", "Breakdown");
+  if (refused) return refused;
+
   const params = await searchParams;
   const view = breakdownViewSchema.parse(pickFirst(params.view));
   const [products, angles] = await Promise.all([listProducts(), listAllAngles()]);

@@ -13,7 +13,7 @@
  *    empty.
  *  - Campaign Name + Ad Set Name are combined into a single stored value.
  *  - Header candidates are sensible defaults; admins can re-map them in
- *    Configuration → CSV mapping.
+ *    Ads settings → Column names.
  */
 import type {
   DateFormat,
@@ -33,7 +33,7 @@ export const META_HEADER_MAP: Record<InternalField, string[]> = {
   conversion_value: ["Purchase value", "Conversion value"],
   landing_page_views: ["Landing page views", "LP views"],
   // No built-in defaults — these optional metrics are captured ONLY via an
-  // explicit header mapping in Configuration → CSV mapping (so what's mapped is
+  // explicit header mapping in Ads settings → Column names (so what's mapped is
   // visible, never silently auto-matched).
   add_to_cart: [],
   add_payment: [],
@@ -43,7 +43,7 @@ export const META_HEADER_MAP: Record<InternalField, string[]> = {
   video_views_75: ["Video plays at 75%", "75% video views"],
   video_views_100: ["Video plays at 100%", "100% video views", "Video completions"],
   // Budgets (2026-12) — ASSUMED Ads Manager names; a brand fixes them in
-  // Configuration → CSV mapping. A CBO campaign's ad-set rows say "Using
+  // Ads settings → Column names. A CBO campaign's ad-set rows say "Using
   // campaign budget" in the ad-set column, so the campaign's budget LEVEL
   // decides which column is read (lib/campaign-budget.ts).
   adset_budget: ["Ad set budget", "Ad Set Budget"],

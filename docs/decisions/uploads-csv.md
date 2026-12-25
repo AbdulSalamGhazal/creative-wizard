@@ -120,8 +120,9 @@
   record removed in between (rollback, cleanup) is a 409 "Some records
   changed since validation. Validate the file again.", never a 200 that
   silently dropped the row.
-- `performance_records` has exactly four sanctioned exit paths; no other code
-  deletes from it.
+- `performance_records` has exactly five sanctioned exit paths (the fifth,
+  2026-12-25: deleting a whole brand, `deleteBrand`); no other code deletes
+  from it.
 - **A cleanup deletes EXACTLY what was previewed, or nothing (W1-7,
   2026-10-23).** The client sends the filters it PREVIEWED (a response for
   older filters is dropped) with the count it showed (`expectedRows`,
@@ -141,7 +142,7 @@
   optional `currency` field (blank/absent = USD) is read per row by ONE
   helper, `csv/currency.ts`: `SAR` converts every `kind: "money"` field
   (spend, conversion value, both budgets) at the BRAND's one USD→SAR rate
-  (Configuration → Brands; the validate route reads it through
+  (Admin → Brands; the validate route reads it through
   `db/queries/fx.ts` and hands it to the pipeline as `sarPerUsd`)
   during normalization — never at insert — so the confirm screen, the
   totals and the stored rows state the same USD figure. Any other code is
@@ -391,7 +392,7 @@ other.
 The same day, the user found the USD→SAR rate set in three places (Budget's
 plan page, each Pricing version's Settings at 3.75 or 3.77, and this
 constant) and ruled: one rate, in configuration, applied everywhere. The rate
-is now the brand's (`accounts.usd_to_sar_rate`, Configuration → Brands); the
+is now the brand's (`accounts.usd_to_sar_rate`, Admin → Brands); the
 validate route reads it and the pipeline takes it as `sarPerUsd`. The
 constant is gone. A past upload is unaffected: its rows are USD and its audit
 names the rate it used.

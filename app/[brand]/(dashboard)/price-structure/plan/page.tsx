@@ -1,6 +1,5 @@
-import { requirePriceStructureAccess, VIEW_PERM } from "@/lib/price-structure-access";
-import { can, refusable } from "@/lib/auth";
-import { AccessRefused } from "@/components/layout/access-refused";
+import { can, requireAuth } from "@/lib/auth";
+import { refusePage } from "@/components/layout/access-refused";
 import { budgetPlansForMonths, getUsdToSarRate, plannedMonths } from "@/db/queries/budget";
 import { committedSetups, versionNameFor } from "@/db/queries/price-structure";
 import { budgetDaysOf, commitBaseOf } from "@/lib/budget-commit";
@@ -30,12 +29,14 @@ async function budgetSide(brand: string) {
 
 /** Plan: volume, mix and ad spend. The open setup and Budget's extra costs are held by the module's layout; this reads what Budget holds. */
 export default async function Page() {
-  const allowed = await refusable(() => requirePriceStructureAccess());
-  if (!allowed) return <AccessRefused page="Pricing" perm={VIEW_PERM} />;
+  const refused = await refusePage("/price-structure/plan", "Pricing · Plan");
+  if (refused) return refused;
+
+  const user = await requireAuth();
   const brand = await getActiveAccountId();
   return (
     <PageShell>
-      <PlanView budget={{ ...(await budgetSide(brand)), brand, canCommit: can(allowed.user, "budget.manage") }} />
+      <PlanView budget={{ ...(await budgetSide(brand)), brand, canCommit: can(user, "budget.manage") }} />
     </PageShell>
   );
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   listAllMappings,
   platformRecordCounts,
@@ -30,12 +31,11 @@ const requiredFieldsFor = (p: Platform) =>
  * one is a code-level change) with each platform's CSV-mapping readiness and
  * how much data it currently holds.
  *
- * This was its own Configuration tab until the 2026-09 IA pass; it is now the
- * header section of the CSV-mapping surface on the Uploads page, directly
+ * The header section of the CSV-mapping surface on the Uploads page, directly
  * above the per-platform header editors it summarises. (The old "Configure CSV
  * mapping" link went with it — it would now point at the same page.)
  */
-export async function PlatformsAdmin() {
+export async function PlatformsAdmin({ action }: { action?: ReactNode }) {
   const [mappings, records] = await Promise.all([
     listAllMappings(),
     platformRecordCounts(),
@@ -51,9 +51,12 @@ export async function PlatformsAdmin() {
 
   return (
     <div className="space-y-4">
-      <p className="text-ink-2 text-sm">
-        A fixed set — adding a network is a code change, not a setting.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-ink-2 text-sm">
+          A fixed set — adding a network is a code change, not a setting.
+        </p>
+        {action}
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {ALL_PLATFORMS.map((p) => {

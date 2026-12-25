@@ -89,7 +89,7 @@ describe("an ads upload with a Currency column", () => {
     expect(res.converted).toEqual({ from: "SAR", rate: 3.77, rows: 2 });
   });
 
-  it("converts at the BRAND's rate (Configuration → Brands), and W005 names it", async () => {
+  it("converts at the BRAND's rate (Admin → Brands), and W005 names it", async () => {
     const res = (await run([`${HEADER},Currency`, line("2026-05-01", "375", "750", ["SAR"])].join("\n"), false, 3.75)) as PipelineSuccess;
     expect(res.ok).toBe(true);
     expect(res.rows[0]).toMatchObject({ spend: 100, conversionValue: 200 });

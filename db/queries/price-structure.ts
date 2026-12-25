@@ -16,6 +16,8 @@ import {
 import { parseUsdToSar } from "@/db/queries/fx";
 import { parseDeliveryRate } from "@/db/queries/delivery-rate";
 import { getActiveAccountId } from "@/lib/tenant";
+import { isolate } from "@/lib/bidi";
+import { notifyRoutes } from "@/db/queries/notifications";
 import { BUSINESS_TZ, todayIso } from "@/lib/date-presets";
 import { versionDataSchema } from "@/price-structure/schema";
 import { FIXED_VAT, type VersionData } from "@/price-structure/engine/types";
@@ -90,9 +92,9 @@ export type StoreFacts = Readonly<Record<string, { name: string; cost: number | 
  * Parse a stored row; null (and a log line) when the document fails the schema.
  * The brand's settings replace the document's on every read (2026-12-05):
  * the USD→SAR rate (`db/queries/fx.ts`) and the delivery rate
- * (`db/queries/delivery-rate.ts`) are set on Configuration → Brands, and VAT
+ * (`db/queries/delivery-rate.ts`) are set on Admin → Brands, and VAT
  * is always Saudi 15% with prices including it — so every version, old ones
- * included, computes at what Configuration says, whatever it stored.
+ * included, computes at what Brands says, whatever it stored.
  */
 function rowOf(r: RawRow, brand: BrandSettings, names: Names = NO_NAMES, store: StoreFacts = {}): VersionRow | null {
   const parsed = versionDataSchema.safeParse(r.data);
@@ -287,6 +289,7 @@ export async function bootstrapVersion(
     if (live) return { version: live, created: false };
     const row = existing[0] ?? (await insertVersion(tx, acct, userId, make()));
     await openLivePeriod(tx, acct, userId, row);
+    await notifyLiveChanged(tx, acct, userId, row, `${isolate(row.name)} is now the live pricing setup`);
     return { version: (await getVersion(acct, row.id, tx))!, created: existing.length === 0 };
   });
 }
@@ -402,6 +405,22 @@ async function openLivePeriod(
   await tx.insert(psLivePeriods).values({ accountId: acct, versionId: row.id, name: row.name, data: row.data, startedAt: now, setBy: userId });
 }
 
+/** Tell whoever the brand routed it to, with the write it describes. */
+async function notifyLiveChanged(
+  tx: Exec,
+  acct: string,
+  userId: string,
+  setup: { id: string; name: string },
+  title: string,
+): Promise<void> {
+  await notifyRoutes(tx, acct, "pricing.live_changed", {
+    title,
+    href: `/price-structure/lab?v=${setup.id}`,
+    actorUserId: userId,
+    entity: { type: "ps_version", id: setup.id },
+  });
+}
+
 /**
  * "Make live". Null when the setup is gone; "moved" when either setup is no
  * longer the one the preview compared; `was` is the setup it replaces.
@@ -447,6 +466,7 @@ export async function applyToLive(
       .returning({ id: psVersions.id });
     if (!row) return null;
     await openLivePeriod(tx, acct, userId, { id, name: before.name, data });
+    await notifyLiveChanged(tx, acct, userId, before, "The live pricing setup was changed");
     await tx.delete(psTrials).where(and(eq(psTrials.userId, userId), eq(psTrials.versionId, id)));
     return getVersion(acct, id, tx);
   });

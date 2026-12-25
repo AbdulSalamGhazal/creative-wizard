@@ -1,5 +1,7 @@
 import Link from "@/components/nav/link";
 import { GitCompare } from "lucide-react";
+import { IfCan } from "@/components/auth/permissions-context";
+import { PAGE_PERMS } from "@/lib/page-gates";
 import { Button } from "@/components/ui/button";
 import { joinCsvText } from "@/lib/csv-params";
 
@@ -46,11 +48,13 @@ export function CompareLink({
   className?: string;
 }) {
   return (
-    <Button asChild variant="outline" size="sm" className={className}>
-      <Link href={compareHref(side, { from, to })}>
-        <GitCompare className="h-3.5 w-3.5" />
-        Compare…
-      </Link>
-    </Button>
+    <IfCan perm={PAGE_PERMS["/compare"]}>
+      <Button asChild variant="outline" size="sm" className={className}>
+        <Link href={compareHref(side, { from, to })}>
+          <GitCompare className="h-3.5 w-3.5" />
+          Compare…
+        </Link>
+      </Button>
+    </IfCan>
   );
 }

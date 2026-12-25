@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_PERMISSIONS, EDITOR_PRESET, type Permission } from "@/lib/permissions";
+import { ALL_PERMISSIONS, EDITOR_PRESET, MEMBER_PAGES, type Permission } from "@/lib/permissions";
 import {
   ADMIN_SCOPE,
   TEAM_REFUSAL,
@@ -28,8 +28,9 @@ const member = (over: Partial<MemberAccess> = {}): MemberAccess => ({
   ...over,
 });
 
-const LEAD = lead(["users.manage", "creative.edit"]);
-const RLEAD = lead(["users.manage", "creative.edit"], [A]);
+// A lead opens the same pages as everyone; what they may change is the question.
+const LEAD = lead([...MEMBER_PAGES, "users.manage", "creative.edit"]);
+const RLEAD = lead([...MEMBER_PAGES, "users.manage", "creative.edit"], [A]);
 const ADMIN_MEMBER = member({ role: "admin", permissions: null });
 
 describe("teamGuard — admins pass everything", () => {

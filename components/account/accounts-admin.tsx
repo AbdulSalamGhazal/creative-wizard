@@ -1,10 +1,23 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Check, Pencil, Plus, X } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { DisabledReason } from "@/components/ui/disabled-reason";
+import { FormError } from "@/components/ui/form-error";
+import { StatusDot } from "@/components/ui/status-dot";
+import { DeleteBrandDialog } from "@/components/account/delete-brand-dialog";
+import { dateTimeLabel, relativeTime } from "@/lib/format";
+import type { BrandActivity } from "@/db/queries/brands";
 import { createAccount, renameAccount } from "@/app/actions/account";
 import Link from "@/components/nav/link";
 import { safeAction } from "@/lib/action-failure";
@@ -31,26 +44,42 @@ interface AccountRow {
   usdToSar: number;
   /** The brand's ONE delivery rate (2026-12-05) — Pricing reads it. */
   deliveryRate: number;
+  activity: BrandActivity;
+}
+
+/** "Start from" holding no brand. */
+const EMPTY = "empty";
+
+/** When something last arrived: a calendar day as it is, a moment as "2h ago". */
+function LastSeen({ at }: { at: string | null }) {
+  if (!at) return <span className="text-ink-3">Never</span>;
+  return (
+    <span className="whitespace-nowrap tabular-nums text-ink-2" title={dateTimeLabel(at)}>
+      {/^\d{4}-\d{2}-\d{2}$/.test(at) ? at : relativeTime(at)}
+    </span>
+  );
 }
 
 /**
- * Brand (account) admin. Create a new brand — it starts completely empty (no
- * creatives / products / angles / performance) — or rename an existing one. The
- * active brand is badged; Switch opens this tab on that brand (the brand is in
- * the URL, 2026-11). Each brand's MARK opens its colour + logo editor
- * (2026-11, `BrandStyleControl`). There is intentionally no delete: a brand owns data
- * and removing it is a destructive operation better done deliberately at the DB.
+ * Every brand the viewer may open. Create one — empty, or from another brand's
+ * settings — rename it, set its look and its two rates, see when its store and
+ * its ads last sent anything, or (admins, 2026-12-25) delete it with
+ * everything in it. Switch opens this same page on that brand.
  */
 export function AccountsAdmin({
   accounts,
   activeId,
+  canDelete,
 }: {
   accounts: AccountRow[];
   activeId: string;
+  canDelete: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
 
   const [newName, setNewName] = useState("");
+  const [from, setFrom] = useState(EMPTY);
+  const [deleting, setDeleting] = useState<AccountRow | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
@@ -60,7 +89,7 @@ export function AccountsAdmin({
     if (!name) return;
     setAddError(null);
     startTransition(async () => {
-      const res = await safeAction(() => createAccount({ name }));
+      const res = await safeAction(() => createAccount({ name, from: from === EMPTY ? null : from }));
       if (!res.ok) {
         // A form's failure shows inline, where the person is looking.
         toastActionFailure(res, "Couldn't create brand", { inline: setAddError });
@@ -69,6 +98,7 @@ export function AccountsAdmin({
       // createAccount revalidated: this page arrived re-rendered in the response.
       toast.success(`Created “${name}”`);
       setNewName("");
+      setFrom(EMPTY);
     });
   };
 
@@ -110,34 +140,50 @@ export function AccountsAdmin({
             e.preventDefault();
             add();
           }}
-          className="flex items-start gap-2"
+          className="flex flex-col gap-2 sm:flex-row sm:items-center"
         >
-          <div className="flex-1">
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="New brand name"
-              maxLength={120}
-            />
+          <Input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="New brand name"
+            aria-label="New brand name"
+            maxLength={120}
+            className="sm:flex-1"
+          />
+          <div className="flex items-center gap-2">
+            <Select value={from} onValueChange={setFrom}>
+              <SelectTrigger aria-label="Start from" className="min-w-0 flex-1 sm:w-52">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={EMPTY}>Start empty</SelectItem>
+                {accounts.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    Start from {a.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <InfoTip label="What a new brand starts with">
+              Starting from a brand copies its column names, rate rules, active window, dollar rate
+              and delivery rate. Never its products, ads or orders.
+            </InfoTip>
           </div>
           <Button type="submit" disabled={isPending || !newName.trim()}>
             <Plus className="w-4 h-4" />
             Create brand
           </Button>
         </form>
-        {addError && <div className="mt-2 rounded-md border border-neg/30 bg-neg/5 px-3 py-2 text-xs text-ink">{addError}</div>}
-        <p className="text-ink-3 text-xs mt-2">
-          A new brand starts empty — its own creatives, products, angles,
-          performance data, CSV mappings, and rate config, fully isolated.
-        </p>
+        <FormError className="mt-2">{addError}</FormError>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full text-xs">
           <thead>
             <tr className="text-left text-label text-ink-2 border-b border-line bg-surface-2/40">
               <th className="font-medium px-3 py-2.5">Brand</th>
-              <th className="font-medium px-3 py-2.5">Slug</th>
+              <th className="font-medium px-3 py-2.5 whitespace-nowrap">Salla · last order</th>
+              <th className="font-medium px-3 py-2.5 whitespace-nowrap">Last ads upload</th>
               <th className="font-medium px-3 py-2.5">
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   USD → SAR
@@ -179,16 +225,33 @@ export function AccountsAdmin({
                         className="h-7 max-w-[240px]"
                       />
                     ) : (
-                      <span className="inline-flex items-center gap-2">
-                        <span className="text-ink">{r.name}</span>
-                        {isActive && (
-                          <Chip tone="brand">Current</Chip>
-                        )}
+                      <span className="flex flex-col items-start gap-0.5">
+                        <span className="inline-flex items-center gap-2 text-ink">
+                          {r.name}
+                          {isActive && <Chip tone="brand">Current</Chip>}
+                        </span>
+                        {/* Its web address, which a rename never changes. */}
+                        <span className="text-ink-2">/{r.slug}</span>
                       </span>
                     )}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-ink-3">{r.slug}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex flex-col gap-0.5">
+                      {r.activity.salla ? (
+                        <StatusDot
+                          color={r.activity.sallaFailed ? "var(--warn)" : "var(--pos)"}
+                          label={r.activity.sallaFailed ? "Last check failed" : "Connected"}
+                        />
+                      ) : (
+                        <span className="whitespace-nowrap text-ink-2">Not connected</span>
+                      )}
+                      <LastSeen at={r.activity.lastOrderAt} />
+                    </div>
+                  </td>
+                  <td className="px-3 py-2">
+                    <LastSeen at={r.activity.lastAdsUploadAt} />
+                  </td>
                   <td className="px-3 py-2">
                     <UsdSarRateControl brandId={r.id} rate={r.usdToSar} />
                   </td>
@@ -225,27 +288,44 @@ export function AccountsAdmin({
                       <span className="inline-flex items-center gap-1">
                         {!isActive && (
                           // The brand is in the URL (2026-11): Switch opens
-                          // this same tab on that brand's Brands page.
+                          // this same page on that brand.
                           <Button
                             asChild
                             variant="ghost"
                             size="xs"
                             className="text-ink-3 hover:text-ink"
                           >
-                            <Link href={`/${r.slug}/admin/catalog?tab=brands`}>Switch</Link>
+                            <Link href={`/${r.slug}/admin/brands`}>Switch</Link>
                           </Button>
                         )}
                         <Button
                           type="button"
                           variant="ghost"
                           size="xs"
+                          aria-label={`Rename ${r.name}`}
+                          title="Rename"
                           onClick={() => beginEdit(r)}
                           disabled={isPending}
                           className="text-ink-3 hover:text-ink"
                         >
                           <Pencil className="w-3 h-3" />
-                          Rename
                         </Button>
+                        {canDelete && (
+                          <DisabledReason disabled={isActive} reason="Open another brand first, then delete this one.">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              aria-label={`Delete ${r.name}`}
+                              title="Delete"
+                              onClick={() => setDeleting(r)}
+                              disabled={isPending || isActive}
+                              className="text-ink-3 hover:bg-neg/10 hover:text-neg"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          </DisabledReason>
+                        )}
                       </span>
                     )}
                   </td>
@@ -255,6 +335,9 @@ export function AccountsAdmin({
           </tbody>
         </table>
       </div>
+      {deleting && (
+        <DeleteBrandDialog key={deleting.id} brand={deleting} onClose={() => setDeleting(null)} />
+      )}
     </div>
   );
 }

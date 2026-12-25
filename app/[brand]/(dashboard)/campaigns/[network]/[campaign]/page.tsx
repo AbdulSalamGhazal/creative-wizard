@@ -27,6 +27,7 @@ import { canvasFocusHref } from "@/lib/canvas";
 import { parseCampaignDetailParams } from "@/validators/campaign";
 import { safeDecodeURIComponent } from "@/lib/url";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { CommentAnchor } from "@/components/comments/comment-anchor-context";
 import { isoDate, int } from "@/lib/format";
@@ -85,6 +86,9 @@ export default async function ParentCampaignPage({
     budget?: string | string[];
   }>;
 }) {
+  const refused = await refusePage("/campaigns", "Campaigns");
+  if (refused) return refused;
+
   const { network, campaign } = await params;
   const sp = await searchParams;
   const parsed = parseCampaignDetailParams(sp);

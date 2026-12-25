@@ -139,7 +139,7 @@ export function runStorePipeline(input: StorePipelineInput): StorePipelineResult
         const wanted =
           field.headers.length > 0
             ? field.headers.map((h) => `\`${h}\``).join(" / ")
-            : "(no accepted headers configured — set one in Configuration → Store fields)";
+            : "(no accepted headers configured — set one in Uploads and fields → Order fields)";
         missing.push(
           err(
             "S010",

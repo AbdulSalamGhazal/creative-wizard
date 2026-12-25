@@ -143,7 +143,7 @@ export interface PipelineInput extends ParseInput {
    */
   campaignBudgetLevels?: BudgetLevels;
   /**
-   * The brand's USD→SAR rate (`db/queries/fx.ts`, set on Configuration →
+   * The brand's USD→SAR rate (`db/queries/fx.ts`, set on Admin →
    * Brands): what an SAR row's money fields are divided by (csv/currency.ts).
    */
   sarPerUsd: number;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { can, grantedPermissions } from "@/lib/auth";
-import { EDITOR_PRESET } from "@/lib/permissions";
+import { EDITOR_PRESET, VIEWER_PRESET } from "@/lib/permissions";
 
 /** Minimal user shape `can()` reads. */
 const user = (role: "admin" | "editor" | "viewer", permissions: string[] | null) => ({
@@ -22,10 +22,12 @@ describe("can()", () => {
     expect(can(u, "users.manage")).toBe(false);
   });
 
-  it("viewer with NULL is denied everything", () => {
+  it("viewer with NULL can change nothing, and opens the pages", () => {
     const u = user("viewer", null);
     expect(can(u, "creative.create")).toBe(false);
     expect(can(u, "record.exclude")).toBe(false);
+    expect(can(u, "open.budget_plan")).toBe(true);
+    expect(can(u, "open.price_lab")).toBe(false);
   });
 
   it("an explicit set grants exactly what it lists", () => {
@@ -46,7 +48,7 @@ describe("can()", () => {
     expect(grantedPermissions(user("editor", null)).sort()).toEqual(
       [...EDITOR_PRESET].sort(),
     );
-    expect(grantedPermissions(user("viewer", null))).toEqual([]);
+    expect(grantedPermissions(user("viewer", null))).toEqual([...VIEWER_PRESET]);
     expect(grantedPermissions(user("editor", ["upload.import"]))).toEqual([
       "upload.import",
     ]);

@@ -1,6 +1,7 @@
 import { auth, can } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { todayIso } from "@/lib/date-presets";
 // Month 01-12 only — `2026-13` must fall back to the current month, not
@@ -34,6 +35,9 @@ export default async function BudgetPlanPage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
+  const refused = await refusePage("/budget/plan", "Budget · Plan");
+  if (refused) return refused;
+
   const sp = await searchParams;
   const today = todayIso();
   const month = resolveBudgetMonth(sp.month, today);

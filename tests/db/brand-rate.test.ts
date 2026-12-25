@@ -53,7 +53,7 @@ beforeEach(async () => {
   await db.update(accounts).set({ usdToSarRate: "3.7700", deliveryRate: "0.8500" });
 });
 
-describe("setUsdToSarRate (Configuration → Brands)", () => {
+describe("setUsdToSarRate (Admin → Brands)", () => {
   it("sets the named brand's rate, leaves the other alone, and audits before → after", async () => {
     expect(await setUsdToSarRate({ id: ACCOUNT_B, rate: 3.75 })).toEqual({ ok: true });
     expect(await brandUsdToSar(ACCOUNT_B)).toBe(3.75);

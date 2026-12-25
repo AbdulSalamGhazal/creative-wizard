@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_PERMISSIONS } from "@/lib/permissions";
+import { ALL_PERMISSIONS, VIEWER_PRESET } from "@/lib/permissions";
 import { ANALYZERS_CHILDREN, NAV_ITEMS, NAV_SECTIONS } from "@/components/layout/nav-items";
 import {
   formatKeys,
@@ -63,7 +63,7 @@ describe("the keyboard shortcut map (user-approved 2026-11-22)", () => {
   });
 
   it("a page the viewer can't see has no shortcut", () => {
-    const viewer = shortcutGroups([]);
+    const viewer = shortcutGroups(VIEWER_PRESET);
     const keys = viewer.flatMap((g) => g.entries.map((e) => `${g.leader}${e.key}`));
     expect(keys).toContain("bp");
     expect(keys).not.toContain("am");

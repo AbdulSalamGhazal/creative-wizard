@@ -3,15 +3,9 @@ import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageShell } from "@/components/layout/page-shell";
-import { PERMISSION_GROUPS, type Permission } from "@/lib/permissions";
-
-/** A permission's catalog label — the words the Team page shows for it. */
-export function permissionLabel(perm: Permission): string {
-  for (const g of PERMISSION_GROUPS) {
-    for (const p of g.perms) if (p.key === perm) return p.label;
-  }
-  return perm;
-}
+import { auth, can } from "@/lib/auth";
+import { PAGE_PERMS, firstOpenPage, passes, type Gate, type PageRoute } from "@/lib/page-gates";
+import { permissionLabel, type Permission } from "@/lib/permissions";
 
 /**
  * THE page-level refusal (R-011, 2026-11-07): a member without the grant who
@@ -22,9 +16,11 @@ export function permissionLabel(perm: Permission): string {
  * keep throwing (the action-failure toast is their channel).
  *
  * `perm` names the one grant to ask for; a page any of several grants opens
- * (Configuration) passes none and the hint stays general.
+ * (Ads settings) passes none and the hint stays general.
  */
-export function AccessRefused({ page, perm }: { page: string; perm?: Permission }) {
+export async function AccessRefused({ page, perm }: { page: string; perm?: Permission }) {
+  const user = await auth();
+  const open = user ? firstOpenPage((p) => can(user, p)) : "/notifications";
   return (
     <PageShell>
       <EmptyState
@@ -38,10 +34,26 @@ export function AccessRefused({ page, perm }: { page: string; perm?: Permission 
         }
         action={
           <Button asChild size="sm" variant="outline">
-            <Link href="/">Go to Dashboard</Link>
+            <Link href={open}>Go to a page you can open</Link>
           </Button>
         }
       />
     </PageShell>
   );
+}
+
+/**
+ * The check at the top of every module page (2026-12-25): null when the viewer
+ * may open `route`, else the refusal to return — BEFORE any query, so a closed
+ * page never reads what it won't show. A page beside the menu (the upload
+ * pages) passes its own `gate`.
+ */
+export async function refusePage(
+  route: PageRoute,
+  page: string,
+  gate: Gate = PAGE_PERMS[route],
+): Promise<React.ReactElement | null> {
+  const user = await auth();
+  if (user && passes(gate, (p) => can(user, p))) return null;
+  return <AccessRefused page={page} perm={PAGE_PERMS[route]} />;
 }

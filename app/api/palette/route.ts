@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { auth, can } from "@/lib/auth";
+import { PAGE_PERMS } from "@/lib/page-gates";
 import { listCreativeOptions } from "@/db/queries/creatives";
 import { listPaletteCampaigns } from "@/db/queries/campaign";
 import { listPaletteParentCampaigns } from "@/db/queries/parent-campaign";
@@ -24,10 +25,13 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   // `campaigns` are the AD SETS (the key predates the two levels);
   // `parentCampaigns` the CAMPAIGNS above them (2026-11).
+  // A name leads to its page: closed page, no names.
+  const library = can(user, PAGE_PERMS["/library"]);
+  const portfolio = can(user, PAGE_PERMS["/campaigns"]);
   const [creatives, campaigns, parentCampaigns, views] = await Promise.all([
-    listCreativeOptions({ limit: 500 }),
-    listPaletteCampaigns(500),
-    listPaletteParentCampaigns(500),
+    library ? listCreativeOptions({ limit: 500 }) : [],
+    portfolio ? listPaletteCampaigns(500) : [],
+    portfolio ? listPaletteParentCampaigns(500) : [],
     listSavedViewOptions(user.id),
   ]);
   return NextResponse.json(

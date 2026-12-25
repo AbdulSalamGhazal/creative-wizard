@@ -7,6 +7,14 @@ export const setActiveAccountSchema = z.object({
 
 export const createAccountSchema = z.object({
   name: z.string().trim().min(1, "Brand name is required").max(120, "Too long"),
+  /** Start from this brand's settings; null = empty. */
+  from: z.string().uuid().nullish(),
+});
+
+/** Deleting a brand: the name is typed again, and checked again here. */
+export const deleteAccountSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(1),
 });
 
 export const renameAccountSchema = z.object({
@@ -25,7 +33,7 @@ export const setStatusWindowSchema = z.object({
 });
 
 /**
- * The brand's ONE USD→SAR rate (Configuration → Brands, 2026-12-05):
+ * The brand's ONE USD→SAR rate (Admin → Brands, 2026-12-05):
  * a real positive number, capped at 100 (fat-finger guard). It is stored at
  * four decimals, so anything that rounds to 0 there is refused — a stored 0
  * would silently read as the 3.77 default (audit, 2026-12-05).
@@ -41,7 +49,7 @@ export const setUsdToSarRateSchema = z.object({
 });
 
 /**
- * The brand's ONE delivery rate (Configuration → Brands, 2026-12-05): the
+ * The brand's ONE delivery rate (Admin → Brands, 2026-12-05): the
  * share of placed orders that end delivered, as a fraction 0.01–1 (the
  * control sends the percent ÷ 100).
  */
@@ -54,7 +62,7 @@ export const setDeliveryRateSchema = z.object({
     .max(1, "The delivery rate must be at most 100%"),
 });
 
-/** A brand's swatch (Configuration → Brands, 2026-11). */
+/** A brand's swatch (Admin → Brands, 2026-11). */
 export const setBrandColorSchema = z.object({
   id: z.string().uuid(),
   color: z.enum(brandColorEnum),

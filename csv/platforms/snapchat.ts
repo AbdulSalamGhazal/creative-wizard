@@ -1,6 +1,6 @@
 /**
  * Snapchat Ads CSV adapter.
- * **Placeholder headers** — admins can re-map them in Configuration → CSV mapping.
+ * **Placeholder headers** — admins can re-map them in Ads settings → Column names.
  */
 import type { InternalField, PlatformAdapter } from "@/csv/platforms/types";
 
@@ -35,7 +35,7 @@ export const snapchatAdapter: PlatformAdapter = {
     conversions: ["Total Conversions", "Conversions"],
     conversion_value: ["Total Conversion Value", "Conversion value"],
     landing_page_views: ["Landing page views", "Page views"],
-    // No built-in defaults — mapped only via Configuration → CSV mapping.
+    // No built-in defaults — mapped only via Ads settings → Column names.
     add_to_cart: [],
     add_payment: [],
     video_views_2s: ["2s Video Views", "Video Views 2s"],
@@ -44,7 +44,7 @@ export const snapchatAdapter: PlatformAdapter = {
     video_views_75: ["Video Views 75%", "75% Video Views"],
     video_views_100: ["Video Views 100%", "100% Video Views"],
     // Budgets (2026-12) — ASSUMED export names; a brand fixes them in
-    // Configuration → CSV mapping.
+    // Ads settings → Column names.
     adset_budget: ["Daily Budget", "Ad Squad Daily Budget", "Ad Squad Budget"],
     campaign_budget: ["Campaign Daily Budget", "Campaign Budget"],
     // Optional: blank/absent = USD; SAR converts (csv/currency.ts).

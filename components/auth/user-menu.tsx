@@ -212,7 +212,7 @@ export function UserMenu({ user, toastScope }: Props) {
           <DropdownMenuItem asChild>
             <Link href="/account/api">
               <Plug className="w-3.5 h-3.5" />
-              API access
+              Connect your AI
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem

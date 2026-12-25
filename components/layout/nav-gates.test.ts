@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { NAV_ITEMS, visibleNavItems } from "@/components/layout/nav-items";
+import { NAV_ITEMS, visibleNavItems, type NavItem } from "@/components/layout/nav-items";
 import {
   ALL_PERMISSIONS,
   EDITOR_PRESET,
@@ -11,10 +11,10 @@ import {
 import {
   ADS_SETTINGS_TABS,
   AUDIT_GATE,
-  CONFIGURATION_TABS,
+  BRANDS_GATE,
   LANDING_PAGES_TABS,
   NAV_ROUTE_GATES,
-  PRICE_STRUCTURE_PERMS,
+  PAGE_PERMS,
   PRICE_STRUCTURE_ROUTES,
   TEAM_GATE,
   UPLOAD_ORDERS_ACTIONS,
@@ -31,8 +31,12 @@ import {
 
 const ROOT = process.cwd();
 const src = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
+/** Every page the menu can offer: an item, or a hub's children. */
+const NAV_PAGES: ReadonlyArray<Pick<NavItem, "href" | "perms">> = NAV_ITEMS.flatMap(
+  (i): ReadonlyArray<Pick<NavItem, "href" | "perms">> => i.children ?? [i],
+);
 const navFor = (perms: readonly string[]) =>
-  new Set(visibleNavItems(perms).map((i) => i.href));
+  new Set(visibleNavItems(perms).flatMap((i) => (i.children ?? [i]).map((c) => c.href)));
 
 /** What a holder of `perms` can open or act on, per gated route — read from
  *  the gates the PAGES themselves filter with. */
@@ -40,23 +44,18 @@ function pageAccess(perms: readonly string[]): Record<string, boolean> {
   const set = new Set(perms);
   const has = (p: Permission) => set.has(p);
   return {
-    "/admin/catalog": CONFIGURATION_TABS.some((t) => passes(t.perm, has)),
+    "/admin/brands": has(BRANDS_GATE),
     "/ads-settings": ADS_SETTINGS_TABS.some((t) => passes(t.perm, has)),
     "/admin/users": has(TEAM_GATE),
     "/admin/audit": has(AUDIT_GATE),
-    // Pricing: one gate for every entry.
-    ...Object.fromEntries(
-      PRICE_STRUCTURE_ROUTES.map((r) => [
-        r,
-        PRICE_STRUCTURE_PERMS.some(has),
-      ]),
-    ),
+    // Every module page: its own grant.
+    ...Object.fromEntries(Object.entries(PAGE_PERMS).map(([route, perm]) => [route, has(perm)])),
   };
 }
 
 describe("every gated nav item reads its page's gates", () => {
   it("a gated item's perms ARE its route's derived gate", () => {
-    for (const item of NAV_ITEMS.filter((i) => i.perms)) {
+    for (const item of NAV_PAGES) {
       const gate = NAV_ROUTE_GATES[item.href as keyof typeof NAV_ROUTE_GATES];
       expect(gate, `${item.href} has perms but no NAV_ROUTE_GATES entry`).toBeDefined();
       expect([...item.perms!].sort()).toEqual([...gate].sort());
@@ -68,19 +67,17 @@ describe("every gated nav item reads its page's gates", () => {
   });
 
   it("each page filters with the same table the nav derives from", () => {
-    expect(src("app/[brand]/(dashboard)/admin/catalog/page.tsx")).toContain("CONFIGURATION_TABS");
+    expect(src("app/[brand]/(dashboard)/admin/brands/page.tsx")).toContain("can(user, BRANDS_GATE)");
+    expect(src("app/[brand]/(dashboard)/notifications/page.tsx")).toContain("can(user, ROUTING_GATE)");
     expect(src("app/[brand]/(dashboard)/library/page.tsx")).toContain("LIBRARY_TABS");
     expect(src("app/[brand]/(dashboard)/ads-settings/page.tsx")).toContain("ADS_SETTINGS_TABS");
     expect(src("app/[brand]/(dashboard)/landing-pages/page.tsx")).toContain("LANDING_PAGES_TABS");
     expect(src("app/[brand]/(dashboard)/store/uploads/page.tsx")).toContain("UPLOAD_ORDERS_TABS");
     expect(src("app/[brand]/(dashboard)/admin/users/page.tsx")).toContain("requirePermission(TEAM_GATE)");
     expect(src("app/[brand]/(dashboard)/admin/audit/page.tsx")).toContain("requirePermission(AUDIT_GATE)");
-    // The module's layout gates every page under it, and each page re-checks.
+    // The module's layout needs any of its pages; each page checks its own.
     expect(src("app/[brand]/(dashboard)/price-structure/layout.tsx")).toContain("requirePriceStructureAccess()");
-    for (const route of PRICE_STRUCTURE_ROUTES) {
-      const dir = route === "/price-structure/lab" ? `${route}/[[...path]]` : route;
-      expect(src(`app/[brand]/(dashboard)${dir}/page.tsx`), route).toContain("requirePriceStructureAccess()");
-    }
+    expect(PRICE_STRUCTURE_ROUTES).toHaveLength(3);
   });
 
   it("every permission an upload page checks is in its nav gate", () => {
@@ -140,24 +137,63 @@ describe("the five people the brief names", () => {
   it("only record.exclude: Ads settings (its Exclusions tab), nothing else gated", () => {
     const nav = navFor(["record.exclude"]);
     expect(nav.has("/ads-settings")).toBe(true);
-    expect(nav.has("/admin/catalog")).toBe(false);
+    expect(nav.has("/admin/brands")).toBe(false);
     expect(nav.has("/admin/users")).toBe(false);
   });
-  it("only catalog.products: NO Configuration (its tab lives on the Library now)", () => {
+  it("only catalog.products: no Admin page (its page lives in the Library)", () => {
     const nav = navFor(["catalog.products"]);
-    expect(nav.has("/admin/catalog")).toBe(false);
-    expect(nav.has("/library")).toBe(true);
+    expect(nav.has("/admin/brands")).toBe(false);
+    expect(nav.has("/library")).toBe(false);
   });
-  it("editor: Ads settings (Exclusions); Configuration holds nothing of theirs", () => {
+  it("editor: Ads settings (Exclusions); Brands is not theirs", () => {
     const nav = navFor(EDITOR_PRESET);
     expect(nav.has("/ads-settings")).toBe(true);
-    expect(nav.has("/admin/catalog")).toBe(false);
+    expect(nav.has("/admin/brands")).toBe(false);
   });
-  it("viewer: no gated item", () => {
+  it("viewer: every page but Pricing's, no settings and no Admin", () => {
     const nav = navFor(VIEWER_PRESET);
-    for (const route of Object.keys(NAV_ROUTE_GATES)) expect(nav.has(route)).toBe(false);
+    for (const [route, perm] of Object.entries(PAGE_PERMS)) {
+      expect(nav.has(route), route).toBe(!perm.startsWith("open.price_"));
+    }
+    for (const route of ["/ads-settings", "/admin/brands", "/admin/users", "/admin/audit"]) {
+      expect(nav.has(route)).toBe(false);
+    }
   });
   it("admin: everything", () => {
-    expect(navFor(ALL_PERMISSIONS).size).toBe(NAV_ITEMS.length);
+    expect(navFor(ALL_PERMISSIONS).size).toBe(NAV_PAGES.length);
   });
+});
+
+describe("every page checks who may open it, before it reads anything (2026-12-25)", () => {
+  const DIR = "app/[brand]/(dashboard)";
+  const pages = (readdirSync(path.join(ROOT, DIR), { recursive: true }) as string[])
+    .filter((f) => f.endsWith("page.tsx"))
+    .map((f) => ({ file: f, body: src(`${DIR}/${f}`) }));
+  // Everyone's own pages, and the ones whose tabs or grant decide (above).
+  const OTHER = [
+    "account/api/page.tsx",
+    "activity/page.tsx",
+    "notifications/page.tsx",
+    "ads-settings/page.tsx",
+    "admin/brands/page.tsx",
+    "admin/users/page.tsx",
+    "admin/audit/page.tsx",
+    "uploads/new/page.tsx",
+    "store/uploads/new/page.tsx",
+    "page.tsx", // the brand's front door: sends you to the first page you can open
+  ];
+  const renders = pages.filter((p) => /return \(\s*<|return <[A-Z]/.test(p.body.slice(p.body.search(/export default/))));
+  it("finds the pages", () => expect(renders.length).toBeGreaterThan(30));
+  for (const { file, body } of renders.filter((p) => !OTHER.includes(p.file))) {
+    it(file, () => {
+      const fn = body.slice(body.search(/export default async function/));
+      const first = fn.search(/\bawait\b/);
+      expect(fn.slice(first)).toMatch(/^await refusePage\(\s*"/);
+      const route = /refusePage\(\s*"([^"]+)"/.exec(fn)![1]!;
+      expect(Object.keys(PAGE_PERMS)).toContain(route);
+      // A page under a module's address uses that page's grant, not a neighbour's.
+      const at = `/${file.replace(/\/?page\.tsx$/, "")}`;
+      if (!/^\/(ad-sets|uploads|store\/uploads)/.test(at)) expect(at.startsWith(route), `${at} vs ${route}`).toBe(true);
+    });
+  }
 });

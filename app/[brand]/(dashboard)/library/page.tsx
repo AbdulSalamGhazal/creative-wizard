@@ -17,6 +17,7 @@ import { LibraryFilterBar } from "@/components/creative/library-filter-bar";
 import { LibraryCoverageStrip } from "@/components/creative/library-coverage-strip";
 import { libraryCoverage } from "@/lib/library-coverage";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { CreativeGrid } from "@/components/creative/creative-grid";
 import { CreativeTable } from "@/components/creative/creative-table";
 import { CreativeStatusSummary } from "@/components/creative/creative-status-summary";
@@ -47,6 +48,9 @@ export default async function CreativesPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/library", "Library");
+  if (refused) return refused;
+
   const params = await searchParams;
   const user = await requireAuth();
 

@@ -1,3 +1,4 @@
+import { UPLOADS_GATE } from "@/lib/page-gates";
 import { brandRedirect } from "@/lib/brand-redirect";
 import Link from "@/components/nav/link";
 import { Plus, Upload as UploadIcon } from "lucide-react";
@@ -20,6 +21,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { batchRowsUpdatedSince } from "@/db/queries/performance";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 
 // Always fetch fresh — this page reflects newly-committed batches.
@@ -37,6 +39,9 @@ export default async function UploadsPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
+  const refused = await refusePage("/summary", "Upload ads", UPLOADS_GATE);
+  if (refused) return refused;
+
   const currentUser = await auth();
   const canImport = currentUser ? can(currentUser, "upload.import") : false;
   const canRollback = currentUser ? can(currentUser, "upload.rollback") : false;

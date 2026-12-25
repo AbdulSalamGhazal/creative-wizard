@@ -1,6 +1,7 @@
 import {
   ALL_PERMISSIONS,
   EDITOR_PRESET,
+  VIEWER_PRESET,
   isPermission,
   presetPermissions,
   type RoleTier,
@@ -13,7 +14,7 @@ import {
  *
  * `admin` is a tier, never inferred from a checked set; below admin a NULL
  * set IS the tier's preset, and an explicit set is classified by what it
- * holds: exactly the editor preset → Editor, nothing → Viewer, else Custom.
+ * holds: exactly the editor preset → Editor, exactly the viewer's → Viewer, else Custom.
  */
 export type AccessPreset = RoleTier | "custom";
 
@@ -27,9 +28,9 @@ export const PRESET_LABEL: Record<AccessPreset, string> = {
 /** The access selector's longer wording — what each preset means. */
 export const PRESET_DESCRIPTION: Record<AccessPreset, string> = {
   admin: "Full access — every permission, every brand",
-  editor: "Standard access — creatives, campaigns, uploads",
-  viewer: "Read only",
-  custom: "A hand-picked set of permissions",
+  editor: "Every page except Pricing; edits creatives, campaigns, uploads and budgets",
+  viewer: "Every page except Pricing; changes nothing",
+  custom: "You pick the pages and what they can change",
 };
 
 function setEquals(a: ReadonlySet<string>, b: readonly string[]): boolean {
@@ -39,7 +40,7 @@ function setEquals(a: ReadonlySet<string>, b: readonly string[]): boolean {
 /** Which preset a CHECKED set is (never admin — that is chosen, not inferred). */
 export function classifyChecked(checked: ReadonlySet<string>): Exclude<AccessPreset, "admin"> {
   if (setEquals(checked, EDITOR_PRESET)) return "editor";
-  if (checked.size === 0) return "viewer";
+  if (setEquals(checked, VIEWER_PRESET)) return "viewer";
   return "custom";
 }
 

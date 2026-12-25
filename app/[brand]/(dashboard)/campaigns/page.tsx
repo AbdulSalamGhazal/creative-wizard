@@ -37,6 +37,7 @@ import { PortfolioTable } from "@/components/portfolio/portfolio-table";
 // invisible to typecheck and to `next build`).
 import { PORTFOLIO_LEVELS } from "@/components/portfolio/portfolio-columns";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { FilterBarSkeleton } from "@/components/layout/page-skeletons";
 import { pickFirst } from "@/lib/url";
@@ -67,6 +68,9 @@ export default async function CampaignsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/campaigns", "Campaigns");
+  if (refused) return refused;
+
   const params = await searchParams;
   const user = await requireAuth();
   const level = PORTFOLIO_LEVELS.campaign;

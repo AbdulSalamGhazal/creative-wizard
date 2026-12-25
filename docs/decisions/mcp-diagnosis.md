@@ -79,6 +79,15 @@
   instructions are otherwise unchanged). Never add a tool whose rows could be
   read as either level.
 
+- **A member's AI reads only the pages they can open (2026-12-25).** Every tool
+  names its page in `TOOL_GATES` (lib/mcp/tool-gates.ts); a refusal names the
+  permission to ask for, and `get_store` drops the parts of a Store page the
+  member can't open (`storeParts`). A tool with no entry is refused, and the
+  test fails first.
+- **"Connect your AI" lists what the AI can read from `AI_TOPICS`
+  (lib/mcp/topics.ts)**, in the menu's words with a question to try, cut to the
+  member's own pages. A new tool joins a topic or `topics.test.ts` fails.
+
 ## History and rationale
 
 *Moved verbatim from CLAUDE.md (2026-10). Line references are to the file

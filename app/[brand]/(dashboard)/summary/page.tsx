@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { SummaryFilterBar } from "@/components/summary/summary-filter-bar";
 import { SummaryTable } from "@/components/summary/summary-table";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { pickFirst } from "@/lib/url";
 import { AdDataGate } from "@/components/ui/no-ad-data-state";
@@ -54,6 +55,9 @@ export default async function SummaryPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/summary", "Ads");
+  if (refused) return refused;
+
   const params = await searchParams;
   const user = await requireAuth();
 

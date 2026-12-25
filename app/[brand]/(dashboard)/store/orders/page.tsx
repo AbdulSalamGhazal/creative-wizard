@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { NAV_ROUTE_GATES } from "@/lib/page-gates";
 import { auth, can } from "@/lib/auth";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   brandHasStoreOrders,
@@ -43,6 +44,9 @@ export default async function StoreOrdersPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/store/orders", "Store · Orders");
+  if (refused) return refused;
+
   const user = await auth();
   const canUpload = user ? can(user, "store.upload") : false;
   // The Upload button opens to whoever the page has something for — the people

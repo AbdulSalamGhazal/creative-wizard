@@ -22,6 +22,9 @@ import { PRESET_LABEL, presetOf } from "@/lib/team-presets";
 import { teamGuard, type ManagerScope } from "@/lib/team-guard";
 import type { MemberDialog, TeamMember } from "@/lib/team-member";
 import { Chip } from "@/components/ui/chip";
+import Link from "@/components/nav/link";
+import { IfCan } from "@/components/auth/permissions-context";
+import { AUDIT_GATE } from "@/lib/page-gates";
 
 /**
  * One member, in full (D4, 2026-11-06): the drawer a row opens. Header =
@@ -142,6 +145,14 @@ export function MemberDrawer({
                   <dt className="text-ink-3">Joined</dt>
                   <dd className="text-right tabular-nums text-ink-2">{isoDate(member.createdAt)}</dd>
                 </dl>
+                <IfCan perm={AUDIT_GATE}>
+                  <Link
+                    href={`/admin/audit?actor=${member.id}`}
+                    className="inline-block pt-1 text-xs text-brand underline-offset-2 hover:underline"
+                  >
+                    What they did
+                  </Link>
+                </IfCan>
                 {(can.password || can.sessions) && (
                   <div className="flex flex-wrap gap-2 pt-1">
                     {can.password && (

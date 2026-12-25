@@ -198,9 +198,7 @@
   where they are. `listActivity` (db/queries/activity.ts) is brand-scoped
   like every comment read, with ONE subtraction: a `view` comment on a page
   whose PAGE refuses the viewer is left out — `refusedRoutes`
-  (lib/page-gates.ts: the three pages that `notFound()` / `requirePermission`,
-  Configuration · Team · Audit), never `NAV_ROUTE_GATES`, which answers the
-  SIDEBAR's question and would hide the upload pages every member can open.
+  (lib/page-gates.ts; since 2026-12-25 every page has its own permission).
   Deleted comments never appear (the thread is the only surface that keeps a
   deleted row's place); a comment whose thing is gone — a hard-deleted
   creative, ad set or campaign, a page the nav retired — stays listed under
@@ -290,6 +288,22 @@
   (`resolveAnchorPath(…, tx)`). Production's pool is ONE connection, so a `db`
   query inside `db.transaction` waits forever; the DB suite runs at
   `DB_POOL_MAX=1` to catch it.
+
+- **Who is told is one table on the Notifications page (2026-12-25):** events
+  by people, one tick each, saved as it is ticked (`setNotificationRoute`,
+  `notify.manage`, `/notifications?view=who`; Configuration's tab redirects).
+  A person who can't open the event's page (`EVENT_TYPES[].page`) can't be
+  ticked, and `createNotifications` drops a recipient whose link is closed to
+  them, so a notification never leads to a refusal.
+- **A new brand tells its admins about `DEFAULT_ROUTED_EVENTS`** (undone
+  uploads, budget plans, the live pricing setup); the three brands that existed
+  were given the same by migration. Everything else stays silent by default.
+- **Pricing tells twice, never the same thing twice (2026-12-25):**
+  `pricing.live_changed` when the live setup changes, `pricing.committed` when
+  its plan goes to Budget. The Budget save inside a commit skips anyone already
+  told (`unlessTold`).
+- The page's category chips are the categories something really produces
+  (`PRODUCED_CATEGORIES`); "Alerts" and "Reminders" were always empty.
 
 ## History and rationale
 

@@ -31,3 +31,8 @@ export function useCan(perm: Permission): boolean {
   return useContext(PermissionsContext).has(perm);
 }
 
+
+/** Renders `children` only for a holder of `perm` — for a server component's link. */
+export function IfCan({ perm, children }: { perm: Permission; children: React.ReactNode }) {
+  return useCan(perm) ? children : null;
+}

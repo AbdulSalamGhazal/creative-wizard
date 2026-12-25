@@ -1,6 +1,5 @@
-import { requirePriceStructureAccess, VIEW_PERM } from "@/lib/price-structure-access";
-import { refusable } from "@/lib/auth";
-import { AccessRefused } from "@/components/layout/access-refused";
+import { requirePriceStructureAccess } from "@/lib/price-structure-access";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageShell } from "@/components/layout/page-shell";
 import Link from "@/components/nav/link";
@@ -24,8 +23,10 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
  * day's own live setup — not against the setup open in the Lab.
  */
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
-  const me = await refusable(() => requirePriceStructureAccess());
-  if (!me) return <AccessRefused page="Pricing" perm={VIEW_PERM} />;
+  const refused = await refusePage("/price-structure/results", "Pricing · Results");
+  if (refused) return refused;
+
+  const { access } = await requirePriceStructureAccess();
   const sp = await searchParams;
   const f = resultsParamsSchema.parse({ from: pick(sp.from), to: pick(sp.to), against: pick(sp.against) });
   // URL → the user's saved range → last 30 days.
@@ -34,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   return (
     <PageShell>
       {results ? (
-        <ResultsView model={results.model} from={f.from ?? null} to={f.to ?? null} resolvedRange={range} canEdit={me.access.edit} />
+        <ResultsView model={results.model} from={f.from ?? null} to={f.to ?? null} resolvedRange={range} canEdit={access.edit} />
       ) : (
         <>
           <PageHeader eyebrow="Pricing" title="Results" />

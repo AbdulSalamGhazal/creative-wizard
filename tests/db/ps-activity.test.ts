@@ -97,7 +97,7 @@ describe("autosaves become one line per person per section per sitting", () => {
     // The tab still holds the old rates; the brand has moved on.
     const stale = structuredClone(v.data);
     stale.settings = { ...stale.settings, usdToSar: stale.settings.usdToSar + 0.05, deliveryRate: 0.5 };
-    grants = new Set(["price_structure.edit"]);
+    grants = new Set(["open.price_lab", "price_structure.edit"]);
     const res = await saveVersion({ id: v.id, revision: v.revision, name: "Renamed", notes: v.notes, data: stale });
     expect(res.ok).toBe(true);
     expect((await editLines(v.id)).map((r) => (r.meta as { sections: string[] }).sections)).toEqual([["name"]]);
@@ -111,7 +111,7 @@ describe("a version's thread is the module's members' only", () => {
     const refused = await createComment({ anchorType: "ps_version", anchorId: v.id, body: "Outside" });
     expect(refused.ok).toBe(false);
 
-    grants = new Set(["price_structure.view"]);
+    grants = new Set(["open.price_lab"]);
     const ok = await createComment({ anchorType: "ps_version", anchorId: v.id, body: "Looks right" });
     expect(ok.ok).toBe(true);
   });

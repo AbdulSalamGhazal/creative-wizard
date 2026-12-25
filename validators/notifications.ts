@@ -21,8 +21,9 @@ export const notificationIdsSchema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(BELL_UNREAD_CAP),
 });
 
-/** One event's recipient set — a full replace, so an empty list is valid. */
-export const saveRoutesSchema = z.object({
+/** One tick of "Who is told": this person, this event, on or off. */
+export const setRouteSchema = z.object({
   eventType: eventTypeSchema,
-  userIds: z.array(z.string().uuid()).max(200),
+  userId: z.string().uuid(),
+  on: z.boolean(),
 });

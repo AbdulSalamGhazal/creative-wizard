@@ -4,7 +4,7 @@ import { ACCOUNT_A } from "./config";
 /**
  * A notification about a thread reaches only someone that thread's page lets
  * in (2026-11-07): a Price Structure version's replies, follow-ups and
- * reactions skip a brand member who holds none of the module's grants.
+ * reactions skip a brand member who can open none of the module's pages.
  * The REAL `can` — permissions come from the users' rows.
  */
 vi.mock("@/lib/tenant", () => ({
@@ -24,8 +24,8 @@ const WITHOUT = "11111111-1111-1111-1111-1111111111c2";
 beforeEach(async () => {
   await resetAndSeed();
   await db.insert(users).values([
-    { id: WITH, email: "with@test.local", name: "With", role: "editor", permissions: ["price_structure.view"] },
-    { id: WITHOUT, email: "without@test.local", name: "Without", role: "editor", permissions: ["creative.edit"] },
+    { id: WITH, email: "with@test.local", name: "With", role: "editor", permissions: ["open.price_lab", "open.library"] },
+    { id: WITHOUT, email: "without@test.local", name: "Without", role: "editor", permissions: ["open.library"] },
   ]);
   await db.insert(userAccounts).values([
     { userId: WITH, accountId: ACCOUNT_A },
@@ -53,7 +53,7 @@ describe("notifications follow the thread's page access", () => {
     expect(rows.map((r) => r.recipientUserId)).toEqual([WITH]);
   });
 
-  it("any other thread is unaffected", async () => {
+  it("a thread whose page opens to both reaches both", async () => {
     const n = await db.transaction((tx) =>
       createNotifications(tx, [reply(WITH, "creative"), reply(WITHOUT, "creative")]),
     );

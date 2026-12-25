@@ -5,7 +5,7 @@ import { accounts } from "@/db/schema";
 /**
  * THE brand's USD→SAR rate (2026-12-05, user rule: one rate, set in ONE
  * place). It lives on the brand (`accounts.usd_to_sar_rate`) and is edited
- * only on Configuration → Brands. Budget, every Pricing version, SAR ad
+ * only on Admin → Brands. Budget, every Pricing version, SAR ad
  * uploads and the MCP read it from here — nothing else stores or hard-codes a
  * rate. 3.77 is the default the column carries.
  */

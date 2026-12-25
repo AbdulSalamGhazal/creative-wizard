@@ -83,7 +83,7 @@ export function ConsentForm({
         <li>• Limited to your brands and your permissions.</li>
         <li>
           • You can disconnect it any time on{" "}
-          <span className="text-ink">Account → API access</span>.
+          <span className="text-ink">Account → Connect your AI</span>.
         </li>
       </ul>
 

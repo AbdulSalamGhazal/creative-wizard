@@ -67,7 +67,7 @@ function OpenOrders({ store }: { store: ResultsModel["store"] }) {
     <SectionCard
       title="Open orders"
       subtitle={`Held to ${pct1(store.deliveryRate)} delivered`}
-      info="Each order day is held to the brand's delivery rate (Configuration → Brands), counted in orders. The orders it has already lost count toward it; only the rest is expected to fail, spread evenly over the day's open orders."
+      info="Each order day is held to the brand's delivery rate (Admin → Brands), counted in orders. The orders it has already lost count toward it; only the rest is expected to fail, spread evenly over the day's open orders."
       contentClassName="px-0"
     >
       <DataTable<Row>

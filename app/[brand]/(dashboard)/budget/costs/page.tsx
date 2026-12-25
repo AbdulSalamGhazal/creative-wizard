@@ -1,6 +1,7 @@
 import { auth, can } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { todayIso } from "@/lib/date-presets";
 import { monthKey } from "@/lib/budget";
@@ -23,6 +24,9 @@ export default async function BudgetCostsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  const refused = await refusePage("/budget/costs", "Budget · Extra costs");
+  if (refused) return refused;
+
   const filters = extraCostFiltersSchema.parse(await searchParams);
   const today = todayIso();
   const [costs, rate, user, brand] = await Promise.all([

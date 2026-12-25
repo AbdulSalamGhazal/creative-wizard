@@ -1,4 +1,5 @@
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { defaultDateRange, presetLabel } from "@/lib/date-presets";
 import {
@@ -38,6 +39,9 @@ export default async function CanvasPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const refused = await refusePage("/canvas", "Canvas");
+  if (refused) return refused;
+
   const params = await searchParams;
 
   // The product dropdown doubles as the pref resolver's vocabulary: a

@@ -7,6 +7,7 @@ import { getLandingPageByCode } from "@/db/queries/landing-pages";
 import { listProducts } from "@/db/queries/products";
 import { resolvePreferredRange, resolveIncludeExcluded } from "@/db/queries/user-prefs";
 import { PageShell } from "@/components/layout/page-shell";
+import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
 import { CommentAnchor } from "@/components/comments/comment-anchor-context";
 import { AnalyticsDateFilter } from "@/components/creative/analytics-date-filter";
@@ -55,6 +56,9 @@ export default async function LandingPageDetailPage({
   params: Promise<{ code: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const refused = await refusePage("/landing-pages", "Landing pages");
+  if (refused) return refused;
+
   const { code } = await params;
   const sp = await searchParams;
 

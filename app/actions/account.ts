@@ -8,9 +8,17 @@ import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { accounts, userAccounts, storeOrderFields } from "@/db/schema";
 import { coreFieldRows, systemRequiredFieldRows } from "@/store/fields";
-import { ACCOUNT_COOKIE, listAccounts } from "@/lib/tenant";
+import { ACCOUNT_COOKIE, getActiveAccountId, listAccounts } from "@/lib/tenant";
+import {
+  brandDeletionSummary,
+  copyBrandSettings,
+  deleteBrand,
+  routeDefaultsToAdmins,
+} from "@/db/queries/brands";
+import type { BrandDeletionSummary } from "@/lib/brand-setup";
 import {
   createAccountSchema,
+  deleteAccountSchema,
   renameAccountSchema,
   setActiveAccountSchema,
   setStatusWindowSchema,
@@ -34,6 +42,8 @@ export interface ActionResult {
   id?: string;
 }
 
+const existingName = (all: ReadonlyArray<{ id: string; name: string }>, id: string) =>
+  all.find((a) => a.id === id)?.name ?? null;
 const brandSlug = (name: string): string => slugify(name, "brand", 100);
 
 /**
@@ -70,13 +80,22 @@ export async function setActiveAccount(input: unknown): Promise<ActionResult> {
   }
 }
 
-/** Create a new brand (admin). Starts empty — no creatives/products/etc. */
+/**
+ * Create a new brand (admin). It holds no creatives, products or orders;
+ * `from` hands it another brand's settings (column names, rate rules, active
+ * window, the two rates). Its admins are told about the defaults from day one.
+ */
 export async function createAccount(input: unknown): Promise<ActionResult> {
   try {
     const user = await requirePermission("config.brands");
     const parsed = createAccountSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid name" };
+    }
+
+    const from = parsed.data.from ?? null;
+    if (from && !(await listAccounts()).some((a) => a.id === from)) {
+      return { ok: false, error: "Unknown brand" };
     }
 
     // Ensure a unique slug.
@@ -115,6 +134,8 @@ export async function createAccount(input: unknown): Promise<ActionResult> {
             ...coreFieldRows(created.id),
             ...systemRequiredFieldRows(created.id),
           ]);
+        await routeDefaultsToAdmins(tx, created.id);
+        if (from) await copyBrandSettings(tx, from, created.id, user.id);
       }
       return created;
     });
@@ -127,13 +148,69 @@ export async function createAccount(input: unknown): Promise<ActionResult> {
       entityId: row?.id ?? null,
       entityLabel: parsed.data.name,
       actorUserId: user.id,
-      meta: { slug },
+      meta: { slug, ...(from ? { from: existingName(await listAccounts(), from) } : {}) },
     });
 
     revalidatePath("/", "layout");
     return { ok: true, id: row?.id };
   } catch (err) {
     return { ok: false, error: actionError(err, "account") };
+  }
+}
+
+/** Deleting a brand is an ADMIN's call, whatever else a member may configure. */
+const DELETE_REFUSED = "Only an admin can delete a brand.";
+
+/** What goes with a brand — READ-ONLY, for the window that asks. */
+export async function previewBrandDeletion(
+  input: unknown,
+): Promise<{ ok: true; summary: BrandDeletionSummary } | { ok: false; error: string }> {
+  try {
+    const user = await requireAuth();
+    if (user.role !== "admin") return { ok: false, error: DELETE_REFUSED };
+    const parsed = brandTargetSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "Unknown brand" };
+    return { ok: true, summary: await brandDeletionSummary(parsed.data.id) };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "account.previewDelete") };
+  }
+}
+
+/**
+ * Delete a brand and everything in it (2026-12-25, list 1.12). Admin only,
+ * never the brand this tab is on, and the name is typed again. The line it
+ * leaves is filed under the brand it was deleted FROM: its own log is gone.
+ */
+export async function deleteAccount(input: unknown): Promise<ActionResult> {
+  try {
+    const user = await requireAuth();
+    if (user.role !== "admin") return { ok: false, error: DELETE_REFUSED };
+    const parsed = deleteAccountSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "Unknown brand" };
+    const { id } = parsed.data;
+    const here = await getActiveAccountId();
+    if (id === here) return { ok: false, error: "Open another brand first, then delete this one." };
+    const target = (await listAccounts()).find((a) => a.id === id);
+    if (!target) return { ok: false, error: "That brand is already gone." };
+    if (target.name.trim() !== parsed.data.name) return { ok: false, error: "The name doesn't match." };
+
+    const summary = await brandDeletionSummary(id);
+    const gone = await db.transaction((tx) => deleteBrand(tx, id));
+    if (!gone) return { ok: false, error: "That brand is already gone." };
+    if (gone.logoUrl) await discardImage(gone.logoUrl, "brand-logos");
+    await logAudit({
+      action: AUDIT_ACTIONS.ACCOUNT_DELETE,
+      entityType: "account",
+      entityId: id,
+      entityLabel: target.name,
+      actorUserId: user.id,
+      accountId: here,
+      meta: { slug: target.slug, ...summary },
+    });
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "account.delete") };
   }
 }
 

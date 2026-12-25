@@ -41,8 +41,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Invalid entity" }, { status: 400 });
   }
   const { type, id, before } = parsed.data;
-  // A Price Structure version is for the module's members only — the same
-  // gate as its comment thread. Empty, the shape of a quiet history.
+  // An entity's history is for those its page is open to — the same gate as
+  // its comment thread. Empty, the shape of a quiet history.
   if (viewAnchorRefused(type, id, (p) => can(user, p))) {
     return NextResponse.json(
       { rows: [], hasMore: false, status: before === null ? [] : null },

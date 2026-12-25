@@ -212,7 +212,7 @@ against budget. Decisions, in the user's words where they gave them:
 - **Multi-day files record the last day only.** **A campaign with no setup
   BLOCKS the upload** (user choice over "skip and warn").
 - **Header names were assumed** ("the user will add it if they are not
-  correct" — Configuration → CSV mapping): Meta "Ad set budget" / "Campaign
+  correct" — Ads settings → Column names): Meta "Ad set budget" / "Campaign
   budget", TikTok "Ad group budget", Snapchat "Daily Budget" (ad squad) /
   "Campaign Daily Budget", Google "Budget".
 - Utilization bands < 80% / ≥ 95%; the panel sits right under the campaign

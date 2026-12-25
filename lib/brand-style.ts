@@ -2,7 +2,7 @@ import { brandColorEnum, type BrandColorKey } from "@/lib/enums";
 
 /**
  * A brand's look at a glance (2026-11): a colour swatch and an optional logo,
- * set on Configuration → Brands. Client-safe — the switcher, the top-bar
+ * set on Admin → Brands. Client-safe — the switcher, the top-bar
  * accent and the Brands editor all read it.
  *
  * Every swatch is a chart-series token (app/globals.css), so it re-tunes per

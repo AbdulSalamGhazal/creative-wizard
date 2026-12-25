@@ -7,33 +7,32 @@ import {
   sectionForPath,
   visibleNavItems,
 } from "@/components/layout/nav-items";
-import { ALL_PERMISSIONS, EDITOR_PRESET } from "@/lib/permissions";
+import { ALL_PERMISSIONS, EDITOR_PRESET, VIEWER_PRESET } from "@/lib/permissions";
 
 const labels = (perms: Iterable<string>) =>
   visibleNavItems(perms).map((i) => i.label);
 
 describe("visibleNavItems", () => {
-  it("a viewer (no permissions) sees only the read-only pages", () => {
-    const seen = labels([]);
-    // The always-visible dashboards have no `perms` gate.
+  it("a viewer sees the pages, and nothing of Admin or settings", () => {
+    const seen = labels(VIEWER_PRESET);
     expect(seen).toContain("Overview");
     expect(seen).toContain("Library");
     expect(seen).toContain("Campaigns");
     // Everything gated is hidden.
     expect(seen).not.toContain("Upload ads");
-    expect(seen).not.toContain("Configuration");
+    expect(seen).not.toContain("Brands");
     expect(seen).not.toContain("Team");
     expect(seen).not.toContain("Audit log");
   });
 
-  it("the editor preset unlocks Ads settings (Exclusions), not Configuration, Team or Audit", () => {
+  it("the editor preset unlocks Ads settings (Exclusions), not Brands, Team or Audit", () => {
     const seen = labels(EDITOR_PRESET);
     // Upload ads is a button on Ads now (15.1), in no sidebar.
     expect(seen).not.toContain("Upload ads");
     // D18: editors hold record.exclude, so Ads settings → Exclusions is
     // theirs — the page "Excluded by rule" sends them to (16.12, 2026-12).
     expect(seen).toContain("Ads settings");
-    expect(seen).not.toContain("Configuration");
+    expect(seen).not.toContain("Brands");
     expect(seen).not.toContain("Team"); // users.manage not in preset
     expect(seen).not.toContain("Audit log");
   });
@@ -49,10 +48,18 @@ describe("visibleNavItems", () => {
     expect(labels(["audit.view"])).not.toContain("Team");
   });
 
+  it("a hub shows what is left in it, and leads to the first of them", () => {
+    const hub = visibleNavItems(["open.fatigue"]);
+    expect(hub.map((i) => i.label)).toEqual(["Analyzers"]);
+    expect(hub[0]!.href).toBe("/trends/fatigue");
+    expect(hub[0]!.children!.map((c) => c.label)).toEqual(["Fatigue"]);
+    expect(labels([])).toEqual([]);
+  });
+
   it("every gated item's perms are real catalog keys (derive integrity)", () => {
     const all = new Set<string>(ALL_PERMISSIONS);
     for (const item of NAV_ITEMS) {
-      for (const p of item.perms ?? []) expect(all.has(p)).toBe(true);
+      for (const p of [...(item.perms ?? []), ...(item.children ?? []).flatMap((c) => c.perms)]) expect(all.has(p)).toBe(true);
     }
   });
 });

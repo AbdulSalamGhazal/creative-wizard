@@ -24,7 +24,8 @@ vi.mock("@/lib/auth", () => ({
   requirePermission: vi.fn(async () => ({ id: ALICE, name: "Alice", role: "editor" })),
   requireAuth: vi.fn(async () => ({ id: ALICE, name: "Alice", role: "editor" })),
   auth: vi.fn(async () => ({ id: ALICE, name: "Alice", role: "editor" })),
-  can: vi.fn(() => false),
+  // A member who can open every page and change nothing (2026-12-25).
+  can: vi.fn((_user: unknown, perm: string) => perm.startsWith("open.")),
 }));
 
 import { auth, can, requireAuth } from "@/lib/auth";
@@ -77,7 +78,7 @@ beforeEach(async () => {
   ]);
   setAccount(ACCOUNT_A);
   setUser(ALICE, "Alice");
-  vi.mocked(can).mockReturnValue(false);
+  vi.mocked(can).mockImplementation((_user, perm) => perm.startsWith("open."));
 });
 
 const onCreative = {
@@ -456,7 +457,7 @@ describe("edit and delete", () => {
 
     // Bob manages the team but is not an admin.
     setUser(BOB, "Bob");
-    vi.mocked(can).mockImplementation((_user, permission) => permission === "users.manage");
+    vi.mocked(can).mockImplementation((_user, perm) => perm === "users.manage" || perm.startsWith("open."));
     const manager = await deleteComment({ id: root.id });
     expect(manager).toEqual({ ok: false, error: "You can only delete your own comments." });
     const [still] = await db.select().from(comments).where(eq(comments.id, root.id!));
@@ -470,7 +471,7 @@ describe("edit and delete", () => {
     setUser(BOB, "Bob");
     const bobs = await createComment({ ...onCreative, body: "Bob's take" });
     setUser(ADMIN, "Harness", "admin");
-    vi.mocked(can).mockReturnValue(false);
+    vi.mocked(can).mockReturnValue(true);
     expect((await deleteComment({ id: bobs.id })).ok).toBe(true);
   });
 });

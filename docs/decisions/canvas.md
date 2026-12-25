@@ -297,7 +297,7 @@ as it stood before the restructure.*
     swatch carries the colour, the word carries the meaning.
   - **Legend:** in the Rate lens, a 2-column block with the brand DEFAULT
     thresholds as typed (`9×`, never `9.00×` — the long form made the column
-    scroll sideways) and where overrides live (Configuration › Rate rules).
+    scroll sideways) and where overrides live (Ads settings › Rate rules).
     The legend is now capped to the pane height and scrolls: with the Rate
     block it slid under the search box.
   - **Contrast (measured in the app, four themes):** at the network's 0.85 live
