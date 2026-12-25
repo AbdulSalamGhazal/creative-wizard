@@ -127,14 +127,16 @@ export function CompareControls({ dimensions, sides, from, to, range, includeExc
       <div className="flex items-center gap-2 flex-wrap">
         <DateRangePicker from={from} to={to} onChange={setRange} remember fallback={range} />
         <ExcludedParamToggle on={includeExcluded} />
-        <span className="text-[11px] text-ink-3">
+        <span className="text-xs text-ink-2">
           Shared window — sides without their own window follow it.
         </span>
       </div>
       <div
         className={cn(
-          "grid grid-cols-1 gap-3",
-          sides.length >= 3 ? "lg:grid-cols-3" : "lg:grid-cols-2",
+          "grid grid-cols-1 gap-4",
+          sides.length >= 3
+            ? "@4xl/main:grid-cols-3"
+            : "@2xl/main:grid-cols-2 @4xl/main:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem]",
         )}
       >
         {sides.map((side, i) => (
@@ -150,12 +152,11 @@ export function CompareControls({ dimensions, sides, from, to, range, includeExc
           />
         ))}
         {sides.length === 2 && (
-          // self-start + justify-self-start keep the button text-sized instead
-          // of stretching to the side cards' grid cell.
+          // The empty third column: as tall as the side cards beside it.
           <button
             type="button"
             onClick={addSideC}
-            className="self-start justify-self-start inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-dashed border-line text-sm text-ink-2 hover:text-ink hover:border-line-2 hover:bg-surface-2/50 transition-colors"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-dashed border-line-2 px-4 text-sm font-semibold text-ink-2 transition-colors hover:bg-surface hover:text-ink @2xl/main:col-span-2 @4xl/main:col-span-1 @4xl/main:flex-col"
           >
             <Plus className="w-4 h-4" />
             Add side C
@@ -168,7 +169,7 @@ export function CompareControls({ dimensions, sides, from, to, range, includeExc
 
 /** The level names' column — keyed to the CARD: three sides on a laptop are as
  *  narrow as a phone, where the wide column pushed the date button out. */
-const LEVEL_LABEL = "text-eyebrow text-ink-3 w-16 @[21rem]:w-24 shrink-0 pt-2";
+const LEVEL_LABEL = "text-xs text-ink-2 w-16 @[21rem]:w-24 shrink-0 pt-2";
 
 interface Option {
   value: string;
@@ -328,13 +329,14 @@ function SideCard({
   const hasOwnWindow = Boolean(side.from && side.to);
 
   return (
-    <div className={`${panelClass({ padding: "sm" })} @container space-y-2.5`}>
+    <div className={cn(panelClass(), "relative @container space-y-2.5 overflow-hidden")}>
+      <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: accent }} />
       <div className="flex items-center gap-2">
         <span
-          className="w-2.5 h-2.5 rounded-sm shrink-0"
+          className="w-2.5 h-2.5 rounded-full shrink-0"
           style={{ background: accent }}
         />
-        <h3 className="text-sm font-medium text-ink">{side.label}</h3>
+        <h3 className="text-base font-bold tracking-tight text-ink">{side.label}</h3>
         {onRemove && (
           <button
             type="button"
@@ -373,7 +375,7 @@ function SideCard({
               Use shared
             </button>
           ) : (
-            <span className="text-[10px] text-ink-2">shared</span>
+            <span className="text-xs text-ink-2">shared</span>
           )}
         </div>
       </div>

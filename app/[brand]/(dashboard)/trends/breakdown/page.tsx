@@ -113,6 +113,16 @@ export default async function BreakdownPage({
             </>
           ) : undefined
         }
+        rightSlot={
+          <ParamSwitch
+            param="view"
+            label="By"
+            options={VIEW_OPTIONS}
+            value={view}
+            defaultValue={BREAKDOWN_VIEW_DEFAULT}
+            ariaLabel="Break the spend down by angle, creative type or product"
+          />
+        }
       />
       <FilterStrip
         includeExcludedDefault={includeExcluded}
@@ -125,15 +135,6 @@ export default async function BreakdownPage({
         hideAngles
         resolvedFilters={resolved}
         platformScope="creative"
-      />
-
-      <ParamSwitch
-        param="view"
-        label="By"
-        options={VIEW_OPTIONS}
-        value={view}
-        defaultValue={BREAKDOWN_VIEW_DEFAULT}
-        ariaLabel="Break the spend down by angle, creative type or product"
       />
 
       {view === "types" ? (
@@ -190,7 +191,7 @@ async function MixView({
       : undefined;
   return (
     <>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <AngleScatter rows={rows} noun={noun} links={links} />
         <AngleLeaderboard
           rows={rows}

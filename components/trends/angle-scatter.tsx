@@ -19,6 +19,7 @@ import type { AngleRollupRow } from "@/db/queries/trends";
 import { CHART_CURSOR, ChartTooltip } from "@/components/charts/chart-tooltip";
 import { useNavTransition } from "@/lib/nav-progress";
 import { EmptyState } from "@/components/ui/empty-state";
+import { cn } from "@/lib/utils";
 import { panelClass } from "@/components/ui/panel";
 
 type YMetric = "cpa" | "roas" | "cvr";
@@ -71,11 +72,11 @@ export function AngleScatter({
   );
 
   return (
-    <div className={panelClass()}>
+    <div className={cn(panelClass(), "flex flex-col")}>
       <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
         <div>
-          <h3 className="text-sm font-medium text-ink">Spend vs {y.label}</h3>
-          <p className="text-[10px] text-ink-2">
+          <h3 className="text-base font-bold tracking-tight text-ink">Spend vs {y.label}</h3>
+          <p className="mt-0.5 text-xs text-ink-2">
             Each dot is {noun === "angle" ? "an angle" : "a product"} · bubble = creatives · click to open the Library
           </p>
         </div>
@@ -95,7 +96,9 @@ export function AngleScatter({
           buttons={false}
         />
       ) : (
-        <div className="h-72">
+        // Fills the card, which is as tall as the ranked list beside it.
+        <div className="relative min-h-72 flex-1">
+          <div className="absolute inset-0">
           <ResponsiveContainer width="100%" height="100%">
             <ScatterChart accessibilityLayer margin={{ top: 12, right: 16, left: 4, bottom: 8 }}>
               <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" />
@@ -155,6 +158,7 @@ export function AngleScatter({
               />
             </ScatterChart>
           </ResponsiveContainer>
+          </div>
         </div>
       )}
     </div>

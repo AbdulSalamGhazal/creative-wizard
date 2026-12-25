@@ -81,9 +81,10 @@ export function TypePlatformChart({ rows }: { rows: TypeRollupRow[] }) {
   return (
     <div className={panelClass()}>
       <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h3 className="text-base font-bold tracking-tight text-ink">Types per platform</h3>
           {TYPES.map((t) => (
-            <span key={t} className="inline-flex items-center gap-1.5 text-[11px] text-ink-2">
+            <span key={t} className="inline-flex items-center gap-1.5 text-xs text-ink-2">
               <span className="w-2.5 h-2.5 rounded-sm" style={{ background: TYPE_COLOR[t] }} />
               {TYPE_LABEL[t]}
             </span>

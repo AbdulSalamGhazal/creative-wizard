@@ -1,5 +1,7 @@
 "use client";
 
+import { TABLE_FRAME, TABLE_HEADING } from "@/components/ui/table-columns-control";
+import { ListHeading } from "@/components/creative/list-heading";
 import { useState, useTransition } from "react";
 import { ExternalLink, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -100,15 +102,16 @@ export function LandingPagesTable({
           action={canManage ? addButton : undefined}
         />
       ) : (
-        <>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-ink-3 tabular-nums">{plural(rows.length, "landing page")}</p>
-            {canManage && addButton}
+        <div className={TABLE_FRAME}>
+          <div className={TABLE_HEADING}>
+            <ListHeading title="All pages" count={int(rows.length)}>
+              {canManage && addButton}
+            </ListHeading>
           </div>
           {/* `relative` makes this scroll box the containing block for the
               sr-only labels inside the table — without it they are positioned
               against the page and widen it at 375px. */}
-          <div className="relative overflow-x-auto rounded-lg bg-surface shadow-1">
+          <div className="relative overflow-x-auto">
             <table className="soft-table w-full text-[13px] tabular-nums">
               <thead>
                 <tr className="text-left text-label text-ink-2">
@@ -135,14 +138,14 @@ export function LandingPagesTable({
                         <Link
                           prefetch="intent"
                           href={`/landing-pages/${encodeURIComponent(r.code)}`}
-                          className="block max-w-[10rem] truncate text-ink hover:underline underline-offset-2 sm:max-w-[16rem]"
+                          className="block max-w-[10rem] truncate font-semibold text-ink hover:underline underline-offset-2 sm:max-w-[16rem]"
                           title={r.name}
                         >
                           {r.name}
                         </Link>
                         {r.description && (
                           <div
-                            className="max-w-[10rem] truncate text-xs text-ink-3 sm:max-w-[16rem]"
+                            className="max-w-[10rem] truncate text-xs text-ink-2 sm:max-w-[16rem]"
                             title={r.description}
                           >
                             {r.description}
@@ -195,7 +198,7 @@ export function LandingPagesTable({
                         </a>
                       </td>
                       <td className="px-3 py-2 text-right text-ink-2">{int(r.creatives)}</td>
-                      <td className="px-3 py-2 text-ink-3 whitespace-nowrap">
+                      <td className="px-3 py-2 text-ink-2 whitespace-nowrap">
                         {isoDate(r.createdAt)}
                       </td>
                       {canManage && (
@@ -245,7 +248,7 @@ export function LandingPagesTable({
               </tbody>
             </table>
           </div>
-        </>
+        </div>
       )}
 
       {editing && (

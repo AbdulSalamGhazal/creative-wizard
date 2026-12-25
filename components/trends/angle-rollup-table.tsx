@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "@/components/nav/link";
 import { Hash } from "lucide-react";
+import { ListHeading } from "@/components/creative/list-heading";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -203,48 +205,36 @@ export function AngleRollupTable({
     : null;
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div className="inline-flex items-center rounded-md border border-line bg-surface-2 p-0.5 text-xs">
-          {MODES.map((m) => (
-            <button
-              key={m.k}
-              type="button"
-              onClick={() => setMode(m.k)}
-              className={cn(
-                "px-2.5 py-1 rounded-sm transition-colors",
-                mode === m.k ? "bg-surface text-ink shadow-sm" : "text-ink-3 hover:text-ink",
-              )}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-3">
-          {modeHint && <span className="text-[11px] text-ink-3 hidden md:inline">{modeHint}</span>}
-        </div>
-      </div>
-
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.angle}
-        sort={sortKey}
-        dir={dir}
-        {...cols.tableProps}
-        onSort={(key, d) => {
-          setSortKey(key);
-          setDir(d);
-        }}
-        csvFileName={isAngle ? "by-angle" : "by-product"}
-        minWidthClass="min-w-[760px]"
-        empty={
-          <EmptyState
-            title={isAngle ? "No creatives carry an angle in this window." : "No product spent in this window."}
-            kind="filtered"
+    <DataTable
+      heading={
+        <ListHeading title={isAngle ? "Angles" : "Products"} count={int(rows.length)}>
+          {modeHint && <span className="hidden text-xs text-ink-2 @3xl/main:inline">{modeHint}</span>}
+          <SegmentedControl
+            ariaLabel="What each cell shows"
+            options={MODES.map((m) => ({ value: m.k, label: m.label }))}
+            value={mode}
+            onChange={setMode}
           />
-        }
-      />
-    </div>
+        </ListHeading>
+      }
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.angle}
+      sort={sortKey}
+      dir={dir}
+      {...cols.tableProps}
+      onSort={(key, d) => {
+        setSortKey(key);
+        setDir(d);
+      }}
+      csvFileName={isAngle ? "by-angle" : "by-product"}
+      minWidthClass="min-w-[760px]"
+      empty={
+        <EmptyState
+          title={isAngle ? "No creatives carry an angle in this window." : "No product spent in this window."}
+          kind="filtered"
+        />
+      }
+    />
   );
 }

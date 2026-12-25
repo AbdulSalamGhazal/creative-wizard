@@ -13,9 +13,9 @@ export default function LandingPageDetailLoading() {
         <Skeleton className="h-5 w-72 max-w-full" />
       </div>
 
-      <div className="space-y-6">
-        <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
-          <Skeleton className="h-3 w-20" />
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <Skeleton className="h-5 w-20" />
           <Skeleton className="h-8 w-48 rounded-md" />
         </div>
         <LandingPageBodySkeleton />

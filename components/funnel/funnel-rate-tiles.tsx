@@ -31,7 +31,7 @@ const RATES: Array<{
 
 /**
  * The seven headline funnel rates as colorful stat tiles — CPM, CTR and
- * CvR (LP) large on top, the four steps between them smaller below; same
+ * CvR (LP) large, the four steps between them smaller beside them; same
  * language as the dashboard's "Funnel rates" card: a colored marker + label, a
  * big value with a delta, and a sparkline of the rate's daily trend. CPM is
  * lower-is-better (inverted). CvR (AP) = conversions / add-payment;
@@ -81,7 +81,7 @@ export function FunnelRateTiles({
           values={series(r.key)}
           color={r.color}
           width={200}
-          height={size === "sm" ? 24 : 34}
+          height={size === "sm" ? 24 : 60}
           baseline="data"
           responsive
         />
@@ -90,13 +90,14 @@ export function FunnelRateTiles({
   );
 
   // CPM, CTR and CvR lead, full size (2026-12, Ads list 9.5: the three the
-  // user judges a funnel by); the four middle steps sit under them, smaller.
+  // user judges a funnel by); the four middle steps sit beside them, smaller —
+  // under them where the page is narrow.
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div className="grid grid-cols-1 gap-3 @4xl/main:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid grid-cols-1 gap-3 @xl/main:grid-cols-3">
         {RATES.filter((r) => LEAD.has(r.key)).map((r) => tile(r, "md"))}
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3 @xl/main:grid-cols-4 @4xl/main:grid-cols-2">
         {RATES.filter((r) => !LEAD.has(r.key)).map((r) => tile(r, "sm"))}
       </div>
     </div>

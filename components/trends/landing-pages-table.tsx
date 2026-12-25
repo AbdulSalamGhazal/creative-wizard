@@ -171,10 +171,13 @@ type Row =
  * sums.
  */
 export function LandingPagesTable({
+  heading,
   rows,
   empty,
   split,
 }: {
+  /** The title row inside the table's card. */
+  heading?: React.ReactNode;
   rows: LandingPageRollupRow[];
   /** What the table shows with no rows (the page's empty state). */
   empty?: React.ReactNode;
@@ -409,6 +412,7 @@ export function LandingPagesTable({
 
   return (
     <DataTable
+      heading={heading}
       columns={columns}
       rows={tableRows}
       rowKey={(r) => r.key}

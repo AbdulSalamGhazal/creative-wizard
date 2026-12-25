@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { ArrowRight, Film, Image as ImageIcon, Layers, X } from "lucide-react";
 import { MetricCard } from "@/components/overview/metric-card";
 import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
@@ -77,10 +78,8 @@ export function CanvasInspector({
           <p className="flex min-w-0 items-center gap-1.5">
             <EntityMark node={node} />
             <span
-              className={cn(
-                "truncate text-sm font-medium text-ink",
-                !isCampaign && "font-mono",
-              )}
+              className="truncate text-sm font-bold text-ink"
+              dir="auto"
               title={node.name}
             >
               {node.name}
@@ -139,7 +138,7 @@ export function CanvasInspector({
         </div>
 
         {/* Pairings */}
-        <p className="text-label mb-1 mt-4 text-ink-3">
+        <p className="mb-1 mt-4 text-[13px] font-bold text-ink">
           {isCampaign ? "Creatives" : sideLevel === "campaign" ? "Campaigns" : "Ad sets"} ·{" "}
           {int(pairings.length)}
         </p>
@@ -162,8 +161,7 @@ export function CanvasInspector({
                     <span
                       className={cn(
                         "block truncate",
-                        edge.live ? "text-ink" : "text-ink-2",
-                        other.kind === "creative" && "font-mono",
+                        edge.live ? "font-semibold text-ink" : "text-ink-2",
                       )}
                     >
                       {other.name}
@@ -211,15 +209,11 @@ export function CanvasInspector({
         )}
       </div>
 
-      <div className="border-t border-line px-3 py-2">
-        <button
-          type="button"
-          onClick={() => onOpen(node)}
-          className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
-        >
+      <div className="border-t border-line px-3 py-2 sm:p-3">
+        <Button size="sm" className="w-full" onClick={() => onOpen(node)}>
           Open {isCampaign ? canvasLevelNoun(node.level) : "creative"}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-        </button>
+        </Button>
       </div>
     </aside>
   );

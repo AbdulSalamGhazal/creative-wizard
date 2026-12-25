@@ -125,14 +125,16 @@ as it stood before the restructure.*
     dashboard funnel-rates card both scope to `PLATFORMS_WITH_CREATIVES`, so
     google's purchases can't sit in the conversions column while its ATC column
     is empty — **all-or-nothing, so the page tells ONE story**. `/funnel` says
-    so in one quiet line; the dashboard card in a title tooltip. The card's
+    so once, at the right of its header; the dashboard card in a title tooltip. The card's
     VOC/CvR were already google-free through the lib/metrics guard, so its
     CPM/CTR come from `Kpis.funnelCpm`/`funnelCtr` (two extra FILTER aggregates
     on the query that already runs — NOT a new round-trip) and
     `dailyFunnelRates` shares the scope, so the sparklines match the numbers
     above them.
   - **The /funnel page (Ads list batch 8, 2026-12):** CPM · CTR · CvR lead
-    the tiles; the bars are LINEAR (a step's width is its share of the top
+    the tiles, the four middle steps smaller beside them (Studio, 2026-12-25: the
+    stages then sit beside the rates over time, and the table carries its title
+    and both switches inside its card); the bars are LINEAR (a step's width is its share of the top
     count, honest even when tiny), a middle stage the brand never reports
     (Add to cart, Add payment) is LEFT OUT, never drawn as a zero, so its
     neighbours join (LP views → Conversions, judged by CvR — `drawnStages`),

@@ -103,12 +103,15 @@ const metricOf = (r: Row, k: MetricKey): number | null =>
  * campaign / ad-set name has its own column (blank on a platform's own line).
  */
 export function PlatformFunnelComparison({
+  heading,
   platforms,
   campaigns,
   level = "adset",
   from,
   to,
 }: {
+  /** The title row inside the table's card. */
+  heading?: React.ReactNode;
   platforms: PlatformFunnelRow[];
   campaigns: PlatformCampaignRow[];
   /** What a platform expands into (2026-11): its campaigns, or its ad sets. */
@@ -336,6 +339,7 @@ export function PlatformFunnelComparison({
 
   return (
     <DataTable
+      heading={heading}
       columns={columns}
       rows={rows}
       rowKey={(r) => r.key}

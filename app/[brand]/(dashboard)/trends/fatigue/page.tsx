@@ -193,7 +193,7 @@ export default async function FatiguePage({
         rightSlot={
           <Badge
             variant="outline"
-            className="h-auto max-w-full whitespace-normal rounded-md text-left text-ink-3"
+            className="h-auto max-w-full whitespace-normal rounded-md text-left text-ink-2"
           >
             {rows.length} launch{rows.length === 1 ? "" : "es"} · {cohortLabel}
           </Badge>
@@ -212,18 +212,19 @@ export default async function FatiguePage({
         resolvedFilters={resolved}
       />
 
-      <ParamSwitch
-        param="show"
-        label="Show"
-        options={SHOW_OPTIONS}
-        value={show}
-        defaultValue={FATIGUE_SHOW_DEFAULT}
-        ariaLabel="Show only active ads, or paused ones too"
-      />
-
       <FatigueView
         rows={rows}
         initialVerdict={verdict}
+        toolbar={
+          <ParamSwitch
+            param="show"
+            label="Show"
+            options={SHOW_OPTIONS}
+            value={show}
+            defaultValue={FATIGUE_SHOW_DEFAULT}
+            ariaLabel="Show only active ads, or paused ones too"
+          />
+        }
         summary={{
           count: rows.length,
           totalSpend,

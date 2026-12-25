@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "@/components/nav/link";
+import { ListHeading } from "@/components/creative/list-heading";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { PlatformLogo } from "@/components/platform/platform-logo";
@@ -137,6 +138,7 @@ export function TypeRollupTable({
 
   return (
     <DataTable
+      heading={<ListHeading title="Types by platform" />}
       columns={columns}
       rows={rows}
       rowKey={(r) => `${r.platform ?? "all"}-${r.type}`}

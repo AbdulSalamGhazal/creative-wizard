@@ -11,8 +11,8 @@ export default function FatigueLoading() {
       <HeaderSkeleton eyebrow right />
       <FilterBarSkeleton />
       {/* Fatigue summary strip */}
-      <Skeleton className="h-24 w-full rounded-lg" />
-      <TableSkeleton rows={8} wide />
+      <Skeleton className="h-44 w-full rounded-lg" />
+      <TableSkeleton rows={9} wide />
     </div>
   );
 }

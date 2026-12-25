@@ -128,11 +128,14 @@ const DEFAULT_HIDDEN: SortKey[] = [
  * ratio, so a column nobody reported renders "—" rather than a fabricated 0%.
  */
 export function CampaignFunnelTable({
+  heading,
   rows,
   from,
   to,
   level = "adset",
 }: {
+  /** The title row inside the table's card. */
+  heading?: React.ReactNode;
   rows: CampaignFunnelRow[];
   /** The range the table ran — carried into each campaign's link (R-015). */
   from?: string;
@@ -341,6 +344,7 @@ export function CampaignFunnelTable({
 
   return (
     <DataTable
+      heading={heading}
       columns={columns}
       rows={sorted}
       // A campaign's id (its name is unique only per network); an ad set's

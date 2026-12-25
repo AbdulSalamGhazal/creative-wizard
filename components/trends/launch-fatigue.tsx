@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ListHeading } from "@/components/creative/list-heading";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -148,10 +149,13 @@ export function FatigueView({
   rows,
   initialVerdict,
   summary,
+  toolbar,
 }: {
   rows: LaunchFatigueViewRow[];
   initialVerdict: FatigueTier | null;
   summary: Omit<Parameters<typeof LaunchFatigueSummary>[0], "verdict" | "onVerdict">;
+  /** The list's own switch, at the end of its title row. */
+  toolbar?: React.ReactNode;
 }) {
   const [verdict, setVerdict] = useState<FatigueTier | null>(initialVerdict);
   const pick = (t: FatigueTier) => {
@@ -166,7 +170,22 @@ export function FatigueView({
   return (
     <>
       {rows.length > 0 && <LaunchFatigueSummary {...summary} verdict={verdict} onVerdict={pick} />}
-      <LaunchFatigueTable rows={shown} />
+      <LaunchFatigueTable
+        rows={shown}
+        heading={
+          <ListHeading
+            title="Launches"
+            count={
+              // The header states the whole; a verdict says how much is left.
+              shown.length === rows.length
+                ? undefined
+                : `${int(shown.length)} of ${int(rows.length)}`
+            }
+          >
+            {toolbar}
+          </ListHeading>
+        }
+      />
     </>
   );
 }
@@ -226,22 +245,22 @@ export function LaunchFatigueSummary({
 
   return (
     <div className={`${panelClass({ padding: "none" })} overflow-hidden`}>
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.5fr)_minmax(0,0.75fr)] divide-y divide-line lg:divide-y-0 lg:divide-x">
+      <div className="grid grid-cols-1 @4xl/main:grid-cols-[minmax(0,0.95fr)_minmax(0,1.5fr)_minmax(0,0.75fr)] divide-y divide-line @4xl/main:divide-x @4xl/main:divide-y-0">
         {/* Portfolio headline + verdict tally */}
         <div className="p-5 flex flex-col gap-4">
           <div>
-            <div className="text-eyebrow text-ink-3">
+            <div className="text-[13px] font-semibold text-ink-2">
               Launches in view
             </div>
             <div className="font-display text-3xl text-ink leading-none mt-1.5">
               {count}
             </div>
-            <div className="text-[11px] text-ink-3 mt-1.5">
+            <div className="text-xs text-ink-2 mt-1.5">
               {usd(spend)} total spend
             </div>
             {estimatedCount > 0 && (
               <div
-                className="text-[11px] text-warn/90 mt-1 inline-flex items-center gap-1"
+                className="text-xs text-warn mt-1 inline-flex items-center gap-1"
                 title="These creatives have no manual launch date, so their launch is estimated from the first day they spent."
               >
                 <Clock className="w-3 h-3" />
@@ -264,7 +283,7 @@ export function LaunchFatigueSummary({
                     aria-pressed={on}
                     title={on ? "Show every verdict" : `Show only ${tierLabel(t, 99).toLowerCase()}`}
                     className={cn(
-                      "inline-flex h-6 items-center gap-1.5 px-2 rounded-md border text-[11px] transition-opacity",
+                      "inline-flex h-6 items-center gap-1.5 px-2 rounded-full border border-transparent text-xs font-semibold transition-opacity",
                       TIER_META[t].badge,
                       on && "ring-1 ring-current",
                       verdict !== null && !on && "opacity-50 hover:opacity-100",
@@ -281,7 +300,7 @@ export function LaunchFatigueSummary({
 
         {/* Blended ROAS decay — the centerpiece, as a mini bar chart */}
         <div className="p-5">
-          <div className="text-eyebrow text-ink-3">
+          <div className="text-[13px] font-semibold text-ink-2">
             Blended ROAS by window
           </div>
           <div className="mt-4 flex items-end gap-5">
@@ -299,7 +318,7 @@ export function LaunchFatigueSummary({
 
         {/* Net fatigue */}
         <div className="p-5 flex flex-col justify-center">
-          <div className="text-eyebrow text-ink-3">
+          <div className="text-[13px] font-semibold text-ink-2">
             Net fatigue
           </div>
           {drop === null ? (
@@ -314,7 +333,7 @@ export function LaunchFatigueSummary({
               {fmtPct(-drop)}
             </div>
           )}
-          <div className="text-[11px] text-ink-3 mt-2 leading-snug">
+          <div className="text-xs text-ink-2 mt-2 leading-snug">
             launch week → latest window, weighted across all spend
           </div>
         </div>
@@ -373,7 +392,7 @@ function DecayBar({
           style={{ height: `${heightPct}%` }}
         />
       </div>
-      <div className="text-label text-ink-3 text-center leading-tight">
+      <div className="text-xs text-ink-2 text-center leading-tight">
         {label}
       </div>
       {delta !== null && (
@@ -504,7 +523,14 @@ const DEFAULT_HIDDEN: SortKey[] = [
   ]),
 ];
 
-export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
+export function LaunchFatigueTable({
+  rows,
+  heading,
+}: {
+  rows: LaunchFatigueViewRow[];
+  /** The title row inside the table's card. */
+  heading?: React.ReactNode;
+}) {
   const [sortKey, setSortKey] = useState<SortKey>("status");
   const [dir, setDir] = useState<Dir>("asc");
 
@@ -823,6 +849,7 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
   return (
     <div className="space-y-2">
       <DataTable
+        heading={heading}
         columns={columns}
         rows={sorted}
         rowKey={(r) => `${r.creativeId}|${r.platform}`}
@@ -957,7 +984,7 @@ export function RecentCell({ a }: { a: FatigueAssessment }) {
 
 export function FatigueLegend() {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11px] text-ink-3">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-xs text-ink-2">
       <span className="inline-flex items-center gap-1.5">
         <span className="text-ink-3/40">–</span> window not started
       </span>

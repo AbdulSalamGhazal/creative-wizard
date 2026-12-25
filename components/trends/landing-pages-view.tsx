@@ -5,6 +5,7 @@ import Link from "@/components/nav/link";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { ListHeading } from "@/components/creative/list-heading";
 import { LandingPagesTable } from "@/components/trends/landing-pages-table";
 import { LandingPagesChart } from "@/components/trends/landing-pages-chart";
 import type {
@@ -56,26 +57,32 @@ export function LandingPagesView({
   return (
     <>
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <SegmentedControl
-            ariaLabel="Rows"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "page", label: "By page" },
-              { value: "platform", label: "By page · platform" },
-            ]}
-          />
-          <ParamSwitch
-            param="by"
-            label="Break down by"
-            options={breakdownOptions(PERIOD_BREAKDOWNS)}
-            value={split?.by ?? "off"}
-            defaultValue="off"
-            ariaLabel="Break a page down by day, week or month"
-          />
-        </div>
         <LandingPagesTable
+          heading={
+            <ListHeading
+              title="Results"
+              beside={
+                <SegmentedControl
+                  ariaLabel="Rows"
+                  value={mode}
+                  onChange={setMode}
+                  options={[
+                    { value: "page", label: "By page" },
+                    { value: "platform", label: "By page · platform" },
+                  ]}
+                />
+              }
+            >
+              <ParamSwitch
+                param="by"
+                label="Break down by"
+                options={breakdownOptions(PERIOD_BREAKDOWNS)}
+                value={split?.by ?? "off"}
+                defaultValue="off"
+                ariaLabel="Break a page down by day, week or month"
+              />
+            </ListHeading>
+          }
           rows={rows}
           split={split}
           empty={
@@ -95,9 +102,9 @@ export function LandingPagesView({
           }
         />
         {firstUse && rows.length > 0 && (
-          <p className="text-[11px] text-ink-3">
+          <p className="text-xs text-ink-2">
             Only the product page so far —{" "}
-            <Link href="/landing-pages?tab=pages" className="text-ink-2 underline-offset-2 hover:underline">
+            <Link href="/landing-pages?tab=pages" className="font-semibold text-brand hover:underline">
               register a landing page
             </Link>{" "}
             and end an ad&apos;s name with its @code to split it out.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { ListHeading } from "@/components/creative/list-heading";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -116,7 +117,9 @@ type TotalsRow = CompareSideTotals & {
   index: number;
 };
 
-export function CompareTotalsTable({ sides }: { sides: CompareSideTotals[] }) {
+export function CompareTotalsTable({ note, sides }: {
+  /** Said beside the title when the sides cover different dates. */
+  note?: string; sides: CompareSideTotals[] }) {
   // The sides, then one "B vs A" row per later side — under them, so the
   // pairing the colours and the chart rely on is untouched.
   const rows = useMemo<TotalsRow[]>(() => {
@@ -239,6 +242,7 @@ export function CompareTotalsTable({ sides }: { sides: CompareSideTotals[] }) {
 
   return (
     <DataTable
+      heading={<ListHeading title="Totals" count={note} />}
       columns={columns}
       rows={rows}
       rowKey={(s) => s.label}

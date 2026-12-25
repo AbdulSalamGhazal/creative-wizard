@@ -71,10 +71,10 @@ export function FunnelStages({
   const fall = biggestFall(totals, compareTotals, stages);
 
   return (
-    <div className={panelClass()}>
-      <div className="flex items-baseline justify-between gap-3 mb-4">
+    <div className={cn(panelClass(), "@container flex flex-col")}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-1.5">
-          <h3 className="text-sm font-medium text-ink">Volume by stage</h3>
+          <h3 className="text-base font-bold tracking-tight text-ink">Volume by stage</h3>
           <InfoTip label="How the funnel is drawn">
             Bars are to scale. Between two stages: the share lost on that step.
             Amber marks the step whose rate fell the most against the previous
@@ -82,8 +82,8 @@ export function FunnelStages({
             {compare && " Shaded bar + dashed line = previous period."}
           </InfoTip>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] text-ink-3 tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="text-xs text-ink-2 tabular-nums">
             {intCompact(totals.impressions)} → {int(totals.conversions)} ·{" "}
             {pct(overall)} overall
           </span>
@@ -103,7 +103,8 @@ export function FunnelStages({
         </div>
       </div>
 
-      <div>
+      {/* Beside the taller chart the stages spread to fill the card. */}
+      <div className="flex flex-1 flex-col justify-between">
         {stages.map((key, i) => {
           const s = STAGES[key];
           const next = stages[i + 1];
@@ -114,15 +115,18 @@ export function FunnelStages({
           const curW = widthOf(count);
           const cmpW = widthOf(cmp);
           return (
-            <div key={key}>
-              <div className="flex items-baseline justify-between gap-2 mb-1">
-                <span className="text-xs text-ink-2">{s.label}</span>
-                <span className="flex items-baseline gap-2">
-                  {compare && <DeltaBadge delta={computeDelta(count, cmp)} />}
-                  <span className="text-xs text-ink tabular-nums">{int(count)}</span>
-                </span>
-              </div>
-              <div className="relative h-7 rounded-sm bg-surface-2/50 overflow-hidden">
+            // Name · bar · count in one line; in a narrow card the bar drops
+            // under the other two.
+            <div
+              key={key}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 @md:grid-cols-[6.5rem_minmax(0,1fr)_auto]"
+            >
+              <span className="text-[13px] font-semibold text-ink">{s.label}</span>
+              <span className="flex min-w-20 items-baseline justify-end gap-2 @md:order-last">
+                {compare && <DeltaBadge delta={computeDelta(count, cmp)} />}
+                <span className="text-sm font-semibold text-ink tabular-nums">{int(count)}</span>
+              </span>
+              <div className="relative col-span-2 mt-1 h-7 overflow-hidden rounded-sm bg-surface-2 @md:col-span-1 @md:mt-0">
                 {compare && (
                   <div
                     className="absolute inset-y-0 left-0"
@@ -147,8 +151,8 @@ export function FunnelStages({
               {next && (
                 <div
                   className={cn(
-                    "flex items-center gap-1.5 py-1.5 pl-1 text-[11px] tabular-nums",
-                    marked ? "text-warn font-medium" : "text-ink-3",
+                    "order-last col-span-full flex items-center gap-1.5 py-2 pl-1 text-xs tabular-nums @md:pl-[7.25rem]",
+                    marked ? "text-warn font-semibold" : "text-ink-2",
                   )}
                   title={
                     marked && fall

@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/lib/brand-nav";
-import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +17,9 @@ import {
   MAX_COMPARE_BLOCKS,
 } from "@/lib/compare-params";
 import { useNavTransition } from "@/lib/nav-progress";
+import { DisabledReason } from "@/components/ui/disabled-reason";
+import { panelClass } from "@/components/ui/panel";
+import { cn } from "@/lib/utils";
 
 function useMetricsUrl() {
   const router = useRouter();
@@ -122,37 +125,62 @@ export function MetricBlockHeader({
   );
 }
 
-/** "Add comparison" — appends a metric block for a metric not already shown. */
-export function AddMetricBlock({ metrics }: { metrics: CompareMetric[] }) {
+/**
+ * Which numbers are charted: every metric as a pill, pressed = its chart is
+ * drawn. The last one can't be unticked, and past the cap the rest wait.
+ */
+export function MetricPicks({ metrics }: { metrics: CompareMetric[] }) {
   const writeMetrics = useMetricsUrl();
   const taken = new Set(metrics);
-  const available = COMPARE_METRICS.filter((m) => !taken.has(m));
-
-  if (metrics.length >= MAX_COMPARE_BLOCKS || available.length === 0) {
-    return null;
-  }
+  const full = metrics.length >= MAX_COMPARE_BLOCKS;
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-dashed border-line text-sm text-ink-2 hover:text-ink hover:border-line-2 hover:bg-surface-2/50 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Add comparison block
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-44">
-        {available.map((m) => (
-          <DropdownMenuItem
-            key={m}
-            onSelect={() => writeMetrics([...metrics, m])}
-          >
-            {COMPARE_METRIC_LABEL[m]}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <section
+      aria-label="Charts"
+      className={cn(panelClass(), "flex flex-wrap items-center gap-x-4 gap-y-3")}
+    >
+      <h2 className="flex items-baseline gap-2 text-base font-bold tracking-tight text-ink">
+        Charts
+        <span className="text-xs font-medium tabular-nums tracking-normal text-ink-2">
+          {metrics.length} of {MAX_COMPARE_BLOCKS}
+        </span>
+      </h2>
+      <div className="flex flex-wrap gap-2">
+        {COMPARE_METRICS.map((m) => {
+          const on = taken.has(m);
+          const reason = on
+            ? metrics.length === 1
+              ? "One chart always stays"
+              : undefined
+            : full
+              ? `Up to ${MAX_COMPARE_BLOCKS} charts — remove one first`
+              : undefined;
+          const pill = (
+            <button
+              type="button"
+              aria-pressed={on}
+              disabled={reason !== undefined}
+              onClick={() =>
+                writeMetrics(on ? metrics.filter((x) => x !== m) : [...metrics, m])
+              }
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
+                on
+                  ? "bg-module-soft-2 text-module-ink"
+                  : "bg-surface-2 text-ink-2 hover:text-ink disabled:opacity-50",
+              )}
+            >
+              {on && <Check className="h-3.5 w-3.5" aria-hidden />}
+              {COMPARE_METRIC_LABEL[m]}
+            </button>
+          );
+          return (
+            <DisabledReason key={m} disabled={reason !== undefined} reason={reason ?? ""}>
+              {pill}
+            </DisabledReason>
+          );
+        })}
+      </div>
+    </section>
   );
 }

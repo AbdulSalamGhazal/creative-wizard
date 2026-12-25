@@ -1,5 +1,6 @@
 "use client";
 
+import { panelClass } from "@/components/ui/panel";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -390,66 +391,6 @@ export function CanvasView({
 
   return (
     <div className="space-y-3">
-      {/* Insights: the page TELLS you the patterns; a chip focuses its nodes.
-          Scrolls sideways on a phone rather than stacking into a wall. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div className="flex shrink-0 items-center gap-2">
-        <span className="text-xs text-ink-3" aria-hidden>
-          Show
-        </span>
-        <SegmentedControl
-          ariaLabel="Show campaigns or ad sets"
-          options={CANVAS_LEVEL_OPTIONS}
-          value={level}
-          onChange={setLevel}
-        />
-      </div>
-      <SegmentedControl
-        ariaLabel="Canvas view"
-        options={viewOptions}
-        value={view}
-        onChange={setView}
-        className="shrink-0"
-      />
-      <div className="flex shrink-0 items-center gap-2">
-        <span className="text-xs text-ink-3" aria-hidden>
-          Colour
-        </span>
-        <SegmentedControl
-          ariaLabel="Colour lines by"
-          options={LENS_OPTIONS}
-          value={lens}
-          onChange={setLens}
-        />
-      </div>
-      <BoxFieldsMenu fields={boxFields} onToggle={toggleBoxField} />
-      {insights.length > 0 && (
-        <div className="-mx-1 flex min-w-0 flex-1 basis-64 items-center gap-2 overflow-x-auto px-1 pb-1">
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />
-          {insights.map((i) => {
-            const on = activeKey(i.focusIds);
-            return (
-              <button
-                key={i.key}
-                type="button"
-                aria-pressed={on}
-                title={insightTitle(i.key, view, level)}
-                onClick={() => focusTo(on ? null : { ids: i.focusIds, fit: "all" })}
-                className={cn(
-                  "shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition-colors",
-                  on
-                    ? "border-line-2 bg-surface-2 text-ink"
-                    : "border-line text-ink-2 hover:bg-surface-2 hover:text-ink",
-                )}
-              >
-                {i.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      </div>
-
       {missing && (
         <Callout tone="info" className="flex items-center gap-2">
           <span className="min-w-0 flex-1">
@@ -485,7 +426,7 @@ export function CanvasView({
       )}
 
       {clustered?.truncated && (
-        <p className="text-xs text-ink-3">
+        <p className="text-xs text-ink-2">
           Showing the top {int(clustered.truncated.shownChips)} of{" "}
           {int(clustered.truncated.totalChips)} pairings by spend — narrow the
           filters for the rest.
@@ -493,7 +434,7 @@ export function CanvasView({
       )}
 
       {graph.truncated && (
-        <p className="text-xs text-ink-3">
+        <p className="text-xs text-ink-2">
           {graph.truncated.shownEdges < graph.truncated.totalEdges && (
             <>
               Showing the top {int(graph.truncated.shownEdges)} of{" "}
@@ -511,49 +452,116 @@ export function CanvasView({
         </p>
       )}
 
-      {/* Fills the viewport below whatever sits above it (R-066): the bars
-          wrap to 2-3 rows on a phone, so a fixed 17rem guess overshot and
-          the page scrolled with the canvas half off-screen. `dvh` excludes
-          iOS Safari's collapsing URL bar; the floor is lower on a phone. */}
-      <div
-        ref={frameRef}
-        className="relative flex h-[calc(100dvh-17rem)] min-h-[320px] sm:min-h-[420px] overflow-hidden rounded-lg border border-line bg-background"
-        style={frameTop === null ? undefined : { height: `calc(100dvh - ${frameTop}px - 1.5rem - var(--tabbar, 0px))` }}
-      >
-        <div className="h-full min-w-0 flex-1">
-        <CanvasFlow
-          // A level is a different map: its own saved arrangement.
-          key={level}
-          graph={graph}
-          savedPositions={savedPositions}
-          boxFields={boxFields}
-          view={view}
-          lens={lens}
-          rateRules={rateRules}
-          clusters={clustered?.clusters ?? NO_CLUSTERS}
-          focus={focus}
-          onFocus={focusTo}
-          onOpen={open}
-          reservedWidth={inspection && wide ? INSPECTOR_WIDTH : 0}
-          coveredBottom={inspection && !wide ? INSPECTOR_PHONE_COVER : 0}
-        />
-        </div>
-        {inspection && (
-          <CanvasInspector
-            key={inspection.node.id}
-            inspection={inspection}
-            level={level}
-            onInspect={inspect}
-            onOpen={open}
-            onClose={closeInspector}
-            // A column from sm up; below it, an overlay over the lower half
-            // (the canvas stays visible and clickable above it).
-            className="absolute inset-x-0 bottom-0 z-10 h-[55%] border-t border-line shadow-lg sm:static sm:z-auto sm:h-full sm:w-[280px] sm:shrink-0 sm:border-l sm:border-t-0 sm:shadow-none"
+      {/* One card: how the map is drawn, the patterns it found, the map. */}
+      <div className={panelClass({ padding: "none" })}>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 pb-3 pt-3 sm:px-4">
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-xs text-ink-2" aria-hidden>
+              Show
+            </span>
+            <SegmentedControl
+              ariaLabel="Show campaigns or ad sets"
+              options={CANVAS_LEVEL_OPTIONS}
+              value={level}
+              onChange={setLevel}
+            />
+          </div>
+          <SegmentedControl
+            ariaLabel="Canvas view"
+            options={viewOptions}
+            value={view}
+            onChange={setView}
+            className="shrink-0"
           />
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-xs text-ink-2" aria-hidden>
+              Colour
+            </span>
+            <SegmentedControl
+              ariaLabel="Colour lines by"
+              options={LENS_OPTIONS}
+              value={lens}
+              onChange={setLens}
+            />
+          </div>
+          <div className="ml-auto">
+            <BoxFieldsMenu fields={boxFields} onToggle={toggleBoxField} />
+          </div>
+        </div>
+
+        {/* The page TELLS you the patterns; a chip focuses its nodes. Scrolls
+            sideways on a phone rather than stacking into a wall. */}
+        {insights.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto px-3 pb-3 sm:px-4">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden />
+            <span className="shrink-0 text-xs font-semibold text-ink-2">Patterns</span>
+            {insights.map((i) => {
+              const on = activeKey(i.focusIds);
+              return (
+                <button
+                  key={i.key}
+                  type="button"
+                  aria-pressed={on}
+                  title={insightTitle(i.key, view, level)}
+                  onClick={() => focusTo(on ? null : { ids: i.focusIds, fit: "all" })}
+                  className={cn(
+                    "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+                    on
+                      ? "bg-module-soft-2 text-module-ink"
+                      : "bg-surface-2 text-ink-2 hover:text-ink",
+                  )}
+                >
+                  {i.label}
+                </button>
+              );
+            })}
+          </div>
         )}
+
+        {/* Fills the viewport below whatever sits above it (R-066): the bars
+            wrap to 2-3 rows on a phone, so a fixed 17rem guess overshot and
+            the page scrolled with the canvas half off-screen. `dvh` excludes
+            iOS Safari's collapsing URL bar; the floor is lower on a phone. */}
+        <div
+          ref={frameRef}
+          className="relative flex h-[calc(100dvh-17rem)] min-h-[320px] sm:min-h-[420px] overflow-hidden rounded-b-lg border-t border-line bg-background"
+          style={frameTop === null ? undefined : { height: `calc(100dvh - ${frameTop}px - 1.5rem - var(--tabbar, 0px))` }}
+        >
+          <div className="h-full min-w-0 flex-1">
+          <CanvasFlow
+            // A level is a different map: its own saved arrangement.
+            key={level}
+            graph={graph}
+            savedPositions={savedPositions}
+            boxFields={boxFields}
+            view={view}
+            lens={lens}
+            rateRules={rateRules}
+            clusters={clustered?.clusters ?? NO_CLUSTERS}
+            focus={focus}
+            onFocus={focusTo}
+            onOpen={open}
+            reservedWidth={inspection && wide ? INSPECTOR_WIDTH : 0}
+            coveredBottom={inspection && !wide ? INSPECTOR_PHONE_COVER : 0}
+          />
+          </div>
+          {inspection && (
+            <CanvasInspector
+              key={inspection.node.id}
+              inspection={inspection}
+              level={level}
+              onInspect={inspect}
+              onOpen={open}
+              onClose={closeInspector}
+              // A column from sm up; below it, an overlay over the lower half
+              // (the canvas stays visible and clickable above it).
+              className="absolute inset-x-0 bottom-0 z-10 h-[55%] border-t border-line shadow-lg sm:static sm:z-auto sm:h-full sm:w-[280px] sm:shrink-0 sm:border-l sm:border-t-0 sm:shadow-none"
+            />
+          )}
+        </div>
       </div>
 
-      <p className="text-[11px] text-ink-3">
+      <p className="text-xs text-ink-2">
         {int(graph.campaigns.length)} {canvasLevelNoun(level, graph.campaigns.length)} ·{" "}
         {int(graph.creatives.length)} creatives · {int(graph.edges.length)} connections.{" "}
         {view === "network"

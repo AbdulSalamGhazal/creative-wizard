@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import {
   kpis,
   compareDimensions,
@@ -7,7 +8,7 @@ import {
 } from "@/db/queries/performance";
 import { CompareControls } from "@/components/compare/compare-controls";
 import {
-  AddMetricBlock,
+  MetricPicks,
   MetricBlockHeader,
 } from "@/components/compare/metric-blocks";
 import { CompareChart } from "@/components/charts/compare-chart";
@@ -213,43 +214,42 @@ export default async function ComparePage({
         includeExcluded={includeExcluded}
       />
 
-      {/* One chart block per metric — the chart owns its card (ChartShell),
-          with Smooth / Expand / click-to-hide-side legend. */}
-      {parsed.metrics.map((metric, i) => (
-        <CompareChart
-          key={metric}
-          rows={seriesByMetric[i] ?? []}
-          creatives={chartSides}
-          metric={metric}
-          align={!sameWindow}
-          // Keyed though it's a prop, not a list child: an element made inside
-          // a server-side .map() reaches the client marked as a list item, and
-          // React warns when ChartHeader renders it unkeyed.
-          header={<MetricBlockHeader key={metric} metric={metric} metrics={parsed.metrics} />}
-        />
-      ))}
-
-      <AddMetricBlock metrics={parsed.metrics} />
-
-      {/* Side totals */}
-      {/* A heading above the table, no Card around it (R-075): the table's
-          own frame is the card, as everywhere else. */}
-      <section className="space-y-2">
-        <h2 className="text-sm font-medium text-ink">
-          {sameWindow
-            ? "Totals in window"
-            : "Totals — each side over its own window"}
-        </h2>
-        <AdDataGate>
-          <CompareTotalsTable
-            sides={parsed.sides.map((s, i) => ({
-              label: s.label,
-              selection: sideSummary(s, effRange(s), dimensions),
-              totals: totals[i]!,
-            }))}
+      {/* Which numbers are charted, one chart each — the chart owns its card
+          (ChartShell), with Smooth / Expand / click-to-hide-side legend. */}
+      <MetricPicks metrics={parsed.metrics} />
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-4",
+          parsed.metrics.length > 1 && "@3xl/main:grid-cols-2",
+          // Four sit two by two; three, five and six go three across.
+          parsed.metrics.length > 2 && parsed.metrics.length !== 4 && "@5xl/main:grid-cols-3",
+        )}
+      >
+        {parsed.metrics.map((metric, i) => (
+          <CompareChart
+            key={metric}
+            rows={seriesByMetric[i] ?? []}
+            creatives={chartSides}
+            metric={metric}
+            align={!sameWindow}
+            // Keyed though it's a prop, not a list child: an element made inside
+            // a server-side .map() reaches the client marked as a list item, and
+            // React warns when ChartHeader renders it unkeyed.
+            header={<MetricBlockHeader key={metric} metric={metric} metrics={parsed.metrics} />}
           />
-        </AdDataGate>
-      </section>
+        ))}
+      </div>
+
+      <AdDataGate>
+        <CompareTotalsTable
+          note={sameWindow ? undefined : "each side over its own window"}
+          sides={parsed.sides.map((s, i) => ({
+            label: s.label,
+            selection: sideSummary(s, effRange(s), dimensions),
+            totals: totals[i]!,
+          }))}
+        />
+      </AdDataGate>
     </PageShell>
   );
 }

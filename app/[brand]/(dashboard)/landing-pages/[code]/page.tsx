@@ -120,9 +120,9 @@ export default async function LandingPageDetailPage({
 
       {/* ─────────── Analytics (body streamed) — the creative page's
           section: heading row with its controls, no frame of its own. ─────────── */}
-      <section className="space-y-6">
-        <div className="flex items-center justify-between gap-3 flex-wrap border-b border-line pb-3">
-          <h2 className="text-label text-ink-3">Analytics</h2>
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-bold tracking-tight text-ink">Results</h2>
           <div className="flex flex-wrap items-center gap-2">
             {/* Into Compare with this landing page as side A (R-045) — in
                 the rail from lg, in-page below it, as on a creative. */}

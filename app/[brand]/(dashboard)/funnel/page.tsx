@@ -1,3 +1,5 @@
+import { ListHeading } from "@/components/creative/list-heading";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { PageShell } from "@/components/layout/page-shell";
 import { refusePage } from "@/components/layout/access-refused";
 import { PageHeader } from "@/components/layout/page-header";
@@ -113,11 +115,45 @@ export default async function FunnelPage({
     grouped ? platformCampaignFunnel(filters, level) : Promise.resolve([]),
   ]);
 
+  // The one table's title, and its two switches: platform rows or the flat
+  // list, and what a row (or a platform) holds.
+  const heading = (
+    <ListHeading
+      title={grouped ? "By platform" : `By ${noun}`}
+      count={
+        grouped
+          ? `${byPlatform.length} platform${byPlatform.length === 1 ? "" : "s"}`
+          : `${campaigns.length} ${noun}${campaigns.length === 1 ? "" : "s"}`
+      }
+    >
+      <ParamSwitch
+        param="group"
+        label="Group by platform"
+        options={[
+          { value: "platform", label: "On" },
+          { value: "none", label: "Off" },
+        ]}
+        value={grouped ? "platform" : "none"}
+        defaultValue="platform"
+        ariaLabel="Group the rows by platform"
+      />
+      <LevelSwitch level={level} />
+    </ListHeading>
+  );
+
   return (
     <PageShell>
       <PageHeader
-        eyebrow="Main metrics"
         title="Funnel"
+        // Stated once for the whole page: every query here drops google
+        // (phase 2 — it reports no funnel steps, so including it would put its
+        // purchases in CvR while its ATC column stayed empty).
+        rightSlot={
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink-2">
+            <PlatformLogo platform="google" />
+            Google is left out — it doesn&apos;t report these steps.
+          </span>
+        }
       />
       <FilterStrip
         includeExcludedDefault={includeExcluded}
@@ -130,65 +166,34 @@ export default async function FunnelPage({
         platformScope="creative"
       />
 
-      {/* One quiet line, stated once for the whole page: every query here
-          drops google (phase 2 — it reports no funnel steps, so including it
-          would put its purchases in CvR while its ATC column stayed empty). */}
-      <p className="text-xs text-ink-3">
-        Google is excluded — it doesn&apos;t report funnel steps.
-      </p>
-
       {/* Headline funnel rates in one row — dashboard "Funnel rates" style */}
       <FunnelRateTiles overview={overview} daily={daily} />
 
-      <FunnelTrendChart points={daily} prevPoints={dailyPrev} />
-      <FunnelStages totals={overview.current} compareTotals={overview.previous} />
-
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <h2 className="text-label text-ink-3">
-            {grouped ? (
-              <>
-                By platform · {byPlatform.length} platform
-                {byPlatform.length === 1 ? "" : "s"}
-              </>
-            ) : (
-              <>
-                By {noun} · {campaigns.length} {noun}
-                {campaigns.length === 1 ? "" : "s"}
-              </>
-            )}
-          </h2>
-          {/* The two switches for the one table: platform rows or the flat
-              list, and what a row (or a platform) holds. */}
-          <div className="flex flex-wrap items-center gap-2">
-            <ParamSwitch
-              param="group"
-              label="Group by platform"
-              options={[
-                { value: "platform", label: "On" },
-                { value: "none", label: "Off" },
-              ]}
-              value={grouped ? "platform" : "none"}
-              defaultValue="platform"
-              ariaLabel="Group the rows by platform"
-            />
-            <LevelSwitch level={level} />
-          </div>
-        </div>
-        <AdDataGate>
-          {grouped ? (
-            <PlatformFunnelComparison
-              platforms={byPlatform}
-              campaigns={byPlatformCampaign}
-              level={level}
-              from={from}
-              to={to}
-            />
-          ) : (
-            <CampaignFunnelTable rows={campaigns} from={from} to={to} level={level} />
-          )}
-        </AdDataGate>
+      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <FunnelStages totals={overview.current} compareTotals={overview.previous} />
+        <FunnelTrendChart points={daily} prevPoints={dailyPrev} />
       </div>
+
+      <AdDataGate>
+        {grouped ? (
+          <PlatformFunnelComparison
+            heading={heading}
+            platforms={byPlatform}
+            campaigns={byPlatformCampaign}
+            level={level}
+            from={from}
+            to={to}
+          />
+        ) : (
+          <CampaignFunnelTable
+            heading={heading}
+            rows={campaigns}
+            from={from}
+            to={to}
+            level={level}
+          />
+        )}
+      </AdDataGate>
     </PageShell>
   );
 }

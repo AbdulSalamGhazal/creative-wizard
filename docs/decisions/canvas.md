@@ -21,6 +21,9 @@
   range sums — the inspector's arithmetic, never a new number. An ad set or
   campaign box carries a header band in its platform colour (8.17); a creative
   box stays the picture-led card.
+- **ONE CARD (Studio, 2026-12-25):** the switches, "Box shows", the patterns and
+  the map share one borderless card; the inspector's way out is a full-width
+  primary button. Names are never set in mono.
 - **TWO CLOCKS, LOCKED.** The RANGE decides whether an edge EXISTS; the STATUS
   WINDOW decides whether it is LIVE. Never merge them.
 - ONE aggregation scan builds every edge and both node sets; statuses derive
