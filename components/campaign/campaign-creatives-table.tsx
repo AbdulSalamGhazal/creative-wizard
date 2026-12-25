@@ -19,6 +19,7 @@ import { StageChips } from "@/components/creative/stage-chips";
 import { isoDate } from "@/lib/format";
 import { STATUS_ORDER } from "@/lib/creative-status";
 import { isCreativeStage, stageRank } from "@/lib/funnel-stages";
+import { ListHeading } from "@/components/creative/list-heading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CreativeThumb } from "@/components/creative/creative-thumb";
 import { ExternalCell } from "@/components/creative/external-cell";
@@ -93,6 +94,7 @@ export function CampaignCreativesTable({
   emptyButtons = true,
   rate,
   split,
+  toolbar,
 }: {
   creatives: CampaignCreativeRow[];
   /** Whose remembered columns — the landing page detail page reuses this
@@ -105,6 +107,8 @@ export function CampaignCreativesTable({
    *  when another table on the page already offers them (EmptyState rule). */
   emptyTitle?: string;
   emptyButtons?: boolean;
+  /** The table's own controls, at the end of its title row. */
+  toolbar?: React.ReactNode;
   /** The Rate for this table's one ad set: its platform's rules and each
    *  creative's range block there with its days of spend (the fair test).
    *  Given, a Rate column leads the numbers, as on Ads
@@ -187,9 +191,11 @@ export function CampaignCreativesTable({
               style={{ background: colorById.get(r.creativeId) }}
             />
           )}
-          {/* Phone-only cap: a pinned cell wider than the frame stops pinning. */}
+          {/* A pinned cell wider than the frame stops pinning on a phone; on a
+              desktop one long name pushed the numbers off the edge. */}
           <span
-            className="max-w-[11rem] truncate font-mono text-xs sm:max-w-none"
+            className="max-w-[11rem] truncate font-semibold sm:max-w-[18rem]"
+            dir="auto"
             title={r.name}
           >
             {r.name}
@@ -368,14 +374,14 @@ export function CampaignCreativesTable({
     defaultHidden: DEFAULT_HIDDEN,
   });
 
-  if (creatives.length === 0) {
-    return (
-      <EmptyState size="sm" title={emptyTitle} kind="range" buttons={emptyButtons} />
-    );
-  }
-
   return (
     <DataTable
+      heading={
+        <ListHeading title="Creatives" count={int(creatives.length)}>
+          {toolbar}
+        </ListHeading>
+      }
+      empty={<EmptyState size="sm" title={emptyTitle} kind="range" buttons={emptyButtons} />}
       columns={columns}
       rows={sorted}
       rowKey={(r) => r.creativeId}

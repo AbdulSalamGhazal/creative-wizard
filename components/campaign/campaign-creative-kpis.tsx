@@ -98,7 +98,9 @@ export function CampaignCreativeKpis({
   const empty = t.spend == null;
 
   return (
-    <div className="grid grid-cols-2 @xl/main:grid-cols-3 @3xl/main:grid-cols-4 gap-3">
+    // Seven tiles, no hole: four over three on a desktop, and two across (the
+    // last one full width) below it.
+    <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-12 @3xl/main:[&>*]:col-span-3 @3xl/main:[&>*:nth-child(n+5)]:col-span-4 [&>*:last-child]:col-span-2">
       <MetricCard
         label="Spend"
         value={usd(t.spend)}

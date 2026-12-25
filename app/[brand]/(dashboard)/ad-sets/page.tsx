@@ -48,6 +48,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { FilterBarSkeleton } from "@/components/layout/page-skeletons";
 import { pickFirst } from "@/lib/url";
 import { defaultDateRange, todayIso } from "@/lib/date-presets";
+import { ListHeading } from "@/components/creative/list-heading";
+import { brandHasAdData } from "@/db/queries/creative-status";
 import { AdDataGate } from "@/components/ui/no-ad-data-state";
 
 export const dynamic = "force-dynamic";
@@ -176,24 +178,20 @@ export default async function AdSetsPage({
         )
       : [];
 
+  const hasData = await brandHasAdData();
+
   return (
     <PageShell>
       <PageHeader
         title="Campaigns"
-        subtitle={
-          <span className="tabular-nums">
-            {int(campaigns.length)} ad set
-            {campaigns.length === 1 ? "" : "s"}
-          </span>
-        }
         rightSlot={
           canCreate ? (
             <div className="flex flex-wrap items-center gap-2">
               {/* "New ad set" asks which campaign, then takes the ad set. With
                   no campaign registered yet there is nothing to add one to,
-                  so "New campaign" stands alone as the main button. */}
+                  so "New campaign" stands alone. */}
               <AddAdSetDialog campaigns={campaignChoices} />
-              <Button asChild variant={campaignChoices.length > 0 ? "outline" : "default"}>
+              <Button asChild>
                 <Link href="/campaigns/new">
                   <Plus className="w-4 h-4" /> New campaign
                 </Link>
@@ -215,33 +213,37 @@ export default async function AdSetsPage({
         />
       </Suspense>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <CampaignViewSwitch value="adsets" />
-        <ParamSwitch
-          param="by"
-          label="Break down by"
-          options={breakdownOptions(PERIOD_BREAKDOWNS)}
-          value={parsed.by ?? "off"}
-          defaultValue="off"
-          ariaLabel="Break a row down by day, week or month"
-        />
-      </div>
-
-      <AdDataGate>
-        <PortfolioTable
-          rows={campaigns}
-          creativesTotal={creativesTotal}
-          sort={parsed.sort}
-          dir={parsed.dir}
-          hidden={columns.hidden}
-          order={columns.order}
-          breakdown={
-            parsed.by
-              ? { open: parsed.open ?? null, rows: breakdownRows, noun: `${parsed.by}s` }
-              : undefined
-          }
-        />
-      </AdDataGate>
+      <PortfolioTable
+        heading={
+          <ListHeading
+            title="Ad sets"
+            count={int(campaigns.length)}
+            beside={<CampaignViewSwitch value="adsets" />}
+          >
+            <ParamSwitch
+              param="by"
+              label="Break down by"
+              options={breakdownOptions(PERIOD_BREAKDOWNS)}
+              value={parsed.by ?? "off"}
+              defaultValue="off"
+              ariaLabel="Break a row down by day, week or month"
+            />
+          </ListHeading>
+        }
+        // First use sits in the table's own card, so the view switch stays.
+        empty={hasData ? undefined : <AdDataGate>{null}</AdDataGate>}
+        rows={hasData ? campaigns : []}
+        creativesTotal={creativesTotal}
+        sort={parsed.sort}
+        dir={parsed.dir}
+        hidden={columns.hidden}
+        order={columns.order}
+        breakdown={
+          parsed.by
+            ? { open: parsed.open ?? null, rows: breakdownRows, noun: `${parsed.by}s` }
+            : undefined
+        }
+      />
     </PageShell>
   );
 }

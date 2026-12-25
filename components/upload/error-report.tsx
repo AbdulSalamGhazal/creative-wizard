@@ -101,7 +101,7 @@ export function ErrorReport({ errors, warnings }: Props) {
               variant="ghost"
               size="xs"
               onClick={downloadTemplate}
-              className="text-ink-3 hover:text-ink"
+              className="text-ink-2 hover:text-ink"
               title="The unregistered names in the Bulk import template — add each one's product, then import it"
             >
               <Download className="w-3 h-3" />
@@ -118,7 +118,7 @@ export function ErrorReport({ errors, warnings }: Props) {
 
 function FixLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Button asChild variant="ghost" size="xs" className="text-brand hover:text-brand">
+    <Button asChild variant="secondary" size="xs">
       <Link href={href} target="_blank" rel="noopener">
         {children}
         <ExternalLink className="w-3 h-3" />

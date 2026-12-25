@@ -28,7 +28,7 @@ export function PlatformPicker({ value, onChange, disabled }: Props) {
     <div
       role="radiogroup"
       aria-label="Platform"
-      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"
+      className="flex flex-wrap gap-2"
     >
       {PLATFORMS.map((p) => {
         const selected = value === p.value;
@@ -41,11 +41,11 @@ export function PlatformPicker({ value, onChange, disabled }: Props) {
             disabled={disabled}
             onClick={() => onChange(p.value)}
             className={cn(
-              "relative rounded-lg border bg-surface px-4 py-3 text-left transition-colors",
-              "hover:border-line-2 disabled:opacity-50 disabled:cursor-not-allowed",
+              "min-h-9 rounded-full border px-3 text-left transition-colors",
+              "disabled:opacity-50 disabled:cursor-not-allowed",
               selected
-                ? "border-brand/60 bg-brand-soft ring-1 ring-brand/40"
-                : "border-line",
+                ? "border-transparent bg-brand-soft"
+                : "border-line-2 bg-surface hover:bg-surface-2",
             )}
           >
             <div className="flex items-center gap-2">
@@ -53,13 +53,13 @@ export function PlatformPicker({ value, onChange, disabled }: Props) {
               <span
                 className={cn(
                   "text-sm",
-                  selected ? "text-ink font-semibold" : "text-ink-2",
+                  selected ? "font-semibold text-ink" : "text-ink-2",
                 )}
               >
                 {p.label}
               </span>
               {selected && (
-                <Check className="ml-auto w-4 h-4 text-brand" />
+                <Check className="w-4 h-4 text-brand" />
               )}
             </div>
           </button>

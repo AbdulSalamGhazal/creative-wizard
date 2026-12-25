@@ -179,7 +179,7 @@ export function AddAdSetDialog(props: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         {choosing ? (
-          <Button>
+          <Button variant="outline">
             <Plus className="w-4 h-4" /> New ad set
           </Button>
         ) : (

@@ -116,8 +116,8 @@ as it stood before the restructure.*
 <!-- was CLAUDE.md L2222–2233 -->
 
 - **The Library's status STRIP is a FACET of the listing, not a query
-  (2026-09).** It sits directly ABOVE the list (both views), not in the page
-  header, because it describes what you are looking at and must move when the
+  (2026-09).** It sits directly ABOVE the list (both views) — four tiles
+  beside the Coverage card since 2026-12-25 — not in the page header, because it describes what you are looking at and must move when the
   filters move. Its counts come back on `listCreatives().breakdown`, computed
   in JS from the rows that call already matched — **after every other filter,
   BEFORE the status filter narrows them**. That ordering IS the behaviour:

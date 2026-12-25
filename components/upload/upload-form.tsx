@@ -7,6 +7,7 @@ import { Check, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Dropzone } from "@/components/upload/dropzone";
 import { ErrorReport } from "@/components/upload/error-report";
 import { SummaryCard } from "@/components/upload/summary-card";
@@ -199,11 +200,11 @@ export function UploadForm() {
   // ---- Render ----
   if (stage.kind === "committed") {
     return (
-      <div className="rounded-lg bg-pos/10 px-6 py-8 text-center">
-        <div className="w-12 h-12 rounded-full bg-pos/15 border border-pos/30 mx-auto flex items-center justify-center">
+      <div className={cn(panelClass({ padding: "none" }), "px-6 py-10 text-center")}>
+        <div className="w-12 h-12 rounded-full bg-pos/15 mx-auto flex items-center justify-center">
           <Check className="w-5 h-5 text-pos" />
         </div>
-        <h2 className="mt-4 font-display text-3xl tracking-tight">Upload complete</h2>
+        <h2 className="mt-4 text-2xl font-bold tracking-tight text-ink">Upload complete</h2>
         <p className="mt-2 text-ink-2 text-sm tabular-nums">
           {stage.upsert ? (
             <>
@@ -217,7 +218,7 @@ export function UploadForm() {
             </>
           )}
         </p>
-        <p className="mt-1 text-ink-3 text-[11px]">
+        <p className="mt-1 text-ink-2 text-xs">
           {stage.upsert && stage.rowsUpdated > 0
             ? "Updated rows were overwritten in place — only the newly-inserted rows can be rolled back."
             : `It can be rolled back from Upload history within ${ROLLBACK_WINDOW_HOURS} hours.`}
@@ -239,71 +240,79 @@ export function UploadForm() {
   const canValidate = !!file && !!platform && !busy;
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-1.5">
-        <div className="text-sm text-ink">1. File</div>
-        <Dropzone file={file} onFile={setFile} disabled={busy} />
-      </div>
+    <div className="space-y-6">
+      {/* The file on the left, what the check needs to know on the right
+          (Studio, 2026-12-25). Both show from the start; Validate waits for
+          the two of them. */}
+      <div className={`${panelClass()} space-y-5`}>
+        <div className="grid grid-cols-1 gap-5 @3xl/main:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <Dropzone file={file} onFile={setFile} disabled={busy} />
 
-      {/* Platform picker shows up only after the dropzone has accepted a file. */}
-      {file && (
-        <div className="space-y-2">
-          <div className="text-sm text-ink">2. Platform</div>
-          <PlatformPicker
-            value={platform}
-            onChange={setPlatform}
-            disabled={busy || stage.kind === "valid"}
-          />
-          {!platform && (
-            <p className="text-[11px] text-ink-3">Required.</p>
-          )}
-        </div>
-      )}
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <h2 className="text-sm font-semibold text-ink">Platform of this file</h2>
+              <PlatformPicker
+                value={platform}
+                onChange={setPlatform}
+                disabled={busy || stage.kind === "valid"}
+              />
+            </div>
 
-      {/* Upsert toggle — appears once a file is present. Default off: a plain
-          import rejects rows that already exist. On: existing rows are updated
-          in place and only new rows are inserted (e.g. attribution backfill). */}
-      {file && canUpsert && (
-        <div className="space-y-2">
-          <div className="text-sm text-ink">3. Mode</div>
-          {/* The shared Switch (R-114); the whole card is its label, so a
-              click anywhere on it flips the mode. */}
-          <label
-            className={cn(
-              "w-full flex items-start gap-3 rounded-lg bg-surface shadow-1 px-3.5 py-3 text-left transition-colors",
-              busy || stage.kind === "valid"
-                ? "opacity-60 cursor-not-allowed"
-                : "cursor-pointer hover:bg-surface-2/60",
+            {/* Default off: a plain import rejects rows that already exist.
+                On: existing rows are updated in place and only new rows are
+                inserted (e.g. attribution backfill). */}
+            {canUpsert && (
+              // The shared Switch (R-114); the whole block is its label, so a
+              // click anywhere on it flips the mode.
+              <label
+                className={cn(
+                  "flex w-full items-start gap-3 rounded-md bg-surface-2 px-3.5 py-3 text-left transition-colors",
+                  busy || stage.kind === "valid"
+                    ? "cursor-not-allowed opacity-60"
+                    : "cursor-pointer hover:bg-surface-2/70",
+                )}
+              >
+                <Switch
+                  className="mt-0.5"
+                  checked={upsert}
+                  onCheckedChange={setUpsert}
+                  disabled={busy || stage.kind === "valid"}
+                  aria-describedby="upsert-mode-note"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-sm font-semibold text-ink">
+                    Update rows that already exist
+                  </span>
+                  <span id="upsert-mode-note" className="block text-xs leading-relaxed text-ink-2">
+                    {upsert
+                      ? "A row with the same creative, platform, ad set, date and landing page replaces the saved one; new rows are added."
+                      : "Off: a row that is already saved is a problem, and the file is refused."}
+                  </span>
+                </span>
+              </label>
             )}
-          >
-            <Switch
-              className="mt-0.5"
-              checked={upsert}
-              onCheckedChange={setUpsert}
-              disabled={busy || stage.kind === "valid"}
-              aria-describedby="upsert-mode-note"
-            />
-            <span className="space-y-0.5">
-              <span className="block text-sm text-ink">
-                Update rows that already exist (upsert)
-              </span>
-              <span id="upsert-mode-note" className="block text-[11px] text-ink-3 leading-relaxed">
-                {upsert
-                  ? "Matching rows (same creative · platform · campaign ➤ ad set · date · landing page) are overwritten in place; new rows are inserted. Use for re-uploading a window after attribution lands."
-                  : "Off — a strict import. Rows already in the database are rejected as duplicates."}
-              </span>
-            </span>
-          </label>
+          </div>
         </div>
-      )}
 
-      {stage.kind === "idle" && (
-        <div className="flex items-center justify-end">
-          <Button onClick={onValidate} disabled={!canValidate}>
-            Validate
-          </Button>
-        </div>
-      )}
+        {stage.kind === "idle" && (
+          <div className="flex items-center justify-end border-t border-line pt-4">
+            <DisabledReason
+              disabled={!canValidate}
+              reason={
+                !file && !platform
+                  ? "Choose a file and its platform first."
+                  : !file
+                    ? "Choose a file first."
+                    : "Choose the file's platform first."
+              }
+            >
+              <Button onClick={onValidate} disabled={!canValidate}>
+                Validate
+              </Button>
+            </DisabledReason>
+          </div>
+        )}
+      </div>
 
       {stage.kind === "validating" && (
         <div className={`${panelClass({ padding: "none" })} px-4 py-3 flex items-center gap-3`}>

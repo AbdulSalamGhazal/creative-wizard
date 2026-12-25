@@ -13,10 +13,10 @@ import { PlatformLogo } from "@/components/platform/platform-logo";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 import { int, pct, roas, usd } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import type { CampaignMixRow, MixPeriod, PlatformMixRow } from "@/db/queries/performance";
 import { periodLabel, type PeriodBreakdown } from "@/lib/row-breakdown";
 import { funnelTotals, type FunnelTotalsResult } from "@/lib/funnel-totals";
+import { ListHeading } from "@/components/creative/list-heading";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
@@ -363,78 +363,75 @@ export function CreativeCampaignsTable({ campaigns, platforms, subject = "creati
 
   if (platforms.length === 0) return empty;
 
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h3 className="flex flex-wrap items-baseline gap-x-2 text-base font-bold tracking-tight text-ink">
-          {title}
-          <span className="text-xs font-normal tabular-nums text-ink-2">
-            {mode === "campaign"
-              ? `${campaigns.length} ad set${campaigns.length === 1 ? "" : "s"}`
-              : `${platforms.length} platform${platforms.length === 1 ? "" : "s"}`}
-          </span>
-        </h3>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {toolbar}
-          <SegmentedControl
-            ariaLabel="List by ad set or by platform"
-            value={mode}
-            onChange={switchMode}
-            options={[
-              { value: "campaign", label: "By ad set" },
-              { value: "platform", label: "By platform" },
-            ]}
-          />
-        </div>
-      </div>
-
-      {mode === "campaign" ? (
-        <DataTable
-          columns={campaignColumns}
-          rows={campaigns}
-          rowKey={(r) => r.campaignId}
-          expansion={
-            split
-              ? {
-                  canOpen: () => true,
-                  openKey: split.open,
-                  noun: `${split.by}s`,
-                  labelOf: (r) => r.campaign,
-                  rows: (r) =>
-                    r.campaignId === split.open
-                      ? split.periods.map((p) => ({
-                          ...r,
-                          ...p,
-                          campaignId: `${r.campaignId}:${p.key}`,
-                          campaign: periodLabel(split.by, p.key),
-                        }))
-                      : undefined,
-                }
-              : undefined
-          }
-          sort={sort}
-          dir={dir}
-          onSort={onSort}
-          {...cols.tableProps}
-          onRowClick={(r) => startNav(() => router.push(campaignHref(r.campaign)))}
-          showTotals
-          csvFileName="creative-ad-sets"
-          empty={empty}
-        />
-      ) : (
-        <DataTable
-          columns={platformColumns}
-          rows={platforms}
-          rowKey={(r) => r.platform}
-          sort={sort}
-          dir={dir}
-          onSort={onSort}
-          {...cols.tableProps}
-          showTotals
-          csvFileName="creative-platforms"
-          empty={empty}
-        />
-      )}
-    </div>
+  const heading = (
+    <ListHeading
+      title={title}
+      count={
+        mode === "campaign"
+          ? `${campaigns.length} ad set${campaigns.length === 1 ? "" : "s"}`
+          : `${platforms.length} platform${platforms.length === 1 ? "" : "s"}`
+      }
+    >
+      {toolbar}
+      <SegmentedControl
+        ariaLabel="List by ad set or by platform"
+        value={mode}
+        onChange={switchMode}
+        options={[
+          { value: "campaign", label: "By ad set" },
+          { value: "platform", label: "By platform" },
+        ]}
+      />
+    </ListHeading>
   );
+
+  return mode === "campaign" ? (
+      <DataTable
+        heading={heading}
+        columns={campaignColumns}
+        rows={campaigns}
+        rowKey={(r) => r.campaignId}
+        expansion={
+          split
+            ? {
+                canOpen: () => true,
+                openKey: split.open,
+                noun: `${split.by}s`,
+                labelOf: (r) => r.campaign,
+                rows: (r) =>
+                  r.campaignId === split.open
+                    ? split.periods.map((p) => ({
+                        ...r,
+                        ...p,
+                        campaignId: `${r.campaignId}:${p.key}`,
+                        campaign: periodLabel(split.by, p.key),
+                      }))
+                    : undefined,
+              }
+            : undefined
+        }
+        sort={sort}
+        dir={dir}
+        onSort={onSort}
+        {...cols.tableProps}
+        onRowClick={(r) => startNav(() => router.push(campaignHref(r.campaign)))}
+        showTotals
+        csvFileName="creative-ad-sets"
+        empty={empty}
+      />
+    ) : (
+      <DataTable
+        heading={heading}
+        columns={platformColumns}
+        rows={platforms}
+        rowKey={(r) => r.platform}
+        sort={sort}
+        dir={dir}
+        onSort={onSort}
+        {...cols.tableProps}
+        showTotals
+        csvFileName="creative-platforms"
+        empty={empty}
+      />
+    );
 }

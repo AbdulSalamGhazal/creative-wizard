@@ -277,22 +277,16 @@ export default async function ParentCampaignPage({
       {!meta.hasRecords && budgetSection}
 
       {/* 3 ─── Its ad sets, side by side ─── */}
-      <div className="space-y-2">
-        <h2 className="text-label text-ink-3">Ad sets</h2>
-        <ParentAdSetsTable adSets={adSetRows} />
-      </div>
+      <ParentAdSetsTable adSets={adSetRows} />
 
       {/* 4 ─── The creatives that ran anywhere in it ─── */}
       {meta.hasRecords && (
-        <div className="space-y-2">
-          <h2 className="text-label text-ink-3">Creatives</h2>
-          <CampaignCreativesTable
-            creatives={creativeRows}
-            tableKey={TABLE_KEYS.PARENT_CAMPAIGN_CREATIVES}
-            seriesDots={false}
-            emptyTitle="No creatives ran in this campaign in this window."
-          />
-        </div>
+        <CampaignCreativesTable
+          creatives={creativeRows}
+          tableKey={TABLE_KEYS.PARENT_CAMPAIGN_CREATIVES}
+          seriesDots={false}
+          emptyTitle="No creatives ran in this campaign in this window."
+        />
       )}
 
       {/* ─────────── Danger zone (delete permission only) ─────────── */}
@@ -300,8 +294,8 @@ export default async function ParentCampaignPage({
         <DangerZone>
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <h2 className="text-sm font-medium text-ink">Delete this campaign</h2>
-              <p className="text-xs text-ink-3 mt-0.5 max-w-xl">
+              <h2 className="text-base font-bold tracking-tight text-ink">Delete this campaign</h2>
+              <p className="text-xs text-ink-2 mt-0.5 max-w-xl">
                 {deletionSummary.records > 0 ? (
                   <>
                     Permanently removes the campaign, its {int(deletionSummary.adSets)} ad set

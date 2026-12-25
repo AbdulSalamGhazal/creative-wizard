@@ -63,9 +63,9 @@ export function CampaignBudgetSection({
   );
 
   return (
-    <section className="space-y-2" aria-labelledby="campaign-budget-title">
+    <section className="space-y-3" aria-labelledby="campaign-budget-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="campaign-budget-title" className="text-label text-ink-3">
+        <h2 id="campaign-budget-title" className="text-base font-bold tracking-tight text-ink">
           Budget
         </h2>
         {setUp && (
@@ -144,7 +144,7 @@ export function CampaignBudgetSection({
           <div className={cn("grid grid-cols-1 gap-3", adSetLevel && "@3xl/main:grid-cols-2")}>
             {adSetLevel && (
               <Panel padding="none">
-                <h3 className="px-4 pt-3 pb-2 text-sm font-medium text-ink">By ad set</h3>
+                <h3 className="px-4 pt-4 pb-2 text-sm font-semibold text-ink">By ad set</h3>
                 <ul className="divide-y divide-line text-xs">
                   {view.owners.map((o) => (
                     <li key={o.ownerName} className="flex items-center justify-between gap-3 px-4 py-2">
@@ -163,7 +163,7 @@ export function CampaignBudgetSection({
               </Panel>
             )}
             <Panel padding="none">
-              <h3 className="px-4 pt-3 pb-2 text-sm font-medium text-ink">Changes</h3>
+              <h3 className="px-4 pt-4 pb-2 text-sm font-semibold text-ink">Changes</h3>
               <ul className="max-h-72 overflow-y-auto divide-y divide-line text-xs">
                 {view.changes.map((c) => (
                   <li

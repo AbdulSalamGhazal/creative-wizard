@@ -16,6 +16,7 @@ import { useNavTransition } from "@/lib/nav-progress";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { CampaignStatusBadge } from "@/components/campaign/campaign-status-badge";
 import { CAMPAIGN_STATUS_LABEL, CAMPAIGN_STATUS_ORDER } from "@/lib/campaign-status";
+import { ListHeading } from "@/components/creative/list-heading";
 import { EmptyState } from "@/components/ui/empty-state";
 
 /**
@@ -162,13 +163,13 @@ export function ParentAdSetsTable({ adSets }: { adSets: ParentAdSetRow[] }) {
       href,
       sortValue: (r) => r.adsetName,
       render: (r) => (
-        <span className="inline-flex min-w-0 max-w-[14rem] items-center gap-2 sm:max-w-none">
+        <span className="inline-flex min-w-0 max-w-[14rem] items-center gap-2 sm:max-w-[20rem]">
           <span
             aria-hidden
             className="h-2 w-2 shrink-0 rounded-full"
             style={{ background: colorById.get(r.id) }}
           />
-          <span className="truncate text-ink" dir="auto" title={r.adsetName}>
+          <span className="truncate font-semibold text-ink" dir="auto" title={r.adsetName}>
             {r.adsetName}
           </span>
         </span>
@@ -200,12 +201,10 @@ export function ParentAdSetsTable({ adSets }: { adSets: ParentAdSetRow[] }) {
     defaultHidden: DEFAULT_HIDDEN,
   });
 
-  if (adSets.length === 0) {
-    return <EmptyState title="No ad sets yet." hint="Add this campaign’s first ad set." />;
-  }
-
   return (
     <DataTable
+      heading={<ListHeading title="Ad sets" count={int(adSets.length)} />}
+      empty={<EmptyState title="No ad sets yet." hint="Add this campaign’s first ad set." />}
       columns={columns}
       rows={sorted}
       rowKey={(r) => r.id}

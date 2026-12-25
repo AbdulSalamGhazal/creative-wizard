@@ -6,22 +6,23 @@ import {
 } from "@/components/layout/page-skeletons";
 
 // The Library defaults to the TABLE view, so its skeleton mirrors the table
-// (not the card grid). The header carries the Products · Angles links under
-// the title (they replaced the tab row, 2026-12) and the import / new-creative
-// actions.
+// (not the card grid): header, filter bar, status tiles beside the coverage
+// card, then the titled list.
 export default function CreativesLoading() {
   return (
     <div className="space-y-6">
-      <HeaderSkeleton subtitle right />
+      <HeaderSkeleton right />
       <FilterBarSkeleton />
-      {/* The status counts and the coverage strip (2026-12) */}
-      <div className="space-y-2">
-        <Skeleton className="h-7 w-80 max-w-full" />
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-4 w-96 max-w-full" />
-        ))}
+      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-2 gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-20 rounded-lg" />
+          ))}
+        </div>
+        <Skeleton className="h-44 rounded-lg" />
       </div>
-      <TableSkeleton rows={8} wide />
+      {/* One row more than the list shows: its title row is in the card. */}
+      <TableSkeleton rows={9} wide />
     </div>
   );
 }

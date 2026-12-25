@@ -104,16 +104,13 @@ export async function LandingPageAnalyticsBody({
         subject="landing page"
       />
 
-      <div>
-        <h3 className="mb-3 text-base font-bold tracking-tight text-ink">Creatives</h3>
-        <CampaignCreativesTable
-          creatives={creativeRows}
-          tableKey={TABLE_KEYS.LANDING_PAGE_CREATIVES}
-          seriesDots={false}
-          emptyTitle="No creatives sent traffic here in this window."
-          emptyButtons={false}
-        />
-      </div>
+      <CampaignCreativesTable
+        creatives={creativeRows}
+        tableKey={TABLE_KEYS.LANDING_PAGE_CREATIVES}
+        seriesDots={false}
+        emptyTitle="No creatives sent traffic here in this window."
+        emptyButtons={false}
+      />
     </>
   );
 }

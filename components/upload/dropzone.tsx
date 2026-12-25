@@ -6,7 +6,6 @@ import { FileSpreadsheet, Upload as UploadIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES, MAX_FILE_MB } from "@/csv/limits";
 import { cn } from "@/lib/utils";
-import { panelClass } from "@/components/ui/panel";
 
 interface Props {
   file: File | null;
@@ -53,13 +52,13 @@ export function Dropzone({ file, onFile, disabled }: Props) {
 
   if (file) {
     return (
-      <div className={`${panelClass({ padding: "none" })} px-4 py-4 flex items-center gap-3`}>
-        <div className="w-10 h-10 rounded-md bg-surface-2 flex items-center justify-center shrink-0">
+      <div className={"flex items-center gap-3 self-start rounded-lg bg-surface-2 px-4 py-4"}>
+        <div className="w-10 h-10 rounded-md bg-surface flex items-center justify-center shrink-0">
           <FileSpreadsheet className="w-5 h-5 text-ink-2" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-sm text-ink truncate">{file.name}</div>
-          <div className="text-xs text-ink-3 tabular-nums">
+          <div className="text-sm font-semibold text-ink truncate">{file.name}</div>
+          <div className="text-xs text-ink-2 tabular-nums">
             {prettyBytes(file.size)}
           </div>
         </div>
@@ -97,20 +96,20 @@ export function Dropzone({ file, onFile, disabled }: Props) {
           "rounded-lg border-2 border-dashed transition-colors text-center px-6 py-12 cursor-pointer",
           isDragActive
             ? "border-brand/60 bg-brand-soft"
-            : "border-line-2 bg-surface hover:border-line hover:bg-surface-2/60",
+            : "border-line-2 bg-surface-2/60 hover:border-ink-3 hover:bg-surface-2",
           disabled && "opacity-60 cursor-not-allowed",
         )}
       >
         <input {...getInputProps()} />
-        <div className="mx-auto w-12 h-12 rounded-full bg-surface-2 border border-line flex items-center justify-center">
-          <UploadIcon className="w-5 h-5 text-ink-2" />
+        <div className="mx-auto w-12 h-12 rounded-md bg-brand-soft flex items-center justify-center">
+          <UploadIcon className="w-5 h-5 text-brand" />
         </div>
-        <div className="mt-4 text-sm text-ink">
+        <div className="mt-4 text-sm font-semibold text-ink">
           {isDragActive
             ? "Drop the file here"
             : "Drag a CSV or XLSX here, or click to browse"}
         </div>
-        <div className="mt-1 text-xs text-ink-3">CSV or XLSX up to {MAX_FILE_MB} MB</div>
+        <div className="mt-1 text-xs text-ink-2">CSV or XLSX up to {MAX_FILE_MB} MB</div>
       </div>
       {(sizeRejected || typeRejected) && (
         <div role="alert" className="mt-2 text-xs text-neg">

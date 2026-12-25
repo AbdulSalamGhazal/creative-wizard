@@ -62,6 +62,7 @@ export function BatchHistoryTable({
   tableKey,
   showPlatform,
   rollbackInfo,
+  heading,
   empty,
 }: {
   rows: BatchHistoryRow[];
@@ -69,6 +70,8 @@ export function BatchHistoryTable({
   showPlatform: boolean;
   /** The rollback window rule, as the Status header's ⓘ (R-125). */
   rollbackInfo?: string;
+  /** The title row inside the table's card. */
+  heading?: ReactNode;
   empty?: ReactNode;
 }) {
   // The Store's history (the one without a platform per batch) counts
@@ -113,7 +116,8 @@ export function BatchHistoryTable({
           <span
             // 16rem, not 22rem: one long file name pushed the ads history
             // (it has a Platform column) 25px past its frame at 1280px (W3).
-            className="block max-w-[10rem] truncate font-mono text-xs text-ink sm:max-w-[16rem]"
+            className="block max-w-[10rem] truncate font-semibold text-ink sm:max-w-[16rem]"
+            dir="auto"
             title={r.fileName}
           >
             {r.fileName}
@@ -216,7 +220,7 @@ export function BatchHistoryTable({
               <>
                 {r.rollback}
                 {!r.rollbackRefused && (
-                  <span className="text-[10px] tabular-nums text-ink-2" suppressHydrationWarning>
+                  <span className="text-xs tabular-nums text-ink-2" suppressHydrationWarning>
                     {rollbackHoursLeft(r.uploadedAt)} h left
                   </span>
                 )}
@@ -287,6 +291,7 @@ export function BatchHistoryTable({
       }}
       minWidthClass="min-w-[720px]"
       csvFileName="upload-history"
+      heading={heading}
       empty={empty}
     />
   );

@@ -12,7 +12,11 @@ export default function ParentCampaignLoading() {
         <Skeleton className="h-5 w-72 max-w-full" />
       </div>
 
-      <KpiRowSkeleton count={4} cols="grid-cols-2 @xl/main:grid-cols-3 @3xl/main:grid-cols-4" />
+      <div className="space-y-3">
+        {/* Seven tiles: four over three */}
+        <KpiRowSkeleton count={4} cols="grid-cols-2 @3xl/main:grid-cols-4" />
+        <KpiRowSkeleton count={3} cols="grid-cols-2 @3xl/main:grid-cols-3" />
+      </div>
 
       {/* Budget (2026-12): its label row, three tiles, the budget chart */}
       <div className="space-y-2">

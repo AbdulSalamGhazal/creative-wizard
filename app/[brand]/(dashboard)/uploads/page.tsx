@@ -16,6 +16,7 @@ import { listCreativeOptions } from "@/db/queries/creatives";
 import { listAllProductOptions } from "@/db/queries/products";
 import { listUploadBatches } from "@/db/queries/uploads";
 import { ROLLBACK_WINDOW_HOURS, updateOnly, withinRollbackWindow } from "@/lib/upload-batches";
+import { ListHeading } from "@/components/creative/list-heading";
 import { BatchHistoryTable } from "@/components/upload/batch-history-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -91,9 +92,6 @@ export default async function UploadsPage({
         // sidebar, so the way back is named.
         backLink={{ href: "/summary", label: "Back to Ads" }}
         title="Upload ads"
-        // A count is a fact, not helper text — and it says "latest" when the
-        // list is capped, rather than passing the cap off as the total (C-21).
-        subtitle={capped ? `Latest ${rows.length} batches.` : `${plural(rows.length, "batch", "batches")}.`}
         rightSlot={
           canImport ? (
             <Button asChild>
@@ -107,6 +105,14 @@ export default async function UploadsPage({
       />
 
       <BatchHistoryTable
+        heading={
+          <ListHeading
+            title="History"
+            // It says "latest" when the list is capped, rather than passing the
+            // cap off as the total (C-21).
+            count={capped ? `Latest ${rows.length} batches` : plural(rows.length, "batch", "batches")}
+          />
+        }
         tableKey={TABLE_KEYS.UPLOAD_HISTORY_ADS}
         showPlatform
         // The window rule, as the Status header's ⓘ (R-125) — it used to be a

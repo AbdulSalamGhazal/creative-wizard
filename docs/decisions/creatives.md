@@ -75,7 +75,7 @@
   columns are **Spend, last 7 days** (the 7 KSA days before today) and
   **Lifetime spend** (every record — the 30-day column went, 2.14); the
   stored sort tokens `spend-desc`/`spend-asc` now mean lifetime, so saved
-  views keep working. Under the status counts, the **coverage strip**
+  views keep working. Beside the status counts, the **Coverage card**
   (`libraryCoverage`, pure) counts the LISTED creatives — the filters apply,
   like the status counts — per type, per stage (plus None) and per angle of
   the whole vocabulary, fewest first; a zero is amber (the gap). Types and

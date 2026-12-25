@@ -10,7 +10,7 @@ export default async function NewUploadPage() {
   const user = await auth();
   if (!user || !can(user, "upload.import")) return brandRedirect("/uploads");
   return (
-    <PageShell width="import">
+    <PageShell>
       <PageHeader
         backLink={{ href: "/uploads", label: "Back to Upload ads" }}
         title="New upload"

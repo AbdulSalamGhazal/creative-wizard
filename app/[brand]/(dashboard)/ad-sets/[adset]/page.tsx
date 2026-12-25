@@ -305,9 +305,8 @@ export default async function AdSetDetailPage({
           />
 
           {/* 2½ ─── The chart's creatives, tabulated ─── */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-label text-ink-3">Creatives</h2>
+          <CampaignCreativesTable
+            toolbar={
               <ParamSwitch
                 param="by"
                 label="Break down by"
@@ -316,21 +315,19 @@ export default async function AdSetDetailPage({
                 defaultValue="off"
                 ariaLabel="Break a creative down by day, week or month"
               />
-            </div>
-            <CampaignCreativesTable
-              creatives={creativeRows}
-              split={split.by ? { by: split.by, open: openCreative, periods } : undefined}
-              rate={{
-                rules: rulesForScope(ratingConfig, meta.platform),
-                blocks: Object.fromEntries(
-                  creativeRows.flatMap((c) => {
-                    const b = fairTests.byAdSet.get(`${c.creativeId}|${meta.id}`);
-                    return b ? [[c.creativeId, b]] : [];
-                  }),
-                ),
-              }}
-            />
-          </div>
+            }
+            creatives={creativeRows}
+            split={split.by ? { by: split.by, open: openCreative, periods } : undefined}
+            rate={{
+              rules: rulesForScope(ratingConfig, meta.platform),
+              blocks: Object.fromEntries(
+                creativeRows.flatMap((c) => {
+                  const b = fairTests.byAdSet.get(`${c.creativeId}|${meta.id}`);
+                  return b ? [[c.creativeId, b]] : [];
+                }),
+              ),
+            }}
+          />
 
           {/* 3 ─── Raw uploaded rows — collapsed by default ─── */}
           <CollapsibleSection
@@ -367,10 +364,10 @@ export default async function AdSetDetailPage({
         <DangerZone>
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <h2 className="text-sm font-medium text-ink">
+              <h2 className="text-base font-bold tracking-tight text-ink">
                 Delete this ad set
               </h2>
-              <p className="text-xs text-ink-3 mt-0.5 max-w-xl">
+              <p className="text-xs text-ink-2 mt-0.5 max-w-xl">
                 {deletionSummary.records > 0 ? (
                   <>
                     Permanently removes the ad set and all{" "}

@@ -68,22 +68,22 @@ function ProductTable({
   if (rows.length === 0) {
     return (
       <div>
-        <h3 className="text-sm font-medium text-ink mb-2">{title}</h3>
+        <h2 className="mb-3 text-base font-bold tracking-tight text-ink">{title}</h2>
         <EmptyState size="sm" title="No products in this group." />
       </div>
     );
   }
   return (
     <div>
-      <h3 className="text-sm font-medium text-ink mb-2">{title}</h3>
-      <div className="overflow-x-auto rounded-lg bg-surface shadow-1">
+      <h2 className="mb-3 text-base font-bold tracking-tight text-ink">{title}</h2>
+      <div className="relative overflow-x-auto rounded-lg bg-surface shadow-1">
         <table className="soft-table w-full text-[13px] tabular-nums">
           <thead>
             <tr className="text-left text-label text-ink-2">
-              <th className="px-3 py-2.5">Name</th>
-              <th className="px-3 py-2.5 text-right">Creatives</th>
-              <th className="hidden sm:table-cell px-3 py-2.5">Created</th>
-              <th className="px-3 py-2.5 text-right"></th>
+              <th className="px-4 py-2.5">Name</th>
+              <th className="px-4 py-2.5 text-right">Creatives</th>
+              <th className="hidden sm:table-cell px-4 py-2.5">Created</th>
+              <th className="px-4 py-2.5 text-right"></th>
             </tr>
           </thead>
           <tbody>
@@ -96,12 +96,12 @@ function ProductTable({
                     : "hover:bg-surface-2/60 transition-colors"
                 }
               >
-                <td className="px-3 py-2.5 text-left text-ink" dir="auto">{r.name}</td>
-                <td className="px-3 py-2.5 text-right text-ink-2">
+                <td className="px-4 py-2.5 text-left font-semibold text-ink" dir="auto">{r.name}</td>
+                <td className="px-4 py-2.5 text-right text-ink-2">
                   {counts.get(r.id) ?? 0}
                 </td>
-                <td className="hidden sm:table-cell px-3 py-2.5 text-ink-3">{isoDate(r.createdAt)}</td>
-                <td className="px-3 py-2.5 text-right">
+                <td className="hidden sm:table-cell px-4 py-2.5 whitespace-nowrap text-ink-2">{isoDate(r.createdAt)}</td>
+                <td className="px-4 py-2.5 text-right">
                   <ProductRowActions
                     productId={r.id}
                     name={r.name}

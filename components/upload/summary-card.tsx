@@ -1,7 +1,9 @@
 "use client";
 
-import { CheckCircle2, Info } from "lucide-react";
-import { int, usd } from "@/lib/format";
+import type { ReactNode } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { panelClass } from "@/components/ui/panel";
+import { int, plural, usd } from "@/lib/format";
 import type { UploadTotals } from "@/csv/upload-totals";
 import { MetricCard } from "@/components/overview/metric-card";
 import type { ValidationError } from "@/csv/errors";
@@ -44,37 +46,22 @@ export function SummaryCard({
   const landing = summary.landingPages ?? [];
   const budgetChanges = summary.budgetChanges ?? [];
   return (
-    <div className="rounded-lg bg-pos/10 overflow-hidden">
-      <div className="px-4 py-3 border-b border-pos/20 flex items-center gap-2">
-        <CheckCircle2 className="w-4 h-4 text-pos" />
-        <div className="text-sm text-ink">
-          File validated. Review the summary, then confirm to import.
-        </div>
+    <section aria-label="File check" className={`${panelClass()} space-y-4`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <CheckCircle2 aria-hidden className="w-5 h-5 text-pos" />
+        <h2 className="text-base font-bold tracking-tight text-ink">The file is clean</h2>
+        {isUpsert && (
+          <>
+            <Chip tone="pos">{int(summary.newRows ?? 0)} new</Chip>
+            <Chip tone="brand">{int(summary.updatedRows ?? 0)} updated</Chip>
+          </>
+        )}
+        {warnings.length > 0 && <Chip tone="warn">{plural(warnings.length, "warning")}</Chip>}
       </div>
-
-      {isUpsert && (
-        <div className="px-4 pt-4 -mb-1 flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-pos/15 px-2 py-1 text-pos tabular-nums">
-            <span className="font-display text-sm leading-none">
-              {int(summary.newRows ?? 0)}
-            </span>
-            new
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-brand/15 px-2 py-1 text-brand tabular-nums">
-            <span className="font-display text-sm leading-none">
-              {int(summary.updatedRows ?? 0)}
-            </span>
-            updated
-          </span>
-          <span className="text-ink-3">
-            Upsert: existing rows are overwritten in place, new rows inserted.
-          </span>
-        </div>
-      )}
 
       {/* The figures a buyer checks against Ads Manager before importing
           (R-082) sit with the shape of the file. */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 py-4">
+      <div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-3 @4xl/main:grid-cols-6">
         <Stat label="Rows" value={int(summary.rows)} />
         <Stat label="Creatives" value={int(summary.creatives)} />
         {summary.totals && (
@@ -85,108 +72,107 @@ export function SummaryCard({
             <Stat label="Revenue" value={usd(summary.totals.revenue)} />
           </>
         )}
-        <Stat
-          label="Date range"
-          value={
-            summary.dateRange
-              ? `${summary.dateRange.from} → ${summary.dateRange.to}`
-              : "—"
-          }
-        />
       </div>
 
-      {/* The ` @code` split, made visible: which landing pages this file's
-          rows go to, and how many rows each. Main-page rows aren't listed. */}
-      {landing.length > 0 && (
-        <div className="px-4 pb-4 -mt-1">
-          <div className="text-eyebrow text-ink-3 mb-1.5">Landing pages</div>
-          <ul className="flex flex-wrap gap-1.5">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 @3xl/main:grid-flow-col @3xl/main:auto-cols-fr">
+        {/* The ` @code` split, made visible: which landing pages this file's
+            rows go to, and how many rows each. Main-page rows aren't listed. */}
+        <Group title={landing.length > 0 ? "Dates and landing pages" : "Dates"}>
+          <ul className="space-y-1.5">
+            <li className="flex items-center justify-between gap-3">
+              <span className="text-ink-2">In the file</span>
+              <span className="font-semibold tabular-nums text-ink">
+                {summary.dateRange
+                  ? `${summary.dateRange.from} → ${summary.dateRange.to}`
+                  : "—"}
+              </span>
+            </li>
             {landing.map((l) => (
-              <li
-                key={l.code}
-                title={`${int(l.rows)} ${l.rows === 1 ? "row" : "rows"}`}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-0.5 text-xs"
-              >
-                <span className="truncate font-mono text-ink-2">@{l.code}</span>
-                <span className="tabular-nums text-ink-3">
-                  {int(l.rows)}
-                  <span className="sr-only">{l.rows === 1 ? " row" : " rows"}</span>
+              <li key={l.code} className="flex items-center justify-between gap-3">
+                <span className="min-w-0 truncate text-ink-2">@{l.code}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-ink">
+                  {plural(l.rows, "row")}
                 </span>
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        </Group>
 
-      {/* The budgets this file changes (2026-12) — one date, the file's last:
-          an export states the budget as of when it was exported. */}
-      {budgetChanges.length > 0 && (
-        <div className="px-4 pb-4 -mt-1">
-          <div className="text-eyebrow text-ink-3 mb-1.5">
-            Budget · {budgetChanges[0]!.date}
-          </div>
-          <ul className="divide-y divide-line rounded-md border border-line bg-surface-2 text-xs">
-            {budgetChanges.map((b) => {
-              const delta =
-                b.previous !== null && b.previous > 0 ? (b.amount - b.previous) / b.previous : null;
-              return (
-                <li
-                  key={`${b.campaign}\u0001${b.adsetName ?? ""}`}
-                  className="flex items-center justify-between gap-3 px-2.5 py-1.5"
-                >
-                  <span className="min-w-0 truncate text-ink-2" dir="auto">
-                    {b.campaign}
-                    {b.adsetName !== null && <span className="text-ink-3"> › {b.adsetName}</span>}
-                  </span>
-                  <span className="shrink-0 tabular-nums text-ink">
-                    {b.previous === null ? (
-                      <>
-                        <span className="sr-only">first recorded budget </span>
-                        {usd(b.amount)}
-                      </>
-                    ) : (
-                      <>
-                        {usd(b.previous)} → {usd(b.amount)}
-                        {delta !== null && (
-                          <span className="ml-1.5 text-ink-3">
-                            {delta > 0 ? "+" : "−"}
-                            {Math.abs(Math.round(delta * 100))}%
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </span>
+        {/* The budgets this file changes (2026-12) — one date, the file's last:
+            an export states the budget as of when it was exported. */}
+        {budgetChanges.length > 0 && (
+          <Group title={`Budgets · ${budgetChanges[0]!.date}`}>
+            <ul className="max-h-48 space-y-1.5 overflow-y-auto">
+              {budgetChanges.map((b) => {
+                const delta =
+                  b.previous !== null && b.previous > 0
+                    ? (b.amount - b.previous) / b.previous
+                    : null;
+                return (
+                  <li
+                    key={`${b.campaign}\u0001${b.adsetName ?? ""}`}
+                    className="flex items-center justify-between gap-3"
+                  >
+                    <span
+                      className="min-w-0 truncate text-ink-2"
+                      dir="auto"
+                      title={b.adsetName !== null ? `${b.campaign} › ${b.adsetName}` : b.campaign}
+                    >
+                      {b.campaign}
+                      {b.adsetName !== null && <> › {b.adsetName}</>}
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-ink">
+                      {b.previous === null ? (
+                        <>
+                          <span className="sr-only">first recorded budget </span>
+                          {usd(b.amount)}
+                        </>
+                      ) : (
+                        <>
+                          {usd(b.previous)} → {usd(b.amount)}
+                          {delta !== null && (
+                            <span className="ml-1.5 font-normal text-ink-2">
+                              {delta > 0 ? "+" : "−"}
+                              {Math.abs(Math.round(delta * 100))}%
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Group>
+        )}
+
+        {warnings.length > 0 && (
+          <Group title="Warnings">
+            <ul className="max-h-48 space-y-2 overflow-y-auto">
+              {warnings.map((w, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <Chip tone="warn">{w.code}</Chip>
+                  <span className="min-w-0 pt-0.5 text-ink-2">{w.message}</span>
                 </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+              ))}
+            </ul>
+          </Group>
+        )}
+      </div>
+    </section>
+  );
+}
 
-      {warnings.length > 0 && (
-        <div className="border-t border-pos/20 bg-warn/5">
-          <div className="px-4 py-2.5 text-[11px] text-warn flex items-center gap-2 border-b border-warn/20">
-            <Info className="w-3 h-3" />
-            {warnings.length} warning{warnings.length === 1 ? "" : "s"}{" "}
-            <span className="text-ink-3">(non-blocking)</span>
-          </div>
-          <ul className="max-h-32 overflow-y-auto divide-y divide-warn/10 text-xs">
-            {warnings.map((w, i) => (
-              <li key={i} className="px-4 py-2 flex items-start gap-2">
-                <Chip tone="warn" className="mt-0.5">
-                  Warning
-                </Chip>
-                <span className="text-ink-2">{w.message}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 text-xs">
+      <h3 className="mb-2 text-xs font-semibold text-ink">{title}</h3>
+      {children}
     </div>
   );
 }
 
-/** The house tile (R-010), inline size, quiet inside this tinted panel. */
+/** The house tile (R-010), inline size, quiet inside this card. */
 function Stat({ label, value }: { label: string; value: string }) {
   return <MetricCard size="sm" variant="quiet" label={label} value={value} hideBreakdown />;
 }

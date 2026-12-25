@@ -8,13 +8,14 @@ import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import type { CreativeListRow } from "@/db/queries/creatives";
 import type { CreativeSort } from "@/validators/creative";
+import { ListHeading } from "@/components/creative/list-heading";
 import { StatusBadge } from "@/components/creative/status-badge";
 import { PriorityStars } from "@/components/creative/priority-stars";
 import { StageChips } from "@/components/creative/stage-chips";
 import { AngleChips } from "@/components/creative/angle-chips";
 import { STATUS_LABEL } from "@/lib/creative-status";
 import { rowsToCsv, todayStamp, type CsvColumn } from "@/lib/csv-export";
-import { isoDate, usd } from "@/lib/format";
+import { int, isoDate, usd } from "@/lib/format";
 import { useNavTransition } from "@/lib/nav-progress";
 import { DEFAULT_CREATIVE_SORT } from "@/lib/creative-sort";
 import { useLibrarySort, writeLibrarySort } from "@/components/creative/use-library-sort";
@@ -118,9 +119,12 @@ const PRODUCT_STATUS_LABEL: Record<CreativeListRow["productStatus"], string> = {
 export function CreativeTable({
   rows: serverRows,
   listCtx: serverListCtx,
+  total,
   firstUse,
 }: {
   rows: CreativeListRow[];
+  /** The list before the status filter — "12 of 123" (R-073). */
+  total: number;
   listCtx?: string;
   /** The brand has no creatives at all: the first-use state (R-018). */
   firstUse?: React.ReactNode;
@@ -167,12 +171,13 @@ export function CreativeTable({
         sortable: true,
         href: detailHref,
         render: (r) => (
-          // The cap is what `truncate` truncates against, and it is PHONE-ONLY:
-          // this column is pinned, and a sticky cell wider than the visible
-          // frame stops pinning (the name's first characters would scroll off
-          // the left edge). Desktop is unchanged.
+          // The cap is what `truncate` truncates against. On a phone it keeps
+          // the pinned cell narrower than the frame (wider, and it stops
+          // pinning); on a desktop one long name used to push every number
+          // off the right edge.
           <span
-            className="block max-w-[12rem] truncate font-mono text-xs text-ink sm:max-w-none"
+            className="block max-w-[12rem] truncate font-semibold text-ink sm:max-w-[18rem]"
+            dir="auto"
             title={r.name}
           >
             {r.name}
@@ -323,33 +328,32 @@ export function CreativeTable({
   const csvContent = rowsToCsv(rows, CSV_COLUMNS);
 
   return (
-    <div className="space-y-2">
-      {/* The count lives in the status strip above (R-073). */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="flex items-center gap-2">
+    <DataTable<CreativeListRow>
+      heading={
+        <ListHeading
+          title="Creatives"
+          count={rows.length === total ? int(total) : `${int(rows.length)} of ${int(total)}`}
+        >
           <DownloadCsvButton
             csvContent={csvContent}
             filename={`creatives-${todayStamp()}.csv`}
           />
-        </div>
-      </div>
-
-      <DataTable<CreativeListRow>
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.id}
-        sort={active.key}
-        dir={active.dir}
-        {...cols.tableProps}
-        onSort={onSort}
-        onRowClick={(r) => startNav(() => router.push(detailHref(r)))}
-        minWidthClass="min-w-[900px]"
-        empty={
-          firstUse ?? (
-            <EmptyState size="lg" title="No creatives match these filters." kind="filters" />
-          )
-        }
-      />
-    </div>
+        </ListHeading>
+      }
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.id}
+      sort={active.key}
+      dir={active.dir}
+      {...cols.tableProps}
+      onSort={onSort}
+      onRowClick={(r) => startNav(() => router.push(detailHref(r)))}
+      minWidthClass="min-w-[900px]"
+      empty={
+        firstUse ?? (
+          <EmptyState size="lg" title="No creatives match these filters." kind="filters" />
+        )
+      }
+    />
   );
 }

@@ -94,7 +94,7 @@ export function AnglesTable({ rows }: { rows: AngleRow[] }) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div className={panelClass()}>
         <form
           onSubmit={(e) => {
@@ -124,14 +124,14 @@ export function AnglesTable({ rows }: { rows: AngleRow[] }) {
           hint="Add one above, or angles get created when you assign one to a creative."
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-surface shadow-1">
+        <div className="relative overflow-x-auto rounded-lg bg-surface shadow-1">
           <table className="soft-table w-full text-[13px] tabular-nums">
             <thead>
               <tr className="text-left text-label text-ink-2">
-                <th className="px-3 py-2.5">Angle</th>
-                <th className="px-3 py-2.5 text-right">Creatives</th>
-                <th className="px-3 py-2.5">Added</th>
-                <th className="px-3 py-2.5 text-right"></th>
+                <th className="px-4 py-2.5">Angle</th>
+                <th className="px-4 py-2.5 text-right">Creatives</th>
+                <th className="px-4 py-2.5">Added</th>
+                <th className="px-4 py-2.5 text-right"></th>
               </tr>
             </thead>
             <tbody>
@@ -139,7 +139,7 @@ export function AnglesTable({ rows }: { rows: AngleRow[] }) {
                 const editing = editingId === r.id;
                 return (
                   <tr key={r.id}>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       {editing ? (
                         <Input
                           value={editValue}
@@ -157,12 +157,12 @@ export function AnglesTable({ rows }: { rows: AngleRow[] }) {
                           className="h-7 max-w-[220px]"
                         />
                       ) : (
-                        <span className="text-ink">{r.name}</span>
+                        <span className="font-semibold text-ink" dir="auto">{r.name}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right text-ink-2">{r.usage}</td>
-                    <td className="px-3 py-2 text-ink-3">{isoDate(r.createdAt)}</td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                    <td className="px-4 py-2 text-right text-ink-2">{r.usage}</td>
+                    <td className="px-4 py-2 whitespace-nowrap text-ink-2">{isoDate(r.createdAt)}</td>
+                    <td className="px-4 py-2 text-right whitespace-nowrap">
                       {editing ? (
                         <span className="inline-flex items-center gap-1">
                           <Button

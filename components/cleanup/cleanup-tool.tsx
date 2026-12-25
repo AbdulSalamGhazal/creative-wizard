@@ -2,7 +2,7 @@
 
 import { PlatformName } from "@/components/platform/platform-logo";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Check, ChevronDown, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +32,8 @@ import { toastActionFailure } from "@/lib/action-toast";
 import type { CleanupPreview } from "@/db/queries/cleanup";
 import { usd, int, plural } from "@/lib/format";
 import { defaultDateRange } from "@/lib/date-presets";
+import { panelClass } from "@/components/ui/panel";
+import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/utils";
 import { pillClass } from "@/components/filters/filter-pill";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
@@ -187,19 +189,19 @@ export function CleanupTool({ products, creatives, campaigns, parentCampaigns }:
   const confirmed = confirmMatches(confirmText, "DELETE", true);
 
   return (
-    <div className="rounded-lg bg-neg/10 p-4 space-y-4">
-      <div className="flex items-center gap-2">
-        <AlertTriangle className="w-4 h-4 text-neg" />
-        <h2 className="text-sm font-medium text-ink">Clean up records</h2>
-        <span className="text-[11px] text-ink-3">
-          Editors & admins · permanent · audit-logged
-        </span>
+    <section aria-labelledby="clean-up-title" className={`${panelClass()} space-y-4`}>
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="clean-up-title" className="text-base font-bold tracking-tight text-ink">
+            Clean up records
+          </h2>
+          <Chip tone="neg">Can&apos;t be undone</Chip>
+        </div>
+        <p className="text-xs text-ink-2">
+          Deletes the performance records that match every filter below. Editors and admins
+          only, and written to the audit log.
+        </p>
       </div>
-      <p className="text-xs text-ink-2">
-        Permanently delete performance records matching a selection. Filters
-        combine with AND. Preview the impact, then confirm — this cannot be
-        undone (unlike a batch rollback).
-      </p>
 
       <div className="flex flex-wrap items-center gap-2">
         {/* Platforms */}
@@ -419,14 +421,14 @@ export function CleanupTool({ products, creatives, campaigns, parentCampaigns }:
       </div>
 
       {!hasFilter && (
-        <p className="text-[11px] text-ink-3">
+        <p className="text-xs text-ink-2">
           Select at least one filter to preview.
         </p>
       )}
 
       {/* Preview + confirm */}
       {preview && (
-        <div className="rounded-md border border-line bg-surface p-3 space-y-3">
+        <div className="rounded-md bg-neg/10 p-4 space-y-3">
           {preview.rows === 0 ? (
             <p className="text-sm text-ink-2">
               Nothing matches that selection.
@@ -436,24 +438,24 @@ export function CleanupTool({ products, creatives, campaigns, parentCampaigns }:
               <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
                 <span className="text-ink">
                   <span className="tabular-nums font-semibold">{int(preview.rows)}</span>{" "}
-                  <span className="text-ink-3">rows</span>
+                  <span className="text-ink-2">rows</span>
                 </span>
                 <span className="text-ink">
                   <span className="tabular-nums">{usd(preview.spend)}</span>{" "}
-                  <span className="text-ink-3">spend</span>
+                  <span className="text-ink-2">spend</span>
                 </span>
                 <span className="text-ink">
                   <span className="tabular-nums">{int(preview.creatives)}</span>{" "}
-                  <span className="text-ink-3">creatives</span>
+                  <span className="text-ink-2">creatives</span>
                 </span>
                 {preview.from && preview.to && (
-                  <span className="text-ink-3 tabular-nums text-xs">
+                  <span className="text-ink-2 tabular-nums text-xs">
                     {preview.from} → {preview.to}
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-end gap-2 pt-1 border-t border-line">
+              <div className="flex flex-wrap items-end gap-2 pt-3 border-t border-neg/20">
                 <TypeToConfirm
                   className="flex-1 min-w-[200px]"
                   phrase="DELETE"
@@ -475,8 +477,6 @@ export function CleanupTool({ products, creatives, campaigns, parentCampaigns }:
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
-
-

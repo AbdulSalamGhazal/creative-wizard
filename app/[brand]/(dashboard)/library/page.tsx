@@ -24,6 +24,7 @@ import { CreativeStatusSummary } from "@/components/creative/creative-status-sum
 import { resolveFilterPrefs, resolveIncludeExcluded } from "@/db/queries/user-prefs";
 import { VIEW_MARKER_PARAM } from "@/validators/user-prefs";
 import { pickFirst } from "@/lib/url";
+import { cn } from "@/lib/utils";
 import { LibraryFirstUse } from "@/components/creative/library-first-use";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export const metadata = { title: "Library" };
 /**
  * The Library's views. Creatives IS the page; Products and Angles — the
  * vocabulary-management surfaces relocated from Configuration in the 2026-09
- * IA pass — open from small links under the title, not tabs equal to it
+ * IA pass — open from quiet buttons in the header, not tabs equal to it
  * (2.36, 2026-12), each behind the permission it always had. The landing-page
  * registry moved to the Landing pages page (2.33); `?tab=landing-pages`
  * follows it there.
@@ -188,27 +189,42 @@ export default async function CreativesPage({
         isAdmin={user.role === "admin"}
       />
 
-      {/* The status facet sits with the list it describes — same placement in
-          both views — and follows every filter change because its counts come
-          from the listing's own rows. */}
-      <CreativeStatusSummary breakdown={listResult.breakdown} shown={listResult.totalMatching} />
-      {/* Coverage (2026-12, list 2.6/2.7): types, stages and angles across the
-          creatives listed — the gaps, at a glance. */}
-      {listResult.rows.length > 0 && (
-        <LibraryCoverageStrip
-          coverage={libraryCoverage(listResult.rows, allAngles)}
-          productIds={parsed.productIds}
-        />
+      {/* The status facet beside the coverage (2026-12, list 2.6/2.7): both
+          come from the listing's own rows, so they follow every filter. */}
+      {listResult.breakdown.total > 0 && (
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-4",
+            listResult.rows.length > 0 && "@4xl/main:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]",
+          )}
+        >
+          <CreativeStatusSummary
+            breakdown={listResult.breakdown}
+            alone={listResult.rows.length === 0}
+          />
+          {listResult.rows.length > 0 && (
+            <LibraryCoverageStrip
+              coverage={libraryCoverage(listResult.rows, allAngles)}
+              productIds={parsed.productIds}
+            />
+          )}
+        </div>
       )}
 
       {parsed.view === "table" ? (
         <CreativeTable
           rows={listResult.rows}
           listCtx={listCtx}
+          total={listResult.breakdown.total}
           firstUse={firstUse}
         />
       ) : (
-        <CreativeGrid rows={listResult.rows} listCtx={listCtx} firstUse={firstUse} />
+        <CreativeGrid
+          rows={listResult.rows}
+          listCtx={listCtx}
+          total={listResult.breakdown.total}
+          firstUse={firstUse}
+        />
       )}
     </PageShell>
   );

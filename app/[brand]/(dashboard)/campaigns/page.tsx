@@ -42,6 +42,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { FilterBarSkeleton } from "@/components/layout/page-skeletons";
 import { pickFirst } from "@/lib/url";
 import { defaultDateRange, todayIso } from "@/lib/date-presets";
+import { ListHeading } from "@/components/creative/list-heading";
+import { brandHasAdData } from "@/db/queries/creative-status";
 import { AdDataGate } from "@/components/ui/no-ad-data-state";
 import { Callout } from "@/components/ui/callout";
 import { BudgetSetupDialog } from "@/components/campaign/budget-setup-dialog";
@@ -204,8 +206,27 @@ export default async function CampaignsPage({
     network: n,
     ids: campaigns.filter((c) => c.network === n && !c.budgetSetUp).map((c) => c.campaignId),
   })).filter((g) => g.ids.length > 0);
+  const hasData = await brandHasAdData();
   const table = (
     <PortfolioTable
+      heading={
+        <ListHeading
+          title="Campaigns"
+          count={int(campaigns.length)}
+          beside={<CampaignViewSwitch value={grouped ? "grouped" : "campaigns"} />}
+        >
+          <ParamSwitch
+            param="by"
+            label="Break down by"
+            options={breakdownOptions(PERIOD_BREAKDOWNS)}
+            value={parsed.by ?? "off"}
+            defaultValue="off"
+            ariaLabel="Break a row down by day, week or month"
+          />
+        </ListHeading>
+      }
+      // First use sits in the table's own card, so the view switch stays.
+      empty={hasData ? undefined : <AdDataGate>{null}</AdDataGate>}
       level="campaign"
       rows={campaigns}
       creativesTotal={creativesTotal}
@@ -226,18 +247,12 @@ export default async function CampaignsPage({
     <PageShell>
       <PageHeader
         title="Campaigns"
-        subtitle={
-          <span className="tabular-nums">
-            {int(campaigns.length)} campaign
-            {campaigns.length === 1 ? "" : "s"}
-          </span>
-        }
         rightSlot={
           canCreate ? (
             // The same two actions in every view of the page (2026-12).
             <div className="flex flex-wrap items-center gap-2">
               <AddAdSetDialog campaigns={campaignChoices} />
-              <Button asChild variant={campaignChoices.length > 0 ? "outline" : "default"}>
+              <Button asChild>
                 <Link href="/campaigns/new">
                   <Plus className="w-4 h-4" /> New campaign
                 </Link>
@@ -293,26 +308,10 @@ export default async function CampaignsPage({
         </Callout>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <CampaignViewSwitch value={grouped ? "grouped" : "campaigns"} />
-        <ParamSwitch
-          param="by"
-          label="Break down by"
-          options={breakdownOptions(PERIOD_BREAKDOWNS)}
-          value={parsed.by ?? "off"}
-          defaultValue="off"
-          ariaLabel="Break a row down by day, week or month"
-        />
-      </div>
-
       {/* A brand with no ad data yet still LISTS its registered campaigns —
           they are registered before the first upload, and must be findable.
           Only an empty list falls back to the first-use / filtered state. */}
-      {campaigns.length > 0 ? (
-        table
-      ) : (
-        <AdDataGate>{table}</AdDataGate>
-      )}
+      {table}
     </PageShell>
   );
 }

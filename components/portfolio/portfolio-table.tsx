@@ -68,6 +68,8 @@ export function PortfolioTable({
   order = [],
   childrenOf,
   breakdown,
+  heading,
+  empty,
 }: {
   rows: PortfolioCampaignRow[];
   /**
@@ -91,6 +93,10 @@ export function PortfolioTable({
    * showing its split, `rows` that split (built server-side).
    */
   breakdown?: { open: string | null; rows: PortfolioCampaignRow[]; noun: string };
+  /** The title row inside the table's card. */
+  heading?: React.ReactNode;
+  /** Replaces the filtered empty state — a brand with no ad data yet. */
+  empty?: React.ReactNode;
 }) {
   const meta = PORTFOLIO_LEVELS[level];
   const router = useRouter();
@@ -196,7 +202,7 @@ export function PortfolioTable({
               );
             }
           }
-          return <span className="text-ink">{r.campaign}</span>;
+          return <span className="font-semibold text-ink">{r.campaign}</span>;
         case "parentCampaign":
           return (
             <span className="text-ink-2" dir="auto">
@@ -209,7 +215,7 @@ export function PortfolioTable({
               {(isParentRow(r) ? r.objectives : [r.objective]).map((o) => (
                 <span
                   key={o}
-                  className="inline-flex items-center rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[11px] text-ink-2 whitespace-nowrap"
+                  className="inline-flex items-center rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-ink-2 whitespace-nowrap"
                 >
                   {o}
                 </span>
@@ -424,9 +430,8 @@ export function PortfolioTable({
       showTotals
       csvFileName={meta.csvFileName}
       minWidthClass="min-w-[1440px]"
-      empty={
-        <EmptyState title={meta.emptyTitle} kind="filtered" />
-      }
+      heading={heading}
+      empty={empty ?? <EmptyState title={meta.emptyTitle} kind="filtered" />}
     />
   );
 }
