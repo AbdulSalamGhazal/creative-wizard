@@ -254,7 +254,7 @@ as it stood before the restructure.*
       wrap in rows by header spend desc; the column count follows the PANE
       (`clusterColumnsFor` — one column on a phone). By campaign: idle-active
       creatives form one trailing "Idle creatives" pseudo-cluster. By creative:
-      campaign chips are lean (platform dot + name + pairing spend, no health
+      campaign chips are lean (platform logo + name + pairing spend, no health
       count) and idle-active creatives are chipless headers, last.
     - **Focus is held in ENTITY ids**, never occurrence ids — so clicking a
       chip or header lights EVERY occurrence (each with its frame + header for
@@ -510,7 +510,8 @@ the user, each the recommended option:
   makes every box taller (`canvasBoxHeight`), so the layout spaces for it.
 - **An ad set or campaign box carries a header band in its platform colour**
   (`text-on-fill` on it); the creative box stays the picture-led card (8.17).
-  The band replaced the platform dot.
+  The band replaced the platform dot. A campaign box names its network with
+  its logo (Meta, not Instagram) in the chip under the band (2026-12-25).
 Storage: `user_canvas_prefs` (`db/queries/canvas-prefs.ts`, actions in
 `app/actions/canvas.ts`, schemas in `validators/canvas.ts`) — self-only, not
 audited, no `revalidatePath` (what is on screen is already right). MCP: not

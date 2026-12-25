@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/lib/brand-nav";
@@ -20,7 +21,7 @@ import {
 } from "@/components/ui/command";
 import { DateRangePicker } from "@/components/filters/date-range-picker";
 import { COMPARE_COLORS } from "@/components/charts/compare-chart";
-import { PLATFORM_COLOR, PLATFORM_LABEL, TYPE_OPTIONS } from "@/lib/palette";
+import { PLATFORM_LABEL, TYPE_OPTIONS } from "@/lib/palette";
 import { AD_NETWORK_LABEL } from "@/lib/campaign";
 import {
   SIDE_EXTRAS,
@@ -173,8 +174,10 @@ interface Option {
   value: string;
   label: string;
   sub?: string;
-  /** Optional colored dot drawn before the label (e.g. the platform color). */
-  dot?: string;
+  /** The option IS this platform: its logo goes before the label. */
+  platform?: string;
+  /** The platform or network `sub` names: its logo goes before `sub`. */
+  subPlatform?: string;
 }
 
 function SideCard({
@@ -256,6 +259,7 @@ function SideCard({
       value: d.parentId,
       label: d.parentName,
       sub: d.parentNetwork ? AD_NETWORK_LABEL[d.parentNetwork] : undefined,
+      subPlatform: d.parentNetwork ?? undefined,
     });
   }
   // A name on two networks would read as one campaign in the summary and the
@@ -379,7 +383,7 @@ function SideCard({
         options={platformOpts.map((p) => ({
           value: p,
           label: PLATFORM_LABEL[p],
-          dot: PLATFORM_COLOR[p],
+          platform: p,
         }))}
         selected={side.platforms}
         allLabel="All except Google"
@@ -402,7 +406,7 @@ function SideCard({
             value: c,
             label: c,
             sub: p ? PLATFORM_LABEL[p] : undefined,
-            dot: p ? PLATFORM_COLOR[p] : undefined,
+            subPlatform: p,
           };
         })}
         selected={side.campaigns}
@@ -482,7 +486,11 @@ function MultiSelect({
 }) {
   const labelFor = (v: string) =>
     options.find((o) => o.value === v)?.label ?? fallbackLabel ?? v;
-  const dotFor = (v: string) => options.find((o) => o.value === v)?.dot;
+  // A chip shows the label alone, so it carries whichever logo the option has.
+  const logoFor = (v: string) => {
+    const o = options.find((x) => x.value === v);
+    return o?.platform ?? o?.subPlatform;
+  };
   const summary =
     selected.length === 0 ? allLabel : selected.map(labelFor).join(", ");
   return (
@@ -534,16 +542,14 @@ function MultiSelect({
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="flex items-center gap-1.5 min-w-0">
-                          {o.dot && (
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ background: o.dot }}
-                            />
-                          )}
+                          {o.platform && <PlatformLogo platform={o.platform} />}
                           <span className="truncate">{o.label}</span>
                         </span>
                         {o.sub && (
-                          <span className="block truncate text-[10px] text-ink-2 pl-3.5">
+                          <span className="block truncate text-[10px] text-ink-2">
+                            {o.subPlatform && (
+                              <PlatformLogo platform={o.subPlatform} className="mr-1" />
+                            )}
                             {o.sub}
                           </span>
                         )}
@@ -566,12 +572,7 @@ function MultiSelect({
                 title={`Remove ${labelFor(v)}`}
                 className="group inline-flex max-w-full items-center gap-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-[10px] text-ink-2 hover:border-line-2 hover:text-ink transition-colors"
               >
-                {dotFor(v) && (
-                  <span
-                    className="w-1.5 h-1.5 rounded-full shrink-0"
-                    style={{ background: dotFor(v)! }}
-                  />
-                )}
+                {logoFor(v) && <PlatformLogo platform={logoFor(v)!} />}
                 <span className="truncate">{labelFor(v)}</span>
                 <X className="h-2.5 w-2.5 shrink-0 text-ink-3 group-hover:text-neg" />
               </button>

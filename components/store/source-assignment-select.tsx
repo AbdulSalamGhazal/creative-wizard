@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
 import { useNavTransition } from "@/lib/nav-progress";
 import { setStoreSourceMapping } from "@/app/actions/store-source";
@@ -72,7 +72,7 @@ export function SourceAssignmentSelect({
         {ALL_PLATFORMS.map((p) => (
           <SelectItem key={p} value={p}>
             <span className="flex items-center gap-2">
-              <PlatformDot platform={p} size="sm" />
+              <PlatformLogo platform={p} />
               {PLATFORM_LABEL[p]}
             </span>
           </SelectItem>

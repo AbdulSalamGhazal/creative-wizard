@@ -1,3 +1,4 @@
+import { SeriesSwatch } from "@/components/platform/platform-logo";
 import type { ComponentType, ReactNode } from "react";
 import { DeltaBadge } from "@/components/kpi/delta-badge";
 import type { Delta } from "@/lib/period";
@@ -195,16 +196,13 @@ export function MetricCard({
       ) : (
         <ul className="space-y-1.5">
           {bars.map((b) => (
-            <li key={b.key} className="flex items-center gap-1.5 text-[11px]">
-              <span
-                className="h-2 w-2 rounded-full shrink-0"
-                style={{ background: b.color }}
-              />
+            <li key={b.key} className="flex items-center gap-1.5 text-[11px] @max-[9rem]:gap-1">
+              <SeriesSwatch seriesKey={b.key} label={b.label} color={b.color} />
               {/* A narrow tile (five abreast at lg, two on a phone) can't
                   hold label + bar + value: the bar goes and the label
                   truncates, so the value stays inside the tile. */}
               <span
-                className="truncate text-ink-2 w-[4.5rem] min-w-0"
+                className="truncate text-ink-2 w-[4.5rem] min-w-0 @max-[9rem]:w-auto"
                 title={b.label}
               >
                 {b.label}

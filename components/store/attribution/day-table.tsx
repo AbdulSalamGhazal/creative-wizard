@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/data-table";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Button } from "@/components/ui/button";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
 import { usd, isoDate, int, intCompact, pct1, signedPct, sarBare } from "@/lib/format";
 import { downloadCsv, todayStamp, matrixToCsv } from "@/lib/csv-export";
@@ -586,7 +586,7 @@ function ByPlatformTable({
                 style={{ color: PLATFORM_COLOR[p] }}
               >
                 <span className="inline-flex items-center gap-1">
-                  <PlatformDot platform={p} size="sm" />
+                  <PlatformLogo platform={p} />
                   {PLATFORM_LABEL[p]}
                 </span>
               </th>

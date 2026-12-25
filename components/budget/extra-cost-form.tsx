@@ -10,7 +10,7 @@ import { FormError } from "@/components/ui/form-error";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { LazyCalendar } from "@/components/ui/lazy-calendar";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
@@ -589,7 +589,7 @@ function SplitField({
               onClick={() => toggle(key)}
               className={cn(on && "border-brand/60")}
             >
-              {key !== RESERVE_SOURCE && <PlatformDot platform={key} />}
+              {key !== RESERVE_SOURCE && <PlatformLogo platform={key} />}
               {sourceName(key)}
             </Button>
           );
@@ -605,7 +605,7 @@ function SplitField({
             return (
               <div key={key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
                 <span className="inline-flex min-w-0 items-center gap-1.5 text-ink-2">
-                  {key !== RESERVE_SOURCE && <PlatformDot platform={key} />}
+                  {key !== RESERVE_SOURCE && <PlatformLogo platform={key} />}
                   {sourceName(key)}
                 </span>
                 <span className="inline-flex items-center gap-2">

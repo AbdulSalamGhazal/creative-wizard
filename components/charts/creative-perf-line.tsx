@@ -1,5 +1,6 @@
 "use client";
 
+import { SeriesSwatch } from "@/components/platform/platform-logo";
 import {
   CartesianGrid,
   Area,
@@ -344,9 +345,10 @@ function LineTooltip({
       <div className="space-y-1">
         {payload.map((p) => (
           <div key={p.dataKey} className="flex items-center gap-2 min-w-[160px]">
-            <span
-              className="w-2 h-2 rounded-sm shrink-0"
-              style={{ background: p.color }}
+            <SeriesSwatch
+              seriesKey={p.dataKey}
+              label={labelByKey.get(p.dataKey) ?? p.dataKey}
+              color={p.color}
             />
             <span className="text-ink-2">{labelByKey.get(p.dataKey) ?? p.dataKey}</span>
             <span className="ml-auto text-ink tabular-nums">{fmt(p.value)}</span>

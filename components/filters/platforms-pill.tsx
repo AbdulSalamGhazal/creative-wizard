@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
 import type { ReactNode } from "react";
 import {
   DropdownMenuCheckboxItem,
@@ -70,12 +71,15 @@ export function PlatformsPill({
   fullWidth?: boolean;
 }) {
   const { value, active } = platformsPillValue(selected, options, emptyMeans);
+  // One platform picked: the pill names it, so its logo goes before the name.
+  const only = active && selected.length === 1 ? selected[0] : undefined;
   const capped = max !== undefined && selected.length >= max;
   return (
     <FilterPill
       icon={FILTER_KEY_ICONS.platforms!}
       label="Platforms"
       value={value}
+      valueIcon={only && <PlatformLogo platform={only} />}
       active={active}
       fullWidth={fullWidth}
     >
@@ -95,7 +99,7 @@ export function PlatformsPill({
                 // Stay open while picking — every platform pill, every page.
                 onSelect={(e) => e.preventDefault()}
               >
-                <span className={cn(disabled && "text-ink-3")}>{PLATFORM_LABEL[p]}</span>
+                <PlatformName platform={p} className={cn(disabled && "text-ink-3")} />
               </DropdownMenuCheckboxItem>
             );
           })}

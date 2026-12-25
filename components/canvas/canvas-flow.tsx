@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName } from "@/components/platform/platform-logo";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
@@ -21,7 +22,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { CircleHelp, Film, Image as ImageIcon, Layers, RotateCcw, Search, X } from "lucide-react";
 import { PriorityStars } from "@/components/creative/priority-stars";
-import { PLATFORM_COLOR, PLATFORM_LABEL, RATE_COLOR } from "@/lib/palette";
+import { PLATFORM_COLOR, RATE_COLOR } from "@/lib/palette";
 import {
   MIN_SPEND_DAYS,
   RATING_META,
@@ -83,7 +84,7 @@ import {
 } from "@/lib/canvas";
 import { Chip } from "@/components/ui/chip";
 import { LaunchedTag } from "@/components/canvas/launched-tag";
-import { AD_NETWORK_LABEL, isAdNetwork } from "@/lib/campaign";
+import { isAdNetwork } from "@/lib/campaign";
 
 /**
  * The Network view: campaigns left, creatives right, an edge wherever a
@@ -118,10 +119,6 @@ export interface CanvasFocusRequest {
 type PlatformKey = keyof typeof PLATFORM_COLOR;
 const platformColor = (p: string) =>
   PLATFORM_COLOR[p as PlatformKey] ?? "var(--ink-3)";
-/** "Meta · " for a campaign's network; nothing when it isn't known. */
-const networkLabel = (network: string | null) =>
-  network && isAdNetwork(network) ? `${AD_NETWORK_LABEL[network]} · ` : "";
-
 const TYPE_ICON = { video: Film, image: ImageIcon, slides: Layers } as const;
 
 /** `scale` is the box's size factor (spend); `side` is a creative's flank. */
@@ -256,12 +253,13 @@ const CampaignNodeView = memo(function CampaignNodeView({
           <LaunchedTag on={n.launchedOn} />
         </div>
         <div className="px-2.5 pt-1">
-          <div className="flex items-center gap-1.5">
+          <div className={cn("flex items-center", n.level === "campaign" ? "gap-1" : "gap-1.5")}>
             {/* An ad set carries ONE objective; a campaign's ad sets may carry
                 several, so its chip says WHERE it runs and how many it has —
                 the network is also what tells two same-named campaigns apart. */}
             <Chip
-              className="min-w-0 shrink"
+              size={n.level === "campaign" ? "sm" : "md"}
+              className={cn("min-w-0 shrink", n.level === "campaign" && "h-5")}
               // The count is the REGISTRY's (every ad set under the campaign,
               // spending or not); the objectives are theirs.
               title={
@@ -271,9 +269,17 @@ const CampaignNodeView = memo(function CampaignNodeView({
               }
             >
               <span className="truncate tabular-nums">
-                {n.level === "campaign"
-                  ? `${networkLabel(n.network)}${int(n.adSets)} ad set${n.adSets === 1 ? "" : "s"}`
-                  : n.objective}
+                {n.level === "campaign" ? (
+                  <>
+                    {/* The network, when it is known. */}
+                    {n.network && isAdNetwork(n.network) && (
+                      <PlatformName platform={n.network} className="mr-0.5" />
+                    )}
+                    {int(n.adSets)} ad set{n.adSets === 1 ? "" : "s"}
+                  </>
+                ) : (
+                  n.objective
+                )}
               </span>
             </Chip>
             {f.includes("status") && (
@@ -404,8 +410,10 @@ const FLOW_THEME = {
 function PlatformsLine({ platforms }: { platforms: readonly string[] }) {
   if (platforms.length < 2) return null;
   return (
-    <p className="mt-0.5 text-[11px] text-ink-3">
-      {platforms.map((p) => PLATFORM_LABEL[p as PlatformKey] ?? p).join(" + ")}
+    <p className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-ink-3">
+      {platforms.map((p) => (
+        <PlatformName key={p} platform={p} />
+      ))}
     </p>
   );
 }
@@ -1071,7 +1079,7 @@ function Flow({
                       {/* Two campaigns may share a name across networks. */}
                       {n.kind === "campaign" && n.level === "campaign" && n.network && isAdNetwork(n.network) && (
                         <span className="ml-auto shrink-0 text-[11px] text-ink-3">
-                          {AD_NETWORK_LABEL[n.network]}
+                          <PlatformName platform={n.network} />
                         </span>
                       )}
                     </button>

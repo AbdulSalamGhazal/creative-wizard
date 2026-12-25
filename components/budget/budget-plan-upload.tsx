@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { ALL_PLATFORMS } from "@/lib/palette";
 import { int, roas, sar, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -410,9 +410,8 @@ export function BudgetPlanUpload({
                           <tr key={row.platform}>
                             <td className="py-1 whitespace-nowrap">
                               <span className="inline-flex items-center gap-1.5">
-                                <PlatformDot
+                                <PlatformLogo
                                   platform={row.platform as (typeof ALL_PLATFORMS)[number]}
-                                  size="sm"
                                 />
                                 <span className="text-ink-2">{row.label}</span>
                                 <RowMark change={row.change} />

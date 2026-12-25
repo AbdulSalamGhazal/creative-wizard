@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { panelClass } from "@/components/ui/panel";
 import { PlatformsPill } from "@/components/filters/platforms-pill";
@@ -429,7 +429,7 @@ function LastUploads({
         {model.platformKeys.map((p) => (
           <li key={p} className={row}>
             <span className="inline-flex items-center gap-1.5">
-              <PlatformDot platform={p} />
+              <PlatformLogo platform={p} />
               {platformLabel(p)}
             </span>
             {date(coverage[p])}

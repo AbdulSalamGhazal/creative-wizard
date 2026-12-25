@@ -1,3 +1,4 @@
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TYPE_COLOR, TYPE_LABEL, TYPE_ORDER } from "@/lib/palette";
 import type { TypeDimensionSpendRow } from "@/db/queries/performance";
@@ -122,6 +123,7 @@ export function TypeMixBars({
                   </Link>
                 ) : (
                   <span className="block truncate text-xs text-ink-2" title={r.label}>
+                    {dimension === "platform" && <PlatformLogo platform={r.key} className="mr-1.5" />}
                     {r.label}
                   </span>
                 )}

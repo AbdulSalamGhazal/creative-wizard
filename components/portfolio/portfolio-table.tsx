@@ -11,7 +11,7 @@ import { shallowParams } from "@/lib/shallow-url";
 import { withDateRange } from "@/lib/url";
 import { int, isoDate, pct, roas, usd } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/palette";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
 import { CampaignStatusBadge } from "@/components/campaign/campaign-status-badge";
 import { CAMPAIGN_STATUS_LABEL, CAMPAIGN_STATUS_ORDER } from "@/lib/campaign-status";
 import {
@@ -20,7 +20,7 @@ import {
 } from "@/components/portfolio/portfolio-columns";
 import type { PortfolioCampaignRow } from "@/db/queries/portfolio";
 import { isParentRow, portfolioTotals } from "@/components/portfolio/portfolio-totals";
-import { AD_NETWORK_LABEL, adSetPath, campaignPath } from "@/lib/campaign";
+import { adSetPath, campaignPath } from "@/lib/campaign";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
 import { cn } from "@/lib/utils";
@@ -223,13 +223,13 @@ export function PortfolioTable({
         case "platforms":
           // A campaign with no ad set yet still says where it lives.
           if (isParentRow(r) && r.platforms.length === 0) {
-            return <span className="text-ink-2">{AD_NETWORK_LABEL[r.network]}</span>;
+            return <PlatformName platform={r.network} className="text-ink-2" />;
           }
           return (
             <span className="inline-flex items-center gap-2">
               {r.platforms.map((p) => (
                 <span key={p} className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <PlatformDot platform={p} />
+                  <PlatformLogo platform={p} />
                   <span className="text-ink-2">{PLATFORM_LABEL[p]}</span>
                 </span>
               ))}

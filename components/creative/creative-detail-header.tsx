@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName } from "@/components/platform/platform-logo";
 import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "@/lib/brand-nav";
 import {
@@ -51,7 +52,7 @@ import { actionSettled } from "@/lib/router-queue";
 import { toastActionFailure } from "@/lib/action-toast";
 import { useCan } from "@/components/auth/permissions-context";
 import { creativeTypeEnum } from "@/lib/enums";
-import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
+import { ALL_PLATFORMS, PLATFORM_COLOR } from "@/lib/palette";
 import { isoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { StagePicker } from "@/components/creative/stage-picker";
@@ -507,8 +508,8 @@ function PlatformStatusSection({
               className="flex items-center gap-2 rounded-md border border-line bg-surface pl-2.5 pr-3 py-1.5"
               style={{ borderLeftColor: color, borderLeftWidth: 3 }}
             >
-              <span className="text-xs font-medium whitespace-nowrap" style={{ color }}>
-                {PLATFORM_LABEL[p]}
+              <span style={{ color }}>
+                <PlatformName platform={p} className="text-xs font-medium" />
               </span>
               <StatusBadge status={s ?? "new"} />
             </div>
@@ -631,7 +632,7 @@ function TerminationDialog({
                   onCheckedChange={() => toggle(p)}
                   disabled={pending}
                 />
-                <span className="text-sm text-ink">{PLATFORM_LABEL[p]}</span>
+                <PlatformName platform={p} className="text-sm text-ink" />
                 {original.has(p) && (
                   <span className="ml-auto text-eyebrow text-neg">
                     Terminated

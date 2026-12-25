@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { MetricCard } from "@/components/overview/metric-card";
@@ -88,7 +89,11 @@ export function BudgetCosts({
       type: "multi",
       persist: false,
       options: [
-        ...ALL_PLATFORMS.map((p) => ({ value: p as string, label: platformLabel(p) })),
+        ...ALL_PLATFORMS.map((p) => ({
+          value: p as string,
+          label: platformLabel(p),
+          icon: <PlatformLogo platform={p} />,
+        })),
         { value: COST_NO_PLATFORM, label: "No platform" },
       ],
       values: filters.costplatforms,

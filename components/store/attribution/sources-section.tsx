@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TotalLabel } from "@/components/ui/total-label";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
 import type { DateRangeValue } from "@/lib/date-presets";
@@ -56,7 +56,7 @@ function BucketCell({ bucket }: { bucket: UtmBucket | null }) {
   if (isPlatformBucket(bucket)) {
     return (
       <span className="inline-flex items-center gap-1.5">
-        <PlatformDot platform={bucket} size="sm" />
+        <PlatformLogo platform={bucket} />
         {utmBucketLabel(bucket)}
       </span>
     );

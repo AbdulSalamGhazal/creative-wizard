@@ -1,5 +1,6 @@
 "use client";
 
+import { SeriesSwatch } from "@/components/platform/platform-logo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -60,10 +61,7 @@ export function SeriesLegend({
                 : "bg-surface-2 text-ink-2 hover:text-ink line-through opacity-60",
             )}
           >
-            <span
-              className="h-2 w-2 rounded-full shrink-0"
-              style={{ background: it.color }}
-            />
+            <SeriesSwatch seriesKey={it.key} label={it.label} color={it.color} />
             <span className="truncate">{it.label}</span>
           </button>
         );

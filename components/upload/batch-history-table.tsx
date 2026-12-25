@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import type { TableKey } from "@/lib/table-columns";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { int, isoDate } from "@/lib/format";
@@ -140,7 +140,7 @@ export function BatchHistoryTable({
               render: (r) =>
                 r.platform ? (
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-ink-2">
-                    <PlatformDot platform={r.platform} size="sm" />
+                    <PlatformLogo platform={r.platform} />
                     {PLATFORM_LABEL[r.platform as keyof typeof PLATFORM_LABEL] ?? r.platform}
                   </span>
                 ) : (

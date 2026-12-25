@@ -80,6 +80,7 @@ export async function WhatChanged({
         dim === "platform"
           ? (PLATFORM_LABEL[r.key as keyof typeof PLATFORM_LABEL] ?? r.key)
           : r.label,
+      platform: dim === "platform" ? r.key : undefined,
       sub: r.sub,
       href: href ? withDateRange(href, rangeFrom, rangeTo) : null,
       share: totalCurSpend > 0 ? r.cur.spend / totalCurSpend : null,

@@ -2,8 +2,8 @@
 
 import { memo } from "react";
 import { Film, Image as ImageIcon, Layers, Lightbulb } from "lucide-react";
-import { PlatformDot } from "@/components/ui/platform-dot";
-import { PLATFORM_COLOR, RATE_COLOR } from "@/lib/palette";
+import { PlatformLogo } from "@/components/platform/platform-logo";
+import { RATE_COLOR } from "@/lib/palette";
 import { STATUS_DOT, STATUS_LABEL } from "@/lib/creative-status";
 import {
   CAMPAIGN_STATUS_DOT,
@@ -21,7 +21,6 @@ import { RATING_META } from "@/lib/rating";
  */
 
 const TYPE_ICON = { video: Film, image: ImageIcon, slides: Layers } as const;
-type PlatformKey = keyof typeof PLATFORM_COLOR;
 
 export interface ChipData {
   chip: CanvasChip;
@@ -77,7 +76,7 @@ export const ChipNodeView = memo(function ChipNodeView({ data }: { data: ChipDat
         />
       )}
       {entity.kind === "campaign" ? (
-        <PlatformDot platform={entity.platform as PlatformKey} size="sm" />
+        <PlatformLogo platform={(entity.level === "campaign" && entity.network) || entity.platform} />
       ) : (
         TypeIcon && <TypeIcon className="h-3 w-3 shrink-0 text-ink-3" aria-hidden />
       )}

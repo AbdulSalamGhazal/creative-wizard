@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName } from "@/components/platform/platform-logo";
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "@/lib/brand-nav";
 import { toast } from "sonner";
@@ -15,7 +16,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  AD_NETWORK_LABEL,
   AD_NETWORKS,
   campaignNameHasSeparator,
   campaignPath,
@@ -145,7 +145,7 @@ export function CampaignCreateForm() {
             <SelectContent>
               {AD_NETWORKS.map((n) => (
                 <SelectItem key={n} value={n}>
-                  {AD_NETWORK_LABEL[n]}
+                  <PlatformName platform={n} />
                 </SelectItem>
               ))}
             </SelectContent>

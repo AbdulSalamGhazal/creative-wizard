@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName } from "@/components/platform/platform-logo";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/lib/brand-nav";
 import { Loader2, Trash2 } from "lucide-react";
@@ -21,7 +22,6 @@ import { safeAction } from "@/lib/action-failure";
 import { actionSettled } from "@/lib/router-queue";
 import { toastActionFailure } from "@/lib/action-toast";
 import { int } from "@/lib/format";
-import { PLATFORM_LABEL } from "@/lib/palette";
 import { useCan } from "@/components/auth/permissions-context";
 import { TypeToConfirm, confirmMatches } from "@/components/ui/type-to-confirm";
 import type { CreativeDeletionSummary } from "@/db/queries/creatives";
@@ -128,9 +128,7 @@ export function DeleteCreativeDialog({
                       key={p.platform}
                       className="flex items-center justify-between text-[11px]"
                     >
-                      <span className="text-ink-3">
-                        {PLATFORM_LABEL[p.platform]}
-                      </span>
+                      <PlatformName platform={p.platform} className="text-ink-3" />
                       <span className="text-ink-2 tabular-nums">{int(p.records)}</span>
                     </div>
                   ))}

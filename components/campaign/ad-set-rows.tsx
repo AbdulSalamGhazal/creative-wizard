@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName } from "@/components/platform/platform-logo";
 import { useId } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -163,7 +164,7 @@ export function AdSetRows({
                       }
                       disabled={disabled}
                     />
-                    {PLATFORM_LABEL[p]}
+                    <PlatformName platform={p} />
                   </label>
                 ))}
               </div>

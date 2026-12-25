@@ -4,7 +4,7 @@ import { ArrowRight, CircleCheck } from "lucide-react";
 import Link from "@/components/nav/link";
 import { platformLabel, toneText } from "@/components/budget/budget-shared";
 import { panelClass } from "@/components/ui/panel";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { pacingTone } from "@/lib/budget";
 import { monthDay, pct1, plural, signedPct, usd0 } from "@/lib/format";
 import { pct1 as cmlPct } from "@/price-structure/format";
@@ -60,7 +60,7 @@ function Platforms({ rows }: { rows: Array<{ platform: string; note: string }> }
     <span className="flex flex-wrap gap-x-3 gap-y-0.5">
       {rows.map((r) => (
         <span key={r.platform} className="inline-flex items-center gap-1.5">
-          <PlatformDot platform={r.platform} />
+          <PlatformLogo platform={r.platform} />
           {platformLabel(r.platform)} <span className="tabular-nums">{r.note}</span>
         </span>
       ))}

@@ -26,7 +26,7 @@ import {
   type FatigueWindowMetrics,
 } from "@/lib/launch-fatigue";
 import { PLATFORM_LABEL, type PlatformKey } from "@/lib/palette";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { shallowParams } from "@/lib/shallow-url";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Chip } from "@/components/ui/chip";
@@ -655,7 +655,7 @@ export function LaunchFatigueTable({ rows }: { rows: LaunchFatigueViewRow[] }) {
         defaultSortDir: firstDir("platform"),
         render: (r) => (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-ink-2">
-            <PlatformDot platform={r.platform} />
+            <PlatformLogo platform={r.platform} />
             {PLATFORM_LABEL[r.platform]}
           </span>
         ),

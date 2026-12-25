@@ -13,7 +13,7 @@ import { METRIC_LABEL } from "@/lib/metric-labels";
 import { adSetPath } from "@/lib/campaign";
 import type { ParentAdSetRow } from "@/db/queries/parent-campaign";
 import { useNavTransition } from "@/lib/nav-progress";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { CampaignStatusBadge } from "@/components/campaign/campaign-status-badge";
 import { CAMPAIGN_STATUS_LABEL, CAMPAIGN_STATUS_ORDER } from "@/lib/campaign-status";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -108,7 +108,7 @@ export function ParentAdSetsTable({ adSets }: { adSets: ParentAdSetRow[] }) {
       case "platform":
         return (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <PlatformDot platform={r.platform} />
+            <PlatformLogo platform={r.platform} />
             <span className="text-ink-2">{PLATFORM_LABEL[r.platform]}</span>
           </span>
         );

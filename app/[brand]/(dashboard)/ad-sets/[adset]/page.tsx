@@ -32,7 +32,7 @@ import { AdSetBudgetStrip } from "@/components/campaign/ad-set-budget-strip";
 import { todayIso } from "@/lib/date-presets";
 import { campaignStatusFor, campaignStatusMap } from "@/db/queries/campaign-status";
 import { CampaignStatusBadge } from "@/components/campaign/campaign-status-badge";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { parseCampaignDetailParams } from "@/validators/campaign";
 import { PLATFORM_LABEL, PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { safeDecodeURIComponent, withDateRange } from "@/lib/url";
@@ -271,7 +271,7 @@ export default async function AdSetDetailPage({
           {meta.platforms.map((p) => (
             <span key={p} className="inline-flex items-center gap-1.5">
               <span aria-hidden className="text-ink-3">·</span>
-              <PlatformDot platform={p} size="sm" />
+              <PlatformLogo platform={p} />
               {PLATFORM_LABEL[p]}
             </span>
           ))}

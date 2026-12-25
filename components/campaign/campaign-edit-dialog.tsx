@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName } from "@/components/platform/platform-logo";
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "@/lib/brand-nav";
 import { toast } from "sonner";
@@ -33,7 +34,7 @@ import {
   networkPlatforms,
 } from "@/lib/campaign";
 import { InfoTip } from "@/components/ui/info-tip";
-import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
+import { ALL_PLATFORMS } from "@/lib/palette";
 import { updateCampaign } from "@/app/actions/campaign";
 import { safeAction } from "@/lib/action-failure";
 import { actionSettled } from "@/lib/router-queue";
@@ -177,7 +178,7 @@ export function CampaignEditDialog({
                 <SelectContent>
                   {platformOptions.map((p) => (
                     <SelectItem key={p} value={p}>
-                      {PLATFORM_LABEL[p]}
+                      <PlatformName platform={p} />
                     </SelectItem>
                   ))}
                 </SelectContent>

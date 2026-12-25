@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import Link from "@/components/nav/link";
 import { Button } from "@/components/ui/button";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
@@ -229,7 +229,7 @@ export function PacingBoard({
               <div className={grid}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-ink-2">
-                    <PlatformDot platform={p.key} size="sm" />
+                    <PlatformLogo platform={p.key} />
                     <span className="truncate">{platformLabel(p.key)}</span>
                   </span>
                   <span className="sm:hidden" title={unplannedWords(p, fmt)}>
@@ -799,13 +799,13 @@ function BoardTable({
         render: (r) =>
           r.kind === "subtotal" ? (
             <span className="inline-flex items-center gap-2 font-medium">
-              {r.platform !== null && <PlatformDot platform={r.platform} size="sm" />}
+              {r.platform !== null && <PlatformLogo platform={r.platform} />}
               {r.label}
               {r.unplanned && unplannedBadge}
             </span>
           ) : group === "objective" ? (
             <span className="inline-flex items-center gap-2 pl-6 text-ink-2">
-              {r.platform !== null && <PlatformDot platform={r.platform} size="sm" />}
+              {r.platform !== null && <PlatformLogo platform={r.platform} />}
               {r.label}
               {r.unplanned && unplannedBadge}
             </span>

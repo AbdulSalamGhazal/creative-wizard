@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName, PlatformTick } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import {
   Bar,
@@ -10,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ALL_PLATFORMS, PLATFORM_LABEL, TYPE_COLOR, TYPE_LABEL, TYPE_ORDER } from "@/lib/palette";
+import { ALL_PLATFORMS, TYPE_COLOR, TYPE_LABEL, TYPE_ORDER } from "@/lib/palette";
 import { int, intCompact, pct, roas, usd, usdCompact } from "@/lib/format";
 import { MetricPicker } from "@/components/charts/metric-picker";
 import type { TypeRollupRow } from "@/db/queries/trends";
@@ -101,10 +102,7 @@ export function TypePlatformChart({ rows }: { rows: TypeRollupRow[] }) {
             <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
             <XAxis
               dataKey="platform"
-              tickFormatter={(p: string) =>
-                PLATFORM_LABEL[p as keyof typeof PLATFORM_LABEL] ?? p
-              }
-              tick={{ fill: "var(--ink-2)", fontSize: 11 }}
+              tick={<PlatformTick />}
               axisLine={false} tickLine={false}
               tickMargin={8}
             />
@@ -158,7 +156,7 @@ function TypeTooltip({
   return (
     <ChartTooltip>
       <div className="text-ink font-medium mb-1.5">
-        {PLATFORM_LABEL[platform as keyof typeof PLATFORM_LABEL] ?? platform}
+        <PlatformName platform={platform} />
       </div>
       <div className="space-y-1">
         {TYPES.map((t) => {

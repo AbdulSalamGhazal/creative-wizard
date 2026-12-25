@@ -12,7 +12,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { dateTimeLabel, int, plural, roas, sar, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -175,7 +175,7 @@ export function PlanDiffList({
       {diff.rows.map((d) => (
         <li key={d.key} className="flex items-baseline justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-ink-2">
-            <PlatformDot platform={d.platform} size="sm" />
+            <PlatformLogo platform={d.platform} />
             {PLATFORM_LABEL[d.platform as keyof typeof PLATFORM_LABEL] ?? d.platform} · {d.objective}
             {words[d.kind] && <span className="text-[11px] text-ink-3">{words[d.kind]}</span>}
           </span>
@@ -470,7 +470,7 @@ export function BudgetPlanRevisions({
                         <tr key={budgetComboKey(a.platform, a.objective)}>
                           <td className="py-1">
                             <span className="inline-flex items-center gap-1.5">
-                              <PlatformDot platform={a.platform} size="sm" />
+                              <PlatformLogo platform={a.platform} />
                               <span className="text-ink-2">
                                 {PLATFORM_LABEL[a.platform as keyof typeof PLATFORM_LABEL] ??
                                   a.platform}

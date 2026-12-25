@@ -21,6 +21,7 @@ import {
   filterChips,
   filterDepth,
   filterSummary,
+  filterValueIcon,
   isFilterActive,
   needsOptionSearch,
   persistedFilterKeys,
@@ -140,7 +141,17 @@ export function FilterShell({
               className="inline-flex h-7 max-w-[16rem] shrink-0 items-center gap-1 rounded-full bg-module-soft-2 pl-3 pr-1 text-xs font-medium text-module-ink"
             >
               <span className="truncate" title={chip.label}>
-                {chip.label}
+                {chip.lead ? (
+                  <>
+                    {chip.lead.prefix}
+                    <span className="inline-flex items-center gap-1">
+                      {chip.lead.icon}
+                      {chip.lead.value}
+                    </span>
+                  </>
+                ) : (
+                  chip.label
+                )}
               </span>
               <button
                 type="button"
@@ -336,6 +347,7 @@ const FilterListRow = function FilterListRow({
   const drills = filterDepth(def) === "drill";
   const active = isFilterActive(def);
   const Icon = filterIcon(def);
+  const valueIcon = filterValueIcon(def);
 
   const row = (
     <button
@@ -357,6 +369,7 @@ const FilterListRow = function FilterListRow({
         className={cn("max-w-[10rem] truncate text-xs", active ? "text-ink-2" : "text-ink-3")}
         title={filterSummary(def)}
       >
+        {valueIcon && <span className="mr-1.5">{valueIcon}</span>}
         {filterSummary(def)}
       </span>
       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />
@@ -513,6 +526,7 @@ function OptionList({
                 style={{ background: o.dot }}
               />
             )}
+            {o.icon}
             <span className="min-w-0 flex-1 truncate text-ink-2">{o.label}</span>
             {o.hint && <span className="shrink-0 text-[10px] text-ink-2">{o.hint}</span>}
           </label>

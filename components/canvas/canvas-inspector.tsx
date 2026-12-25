@@ -2,11 +2,11 @@
 
 import { ArrowRight, Film, Image as ImageIcon, Layers, X } from "lucide-react";
 import { MetricCard } from "@/components/overview/metric-card";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
 import { StatusDot } from "@/components/ui/status-dot";
 import { PriorityStars } from "@/components/creative/priority-stars";
 import { LaunchedTag } from "@/components/canvas/launched-tag";
-import { PLATFORM_COLOR, RATE_COLOR } from "@/lib/palette";
+import { RATE_COLOR } from "@/lib/palette";
 import { STATUS_DOT, STATUS_LABEL } from "@/lib/creative-status";
 import { CAMPAIGN_STATUS_DOT, CAMPAIGN_STATUS_LABEL } from "@/lib/campaign-status";
 import { RATING_META } from "@/lib/rating";
@@ -18,7 +18,7 @@ import {
   type CanvasLevel,
   type CanvasNode,
 } from "@/lib/canvas";
-import { AD_NETWORK_LABEL, isAdNetwork } from "@/lib/campaign";
+import { isAdNetwork } from "@/lib/campaign";
 
 /**
  * The CLICK INSPECTOR — a read-only panel beside the canvas (an overlay on a
@@ -29,11 +29,11 @@ import { AD_NETWORK_LABEL, isAdNetwork } from "@/lib/campaign";
  */
 
 const TYPE_ICON = { video: Film, image: ImageIcon, slides: Layers } as const;
-type PlatformKey = keyof typeof PLATFORM_COLOR;
 
 function EntityMark({ node }: { node: CanvasNode }) {
   if (node.kind === "campaign") {
-    return <PlatformDot platform={node.platform as PlatformKey} size="sm" />;
+    // A campaign runs on a NETWORK (Meta), an ad set on one platform.
+    return <PlatformLogo platform={(node.level === "campaign" && node.network) || node.platform} />;
   }
   const Icon = TYPE_ICON[node.type];
   return <Icon className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />;
@@ -92,9 +92,11 @@ export function CanvasInspector({
               <>
                 {node.level === "campaign" && (
                   <span className="tabular-nums" title={node.objective || undefined}>
-                    {node.network && isAdNetwork(node.network)
-                      ? `${AD_NETWORK_LABEL[node.network]} · `
-                      : ""}
+                    {node.network && isAdNetwork(node.network) && (
+                      <>
+                        <PlatformName platform={node.network} /> ·{" "}
+                      </>
+                    )}
                     {int(node.adSets)} ad set{node.adSets === 1 ? "" : "s"}
                   </span>
                 )}
@@ -171,7 +173,7 @@ export function CanvasInspector({
                       {other.kind === "campaign" &&
                         other.level === "campaign" &&
                         other.network &&
-                        isAdNetwork(other.network) && <>{AD_NETWORK_LABEL[other.network]} · </>}
+                        isAdNetwork(other.network) && <><PlatformName platform={other.network} /> · </>}
                       {edge.live
                         ? "live"
                         : edge.lastSpendDay

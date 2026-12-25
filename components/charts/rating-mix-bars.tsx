@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MIN_SPEND_DAYS, RATING_VALUES, type Rating } from "@/lib/rating";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -127,12 +128,13 @@ export function RatingMixBars({
     total: number,
     tall: boolean,
     href?: string,
+    platform?: string,
   ) => (
     <div className="flex items-center gap-2.5">
       {href ? (
         <Link
           href={href}
-          className="w-20 shrink-0 truncate text-xs text-ink-2 no-underline transition-colors hover:text-ink"
+          className="w-24 shrink-0 truncate text-xs text-ink-2 no-underline transition-colors hover:text-ink"
           title={label}
           dir="auto"
         >
@@ -140,9 +142,10 @@ export function RatingMixBars({
         </Link>
       ) : (
         <span
-          className={`w-20 shrink-0 truncate text-xs ${tall ? "font-semibold text-ink" : "text-ink-2"}`}
+          className={`w-24 shrink-0 truncate text-xs ${tall ? "font-semibold text-ink" : "text-ink-2"}`}
           title={label}
         >
+          {platform && <PlatformLogo platform={platform} className="mr-1.5" />}
           {label}
         </span>
       )}
@@ -189,7 +192,7 @@ export function RatingMixBars({
           <div className="flex-1 flex flex-col justify-center gap-2.5">
             {row(overallLabel, overall.m, overall.total, true)}
             {rowData.map((r) => (
-              <div key={r.key}>{row(r.label, r.m, r.total, false, r.href)}</div>
+              <div key={r.key}>{row(r.label, r.m, r.total, false, r.href, dimension === "platform" ? r.key : undefined)}</div>
             ))}
           </div>
         )}

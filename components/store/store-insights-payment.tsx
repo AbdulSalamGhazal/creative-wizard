@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { areaFill, areaFills, useFillId } from "@/components/charts/area-fill";
@@ -295,6 +296,7 @@ export function StoreInsightsPaymentSection({
               title="Lost COD orders by platform"
               rows={payment.codPlatforms}
               lost={totals.cod.lost}
+              platforms
               labelOf={(v) =>
                 v === null || v === UNATTRIBUTED
                   ? "Unattributed"
@@ -317,6 +319,7 @@ function LostCodList({
   rows,
   lost,
   labelOf,
+  platforms = false,
 }: {
   id: string;
   title: string;
@@ -324,6 +327,8 @@ function LostCodList({
   /** Every lost COD order in the range: the list may show fewer. */
   lost: number;
   labelOf: (v: string | null) => string;
+  /** The rows are platforms: each gets its logo. */
+  platforms?: boolean;
 }) {
   const rest = lost - rows.reduce((a, r) => a + r.lost, 0);
   return (
@@ -356,6 +361,9 @@ function LostCodList({
                   className={cn("truncate text-left", r.value === null ? "text-ink-2" : "text-ink")}
                   title={labelOf(r.value)}
                 >
+                  {platforms && r.value !== null && r.value !== UNATTRIBUTED && (
+                    <PlatformLogo platform={r.value} className="mr-1.5" />
+                  )}
                   {labelOf(r.value)}
                 </span>
                 <span role="cell" className="text-right tabular-nums">{int(r.lost)}</span>

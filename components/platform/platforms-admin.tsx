@@ -4,7 +4,7 @@ import {
   platformRecordCounts,
 } from "@/db/queries/platforms";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { int } from "@/lib/format";
 import {
   FIELD_META,
@@ -75,7 +75,7 @@ export async function PlatformsAdmin({ action }: { action?: ReactNode }) {
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <PlatformDot platform={p} />
+                  <PlatformLogo platform={p} />
                   <span className="text-ink font-medium">{PLATFORM_LABEL[p]}</span>
                 </div>
                 <Chip tone={ready ? "pos" : "warn"}>

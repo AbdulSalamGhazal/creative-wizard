@@ -9,7 +9,7 @@ import { DownloadCsvButton } from "@/components/ui/download-csv-button";
 import { ExcludeRowAction } from "@/components/creative/exclude-row-action";
 import { exclusionRuleLabel } from "@/lib/exclusion-rule-label";
 import { PLATFORM_LABEL } from "@/lib/palette";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { int, isoDate, pct, roas, usd } from "@/lib/format";
 import { recordRatios, type RecordRatios } from "@/lib/record-ratios";
 import { cn } from "@/lib/utils";
@@ -237,7 +237,7 @@ export function CreativeRecordsTable({ rows, title = "Records in these dates" }:
         defaultSortDir: "asc",
         render: (r) => (
           <span className="inline-flex items-center gap-2 whitespace-nowrap text-ink-2">
-            <PlatformDot platform={r.platform} size="sm" />
+            <PlatformLogo platform={r.platform} />
             {PLATFORM_LABEL[r.platform]}
           </span>
         ),

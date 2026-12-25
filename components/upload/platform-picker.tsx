@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { cn } from "@/lib/utils";
 
 /** Derived from the canonical platform list — a new platform shows up here. */
@@ -49,7 +49,7 @@ export function PlatformPicker({ value, onChange, disabled }: Props) {
             )}
           >
             <div className="flex items-center gap-2">
-              <PlatformDot platform={p.value} />
+              <PlatformLogo platform={p.value} />
               <span
                 className={cn(
                   "text-sm",

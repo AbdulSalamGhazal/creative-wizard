@@ -1,3 +1,4 @@
+import { PlatformName } from "@/components/platform/platform-logo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { auth, can } from "@/lib/auth";
@@ -18,7 +19,7 @@ import { ParentCampaignEditDialog } from "@/components/campaign/parent-campaign-
 import { AddAdSetDialog } from "@/components/campaign/add-ad-set-dialog";
 import { DeleteParentCampaignDialog } from "@/components/campaign/delete-parent-campaign-dialog";
 import { CampaignStatusBadge } from "@/components/campaign/campaign-status-badge";
-import { AD_NETWORK_LABEL, adSetLabel, networkPlatforms } from "@/lib/campaign";
+import { adSetLabel, networkPlatforms } from "@/lib/campaign";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { RailLinks } from "@/components/layout/rail-links";
 import { CompareLink, compareHref } from "@/components/compare/compare-link";
@@ -221,7 +222,7 @@ export default async function ParentCampaignPage({
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
           <CampaignStatusBadge status={meta.status} />
           <span aria-hidden className="text-ink-3">·</span>
-          <span>{AD_NETWORK_LABEL[meta.network]}</span>
+          <PlatformName platform={meta.network} />
           <span aria-hidden className="text-ink-3">·</span>
           <span className="tabular-nums">
             {int(meta.adSets.length)} ad set{meta.adSets.length === 1 ? "" : "s"}

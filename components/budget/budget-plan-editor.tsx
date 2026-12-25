@@ -42,7 +42,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
 import { ALL_PLATFORMS, PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
 import {
   int,
@@ -1469,7 +1469,7 @@ export function BudgetPlanEditor({
                         >
                           {on && <Check className="h-3 w-3 text-brand" />}
                         </span>
-                        <PlatformDot platform={platform} size="sm" />
+                        <PlatformLogo platform={platform} />
                         {label}
                       </button>
                       <div className="@min-[18.75rem]:ml-auto">
@@ -1668,7 +1668,7 @@ export function BudgetPlanEditor({
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                         <span className="inline-flex items-center gap-2 text-sm font-medium text-ink">
-                          <PlatformDot platform={p.platform} size="sm" />
+                          <PlatformLogo platform={p.platform} />
                           {PLATFORM_LABEL[p.platform]}
                         </span>
                         <span className="tabular-nums text-sm text-ink">
@@ -1921,7 +1921,7 @@ export function BudgetPlanEditor({
                     .filter((p) => p !== movePlatform)
                     .map((p) => (
                       <SelectItem key={p} value={p}>
-                        {platformLabel(p)}
+                        <PlatformName platform={p} />
                       </SelectItem>
                     ))}
                   <SelectItem value="new">New money (grows the total)</SelectItem>
@@ -1953,7 +1953,7 @@ export function BudgetPlanEditor({
                 <SelectContent>
                   {activePlatforms.map((p) => (
                     <SelectItem key={p} value={p}>
-                      {PLATFORM_LABEL[p as keyof typeof PLATFORM_LABEL]}
+                      <PlatformName platform={p} />
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -2034,8 +2034,11 @@ function CompositionBar({
               style={{ width: `${pct}%`, background: s.color ?? undefined }}
             >
               {pct >= LABEL_MIN_SHARE && (
-                <span className="hidden whitespace-nowrap px-1.5 tabular-nums @min-[2.75rem]:inline">
-                  <span className="hidden @min-[7rem]:inline">{s.label} </span>
+                <span className="hidden items-center gap-1 whitespace-nowrap px-1.5 tabular-nums @min-[2.75rem]:inline-flex">
+                  <span className="hidden items-center gap-1 @min-[7rem]:inline-flex">
+                    {!s.reserve && <PlatformLogo platform={s.key} />}
+                    {s.label}
+                  </span>
                   {pct1(pct / 100)}
                 </span>
               )}
@@ -2052,11 +2055,7 @@ function CompositionBar({
                 aria-hidden
               />
             ) : (
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ background: s.color ?? undefined }}
-                aria-hidden
-              />
+              <PlatformLogo platform={s.key} />
             )}
             <span className="text-ink-2">{s.label}</span>
             <span className="tabular-nums text-ink">{fmt(s.amount)}</span>

@@ -1,4 +1,5 @@
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { Fragment } from "react";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { Chip, type ChipTone } from "@/components/ui/chip";
 import { monthDay, plural, sar, usd } from "@/lib/format";
 import {
@@ -66,7 +67,7 @@ export function CostPlatforms({ cost }: { cost: ExtraCost }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={words}>
       {cost.platforms.map((p) => (
-        <PlatformDot key={p.key} platform={p.key} />
+        <PlatformLogo key={p.key} platform={p.key} />
       ))}
       {cost.platforms.length === 1 ? (
         platformLabel(cost.platforms[0]!.key)
@@ -80,15 +81,33 @@ export function CostPlatforms({ cost }: { cost: ExtraCost }) {
   );
 }
 
+/** A source's logo before its name; the reserve is not a platform and has none. */
+function SourceLogo({ source }: { source: string }) {
+  return source === RESERVE_SOURCE ? null : <PlatformLogo platform={source} className="mr-1.5" />;
+}
+
 /** What pays for it, by name; how much from each is in the hover and for a reader. */
 export function CostPaidFrom({ cost }: { cost: ExtraCost }) {
   const words = paidFromText(cost);
   if (cost.funding === "on_top" || cost.sources.length < 2) {
-    return <span className="whitespace-nowrap">{words}</span>;
+    return (
+      <span className="whitespace-nowrap">
+        {cost.funding !== "on_top" && cost.sources[0] && <SourceLogo source={cost.sources[0].key} />}
+        {words}
+      </span>
+    );
   }
   return (
     <span className="whitespace-nowrap" title={words}>
-      <span aria-hidden>{cost.sources.map((s) => sourceName(s.key)).join(", ")}</span>
+      <span aria-hidden>
+        {cost.sources.map((s, i) => (
+          <Fragment key={s.key}>
+            {i > 0 && ", "}
+            <SourceLogo source={s.key} />
+            {sourceName(s.key)}
+          </Fragment>
+        ))}
+      </span>
       <span className="sr-only">{words}</span>
     </span>
   );

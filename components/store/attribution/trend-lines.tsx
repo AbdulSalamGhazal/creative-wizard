@@ -1,5 +1,6 @@
 "use client";
 
+import { SeriesSwatch } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import {
   Area,
@@ -137,7 +138,7 @@ export function TrendLines({
                             const v = point.values[s.key] ?? null;
                             return (
                               <div key={s.key} className="flex items-center gap-2">
-                                <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+                                <SeriesSwatch seriesKey={s.key} label={s.label} color={s.color} />
                                 <span className="text-ink-2">{s.label}</span>
                                 <span className="ml-auto tabular-nums text-ink">
                                   {v === null ? "—" : format(v)}

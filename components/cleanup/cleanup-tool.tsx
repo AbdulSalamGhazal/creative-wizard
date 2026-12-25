@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName } from "@/components/platform/platform-logo";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { AlertTriangle, Check, ChevronDown, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -222,7 +223,7 @@ export function CleanupTool({ products, creatives, campaigns, parentCampaigns }:
                 onCheckedChange={() => toggle(platforms, p.value, setPlatforms)}
                 onSelect={(e) => e.preventDefault()}
               >
-                {p.label}
+                <PlatformName platform={p.value} />
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuContent>
@@ -351,7 +352,7 @@ export function CleanupTool({ products, creatives, campaigns, parentCampaigns }:
                         {p.name}
                       </span>
                       <span className="ml-auto shrink-0 text-[11px] text-ink-2">
-                        {AD_NETWORK_LABEL[p.network]}
+                        <PlatformName platform={p.network} />
                       </span>
                     </CommandItem>
                   );

@@ -1,5 +1,5 @@
 import { Panel } from "@/components/ui/panel";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { RateChip } from "@/components/rating/rate-chip";
 import { TrendBadge } from "@/components/trends/launch-fatigue";
 import { PLATFORM_LABEL, type PlatformKey } from "@/lib/palette";
@@ -33,7 +33,7 @@ export function CreativePlatformCards({ cards }: { cards: CreativePlatformCard[]
         <Panel key={c.platform} padding="sm" className="space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <span className="inline-flex items-center gap-2 text-sm font-medium text-ink whitespace-nowrap">
-              <PlatformDot platform={c.platform} />
+              <PlatformLogo platform={c.platform} />
               {PLATFORM_LABEL[c.platform]}
             </span>
             <span className="inline-flex items-center gap-1.5 shrink-0">

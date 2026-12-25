@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/lib/brand-nav";
@@ -159,6 +160,7 @@ export function MetricFilterControl({ platforms }: Props) {
                 className="flex items-center gap-2 px-2 py-1.5 rounded-md border border-line bg-surface-2/50 text-xs"
               >
                 <span className="text-ink-3 text-label shrink-0">
+                  {c.scope !== "total" && <PlatformLogo platform={c.scope} className="mr-1.5" />}
                   {scopeLabel(c.scope)}
                 </span>
                 <span className="text-ink font-medium">

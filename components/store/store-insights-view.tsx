@@ -1,5 +1,6 @@
 "use client";
 
+import { isPlatformSeries, PlatformLogo } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import {
   Bar,
@@ -55,6 +56,7 @@ import { platformEnum } from "@/lib/enums";
 import { CHANNEL_DESTINATIONS, CHANNEL_LABEL, UNMAPPED_CHANNEL } from "@/store/channels";
 import { UNATTRIBUTED } from "@/store/sources";
 import {
+  PLATFORM_LENS,
   OTHER_VALUE,
   aov,
   foldTopValues,
@@ -327,6 +329,10 @@ export function StoreInsightsView({
             )}
             title={r.label}
           >
+            {/* The "by platform" lens: a value that is a platform wears its logo. */}
+            {dimension.key === PLATFORM_LENS &&
+              r.value !== null &&
+              isPlatformSeries(r.value, r.label) && <PlatformLogo platform={r.value} className="mr-1.5" />}
             {r.label}
           </span>
         ),
@@ -480,7 +486,7 @@ export function StoreInsightsView({
       label: "Platform",
       type: "multi",
       options: [
-        ...platformEnum.map((p) => ({ value: p, label: PLATFORM_LABEL[p] })),
+        ...platformEnum.map((p) => ({ value: p, label: PLATFORM_LABEL[p], icon: <PlatformLogo platform={p} /> })),
         // The bucket, not a platform — an order whose source nobody mapped.
         { value: UNATTRIBUTED, label: "Unattributed" },
       ],

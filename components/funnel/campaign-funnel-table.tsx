@@ -9,7 +9,7 @@ import { int, isoDate, pct, roas, usd } from "@/lib/format";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 import { funnelTotals } from "@/lib/funnel-totals";
 import { PLATFORM_LABEL } from "@/lib/palette";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import type { CampaignFunnelRow } from "@/db/queries/funnel";
 import { EmptyState } from "@/components/ui/empty-state";
 import { withDateRange } from "@/lib/url";
@@ -231,7 +231,7 @@ export function CampaignFunnelTable({
           <span className="inline-flex items-center gap-x-2.5 gap-y-0.5 whitespace-nowrap text-ink-2">
             {(r.platforms ?? [r.platform]).map((p) => (
               <span key={p} className="inline-flex items-center gap-1.5">
-                <PlatformDot platform={p} />
+                <PlatformLogo platform={p} />
                 {PLATFORM_LABEL[p]}
               </span>
             ))}

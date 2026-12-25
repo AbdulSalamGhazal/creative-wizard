@@ -21,6 +21,8 @@ export interface FilterOption {
   label: string;
   /** A colour for a leading dot (status, platform) — a CSS colour or var(). */
   dot?: string;
+  /** Drawn before the label wherever it is named: a platform's logo. */
+  icon?: ReactNode;
   /** Rendered muted after the label (e.g. "TOF"). */
   hint?: string;
   disabled?: boolean;
@@ -30,6 +32,8 @@ export interface FilterOption {
 export interface FilterChip {
   key: string;
   label: string;
+  /** The chip's value and its icon, when the value has one: "Platform: [logo] TikTok". */
+  lead?: { prefix: string; icon: ReactNode; value: string };
   onRemove: () => void;
 }
 
@@ -176,6 +180,14 @@ export function filterValueSummary(def: MultiFilterDef | SingleFilterDef): strin
   return `${RTL_CHAR.test(head) ? isolate(head) : head} +${rest.length}`;
 }
 
+/** The icon of the value a filter's wording starts with; a `chipFormat` words
+ *  its own value, so it gets none. */
+export function filterValueIcon(def: FilterDef): ReactNode {
+  if (def.type === "custom" || def.chipFormat || !isFilterActive(def)) return null;
+  const first = def.type === "single" ? def.value : def.values[0];
+  return def.options.find((o) => o.value === first)?.icon ?? null;
+}
+
 /** "Label: A" for one value, "Label: A +2" for more — the house chip text. */
 export function defaultChipLabel(def: MultiFilterDef | SingleFilterDef): string {
   return `${def.label}: ${filterValueSummary(def)}`;
@@ -208,9 +220,11 @@ export function filterChips(defs: readonly FilterDef[]): FilterChip[] {
       chips.push(...def.chips);
       continue;
     }
+    const icon = filterValueIcon(def);
     chips.push({
       key: def.key,
       label: defaultChipLabel(def),
+      ...(icon ? { lead: { prefix: `${def.label}: `, icon, value: filterValueSummary(def) } } : {}),
       onRemove: () => (def.type === "multi" ? def.onChange([]) : def.onChange(null)),
     });
   }

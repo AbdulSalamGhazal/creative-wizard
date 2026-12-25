@@ -1,3 +1,4 @@
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   CREATIVE_STATUSES,
@@ -190,6 +191,7 @@ export function StatusFlowGrid({
                     style={{ color: colorFor(sc.key) }}
                     title={labelFor(sc.key)}
                   >
+                    {dimension === "platform" && <PlatformLogo platform={sc.key} className="mr-1.5" />}
                     {labelFor(sc.key)}
                   </span>
                 )}

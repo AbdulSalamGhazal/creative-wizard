@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import Link from "@/components/nav/link";
 import { useSearchParams } from "next/navigation";
@@ -633,6 +634,7 @@ export function SummaryTable({
                       >
                         ◀
                       </button>
+                      {!isTotal && <PlatformLogo platform={g} />}
                       {groupLabel}
                       <button
                         type="button"

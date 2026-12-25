@@ -6,7 +6,7 @@ import { TABLE_KEYS } from "@/lib/table-columns";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Chip } from "@/components/ui/chip";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { PLATFORM_LABEL, type PlatformKey } from "@/lib/palette";
 import { isoDate } from "@/lib/format";
 import {
@@ -96,7 +96,7 @@ export function CreativeFatigue({
       pinned: true,
       render: (r) => (
         <span className="inline-flex items-center gap-2 whitespace-nowrap">
-          <PlatformDot platform={r.platform} />
+          <PlatformLogo platform={r.platform} />
           {PLATFORM_LABEL[r.platform]}
         </span>
       ),

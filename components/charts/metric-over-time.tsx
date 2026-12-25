@@ -1,5 +1,6 @@
 "use client";
 
+import { SeriesSwatch } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import {
   CartesianGrid,
@@ -171,11 +172,12 @@ export function MetricOverTimeChart({
 
   // The lines actually drawn: one combined line when grouped, else the shown
   // series. (When grouped, the legend still picks WHICH series feed the total.)
-  const lineSpecs = useMemo<Array<{ id: string; color: string; label: string }>>(() => {
+  const lineSpecs = useMemo<Array<{ id: string; key: string; color: string; label: string }>>(() => {
     if (group) {
       return [
         {
           id: "all",
+          key: "all",
           color: "var(--brand)",
           label: dimension === "campaign" ? `All ${breakoutNoun}s` : "All platforms",
         },
@@ -183,11 +185,11 @@ export function MetricOverTimeChart({
     }
     return safeKeys
       .filter((k) => !hidden.has(k.key))
-      .map((k) => ({ id: k.id, color: k.color, label: k.label }));
+      .map((k) => ({ id: k.id, key: k.key, color: k.color, label: k.label }));
   }, [group, dimension, breakoutNoun, safeKeys, hidden]);
 
-  const labelById = useMemo(
-    () => new Map(lineSpecs.map((l) => [l.id, l.label])),
+  const seriesById = useMemo(
+    () => new Map(lineSpecs.map((l) => [l.id, { key: l.key, label: l.label }])),
     [lineSpecs],
   );
 
@@ -327,7 +329,7 @@ export function MetricOverTimeChart({
                       <CustomTooltip
                         fmt={def.fmt}
                         showTotal={!group && def.additive && lineSpecs.length > 1}
-                        labelByKey={labelById}
+                        seriesById={seriesById}
                       />
                     }
                   />
@@ -368,14 +370,14 @@ function CustomTooltip({
   label,
   fmt,
   showTotal,
-  labelByKey,
+  seriesById,
 }: {
   active?: boolean;
   payload?: TooltipPayloadEntry[];
   label?: string;
   fmt: (v: number | null) => string;
   showTotal: boolean;
-  labelByKey: Map<string, string>;
+  seriesById: Map<string, { key: string; label: string }>;
 }) {
   if (!active || !payload || payload.length === 0 || !label) return null;
   const total = payload.reduce((sum, p) => sum + (p.value ?? 0), 0);
@@ -385,12 +387,13 @@ function CustomTooltip({
       <div className="space-y-1">
         {payload.map((p) => (
           <div key={p.dataKey} className="flex items-center gap-2 min-w-[170px]">
-            <span
-              className="w-2 h-2 rounded-sm shrink-0"
-              style={{ background: p.color }}
+            <SeriesSwatch
+              seriesKey={seriesById.get(p.dataKey)?.key ?? p.dataKey}
+              label={seriesById.get(p.dataKey)?.label ?? p.dataKey}
+              color={p.color}
             />
             <span className="text-ink-2 truncate max-w-[110px]">
-              {labelByKey.get(p.dataKey) ?? p.dataKey}
+              {seriesById.get(p.dataKey)?.label ?? p.dataKey}
             </span>
             <span className="ml-auto text-ink tabular-nums">{fmt(p.value)}</span>
           </div>

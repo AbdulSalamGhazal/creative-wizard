@@ -9,7 +9,7 @@ import { adSetPath, campaignPath } from "@/lib/campaign";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 import { int, pct, roas, usd } from "@/lib/format";
@@ -236,7 +236,7 @@ export function CreativeCampaignsTable({ campaigns, platforms, subject = "creati
         href: (r) => campaignHref(r.campaign),
         render: (r) => (
           <span className="inline-flex items-center gap-1.5 min-w-0">
-            <PlatformDot platform={r.platform} size="sm" />
+            <PlatformLogo platform={r.platform} />
             <span className="shrink-0 text-eyebrow text-ink-3">
               {PLATFORM_LABEL[r.platform]}
             </span>
@@ -304,7 +304,7 @@ export function CreativeCampaignsTable({ campaigns, platforms, subject = "creati
         csv: (r) => PLATFORM_LABEL[r.platform],
         render: (r) => (
           <span className="inline-flex items-center gap-2">
-            <PlatformDot platform={r.platform} />
+            <PlatformLogo platform={r.platform} />
             <span className="whitespace-nowrap text-ink">
               {PLATFORM_LABEL[r.platform]}
             </span>

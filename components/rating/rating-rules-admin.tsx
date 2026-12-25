@@ -17,7 +17,7 @@ import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import { MIN_SPEND_DAYS, RATING_META, type RatingConfig, type RatingRules } from "@/lib/rating";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { usd } from "@/lib/format";
 import { Chip } from "@/components/ui/chip";
 import { panelClass } from "@/components/ui/panel";
@@ -253,7 +253,7 @@ function PlatformOverrideEditor({
     <div className="rounded-md border border-line bg-surface px-3 py-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <PlatformDot platform={platform} />
+          <PlatformLogo platform={platform} />
           <span className="text-sm text-ink">{PLATFORM_LABEL[platform]}</span>
           <span className="text-[11px] tabular-nums text-ink-3">
             {custom ? "Custom" : `Default · ${summarize(def)}`}

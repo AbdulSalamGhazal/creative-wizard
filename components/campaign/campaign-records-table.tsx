@@ -14,7 +14,7 @@ import { recordRatios, type RecordRatios } from "@/lib/record-ratios";
 import { isCreativeStage, stageRank } from "@/lib/funnel-stages";
 import { PriorityStars } from "@/components/creative/priority-stars";
 import { StageChips } from "@/components/creative/stage-chips";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { cn } from "@/lib/utils";
 import type { CampaignDayRow, CampaignRecordRow } from "@/db/queries/campaign";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -326,7 +326,7 @@ export function CampaignRecordsTable({
       sortable: true,
       render: (r) => (
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs">
-          <PlatformDot platform={r.platform} />
+          <PlatformLogo platform={r.platform} />
           {PLATFORM_LABEL[r.platform]}
         </span>
       ),

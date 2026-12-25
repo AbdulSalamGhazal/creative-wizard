@@ -7,7 +7,7 @@ import { withDateRange } from "@/lib/url";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { DataTable, compareSortValues, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 import { int, isoDate, pct, plural, roas, usd } from "@/lib/format";
@@ -308,7 +308,7 @@ export function LandingPagesTable({
             >
               {p.platform && (
                 <>
-                  <PlatformDot platform={p.platform} size="sm" />
+                  <PlatformLogo platform={p.platform} />
                   <span className="text-ink-2">{PLATFORM_LABEL[p.platform]}</span>
                   <span className="text-ink-3">·</span>
                 </>

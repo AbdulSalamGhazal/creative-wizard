@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { useEffect, useMemo, useState } from "react";
 import { useDebouncedSearchParam } from "@/components/filters/use-debounced-search-param";
 import { useFilterParams } from "@/components/filters/use-filter-params";
@@ -457,12 +458,13 @@ function ScopePicker({
           onClick={() => onChange(s.value)}
           aria-pressed={value === s.value}
           className={cn(
-            "h-6 rounded-sm border px-2 text-[11px] transition-colors",
+            "inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-[11px] transition-colors",
             value === s.value
               ? "border-brand/50 bg-brand-soft text-ink"
               : "border-line text-ink-2 hover:bg-surface-2 hover:text-ink",
           )}
         >
+          {s.value !== "total" && <PlatformLogo platform={s.value} />}
           {s.label}
         </button>
       ))}

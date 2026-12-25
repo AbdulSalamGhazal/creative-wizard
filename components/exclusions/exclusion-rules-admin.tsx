@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName } from "@/components/platform/platform-logo";
 import { useRef, useState } from "react";
 import { Pencil, Plus, ShieldOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import { int, isoDate, plural, usd0 } from "@/lib/format";
 import { useNavTransition } from "@/lib/nav-progress";
-import { AD_NETWORK_LABEL, CAMPAIGN_OBJECTIVES } from "@/lib/campaign";
+import { CAMPAIGN_OBJECTIVES } from "@/lib/campaign";
 import type { ExclusionRuleKind } from "@/lib/exclusion-rules";
 import { EXCLUSION_RULE_KIND_LABEL } from "@/lib/exclusion-rule-label";
 import {
@@ -390,7 +391,7 @@ export function ExclusionRulesAdmin({
                   </span>
                   {/* A campaign name is unique only per network — say which. */}
                   {r.targetNetwork && (
-                    <span className="text-xs text-ink-2">{AD_NETWORK_LABEL[r.targetNetwork]}</span>
+                    <PlatformName platform={r.targetNetwork} className="text-xs text-ink-2" />
                   )}
                   {!r.active && (
                     <Chip>Inactive</Chip>

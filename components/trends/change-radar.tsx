@@ -1,3 +1,4 @@
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import Link from "@/components/nav/link";
 import {
   AlertTriangle,
@@ -22,6 +23,8 @@ import { Chip } from "@/components/ui/chip";
 export interface ChangeRadarRow {
   key: string;
   label: string;
+  /** Set when the row IS a platform: its logo goes before the name. */
+  platform?: string;
   sub: string | null;
   /** The row's own page; null for a row that has none (a platform). */
   href: string | null;
@@ -156,6 +159,7 @@ export function ChangeRadar({ rows }: { rows: ChangeRadarRow[] }) {
                   </Link>
                 ) : (
                   <span title={r.label} className="text-sm font-medium text-ink truncate">
+                    {r.platform && <PlatformLogo platform={r.platform} className="mr-1.5" />}
                     {r.label}
                   </span>
                 )}

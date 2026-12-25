@@ -3,7 +3,7 @@
 import Link from "@/components/nav/link";
 import { ArrowRight } from "lucide-react";
 import { InfoTip } from "@/components/ui/info-tip";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { panelClass } from "@/components/ui/panel";
 import { monthDay, signedPct } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -82,7 +82,7 @@ export function AttentionList({
 function PlatformName({ platform }: { platform: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-      <PlatformDot platform={platform} />
+      <PlatformLogo platform={platform} />
       {platformLabel(platform)}
     </span>
   );

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { DataTable, compareSortValues, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { METRIC_LABEL } from "@/lib/metric-labels";
@@ -253,7 +253,7 @@ export function PlatformFunnelComparison({
             <ChevronRight
               className={cn("h-3.5 w-3.5 text-ink-3 transition-transform", isOpen && "rotate-90")}
             />
-            <PlatformDot platform={r.platform} />
+            <PlatformLogo platform={r.platform} />
             <span>{PLATFORM_LABEL[r.platform]}</span>
             <span className="text-[10px] text-ink-2">{plural(r.campaigns, noun)}</span>
           </button>

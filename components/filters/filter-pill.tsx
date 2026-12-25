@@ -38,6 +38,8 @@ interface FilterPillProps {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: string;
+  /** Drawn before the value (the logo of the one platform picked). */
+  valueIcon?: React.ReactNode;
   active: boolean;
   fullWidth?: boolean;
   /** Dropdown content (a `<DropdownMenuContent>`), rendered lazily. */
@@ -49,6 +51,7 @@ export function FilterPill({
   icon: Icon,
   label,
   value,
+  valueIcon,
   active,
   fullWidth,
   children,
@@ -67,6 +70,7 @@ export function FilterPill({
           <span className="inline-flex items-center gap-2 min-w-0">
             <Icon className="w-3.5 h-3.5 shrink-0" />
             <span className={cn("shrink-0", !active && "text-ink-2")}>{label}</span>
+            {valueIcon}
             <span className={cn("truncate font-semibold", !active && "text-ink")}>{value}</span>
           </span>
           <ChevronDown className="w-3 h-3 shrink-0 opacity-60" />

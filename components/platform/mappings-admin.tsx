@@ -1,6 +1,6 @@
 import { listAllMappings, type MappingRow } from "@/db/queries/platforms";
 import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { MappingAddForm } from "@/components/platform/mapping-add-form";
 import { MappingRemoveButton } from "@/components/platform/mapping-remove-button";
 import {
@@ -46,7 +46,7 @@ export async function MappingsAdmin() {
           node: (
           <section key={platform} className="space-y-3">
             <div className="flex items-center gap-2">
-              <PlatformDot platform={platform} />
+              <PlatformLogo platform={platform} />
               <h3 className="text-label text-ink-3">
                 {PLATFORM_LABEL[platform]}
               </h3>

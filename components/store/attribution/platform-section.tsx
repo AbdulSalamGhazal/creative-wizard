@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { TotalLabel } from "@/components/ui/total-label";
 import { useTableColumns } from "@/components/ui/use-table-columns";
@@ -100,7 +100,7 @@ export function PlatformSection({
         total: () => <TotalLabel />,
         render: (r) => (
           <span className="inline-flex items-center gap-2">
-            <PlatformDot platform={r.platform} size="sm" />
+            <PlatformLogo platform={r.platform} />
             {PLATFORM_LABEL[r.platform]}
           </span>
         ),

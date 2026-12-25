@@ -1,7 +1,7 @@
 "use client";
 
 import { Chip } from "@/components/ui/chip";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { panelClass } from "@/components/ui/panel";
 import { int, longDate, monthDay, roas as fmtRoas, signedPct } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -265,7 +265,7 @@ export function DayPanel({
                 <tr className="text-ink">
                   <th scope="row" className="w-full max-w-0 pl-4 pt-2.5 text-left font-medium">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <PlatformDot platform={p.platform} />
+                      <PlatformLogo platform={p.platform} />
                       <span className="min-w-0 truncate">{name}</span>
                     </span>
                   </th>

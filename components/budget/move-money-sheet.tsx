@@ -9,7 +9,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
-import { PlatformDot } from "@/components/ui/platform-dot";
+import { PlatformLogo } from "@/components/platform/platform-logo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
@@ -169,7 +169,7 @@ export function MoveMoneySheet({
                   {planned.filter(([, total]) => total > 0).map(([p, total]) => (
                     <SelectItem key={p} value={p}>
                       <span className="inline-flex items-center gap-1.5">
-                        <PlatformDot platform={p} />
+                        <PlatformLogo platform={p} />
                         {platformLabel(p)} · <span className="tabular-nums">{fmt(total)}</span>
                       </span>
                     </SelectItem>
@@ -189,7 +189,7 @@ export function MoveMoneySheet({
                     .map(([p, total]) => (
                       <SelectItem key={p} value={p}>
                         <span className="inline-flex items-center gap-1.5">
-                          <PlatformDot platform={p} />
+                          <PlatformLogo platform={p} />
                           {platformLabel(p)} · <span className="tabular-nums">{fmt(total)}</span>
                         </span>
                       </SelectItem>
@@ -220,7 +220,7 @@ export function MoveMoneySheet({
                   {preview.map((line) => (
                     <li key={line.key} className="space-y-1 px-3 py-2.5 text-sm">
                       <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-                        {line.key !== RESERVE && <PlatformDot platform={line.key} />}
+                        {line.key !== RESERVE && <PlatformLogo platform={line.key} />}
                         {line.key === RESERVE ? "Reserve" : platformLabel(line.key)}
                       </span>
                       <Change label="Plan" before={fmt(line.planBefore)} after={fmt(line.planAfter)} />
