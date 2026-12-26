@@ -873,7 +873,7 @@ as it stood before the restructure.*
     track muted; the magnitude threshold now decides only strong vs faint —
     "warn-tinted by |magnitude|" is retired). `pacingTone` returns
     `{ direction, strength }`; `toneText` / `toneFill` in budget-shared turn
-    it into classes (faint = the token at 70%, never a new hex); the bars take
+    it into classes (faint = the token at 90%, never a new hex); the bars take
     the direction colour only PAST the threshold and the brand colour inside
     it, and a projection extension is judged on its own question (projected
     vs the whole plan). The Verdict is "+$1,590 (+17%)" / "−$1,844 (−61%)",

@@ -119,7 +119,7 @@ export function ChangeRadar({ rows }: { rows: ChangeRadarRow[] }) {
               className={cn(
                 "space-y-2.5 px-3 py-3 transition-colors hover:bg-surface-2 @4xl/main:space-y-0",
                 COLS,
-                r.assessment.tier === "low" && "opacity-60",
+                r.assessment.tier === "low" && "opacity-90",
               )}
             >
               <div className="min-w-0">

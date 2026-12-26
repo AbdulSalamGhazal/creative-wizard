@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { onFill } from "@/lib/palette";
 
 /**
  * Every text token against every surface it is written on, in both themes, at
@@ -76,5 +77,12 @@ describe.each(Object.entries(THEMES))("text contrast, %s", (theme, base) => {
     ]);
     low.push({ on: "red button", r: ratio(color("--on-fill"), color("--neg-fill")) });
     expect(low.filter((x) => x.r < 4.5), theme).toEqual([]);
+  });
+
+  it("text written on a palette fill reads (onFill)", () => {
+    const fills = Object.keys(base).filter((t) => /^--(series|product|type)-/.test(t));
+    fills.push("--instagram", "--facebook", "--tiktok", "--snapchat", "--google", "--pos", "--warn", "--neg", "--ink-3");
+    const low = fills.map((t) => ({ on: t, r: ratio(resolve(onFill(`var(${t})`), base), color(t)) }));
+    expect(low.filter((x) => x.r < 4.5)).toEqual([]);
   });
 });

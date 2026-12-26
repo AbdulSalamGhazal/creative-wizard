@@ -203,15 +203,30 @@ export function seriesColor(index: number): string {
   return SERIES_COLORS[((index % SERIES_COLORS.length) + SERIES_COLORS.length) % SERIES_COLORS.length]!;
 }
 
+/** The palette's dark fills in the light theme: white reads on these, black on
+ *  every other. On the dark theme every fill is light and takes dark text. */
+const DARK_FILLS: ReadonlySet<string> = new Set([
+  "var(--series-1)",
+  "var(--series-11)",
+  "var(--series-12)",
+  "var(--series-13)",
+  "var(--series-14)",
+  "var(--series-15)",
+  "var(--series-16)",
+  "var(--product-1)",
+  "var(--type-video)",
+  "var(--tiktok)",
+  "var(--ink-3)",
+]);
+
 /**
- * The text colour for something written ON a fill: black or white, whichever
- * reads better there. The palette has violets white reads on and ambers it does
- * not, so no single token fits; the browser picks, per theme. 50 is the
- * lightness where the two are equal, so the worst case is 4.5:1. An older
- * browser ignores the style and keeps the element's class.
+ * The text colour for something written ON a palette fill: white or near-black,
+ * whichever reads. `fill` is a token from this file (`var(--series-4)`).
+ * `app/contrast.test.ts` checks every one at 4.5:1 in both themes, so a changed
+ * hue that belongs on the other side fails there.
  */
 export function onFill(fill: string): string {
-  return `lch(from ${fill} calc((50 - l) * infinity) 0 0)`;
+  return DARK_FILLS.has(fill) ? "var(--on-fill)" : "var(--on-fill-strong)";
 }
 
 /**

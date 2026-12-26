@@ -234,7 +234,8 @@ and as-you-type name validation.
 - **Text on a SOLID fill uses an on-fill token:** `text-on-module` on the
   accent, `text-on-fill` on `bg-destructive`, `text-on-fill-strong` (pos/warn).
   On a series, product, platform or avatar colour use `onFill(colour)`
-  (`lib/palette.ts`): black or white, whichever reads. Never a literal hex
+  (`lib/palette.ts`): black or white, whichever reads, from a list the contrast
+  test checks (no relative-colour CSS: older Safari ignores it). Never a literal hex
   (R-006).
 - **One meaning per hue:** platform hues mean platforms. A breakdown INSIDE
   one platform (the Budget plan's objectives) uses shades of that platform's

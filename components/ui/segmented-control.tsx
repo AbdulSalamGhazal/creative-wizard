@@ -94,7 +94,9 @@ export function SegmentedControl<T extends string>({
             value === o.value ? "bg-surface font-semibold text-ink shadow-xs" : "text-ink-2 hover:text-ink",
             // An unavailable option stays readable but visibly out of reach —
             // hiding it would leave the reader wondering where it went.
-            o.disabled && "cursor-not-allowed opacity-40 hover:text-ink-2",
+            // The chosen one keeps its full ink: it still says what is set.
+            o.disabled && "cursor-not-allowed",
+            o.disabled && value !== o.value && "opacity-75 hover:text-ink-2",
           )}
         >
           {o.icon}

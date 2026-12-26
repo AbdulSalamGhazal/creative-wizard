@@ -861,7 +861,7 @@ export function LaunchFatigueTable({
         }}
         {...cols.tableProps}
         rowClassName={(r) =>
-          cn(TIER_META[r.assessment.tier].row, r.assessment.tier === "low" && "opacity-60")
+          cn(TIER_META[r.assessment.tier].row, r.assessment.tier === "low" && "opacity-90")
         }
         minWidthClass="min-w-max"
         csvFileName="launch-fatigue"
@@ -896,7 +896,7 @@ export function WindowCell({
   if (state === "not_started") {
     return (
       <span
-        className="text-ink-3/40"
+        className="text-ink-3"
         title={`${label} haven’t elapsed yet — launched ${daysSinceLaunch}d ago.`}
       >
         –
@@ -986,7 +986,7 @@ export function FatigueLegend() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-xs text-ink-2">
       <span className="inline-flex items-center gap-1.5">
-        <span className="text-ink-3/40">–</span> window not started
+        <span className="text-ink-3">–</span> window not started
       </span>
       <span className="inline-flex items-center gap-1.5">
         <Circle className="w-3 h-3 text-ink-3/70" /> no spend in window

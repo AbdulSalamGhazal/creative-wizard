@@ -90,7 +90,7 @@ export function DeleteCreativeDialog({
         <Button
           variant="ghost"
           size="sm"
-          className="text-ink-3 hover:text-neg hover:bg-neg/10"
+          className="text-ink-2 hover:text-neg hover:bg-neg/10"
         >
           <Trash2 className="w-3.5 h-3.5" />
           Delete

@@ -286,11 +286,11 @@ export function VerdictPill({
 
 // ── The tone, as classes (2026-10-19) ───────────────────────────────────────
 // The DIRECTION picks the colour, the strength picks the tint: strong is the
-// token, faint is the same token at 70% (never a second hex), muted is ink-2.
+// token, faint is the same token at 90% (never a second hex), muted is ink-2.
 // Every literal is spelled out so Tailwind's scanner sees it.
 const TONE_TEXT = {
-  ahead: { strong: "text-ahead", faint: "text-ahead/70" },
-  behind: { strong: "text-behind", faint: "text-behind/70" },
+  ahead: { strong: "text-ahead", faint: "text-ahead/90" },
+  behind: { strong: "text-behind", faint: "text-behind/90" },
 } as const;
 
 /** The text colour for a tone; `muted` is what a no-verdict reads in. */
