@@ -211,6 +211,17 @@ auto-fit wrapper, `text-2xs`/`text-3xs` scale tokens, a `ToggleChip`, a
 DataTable min-width derived from visible columns, eyebrows on every Ads page,
 and as-you-type name validation.
 
+**Before anything is built: three mockups (2026-12-26, user rule)**
+- Every new page, every addition to a page and every visible change to one is
+  FIRST drawn as mockups in **three different approaches**, all inside Studio
+  (its tokens, components and this protocol), at desktop and 375px, with the
+  states the change adds. The user chooses one; nothing is built before that.
+- The three must differ in a way the user can see (layout, hierarchy, where
+  the thing lives), not three shades of one idea. Say which one you recommend.
+- The chosen mockup is the brief: what it shows and the build disagree only
+  after asking. A fix that restores what an approved design already shows (a
+  bug, an overflow, a contrast failure) is not a change and needs no mockups.
+
 **Colour, type, shape**
 - **Tokens by their utility only:** `bg-module`, `bg-module-soft`,
   `text-module-ink`, `bg-surface-2`. Never `[var(--…)]` when a utility exists

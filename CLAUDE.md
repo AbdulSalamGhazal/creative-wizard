@@ -112,6 +112,9 @@ Do not introduce a new dependency without a one-line justification in the PR des
   ⌘K opens at every width. `components/ui/style-guards.test.ts` and
   `components/keyboard-access.test.ts` pin the mechanical half — fix the
   code, never the guard.
+- **Mockups first, THREE approaches (2026-12-26, user rule).** Every new page,
+  addition or visible change to a page is first drawn as three different
+  mockups; the user picks one, and only then is it built (`ui-system.md`).
 - **Show, don't label (2026-10-19, user rule).** When a sign, a colour or a
   position already says it, the word is noise: a pacing verdict is
   "−$1,844 (−61%)" in the behind colour, never "▼ behind $1,844"; a section's
