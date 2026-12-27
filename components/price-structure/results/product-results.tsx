@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { setAdShareMode } from "@/app/actions/price-results";
+import { Chip } from "@/components/ui/chip";
 import Link from "@/components/nav/link";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { RowToggle } from "@/components/ui/row-split-toggle";
@@ -52,8 +53,16 @@ export function ProductResults({ model, canEdit }: { model: ResultsModel; canEdi
     subtitle: canEdit ? undefined : model.adShareMode === "revenue" ? "Ads shared by revenue" : "Ads from Advertising",
     info: "Open a product to see how it really sold. The small number is the distance from the plan. An order with two products counts once in each. By revenue: every product carries ad spend in proportion to its net revenue. From Advertising: each product carries what was spent on its own ads (Store → Products → Ad costs).",
   };
+  const worst = model.needsAdjusting;
   const tools = (
     <>
+      {worst && (
+        <Chip tone="warn" className="max-w-full" title={`${worst.name} left ${money0(-worst.gap)} SAR less than its plan, over the days with ads`}>
+          <span className="shrink-0">Needs adjusting most:</span>
+          <bdi className="min-w-0 truncate">{worst.name}</bdi>
+          <span className="shrink-0 tabular-nums">· −{money0(-worst.gap)} SAR</span>
+        </Chip>
+      )}
       {canEdit && <AdShareSwitch mode={model.adShareMode} />}
       {known && (
         <SegmentedControl<"table" | "bars">

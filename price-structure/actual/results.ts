@@ -99,6 +99,11 @@ export interface ResultsModel {
   adSpendUsd: number;
   products: ProductResult[];
   others: OtherResult[];
+  /**
+   * The planned product whose CML is the furthest BELOW its plan in SAR, over
+   * the days with ads; null when CML is withheld or none is below.
+   */
+  needsAdjusting: { key: string; name: string; gap: number } | null;
   /** Products sold that the plan gives no orders. */
   notInPlan: string[];
   /** Over the days with ads. */
@@ -212,6 +217,15 @@ export function results({ facts, prev, live, liveName, periods, against, extras,
   }
   products.sort((a, b) => b.revenue - a.revenue || (b.planRevenue ?? 0) - (a.planRevenue ?? 0));
 
+  // In riyals, not points: a small product far off its CML % matters less.
+  let needsAdjusting: ResultsModel["needsAdjusting"] = null;
+  for (const x of known ? products : []) {
+    const c = coveredCompare.get(x.key);
+    if (!c || c.plan.placed <= 0) continue;
+    const gap = c.actual.cml - c.plan.cml;
+    if (Math.round(gap) < Math.round(needsAdjusting?.gap ?? 0)) needsAdjusting = { key: x.key, name: x.name, gap };
+  }
+
   const others: OtherResult[] = [];
   if (all.fees !== 0) others.push({ key: "fees", kind: "fees", name: "Shipping and COD fees", revenue: all.fees, cml: covered.fees });
   if (all.withoutProductsNet !== 0) {
@@ -271,6 +285,7 @@ export function results({ facts, prev, live, liveName, periods, against, extras,
     adSpendUsd: all.adSpendUsd,
     products,
     others,
+    needsAdjusting,
     notInPlan: planned ? products.filter((x) => x.orders > 0 && x.planOrders === null).map((x) => x.name) : [],
     bridge: known ? covered.bridge : null,
     bridgeUnavailable: known ? covered.bridgeUnavailable : "incomplete",

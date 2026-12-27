@@ -104,3 +104,24 @@ it("the days add up to the range, plan included", () => {
   expect(t.netRevenue).toBeCloseTo(m.figures.netRevenue.value!, 6);
   expect(t.judged!.cml).toBeCloseTo(m.figures.cml.value!, 6);
 });
+
+describe("needsAdjusting", () => {
+  it("is the planned product furthest below its plan in SAR", () => {
+    const m = buildResults(input());
+    const below = m.products.filter((p) => p.planOrders !== null);
+    expect(below.length).toBeGreaterThan(1);
+    expect(m.needsAdjusting).not.toBeNull();
+    // Nothing of `b` sold, so the whole of its planned CML is missing.
+    expect(m.needsAdjusting!.gap).toBeLessThan(0);
+    expect(below.map((p) => p.key)).toContain(m.needsAdjusting!.key);
+  });
+  it("is empty while CML is withheld, and when every product beats its plan", () => {
+    const uncosted = facts({ lines: [line("2026-11-01", a.name, { uncostedUnits: 1 })] });
+    expect(buildResults(input({ facts: uncosted })).needsAdjusting).toBeNull();
+    const rich = facts({
+      lines: data.products.map((p) => line("2026-11-01", p.name, { revenue: 1e7 })),
+      orders: [order("2026-11-01", { net: 1e7 * data.products.length, productNet: 1e7 * data.products.length })],
+    });
+    expect(buildResults(input({ facts: rich })).needsAdjusting).toBeNull();
+  });
+});

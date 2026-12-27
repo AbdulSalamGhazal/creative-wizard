@@ -108,7 +108,7 @@ export function PriceTryout({
                 <Button
                   type="button"
                   size="sm"
-                  variant={now ? "outline" : "secondary"}
+                  variant={now ? "outline" : "default"}
                   disabled={now}
                   className="w-full"
                   onClick={() => {

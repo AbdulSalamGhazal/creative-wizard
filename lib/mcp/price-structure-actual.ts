@@ -143,6 +143,9 @@ export function actualCmlPayload({ model, all: r, covered, planned }: ReturnType
       sold_as: p.buckets.map((b) => ({ as: b.label, orders: r2(b.orders), share: r4(b.share), plan_share: r4n(b.planShare) })),
     })),
     sold_but_not_planned: model.notInPlan,
+    needs_adjusting_most: model.needsAdjusting
+      ? { product: model.needsAdjusting.name, cml_vs_plan_sar: Math.round(model.needsAdjusting.gap) }
+      : null,
     // Per Store product: its SKUs, units and money, where several count toward one planned product.
     store_products: [...row.values()].map((p) => ({
       product: p.name,

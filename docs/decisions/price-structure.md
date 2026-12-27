@@ -96,8 +96,14 @@ so links and comment anchors keep resolving).
   reach spends nothing and says so (`missesWithoutAds`). "What would it take"
   moves the other levers against the ad cost as it stands (`withFixedAdCost`).
 - **Try prices is not part of the setup**: the prices a person compares stay
-  in their browser; "Use this price" is what writes. One unit at full price,
+  in their browser; "Use this price" is what writes, so it is the filled
+  button (2026-12-27). One unit at full price,
   the same evaluation as an offer (`try-prices.ts`).
+- **"Needs adjusting most" (Results, By product; 2026-12-27) is
+  `ResultsModel.needsAdjusting`**: the planned product whose real CML is
+  furthest below its plan in SAR, over the days with ads. Decided in
+  `actual/results.ts`, never in a component; nothing while CML is withheld or
+  when no product is below plan.
 - **A setup is a comment + Activity ENTITY (2026-11-07, user decision)** —
   anchor type `ps_version`, on the Lab (its product and offer paths too) and
   Plan, registered by the `VersionProvider` for the open `?v=`, so switching
