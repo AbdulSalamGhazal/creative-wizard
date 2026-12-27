@@ -104,6 +104,16 @@ export const PLATFORM_LABEL: Record<PlatformKey, string> = {
   google: "Google",
 };
 
+/** Two letters under a column too narrow for the name — which stays beside it
+ *  as a title and in sr-only text. */
+export const PLATFORM_SHORT: Record<PlatformKey, string> = {
+  instagram: "IG",
+  facebook: "FB",
+  tiktok: "TT",
+  snapchat: "SC",
+  google: "GG",
+};
+
 /**
  * Deterministic gradient picker for creative thumbnails without an uploaded
  * image. Same `name` always returns the same pair so cards stay stable

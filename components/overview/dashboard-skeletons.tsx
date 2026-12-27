@@ -10,8 +10,8 @@ import { panelClass } from "@/components/ui/panel";
  * The route's `loading.tsx` composes the same pieces for the first paint.
  */
 
-/** One KPI tile: label row, headline, and the per-platform breakdown bars. */
-export function MetricCardSkeleton({ bars = 3 }: { bars?: number }) {
+/** One KPI tile: label row, headline, and the per-platform upright bars. */
+export function MetricCardSkeleton({ bars = 4 }: { bars?: number }) {
   return (
     <div className={metricCardFrame()}>
       {/* Heights measured against the real tile (176px with three bars at
@@ -25,13 +25,11 @@ export function MetricCardSkeleton({ bars = 3 }: { bars?: number }) {
         </div>
         <Skeleton className="mt-2 h-[41px] w-24" />
       </div>
-      <ul className="space-y-1.5">
+      <ul className="mt-auto flex h-[45px] items-end gap-1">
         {Array.from({ length: bars }).map((_, i) => (
-          <li key={i} className="flex h-[16.5px] items-center gap-1.5">
-            <Skeleton className="h-2 w-2 rounded-full" />
-            <Skeleton className="h-2.5 w-[4.5rem]" />
-            <Skeleton className="h-1.5 flex-1 rounded-full" />
-            <Skeleton className="h-2.5 w-8" />
+          <li key={i} className="flex-1">
+            <Skeleton className="h-[30px] w-full rounded-t-xs" />
+            <Skeleton className="mx-auto mt-1 h-2.5 w-4" />
           </li>
         ))}
       </ul>

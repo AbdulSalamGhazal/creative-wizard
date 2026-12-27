@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformName } from "@/components/platform/platform-logo";
 import { SeriesSwatch } from "@/components/platform/platform-logo";
 import { useMemo, useState } from "react";
 import {
@@ -36,7 +37,7 @@ interface Props {
   keys: OverTimeKey[];
   dimension: "platform" | "campaign";
   /** Shown next to "by campaign" (e.g. the pinned platform's name). */
-  dimensionLabel?: string;
+  dimensionPlatform?: string;
   /** What the pinned-platform breakout is by: "campaign" or "ad set". */
   breakoutNoun?: string;
   /**
@@ -127,7 +128,7 @@ export function MetricOverTimeChart({
   rows,
   keys,
   dimension,
-  dimensionLabel,
+  dimensionPlatform,
   breakoutNoun = "ad set",
   fillFrom,
   fillTo,
@@ -285,7 +286,13 @@ export function MetricOverTimeChart({
               <>
                 {dimension === "campaign" && (
                   <span className="text-xs text-ink-2">
-                    by {breakoutNoun}{dimensionLabel ? ` · ${dimensionLabel}` : ""}
+                    by {breakoutNoun}
+                    {dimensionPlatform && (
+                      <>
+                        {" · "}
+                        <PlatformName platform={dimensionPlatform} />
+                      </>
+                    )}
                   </span>
                 )}
                 <GroupToggle on={group} onToggle={() => setGroup(!group)} />

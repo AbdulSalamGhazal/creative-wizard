@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { CircleDollarSign, Store, Zap } from "lucide-react";
 import { plural, roas as fmtRoas, sar, sarCompact, signedPct } from "@/lib/format";
 import { pacingDeviation, pacingTone, variancePct, type TrackerBar } from "@/lib/budget";
@@ -56,10 +57,10 @@ export function RangeCard({
   /** Whole units: the figures under the bar. */
   fmtWhole: (usd: number) => string;
   /** What the figure covers when a platform filter is on ("TikTok", "whole brand"). */
-  scope?: string;
+  scope?: ReactNode;
 }) {
   const label = metric === "roas" ? "ROAS" : metric === "revenue" ? "Revenue" : "Spend";
-  const shell = { label: scope ? `${label} · ${scope}` : label, icon: ICON[metric], hideBreakdown: true };
+  const shell = { label, labelScope: scope, icon: ICON[metric], hideBreakdown: true };
 
   if (metric === "roas") {
     const r = card.roas;

@@ -45,6 +45,8 @@ import type {
   RuleImpactPreview,
 } from "@/db/queries/exclusion-rules";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Switch } from "@/components/ui/switch";
 import { ListHeading } from "@/components/creative/list-heading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Chip } from "@/components/ui/chip";
@@ -52,6 +54,15 @@ import { panelClass } from "@/components/ui/panel";
 
 // The picker's order: widest net first (the shared map's key order).
 const KIND_LABEL = EXCLUSION_RULE_KIND_LABEL;
+
+/** The segments' short names: "Keep out: Ad set". The list and the audit log
+ *  keep the full ones (`KIND_LABEL`). */
+const KIND_SEGMENT: Record<ExclusionRuleKind, { label: string; target: string }> = {
+  campaign_objective: { label: "Objective", target: "Which objective" },
+  parent_campaign: { label: "Campaign", target: "Which campaign" },
+  campaign: { label: "Ad set", target: "Which ad set" },
+  creative: { label: "Creative", target: "Which creative" },
+};
 
 /** The search picker's own words, per kind that uses one. */
 const PICKER_PLACEHOLDER: Record<Exclude<ExclusionRuleKind, "campaign_objective">, string> = {
@@ -283,7 +294,7 @@ export function ExclusionRulesAdmin({
         <EmptyState
           icon={<ShieldOff className="h-5 w-5" />}
           title="No exclusion rules yet."
-          hint="A rule keeps everything matching an ad set objective, a campaign, an ad set, or a creative out of every aggregate — including future uploads — until you deactivate it."
+          hint="A rule keeps everything matching an ad set objective, a campaign, an ad set, or a creative out of every aggregate — including future uploads — until you pause it."
         />
       ) : (
         <div className={panelClass({ padding: "none" })}>
@@ -305,9 +316,6 @@ export function ExclusionRulesAdmin({
                   {/* A campaign name is unique only per network — say which. */}
                   {r.targetNetwork && (
                     <PlatformName platform={r.targetNetwork} className="text-xs text-ink-2" />
-                  )}
-                  {!r.active && (
-                    <Chip>Inactive</Chip>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-ink-2">
@@ -337,17 +345,21 @@ export function ExclusionRulesAdmin({
                 <Pencil className="h-3 w-3" />
                 Edit
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={isPending}
-                onClick={() =>
-                  previewToggleOrDelete(r, r.active ? "deactivate" : "activate")
-                }
-              >
-                {r.active ? "Deactivate" : "Activate"}
-              </Button>
+              {/* On means the rule applies. Flipping it opens the preview; the
+                  switch itself moves only once that is confirmed. */}
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-2">
+                <Switch
+                  checked={r.active}
+                  disabled={isPending}
+                  onCheckedChange={() =>
+                    previewToggleOrDelete(r, r.active ? "deactivate" : "activate")
+                  }
+                  aria-label={`Rule for ${
+                    r.kind === "campaign_objective" ? r.objective : (r.targetLabel ?? KIND_LABEL[r.kind])
+                  } is active`}
+                />
+                <span className="w-12">{r.active ? "Active" : "Paused"}</span>
+              </label>
               <button
                 type="button"
                 onClick={() => previewToggleOrDelete(r, "delete")}
@@ -373,36 +385,32 @@ export function ExclusionRulesAdmin({
           manually are never touched.
         </p>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 @3xl/main:grid-cols-[180px_minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="space-y-1.5">
-            <Label htmlFor="exclusion-rule-kind">Rule type</Label>
-            <Select
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 @4xl/main:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="space-y-1.5 sm:col-span-2 @4xl/main:col-span-1">
+            <Label asChild>
+              <span>Keep out</span>
+            </Label>
+            <SegmentedControl
+              ariaLabel="Keep out"
+              options={(Object.keys(KIND_LABEL) as ExclusionRuleKind[]).map((k) => ({
+                value: k,
+                label: KIND_SEGMENT[k].label,
+              }))}
               value={kind}
-              onValueChange={(v) => {
-                setKind(v as ExclusionRuleKind);
+              onChange={(k) => {
+                setKind(k);
                 // A new type needs a new target; the note stays.
                 setObjective("");
                 setCampaignId(null);
                 setCreativeId(null);
                 setParentCampaignId(null);
               }}
-            >
-              <SelectTrigger id="exclusion-rule-kind" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(KIND_LABEL) as ExclusionRuleKind[]).map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {KIND_LABEL[k]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </div>
           {/* The target control changes with the rule type (a select or a
               search picker) — the label names whichever as a group. */}
           <div className="space-y-1.5" role="group" aria-labelledby="exclusion-rule-target">
-            <Label id="exclusion-rule-target">Target</Label>
+            <Label id="exclusion-rule-target">{KIND_SEGMENT[kind].target}</Label>
             {kind === "campaign_objective" ? (
               <Select value={objective} onValueChange={setObjective}>
                 <SelectTrigger className="w-full">
@@ -428,7 +436,7 @@ export function ExclusionRulesAdmin({
               />
             )}
           </div>
-          <div className="space-y-1.5 sm:col-span-2 @3xl/main:col-span-1">
+          <div className="space-y-1.5">
             <Label htmlFor="rule-note">Note (optional)</Label>
             <Input
               id="rule-note"
@@ -485,8 +493,8 @@ export function ExclusionRulesAdmin({
                 <DialogTitle>
                   {pending.mode === "create" && "Create exclusion rule"}
                   {pending.mode === "edit" && "Change what this rule covers"}
-                  {pending.mode === "activate" && "Activate rule"}
-                  {pending.mode === "deactivate" && "Deactivate rule"}
+                  {pending.mode === "activate" && "Restart rule"}
+                  {pending.mode === "deactivate" && "Pause rule"}
                   {pending.mode === "delete" && "Delete rule"}
                 </DialogTitle>
                 <DialogDescription>
@@ -561,8 +569,8 @@ export function ExclusionRulesAdmin({
                 >
                   {pending.mode === "create" && "Create rule"}
                   {pending.mode === "edit" && "Save rule"}
-                  {pending.mode === "activate" && "Activate"}
-                  {pending.mode === "deactivate" && "Deactivate"}
+                  {pending.mode === "activate" && "Restart"}
+                  {pending.mode === "deactivate" && "Pause"}
                   {pending.mode === "delete" && "Delete rule"}
                 </Button>
               </DialogFooter>

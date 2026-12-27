@@ -29,7 +29,7 @@ import {
   changeSortSchema,
   dashboardFiltersSchema,
 } from "@/validators/filters";
-import { ALL_PLATFORMS, PLATFORM_LABEL } from "@/lib/palette";
+import { ALL_PLATFORMS } from "@/lib/palette";
 import { pickFirst, withDateRange } from "@/lib/url";
 import { can, requireAuth } from "@/lib/auth";
 import { NAV_ROUTE_GATES, PAGE_PERMS } from "@/lib/page-gates";
@@ -155,7 +155,7 @@ export default async function OverviewPage({
         <OverviewSection
           filters={filters}
           dimension={dimension}
-          dimensionLabel={singlePlatform ? PLATFORM_LABEL[singlePlatform] : undefined}
+          dimensionPlatform={singlePlatform ?? undefined}
           rangeFrom={pickFirst(params.from)}
           rangeTo={pickFirst(params.to)}
           kpis={kpis}

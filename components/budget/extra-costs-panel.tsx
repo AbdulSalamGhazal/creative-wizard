@@ -12,7 +12,7 @@ import type { CostWindow } from "@/db/queries/budget-costs";
 import {
   CostPlatforms,
   CostStatusChip,
-  paidFromText,
+  CostPaidFrom,
   spanText,
 } from "@/components/budget/extra-cost-words";
 import { useExtraCosts } from "@/components/budget/use-extra-costs";
@@ -81,7 +81,7 @@ export function ExtraCostsPanel({
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
                     <span className="tabular-nums">{spanText(cost)}</span>
                     <CostPlatforms cost={cost} />
-                    <span>{cost.funding === "on_top" ? "On top of the plan" : `From ${paidFromText(cost)}`}</span>
+                    <span>{cost.funding !== "on_top" && "From "}<CostPaidFrom cost={cost} /></span>
                   </p>
                   {cost.note && (
                     <p className="text-xs text-ink-2" dir="auto">

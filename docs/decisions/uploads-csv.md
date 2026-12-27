@@ -25,7 +25,7 @@
   registered ad-set names AND the registered campaigns (`registeredParents`,
   keyed `parentKey(network, name)`); a built name that isn't registered is
   **E061** when its campaign is missing (the message names the campaign
-  alone; the report links to New campaign) and **E062** when the campaign
+  alone; the report links to the Add campaign dialog) and **E062** when the campaign
   exists and only the ad set doesn't — the error carries `campaign:
   { network, name, adSet }`, and the report links to that campaign's page
   with "Add ad set" open on the name (`?addAdSet=`). The campaign is read off

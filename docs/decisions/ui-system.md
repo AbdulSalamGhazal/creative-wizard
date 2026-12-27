@@ -179,6 +179,8 @@
   with the suggestion list from BEFORE the create, and the Library grid
   without the new creative). The price is one extra render of that small page
   in the action's response; take it only where Back has new expectations.
+  `createParentCampaign` is the second (2026-12-27): its dialog sits over the
+  Campaigns list, and Back must show the campaign just added.
 - **An editor with an explicit Save mounts `UnsavedChangesGuard`**
   (components/ui/unsaved-changes-guard.tsx) and never a hand-rolled
   `beforeunload`. While dirty, an in-app link opens the house dialog ("Keep
@@ -293,6 +295,13 @@ and as-you-type name validation.
   `Badge` is only for sentence-length header chips. Entity status stays
   `StatusDot`; every period delta is `DeltaBadge`, which carries its baseline
   (`vs`, from `deltaVsLabel`) as a title and sr-only text (R-005, R-050).
+- **A KPI breakdown by platform is small upright bars (Studio, 2026-12-27).**
+  `MetricCard barLayout="columns"`: a two-letter code under each bar
+  (`PLATFORM_SHORT`); the full name and value are the bar's `title` and
+  screen-reader text. With one platform pinned the parts are campaigns or ad
+  sets, which have no code, so they keep the named rows. A chart that belongs
+  to a card's figures is drawn INSIDE it (`ChartShell bare`: the creative
+  page's Results), never as a card in a card.
 - **One KPI tile: `MetricCard`.** Every "label + big number" goes through it:
   `variant="quiet"` nested in a card, `size="sm"` for inline stats, a `figure`
   slot for a composed value. Skeletons use `metricCardFrame`. A per-platform

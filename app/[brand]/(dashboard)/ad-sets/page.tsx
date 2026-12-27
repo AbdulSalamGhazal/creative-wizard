@@ -8,6 +8,7 @@ import {
 } from "@/db/queries/portfolio";
 import { listParentCampaignOptions } from "@/db/queries/parent-campaign";
 import { AddAdSetDialog } from "@/components/campaign/add-ad-set-dialog";
+import { CampaignCreateDialog } from "@/components/campaign/campaign-create-dialog";
 import { portfolioFiltersSchema } from "@/validators/portfolio";
 import {
   resolvePreferredRange,
@@ -26,9 +27,6 @@ import {
   listSummaryViews,
 } from "@/db/queries/summary-views";
 import { can, requireAuth } from "@/lib/auth";
-import Link from "@/components/nav/link";
-import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { PortfolioFilterBar } from "@/components/portfolio/portfolio-filter-bar";
 import { PortfolioTable } from "@/components/portfolio/portfolio-table";
 import { periodRows } from "@/components/portfolio/portfolio-breakdown";
@@ -189,13 +187,9 @@ export default async function AdSetsPage({
             <div className="flex flex-wrap items-center gap-2">
               {/* "New ad set" asks which campaign, then takes the ad set. With
                   no campaign registered yet there is nothing to add one to,
-                  so "New campaign" stands alone. */}
+                  so "Add campaign" stands alone. */}
               <AddAdSetDialog campaigns={campaignChoices} />
-              <Button asChild>
-                <Link href="/campaigns/new">
-                  <Plus className="w-4 h-4" /> New campaign
-                </Link>
-              </Button>
+              <CampaignCreateDialog />
             </div>
           ) : undefined
         }

@@ -26,7 +26,6 @@ export interface Crumbs {
 const BELOW: ReadonlyArray<{ path: string; under: string; label: string }> = [
   { path: "/library/new", under: "/library", label: "New creative" },
   { path: "/library/bulk", under: "/library", label: "Bulk add creatives" },
-  { path: "/campaigns/new", under: "/campaigns", label: "New campaign" },
   { path: "/uploads/new", under: "/summary", label: "New upload" },
   { path: "/uploads", under: "/summary", label: "Upload ads" },
   { path: "/store/uploads/new", under: "/store/orders", label: "New order upload" },

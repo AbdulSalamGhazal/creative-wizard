@@ -73,10 +73,11 @@ const CanvasFlow = dynamic(() => import("@/components/canvas/canvas-flow"), {
 const NO_CLUSTERS: never[] = [];
 
 /**
- * The inspector is a COLUMN beside the canvas from `sm` up (it takes this much
- * width from the pane) and an overlay over the canvas's lower half below it.
+ * The details panel FLOATS over the map: a card at its right side from `sm` up
+ * (this many pixels of the pane, its margin included — `w-[316px]` + `right-4`)
+ * and over the canvas's lower half on a phone.
  */
-const INSPECTOR_WIDTH = 280;
+const INSPECTOR_COVER = 332;
 /** The phone overlay's share of the canvas height — matches `h-[55%]`. */
 const INSPECTOR_PHONE_COVER = 0.55;
 const WIDE_QUERY = "(min-width: 640px)";
@@ -524,10 +525,10 @@ export function CanvasView({
             iOS Safari's collapsing URL bar; the floor is lower on a phone. */}
         <div
           ref={frameRef}
-          className="relative flex h-[calc(100dvh-17rem)] min-h-[320px] sm:min-h-[420px] overflow-hidden rounded-b-lg border-t border-line bg-background"
+          className="relative h-[calc(100dvh-17rem)] min-h-[320px] sm:min-h-[420px] overflow-hidden rounded-b-lg border-t border-line bg-background"
           style={frameTop === null ? undefined : { height: `calc(100dvh - ${frameTop}px - 1.5rem - var(--tabbar, 0px))` }}
         >
-          <div className="h-full min-w-0 flex-1">
+          <div className="h-full w-full">
           <CanvasFlow
             // A level is a different map: its own saved arrangement.
             key={level}
@@ -541,7 +542,7 @@ export function CanvasView({
             focus={focus}
             onFocus={focusTo}
             onOpen={open}
-            reservedWidth={inspection && wide ? INSPECTOR_WIDTH : 0}
+            coveredRight={inspection && wide ? INSPECTOR_COVER : 0}
             coveredBottom={inspection && !wide ? INSPECTOR_PHONE_COVER : 0}
           />
           </div>
@@ -553,9 +554,9 @@ export function CanvasView({
               onInspect={inspect}
               onOpen={open}
               onClose={closeInspector}
-              // A column from sm up; below it, an overlay over the lower half
-              // (the canvas stays visible and clickable above it).
-              className="absolute inset-x-0 bottom-0 z-10 h-[55%] border-t border-line shadow-lg sm:static sm:z-auto sm:h-full sm:w-[280px] sm:shrink-0 sm:border-l sm:border-t-0 sm:shadow-none"
+              // Floats at the right from sm up; below it, over the lower half
+              // (the canvas stays visible and clickable around it).
+              className="absolute inset-x-0 bottom-0 z-10 h-[55%] border-t border-line shadow-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-4 sm:h-auto sm:w-[316px] sm:overflow-hidden sm:rounded-lg sm:border-t-0"
             />
           )}
         </div>

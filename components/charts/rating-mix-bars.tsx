@@ -1,7 +1,7 @@
 "use client";
 
 import { onFill } from "@/lib/palette";
-import { PlatformLogo } from "@/components/platform/platform-logo";
+import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MIN_SPEND_DAYS, RATING_VALUES, type Rating } from "@/lib/rating";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -48,7 +48,7 @@ export function RatingMixBars({
   series,
   overallLabel,
   dimension,
-  dimensionLabel,
+  dimensionPlatform,
   breakoutNoun = "ad set",
 }: {
   /** The range's spend per (Rate, key) — each creative's Rate over the same
@@ -57,7 +57,7 @@ export function RatingMixBars({
   series: SeriesItem[];
   overallLabel: string;
   dimension: "platform" | "campaign";
-  dimensionLabel?: string;
+  dimensionPlatform?: string;
   /** What the pinned-platform breakout is by: "campaign" or "ad set". */
   breakoutNoun?: string;
 }) {
@@ -146,7 +146,13 @@ export function RatingMixBars({
           <CardTitle className="whitespace-nowrap">Spend by rating</CardTitle>
           {dimension === "campaign" && (
             <span className="text-xs text-ink-2 font-normal truncate">
-              by {breakoutNoun}{dimensionLabel ? ` · ${dimensionLabel}` : ""}
+              by {breakoutNoun}
+              {dimensionPlatform && (
+                <>
+                  {" · "}
+                  <PlatformName platform={dimensionPlatform} />
+                </>
+              )}
             </span>
           )}
         </div>
@@ -176,7 +182,7 @@ export function RatingMixBars({
           </div>
         ) : (
           <div className="flex-1 flex flex-col justify-around gap-2.5">
-            {row(overallLabel, overall.m, overall.total, true)}
+            {row(overallLabel, overall.m, overall.total, true, undefined, dimensionPlatform)}
             {rowData.map((r) => (
               <div key={r.key}>{row(r.label, r.m, r.total, false, r.href, dimension === "platform" ? r.key : undefined)}</div>
             ))}

@@ -16,6 +16,7 @@ export function ChartShell({
   ariaLabel,
   summary,
   legend,
+  bare = false,
   children,
 }: {
   ariaLabel?: string;
@@ -32,6 +33,9 @@ export function ChartShell({
    * the inline card and the fullscreen overlay.
    */
   legend?: React.ReactNode;
+  /** No card of its own: the chart sits INSIDE a card (the creative page's
+   *  Results), which gives it the frame. A card never nests in a card. */
+  bare?: boolean;
   children: (ctx: {
     inFull: boolean;
     expanded: boolean;
@@ -43,7 +47,7 @@ export function ChartShell({
 
   return (
     <>
-      <div role="figure" aria-label={summary} className={panelClass()}>
+      <div role="figure" aria-label={summary} className={bare ? undefined : panelClass()}>
         <p className="sr-only">{summary}</p>
         {children({ inFull: false, expanded, toggleExpand })}
         {legend && <div className="mt-3">{legend}</div>}

@@ -55,13 +55,22 @@
   in `db/queries/funnel.ts`; angles by EXISTS, never a fan-out join) and are
   HIDDEN on the Angles and Types pages (`hideType` + `hideAngles`), which
   compare angles and types themselves. A hidden filter never counts as on.
+- **The Library shows its filters as a SIDE PANEL (Studio, 2026-12-27).** The
+  SAME `FilterDef`s through the SAME shell: `FilterShell side={…}` draws saved
+  views (`ViewsPanel`), each def (`panel: "pills" | "list"`) and Platforms at
+  the list's left; every write still goes through `useFilterParams` and
+  resolves on the server. The panel needs the room (`@5xl/main`); narrower,
+  and on a phone, the page keeps the ordinary bar — Views and Platforms pills
+  and the Filters dialog. The Filters button hides and shows the panel (for
+  the visit only). Platforms sits in the panel but stays tier 1: its chip
+  shows, Clear leaves it. Another page gets a panel by passing `side`, never
+  by drawing its own.
 - **ONE phone treatment of a FilterShell bar (user-approved 2026-11-07,
   audit R-004).** Below `sm` (640px): the bar is NOT sticky (wrapped to three
   or four rows it covered a third of an 812px screen and hid the table's own
   sticky header); the chips row is ONE sideways-scrolling line; the search box
   takes its own full line (`w-full sm:w-64`, R-104); and the SECONDARY tier-1 /
-  toolbar controls — view and table controls such as Library's Sort and
-  grid/table switch — fold into one ⋯ menu
+  toolbar controls — view and table controls — fold into one ⋯ menu
   (`components/filters/phone-overflow.tsx`: `PhoneOverflow`, or `DesktopOnly`
   in each slot + ONE `PhoneMoreMenu` when they sit in two slots, so a phone
   never shows two ⋯). Filters, Views, Search, Date, Platforms and the
@@ -291,7 +300,7 @@ as it stood before the restructure.*
       parsing, pinned by `validators/summary.test.ts`.
     - **Per-page tiers (phase 2).** Library: tier 1 Views · search · platforms,
       6 defs (product · type · status · angles · priority · stage), toolbar
-      Sort · grid/table · Excluded — and the status FACET STRIP above the list
+      List/Cards · Excluded (Sort is in the list's title row since 2026-12-27) — and the status FACET STRIP above the list
       is untouched: it is a summary of the listing that writes the same
       `statuses` param, so its chips simply light the shell's chip too.
       Campaigns: tier 1 Views · search · date · platforms, 2 defs (objective ·

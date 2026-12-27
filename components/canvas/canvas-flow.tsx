@@ -452,7 +452,7 @@ function Flow({
   focus,
   onFocus,
   onOpen,
-  reservedWidth = 0,
+  coveredRight = 0,
   coveredBottom = 0,
 }: {
   graph: CanvasGraph;
@@ -472,14 +472,15 @@ function Flow({
   /** Double-click — the page decides where an entity's detail lives. */
   onOpen: (node: CanvasNode) => void;
   /**
-   * Width the inspector column is taking from the pane right now (desktop).
-   * The cluster views count columns as if it weren't there, so opening the
-   * inspector never re-flows the clusters or re-fits the viewport.
+   * Pixels of the pane's right side the floating details panel covers right
+   * now (desktop). The map keeps its full width under it, so opening the panel
+   * re-flows nothing; the zoom buttons, the small map and keep-in-view stay
+   * clear of it.
    */
-  reservedWidth?: number;
+  coveredRight?: number;
   /**
    * Fraction of the pane's height the inspector OVERLAY covers on a phone
-   * (0 when it's a column). Keep-in-view centres the node in what's left.
+   * (0 when it floats at the side). Keep-in-view centres the node in what's left.
    */
   coveredBottom?: number;
 }) {
@@ -556,7 +557,7 @@ function Flow({
   // Cluster layout: the column count follows the PANE (one on a phone), and
   // headers are the same spend-scaled size the network draws.
   const paneWidth = useStore((st) => st.width);
-  const columns = clusterColumnsFor(paneWidth + reservedWidth);
+  const columns = clusterColumnsFor(paneWidth);
   const clusterLayout = useMemo(
     () => {
       if (view === "network") return null;
@@ -754,11 +755,10 @@ function Flow({
     });
   }, [paneReady, graph, clusterLayout, flow]);
 
-  // KEEP THE INSPECTED NODE IN VIEW. Opening the inspector column narrows the
-  // pane from the right, so a node clicked near that edge would vanish behind
-  // the panel it just opened. Once the pane has its new width, pan — at the
-  // same zoom, and only if the node is actually out of view — to bring the
-  // first lit occurrence back.
+  // KEEP THE INSPECTED NODE IN VIEW. The details panel floats over the map's
+  // right side (its lower half on a phone), so a node clicked there would
+  // vanish behind the panel it just opened. Pan — at the same zoom, and only
+  // if the node is actually covered — to bring the first lit occurrence back.
   const paneHeight = useStore((st) => st.height);
   const keepInView = useCallback(
     (id: string) => {
@@ -771,18 +771,19 @@ function Flow({
       const left = n.internals.positionAbsolute.x * zoom + vx;
       const top = n.internals.positionAbsolute.y * zoom + vy;
       const visibleHeight = paneHeight * (1 - coveredBottom);
+      const visibleWidth = paneWidth - coveredRight;
       const inView =
-        left >= 0 && left + w * zoom <= paneWidth && top >= 0 && top + h * zoom <= visibleHeight;
+        left >= 0 && left + w * zoom <= visibleWidth && top >= 0 && top + h * zoom <= visibleHeight;
       if (inView) return;
-      // setCenter centres in the WHOLE pane; push the target down by half the
-      // covered strip so the node lands in the middle of the visible part.
+      // setCenter centres in the WHOLE pane; shift the target by half of
+      // what is covered so the node lands in the middle of the visible part.
       void flow.setCenter(
-        n.internals.positionAbsolute.x + w / 2,
+        n.internals.positionAbsolute.x + w / 2 + coveredRight / 2 / zoom,
         n.internals.positionAbsolute.y + h / 2 + (paneHeight * coveredBottom) / 2 / zoom,
         { zoom, duration: 300 },
       );
     },
-    [flow, paneWidth, paneHeight, coveredBottom],
+    [flow, paneWidth, paneHeight, coveredBottom, coveredRight],
   );
   useEffect(() => {
     if (!focus?.inspect || focus.fit !== "none" || !lit?.first) return;
@@ -791,7 +792,7 @@ function Flow({
 
   // Take the viewport where the focus request asks: everything lit (insight
   // chips) or just the first occurrence (search, a pairing row, a link). That
-  // pan centres in the WHOLE pane — under the phone's inspector overlay — so
+  // pan centres in the WHOLE pane — partly under the details panel — so
   // an inspected node gets the keep-in-view step once it lands.
   useEffect(() => {
     if (!focus || focus.fit === "none" || !lit) return;
@@ -1025,7 +1026,11 @@ function Flow({
         {/* Four corners, one job each: search · zoom · legend · minimap. The
             legend takes bottom-left, so the zoom controls moved up; nothing
             sits over React Flow's attribution (bottom-right, under the map). */}
-        <Controls showInteractive={false} position="top-right" />
+        <Controls
+          showInteractive={false}
+          position="top-right"
+          style={coveredRight > 0 ? { right: coveredRight } : undefined}
+        />
         <Panel position="bottom-left">
           <Legend view={view} lens={lens} level={graph.level} rateRules={rateRules} />
         </Panel>
@@ -1033,7 +1038,12 @@ function Flow({
           pannable
           zoomable
           position="bottom-right"
-          className="!hidden rounded-lg border border-line sm:!block"
+          className={cn(
+            "!hidden rounded-lg border border-line",
+            // Beside an open panel the small map needs room of its own.
+            (coveredRight === 0 || paneWidth - coveredRight >= 480) && "sm:!block",
+          )}
+          style={coveredRight > 0 ? { right: coveredRight } : undefined}
           nodeColor={(n) => {
             if (n.type === "frame") return "transparent";
             const d = (n as AnyNode).data as { node?: CanvasNode; entity?: CanvasNode };
@@ -1088,7 +1098,7 @@ function Flow({
               </ul>
             )}
           </div>
-          {/* Beside the search, so a narrowed pane (the inspector open) never
+          {/* Beside the search, so the open details panel never
               covers it. Only once something moved — nothing to reset before. */}
           {view === "network" && hasMoves && (
             <button

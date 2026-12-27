@@ -91,7 +91,7 @@ export function ExcludeRowAction({ recordId, excluded, excludedSource, ruleLabel
         <Link
           href="/ads-settings?tab=exclusions"
           className="block max-w-[12rem] truncate text-[11px] text-ink-3 underline-offset-2 hover:text-ink hover:underline"
-          title={`Excluded by rule «${ruleLabel ?? "an exclusion rule"}» — deactivate the rule in Ads settings → Exclusions to restore it.`}
+          title={`Excluded by rule «${ruleLabel ?? "an exclusion rule"}» — pause the rule in Ads settings → Exclusions to restore it.`}
         >
           By rule «{ruleLabel ?? "exclusion rule"}»
         </Link>

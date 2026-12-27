@@ -1,32 +1,18 @@
 "use client";
 
-import {
-  Check,
-  ChevronDown,
-  LayoutGrid,
-  Table as TableIcon,
-} from "lucide-react";
-import { ALL_PLATFORMS, TYPE_OPTIONS } from "@/lib/palette";
+import { LayoutGrid, Star, Table as TableIcon } from "lucide-react";
+import { ALL_PLATFORMS, PLATFORM_LABEL, TYPE_OPTIONS } from "@/lib/palette";
 import { useDebouncedSearchParam } from "@/components/filters/use-debounced-search-param";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { FilterSearch, pillClass } from "@/components/filters/filter-pill";
-import { FilterShell } from "@/components/filters/filter-shell";
-import { PhoneOverflow } from "@/components/filters/phone-overflow";
+import { FilterSearch } from "@/components/filters/filter-pill";
+import { FilterShell, PanelField, PanelPill } from "@/components/filters/filter-shell";
+import { PlatformLogo } from "@/components/platform/platform-logo";
+import { InfoTip } from "@/components/ui/info-tip";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PlatformsPill } from "@/components/filters/platforms-pill";
 import { useFilterParams } from "@/components/filters/use-filter-params";
 import type { FilterDef } from "@/components/filters/filter-model";
-import { cn } from "@/lib/utils";
 import {
-  creativeSortValues,
   creativeViewValues,
-  type CreativeSort,
   type CreativeView,
 } from "@/lib/creative-sort";
 import { CREATIVE_STATUSES, STATUS_LABEL } from "@/lib/creative-status";
@@ -39,15 +25,16 @@ import {
   PRIORITY_FILTER_VALUES,
   type PriorityFilterValue,
 } from "@/lib/priority";
-import { ViewsControl } from "@/components/summary/views-control";
+import { int } from "@/lib/format";
+import { ViewsControl, ViewsPanel } from "@/components/summary/views-control";
 import type { SummaryViewRow } from "@/db/queries/summary-views";
 import { ExcludedParamToggle } from "@/components/filters/excluded-param-toggle";
-import { writeLibrarySort } from "@/components/creative/use-library-sort";
 
 interface Props {
   /** Effective Excluded-toggle state (URL param → saved pref → hidden). */
   includeExcluded: boolean;
-  products: Array<{ id: string; name: string }>;
+  /** With how many creatives each has — the side panel says it. */
+  products: Array<{ id: string; name: string; creatives: number }>;
   angles: string[];
   views: SummaryViewRow[];
   currentUserId: string;
@@ -58,6 +45,8 @@ interface Props {
    * params through them, so the chips say what actually ran.
    */
   resolvedFilters?: Record<string, string | undefined>;
+  /** The list, which the side panel sits beside. */
+  children: React.ReactNode;
 }
 
 const TYPES = TYPE_OPTIONS;
@@ -69,41 +58,6 @@ const STATUSES = CREATIVE_STATUSES.map((value) => ({
   label: STATUS_LABEL[value],
 }));
 
-const SORT_LABEL: Record<CreativeSort, string> = {
-  "launched-desc": "Recently launched",
-  "launched-asc": "Earliest launched",
-  "name-asc": "Name A→Z",
-  "name-desc": "Name Z→A",
-  "product-asc": "Product A→Z",
-  "product-desc": "Product Z→A",
-  "type-asc": "Type A→Z",
-  "type-desc": "Type Z→A",
-  "status-asc": "Status A→Z",
-  "status-desc": "Status Z→A",
-  "angle-asc": "First angle A→Z",
-  "angle-desc": "First angle Z→A",
-  "spend7-desc": "Spend, last 7 days (high→low)",
-  "spend7-asc": "Spend, last 7 days (low→high)",
-  "spend-desc": "Lifetime spend (high→low)",
-  "spend-asc": "Lifetime spend (low→high)",
-  "priority-desc": "Priority (high→low)",
-  "priority-asc": "Priority (low→high)",
-  "stage-asc": "Stage (TOF→BOF)",
-  "stage-desc": "Stage (BOF→TOF)",
-  "created-desc": "Recently added",
-};
-
-/** Curated subset shown in the Sort dropdown; column headers cover the rest. */
-const DROPDOWN_SORTS: CreativeSort[] = [
-  "launched-desc",
-  "launched-asc",
-  "name-asc",
-  "name-desc",
-  "spend7-desc",
-  "spend-desc",
-  "created-desc",
-];
-
 export function LibraryFilterBar({
   products,
   angles,
@@ -112,6 +66,7 @@ export function LibraryFilterBar({
   isAdmin,
   includeExcluded,
   resolvedFilters,
+  children,
 }: Props) {
   // The shell's batching writer — the only URL writer on a migrated bar.
   // `resolvedFilters` is the server's URL→preference→default answer: a
@@ -126,8 +81,6 @@ export function LibraryFilterBar({
   const selectedAngles = csvParam(get("angles"));
   const priorities = csvParam(get("priorities"));
   const stages = csvParam(get("stages"));
-  const sortParam = (searchParams.get("sort") ?? "launched-desc") as CreativeSort;
-  const sort = creativeSortValues.includes(sortParam) ? sortParam : "launched-desc";
   const viewParam = (searchParams.get("view") ?? "table") as CreativeView;
   const view = creativeViewValues.includes(viewParam) ? viewParam : "table";
 
@@ -146,8 +99,6 @@ export function LibraryFilterBar({
       else next.set(key, values.join(","));
     });
 
-  // Shallow (D12): the list re-orders from the URL, no server render.
-  const setSort = (s: CreativeSort) => writeLibrarySort(s);
   const setView = (v: CreativeView) =>
     update((next) => {
       // Table is the default, so it carries no param; grid is the opt-in.
@@ -164,10 +115,15 @@ export function LibraryFilterBar({
       key: "productIds",
       label: "Products",
       type: "multi",
-      options: products.map((p) => ({ value: p.id, label: p.name })),
+      options: products.map((p) => ({
+        value: p.id,
+        label: p.name,
+        hint: int(p.creatives),
+      })),
       values: productIds,
       onChange: (next) => writeMulti("productIds", next),
       emptyHint: "No products yet",
+      panel: "list",
     },
     {
       key: "types",
@@ -193,6 +149,7 @@ export function LibraryFilterBar({
       values: selectedAngles,
       onChange: (next) => writeMulti("angles", next),
       emptyHint: "No angles yet",
+      panel: "list",
     },
     {
       key: "priorities",
@@ -201,6 +158,7 @@ export function LibraryFilterBar({
       options: PRIORITY_FILTER_VALUES.map((v) => ({
         value: v,
         label: PRIORITY_FILTER_LABEL[v as PriorityFilterValue],
+        pill: v === "unrated" ? undefined : <PriorityMark value={Number(v)} />,
       })),
       values: priorities,
       onChange: (next) => writeMulti("priorities", next),
@@ -215,103 +173,123 @@ export function LibraryFilterBar({
     },
   ];
 
-  const sortControl = (fullWidth: boolean) => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={pillClass(false, fullWidth ? "w-full justify-between" : undefined)}
-        >
-          <span className="inline-flex min-w-0 items-center gap-2">
-            <span className="shrink-0">Sort</span>
-            <span className="truncate font-semibold text-ink">{SORT_LABEL[sort]}</span>
-          </span>
-          <ChevronDown className="h-3 w-3 shrink-0 text-ink-3" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuLabel>Sort by</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {DROPDOWN_SORTS.map((s) => (
-          <DropdownMenuItem key={s} onSelect={() => setSort(s)}>
-            <span className="flex-1">{SORT_LABEL[s]}</span>
-            {sort === s && <Check className="h-3.5 w-3.5 text-brand" />}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-
-  const viewToggle = (
-    <div className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-surface-3 p-[3px]">
-      <button
-        type="button"
-        onClick={() => setView("grid")}
-        aria-label="Grid view"
-        className={cn(
-          "inline-flex h-[30px] items-center justify-center rounded-full px-3 transition-colors",
-          view === "grid" ? "bg-surface text-ink shadow-xs" : "text-ink-2 hover:text-ink",
-        )}
-      >
-        <LayoutGrid className="h-3.5 w-3.5" />
-      </button>
-      <button
-        type="button"
-        onClick={() => setView("table")}
-        aria-label="Table view"
-        className={cn(
-          "inline-flex h-[30px] items-center justify-center rounded-full px-3 transition-colors",
-          view === "table" ? "bg-surface text-ink shadow-xs" : "text-ink-2 hover:text-ink",
-        )}
-      >
-        <TableIcon className="h-3.5 w-3.5" />
-      </button>
-    </div>
-  );
+  const togglePlatform = (p: (typeof ALL_PLATFORMS)[number]) =>
+    writeMulti(
+      "platforms",
+      platforms.includes(p) ? platforms.filter((v) => v !== p) : [...platforms, p],
+    );
+  const viewsProps = {
+    views,
+    currentUserId,
+    isAdmin,
+    page: "creatives",
+    clearLabel: "Show all creatives (ignore default)",
+  };
 
   return (
     <FilterShell
       filters={filters}
-      tier1={({ fullWidth }) => (
+      tier1={({ fullWidth, inPanelClass }) => (
         <>
           {/* A view switch, not a filter — kept in tier 1 beside search. */}
-          <ViewsControl
-            views={views}
-            currentUserId={currentUserId}
-            isAdmin={isAdmin}
-            page="creatives"
-            clearLabel="Show all creatives (ignore default)"
-          />
+          <div className={inPanelClass}>
+            <ViewsControl {...viewsProps} />
+          </div>
           <FilterSearch
               value={qInput}
               onChange={setQInput}
               placeholder="Search name, angle, notes…"
           />
-          <PlatformsPill
-            options={ALL_PLATFORMS}
-            selected={platforms}
-            onToggle={(p) =>
-              writeMulti(
-                "platforms",
-                platforms.includes(p) ? platforms.filter((v) => v !== p) : [...platforms, p],
-              )
+          <div className={inPanelClass}>
+            <PlatformsPill
+              options={ALL_PLATFORMS}
+              selected={platforms}
+              onToggle={togglePlatform}
+              fullWidth={fullWidth}
+            />
+          </div>
+        </>
+      )}
+      side={{
+        label: "Views and filters",
+        top: <ViewsPanel {...viewsProps} />,
+        // Tier 1 wherever it is drawn: Clear leaves it alone.
+        bottom: (
+          <PanelField
+            label="Platform"
+            count={platforms.length}
+            tip={
+              <InfoTip label="What the platform changes">
+                Every creative stays in the list. The numbers and the status on each row follow the
+                chosen platforms.
+              </InfoTip>
             }
-            fullWidth={fullWidth}
+          >
+            <div className="flex flex-wrap gap-1.5">
+              {ALL_PLATFORMS.map((p) => (
+                <PanelPill
+                  key={p}
+                  on={platforms.includes(p)}
+                  onToggle={() => togglePlatform(p)}
+                  label={PLATFORM_LABEL[p]}
+                  icon={<PlatformLogo platform={p} />}
+                />
+              ))}
+            </div>
+          </PanelField>
+        ),
+        chips:
+          platforms.length === 0
+            ? []
+            : [
+                {
+                  key: "platforms",
+                  label: `Platform: ${platformsText(platforms)}`,
+                  lead: {
+                    prefix: "Platform: ",
+                    icon: <PlatformLogo platform={platforms[0]!} />,
+                    value: platformsText(platforms),
+                  },
+                  onRemove: () => writeMulti("platforms", []),
+                },
+              ],
+        children,
+      }}
+      toolbar={({ fullWidth }) => (
+        <>
+          {/* A view switch and the data-scope toggle — never filters, so
+              Clear skips them. Sort sits in the list's own title row. */}
+          <ExcludedParamToggle on={includeExcluded} fullWidth={fullWidth} />
+          <SegmentedControl<CreativeView>
+            ariaLabel="Show the creatives as"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "table", label: "List", icon: <TableIcon className="h-3.5 w-3.5" /> },
+              { value: "grid", label: "Cards", icon: <LayoutGrid className="h-3.5 w-3.5" /> },
+            ]}
           />
         </>
       )}
-      toolbar={({ fullWidth }) => (
-        <>
-          {/* TABLE + data-scope controls — never filters, so Clear skips them. */}
-          {/* Phone: Sort and the grid/table switch fold into ⋯ (R-004). */}
-          <PhoneOverflow>
-            {sortControl(fullWidth)}
-            {viewToggle}
-          </PhoneOverflow>
-          <ExcludedParamToggle on={includeExcluded} fullWidth={fullWidth} />
-        </>
-      )}
     />
+  );
+}
+
+/** "TikTok", or "TikTok +2" — the chips' own wording. */
+function platformsText(platforms: readonly string[]): string {
+  const [first, ...rest] = platforms;
+  const name = PLATFORM_LABEL[first as (typeof ALL_PLATFORMS)[number]] ?? first ?? "";
+  return rest.length === 0 ? name : `${name} +${rest.length}`;
+}
+
+/** One, two or three stars — a Priority pill's face; the pill is named in words. */
+function PriorityMark({ value }: { value: number }) {
+  return (
+    <span aria-hidden className="inline-flex items-center gap-0.5">
+      {Array.from({ length: value }, (_, i) => (
+        <Star key={i} className="h-3 w-3 fill-current text-warn" />
+      ))}
+    </span>
   );
 }
 

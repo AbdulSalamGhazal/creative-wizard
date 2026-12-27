@@ -11,7 +11,13 @@ import { MetricCard, type BreakdownBar } from "@/components/overview/metric-card
 import { MetricTileButton } from "@/components/overview/metric-tile-button";
 import { isoDaysBetween } from "@/lib/budget";
 import { computeDelta, deltaVsLabel } from "@/lib/period";
-import { PLATFORM_COLOR, PLATFORM_LABEL, swatchColor } from "@/lib/palette";
+import {
+  ALL_PLATFORMS,
+  PLATFORM_COLOR,
+  PLATFORM_LABEL,
+  PLATFORM_SHORT,
+  swatchColor,
+} from "@/lib/palette";
 import { int, intCompact, roas, usd, usd0, usdCompact } from "@/lib/format";
 
 const CAMPAIGN_LIMIT = 8;
@@ -20,7 +26,11 @@ type Pick = (r: MetricBreakdownRow) => number | null;
 
 /**
  * The headline Dashboard metrics — Spend, Conversions, Revenue, CPA, ROAS, and
- * Running ads — each with a per-dimension breakdown below it. Composition
+ * Running ads — each with a per-dimension breakdown below it. By platform it is
+ * small upright bars with no names or figures (Studio, 2026-12-27), in the
+ * platforms' own order so a column means the same platform on every tile; a
+ * pinned platform's campaigns or ad sets keep the named rows, because two
+ * letters can't name a campaign. Composition
  * metrics (Spend/Conversions/Revenue) render share bars; ratio/count metrics
  * (CPA/ROAS/Running) render value-comparison bars (scaled to the max). The
  * dimension is platform normally, or campaign when pinned to a single platform.
@@ -59,11 +69,16 @@ export async function DashboardMetrics({
 
   // A pinned platform's breakout — by campaign (the default) or by ad set.
   const isCampaign = dimension !== "platform";
-  const shown = isCampaign ? full.slice(0, CAMPAIGN_LIMIT) : full;
+  const platformOrder = (key: string) => (ALL_PLATFORMS as readonly string[]).indexOf(key);
+  const shown = isCampaign
+    ? full.slice(0, CAMPAIGN_LIMIT)
+    : [...full].sort((a, b) => platformOrder(a.key) - platformOrder(b.key));
   const moreCount = full.length - shown.length;
 
   const labelFor = (key: string) =>
     isCampaign ? key : PLATFORM_LABEL[key as keyof typeof PLATFORM_LABEL] ?? key;
+  const shortFor = (key: string) =>
+    isCampaign ? undefined : PLATFORM_SHORT[key as keyof typeof PLATFORM_SHORT];
   const colorFor = (key: string) =>
     isCampaign
       ? swatchColor(key)
@@ -78,6 +93,7 @@ export async function DashboardMetrics({
     return rows.map((r) => ({
       key: r.key,
       label: labelFor(r.key),
+      short: shortFor(r.key),
       color: colorFor(r.key),
       fraction: max > 0 ? (pick(r) ?? 0) / max : 0,
       display: fmt(pick(r)),
@@ -95,6 +111,7 @@ export async function DashboardMetrics({
       return {
         key: r.key,
         label: labelFor(r.key),
+        short: shortFor(r.key),
         color: colorFor(r.key),
         fraction: max > 0 ? v / max : 0,
         display: fmt(v),
@@ -107,6 +124,7 @@ export async function DashboardMetrics({
   // (R-120). None at all still says "No data in this range."
   const breakdown = (bars: BreakdownBar[]) => ({
     bars,
+    barLayout: isCampaign ? ("rows" as const) : ("columns" as const),
     hideBreakdown: bars.length === 1,
   });
 

@@ -1,13 +1,14 @@
 "use client";
 
 import { useId } from "react";
+import { Info } from "lucide-react";
+import { RadioGroup } from "radix-ui";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { FormError } from "@/components/ui/form-error";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
-  BUDGET_LEVEL_LABEL,
   BUDGET_TYPE_LABEL,
   BUDGET_TYPES,
   budgetLevelsFor,
@@ -53,10 +54,16 @@ export function fitBudgetToNetwork(d: BudgetSetupDraft, network: AdNetwork | "")
 }
 
 /**
- * Where a campaign's budget lives and what kind it is (2026-12) — the create
- * form and the setup dialog draw the same three fields. Google has one level,
- * so its choice is shown, not offered.
+ * Where a campaign's budget lives and what kind it is (2026-12) — "Add
+ * campaign" and the setup dialog draw the same fields. The level is two cards
+ * that say what each means (Studio, 2026-12-27). Google has one level, so its
+ * one card is shown chosen.
  */
+const LEVEL_CARD: Record<BudgetLevel, { title: string; words: string }> = {
+  campaign: { title: "On the campaign", words: "one budget shared by its ad sets" },
+  adset: { title: "On each ad set", words: "every ad set has its own" },
+};
+
 export function BudgetSetupFields({
   network,
   value,
@@ -73,50 +80,71 @@ export function BudgetSetupFields({
   const fid = useId();
   const levels = budgetLevelsFor(network);
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div className="space-y-4">
       <Field
-        label="Budget set on"
+        label="Where the budget lives"
         tip={
-          <InfoTip label="Where the budget is set">
+          <InfoTip label="Where the budget lives">
             Where the budget lives in the ad platform. Meta CBO, and every Google campaign, is
-            Campaign; one budget per ad set is Ad set. Uploads read the matching budget column.
+            on the campaign; one budget per ad set is on each ad set. Uploads read the matching
+            budget column.
           </InfoTip>
         }
       >
-        <SegmentedControl<BudgetLevel | "">
-          ariaLabel="Budget set on"
+        <RadioGroup.Root
+          aria-label="Where the budget lives"
           value={value.level}
-          onChange={(level) => onChange({ ...value, level })}
-          options={levels.map((l) => ({
-            value: l,
-            label: BUDGET_LEVEL_LABEL[l],
-            disabled,
-          }))}
-          className="text-xs"
-        />
+          onValueChange={(level) => onChange({ ...value, level: level as BudgetLevel })}
+          disabled={disabled}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        >
+          {levels.map((l) => (
+            <RadioGroup.Item
+              key={l}
+              value={l}
+              className="group flex items-start gap-2.5 rounded-md bg-surface-2 p-3 text-left outline-none ring-1 ring-inset ring-line transition-colors hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:bg-module-soft data-[state=checked]:ring-2 data-[state=checked]:ring-module"
+            >
+              <span
+                aria-hidden
+                className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2 border-ink-3 group-data-[state=checked]:border-module"
+              >
+                <RadioGroup.Indicator className="size-2 rounded-full bg-module" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-ink">{LEVEL_CARD[l].title}</span>
+                <span className="block text-xs text-ink-2">{LEVEL_CARD[l].words}</span>
+              </span>
+            </RadioGroup.Item>
+          ))}
+        </RadioGroup.Root>
       </Field>
-      <Field label="Budget type">
-        <SegmentedControl<BudgetType | "">
-          ariaLabel="Budget type"
-          value={value.type}
-          onChange={(type) => onChange({ ...value, type })}
-          options={BUDGET_TYPES.map((t) => ({ value: t, label: BUDGET_TYPE_LABEL[t], disabled }))}
-          className="text-xs"
-        />
-      </Field>
-      {value.type === "lifetime" && (
-        <Field label="Ends on" htmlFor={`${fid}-end`}>
-          <Input
-            id={`${fid}-end`}
-            type="date"
-            value={value.endDate}
-            onChange={(e) => onChange({ ...value, endDate: e.target.value })}
-            disabled={disabled}
-            className="tabular-nums"
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Budget type">
+          <SegmentedControl<BudgetType | "">
+            ariaLabel="Budget type"
+            value={value.type}
+            onChange={(type) => onChange({ ...value, type })}
+            options={BUDGET_TYPES.map((t) => ({ value: t, label: BUDGET_TYPE_LABEL[t], disabled }))}
           />
         </Field>
-      )}
-      <FormError className="sm:col-span-3">{error}</FormError>
+        {value.type === "lifetime" && (
+          <Field label="End date" htmlFor={`${fid}-end`}>
+            <Input
+              id={`${fid}-end`}
+              type="date"
+              value={value.endDate}
+              onChange={(e) => onChange({ ...value, endDate: e.target.value })}
+              disabled={disabled}
+              className="tabular-nums"
+            />
+          </Field>
+        )}
+      </div>
+      <p className="flex items-center gap-1.5 text-xs text-ink-2">
+        <Info aria-hidden className="h-3.5 w-3.5 shrink-0" />
+        Amounts are never typed here: each upload records them.
+      </p>
+      <FormError>{error}</FormError>
     </div>
   );
 }

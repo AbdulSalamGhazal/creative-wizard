@@ -1,3 +1,4 @@
+import { PlatformName } from "@/components/platform/platform-logo";
 import { Suspense } from "react";
 import { int } from "@/lib/format";
 import {
@@ -10,6 +11,7 @@ import {
 import { periodRows } from "@/components/portfolio/portfolio-breakdown";
 import { CampaignViewSwitch } from "@/components/campaign/campaign-view-switch";
 import { AddAdSetDialog } from "@/components/campaign/add-ad-set-dialog";
+import { CampaignCreateDialog } from "@/components/campaign/campaign-create-dialog";
 import { listParentCampaignOptions } from "@/db/queries/parent-campaign";
 import { ParamSwitch } from "@/components/filters/param-switch";
 import { PERIOD_BREAKDOWNS, breakdownOptions } from "@/lib/row-breakdown";
@@ -27,7 +29,6 @@ import { PARENT_CAMPAIGNS_VIEW_PAGE } from "@/lib/saved-view-href";
 import { brandRedirect } from "@/lib/brand-redirect";
 import { can, requireAuth } from "@/lib/auth";
 import Link from "@/components/nav/link";
-import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortfolioFilterBar } from "@/components/portfolio/portfolio-filter-bar";
 import { PortfolioTable } from "@/components/portfolio/portfolio-table";
@@ -49,7 +50,7 @@ import { Callout } from "@/components/ui/callout";
 import { BudgetSetupDialog } from "@/components/campaign/budget-setup-dialog";
 import { attachBudgets, campaignsNeedingBudgetSetup } from "@/db/queries/campaign-budget";
 import { BUDGET_COLUMN_KEYS } from "@/components/portfolio/portfolio-columns";
-import { AD_NETWORKS, AD_NETWORK_LABEL } from "@/lib/campaign";
+import { AD_NETWORKS } from "@/lib/campaign";
 
 export const dynamic = "force-dynamic";
 
@@ -252,11 +253,7 @@ export default async function CampaignsPage({
             // The same two actions in every view of the page (2026-12).
             <div className="flex flex-wrap items-center gap-2">
               <AddAdSetDialog campaigns={campaignChoices} />
-              <Button asChild>
-                <Link href="/campaigns/new">
-                  <Plus className="w-4 h-4" /> New campaign
-                </Link>
-              </Button>
+              <CampaignCreateDialog />
             </div>
           ) : undefined
         }
@@ -298,8 +295,7 @@ export default async function CampaignsPage({
                 networks={[g.network]}
                 trigger={
                   <Button size="sm">
-                    Set {neededByNetwork.length > 1 ? `${AD_NETWORK_LABEL[g.network]} ` : ""}
-                    budget{g.ids.length === 1 ? "" : "s"} ({int(g.ids.length)})
+                    Set {neededByNetwork.length > 1 && <PlatformName platform={g.network} />} budget{g.ids.length === 1 ? "" : "s"} ({int(g.ids.length)})
                   </Button>
                 }
               />

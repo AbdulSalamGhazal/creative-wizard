@@ -14,6 +14,8 @@ export interface BreakdownBar {
   fraction: number;
   /** Right-aligned figure (already formatted). */
   display: string;
+  /** The two letters under the bar when the breakdown is drawn as columns. */
+  short?: string;
 }
 
 /**
@@ -68,10 +70,12 @@ export function metricCardFrame(
  */
 export function MetricCard({
   label,
+  labelScope,
   value,
   icon: Icon,
   dot,
   bars = [],
+  barLayout = "rows",
   delta,
   deltaInverted = false,
   deltaVs,
@@ -91,12 +95,20 @@ export function MetricCard({
   children,
 }: {
   label: string;
+  /** What the figure covers, after the label ("Spend · [logo] TikTok"). */
+  labelScope?: ReactNode;
   value: string;
   /** The label's icon. Omit for a plain label (or pass `dot`). */
   icon?: ComponentType<{ className?: string }>;
   /** A colour marker before the label instead of an icon (the funnel rates). */
   dot?: string;
   bars?: BreakdownBar[];
+  /**
+   * `rows` (default) names each bar and prints its figure. `columns` is the
+   * Overview's small upright bars: colour and two letters only, the name and
+   * figure in each bar's title and in sr-only text.
+   */
+  barLayout?: "rows" | "columns";
   /** Period-over-period change vs the previous equal window. */
   delta?: Delta;
   /** Lower-is-better metric (e.g. CPA) → flip the badge color semantics. */
@@ -175,6 +187,7 @@ export function MetricCard({
                 has no hover to read the rest. */}
             <span className="truncate @max-[12rem]:whitespace-normal" title={label}>
               {label}
+              {labelScope && <> · {labelScope}</>}
             </span>
           </div>
           {aside}
@@ -230,6 +243,8 @@ export function MetricCard({
       {/* Breakdown */}
       {hideBreakdown ? null : bars.length === 0 ? (
         <p className="text-xs text-ink-2">{emptyText}</p>
+      ) : barLayout === "columns" ? (
+        <BreakdownColumns bars={bars} />
       ) : (
         <ul className="space-y-1.5">
           {bars.map((b) => (
@@ -263,6 +278,33 @@ export function MetricCard({
       {footer && <div className="text-xs text-ink-2">{footer}</div>}
       {door && <DoorLink {...door} className="mt-auto pt-1" />}
     </div>
+  );
+}
+
+/** The breakdown as small upright bars, scaled to the largest. */
+function BreakdownColumns({ bars }: { bars: BreakdownBar[] }) {
+  return (
+    <ul className="mt-auto flex gap-1">
+      {bars.map((b) => (
+        <li key={b.key} className="min-w-0 flex-1" title={`${b.label} ${b.display}`}>
+          <span aria-hidden className="flex h-[30px] items-end">
+            <span
+              className="block w-full rounded-t-xs"
+              style={{
+                height: `${Math.max(10, Math.min(100, b.fraction * 100))}%`,
+                background: b.color,
+              }}
+            />
+          </span>
+          <span aria-hidden className="mt-1 block text-center text-[10.5px] font-bold leading-none text-ink-2">
+            {b.short ?? b.label}
+          </span>
+          <span className="sr-only">
+            {b.label} {b.display}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

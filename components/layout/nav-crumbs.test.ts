@@ -30,7 +30,7 @@ describe("where a page sits (the header's trail)", () => {
     expect(words("/library/new")).toBe("ads > Library > New creative");
     expect(crumbsFor("/library/new").child?.entity).toBe(false);
     expect(crumbsFor("/store/uploads").module).toBe("store");
-    for (const path of ["library/new", "library/bulk", "campaigns/new", "uploads/new", "uploads", "store/uploads/new", "store/uploads", "notifications", "activity", "account/api"])
+    for (const path of ["library/new", "library/bulk", "uploads/new", "uploads", "store/uploads/new", "store/uploads", "notifications", "activity", "account/api"])
       expect(existsSync(`app/[brand]/(dashboard)/${path}/page.tsx`), path).toBe(true);
   });
 

@@ -43,6 +43,8 @@ interface Props {
   fillTo?: string;
   /** What the page is about, for the empty state ("this landing page"). */
   subject?: string;
+  /** Drawn inside a card already (the creative page's Results). */
+  bare?: boolean;
 }
 
 type MetricKey =
@@ -120,6 +122,7 @@ export function CreativePerfLineChart({
   fillFrom,
   fillTo,
   subject = "creative",
+  bare = false,
 }: Props) {
   const [metricKey, setMetricKey] = useState<MetricKey>("spend");
   const [smooth, setSmooth] = useState(false);
@@ -217,6 +220,7 @@ export function CreativePerfLineChart({
 
   return (
     <ChartShell
+      bare={bare}
       ariaLabel={`${title} — expanded`} summary={`${title} per day, one line per platform`}
       legend={
         presentPlatforms.length > 1 ? (

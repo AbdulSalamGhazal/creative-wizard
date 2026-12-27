@@ -5,7 +5,7 @@ import { ProductsAdmin } from "@/components/product/products-admin";
 import { AnglesTable } from "@/components/angle/angles-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { LIBRARY_TABS, passes } from "@/lib/page-gates";
-import { listProducts } from "@/db/queries/products";
+import { countCreativesPerProduct, listProducts } from "@/db/queries/products";
 import {
   getDefaultSummaryView,
   listSummaryViews,
@@ -126,7 +126,7 @@ export default async function CreativesPage({
     pickFirst(params.includeExcluded),
   );
 
-  const [listResult, views] = await Promise.all([
+  const [listResult, views, perProduct] = await Promise.all([
     listCreatives({
       q: parsed.q,
       productIds: parsed.productIds.length > 0 ? parsed.productIds : undefined,
@@ -140,6 +140,7 @@ export default async function CreativesPage({
       includeExcluded,
     }),
     listSummaryViews(user.id, "creatives"),
+    countCreativesPerProduct(),
   ]);
 
   // Carry the active filter/sort into each detail link so the detail page's
@@ -179,16 +180,6 @@ export default async function CreativesPage({
           .filter((t) => t.key !== "creatives")
           .map((t) => ({ href: `/library?tab=${t.key}`, label: t.label }))}
       />
-      <LibraryFilterBar
-        resolvedFilters={pref}
-        products={products}
-        angles={allAngles}
-        includeExcluded={includeExcluded}
-        views={views}
-        currentUserId={user.id}
-        isAdmin={user.role === "admin"}
-      />
-
       {/* The status facet beside the coverage (2026-12, list 2.6/2.7): both
           come from the listing's own rows, so they follow every filter. */}
       {listResult.breakdown.total > 0 && (
@@ -211,21 +202,35 @@ export default async function CreativesPage({
         </div>
       )}
 
-      {parsed.view === "table" ? (
-        <CreativeTable
-          rows={listResult.rows}
-          listCtx={listCtx}
-          total={listResult.breakdown.total}
-          firstUse={firstUse}
-        />
-      ) : (
-        <CreativeGrid
-          rows={listResult.rows}
-          listCtx={listCtx}
-          total={listResult.breakdown.total}
-          firstUse={firstUse}
-        />
-      )}
+      {/* The filters are a side panel beside the list on a wide page, the
+          house bar and dialog below that (Studio, 2026-12-27). */}
+      <LibraryFilterBar
+        resolvedFilters={pref}
+        products={products.map((p) => ({ ...p, creatives: perProduct.get(p.id) ?? 0 }))}
+        angles={allAngles}
+        includeExcluded={includeExcluded}
+        views={views}
+        currentUserId={user.id}
+        isAdmin={user.role === "admin"}
+      >
+        {parsed.view === "table" ? (
+          <CreativeTable
+            rows={listResult.rows}
+            listCtx={listCtx}
+            total={listResult.breakdown.total}
+            platforms={parsed.platforms}
+            firstUse={firstUse}
+          />
+        ) : (
+          <CreativeGrid
+            rows={listResult.rows}
+            listCtx={listCtx}
+            total={listResult.breakdown.total}
+            platforms={parsed.platforms}
+            firstUse={firstUse}
+          />
+        )}
+      </LibraryFilterBar>
     </PageShell>
   );
 }

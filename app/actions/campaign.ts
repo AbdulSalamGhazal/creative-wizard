@@ -175,7 +175,7 @@ async function auditAdSetsCreated(
 }
 
 /**
- * Register a CAMPAIGN together with its first ad sets ("New campaign"). The
+ * Register a CAMPAIGN together with its first ad sets ("Add campaign"). The
  * campaign is unique per (brand, network, name); every ad set's stored name
  * is unique per brand. All-or-nothing, in one transaction.
  */
@@ -272,8 +272,15 @@ export async function createParentCampaign(input: unknown): Promise<CampaignMuta
       return { ok: false, error: "Check the ad sets.", adSetErrors: result.collisions };
     }
 
-    // NO revalidatePath (W2-1): the caller navigates to the new campaign's
-    // page, and that navigation is the one render.
+    // The caller navigates to the new campaign's page, but it leaves the LIST
+    // (the dialog opens over it), and Back returns to that list from the router
+    // cache, which only a revalidation purges — the same exception as
+    // createCreative (ui-system.md): without it Back hid the new campaign.
+    try {
+      revalidatePath("/campaigns");
+    } catch (err) {
+      console.warn("revalidatePath after campaign create failed:", err);
+    }
     await logAudit({
       action: AUDIT_ACTIONS.PARENT_CAMPAIGN_CREATE,
       entityType: "parent_campaign",

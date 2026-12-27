@@ -20,9 +20,13 @@
   together), `tiktok`, `snapchat`, `google` (`adNetwork`, DERIVED from the
   platform list). Unique per (brand, network, name), so one name may be a Meta
   campaign and a TikTok one. Its name never contains ` ➤ `.
-- **Both levels are registered by hand.** "New campaign" registers the
-  campaign and its first ad sets in ONE transaction (`createParentCampaign`);
-  later ones come from "Add ad set" on its page, or "New ad set" in the
+- **Both levels are registered by hand.** "Add campaign" registers the
+  campaign and its first ad sets in ONE transaction (`createParentCampaign`).
+  It is a DIALOG over the Campaigns page (`CampaignCreateDialog`, 2026-12-27):
+  `?new=1` opens it on arrival (E061's link; `/campaigns/new` redirects there)
+  and leaves the URL with it — read from the LIVE URL, never a server prop, or
+  Back reopens it. Closing with something typed asks first. Later ad sets:
+  "Add ad set" on its page, or "New ad set" in the
   Campaigns page's header (every view), which asks WHICH campaign first — one dialog (`AddAdSetDialog`),
   one action (`addAdSets`). A Meta ad set ticked for Instagram and Facebook is
   TWO rows, as an upload reports it. The "Ad sets only" view shows ad sets
@@ -150,7 +154,7 @@
   `campaign` = CBO / a campaign budget, `adset` = one per ad set; Google is
   campaign only, `budgetLevelsFor`) and its KIND (`budget_type` daily or
   lifetime; lifetime carries `budget_end_date`). There is NO "not tracked":
-  New campaign requires the setup, an older campaign without one is a gap —
+  Add campaign requires the setup, an older campaign without one is a gap —
   the Campaigns list's "Budget: Setup needed" filter + per-network bulk
   dialog close it, and an upload naming it is REFUSED (E070).
   - An upload reads `campaign_budget` or `adset_budget` by the campaign's

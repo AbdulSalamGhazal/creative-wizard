@@ -15,11 +15,13 @@
   with that rule's id AND `excluded_source='rule'`, then RE-SWEEPS the
   remaining active rules.
 - **Manual un-exclude REFUSES a rule-excluded row** — restore it by
-  deactivating the rule. A MANUAL row an active rule also covers is handed
+  pausing the rule (its switch). A MANUAL row an active rule also covers is handed
   to that rule in Re-include's transaction (`stampAgainstActiveRules` on the
   one row), never returned to totals for a later sweep to take back.
 - Any edit path that can change an AD SET's OBJECTIVE must release stale
   stamps and re-sweep, in the same transaction as the write.
+- The rules list turns a rule on and off with a SWITCH (Active / Paused), and
+  either way still previews the records it moves and asks first (2026-12-27).
 - Rules are account-GLOBAL; the Excluded toggle is per-user.
 - **A rule can be EDITED — its note, or what it covers (Ads list 16.11,
   2026-12)** — `updateExclusionRule`: a new target on an active rule is the
@@ -70,7 +72,7 @@ as it stood before the restructure.*
   «Objective awareness»" — the rule named by kind and target, linking to
   Ads settings → Exclusions (Configuration until 2026-12) — and its badge reads "Excluded · rule" (R-007,
   2026-11; rules have no name, `lib/exclusion-rule-label.ts` words them)) — restore
-  them by deactivating the rule in Ads settings → Exclusions.
+  them by pausing the rule in Ads settings → Exclusions.
   **A MANUAL row an active rule also covers is handed to that rule on
   Re-include** (audit, 2026-12-05, user decision): `includeRecord` clears the
   manual stamp and runs `stampAgainstActiveRules` on that row in the same

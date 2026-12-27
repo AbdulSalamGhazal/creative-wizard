@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -11,6 +11,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Chip } from "@/components/ui/chip";
+import { panelClass } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import { setPersistedKeys } from "@/lib/filter-prefs";
 import { anyFilterIcon, filterIcon } from "@/components/filters/filter-icons";
@@ -24,11 +26,30 @@ import {
   filterValueIcon,
   isFilterActive,
   needsOptionSearch,
+  panelLayout,
   persistedFilterKeys,
   toggleValue,
+  type FilterChip,
   type FilterDef,
   type FilterOption,
 } from "@/components/filters/filter-model";
+
+/**
+ * The SIDE PANEL presentation (Library, 2026-12-27): the SAME defs drawn open
+ * in a card left of the list, once the page is wide enough. Nothing about the
+ * filters changes — one `FilterDef` each, the same chips, badge and Clear.
+ */
+export interface FilterSidePanel {
+  label: string;
+  /** The section above the filters: the page's saved views. */
+  top?: React.ReactNode;
+  /** After the filters: a tier-1 control the panel has room for (Platforms). */
+  bottom?: React.ReactNode;
+  /** Chips for `bottom`'s control while the panel holds it. Never cleared. */
+  chips?: readonly FilterChip[];
+  /** What the panel sits beside. */
+  children: React.ReactNode;
+}
 
 /**
  * THE filter surface. One primitive owns the whole thing — bar, dialog and
@@ -67,6 +88,7 @@ export function FilterShell({
   notes,
   persistKeys,
   panelTitle = "Filters",
+  side,
 }: {
   filters: readonly FilterDef[];
   /**
@@ -75,7 +97,12 @@ export function FilterShell({
    * `fullWidth` is kept for the controls that take it and is always false now
    * that there is no stacked sheet.
    */
-  tier1?: (ctx: { fullWidth: boolean }) => React.ReactNode;
+  tier1?: (ctx: {
+    fullWidth: boolean;
+    /** Wrap a control the side panel also carries: gone from the bar while
+     *  the panel shows it, back when the panel is closed or has no room. */
+    inPanelClass: string;
+  }) => React.ReactNode;
   /** The right-hand cluster: table controls + the Excluded toggle. */
   toolbar?: (ctx: { fullWidth: boolean }) => React.ReactNode;
   /** A full-width muted line under the controls — e.g. why a metric is locked. */
@@ -90,7 +117,13 @@ export function FilterShell({
    */
   persistKeys?: readonly string[];
   panelTitle?: string;
+  /** Draw the filters open beside the list on a wide page (see the type). */
+  side?: FilterSidePanel;
 }) {
+  // The side panel is open until its button closes it — a view choice of this
+  // visit, not a filter: never in the URL, never remembered.
+  const [panelOpen, setPanelOpen] = useState(true);
+  const panelId = useId();
   const count = activeFilterCount(filters);
   const chips = filterChips(filters);
   const clear = () => clearFilters(filters);
@@ -108,7 +141,58 @@ export function FilterShell({
     ...(persistKeys ?? []),
   ]);
 
-  return (
+  const chip = (c: FilterChip, className?: string) => (
+    <span
+      key={c.key}
+      className={cn(
+        "inline-flex h-7 max-w-[16rem] shrink-0 items-center gap-1 rounded-full bg-module-soft-2 pl-3 pr-1 text-xs font-medium text-module-ink",
+        className,
+      )}
+    >
+      <span className="truncate" title={c.label}>
+        {c.lead ? (
+          <>
+            {c.lead.prefix}
+            <span className="inline-flex items-center gap-1">
+              {c.lead.icon}
+              {c.lead.value}
+            </span>
+          </>
+        ) : (
+          c.label
+        )}
+      </span>
+      <button
+        type="button"
+        onClick={c.onRemove}
+        aria-label={`Remove filter ${c.label}`}
+        // A 16px ×: on touch an invisible ::after makes it a 32px target (R-036).
+        className="relative shrink-0 rounded-full p-1 transition-colors hover:bg-module/20 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+  const chipList = (
+    <>
+      {/* The panel's own control (Platforms) — first, so Clear sits right
+          after the chips it clears. */}
+      {panelOpen && side?.chips?.map((c) => chip(c, "hidden @5xl/main:inline-flex"))}
+      {chips.map((c) => chip(c))}
+      {chips.length > 0 && (
+        <button
+          type="button"
+          onClick={clear}
+          className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs text-ink-2 transition-colors hover:bg-surface-3 hover:text-ink"
+        >
+          <X className="h-3 w-3" />
+          Clear filters
+        </button>
+      )}
+    </>
+  );
+
+  const bar = (
     // PHONE (below sm, user-approved 2026-11-07, audit R-004): the bar is NOT
     // sticky — wrapped to three or four rows it covered a third of an 812px
     // screen — and the chips row is one sideways-scrolling line. Secondary
@@ -116,12 +200,36 @@ export function FilterShell({
     // bar is unchanged. Full-bleed through the page gutter token (R-037).
     <div className="relative z-10 mx-[calc(var(--gutter)*-1)] space-y-2 bg-background/45 px-[var(--gutter)] py-3 backdrop-blur-xl sm:sticky sm:top-[var(--header)]">
       <div className="flex flex-wrap items-center gap-2">
-        {tier1?.({ fullWidth: false })}
+        {tier1?.({
+          fullWidth: false,
+          inPanelClass: side && panelOpen ? "contents @5xl/main:hidden" : "contents",
+        })}
         {/* ZERO-DEF PAGES (Attribution): the same bar
             with no Filters button and no chips row — consistency without a
             dead control. */}
         {filters.length > 0 && (
-          <FilterDialog filters={filters} count={count} title={panelTitle} onClear={clear} />
+          <div className={side ? "contents @5xl/main:hidden" : "contents"}>
+            <FilterDialog filters={filters} count={count} title={panelTitle} onClear={clear} />
+          </div>
+        )}
+        {side && filters.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setPanelOpen((o) => !o)}
+            aria-expanded={panelOpen}
+            aria-controls={panelId}
+            aria-label={count > 0 ? `${panelTitle}, ${count} active` : panelTitle}
+            title={panelOpen ? "Hide the side panel" : "Show the side panel"}
+            className={cn(filtersButtonClass(count > 0), "hidden @5xl/main:inline-flex")}
+          >
+            <FiltersButtonFace title={panelTitle} count={count} />
+          </button>
+        )}
+        {/* Beside a side panel the chips share the bar's row (sm up). */}
+        {side && (
+          <div className="relative order-last flex w-full items-center gap-1.5 overflow-x-auto empty:hidden sm:order-none sm:contents">
+            {chipList}
+          </div>
         )}
         {toolbar && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -132,49 +240,213 @@ export function FilterShell({
 
       {notes}
 
-      {chips.length > 0 && (
+      {!side && chips.length > 0 && (
         // Phone: one sideways-scrolling line (`relative` keeps it a scroll box).
         <div className="relative mx-[calc(var(--gutter)*-1)] flex flex-nowrap items-center gap-1.5 overflow-x-auto px-[var(--gutter)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-          {chips.map((chip) => (
-            <span
-              key={chip.key}
-              className="inline-flex h-7 max-w-[16rem] shrink-0 items-center gap-1 rounded-full bg-module-soft-2 pl-3 pr-1 text-xs font-medium text-module-ink"
-            >
-              <span className="truncate" title={chip.label}>
-                {chip.lead ? (
-                  <>
-                    {chip.lead.prefix}
-                    <span className="inline-flex items-center gap-1">
-                      {chip.lead.icon}
-                      {chip.lead.value}
-                    </span>
-                  </>
-                ) : (
-                  chip.label
-                )}
-              </span>
-              <button
-                type="button"
-                onClick={chip.onRemove}
-                aria-label={`Remove filter ${chip.label}`}
-                // A 16px ×: on touch an invisible ::after makes it a 32px target (R-036).
-                className="relative shrink-0 rounded-full p-1 transition-colors hover:bg-module/20 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          ))}
-          <button
-            type="button"
-            onClick={clear}
-            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs text-ink-2 transition-colors hover:bg-surface-3 hover:text-ink"
-          >
-            <X className="h-3 w-3" />
-            Clear filters
-          </button>
+          {chipList}
         </div>
       )}
     </div>
+  );
+
+  if (!side) return bar;
+  return (
+    <>
+      {bar}
+      <div
+        className={cn(
+          "grid grid-cols-1 items-start gap-5",
+          panelOpen && "@5xl/main:grid-cols-[19.75rem_minmax(0,1fr)]",
+        )}
+      >
+        <aside
+          id={panelId}
+          aria-label={side.label}
+          className={cn(
+            panelClass({ padding: "none" }),
+            "hidden divide-y divide-line",
+            panelOpen && "@5xl/main:block",
+          )}
+        >
+          {side.top && <section className="p-4">{side.top}</section>}
+          <section className="space-y-4 p-4">
+            <div className="flex h-6 items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                <SlidersHorizontal aria-hidden className="h-3.5 w-3.5 text-ink-2" />
+                {panelTitle}
+              </h2>
+              {count > 0 && (
+                <button
+                  type="button"
+                  onClick={clear}
+                  className="text-xs font-semibold text-module-ink hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+            {filters.map((def) => (
+              <PanelFilter key={def.key} def={def} />
+            ))}
+            {side.bottom}
+          </section>
+        </aside>
+        <div className="min-w-0">{side.children}</div>
+      </div>
+    </>
+  );
+}
+
+/** One field of a side panel: its name, how many are picked, the choices. */
+export function PanelField({
+  label,
+  count,
+  tip,
+  children,
+}: {
+  label: string;
+  count: number;
+  tip?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id}>
+      <div className="mb-2 flex items-center gap-1.5">
+        <h3 id={id} className="text-xs font-semibold text-ink-2">
+          {label}
+        </h3>
+        {count > 0 && (
+          <Chip size="sm" tone="brand" className="tabular-nums">
+            {count}
+          </Chip>
+        )}
+        {tip}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A choice of a side panel, as a toggling pill. */
+export function PanelPill({
+  on,
+  onToggle,
+  label,
+  disabled,
+  icon,
+  children,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  /** The accessible name; also what is drawn unless `children` draws it. */
+  label: string;
+  disabled?: boolean;
+  icon?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={label}
+      title={children ? label : undefined}
+      disabled={disabled}
+      onClick={onToggle}
+      className={cn(
+        "inline-flex h-[30px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        on
+          ? "border-transparent bg-module-soft-2 font-semibold text-module-ink"
+          : "border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink",
+      )}
+    >
+      {on && !icon && <Check aria-hidden className="h-3 w-3" />}
+      {icon}
+      {children ?? label}
+    </button>
+  );
+}
+
+/** A def, drawn open: pills for a short choice, a searchable list for a long one. */
+function PanelFilter({ def }: { def: FilterDef }) {
+  const [query, setQuery] = useState("");
+  if (def.type === "custom") {
+    return (
+      <PanelField label={def.label} count={def.chips.length}>
+        {def.render({ fullWidth: true })}
+      </PanelField>
+    );
+  }
+  const values = def.type === "multi" ? def.values : def.value === null ? [] : [def.value];
+  const toggle = (value: string) => {
+    if (def.type === "multi") def.onChange(toggleValue(def.values, value));
+    else def.onChange(def.value === value ? null : value);
+  };
+  if (panelLayout(def) === "pills") {
+    return (
+      <PanelField label={def.label} count={values.length}>
+        <div className="flex flex-wrap gap-1.5">
+          {def.options.map((o) => (
+            <PanelPill
+              key={o.value}
+              on={values.includes(o.value)}
+              onToggle={() => toggle(o.value)}
+              label={o.label}
+              disabled={o.disabled}
+              icon={o.icon}
+            >
+              {o.pill}
+            </PanelPill>
+          ))}
+        </div>
+      </PanelField>
+    );
+  }
+  return (
+    <PanelField label={def.label} count={values.length}>
+      {def.options.length > 0 && (
+        <div className="relative mb-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3"
+            aria-hidden
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${def.label.toLowerCase()}`}
+            aria-label={`Search ${def.label.toLowerCase()}`}
+            className="h-[34px] w-full rounded-full border border-line bg-surface pl-8 pr-3 text-xs text-ink outline-none placeholder:text-ink-3 focus:border-brand"
+          />
+        </div>
+      )}
+      <div className="relative -mx-2 max-h-44 overflow-y-auto">
+        <OptionList def={def} query={query} />
+      </div>
+    </PanelField>
+  );
+}
+
+function filtersButtonClass(on: boolean): string {
+  return cn(
+    "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
+    on
+      ? "border-transparent bg-module-soft-2 font-semibold text-module-ink"
+      : "border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink",
+  );
+}
+
+function FiltersButtonFace({ title, count }: { title: string; count: number }) {
+  return (
+    <>
+      <SlidersHorizontal className="h-3.5 w-3.5" />
+      <span>{title}</span>
+      {count > 0 && (
+        <span className="inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold tabular-nums text-primary-foreground">
+          {count}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -230,20 +502,9 @@ function FilterDialog({
         <button
           type="button"
           aria-label={count > 0 ? `${title}, ${count} active` : title}
-          className={cn(
-            "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
-            count > 0
-              ? "border-transparent bg-module-soft-2 font-semibold text-module-ink"
-              : "border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink",
-          )}
+          className={filtersButtonClass(count > 0)}
         >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          <span>{title}</span>
-          {count > 0 && (
-            <span className="inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold tabular-nums text-primary-foreground">
-              {count}
-            </span>
-          )}
+          <FiltersButtonFace title={title} count={count} />
         </button>
       </DialogTrigger>
 

@@ -9,7 +9,7 @@ import { Callout } from "@/components/ui/callout";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InfoTip } from "@/components/ui/info-tip";
-import { PlatformLogo } from "@/components/platform/platform-logo";
+import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PlatformsPill } from "@/components/filters/platforms-pill";
 import { ALL_PLATFORMS, coversAllPlatforms } from "@/lib/palette";
@@ -209,7 +209,7 @@ export function BudgetDaily({
 
   const spendScope = filtered
     ? platforms.length === 1
-      ? platformLabel(platforms[0]!)
+      ? <PlatformName platform={platforms[0]!} />
       : plural(platforms.length, "platform")
     : undefined;
   const brandScope = filtered ? "whole brand" : undefined;

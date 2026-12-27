@@ -23,6 +23,9 @@ export interface FilterOption {
   dot?: string;
   /** Drawn before the label wherever it is named: a platform's logo. */
   icon?: ReactNode;
+  /** Drawn INSTEAD of the label on a side-panel pill (Priority's stars); the
+   *  label stays its accessible name. */
+  pill?: ReactNode;
   /** Rendered muted after the label (e.g. "TOF"). */
   hint?: string;
   disabled?: boolean;
@@ -76,12 +79,21 @@ export interface MultiFilterDef extends FilterDefBase {
   active?: boolean;
   /** Overrides the default "A" / "A +2" value wording (chips AND rows). */
   chipFormat?: (values: readonly string[], options: readonly FilterOption[]) => string;
+  /** The icon before a `chipFormat` wording that opens with a named thing —
+   *  the platform a Rate rule is scoped to. */
+  valueIcon?: ReactNode;
   /**
    * Force the dialog to DRILL for this filter instead of opening a droplist.
    * The depth is automatic (see `filterDepth`); this is the escape hatch for a
    * page whose short option list still deserves the whole level.
    */
   depth?: FilterDepth;
+  /**
+   * How a side panel draws the options: pills, or a scrolling check-list with
+   * its own search. Automatic from their number (`panelLayout`); a vocabulary
+   * the team grows (products, angles) says "list" so it doesn't change shape.
+   */
+  panel?: "pills" | "list";
 }
 
 export interface SingleFilterDef extends FilterDefBase {
@@ -134,6 +146,12 @@ export function filterDepth(def: FilterDef): FilterDepth {
   return def.options.length > POPOVER_MAX_OPTIONS ? "drill" : "popover";
 }
 
+/** A side panel draws a short choice as pills and a long one as a list. */
+export function panelLayout(def: MultiFilterDef | SingleFilterDef): "pills" | "list" {
+  if (def.type === "multi" && def.panel) return def.panel;
+  return def.options.length > POPOVER_MAX_OPTIONS ? "list" : "pills";
+}
+
 /** A level-2 list long enough to need its own search box. */
 export function needsOptionSearch(def: FilterDef): boolean {
   return def.type !== "custom" && def.options.length > SEARCH_MIN_OPTIONS;
@@ -181,9 +199,10 @@ export function filterValueSummary(def: MultiFilterDef | SingleFilterDef): strin
 }
 
 /** The icon of the value a filter's wording starts with; a `chipFormat` words
- *  its own value, so it gets none. */
+ *  its own value, so only it knows its icon (`valueIcon`). */
 export function filterValueIcon(def: FilterDef): ReactNode {
-  if (def.type === "custom" || def.chipFormat || !isFilterActive(def)) return null;
+  if (def.type === "custom" || !isFilterActive(def)) return null;
+  if (def.chipFormat) return def.type === "multi" ? (def.valueIcon ?? null) : null;
   const first = def.type === "single" ? def.value : def.values[0];
   return def.options.find((o) => o.value === first)?.icon ?? null;
 }

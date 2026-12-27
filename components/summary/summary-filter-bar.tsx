@@ -247,6 +247,8 @@ export function SummaryFilterBar({
     scope === "total"
       ? "Total"
       : (PLATFORM_LABEL[scope as keyof typeof PLATFORM_LABEL] ?? scope);
+  const scopeIcon = (scope: MetricFilterScope) =>
+    scope === "total" ? undefined : <PlatformLogo platform={scope} />;
   const scopeOptions: Array<{ value: MetricFilterScope; label: string }> = [
     { value: "total", label: "Total" },
     ...effectivePlatforms.map((p) => ({
@@ -285,6 +287,7 @@ export function SummaryFilterBar({
       ),
       // The scope is part of the question ("Instagram · 2"), so it rides the chip.
       chipFormat: (v) => `${scopeLabel(statusScope)} · ${v.length}`,
+      valueIcon: scopeIcon(statusScope),
     },
     {
       key: "productIds",
@@ -350,6 +353,7 @@ export function SummaryFilterBar({
         />
       ),
       chipFormat: (v) => `${scopeLabel(rateScope)} · ${v.length}`,
+      valueIcon: scopeIcon(rateScope),
     },
     {
       // The rule builder keeps its own component — a CUSTOM def, so the badge,
@@ -361,6 +365,9 @@ export function SummaryFilterBar({
       chips: metricConditions.map((c, i) => ({
         key: `metricFilters:${i}`,
         label: metricConditionLabel(c, scopeLabel),
+        ...(c.scope === "total"
+          ? {}
+          : { lead: { prefix: "", icon: scopeIcon(c.scope), value: metricConditionLabel(c, scopeLabel) } }),
         onRemove: () =>
           update((next) => {
             const rest = metricConditions.filter((_, j) => j !== i);

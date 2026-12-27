@@ -22,8 +22,8 @@ import {
 import { isAdNetwork } from "@/lib/campaign";
 
 /**
- * The CLICK INSPECTOR — a read-only panel beside the canvas (an overlay on a
- * phone). It reads the graph the canvas draws (`inspectFor`): no query, no new
+ * The CLICK INSPECTOR — a read-only panel floating over the canvas (its lower
+ * half on a phone). It reads the graph the canvas draws (`inspectFor`): no query, no new
  * number. Non-modal on purpose: the canvas stays clickable, and a click on
  * another node — or on a pairing row here — moves the panel and the focus
  * together. Deliberately NOT importing @xyflow/react (one importer).
@@ -129,7 +129,7 @@ export function CanvasInspector({
         {/* Range figures — from the node's own sums. */}
         {/* One row of four on a phone (the overlay is the full canvas width,
             and two rows of headline-size figures pushed the pairings below
-            the fold); two by two in the 280px desktop column. */}
+            the fold); two by two in the 316px desktop card. */}
         <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-2 sm:gap-2">
           <MetricCard variant="quiet" size="sm" hideBreakdown label="Spend" value={usd(node.spend)} />
           <MetricCard variant="quiet" size="sm" hideBreakdown label="ROAS" value={roas(inspection.roas)} />

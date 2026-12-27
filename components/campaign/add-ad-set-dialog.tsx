@@ -61,7 +61,7 @@ type Props =
 
 /**
  * Register more ad sets under a campaign (2026-11) — the same rows as the
- * New campaign form. Two ways in:
+ * "Add campaign" dialog. Two ways in:
  *
  * - "Add ad set" on a campaign's page: the campaign is the page's. `prefill`
  *   is the upload report's way in — an ad set a file named that this campaign
@@ -170,7 +170,7 @@ export function AddAdSetDialog(props: Props) {
   };
 
   if (!canCreate) return null;
-  // Nothing to choose from: the page offers "New campaign" alone.
+  // Nothing to choose from: the page offers "Add campaign" alone.
   if (choosing && props.campaigns.length === 0) return null;
 
   const title = choosing ? "New ad set" : "Add ad set";

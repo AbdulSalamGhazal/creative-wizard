@@ -66,7 +66,7 @@ interface Props {
    *  is pinned. */
   dimension: BreakdownDimension;
   /** Pinned-platform name, shown beside "by campaign". */
-  dimensionLabel?: string;
+  dimensionPlatform?: keyof typeof PLATFORM_LABEL;
   /** Explicit URL date range (raw, not resolved) — carried into creative
    *  links so the detail page opens on the same window. */
   rangeFrom?: string;
@@ -93,7 +93,7 @@ interface Props {
 export async function OverviewSection({
   filters,
   dimension,
-  dimensionLabel,
+  dimensionPlatform,
   rangeFrom,
   rangeTo,
   kpis: kpisPromise,
@@ -235,7 +235,7 @@ export async function OverviewSection({
     href: breakoutHref(k),
   }));
   const typeOverallLabel =
-    breakout ? dimensionLabel ?? `All ${breakoutNoun}s` : "Overall";
+    breakout ? (dimensionPlatform ? PLATFORM_LABEL[dimensionPlatform] : undefined) ?? `All ${breakoutNoun}s` : "Overall";
 
   // Rating-mix rows: bucket each (creative, dimension) row's range spend by
   // the creative's fair-test Rate IN that platform / ad set / campaign. A
@@ -296,7 +296,7 @@ export async function OverviewSection({
             keys={keys}
             dimension={chartDimension}
             breakoutNoun={breakoutNoun}
-            dimensionLabel={dimensionLabel}
+            dimensionPlatform={dimensionPlatform}
             fillFrom={otGroupBounds.fillFrom}
             fillTo={otGroupBounds.fillTo}
           />
@@ -322,7 +322,7 @@ export async function OverviewSection({
           overallLabel={typeOverallLabel}
           dimension={chartDimension}
           breakoutNoun={breakoutNoun}
-          dimensionLabel={dimensionLabel}
+          dimensionPlatform={dimensionPlatform}
         />
         <AngleLeaderboard rows={angleMixRows} title="Spend by angle" />
       </div>
@@ -358,7 +358,7 @@ export async function OverviewSection({
             overallLabel={typeOverallLabel}
             dimension={chartDimension}
             breakoutNoun={breakoutNoun}
-            dimensionLabel={dimensionLabel}
+            dimensionPlatform={dimensionPlatform}
           />
         </div>
       </div>

@@ -17,8 +17,8 @@ import path from "node:path";
  * list, so retiring one needs no bookkeeping here.
  *
  * The shape used to be "a file under 32 lines that contains `redirect(`" —
- * which also matched four real FORM routes that redirect only when the
- * reader lacks the permission (`/campaigns/new`, `/library/new`,
+ * which also matched real FORM routes that redirect only when the
+ * reader lacks the permission (`/library/new`,
  * `/library/bulk`, `/uploads/new`), so they shipped no skeleton with this
  * test green (W3-9). A page that renders a component is a route.
  */
@@ -105,7 +105,6 @@ describe("the stub detector", () => {
   });
   it("a form route that redirects only without the permission is NOT a stub", () => {
     for (const p of [
-      "app/[brand]/(dashboard)/campaigns/new/page.tsx",
       "app/[brand]/(dashboard)/library/new/page.tsx",
       "app/[brand]/(dashboard)/library/bulk/page.tsx",
       "app/[brand]/(dashboard)/uploads/new/page.tsx",

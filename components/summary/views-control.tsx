@@ -22,6 +22,7 @@ import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import type { SummaryViewRow } from "@/db/queries/summary-views";
 import { FILTERS_EXPLICIT_PARAM, VIEW_MARKER_PARAM } from "@/lib/filter-keys";
+import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 
 interface Props {
@@ -60,27 +61,66 @@ function cleanQuery(s: string): string {
   return p.toString();
 }
 
-/**
- * Saved-views control for the Summary page. Lists team views (apply on
- * click), lets any signed-in user save the current configuration, and lets
- * the owner or an admin delete a view. Stored config is the raw query
- * string, so whatever filters/columns/sort exist now or later are captured
- * automatically.
- */
 /** How long a deleted view can be brought back — the comment delete's window. */
 const VIEW_UNDO_MS = 8_000;
 
-export function ViewsControl({
+/**
+ * Saved views: YOUR views of this page (they are private), applied on click,
+ * with save, default and delete. Stored config is the raw query string, so
+ * whatever filters/columns/sort exist now or later are captured automatically.
+ *
+ * One body, two places: the bar's View pill opens it in a popover
+ * (`ViewsControl`); a page with a side panel draws it open (`ViewsPanel`).
+ */
+export function ViewsControl(props: Props) {
+  const [open, setOpen] = useState(false);
+  const currentQuery = useSearchParams().toString();
+  const activeView = props.views.find((v) => sameQuery(v.query, currentQuery));
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={pillClass(!!activeView)}
+        >
+          <Bookmark className="w-3.5 h-3.5" />
+          <span>View</span>
+          <span className={cn("max-w-[140px] truncate font-semibold", !activeView && "text-ink")}>
+            {activeView ? activeView.name : "Unsaved"}
+          </span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-2">
+        <ViewsBody {...props} onNavigate={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** The same views, drawn open as a side panel's first section. */
+export function ViewsPanel(props: Props) {
+  return <ViewsBody {...props} inPanel />;
+}
+
+function ViewsBody({
   views,
   currentUserId,
   isAdmin,
   page = "summary",
   clearLabel = "Show all creatives (ignore default)",
-}: Props) {
+  inPanel = false,
+  onNavigate,
+}: Props & {
+  /** Drawn open in a side panel: actions always visible, save behind a button. */
+  inPanel?: boolean;
+  /** A view was picked — the popover closes. */
+  onNavigate?: () => void;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [open, setOpen] = useState(false);
+  // The panel asks for a name only once "Save current view" is pressed.
+  const [naming, setNaming] = useState(!inPanel);
   const [name, setName] = useState("");
   const [isPending, startTransition] = useNavTransition();
 
@@ -92,7 +132,7 @@ export function ViewsControl({
 
   const applyView = useCallback(
     (query: string, viewId: string) => {
-      setOpen(false);
+      onNavigate?.();
       const clean = cleanQuery(query);
       if (clean === "") {
         // An "all creatives" view (no filters/columns/sort) resolves to a bare
@@ -114,7 +154,7 @@ export function ViewsControl({
         router.push(`${pathname}?${clean}&${VIEW_MARKER_PARAM}=${viewId}`, { scroll: false }),
       );
     },
-    [pathname, router, startTransition],
+    [onNavigate, pathname, router, startTransition],
   );
 
   const saving = useRef(false);
@@ -142,6 +182,7 @@ export function ViewsControl({
         // The action revalidated: the list arrived with the new view in it.
         toast.success(`Saved view “${trimmed}”`);
         setName("");
+        if (inPanel) setNaming(false);
       } finally {
         saving.current = false;
       }
@@ -203,28 +244,25 @@ export function ViewsControl({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className={pillClass(!!activeView)}
-        >
-          <Bookmark className="w-3.5 h-3.5" />
-          <span>View</span>
-          <span className={cn("max-w-[140px] truncate font-semibold", !activeView && "text-ink")}>
-            {activeView ? activeView.name : "Unsaved"}
-          </span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-2 space-y-2">
-        <div className="px-1 text-label text-ink-3">
-          Saved views
-        </div>
+    <div className="space-y-2">
+        {inPanel ? (
+          <div className="flex h-6 items-center justify-between gap-2">
+            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-ink">
+              <Bookmark aria-hidden className="h-3.5 w-3.5 text-ink-2" />
+              Saved views
+            </h2>
+            <span className="text-xs text-ink-2">Private to you</span>
+          </div>
+        ) : (
+          <div className="px-1 text-label text-ink-3">
+            Saved views
+          </div>
+        )}
 
         {views.length === 0 ? (
-          <p className="px-1 text-[11px] text-ink-3">
-            No saved views yet. Configure filters and columns below, then save
-            this setup.
+          <p className={cn(inPanel ? "text-xs text-ink-2" : "px-1 text-[11px] text-ink-3")}>
+            No saved views yet. Configure filters and columns, then save this
+            setup.
           </p>
         ) : (
           <div className="max-h-64 overflow-y-auto space-y-0.5">
@@ -236,17 +274,22 @@ export function ViewsControl({
                   key={v.id}
                   className={cn(
                     "group flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors",
+                    inPanel && "text-[13px]",
                     isActive
-                      ? "bg-brand-soft text-ink"
+                      ? inPanel
+                        ? "bg-module-soft font-semibold text-ink"
+                        : "bg-brand-soft text-ink"
                       : "hover:bg-surface-2 text-ink-2",
                   )}
                 >
                   <button
                     type="button"
                     onClick={() => applyView(v.query, v.id)}
+                    aria-current={isActive ? "true" : undefined}
                     className="flex items-center gap-2 flex-1 min-w-0 text-left"
                   >
-                    {isActive ? (
+                    {/* The panel's tinted row already says which one is on. */}
+                    {inPanel ? null : isActive ? (
                       <Check className="w-3.5 h-3.5 text-brand shrink-0" />
                     ) : (
                       <Bookmark className="w-3.5 h-3.5 text-ink-3 shrink-0" />
@@ -254,13 +297,13 @@ export function ViewsControl({
                     <span className="flex flex-col min-w-0">
                       <span className="flex items-center gap-1.5 min-w-0">
                         <span className="truncate text-ink">{v.name}</span>
-                        {v.isDefault && (
+                        {v.isDefault && !inPanel && (
                           <Chip size="sm" tone="brand">
                             Default
                           </Chip>
                         )}
                       </span>
-                      {v.ownerName && (
+                      {v.ownerName && !inPanel && (
                         <span className="truncate text-[10px] text-ink-2">
                           {v.ownerName}
                         </span>
@@ -275,8 +318,8 @@ export function ViewsControl({
                     className={cn(
                       "shrink-0 transition-colors",
                       v.isDefault
-                        ? "text-brand"
-                        : ["text-ink-3 hover:text-ink", REVEAL_ON_HOVER],
+                        ? inPanel ? "text-warn" : "text-brand"
+                        : ["text-ink-3 hover:text-ink", !inPanel && REVEAL_ON_HOVER],
                     )}
                     title={
                       v.isDefault
@@ -297,7 +340,7 @@ export function ViewsControl({
                       type="button"
                       onClick={() => remove(v)}
                       disabled={isPending}
-                      className={cn("shrink-0 text-ink-3 hover:text-neg", REVEAL_ON_HOVER)}
+                      className={cn("shrink-0 text-ink-3 hover:text-neg", !inPanel && REVEAL_ON_HOVER)}
                       aria-label={`Delete ${v.name}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -310,11 +353,25 @@ export function ViewsControl({
         )}
 
         {/* Save current configuration */}
-        <div className="pt-2 border-t border-line space-y-1.5">
-          <div className="px-1 text-[10px] text-ink-2">
-            Save the current filters, columns, and sort as a new view.
-          </div>
-          <div className="flex items-center gap-1.5">
+        <div className={cn("space-y-1.5", !inPanel && "border-t border-line pt-2")}>
+          {!inPanel && (
+            <div className="px-1 text-[10px] text-ink-2">
+              Save the current filters, columns, and sort as a new view.
+            </div>
+          )}
+          {!naming && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              title="Save the current filters, columns, and sort as a new view"
+              onClick={() => setNaming(true)}
+            >
+              <Plus className="h-3.5 w-3.5" /> Save current view
+            </Button>
+          )}
+          {naming && <div className="flex items-center gap-1.5">
             <input
               type="text"
               value={name}
@@ -323,8 +380,12 @@ export function ViewsControl({
                 if (e.key === "Enter") {
                   e.preventDefault();
                   save();
+                } else if (e.key === "Escape" && inPanel) {
+                  setNaming(false);
                 }
               }}
+              autoFocus={inPanel}
+              aria-label="View name"
               placeholder="View name…"
               maxLength={120}
               className="h-8 flex-1 min-w-0 rounded-md border border-line bg-surface px-2.5 text-xs text-ink placeholder:text-ink-3 outline-none focus:border-brand"
@@ -338,12 +399,12 @@ export function ViewsControl({
               <Plus className="w-3.5 h-3.5" />
               Save
             </button>
-          </div>
+          </div>}
           {currentQuery.length > 0 && !(inNoViewMode && savableQuery === "") && (
             <button
               type="button"
               onClick={() => {
-                setOpen(false);
+                onNavigate?.();
                 // Always route through ?view=none: a bare /summary would
                 // redirect back to a default if one exists, and the param is
                 // harmless (stripped by cleanQuery/sameQuery) when none does.
@@ -356,7 +417,6 @@ export function ViewsControl({
             </button>
           )}
         </div>
-      </PopoverContent>
-    </Popover>
+    </div>
   );
 }

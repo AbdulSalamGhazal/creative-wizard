@@ -198,9 +198,9 @@ export default async function CreativeDetailPage({
       />
 
       {/* ─────────── Results (streamed) ───────────
-          The card holds the dates and the headline tiles; the chart, the
-          platform cards and the tables below are cards of their own, never
-          nested in it (R-075). The picker is the range's one display (R-044). */}
+          The card holds the dates, the headline tiles, the Rate and the
+          over-time chart (which drops its own frame here); the platform cards
+          and the tables below are cards of their own (R-075: never nested). The picker is the range's one display (R-044). */}
       <Panel className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold tracking-tight text-ink">Results</h2>

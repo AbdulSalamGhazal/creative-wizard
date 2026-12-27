@@ -277,9 +277,8 @@ describe("a caller that navigates away gets ONE render — the navigation", () =
   it.each([
     ["creative", "deleteCreative"],
     ["creative-bulk", "commitBulkCreatives"],
-    // Campaigns and ad sets (2026-11): create → the new campaign's page,
-    // rename → its new address, delete → a list.
-    ["campaign", "createParentCampaign"],
+    // Campaigns and ad sets (2026-11): rename → its new address,
+    // delete → a list.
     ["campaign", "updateParentCampaign"],
     ["campaign", "deleteParentCampaign"],
     ["campaign", "deleteCampaign"],
@@ -302,6 +301,17 @@ describe("a caller that navigates away gets ONE render — the navigation", () =
     const next = src.indexOf("\nexport ", start + 10);
     const body = src.slice(start, next === -1 ? undefined : next);
     expect(body).toMatch(/revalidatePath\(\s*"\/library\/new"\s*\)/);
+  });
+
+  // The same exception (2026-12-27): "Add campaign" is a dialog over the
+  // Campaigns list, so the page being left IS the list, and it names every
+  // registered campaign — Back must show the new one.
+  it("campaign.createParentCampaign revalidates /campaigns — Back returns to the list", () => {
+    const src = read("app/actions/campaign.ts");
+    const start = src.indexOf("export async function createParentCampaign(");
+    const next = src.indexOf("\nexport ", start + 10);
+    const body = src.slice(start, next === -1 ? undefined : next);
+    expect(body).toMatch(/revalidatePath\(\s*"\/campaigns"\s*\)/);
   });
 
   // A rename follows the new URL; a revalidation would re-render the OLD one,

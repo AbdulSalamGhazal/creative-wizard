@@ -53,7 +53,7 @@ export interface CreativeListFilters {
   productIds?: string[];
   types?: CreativeType[];
   statuses?: CreativeStatus[] | undefined;
-  /** Keep only creatives with ≥1 performance record on these platforms. */
+  /** Scopes the status and the spend columns; never narrows the list. */
   platforms?: Platform[];
   angles?: string[];
   /** Priority filter tokens: "3" | "2" | "1" | "unrated". */

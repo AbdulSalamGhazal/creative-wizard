@@ -1,4 +1,4 @@
-import { PlatformLogo } from "@/components/platform/platform-logo";
+import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TYPE_COLOR, TYPE_LABEL, TYPE_ORDER } from "@/lib/palette";
 import type { TypeDimensionSpendRow } from "@/db/queries/performance";
@@ -21,14 +21,14 @@ export function TypeMixBars({
   series,
   overallLabel,
   dimension,
-  dimensionLabel,
+  dimensionPlatform,
   breakoutNoun = "ad set",
 }: {
   rows: TypeDimensionSpendRow[];
   series: SeriesItem[];
   overallLabel: string;
   dimension: "platform" | "campaign";
-  dimensionLabel?: string;
+  dimensionPlatform?: string;
   /** What the pinned-platform breakout is by: "campaign" or "ad set". */
   breakoutNoun?: string;
 }) {
@@ -76,7 +76,13 @@ export function TypeMixBars({
         <CardTitle>Type mix</CardTitle>
         {dimension === "campaign" && (
           <span className="text-xs text-ink-2 font-normal">
-            by {breakoutNoun}{dimensionLabel ? ` · ${dimensionLabel}` : ""}
+            by {breakoutNoun}
+            {dimensionPlatform && (
+              <>
+                {" · "}
+                <PlatformName platform={dimensionPlatform} />
+              </>
+            )}
           </span>
         )}
       </CardHeader>
@@ -105,7 +111,10 @@ export function TypeMixBars({
           <div className="flex-1 flex flex-col justify-around gap-3">
             {/* Overall (emphasized) */}
             <div className="space-y-1.5">
-              <span className="text-sm font-semibold text-ink">{overallLabel}</span>
+              <span className="text-sm font-semibold text-ink">
+                {dimensionPlatform && <PlatformLogo platform={dimensionPlatform} className="mr-1.5" />}
+                {overallLabel}
+              </span>
               {renderBar(overall.m, overall.total, true)}
             </div>
             {/* Per platform / campaign */}

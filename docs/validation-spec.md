@@ -148,7 +148,7 @@ The trim-then-exact rule is intentional: trailing/leading whitespace in a platfo
 **Two levels (2026-11).** A CAMPAIGN (`parent_campaigns`: a name on one ad
 network — Meta = Instagram + Facebook, TikTok, Snapchat, Google) holds AD SETS
 (`campaigns` rows — the object this spec used to call "the campaign"). Both
-are registered by hand: the campaign with its first ad sets on "New
+are registered by hand: the campaign with its first ad sets in "Add
 campaign", later ad sets with "Add ad set" on the campaign's page.
 
 An ad set's stored name is built ONLY through `buildCampaignName()`
@@ -275,7 +275,7 @@ Every error carries a stable code, a severity, a template, and an example. Codes
 | E051  | ERROR    | Row(s) {rows}: `'{name}'` / ad set `'{ad set}'` on `{platform}` for `{date}` was already imported (batch {id}). Roll back that batch to re-import. | — |
 | E052  | ERROR    | Row(s) {rows}: `'{name}'` / ad set `'{ad set}'` on `{platform}` for `{date}` was already imported under a different landing page (`'{stored}'`, batch {id}). The ad was renamed on the platform after that day was imported — upload only the days after the rename. | — |
 | E060  | ERROR    | Ad set “{name}” already exists on {platforms}, but this file is for {platform}. An ad set name must belong to a single platform — … Rename this ad set for {platform} and upload again. | "Ad set “Summer ➤ Broad” already exists on TikTok, but this file is for Snapchat. …" |
-| E061  | ERROR    | Row {n}: {network} campaign `'{campaign}'` is not registered. Create it on the Campaigns page first. *(The CAMPAIGN is missing on the file's ad network — named, because another network may have a campaign of that name. The report links to New campaign.)* | "Row 12: Meta campaign `'Summer'` is not registered. Create it on the Campaigns page first." |
+| E061  | ERROR    | Row {n}: {network} campaign `'{campaign}'` is not registered. Create it on the Campaigns page first. *(The CAMPAIGN is missing on the file's ad network — named, because another network may have a campaign of that name. The report links to the Add campaign dialog.)* | "Row 12: Meta campaign `'Summer'` is not registered. Create it on the Campaigns page first." |
 | E062  | ERROR    | Row {n}: ad set `'{ad set}'` is not registered in campaign `'{campaign}'`. Add it on that campaign's page first. *(2026-11 — the campaign IS registered; the report links to that campaign with "Add ad set" open on the name.)* | "Row 12: ad set `'Broad'` is not registered in campaign `'Summer'`. Add it on that campaign's page first." |
 | E070  | ERROR    | Campaign `'{campaign}'` has no budget setup ({n} rows). Set its budget on the campaign's page, then upload again. *(2026-12 — one per campaign; the report links to the campaign with the setup dialog open, or to the Campaigns list's "Budget: Setup needed" filter for several.)* | "Campaign `'Summer'` has no budget setup (12 rows). Set its budget on the campaign's page, then upload again." |
 | E071  | ERROR    | `'{owner}'` shows two different budgets in this file: {amounts}. One budget belongs to it on one day — fix the export. *(The owner is the campaign under a campaign budget, else the ad set — Meta's IG and FB rows of one ad set together.)* | "`'Summer ➤ Broad'` shows two different budgets in this file: $100 (rows 2, 3), $150 (row 9). …" |

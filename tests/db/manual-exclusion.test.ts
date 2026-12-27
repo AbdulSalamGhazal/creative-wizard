@@ -135,7 +135,7 @@ describe("includeRecord — the manual un-exclude", () => {
 
     const res = await includeRecord(A_RECORD);
     expect(res.ok).toBe(false);
-    expect(res.error).toMatch(/^Excluded by rule «.+» — deactivate the rule/);
+    expect(res.error).toMatch(/^Excluded by rule «.+» — pause the rule/);
     expect(await flag(A_RECORD)).toMatchObject({ excluded: true, source: "rule", ruleId: rule!.id });
   });
 

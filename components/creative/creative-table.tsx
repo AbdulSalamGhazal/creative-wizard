@@ -8,14 +8,14 @@ import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import type { CreativeListRow } from "@/db/queries/creatives";
 import type { CreativeSort } from "@/validators/creative";
-import { ListHeading } from "@/components/creative/list-heading";
+import { LibraryHeading } from "@/components/creative/library-heading";
 import { StatusBadge } from "@/components/creative/status-badge";
 import { PriorityStars } from "@/components/creative/priority-stars";
 import { StageChips } from "@/components/creative/stage-chips";
 import { AngleChips } from "@/components/creative/angle-chips";
 import { STATUS_LABEL } from "@/lib/creative-status";
 import { rowsToCsv, todayStamp, type CsvColumn } from "@/lib/csv-export";
-import { int, isoDate, usd } from "@/lib/format";
+import { isoDate, usd } from "@/lib/format";
 import { useNavTransition } from "@/lib/nav-progress";
 import { DEFAULT_CREATIVE_SORT } from "@/lib/creative-sort";
 import { useLibrarySort, writeLibrarySort } from "@/components/creative/use-library-sort";
@@ -120,11 +120,14 @@ export function CreativeTable({
   rows: serverRows,
   listCtx: serverListCtx,
   total,
+  platforms,
   firstUse,
 }: {
   rows: CreativeListRow[];
   /** The list before the status filter — "12 of 123" (R-073). */
   total: number;
+  /** The platforms the rows' spend is scoped to; empty = all. */
+  platforms: readonly string[];
   listCtx?: string;
   /** The brand has no creatives at all: the first-use state (R-018). */
   firstUse?: React.ReactNode;
@@ -330,15 +333,12 @@ export function CreativeTable({
   return (
     <DataTable<CreativeListRow>
       heading={
-        <ListHeading
-          title="Creatives"
-          count={rows.length === total ? int(total) : `${int(rows.length)} of ${int(total)}`}
-        >
+        <LibraryHeading shown={rows.length} total={total} platforms={platforms} sort={currentSort}>
           <DownloadCsvButton
             csvContent={csvContent}
             filename={`creatives-${todayStamp()}.csv`}
           />
-        </ListHeading>
+        </LibraryHeading>
       }
       columns={columns}
       rows={rows}

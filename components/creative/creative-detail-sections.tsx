@@ -220,9 +220,13 @@ export async function creativeAnalytics({
 
 type Analytics = Promise<Awaited<ReturnType<typeof creativeAnalytics>>>;
 
-/** The Results card's body: the five headline tiles, then the Rate, overall and per platform. */
+/**
+ * The Results card's body: the five headline tiles, the Rate (overall and per
+ * platform), then the same numbers over time — in the one card (Studio,
+ * 2026-12-27), under a hairline.
+ */
 export async function CreativeResults({ data }: { data: Analytics }) {
-  const { kd, cards, overall, range } = await data;
+  const { kd, cards, overall, range, dailyRows, groupBounds } = await data;
   // Revenue's delta isn't in the delta bundle, so derive it like the Dashboard does.
   const k = kd.current;
   const d = kd.delta;
@@ -260,16 +264,23 @@ export async function CreativeResults({ data }: { data: Analytics }) {
             ))}
         </div>
       )}
+      <div className="border-t border-line pt-4">
+        <CreativePerfLineChart
+          bare
+          title="Performance over time"
+          rows={dailyRows}
+          fillFrom={groupBounds.fillFrom}
+          fillTo={groupBounds.fillTo}
+        />
+      </div>
     </>
   );
 }
 
-/** Under the Results card: over time, each platform, viewers, fatigue and where it runs. */
+/** Under the Results card: each platform, viewers, fatigue and where it runs. */
 export async function CreativeAnalyticsBody({ data }: { data: Analytics }) {
   const {
     cards,
-    groupBounds,
-    dailyRows,
     fatigue,
     fatigueTotal,
     video,
@@ -281,13 +292,6 @@ export async function CreativeAnalyticsBody({ data }: { data: Analytics }) {
   } = await data;
   return (
     <>
-      <CreativePerfLineChart
-        title="Performance over time"
-        rows={dailyRows}
-        fillFrom={groupBounds.fillFrom}
-        fillTo={groupBounds.fillTo}
-      />
-
       {cards.length > 0 && (
         <div className="space-y-3">
           <h3 className={SECTION}>Each platform, side by side</h3>

@@ -44,7 +44,7 @@ function TileSkeleton({ quiet = false }: { quiet?: boolean }) {
   );
 }
 
-/** The Results card's body: five tiles, then the Rate line. */
+/** The Results card's body: five tiles, the Rate line, then the chart. */
 export function ResultsSkeleton() {
   return (
     <>
@@ -54,6 +54,10 @@ export function ResultsSkeleton() {
         ))}
       </div>
       <Skeleton className="h-5 w-64 max-w-full rounded-full" />
+      <div className="space-y-3 border-t border-line pt-4">
+        <Skeleton className="h-5 w-44" />
+        <Skeleton className="h-[434px] lg:h-[302px] w-full" />
+      </div>
     </>
   );
 }
@@ -75,23 +79,25 @@ function TableSectionSkeleton({ rows }: { rows: number }) {
 }
 
 /**
- * Under the results: the over-time chart, the platform cards, fatigue and the
- * ad sets. A landing page leads with its own seven tiles (`tiles`).
+ * Under the results: the platform cards, fatigue and the ad sets. A landing
+ * page leads with its own seven tiles (`tiles`) and the chart in its own card.
  */
 export function AnalyticsBodySkeleton({ tiles }: { tiles?: 7 } = {}) {
   return (
     <>
       {tiles && (
-        <div className="grid grid-cols-2 @xl/main:grid-cols-4 @5xl/main:grid-cols-7 gap-3">
-          {Array.from({ length: tiles }).map((_, i) => (
-            <TileSkeleton key={i} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 @xl/main:grid-cols-4 @5xl/main:grid-cols-7 gap-3">
+            {Array.from({ length: tiles }).map((_, i) => (
+              <TileSkeleton key={i} />
+            ))}
+          </div>
+          <div className={`${panelClass()} space-y-3`}>
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-[434px] lg:h-[302px] w-full" />
+          </div>
+        </>
       )}
-      <div className={`${panelClass()} space-y-3`}>
-        <Skeleton className="h-5 w-44" />
-        <Skeleton className="h-[434px] lg:h-[302px] w-full" />
-      </div>
       {!tiles && (
         <>
           <div className="space-y-3">

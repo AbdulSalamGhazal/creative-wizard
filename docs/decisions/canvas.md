@@ -50,9 +50,11 @@
 - **THE INSPECTOR READS THE DRAWN GRAPH.** A single click (or a search pick, or
   a pairing row) = focus + the click inspector (`inspectFor`): no query, no
   new number — ROAS / CPA from the node's sums, the pairing's ROAS and Rate
-  from its edge. It is NON-MODAL: a column beside the canvas from `sm` up, an
-  overlay on the lower 55% below it. Opening it never re-flows the clusters
-  (`reservedWidth`) and keeps the inspected node in view (`coveredBottom`).
+  from its edge. It is NON-MODAL and FLOATS over the map (Studio, 2026-12-27): a
+  card at the right side from `sm` up, the lower 55% on a phone. The map keeps
+  its full width under it, so opening it re-flows nothing; the zoom buttons
+  and the small map move clear of it, and the inspected node is panned out
+  from under it (`coveredRight`, `coveredBottom`).
 - **THE RATE PATTERNS read the edges' own verdicts** (`canvasInsights`,
   user-confirmed definitions): LOSING EVERYWHERE = Bad in ≥ 2 campaigns,
   Good/Decent in none, N/A ignored; LEANS ON ONE = a campaign with 2+

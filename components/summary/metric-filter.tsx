@@ -1,6 +1,6 @@
 "use client";
 
-import { PlatformLogo } from "@/components/platform/platform-logo";
+import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/lib/brand-nav";
@@ -11,6 +11,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { pillClass } from "@/components/filters/filter-pill";
 import { cn } from "@/lib/utils";
 import {
@@ -199,40 +206,43 @@ export function MetricFilterControl({ platforms }: Props) {
         {/* Add-rule builder */}
         <div className="space-y-2 pt-2 border-t border-line">
           {/* Scope: Total or a specific platform column */}
-          <select
-            value={draftScope}
-            onChange={(e) => setDraftScope(e.target.value as MetricFilterScope)}
-            className="h-8 w-full rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand"
-          >
-            {scopeOptions.map((s) => (
-              <option key={s} value={s}>
-                {s === "total" ? "Total (blended)" : scopeLabel(s)}
-              </option>
-            ))}
-          </select>
+          <Select value={draftScope} onValueChange={(v) => setDraftScope(v as MetricFilterScope)}>
+            <SelectTrigger size="sm" aria-label="Scope" className="w-full text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {scopeOptions.map((s) => (
+                <SelectItem key={s} value={s} className="text-xs">
+                  {s === "total" ? "Total (blended)" : <PlatformName platform={s} />}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <div className="flex items-center gap-1.5">
-            <select
-              value={draftMetric}
-              onChange={(e) => setDraftMetric(e.target.value as MetricColumnKey)}
-              className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand"
-            >
-              {METRIC_COLUMN_KEYS.map((k) => (
-                <option key={k} value={k}>
-                  {METRIC_META[k].label}
-                </option>
-              ))}
-            </select>
-            <select
-              value={draftOp}
-              onChange={(e) => setDraftOp(e.target.value as MetricFilterOp)}
-              className="h-8 w-[112px] rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand"
-            >
-              {METRIC_FILTER_OPS.map((op) => (
-                <option key={op} value={op}>
-                  {OP_LABEL[op]}
-                </option>
-              ))}
-            </select>
+            <Select value={draftMetric} onValueChange={(v) => setDraftMetric(v as MetricColumnKey)}>
+              <SelectTrigger size="sm" aria-label="Metric" className="min-w-0 flex-1 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {METRIC_COLUMN_KEYS.map((k) => (
+                  <SelectItem key={k} value={k} className="text-xs">
+                    {METRIC_META[k].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={draftOp} onValueChange={(v) => setDraftOp(v as MetricFilterOp)}>
+              <SelectTrigger size="sm" aria-label="Comparison" className="w-[118px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {METRIC_FILTER_OPS.map((op) => (
+                  <SelectItem key={op} value={op} className="text-xs">
+                    {OP_LABEL[op]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex items-center gap-1.5">
             <div className="relative flex-1">

@@ -57,7 +57,7 @@ export function ErrorReport({ errors, warnings }: Props) {
       return <FixLink href="/library/new">Register</FixLink>;
     }
     if (g.code === "E061" && canCreateCampaign) {
-      return <FixLink href="/campaigns/new">Create campaign</FixLink>;
+      return <FixLink href="/campaigns?new=1">Add campaign</FixLink>;
     }
     // The campaign exists, this ad set doesn't: straight to that campaign,
     // with "Add ad set" open on the missing name (2026-11).

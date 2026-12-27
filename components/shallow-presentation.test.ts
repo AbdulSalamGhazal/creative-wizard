@@ -29,7 +29,7 @@ describe("shallow sort and column writes", () => {
   it("Library: the header and the Sort menu write the sort shallowly; table and grid re-sort", () => {
     expect(code("components/creative/creative-table.tsx")).toMatch(/writeLibrarySort\(/);
     expect(code("components/creative/creative-table.tsx")).not.toMatch(/router\.replace\(/);
-    expect(code("components/creative/library-filter-bar.tsx")).toMatch(/setSort = \(s: CreativeSort\) => writeLibrarySort\(s\)/);
+    expect(code("components/creative/library-sort.tsx")).toMatch(/setSort = \(s: CreativeSort\) => writeLibrarySort\(s\)/);
     expect(code("components/creative/creative-grid.tsx")).toMatch(/useLibrarySort\(/);
     expect(code("db/queries/creatives.ts")).toMatch(/sortCreativeRows\(mapped, filters\.sort\)/);
   });
