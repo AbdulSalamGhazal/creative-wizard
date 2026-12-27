@@ -104,10 +104,26 @@ async function livePaths(
   return out;
 }
 
-export async function listAuditEvents(
-  filters: AuditFeedFilters = {},
+/** One page of the log, newest first. */
+export async function listAuditEvents(filters: AuditFeedFilters = {}): Promise<AuditFeedRow[]> {
+  return readEvents(filters, Math.min(Math.max(filters.limit ?? 100, 1), 500));
+}
+
+/** The most lines one CSV holds. */
+export const AUDIT_EXPORT_CAP = 10_000;
+
+/** Every line of the filtered log for the CSV; one past the cap says there were more. */
+export async function auditEventsForExport(
+  filters: Omit<AuditFeedFilters, "limit" | "beforeId">,
 ): Promise<AuditFeedRow[]> {
-  const limit = Math.min(Math.max(filters.limit ?? 100, 1), 500);
+  return readEvents(filters, AUDIT_EXPORT_CAP + 1, false);
+}
+
+async function readEvents(
+  filters: AuditFeedFilters,
+  limit: number,
+  withPaths = true,
+): Promise<AuditFeedRow[]> {
   const acct = await getActiveAccountId();
   const conds = scopeConds(acct, filters);
   if (filters.category) conds.push(eq(auditEvents.entityType, filters.category));
@@ -136,7 +152,7 @@ export async function listAuditEvents(
     .orderBy(desc(auditEvents.id))
     .limit(limit);
 
-  const paths = await livePaths(acct, rows);
+  const paths = withPaths ? await livePaths(acct, rows) : new Map<string, string>();
 
   return rows.map((r) => ({
     id: r.id,
@@ -173,6 +189,40 @@ export async function auditCategoryCounts(
     .from(auditEvents)
     .where(and(...scopeConds(acct, scope)))
     .groupBy(auditEvents.entityType);
+}
+
+/** Signed in and failed, and how many people did something else, under the same person, days and search. */
+export async function auditTotals(
+  scope: AuditScope = {},
+): Promise<{ people: number; signedIn: number; failed: number }> {
+  const acct = await getActiveAccountId();
+  const [row] = await db
+    .select({
+      people: sql<number>`count(DISTINCT ${auditEvents.actorUserId}) FILTER (WHERE ${notInArray(auditEvents.action, ROUTINE_AUTH)})::int`,
+      signedIn: sql<number>`count(*) FILTER (WHERE ${auditEvents.action} = 'auth.signin')::int`,
+      failed: sql<number>`count(*) FILTER (WHERE ${auditEvents.action} = 'auth.signin_failed')::int`,
+    })
+    .from(auditEvents)
+    .where(and(...scopeConds(acct, scope)));
+  return row ?? { people: 0, signedIn: 0, failed: 0 };
+}
+
+/** Lines per person as the list would show them, most first; whoever is chosen, everyone stays listed. */
+export async function auditPersonCounts(
+  filters: Pick<AuditFeedFilters, "range" | "q" | "category"> = {},
+): Promise<Array<{ id: string; name: string; email: string; avatarUrl: string | null; count: number }>> {
+  const acct = await getActiveAccountId();
+  const conds = scopeConds(acct, { range: filters.range, q: filters.q });
+  if (filters.category) conds.push(eq(auditEvents.entityType, filters.category));
+  if (filters.category !== "auth") conds.push(notInArray(auditEvents.action, ROUTINE_AUTH));
+  const count = sql<number>`count(*)::int`;
+  return db
+    .select({ id: users.id, name: users.name, email: users.email, avatarUrl: users.avatarUrl, count })
+    .from(auditEvents)
+    .innerJoin(users, eq(users.id, auditEvents.actorUserId))
+    .where(and(...conds))
+    .groupBy(users.id)
+    .orderBy(desc(count), asc(users.name));
 }
 
 /** Everyone with a line in this brand's log, people who left included. */

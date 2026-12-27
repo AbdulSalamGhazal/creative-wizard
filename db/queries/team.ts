@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   comments,
@@ -18,9 +18,9 @@ import type { MemberFootprint } from "@/lib/team-member";
  * tenant table — a person spans brands — so nothing here is account-scoped;
  * brand MEMBERSHIP is exactly what is being read.
  *
- * Since D4 (2026-11-06) every read here excludes REMOVED members: a removed
- * row exists only so history keeps its names, and no Team surface or action
- * may find it again (its email is free for a new invite, which gets a new
+ * Since D4 (2026-11-06) every read here but `listRemovedMembers` excludes
+ * REMOVED members: a removed row exists only so history keeps its names, the
+ * Removed tab only shows it, and no action may find it again (its email is free for a new invite, which gets a new
  * row). Deactivated members are returned — they are still on the team.
  */
 
@@ -62,6 +62,7 @@ export async function memberAccess(
   | (MemberAccess & {
       email: string;
       name: string;
+      jobTitle: string | null;
       deactivatedAt: Date | null;
       avatarUrl: string | null;
     })
@@ -71,6 +72,7 @@ export async function memberAccess(
     .select({
       email: users.email,
       name: users.name,
+      jobTitle: users.jobTitle,
       role: users.role,
       permissions: users.permissions,
       allAccounts: users.allAccounts,
@@ -84,6 +86,7 @@ export async function memberAccess(
   return {
     email: row.email,
     name: row.name,
+    jobTitle: row.jobTitle,
     role: row.role as RoleTier,
     permissions: row.permissions ?? null,
     allAccounts: row.allAccounts,
@@ -104,6 +107,7 @@ export async function listTeamWithMemberships() {
         id: users.id,
         email: users.email,
         name: users.name,
+        jobTitle: users.jobTitle,
         role: users.role,
         permissions: users.permissions,
         allAccounts: users.allAccounts,
@@ -126,6 +130,23 @@ export async function listTeamWithMemberships() {
     else byUser.set(m.userId, [m.accountId]);
   }
   return team.map((u) => ({ ...u, accountIds: byUser.get(u.id) ?? [] }));
+}
+
+/** Everyone removed from the team, latest first: the Removed tab, read only. */
+export async function listRemovedMembers() {
+  return db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      jobTitle: users.jobTitle,
+      avatarUrl: users.avatarUrl,
+      removedAt: users.removedAt,
+      lastSignInAt: users.lastSignInAt,
+    })
+    .from(users)
+    .where(isNotNull(users.removedAt))
+    .orderBy(desc(users.removedAt));
 }
 
 /**

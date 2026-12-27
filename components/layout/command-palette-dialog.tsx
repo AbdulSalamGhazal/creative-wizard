@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { useRouter } from "@/lib/brand-nav";
+import { useMemo, useRef } from "react";
+import { brandHref, useRouter } from "@/lib/brand-nav";
 import {
   Bell,
   Bookmark,
@@ -215,8 +215,19 @@ export function CommandPaletteDialog({
   const [, startNav] = useNavTransition();
   const PAGES = usePages(granted);
 
+  // cmdk's onSelect carries no event, so the key that led to it is noted on
+  // the way down: ⌘↵ and ⌘-click (Ctrl on Windows) open a new tab.
+  const newTab = useRef(false);
+  const note = (e: { metaKey: boolean; ctrlKey: boolean }) => {
+    newTab.current = e.metaKey || e.ctrlKey;
+  };
+
   const go = (href: string) => {
     onOpenChange(false);
+    if (newTab.current) {
+      window.open(brandHref(href), "_blank", "noopener");
+      return;
+    }
     // Through the nav transition so the global progress bar shows — jumping
     // from the palette is exactly when you can't tell whether it registered.
     startNav(() => router.push(href));
@@ -224,6 +235,7 @@ export function CommandPaletteDialog({
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} className={PALETTE_LOOK}>
+      <div className="contents" onKeyDownCapture={note} onClickCapture={note}>
       <CommandInput placeholder="Jump to a page, creative, campaign or ad set…" />
       <CommandList className="max-h-[min(26rem,60dvh)] py-1">
         <CommandEmpty>No matches.</CommandEmpty>
@@ -359,8 +371,13 @@ export function CommandPaletteDialog({
           <Kbd>↵</Kbd> open
         </span>
         <span className="flex items-center gap-1.5">
+          <Kbd>⌘</Kbd>
+          <Kbd>↵</Kbd> new tab
+        </span>
+        <span className="ml-auto flex items-center gap-1.5">
           <Kbd>esc</Kbd> close
         </span>
+      </div>
       </div>
     </CommandDialog>
   );

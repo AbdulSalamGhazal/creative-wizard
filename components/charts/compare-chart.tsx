@@ -271,7 +271,7 @@ export function CompareChart({
                   {areaFills(fillId, shownSides.map((c) => colorById.get(c.id) ?? seriesColor(0)))}
                   {shownSides.map((c, i) => (
                     <Area
-                      fill={areaFill(fillId, i, shownSides.length)}
+                      fill={areaFill(fillId, i)}
                       key={c.id}
                       type="monotone"
                       dataKey={c.id}

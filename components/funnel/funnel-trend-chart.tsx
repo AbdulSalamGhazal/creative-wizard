@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import {
   CartesianGrid,
   Line,
-  LineChart,
+  Area,
+  ComposedChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -12,6 +13,7 @@ import {
 } from "recharts";
 import { pct, pct1, monthDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { areaFill, areaFills, useFillId } from "@/components/charts/area-fill";
 import { SeriesLegend } from "@/components/charts/series-legend";
 import { ChartHeader, ChartShell, ExpandButton, SmoothToggle, plotClass } from "@/components/charts/chart-shell";
 import { smoothColumns } from "@/lib/chart-smooth";
@@ -58,6 +60,7 @@ export function FunnelTrendChart({
   );
   const [compare, setCompare] = useState(false);
   const [smooth, setSmooth] = useState(false);
+  const fillId = useFillId();
 
   const data = useMemo<Row[]>(
     () =>
@@ -132,7 +135,7 @@ export function FunnelTrendChart({
 
   const chart = (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart accessibilityLayer data={displayData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+      <ComposedChart accessibilityLayer data={displayData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
         <XAxis
           dataKey="date"
@@ -152,8 +155,10 @@ export function FunnelTrendChart({
           width={44}
         />
         <Tooltip cursor={CHART_CURSOR} content={<FunnelTip visible={visible} compare={compare} />} />
-        {visible.map((m) => (
-          <Line
+        {areaFills(fillId, visible.map((m) => m.color))}
+        {visible.map((m, i) => (
+          <Area
+            fill={areaFill(fillId, i)}
             key={m.key}
             type="monotone"
             dataKey={m.key}
@@ -180,7 +185,7 @@ export function FunnelTrendChart({
               isAnimationActive={false}
             />
           ))}
-      </LineChart>
+      </ComposedChart>
     </ResponsiveContainer>
   );
 

@@ -29,7 +29,7 @@ interface Props {
  * The logo and the brand switcher live in the menu, and move up here below
  * `lg`, where the menu is the bottom tab bar.
  *
- * It stays exactly `h-14`: filter bars and the comment dock stick under it.
+ * Its height is `--header` (globals.css): filter bars and the comment dock stick under it.
  * The module's page row on a phone sits BELOW it and scrolls away with the
  * page, for the same reason.
  */
@@ -43,7 +43,7 @@ export function TopBar({ user, accounts, activeAccountId, granted, toastScope }:
           aria-hidden
           className="absolute inset-0 -z-10 bg-background/60 backdrop-blur-xl backdrop-saturate-150"
         />
-        <div className="mx-auto flex h-14 max-w-[89rem] items-center gap-2 px-[var(--gutter)] sm:gap-3">
+        <div className="mx-auto flex h-[var(--header)] max-w-[89rem] items-center gap-2 px-[var(--gutter)] sm:gap-3">
           <LogoMark className="h-8 w-8 lg:hidden" />
           <div aria-hidden className="h-6 w-px shrink-0 bg-line-2 lg:hidden" />
           <div className="min-w-0 flex-1">

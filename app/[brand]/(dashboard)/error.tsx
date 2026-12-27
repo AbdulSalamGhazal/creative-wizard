@@ -7,7 +7,7 @@ import { Loader2, RotateCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { panelClass } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
-import { looksLikeDbError } from "@/lib/error-copy";
+import { isRedactedServerError, looksLikeDbError } from "@/lib/error-copy";
 
 /**
  * Dashboard route error boundary. Catches unexpected render/data errors in any
@@ -40,24 +40,25 @@ export default function DashboardError({
     console.error("Dashboard error:", error);
   }, [error]);
 
-  // A reachability/connection failure (e.g. the database being briefly down)
-  // gets calmer, recoverable copy than a genuine bug.
+  // The approved wording (22-states.html) is for a page whose data didn't
+  // arrive, which in production is any server error: its message is redacted.
+  // Only a crash in the browser itself says something else.
   // One heuristic with the global boundary (lib/error-copy, R-039).
-  const looksLikeDb = looksLikeDbError(error?.message);
+  const calm = looksLikeDbError(error?.message) || isRedactedServerError(error ?? {});
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
       <div className={cn(panelClass(), "w-full max-w-lg py-10 text-center sm:py-12")}>
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-module-soft-2 text-module-ink">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-warn/15 text-warn">
           <TriangleAlert className="h-6 w-6" aria-hidden />
         </div>
         <h1 className="font-display text-2xl leading-tight">
-          {looksLikeDb ? "Temporarily unavailable" : "Something went wrong"}
+          {calm ? "Temporarily unavailable" : "Something went wrong"}
         </h1>
         <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-2">
-          {looksLikeDb
-            ? "We couldn’t reach the data. The database didn’t respond just now — this is usually a brief blip. Give it a moment, then try again."
-            : "We hit an unexpected error loading this page. You can try again, or head back to the overview."}
+          {calm
+            ? "We could not reach the data just now. Nothing was lost."
+            : "We hit an unexpected error loading this page. You can try again, or go to Home."}
         </p>
         {error?.digest && (
           <p className="mt-2 font-mono text-xs text-ink-2">ref: {error.digest}</p>

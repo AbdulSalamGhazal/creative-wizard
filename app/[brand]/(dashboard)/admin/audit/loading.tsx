@@ -3,14 +3,13 @@ import { FilterBarSkeleton, HeaderSkeleton } from "@/components/layout/page-skel
 import { panelClass } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Header, filter bar, then the feed card with the categories beside it — or,
- *  on a narrow page, as one row of pills above it. */
+/** Header, filter bar, the category pills, then the feed card with its three cards beside it. */
 export default function AuditLoading() {
   return (
     <PageShell>
       <HeaderSkeleton subtitle />
       <FilterBarSkeleton />
-      <div className="flex gap-1.5 overflow-hidden @5xl/main:hidden">
+      <div className="flex gap-1.5 overflow-hidden">
         {["w-12", "w-28", "w-24", "w-28", "w-24", "w-24"].map((w, i) => (
           <Skeleton key={i} className={`h-9 shrink-0 rounded-full ${w}`} />
         ))}
@@ -33,13 +32,17 @@ export default function AuditLoading() {
             ))}
           </div>
         </div>
-        <div className={`${panelClass()} hidden self-start @5xl/main:block`}>
-          <Skeleton className="h-4 w-24" />
-          <div className="mt-4 space-y-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-6 w-full" />
-            ))}
-          </div>
+        <div className="grid content-start gap-4 @2xl/main:max-@5xl/main:grid-cols-3">
+          {[5, 4, 2].map((lines) => (
+            <div key={lines} className={panelClass()}>
+              <Skeleton className="h-4 w-24" />
+              <div className="mt-4 space-y-4">
+                {Array.from({ length: lines }).map((_, i) => (
+                  <Skeleton key={i} className="h-6 w-full" />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </PageShell>

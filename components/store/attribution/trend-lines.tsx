@@ -156,7 +156,7 @@ export function TrendLines({
                   {areaFills(fillId, visible.map((s) => s.color))}
                   {visible.map((s, i) => (
                     <Area
-                      fill={areaFill(fillId, i, visible.length)}
+                      fill={areaFill(fillId, i)}
                       connectNulls={false}
                       key={s.key}
                       type="monotone"

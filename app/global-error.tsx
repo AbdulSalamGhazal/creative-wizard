@@ -15,7 +15,7 @@ import { isRedactedServerError, looksLikeDbError } from "@/lib/error-copy";
  * (seen 2026-10-31 on a local CONNECT_TIMEOUT: the database was back, the
  * button stayed dead), and the document this replaced has nothing to keep.
  *
- * R-039 (2026-11-07): the calm "couldn't reach the data" copy the dashboard
+ * R-039 (2026-11-07): the calm "Temporarily unavailable" copy the dashboard
  * boundary has was unreachable for the commonest outage, which fails HERE —
  * so this uses the same heuristic, and takes a redacted production server
  * error as a data blip too. And it follows the
@@ -72,11 +72,11 @@ export default function GlobalError({
         <style dangerouslySetInnerHTML={{ __html: STYLE }} />
         <div style={{ textAlign: "center", maxWidth: 420, padding: 24 }}>
           <h1 style={{ fontSize: 28, margin: 0 }}>
-            {calm ? "We couldn’t reach the data" : "Something went wrong"}
+            {calm ? "Temporarily unavailable" : "Something went wrong"}
           </h1>
           <p style={{ color: "var(--ink2)", fontSize: 14, marginTop: 8 }}>
             {calm
-              ? "The database didn’t respond just now — this is usually a brief blip. Give it a moment, then try again."
+              ? "We could not reach the data just now. Nothing was lost."
               : "The app hit an unexpected error. Please try again."}
           </p>
           {error?.digest && (

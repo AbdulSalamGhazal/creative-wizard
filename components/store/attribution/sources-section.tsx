@@ -336,7 +336,7 @@ export function SourcesSection({
   };
 
   return (
-    <section id="sources" className="scroll-mt-28 space-y-4">
+    <section id="sources" className="scroll-mt-32 space-y-4">
       <div className="space-y-2">
         <DataTable
           heading={

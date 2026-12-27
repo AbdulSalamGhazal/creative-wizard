@@ -24,6 +24,7 @@ import {
 } from "@/lib/home";
 import { OFF_PLAN_MIN_DAYS, type HomeFacts, type HomeFactsWanted, type OrderRhythm } from "@/lib/home-attention";
 import { assessFatigue, worstDrop } from "@/lib/launch-fatigue";
+import type { ResultsModel } from "@/price-structure/actual/results";
 
 /**
  * Home (2026-12-25) reads other pages' numbers through their own queries, for
@@ -68,12 +69,20 @@ export interface HomeCml {
   planPct: number | null;
   sar: number | null;
   planSar: number | null;
+  /** Where each riyal of net revenue went, as shares of it; null while CML is withheld. */
+  split: { cogs: number; ads: number; extra: number; cml: number } | null;
   /** Why there is no CML yet: something sold has no cost, or an order lists no products. */
   withheld: "cost" | "products" | null;
   /** Days left out because their ads aren't uploaded. */
   missingAds: number;
   /** Null = not in yet. */
   yesterdayPct: number | null;
+}
+
+/** Pricing's own four shares, or nothing: a bar with a part missing would lie. */
+function splitOf(f: ResultsModel["figures"]): HomeCml["split"] {
+  const [cogs, ads, extra, cml] = [f.cogsPct.value, f.adPct.value, f.extraPct.value, f.cmlPct.value];
+  return cogs === null || ads === null || extra === null || cml === null ? null : { cogs, ads, extra, cml };
 }
 
 /** Null without a live pricing setup. */
@@ -92,6 +101,7 @@ export async function homeCml(brand: string, range: DateRangeValue, today: strin
     planPct: f.cmlPct.plan,
     sar: f.cml.value,
     planSar: f.cml.plan,
+    split: splitOf(f),
     withheld: withheld && (withheld.units > 0 ? "cost" : "products"),
     missingAds: missingAds.length,
     yesterdayPct: day?.complete && day.adsUploaded && day.netRevenue > 0 ? day.cml / day.netRevenue : null,

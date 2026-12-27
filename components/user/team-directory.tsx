@@ -1,30 +1,43 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
-import { UserPlus, Users } from "lucide-react";
+import { ChevronDown, Shield, Store, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { panelClass } from "@/components/ui/panel";
-import { FilterSearch } from "@/components/filters/filter-pill";
+import { FilterPill, FilterSearch, pillClass } from "@/components/filters/filter-pill";
 import { PageHeader } from "@/components/layout/page-header";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { DisabledReason } from "@/components/ui/disabled-reason";
+import {
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { MEMBER_GRID, MemberRow } from "@/components/user/member-row";
+import { MEMBER_GRID, MemberRow, RemovedRow } from "@/components/user/member-row";
 import { MemberDrawer } from "@/components/user/member-drawer";
-import { InviteMemberDialog } from "@/components/user/invite-member-dialog";
+import { INVITE_NAME_ID, InvitePanel } from "@/components/user/invite-panel";
 import { AdminSetPasswordDialog } from "@/components/user/admin-set-password-dialog";
 import { DeactivateMemberDialog } from "@/components/user/deactivate-member-dialog";
 import { EndSessionsDialog } from "@/components/user/end-sessions-dialog";
 import { RemoveMemberDialog } from "@/components/user/remove-member-dialog";
-import type { BrandOption } from "@/components/user/user-brands-section";
+import type { BrandOption } from "@/components/user/brand-fields";
 import { setUserStatus } from "@/app/actions/user";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import { cn } from "@/lib/utils";
-import { holdsBrand, type ManagerScope } from "@/lib/team-guard";
-import type { MemberDialog, TeamMember } from "@/lib/team-member";
+import type { ManagerScope } from "@/lib/team-guard";
+import type { MemberDialog, RemovedMember, TeamMember } from "@/lib/team-member";
+import { memberStatus, type MemberStatus } from "@/lib/team-lifecycle";
+import { PRESET_LABEL, presetOf, type AccessPreset } from "@/lib/team-presets";
 
-type StatusFilter = "all" | "active" | "deactivated";
+const TABS: readonly { value: MemberStatus; label: string; empty: string }[] = [
+  { value: "active", label: "Active", empty: "Nobody on the team yet." },
+  { value: "deactivated", label: "Deactivated", empty: "Nobody is deactivated." },
+  { value: "removed", label: "Removed", empty: "Nobody has been removed." },
+];
+
+const statusOf = (m: TeamMember) => memberStatus({ deactivatedAt: m.deactivatedAt, removedAt: null });
 
 /** The `?member=` param — a shallow presentation param (history API, no render). */
 const MEMBER_PARAM = "member";
@@ -37,8 +50,9 @@ function writeMemberParam(id: string | null) {
 }
 
 /**
- * The Team page's client half (D4, 2026-11-06): search, the status filter,
- * one row per member, the drawer a row opens, and the dialogs — each
+ * The Team page's client half (D4, 2026-11-06): search, the status tabs with
+ * their counts, the role and brand filters, one row per member, the invite
+ * panel, the drawer a row opens, and the dialogs — each
  * rendered ONCE here and opened by a row's menu or by the drawer, so the two
  * entry points share one state machine. The open drawer is mirrored into
  * `?member=<id>` so a reload or a shared link lands on the same person;
@@ -49,6 +63,7 @@ function writeMemberParam(id: string | null) {
  */
 export function TeamDirectory({
   members,
+  removed,
   meId,
   brands,
   scope,
@@ -58,6 +73,8 @@ export function TeamDirectory({
   infoLabel,
 }: {
   members: TeamMember[];
+  /** Removed from the team: shown on their own tab, read only. */
+  removed: RemovedMember[];
   meId: string;
   brands: BrandOption[];
   scope: ManagerScope;
@@ -69,9 +86,14 @@ export function TeamDirectory({
   infoLabel: string;
 }) {
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("all");
+  const [status, setStatus] = useState<MemberStatus>(() => {
+    // A deep link to a deactivated member lands on the list they are in.
+    const linked = members.find((m) => m.id === initialMemberId);
+    return linked ? statusOf(linked) : "active";
+  });
+  const [role, setRole] = useState<AccessPreset | "all">("all");
+  const [brandId, setBrandId] = useState("all");
   const [openId, setOpenId] = useState<string | null>(initialMemberId);
-  const [inviteOpen, setInviteOpen] = useState(false);
   const [dialog, setDialog] = useState<{ kind: MemberDialog; member: TeamMember } | null>(null);
   const [, startTransition] = useTransition();
 
@@ -98,31 +120,49 @@ export function TeamDirectory({
     writeMemberParam(null);
   }, []);
 
-  const counts = useMemo(() => {
-    const deactivated = members.filter((m) => m.deactivatedAt !== null).length;
-    return { all: members.length, active: members.length - deactivated, deactivated };
-  }, [members]);
+  const q = query.trim().toLowerCase();
+  const found = useMemo(() => {
+    const hit = (m: { name: string; email: string; jobTitle: string | null }) =>
+      !q || [m.name, m.email, m.jobTitle ?? ""].some((v) => v.toLowerCase().includes(q));
+    const fits = (m: TeamMember) =>
+      (role === "all" || presetOf(m.role, m.permissions) === role) &&
+      (brandId === "all" ||
+        m.role === "admin" ||
+        m.allAccounts ||
+        m.accountIds.includes(brandId));
+    const on = members
+      .filter((m) => hit(m) && fits(m))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return {
+      active: on.filter((m) => statusOf(m) === "active"),
+      deactivated: on.filter((m) => statusOf(m) === "deactivated"),
+      removed: removed.filter(hit),
+    };
+  }, [members, removed, q, role, brandId]);
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return members
-      .filter((m) =>
-        status === "all" ? true : status === "active" ? !m.deactivatedAt : !!m.deactivatedAt,
-      )
-      .filter((m) => !q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q))
-      // Active first, then by name — a deactivated member sits at the bottom.
-      .sort((a, b) => {
-        const da = a.deactivatedAt ? 1 : 0;
-        const db = b.deactivatedAt ? 1 : 0;
-        return da - db || a.name.localeCompare(b.name);
-      });
-  }, [members, query, status]);
+  const counts: Record<MemberStatus, number> = {
+    active: members.filter((m) => statusOf(m) === "active").length,
+    deactivated: members.filter((m) => statusOf(m) === "deactivated").length,
+    removed: removed.length,
+  };
+  const onRemoved = status === "removed";
+  const filtered = !onRemoved && (role !== "all" || brandId !== "all");
+  const clear = () => {
+    setQuery("");
+    setRole("all");
+    setBrandId("all");
+  };
+  // Someone searched for who isn't on this tab is one press away on theirs.
+  const elsewhere = q ? TABS.filter((t) => t.value !== status && found[t.value].length > 0) : [];
 
-  // An invite can only hand out brands the manager belongs to.
-  const grantableBrands = useMemo(
-    () => brands.filter((b) => holdsBrand(scope, b.id)),
-    [brands, scope],
-  );
+  function goToInvite() {
+    const field = document.getElementById(INVITE_NAME_ID);
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document
+      .getElementById("invite")
+      ?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+    field?.focus({ preventScroll: true });
+  }
 
   const onDialog = useCallback((kind: MemberDialog, member: TeamMember) => {
     if (kind === "reactivate") {
@@ -144,17 +184,6 @@ export function TeamDirectory({
     if (!o) setDialog(null);
   };
 
-  const statusOptions = [
-    { value: "all" as const, label: `All · ${counts.all}` },
-    { value: "active" as const, label: `Active · ${counts.active}` },
-    {
-      value: "deactivated" as const,
-      label: `Deactivated · ${counts.deactivated}`,
-      disabled: counts.deactivated === 0,
-      title: counts.deactivated === 0 ? "Nobody is deactivated." : undefined,
-    },
-  ];
-
   return (
     <>
       <PageHeader
@@ -164,7 +193,7 @@ export function TeamDirectory({
         info={info}
         infoLabel={infoLabel}
         rightSlot={
-          <Button type="button" onClick={() => setInviteOpen(true)}>
+          <Button type="button" onClick={goToInvite}>
             <UserPlus />
             Invite
           </Button>
@@ -172,45 +201,71 @@ export function TeamDirectory({
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <FilterSearch value={query} onChange={setQuery} placeholder="Name or email" />
-        <SegmentedControl
-          options={statusOptions}
-          value={status}
-          onChange={setStatus}
-          ariaLabel="Member status"
+        <FilterSearch value={query} onChange={setQuery} placeholder="Name, email or job title" />
+        <div role="group" aria-label="Member status" className="flex flex-wrap gap-1.5">
+          {TABS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              aria-pressed={status === t.value}
+              onClick={() => setStatus(t.value)}
+              className={pillClass(status === t.value)}
+            >
+              {t.label}
+              <span className="text-xs tabular-nums">{counts[t.value]}</span>
+            </button>
+          ))}
+        </div>
+        <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
+        <ChoicePill
+          icon={Shield}
+          label="Role"
+          value={role}
+          options={Object.entries(PRESET_LABEL).map(([value, label]) => ({ value, label }))}
+          onChange={(v) => setRole(v as AccessPreset | "all")}
+          disabled={onRemoved}
+          reason="Removing someone takes their role away, so there is none to filter by."
+        />
+        <ChoicePill
+          icon={Store}
+          label="Brand"
+          value={brandId}
+          options={brands.map((b) => ({ value: b.id, label: b.name }))}
+          onChange={setBrandId}
+          disabled={onRemoved}
+          reason="Removing someone takes their brands away, so there are none to filter by."
         />
       </div>
 
-      {shown.length === 0 ? (
+      {found[status].length === 0 ? (
         <EmptyState
           icon={<Users className="h-5 w-5" />}
           title={
-            query.trim()
-              ? `Nobody matches “${query.trim()}”.`
-              : status === "deactivated"
-                ? "Nobody is deactivated."
-                : "Nobody on the team yet."
+            q
+              ? `Nobody here matches “${query.trim()}”.`
+              : filtered
+                ? "Nobody has this role in this brand."
+                : (TABS.find((t) => t.value === status)?.empty ?? "")
           }
-          hint={query.trim() ? "Try a shorter name, or the start of an email." : undefined}
           action={
-            query.trim() || status !== "all" ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setQuery("");
-                  setStatus("all");
-                }}
-              >
-                Show everyone
-              </Button>
-            ) : (
-              <Button type="button" size="sm" onClick={() => setInviteOpen(true)}>
-                <UserPlus className="h-3.5 w-3.5" />
-                Invite a member
-              </Button>
-            )
+            q || filtered ? (
+              <div className="flex flex-wrap justify-center gap-2">
+                {elsewhere.map((t) => (
+                  <Button
+                    key={t.value}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setStatus(t.value)}
+                  >
+                    {found[t.value].length} in {t.label}
+                  </Button>
+                ))}
+                <Button type="button" variant="outline" size="sm" onClick={clear}>
+                  Clear
+                </Button>
+              </div>
+            ) : undefined
           }
           size="sm"
         />
@@ -219,25 +274,31 @@ export function TeamDirectory({
           {/* Column captions for the eye; each fact reads on its own in a row. */}
           <div aria-hidden className={cn(MEMBER_GRID, "mx-2 px-3 py-2.5 text-label text-ink-2")}>
             <span>Member</span>
-            <span className="hidden @xl/main:block">Role</span>
-            <span className="hidden @3xl/main:block">Brands</span>
+            <span className="hidden @xl/main:block">{onRemoved ? "" : "Role"}</span>
+            <span className="hidden @3xl/main:block">{onRemoved ? "Removed on" : "Brands"}</span>
             <span className="hidden @3xl/main:block">Last sign-in</span>
           </div>
           <ul className="px-2 pb-2">
-            {shown.map((m) => (
-              <MemberRow
-                key={m.id}
-                member={m}
-                isSelf={m.id === meId}
-                brands={brands}
-                scope={scope}
-                onOpen={open}
-                onDialog={onDialog}
-              />
-            ))}
+            {status === "removed"
+              ? found.removed.map((m) => <RemovedRow key={m.id} member={m} />)
+              : found[status].map((m) => (
+                  <MemberRow
+                    key={m.id}
+                    member={m}
+                    isSelf={m.id === meId}
+                    brands={brands}
+                    scope={scope}
+                    onOpen={open}
+                    onDialog={onDialog}
+                  />
+                ))}
           </ul>
         </div>
       )}
+
+      <div id="invite" className="scroll-mt-[calc(var(--header)+1rem)]">
+        <InvitePanel brands={brands} scope={scope} onOpenMember={open} />
+      </div>
 
       <MemberDrawer
         member={openMember}
@@ -248,15 +309,6 @@ export function TeamDirectory({
         onDialog={onDialog}
       />
 
-      <InviteMemberDialog
-        brands={grantableBrands}
-        scope={scope}
-        open={inviteOpen}
-        onOpenChange={setInviteOpen}
-        onInvited={(id) => {
-          if (id) open(id);
-        }}
-      />
       <AdminSetPasswordDialog
         member={dialog?.member ?? null}
         open={dialogOpen("password")}
@@ -281,5 +333,58 @@ export function TeamDirectory({
         }}
       />
     </>
+  );
+}
+
+/** One of a few, or all: a filter over the list already here, nothing remembered. */
+function ChoicePill({
+  icon,
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+  reason,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+  disabled: boolean;
+  reason: string;
+}) {
+  const Icon = icon;
+  if (disabled) {
+    return (
+      <DisabledReason disabled reason={reason}>
+        <button type="button" disabled className={pillClass(false, "opacity-60")}>
+          <Icon className="h-3.5 w-3.5" />
+          {label}
+          <ChevronDown className="h-3 w-3 opacity-60" />
+        </button>
+      </DisabledReason>
+    );
+  }
+  return (
+    <FilterPill
+      icon={Icon}
+      label={label}
+      value={options.find((o) => o.value === value)?.label ?? "all"}
+      active={value !== "all"}
+    >
+      {() => (
+        <DropdownMenuContent align="start" className="max-h-80 w-52">
+          <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
+            <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
+            {options.map((o) => (
+              <DropdownMenuRadioItem key={o.value} value={o.value}>
+                <bdi className="truncate">{o.label}</bdi>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      )}
+    </FilterPill>
   );
 }

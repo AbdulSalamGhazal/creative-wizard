@@ -35,6 +35,7 @@ import {
   roleEnum,
   storeFieldTypeEnum,
 } from "@/lib/enums";
+import { JOB_TITLE_MAX_LENGTH } from "@/lib/team-member";
 
 // The platform, creative-type and objective vocabularies live in lib/enums
 // (client-safe — W2-6), derived from lib/palette and lib/campaign, and are
@@ -79,6 +80,9 @@ export const users = pgTable(
    */
   email: varchar("email", { length: 255 }).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
+  /** What they do here ("Content creator"), set on the Team page. A label only:
+   *  no permission reads it. NULL = none. */
+  jobTitle: varchar("job_title", { length: JOB_TITLE_MAX_LENGTH }),
   /** bcrypt hash. Nullable so existing rows can be migrated lazily; sign-in
    *  rejects users with no hash and points them to ask an admin to set one. */
   passwordHash: text("password_hash"),

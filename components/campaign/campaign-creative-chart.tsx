@@ -307,7 +307,7 @@ export function CampaignCreativeChart({
         {areaFills(fillId, lineSpecs.map((c) => c.color))}
         {lineSpecs.map((c, i) => (
           <Area
-            fill={areaFill(fillId, i, lineSpecs.length)}
+            fill={areaFill(fillId, i)}
             key={c.creativeId}
             type="monotone"
             dataKey={c.creativeId}

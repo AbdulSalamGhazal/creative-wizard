@@ -23,6 +23,11 @@ so links and comment anchors keep resolving).
 
 ## Invariants
 
+- **One colour per part of a riyal, on every Pricing chart and table**
+  (`components/price-structure/palette.ts`). **One exception, decided by the
+  user on 2026-12-27: Home's CML card** draws its bar in its mockup's colours
+  (COGS grey, Ads violet, Extra costs amber, CML green). Home only; the
+  Pricing pages keep theirs.
 - **The engine is pure and is the contract.** `price-structure/engine/*` has
   no I/O, no React, no globals; the same functions run on the server and in
   the browser. The brief's §5 formulas and §11 acceptance numbers are its

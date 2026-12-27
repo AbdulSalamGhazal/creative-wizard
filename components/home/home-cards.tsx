@@ -18,6 +18,8 @@ export interface HomeCmlFigures {
   planPct: number | null;
   sar: number | null;
   planSar: number | null;
+  /** Shares of net revenue, worked out by Pricing; null while CML is withheld. */
+  split: { cogs: number; ads: number; extra: number; cml: number } | null;
   withheld: "cost" | "products" | null;
   missingAds: number;
   yesterdayPct: number | null;
@@ -200,10 +202,50 @@ function CmlCard({ link, figures: f, yesterday }: NonNullable<HomeCardsProps["cm
           )}
         </>
       )}
+      {f.split && <CmlSplit split={f.split} />}
       {f.missingAds > 0 && (
         <p className="mt-2 text-xs text-ink-2">{plural(f.missingAds, "day")} without ads left out</p>
       )}
     </MetricCard>
+  );
+}
+
+/** Home's own colours, as its mockup drew them (user, 2026-12-27): Pricing's pages keep theirs. */
+const SPLIT = [
+  { key: "cogs", label: "COGS", color: "var(--series-8)" },
+  { key: "ads", label: "Ads", color: "var(--m-ads)" },
+  { key: "extra", label: "Extra costs", color: "var(--series-6)" },
+  { key: "cml", label: "CML", color: "var(--m-pricing)" },
+] as const;
+
+/** Where each riyal went. A loss has no room in the bar: its share is told below it. */
+function CmlSplit({ split }: { split: NonNullable<HomeCmlFigures["split"]> }) {
+  const drawn = SPLIT.filter((p) => split[p.key] > 0);
+  const total = drawn.reduce((sum, p) => sum + split[p.key], 0);
+  return (
+    <div className="mt-3">
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+        {drawn.map((p) => (
+          <span
+            key={p.key}
+            className="min-w-0.5 rounded-xs"
+            title={`${p.label} ${pct1(split[p.key])}`}
+            style={{ width: `${(split[p.key] / total) * 100}%`, background: p.color }}
+          />
+        ))}
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2">
+        {SPLIT.map((p) => (
+          <li key={p.key} className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="size-2.5 rounded-xs" style={{ background: p.color }} aria-hidden />
+            {p.label}
+            <span className={cn("font-semibold tabular-nums", split[p.key] < 0 ? "text-neg" : "text-ink")}>
+              {pct1(split[p.key])}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

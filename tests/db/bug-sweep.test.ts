@@ -39,7 +39,7 @@ import { creatives, products, storeProducts, users } from "@/db/schema";
 import { restoreProduct } from "@/app/actions/product";
 import { createStoreProduct } from "@/app/actions/store-costs";
 import { updateCreativeNotes } from "@/app/actions/creative";
-import { updateUserAccess } from "@/app/actions/user";
+import { updateMember } from "@/app/actions/user";
 import { CREATIVE_1, CREATIVE_B, PRODUCT_B, resetAndSeed } from "./fixtures";
 
 beforeEach(async () => {
@@ -89,8 +89,8 @@ describe("the last admin survives two admins demoting each other at once", () =>
       .mockResolvedValueOnce(actorFor(ADMIN) as never)
       .mockResolvedValueOnce(actorFor(ADMIN_2) as never);
     const results = await Promise.all([
-      updateUserAccess({ userId: ADMIN_2, role: "editor", permissions: null }),
-      updateUserAccess({ userId: ADMIN, role: "editor", permissions: null }),
+      updateMember({ userId: ADMIN_2, access: { role: "editor", permissions: null } }),
+      updateMember({ userId: ADMIN, access: { role: "editor", permissions: null } }),
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.find((r) => !r.ok)?.error).toBe("Can't remove the last admin.");

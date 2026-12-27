@@ -45,11 +45,21 @@
   ads and orders never. Either way its admins are told about
   `DEFAULT_ROUTED_EVENTS`. What is still missing shows on Home
   (`BRAND_SETUP`), each line only to someone who can do it.
-- **The audit log opens without plain sign-ins and sign-outs (2026-12-25)**;
+- **The audit log opens on the last 7 days, today included (user,
+  2026-12-27)**: unlike the house "Last 7 days", which ends yesterday. "Whole
+  log" beside the dates is one click. `lib/audit-range.ts` holds both.
+- **It opens without plain sign-ins and sign-outs (2026-12-25)**;
   they are the "Sign-ins" category. A failed or throttled sign-in, a sign-out
   everywhere and a password change always show. Days are KSA days; three or
   more of the same thing in a row by one person are one line that opens
-  (`groupAudit`). A member's "What they did" is `?actor=<id>`.
+  (`groupAudit`). A member's "What they did" is `auditPersonHref`:
+  that person over the whole log.
+- **Each of the log's side cards ignores only the pick it makes
+  (2026-12-27):** the totals follow the dates, search and person but not the
+  category; By person follows the category but not the person. The first is titled after its dates ("These 7 days", "The whole log") and leaves
+  sign-ins out, which have their own card. **CSV** (`exportAuditLog`, the
+  page's own gate) sends exactly what the filters show, up to
+  `AUDIT_EXPORT_CAP` rows. The category list lives in `lib/audit-categories.ts`.
 - Permissions DERIVE from `PERMISSION_GROUPS`; every mutating action or route
   calls `requirePermission`. **UI gating is UX-only** — the server is the gate.
 - **A gated PAGE refuses in words, not with a crash (R-011, 2026-11-07).** It
@@ -140,7 +150,7 @@
   optional server-side (a tab from before it behaves as before; the rate
   still takes a bare number).
 - **The last admin is counted and demoted in ONE transaction (2026-10-31).**
-  `updateUserAccess` holds the admin rows `FOR UPDATE` while it counts them,
+  `updateMember` holds the admin rows `FOR UPDATE` while it counts them,
   so two admins demoting each other at once can't both see two admins and
   leave none (pinned in `tests/db/bug-sweep.test.ts`). Since D4 the count is
   of ACTIVE admins (`lockActiveAdminCount`, shared by demote, deactivate and
@@ -162,6 +172,25 @@
   "Former member" made the same choice). `auth()` — and so every cookie, MCP
   token and OAuth grant — reads a deactivated or removed row as GONE, in one
   filter in `loadUserRow`; never add a second place that decides this.
+- **A member is edited by ONE action, `updateMember` (2026-12-27).** The
+  drawer's name, job title, role, permissions and brands are one form with one
+  "Save changes": one transaction, one `user.update` audit entry whose
+  `from`/`to` hold only the parts that changed, and nothing at all when nothing
+  did. It asks `teamGuard` once per part it changes (`profile`, `access`,
+  `brands`), so one refused part refuses the whole save. The old
+  `user.permissions_update` / `user.brands_update` entries still read through
+  `LEGACY_AUDIT_LABELS`. Security and the lifecycle act at once and are never
+  part of the save. Leaving with unsaved edits is refused with a toast.
+- **Name and job title are the `profile` kind:** yours, or anyone's below admin
+  for a `users.manage` holder; only an admin renames an admin. `users.job_title`
+  (varchar 80, migration `member_job_title`) is a label and grants nothing.
+- **Removed people are listed, read-only (2026-12-27).** The Team page's Removed
+  tab reads `listRemovedMembers`: name, the email they had, the day, last
+  sign-in, and "What they did". No drawer and no way back in: invite them
+  again. The email there may since belong to someone else.
+- **Inviting is a panel on the Team page, `#invite` (2026-12-27),** with the
+  same role, permission and brand controls as the drawer; a Custom invite sends
+  its own `permissions` list and passes the same guard as an edit.
 - **Lifecycle writes run through the same guard (D4).** Three new
   `TeamChange` kinds: `status` (deactivate/reactivate) and `remove` follow the
   password rule below admin — only someone whose whole access is within the
@@ -246,8 +275,8 @@ as it stood before the restructure.*
   "No brand access" screen BEFORE any tenant query runs. `listAllAccounts()` is
   the UNFILTERED list (the Team admin, whose `users.manage` editor may grant any
   brand; the slug-uniqueness / grant-validation checks). Membership is managed on
-  the **Team** page (`updateUserBrands` / invite in `app/actions/user.ts`, audited
-  `user.brands_update`); `createAccount` auto-grants a restricted creator
+  the **Team** page (`updateMember` / `inviteUser` in `app/actions/user.ts`, audited
+  `user.update` / `user.invite`); `createAccount` auto-grants a restricted creator
   membership to the new brand in-transaction. `setActiveAccount`/`createAccount`/
   `renameAccount`/`setStatusWindow` (the last two now gated to an allowed brand)
   live in `app/actions/account.ts`. The upload validate→commit flow needs no
@@ -313,15 +342,9 @@ as it stood before the restructure.*
     `nav-items.ts` (per-item `perms`, shown if the user holds ANY). Never rely on
     hidden UI for security — the action/route check is the real gate.
   - **The unified Team page** (`/admin/users`, `users.manage`) is the ONE place
-    to add people and manage access — invite form on top, then one
-    `UserAccessCard` per member (`components/user/user-access-card.tsx`) that owns
-    role+permissions AND password reset. The card: preset selector (Admin/Editor/
-    Viewer/Custom) + group checkbox grids + a dirty Save/Discard bar +
-    `AdminSetPasswordButton`; admin cards render all-checked+disabled; you can't
-    edit your OWN access. `updateUserAccess` in `app/actions/user.ts` enforces the
-    guardrails (no self-edit, can't demote the last admin) and audits
-    `user.permissions_update` with before/after `{role, permissions}`. The invite
-    flow accepts `viewer` too. (`/admin/access` is a redirect stub → `/admin/users`;
+    to add people and manage access: a directory, a member drawer and the invite
+    panel. How it writes is above ("A member is edited by ONE action").
+    (`/admin/access` is a redirect stub → `/admin/users`;
     the old per-row `UserRoleSelect` + `updateUserRole` were removed — the card's
     preset selector supersedes them.)
 
@@ -478,6 +501,7 @@ What was built, and the judgment calls inside it:
   a write per page view; the honest fact is the sign-in, backfilled from
   the audit rows every sign-in already wrote.
 - **`lockActiveAdminCount`** replaced the inline count in `updateUserAccess`
+  (now `updateMember`)
   so demote, deactivate and remove share the one `FOR UPDATE` rule, now
   over active admins only.
 

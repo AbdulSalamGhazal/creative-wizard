@@ -32,6 +32,11 @@
   `lib/home.ts`). A new figure there comes from the page that owns it, and
   links to it. "This month so far" is judged as Budget judges the whole month;
   the dates live in the URL only, never in the saved range.
+  - **The CML card's bar splits net revenue into COGS · Ads · Extra costs ·
+    CML (2026-12-27)** in the mockup's colours (COGS grey, Ads violet, Extra amber, CML
+    green: `price-structure.md`), from `HomeCml.split`: Pricing's own
+    four shares. While CML is withheld there is no bar and the card says why; a
+    part missing would draw a lie. A loss has no CML piece, only its red figure.
   - **A part nobody uploaded is "—", never 0** (`homeTotals`, `spendOnDay`),
     and yesterday's ROAS waits for every running platform.
   - **Each part shows to whoever may open the page behind it** (`homeAccess`):
@@ -139,8 +144,11 @@
   its logo on a white tile, else its initial on its colour; its colour comes
   only through `brandColor()` (lib/brand-style.ts). Never hand-roll either
   (2026-11). The active brand also paints a 2 px accent along the top bar's
-  top edge — OVERLAID (absolute), so the bar stays h-14 and everything that
-  sticks at `top-14` still lines up.
+  top edge — OVERLAID (absolute), so it adds nothing to the header's height.
+- **The header's height is ONE token, `--header` (2026-12-27):** 56px on a
+  phone, 64px from 48rem, set in `app/globals.css`. Whatever sticks under the
+  header or measures from it reads the token (`top-[var(--header)]`); never
+  write `top-14` or `h-14` for it again.
 - **A page ships what it draws (2026-12-14, user-approved).** Three rules,
   each pinned:
   - **A link that REPEATS — a table row, a card in a grid, a leaderboard
@@ -371,7 +379,9 @@ and as-you-type name validation.
   the page's data controls and destructive actions stay in the page.
   → comments-notifications.md, "The rail has TWO groups".
 - **Chart marks:** a trend is a smooth 2.5px curve with a gradient under it
-  (`components/charts/area-fill.tsx`; more than three curves keep lines only),
+  (`components/charts/area-fill.tsx`; EVERY curve has one since 2026-12-27, fainter as
+  the curves get more; a line drawn over bars and a dashed plan or earlier
+  period stay lines),
   bars have 6px ends, a share is a donut, the grid is dashed and horizontal,
   axes have no lines, and the legend is pills. Curves never cross a gap.
 - **Charts:** plot height through `plotClass(inFull, "lg" | "md")` (lg for a
@@ -413,6 +423,8 @@ and as-you-type name validation.
 **Navigation, states, touch**
 - **⌘K opens at every width** (a Search icon below md) and lists pages,
   creatives, campaigns, ad sets and the user's saved views (R-001, R-027).
+  ↵ opens the result here, ⌘↵ (Ctrl on Windows) in a new tab; the footer
+  says so (2026-12-27).
 - **The shell (Studio, 2026-12-25)** is described once, in tech-spec.md §8: a
   floating menu from `lg`, a bottom tab bar below it, and a header that names
   Module › Page. `bg-brand-soft` in a page means only "filter applied".
@@ -440,6 +452,11 @@ and as-you-type name validation.
 - **A gated page refuses in the shell with `AccessRefused` via
   `refusable()`**, never by throwing or with a 404; `notFound()` renders
   inside the shell (R-011, R-047).
+- **Error and 404 wording is fixed (2026-12-27, the approved mockup).** Data
+  that didn't arrive: "Temporarily unavailable" · "We could not reach the data
+  just now. Nothing was lost." · Try again / Go to Home. A missing page: "This
+  page does not exist" · "The link may be old, or the item was deleted." · one
+  way back. Only a crash in the browser itself says "Something went wrong".
 - **First use is designed:** analytics pages wrap their first table in
   `AdDataGate` ("No ad data yet" → Upload ads); Library and Store orders
   have their own first-use states (R-003, R-018, R-059).
@@ -589,7 +606,7 @@ as it stood before the restructure.*
   - **`middleware.ts`** is the real auth boundary (Edge Web-Crypto HMAC verify of
     the `ccms_session` cookie); the dashboard layout check is now belt-and-braces.
   - **`MetricCard` has an `empty` prop** that suppresses the delta chip (no more
-    red "Gone" on an empty range). All sticky filter bars sit at `top-14 z-10`; a
+    red "Gone" on an empty range). All sticky filter bars sit at `top-[var(--header)] z-10`; a
     table's frame is `isolate` so nothing inside it outranks them (see
     tables-columns.md).
   - **Page shell = `PageShell` + `PageHeader`** (`components/layout/`). Every

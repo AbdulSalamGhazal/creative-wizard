@@ -78,7 +78,7 @@ const midSentence = (label: string) =>
 export function AuditFeed({ rows, filtered = false, today, labels, cutTop, cutEnd }: Props) {
   if (rows.length === 0) {
     return filtered ? (
-      <EmptyState title="No activity matches." kind="filters" />
+      <EmptyState title="No activity matches." kind="filtered" />
     ) : (
       <EmptyState title="No activity yet." />
     );

@@ -9,7 +9,14 @@ vi.mock("@/lib/tenant", () => ({
 
 import { db } from "@/lib/db";
 import { auditEvents, users } from "@/db/schema";
-import { auditActors, auditCategoryCounts, listAuditEvents } from "@/db/queries/audit";
+import {
+  auditActors,
+  auditCategoryCounts,
+  auditEventsForExport,
+  auditPersonCounts,
+  auditTotals,
+  listAuditEvents,
+} from "@/db/queries/audit";
 import { resetAndSeed } from "./fixtures";
 
 const USER_ID = "11111111-1111-1111-1111-111111111111"; // seeded by the fixtures
@@ -50,6 +57,22 @@ describe("the audit log", () => {
     expect(await labels({ range: { from: "2026-10-01", to: "2026-10-01" } })).toEqual(["failed"]);
     expect(await labels({ q: "50%" })).toEqual(["50%_off"]);
     expect(await labels({ q: "PLAIN" })).toEqual(["50 plain"]);
+  });
+
+  it("counts people and sign-ins beside the list, sign-ins never in a person's count", async () => {
+    const people = await auditPersonCounts();
+    expect(people.map((p) => [p.id, p.count]).sort()).toEqual([[USER_ID, 1], [BOB, 1]].sort());
+    expect(await auditTotals()).toEqual({ people: 2, signedIn: 1, failed: 1 });
+    expect(await auditTotals({ range: { from: "2026-10-02", to: "2026-10-02" } })).toEqual({
+      people: 1, signedIn: 0, failed: 0,
+    });
+    // On Sign-ins, the list shows them, so a person's count does too.
+    expect((await auditPersonCounts({ category: "auth" })).map((p) => p.count)).toEqual([2]);
+  });
+
+  it("exports the lines the list shows", async () => {
+    const out = await auditEventsForExport({ q: "50" });
+    expect(out.map((r) => r.entityLabel)).toEqual(["50 plain", "50%_off"]);
   });
 
   it("offers everyone with a line in this brand's log", async () => {

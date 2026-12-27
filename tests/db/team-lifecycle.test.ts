@@ -83,9 +83,9 @@ import {
   memberRemovalPreview,
   removeUser,
   setUserStatus,
-  updateUserAccess,
+  updateMember,
 } from "@/app/actions/user";
-import { listTeamWithMemberships, memberAccess } from "@/db/queries/team";
+import { listRemovedMembers, listTeamWithMemberships, memberAccess } from "@/db/queries/team";
 import { brandMembers } from "@/db/queries/notifications";
 import { TEAM_REFUSAL } from "@/lib/team-guard";
 import { resetAndSeed } from "./fixtures";
@@ -172,7 +172,7 @@ describe("deactivate and reactivate", () => {
       ok: false,
       error: "Can't deactivate the last admin.",
     });
-    expect(await updateUserAccess({ userId: ADMIN, role: "editor", permissions: null })).toEqual({
+    expect(await updateMember({ userId: ADMIN, access: { role: "editor", permissions: null } })).toEqual({
       ok: false,
       error: "Can't remove the last admin.",
     });
@@ -264,6 +264,8 @@ describe("remove from the team", () => {
     // Gone from every Team read…
     expect(await teamIds()).not.toContain(JUNIOR);
     expect(await memberAccess(JUNIOR)).toBeNull();
+    // …but the Removed tab's, where they are a tombstone…
+    expect((await listRemovedMembers()).map((m) => m.id)).toEqual([JUNIOR]);
     expect((await brandMembers()).map((m) => m.id)).not.toContain(JUNIOR);
     // …and no Team action finds them again.
     expect(await setUserStatus({ userId: JUNIOR, active: true })).toEqual({ ok: false, error: "User not found." });

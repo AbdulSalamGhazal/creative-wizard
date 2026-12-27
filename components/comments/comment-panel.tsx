@@ -354,7 +354,7 @@ export function EntityRail() {
   return (
     <aside
       aria-label="Comments and activity"
-      className="sticky top-16 z-20 mr-3 mt-2 hidden w-12 shrink-0 self-start rounded-full bg-surface py-2 shadow-1 lg:block"
+      className="sticky top-[calc(var(--header)+0.5rem)] z-20 mr-3 mt-2 hidden w-12 shrink-0 self-start rounded-full bg-surface py-2 shadow-1 lg:block"
     >
       <PanelToggles orientation="vertical" />
       <RailLinkGroup />
@@ -480,9 +480,9 @@ export function CommentDock({
         aria-label={mode === "activity" ? "Activity" : "Comments"}
         // globals.css moves the toast stack left of the dock while it is open.
         data-comment-dock=""
-        // A card, sticky under the 3.5rem header with its OWN scroll, so the panel
+        // A card, sticky under the header with its OWN scroll, so the panel
         // stays put while the page scrolls beside it.
-        className="sticky top-16 mb-3 mr-3 mt-2 flex h-[calc(100dvh-4.75rem)] w-[368px] shrink-0 flex-col self-start overflow-hidden rounded-lg bg-surface shadow-1"
+        className="sticky top-[calc(var(--header)+0.5rem)] mb-3 mr-3 mt-2 flex h-[calc(100dvh-var(--header)-1.25rem)] w-[368px] shrink-0 flex-col self-start overflow-hidden rounded-lg bg-surface shadow-1"
       >
         {body(false)}
       </aside>

@@ -352,7 +352,7 @@ function PayChart({
         {areaFills(fillId, kinds.map((k) => COLOR[k]))}
         {kinds.map((k, i) => (
           <Area
-            fill={areaFill(fillId, i, kinds.length)}
+            fill={areaFill(fillId, i)}
             key={k}
             type="monotone"
             dataKey={k}

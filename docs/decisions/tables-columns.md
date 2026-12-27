@@ -79,7 +79,8 @@
   The `relative` wrapper around the scroll frame (and `TableCorner`) carries
   `isolate`, so the pinned cells (z-10), the sticky header/footer (z-20/30)
   and the corner (z-40) order the table against ITSELF and never against the
-  page — the whole frame stays under the sticky filter bar (`top-14 z-10`)
+  page — the whole frame stays under the sticky filter bar
+  (`top-[var(--header)] z-10`)
   and the top bar. Any hand-rolled `<table>` with a sticky cell does the same;
   `table-columns-coverage.test.ts` fails one that doesn't. Never "fix" an
   overlap by raising the bar's z-index: the corner's z-40 would still win.

@@ -53,10 +53,18 @@ describe("teamGuard — an admin is off limits below admin", () => {
     expect(teamGuard(LEAD, { kind: "brands", target: ADMIN_MEMBER, allAccounts: true, accountIds: [] })).toBe(TEAM_REFUSAL.adminBrands);
     expect(teamGuard(LEAD, { kind: "password", target: ADMIN_MEMBER })).toBe(TEAM_REFUSAL.adminPassword);
     expect(teamGuard(LEAD, { kind: "photo", target: ADMIN_MEMBER })).toBe(TEAM_REFUSAL.adminPhoto);
+    expect(teamGuard(LEAD, { kind: "profile", target: ADMIN_MEMBER })).toBe(TEAM_REFUSAL.adminProfile);
+    expect(teamGuard(LEAD, { kind: "profile", target: member() })).toBeNull();
   });
 });
 
 describe("teamGuard — permissions: only what the manager holds", () => {
+  it("judges a hand-picked invite by its ticks", () => {
+    const invite = (permissions: string[]) =>
+      teamGuard(LEAD, { kind: "invite", role: "editor", permissions, allAccounts: true, accountIds: [] });
+    expect(invite(["creative.edit"])).toBeNull();
+    expect(invite(["creative.edit", "audit.view"])).toBe(grantRefusal("audit.view"));
+  });
   it("grants what they hold, refuses what they don't", () => {
     expect(teamGuard(LEAD, { kind: "access", target: member(), role: "viewer", permissions: ["creative.edit", "users.manage"] })).toBeNull();
     expect(teamGuard(LEAD, { kind: "access", target: member(), role: "viewer", permissions: ["audit.view"] })).toBe(grantRefusal("audit.view"));

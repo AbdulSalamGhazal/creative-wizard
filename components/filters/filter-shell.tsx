@@ -114,7 +114,7 @@ export function FilterShell({
     // screen — and the chips row is one sideways-scrolling line. Secondary
     // view/table controls fold into a ⋯ menu (`PhoneOverflow`). From sm up the
     // bar is unchanged. Full-bleed through the page gutter token (R-037).
-    <div className="relative z-10 mx-[calc(var(--gutter)*-1)] space-y-2 bg-background/45 px-[var(--gutter)] py-3 backdrop-blur-xl sm:sticky sm:top-14">
+    <div className="relative z-10 mx-[calc(var(--gutter)*-1)] space-y-2 bg-background/45 px-[var(--gutter)] py-3 backdrop-blur-xl sm:sticky sm:top-[var(--header)]">
       <div className="flex flex-wrap items-center gap-2">
         {tier1?.({ fullWidth: false })}
         {/* ZERO-DEF PAGES (Attribution): the same bar

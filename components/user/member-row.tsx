@@ -1,7 +1,8 @@
 "use client";
 
+import { auditPersonHref } from "@/lib/audit-range";
 import { useNow } from "@/components/layout/server-render";
-import { KeyRound, LogOut, MoreHorizontal, Settings2, UserCheck, UserMinus, UserX } from "lucide-react";
+import { History, KeyRound, LogOut, MoreHorizontal, Settings2, UserCheck, UserMinus, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,10 +16,13 @@ import { cn } from "@/lib/utils";
 import { dateTimeLabel, isoDate, relativeTime } from "@/lib/format";
 import { PRESET_LABEL, presetOf } from "@/lib/team-presets";
 import { memberStatus } from "@/lib/team-lifecycle";
-import type { MemberDialog, TeamMember } from "@/lib/team-member";
-import type { BrandOption } from "@/components/user/user-brands-section";
+import type { MemberDialog, RemovedMember, TeamMember } from "@/lib/team-member";
+import type { BrandOption } from "@/components/user/brand-fields";
 import { teamGuard, type ManagerScope, type MemberAccess } from "@/lib/team-guard";
 import { Chip } from "@/components/ui/chip";
+import Link from "@/components/nav/link";
+import { IfCan } from "@/components/auth/permissions-context";
+import { AUDIT_GATE } from "@/lib/page-gates";
 
 /** Which lifecycle actions the guard lets this manager take on this member. */
 export function memberAbilities(member: TeamMember, isSelf: boolean, scope: ManagerScope) {
@@ -45,7 +49,7 @@ export function PresetChip({ member }: { member: TeamMember }) {
   return <Chip tone={PRESET_TONE[preset]}>{PRESET_LABEL[preset]}</Chip>;
 }
 
-/** "All brands" or the brand names, for the row and the drawer header. */
+/** "All brands" or the brand names. */
 export function brandsSummary(member: TeamMember, brands: BrandOption[]): string {
   if (member.role === "admin" || member.allAccounts) return "All brands";
   const names = brands.filter((b) => member.accountIds.includes(b.id)).map((b) => b.name);
@@ -55,6 +59,77 @@ export function brandsSummary(member: TeamMember, brands: BrandOption[]): string
 /** The list's columns, shared by its captions and every row. */
 export const MEMBER_GRID =
   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 @xl/main:grid-cols-[minmax(0,1fr)_6rem_13rem] @3xl/main:grid-cols-[minmax(0,2fr)_6rem_minmax(0,1fr)_8rem_13rem]";
+
+function EmailAndTitle({ member }: { member: Pick<TeamMember, "email" | "jobTitle"> }) {
+  return (
+    <span
+      className="block truncate text-xs text-ink-2"
+      title={member.jobTitle ? `${member.email} · ${member.jobTitle}` : member.email}
+    >
+      {member.email}
+      {member.jobTitle && (
+        <>
+          {" · "}
+          <bdi>{member.jobTitle}</bdi>
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Someone removed from the team: a tombstone, read only. Nothing opens and
+ * nothing can be done to them; what they did is one click away in the log.
+ */
+export function RemovedRow({ member }: { member: RemovedMember }) {
+  const now = useNow();
+  const lastSeen = member.lastSignInAt ? relativeTime(member.lastSignInAt, now) : "Never signed in";
+  return (
+    <li className={cn(MEMBER_GRID, "border-t border-line px-3 py-2.5 text-[13px] text-ink-2")}>
+      <div className="flex min-w-0 items-center gap-3">
+        <UserAvatar name={member.name} src={member.avatarUrl} size="lg" className="opacity-60" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-ink-2" dir="auto">
+            {member.name}
+          </span>
+          <EmailAndTitle member={member} />
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs @xl/main:hidden">
+            <Chip>Removed</Chip>
+            <span className="tabular-nums">{isoDate(member.removedAt)}</span>
+          </span>
+        </span>
+      </div>
+      <div className="hidden @xl/main:block">
+        <Chip>Removed</Chip>
+      </div>
+      <div className="hidden tabular-nums @3xl/main:block" title={dateTimeLabel(member.removedAt)}>
+        {isoDate(member.removedAt)}
+      </div>
+      <div
+        className="hidden whitespace-nowrap tabular-nums @3xl/main:block"
+        title={member.lastSignInAt ? dateTimeLabel(member.lastSignInAt) : undefined}
+      >
+        {lastSeen}
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        <span className="hidden tabular-nums @xl/main:inline @3xl/main:hidden">
+          {isoDate(member.removedAt)}
+        </span>
+        <IfCan perm={AUDIT_GATE}>
+          <Button asChild size="icon" variant="ghost" className="h-8 w-8 text-ink-2">
+            <Link
+              href={auditPersonHref(member.id)}
+              aria-label={`What ${member.name} did, in the audit log`}
+              title="What they did"
+            >
+              <History className="h-4 w-4" />
+            </Link>
+          </Button>
+        </IfCan>
+      </div>
+    </li>
+  );
+}
 
 /**
  * One member of the Team page (D4, 2026-11-06): who they are, what they are
@@ -125,9 +200,7 @@ export function MemberRow({
               </span>
               {isSelf && <Chip>You</Chip>}
             </span>
-            <span className="block truncate text-xs text-ink-2" title={member.email}>
-              {member.email}
-            </span>
+            <EmailAndTitle member={member} />
             <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2 @3xl/main:hidden">
               <span className="inline-flex gap-1 @xl/main:hidden">
                 <PresetChip member={member} />
@@ -187,7 +260,7 @@ export function MemberRow({
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuItem onSelect={() => onOpen(member.id)}>
               <Settings2 className="h-3.5 w-3.5" />
-              Access &amp; brands
+              Edit
             </DropdownMenuItem>
             {can.password && (
               <DropdownMenuItem onSelect={() => onDialog("password", member)}>

@@ -336,7 +336,7 @@ export function MetricOverTimeChart({
                   {areaFills(fillId, lineSpecs.map((l) => l.color))}
                   {lineSpecs.map((l, i) => (
                     <Area
-                      fill={areaFill(fillId, i, lineSpecs.length)}
+                      fill={areaFill(fillId, i)}
                       key={l.id}
                       type="monotone"
                       dataKey={l.id}

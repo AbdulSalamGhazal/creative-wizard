@@ -2,6 +2,8 @@ import { roas, usd0 } from "@/lib/format";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { AD_NETWORK_LABEL, isAdNetwork } from "@/lib/campaign";
 import { EXCLUSION_RULE_KIND_LABEL } from "@/lib/exclusion-rule-label";
+import type { RoleTier } from "@/lib/enums";
+import { PRESET_LABEL, presetOf } from "@/lib/team-presets";
 
 /**
  * One muted line per audit event — what the `meta` jsonb says, in words.
@@ -20,6 +22,11 @@ const platformLabel = (p: string): string =>
 
 const plural = (n: number, word: string): string =>
   `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const join = (parts: Array<string | null | undefined | false>) => {
+  const s = parts.filter(Boolean) as string[];
+  return s.length ? s.join(" · ") : null;
+};
 
 function fmtVal(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
@@ -50,10 +57,6 @@ function describeChange(field: string, c: { from: unknown; to: unknown }): strin
 export function metaSummary(row: AuditSummaryInput): string | null {
   const m = row.meta;
   if (!m) return null;
-  const join = (parts: Array<string | null | undefined | false>) => {
-    const s = parts.filter(Boolean) as string[];
-    return s.length ? s.join(" · ") : null;
-  };
   // A string, not the AuditAction union: retired actions (LEGACY_AUDIT_LABELS)
   // still describe their old rows.
   switch (row.action as string) {
@@ -365,6 +368,8 @@ export function metaSummary(row: AuditSummaryInput): string | null {
       if (!before) return "thresholds set";
       return `was Good ≥ ${roas(before.goodRoas)}, Decent ≥ ${roas(before.decentRoas)}, min ${usd0(before.minSpend)}`;
     }
+    case "user.update":
+      return memberChange(m.from as MemberSide | undefined, m.to as MemberSide | undefined);
     case "user.remove": {
       const kept = m.kept as { creatives?: number; uploads?: number; comments?: number } | undefined;
       if (!kept) return null;
@@ -438,3 +443,27 @@ export function metaSummary(row: AuditSummaryInput): string | null {
   }
 }
 
+
+/** One side of a member update: only the keys that changed are there. */
+interface MemberSide {
+  name?: string;
+  jobTitle?: string | null;
+  role?: RoleTier;
+  permissions?: string[] | null;
+  allAccounts?: boolean;
+  accountIds?: string[];
+}
+
+function memberChange(from: MemberSide = {}, to: MemberSide = {}): string | null {
+  const access = (s: MemberSide) =>
+    s.role === undefined ? null : PRESET_LABEL[presetOf(s.role, s.permissions ?? null)];
+  const brands = (s: MemberSide) =>
+    s.allAccounts ? "all brands" : plural(s.accountIds?.length ?? 0, "brand");
+  const [before, after] = [access(from), access(to)];
+  return join([
+    to.name !== undefined && `${from.name} → ${to.name}`,
+    to.jobTitle !== undefined && `job title: ${to.jobTitle ?? "none"}`,
+    after && (before === after ? `${after} permissions changed` : `${before} → ${after}`),
+    to.allAccounts !== undefined && `${brands(from)} → ${brands(to)}`,
+  ]);
+}

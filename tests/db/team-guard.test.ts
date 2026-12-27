@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { MEMBER_PAGES } from "@/lib/permissions";
+import { metaSummary } from "@/lib/audit-summary";
 import { grantRefusal, removeRefusal } from "@/lib/team-guard";
 import { ACCOUNT_A, ACCOUNT_B } from "./config";
 
@@ -85,13 +86,12 @@ vi.mock("@/lib/tenant", () => ({
 }));
 
 import { db } from "@/lib/db";
-import { userAccounts, users } from "@/db/schema";
+import { auditEvents, notifications, userAccounts, users } from "@/db/schema";
 import { hashPassword, verifyPassword } from "@/lib/auth-password";
 import {
   adminSetPassword,
   inviteUser,
-  updateUserAccess,
-  updateUserBrands,
+  updateMember,
 } from "@/app/actions/user";
 import { removeUserAvatar } from "@/app/actions/avatar";
 import { POST as avatarRoute } from "@/app/api/uploads/avatar/route";
@@ -222,23 +222,21 @@ describe("invite — below admin", () => {
 describe("access — below admin", () => {
   it("can't promote someone to admin", async () => {
     actor = ACTORS.lead;
-    const res = await updateUserAccess({ userId: JUNIOR, role: "admin", permissions: null });
+    const res = await updateMember({ userId: JUNIOR, access: { role: "admin", permissions: null } });
     expect(res).toEqual({ ok: false, error: "Only an admin can make someone an admin." });
     expect((await row(JUNIOR)).role).toBe("viewer");
   });
 
   it("can't change an admin's access", async () => {
     actor = ACTORS.lead;
-    const res = await updateUserAccess({ userId: ADMIN, role: "viewer", permissions: null });
+    const res = await updateMember({ userId: ADMIN, access: { role: "viewer", permissions: null } });
     expect(res).toEqual({ ok: false, error: "Only an admin can change an admin's access." });
     expect((await row(ADMIN)).role).toBe("admin");
   });
 
   it("can grant a permission they hold — users.manage included", async () => {
     actor = ACTORS.lead;
-    const res = await updateUserAccess({
-      userId: JUNIOR, role: "viewer", permissions: ["creative.edit", "creative.create", "users.manage"],
-    });
+    const res = await updateMember({ userId: JUNIOR, access: { role: "viewer", permissions: ["creative.edit", "creative.create", "users.manage"] } });
     expect(res).toEqual({ ok: true });
     expect([...((await row(JUNIOR)).permissions ?? [])].sort()).toEqual(
       ["creative.create", "creative.edit", "users.manage"],
@@ -247,9 +245,7 @@ describe("access — below admin", () => {
 
   it("can't grant a permission they don't hold", async () => {
     actor = ACTORS.lead;
-    const res = await updateUserAccess({
-      userId: JUNIOR, role: "viewer", permissions: ["creative.edit", "audit.view"],
-    });
+    const res = await updateMember({ userId: JUNIOR, access: { role: "viewer", permissions: ["creative.edit", "audit.view"] } });
     expect(res).toEqual({
       ok: false,
       error: grantRefusal("audit.view"),
@@ -259,7 +255,7 @@ describe("access — below admin", () => {
 
   it("can't remove a permission they don't hold", async () => {
     actor = ACTORS.lead;
-    const res = await updateUserAccess({ userId: AUDITOR, role: "viewer", permissions: [] });
+    const res = await updateMember({ userId: AUDITOR, access: { role: "viewer", permissions: [] } });
     expect(res).toEqual({
       ok: false,
       error: removeRefusal("audit.view"),
@@ -269,16 +265,14 @@ describe("access — below admin", () => {
 
   it("can change what they hold while leaving what they don't untouched", async () => {
     actor = ACTORS.lead;
-    const res = await updateUserAccess({
-      userId: AUDITOR, role: "viewer", permissions: ["audit.view", "creative.edit"],
-    });
+    const res = await updateMember({ userId: AUDITOR, access: { role: "viewer", permissions: ["audit.view", "creative.edit"] } });
     expect(res).toEqual({ ok: true });
     expect([...((await row(AUDITOR)).permissions ?? [])].sort()).toEqual(["audit.view", "creative.edit"]);
   });
 
   it("the Editor preset is judged by what it grants", async () => {
     actor = ACTORS.lead;
-    const res = await updateUserAccess({ userId: JUNIOR, role: "editor", permissions: null });
+    const res = await updateMember({ userId: JUNIOR, access: { role: "editor", permissions: null } });
     expect(res.ok).toBe(false);
     expect(res.error).toBe(
       grantRefusal("creative.delete"),
@@ -288,14 +282,14 @@ describe("access — below admin", () => {
 
   it("still can't change their own access", async () => {
     actor = ACTORS.lead;
-    const res = await updateUserAccess({ userId: LEAD, role: "viewer", permissions: ["users.manage"] });
+    const res = await updateMember({ userId: LEAD, access: { role: "viewer", permissions: ["users.manage"] } });
     expect(res).toEqual({ ok: false, error: "You can't change your own access." });
   });
 
   it("an admin still can promote, and demote another admin", async () => {
-    expect(await updateUserAccess({ userId: JUNIOR, role: "admin", permissions: null })).toEqual({ ok: true });
+    expect(await updateMember({ userId: JUNIOR, access: { role: "admin", permissions: null } })).toEqual({ ok: true });
     expect((await row(JUNIOR)).role).toBe("admin");
-    expect(await updateUserAccess({ userId: ADMIN2, role: "viewer", permissions: null })).toEqual({ ok: true });
+    expect(await updateMember({ userId: ADMIN2, access: { role: "viewer", permissions: null } })).toEqual({ ok: true });
     expect((await row(ADMIN2)).role).toBe("viewer");
   });
 });
@@ -305,41 +299,41 @@ describe("access — below admin", () => {
 describe("brands — below admin", () => {
   it("can't change an admin's brands", async () => {
     actor = ACTORS.lead;
-    const res = await updateUserBrands({ userId: ADMIN2, allAccounts: false, accountIds: [ACCOUNT_A] });
+    const res = await updateMember({ userId: ADMIN2, brands: { allAccounts: false, accountIds: [ACCOUNT_A] } });
     expect(res).toEqual({ ok: false, error: "Only an admin can change an admin's brands." });
     expect((await row(ADMIN2)).allAccounts).toBe(true);
   });
 
   it("a holder with every brand can grant every brand", async () => {
     actor = ACTORS.lead;
-    expect(await updateUserBrands({ userId: JUNIOR, allAccounts: true, accountIds: [] })).toEqual({ ok: true });
+    expect(await updateMember({ userId: JUNIOR, brands: { allAccounts: true, accountIds: [] } })).toEqual({ ok: true });
     expect((await row(JUNIOR)).allAccounts).toBe(true);
   });
 
   it("a restricted holder can't grant every brand", async () => {
     actor = ACTORS.rlead;
-    const res = await updateUserBrands({ userId: JUNIOR, allAccounts: true, accountIds: [] });
+    const res = await updateMember({ userId: JUNIOR, brands: { allAccounts: true, accountIds: [] } });
     expect(res).toEqual({ ok: false, error: "Only someone with every brand can grant every brand." });
     expect((await row(JUNIOR)).allAccounts).toBe(false);
   });
 
   it("a restricted holder can't grant a brand they don't belong to", async () => {
     actor = ACTORS.rlead;
-    const res = await updateUserBrands({ userId: JUNIOR, allAccounts: false, accountIds: [ACCOUNT_A, ACCOUNT_B] });
+    const res = await updateMember({ userId: JUNIOR, brands: { allAccounts: false, accountIds: [ACCOUNT_A, ACCOUNT_B] } });
     expect(res).toEqual({ ok: false, error: "You can only grant brands you belong to." });
     expect(await brandsOf(JUNIOR)).toEqual([ACCOUNT_A]);
   });
 
   it("a restricted holder can't remove a brand they don't belong to", async () => {
     actor = ACTORS.rlead;
-    const res = await updateUserBrands({ userId: SPLIT, allAccounts: false, accountIds: [ACCOUNT_A] });
+    const res = await updateMember({ userId: SPLIT, brands: { allAccounts: false, accountIds: [ACCOUNT_A] } });
     expect(res).toEqual({ ok: false, error: "You can only remove brands you belong to." });
     expect(await brandsOf(SPLIT)).toEqual([ACCOUNT_A, ACCOUNT_B].sort());
   });
 
   it("a restricted holder can't narrow someone who has every brand", async () => {
     actor = ACTORS.rlead;
-    const res = await updateUserBrands({ userId: PEER, allAccounts: false, accountIds: [ACCOUNT_A] });
+    const res = await updateMember({ userId: PEER, brands: { allAccounts: false, accountIds: [ACCOUNT_A] } });
     expect(res).toEqual({ ok: false, error: "Only someone with every brand can change this person's brands." });
     expect((await row(PEER)).allAccounts).toBe(true);
   });
@@ -347,15 +341,85 @@ describe("brands — below admin", () => {
   it("a restricted holder can add their own brand beside one they don't have", async () => {
     actor = ACTORS.rlead;
     expect(
-      await updateUserBrands({ userId: BONLY, allAccounts: false, accountIds: [ACCOUNT_A, ACCOUNT_B] }),
+      await updateMember({ userId: BONLY, brands: { allAccounts: false, accountIds: [ACCOUNT_A, ACCOUNT_B] } }),
     ).toEqual({ ok: true });
     expect(await brandsOf(BONLY)).toEqual([ACCOUNT_A, ACCOUNT_B].sort());
   });
 
   it("still can't change their own brands", async () => {
     actor = ACTORS.rlead;
-    const res = await updateUserBrands({ userId: RLEAD, allAccounts: true, accountIds: [] });
+    const res = await updateMember({ userId: RLEAD, brands: { allAccounts: true, accountIds: [] } });
     expect(res).toEqual({ ok: false, error: "You can't change your own brand access." });
+  });
+});
+
+// ─── the drawer's one save ───────────────────────────────────────────────
+
+describe("one save", () => {
+  const saved = async (id: string) =>
+    (await db.select({ name: users.name, jobTitle: users.jobTitle }).from(users).where(eq(users.id, id)))[0];
+  const entries = () => db.select().from(auditEvents).where(eq(auditEvents.action, "user.update"));
+
+  it("writes name, job title, access and brands together, in one audit entry", async () => {
+    const res = await updateMember({
+      userId: JUNIOR,
+      profile: { name: "  June  ", jobTitle: " Content creator " },
+      access: { role: "viewer", permissions: null },
+      brands: { allAccounts: false, accountIds: [ACCOUNT_A, ACCOUNT_B] },
+    });
+    expect(res).toEqual({ ok: true });
+    expect(await saved(JUNIOR)).toEqual({ name: "June", jobTitle: "Content creator" });
+    expect((await row(JUNIOR)).permissions).toBeNull();
+    expect(await brandsOf(JUNIOR)).toEqual([ACCOUNT_A, ACCOUNT_B].sort());
+    expect(await db.select().from(notifications)).toHaveLength(1); // the new brand
+    const log = await entries();
+    expect(log).toHaveLength(1);
+    expect(metaSummary(log[0]! as never)).toBe(
+      "Junior → June · job title: Content creator · Custom → Viewer · 1 brand → 2 brands",
+    );
+  });
+
+  it("names only what changed, and logs nothing when nothing did", async () => {
+    await updateMember({ userId: JUNIOR, profile: { name: "Junior", jobTitle: "Editor" } });
+    expect((await entries())[0]?.meta).toEqual({ from: { jobTitle: null }, to: { jobTitle: "Editor" } });
+    await updateMember({ userId: JUNIOR, profile: { name: "Junior", jobTitle: "Editor" } });
+    expect(await entries()).toHaveLength(1);
+    await updateMember({ userId: JUNIOR, profile: { name: "Junior", jobTitle: "" } });
+    expect((await saved(JUNIOR))?.jobTitle).toBeNull();
+  });
+
+  it("writes nothing when any part is refused", async () => {
+    actor = ACTORS.lead;
+    const res = await updateMember({
+      userId: JUNIOR,
+      profile: { name: "Changed", jobTitle: null },
+      access: { role: "viewer", permissions: ["creative.edit", "audit.view"] },
+    });
+    expect(res).toEqual({ ok: false, error: grantRefusal("audit.view") });
+    expect((await saved(JUNIOR))?.name).toBe("Junior");
+    expect(await entries()).toHaveLength(0);
+  });
+
+  it("a name: your own is fine, an admin's is an admin's, an empty one is refused", async () => {
+    actor = ACTORS.lead;
+    expect(await updateMember({ userId: LEAD, profile: { name: "Leader", jobTitle: null } })).toEqual({ ok: true });
+    expect(await updateMember({ userId: ADMIN2, profile: { name: "X", jobTitle: null } })).toEqual({
+      ok: false, error: "Only an admin can change an admin's name or job title.",
+    });
+    expect(await updateMember({ userId: JUNIOR, profile: { name: "  ", jobTitle: null } })).toEqual({
+      ok: false, error: "Enter a name.",
+    });
+  });
+});
+
+describe("a hand-picked invite", () => {
+  it("starts with exactly the ticks given, never past the inviter's own", async () => {
+    actor = ACTORS.lead;
+    const pick = (permissions: string[]) => invite({ role: "editor", permissions });
+    expect(await pick(["creative.edit", "audit.view"])).toEqual({ ok: false, error: grantRefusal("audit.view") });
+    const res = await pick(["creative.edit"]);
+    expect(res.ok).toBe(true);
+    expect((await row(res.userId!)).permissions).toEqual(["creative.edit"]);
   });
 });
 

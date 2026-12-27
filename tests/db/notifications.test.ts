@@ -64,7 +64,7 @@ import {
   markNotificationsRead,
   unarchiveNotification,
 } from "@/app/actions/notifications";
-import { updateUserBrands } from "@/app/actions/user";
+import { updateMember } from "@/app/actions/user";
 import { setToastScope } from "@/app/actions/user-prefs";
 import { getToastScope } from "@/db/queries/user-prefs";
 import { BELL_RECENT_LIMIT, BELL_UNREAD_CAP, isPersonalNotification } from "@/lib/notifications";
@@ -338,11 +338,7 @@ describe("the direct event — brand access granted", () => {
   it("notifies the affected user, stamped to the GRANTED brand", async () => {
     // Bob is restricted to brand A; the admin adds brand B.
     await db.update(users).set({ allAccounts: false }).where(eq(users.id, BOB));
-    const res = await updateUserBrands({
-      userId: BOB,
-      allAccounts: false,
-      accountIds: [ACCOUNT_A, ACCOUNT_B],
-    });
+    const res = await updateMember({ userId: BOB, brands: { allAccounts: false, accountIds: [ACCOUNT_A, ACCOUNT_B] } });
     expect(res.ok).toBe(true);
 
     const rows = await db
@@ -356,11 +352,7 @@ describe("the direct event — brand access granted", () => {
     expect(rows.every((r) => r.actorUserId === ADMIN)).toBe(true);
 
     // Re-saving the same set grants nothing new, so nothing is sent again.
-    await updateUserBrands({
-      userId: BOB,
-      allAccounts: false,
-      accountIds: [ACCOUNT_A, ACCOUNT_B],
-    });
+    await updateMember({ userId: BOB, brands: { allAccounts: false, accountIds: [ACCOUNT_A, ACCOUNT_B] } });
     const after = await db
       .select()
       .from(notifications)
@@ -369,10 +361,10 @@ describe("the direct event — brand access granted", () => {
   });
 
   it("writes nothing when the grant fails", async () => {
-    const res = await updateUserBrands({
+    const res = await updateMember({
       userId: BOB,
-      allAccounts: false,
-      accountIds: [], // resolveGrant refuses: at least one brand is required
+      // resolveGrant refuses: at least one brand is required
+      brands: { allAccounts: false, accountIds: [] },
     });
     expect(res.ok).toBe(false);
     expect(

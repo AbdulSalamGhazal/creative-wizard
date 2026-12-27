@@ -311,7 +311,7 @@ export function LandingPagesChart({
                   {areaFills(fillId, drawn.map((s) => s.color))}
                   {drawn.map((s, i) => (
                     <Area
-                      fill={areaFill(fillId, i, drawn.length)}
+                      fill={areaFill(fillId, i)}
                       key={s.id}
                       type="monotone"
                       dataKey={s.id}

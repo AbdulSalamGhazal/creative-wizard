@@ -3,14 +3,17 @@ import { HeaderSkeleton } from "@/components/layout/page-skeletons";
 import { panelClass } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Mirrors Team: header with Invite, search and status, then the members' table. */
+/** Mirrors Team: header with Invite, search, tabs and filters, the members' table, the invite panel. */
 export default function TeamLoading() {
   return (
     <PageShell>
       <HeaderSkeleton subtitle right />
       <div className="flex flex-wrap items-center gap-2">
         <Skeleton className="h-9 w-full rounded-full sm:w-64" />
-        <Skeleton className="h-9 w-64 rounded-full" />
+        <Skeleton className="h-9 w-24 rounded-full" />
+        <Skeleton className="h-9 w-32 rounded-full" />
+        <Skeleton className="h-9 w-28 rounded-full" />
+        <Skeleton className="h-9 w-28 rounded-full" />
       </div>
       <div className={`${panelClass({ padding: "none" })} px-2 pb-2 pt-1`}>
         <div className="flex h-10 items-center px-3">
@@ -28,6 +31,15 @@ export default function TeamLoading() {
             <Skeleton className="h-8 w-8 rounded-md" />
           </div>
         ))}
+      </div>
+      <div className={panelClass()}>
+        <Skeleton className="h-4 w-36" />
+        <div className="mt-4 grid gap-4 @2xl/main:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full" />
+          ))}
+        </div>
+        <Skeleton className="mt-4 h-16 w-full" />
       </div>
     </PageShell>
   );

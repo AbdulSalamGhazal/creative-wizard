@@ -156,6 +156,13 @@ describe("Home's figures", () => {
       sar: page!.model.figures.cml.value,
       planPct: page!.model.figures.cmlPct.plan,
     });
+    // The bar's parts are the page's own, and they make up the whole.
+    const { cogsPct, adPct, extraPct, cmlPct } = page!.model.figures;
+    expect(home!.split).toEqual({
+      cogs: cogsPct.value, ads: adPct.value, extra: extraPct.value, cml: cmlPct.value,
+    });
+    const { cogs, ads, extra, cml } = home!.split!;
+    expect(cogs + ads + extra + cml).toBeCloseTo(1, 6);
   });
 });
 

@@ -20,11 +20,11 @@ import {
   users,
 } from "@/db/schema";
 import { hashPassword } from "@/lib/auth-password";
-import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
+import { AUDIT_ACTIONS, logAudit, writeAudit } from "@/lib/audit";
 import { isolate } from "@/lib/bidi";
 import { isPermission } from "@/lib/permissions";
 import { actionError } from "@/lib/action-error";
-import { listAllAccounts } from "@/lib/tenant";
+import { getActiveAccountId, listAllAccounts } from "@/lib/tenant";
 import { teamGuard } from "@/lib/team-guard";
 import {
   lockActiveAdminCount,
@@ -38,18 +38,17 @@ import { discardAvatar } from "@/lib/avatar-storage";
 import { createNotifications } from "@/db/queries/notifications";
 import { DIRECT_EVENT_TYPES, categoryForType } from "@/lib/notifications";
 import {
-  accessSchema,
-  brandsSchema,
   inviteSchema,
   setPasswordSchema,
   statusSchema,
+  updateMemberSchema,
   userIdSchema,
 } from "@/validators/user";
 
 export interface UserMutationResult {
   ok: boolean;
   error?: string;
-  /** The created member's id (invite only) — the dialog opens their row. */
+  /** The created member's id (invite only): the panel offers to open them. */
   userId?: string;
 }
 
@@ -88,6 +87,8 @@ export async function inviteUser(input: unknown): Promise<UserMutationResult> {
       };
     }
     const { email, name, role, password } = parsed.data;
+    const permissions =
+      role === "admin" ? null : (parsed.data.permissions?.filter(isPermission) ?? null);
     const normalizedEmail = email.trim().toLowerCase();
 
     const grant = await resolveGrant(
@@ -101,6 +102,7 @@ export async function inviteUser(input: unknown): Promise<UserMutationResult> {
     const refusal = teamGuard(await managerScope(me), {
       kind: "invite",
       role,
+      permissions,
       allAccounts: grant.allAccounts,
       accountIds: grant.accountIds,
     });
@@ -126,6 +128,7 @@ export async function inviteUser(input: unknown): Promise<UserMutationResult> {
           email: normalizedEmail,
           name,
           role,
+          permissions,
           passwordHash: hash,
           allAccounts: grant.allAccounts,
         })
@@ -154,6 +157,7 @@ export async function inviteUser(input: unknown): Promise<UserMutationResult> {
           email: normalizedEmail,
           name,
           role,
+          ...(permissions && { permissions }),
           allAccounts: grant.allAccounts,
           accountIds: grant.accountIds,
         },
@@ -169,64 +173,161 @@ export async function inviteUser(input: unknown): Promise<UserMutationResult> {
 }
 
 /**
- * Set a user's full access — role tier + explicit permission set — from the
- * Team page (`/admin/users`). `permissions: null` means "derive from the role
- * preset" (the Admin/Editor/Viewer presets); a non-null array is a Custom grant.
+ * Save a member from the drawer: name and job title, access (WHAT they can
+ * do), brands (WHERE). ONE action, one transaction, one audit entry naming
+ * each thing that changed, so a save can't land by halves. Only the sections
+ * the manager changed are sent.
  *
- * Guardrails: you can't edit your OWN access (no self-escalation), you can't
- * demote the last admin (the team would lock itself out), and below admin the
- * Team guard applies (`teamGuard`, D1): no admins made or touched, and only
- * permissions the manager holds may be switched on or off. Every change is
- * audited with the before/after role + permissions.
+ * `access.permissions: null` means "derive from the role preset"; an array is
+ * a Custom grant. `brands.allAccounts` is every brand, later ones included;
+ * otherwise at least one brand is required, and an admin is always all-brands.
+ *
+ * Guardrails: you can't edit your OWN access or brands (your name is fine),
+ * you can't demote the last admin, and below admin the Team guard judges each
+ * section (`teamGuard`, D1). All of it is judged before anything is written.
  */
-export async function updateUserAccess(
-  input: unknown,
-): Promise<UserMutationResult> {
+export async function updateMember(input: unknown): Promise<UserMutationResult> {
   try {
     const me = await requirePermission("users.manage");
-    const parsed = accessSchema.safeParse(input);
+    const parsed = updateMemberSchema.safeParse(input);
     if (!parsed.success) {
-      return {
-        ok: false,
-        error: parsed.error.issues[0]?.message ?? "Invalid input",
-      };
+      return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
     }
-    const { userId, role } = parsed.data;
-
+    const { userId, profile } = parsed.data;
     if (userId === me.id) {
-      return { ok: false, error: "You can't change your own access." };
+      if (parsed.data.access) return { ok: false, error: "You can't change your own access." };
+      if (parsed.data.brands) return { ok: false, error: "You can't change your own brand access." };
     }
-
-    // Admins bypass every check, so an explicit set is meaningless for them —
-    // store NULL. Otherwise keep only real catalog keys (drop stale/unknown).
-    const permissions =
-      role === "admin" || parsed.data.permissions === null
-        ? null
-        : parsed.data.permissions.filter(isPermission);
 
     const before = await memberAccess(userId);
     if (!before) return { ok: false, error: "User not found." };
+    const scope = await managerScope(me);
 
-    const refusal = teamGuard(await managerScope(me), {
-      kind: "access",
-      target: before,
-      role,
-      permissions,
-    });
+    // Admins bypass every check, so an explicit set is meaningless for them:
+    // store NULL. Otherwise keep only real catalog keys (drop stale/unknown).
+    const access = parsed.data.access && {
+      role: parsed.data.access.role,
+      permissions:
+        parsed.data.access.role === "admin"
+          ? null
+          : (parsed.data.access.permissions?.filter(isPermission) ?? null),
+    };
+    let grant: { allAccounts: boolean; accountIds: string[] } | undefined;
+    if (parsed.data.brands) {
+      const resolved = await resolveGrant(
+        access?.role ?? before.role,
+        parsed.data.brands.allAccounts,
+        parsed.data.brands.accountIds,
+      );
+      if ("error" in resolved) return { ok: false, error: resolved.error };
+      grant = resolved;
+    }
+
+    // Judged on the NORMALIZED sections: exactly what is about to be written.
+    const refusal =
+      (profile && teamGuard(scope, { kind: "profile", target: before })) ||
+      (access && teamGuard(scope, { kind: "access", target: before, ...access })) ||
+      (grant && teamGuard(scope, { kind: "brands", target: before, ...grant }));
     if (refusal) return { ok: false, error: refusal };
+
+    // The audit's before and after: only what really changed.
+    const from: Record<string, unknown> = {};
+    const to: Record<string, unknown> = {};
+    const jobTitle = profile ? profile.jobTitle || null : before.jobTitle;
+    if (profile && profile.name !== before.name) {
+      from.name = before.name;
+      to.name = profile.name;
+    }
+    if (jobTitle !== before.jobTitle) {
+      from.jobTitle = before.jobTitle;
+      to.jobTitle = jobTitle;
+    }
+    if (access && !sameAccess(access, before)) {
+      Object.assign(from, { role: before.role, permissions: before.permissions });
+      Object.assign(to, access);
+    }
+    const beforeIds = [...before.accountIds].sort();
+    if (
+      grant &&
+      (grant.allAccounts !== before.allAccounts ||
+        JSON.stringify([...grant.accountIds].sort()) !== JSON.stringify(beforeIds))
+    ) {
+      Object.assign(from, { allAccounts: before.allAccounts, accountIds: beforeIds });
+      Object.assign(to, { allAccounts: grant.allAccounts, accountIds: [...grant.accountIds].sort() });
+    } else {
+      grant = undefined;
+    }
+    if (Object.keys(to).length === 0) return { ok: true };
+
+    // Resolved before the transaction: a read on `db` inside it would wait for
+    // the connection the transaction holds.
+    const accountId = await getActiveAccountId();
+    const allBrands = grant ? await listAllAccounts() : [];
+    // Which brands this NEWLY opens up. An all-brands member already had every
+    // one; going from some to all grants everything they didn't have.
+    const allIds = allBrands.map((a) => a.id);
+    const had = new Set(before.allAccounts ? allIds : before.accountIds);
+    const newlyGranted = grant
+      ? (grant.allAccounts ? allIds : grant.accountIds).filter((id) => !had.has(id))
+      : [];
 
     // Never let the last admin be demoted. The count and the write share one
     // transaction holding the admin rows FOR UPDATE: two admins demoting each
-    // other at once used to both count 2 and both succeed — zero admins, and
-    // only `db/create-admin.ts` against prod gets the team back (2026-10-31).
-    // The loser re-reads after the winner commits and sees one admin left.
+    // other at once used to both count 2 and both succeed (2026-10-31). The
+    // loser re-reads after the winner commits and sees one admin left. ACTIVE
+    // admins only (D4): a deactivated one can't get in.
     const lastAdmin = await db.transaction(async (tx) => {
-      if (before.role === "admin" && role !== "admin") {
-        // ACTIVE admins only (D4): a deactivated admin can't get in, so
-        // demoting the one who can would still lock the team out.
+      if (before.role === "admin" && access && access.role !== "admin") {
         if ((await lockActiveAdminCount(tx)) <= 1) return true;
       }
-      await tx.update(users).set({ role, permissions }).where(eq(users.id, userId));
+      await tx
+        .update(users)
+        .set({
+          ...(profile && { name: profile.name, jobTitle }),
+          ...access,
+          ...(grant && { allAccounts: grant.allAccounts }),
+        })
+        .where(eq(users.id, userId));
+      if (grant) {
+        // Full replace: clear then re-insert the exact set (empty for all-brands).
+        await tx.delete(userAccounts).where(eq(userAccounts.userId, userId));
+        if (grant.accountIds.length > 0) {
+          await tx
+            .insert(userAccounts)
+            .values(grant.accountIds.map((id) => ({ userId, accountId: id })));
+        }
+      }
+      // A DIRECT notification: one obvious recipient, so it bypasses routing
+      // entirely. Stamped to the GRANTED brand, so it shows up where it's
+      // about, and written here, so it can't survive a failed grant.
+      await createNotifications(
+        tx,
+        newlyGranted.map((id) => ({
+          accountId: id,
+          recipientUserId: userId,
+          category: categoryForType(DIRECT_EVENT_TYPES.BRAND_GRANTED),
+          type: DIRECT_EVENT_TYPES.BRAND_GRANTED,
+          // The brand name is user-supplied: isolated, so an Arabic name
+          // can't flip the English sentence (lib/bidi.ts, 2026-10-20).
+          title: `You now have access to ${isolate(
+            allBrands.find((a) => a.id === id)?.name ?? "a new brand",
+          )}`,
+          body: "Switch to it with the brand picker in the top bar.",
+          href: "/",
+          actorUserId: me.id,
+          entityType: "account",
+          entityId: id,
+        })),
+      );
+      await writeAudit(tx, {
+        accountId,
+        action: AUDIT_ACTIONS.USER_UPDATE,
+        entityType: "user",
+        entityId: userId,
+        entityLabel: before.email,
+        actorUserId: me.id,
+        meta: { from, to },
+      });
       return false;
     });
     if (lastAdmin) return { ok: false, error: "Can't remove the last admin." };
@@ -234,153 +335,21 @@ export async function updateUserAccess(
     try {
       revalidatePath("/admin/users");
     } catch (err) {
-      console.warn("revalidatePath after access change failed:", err);
+      console.warn("revalidatePath after member update failed:", err);
     }
-    await logAudit({
-      action: AUDIT_ACTIONS.USER_PERMISSIONS_UPDATE,
-      entityType: "user",
-      entityId: userId,
-      entityLabel: before.email,
-      actorUserId: me.id,
-      meta: {
-        from: { role: before.role, permissions: before.permissions },
-        to: { role, permissions },
-      },
-    });
     return { ok: true };
   } catch (err) {
-    return {
-      ok: false,
-      error: actionError(err, "user"),
-    };
+    return { ok: false, error: actionError(err, "user") };
   }
 }
 
-/**
- * Set a user's BRAND membership (WHERE they can work) — the counterpart to
- * `updateUserAccess` (WHAT they can do). `allAccounts: true` → every brand,
- * including brands created later; `false` → only `accountIds` (≥1 required).
- *
- * Guardrails mirror the access card: you can't change your OWN brand access,
- * admins are forced all-brands, below admin the Team guard applies
- * (`teamGuard`, D1: a restricted manager grants or removes only their own
- * brands), and the before/after is audited (`user.brands_update`).
- */
-export async function updateUserBrands(
-  input: unknown,
-): Promise<UserMutationResult> {
-  try {
-    const me = await requirePermission("users.manage");
-    const parsed = brandsSchema.safeParse(input);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: parsed.error.issues[0]?.message ?? "Invalid input",
-      };
-    }
-    const { userId } = parsed.data;
-    if (userId === me.id) {
-      return { ok: false, error: "You can't change your own brand access." };
-    }
-
-    const target = await memberAccess(userId);
-    if (!target) return { ok: false, error: "User not found." };
-
-    const grant = await resolveGrant(
-      target.role,
-      parsed.data.allAccounts,
-      parsed.data.accountIds,
-    );
-    if ("error" in grant) return { ok: false, error: grant.error };
-
-    // Judged on the NORMALIZED grant — exactly what is about to be written.
-    const refusal = teamGuard(await managerScope(me), {
-      kind: "brands",
-      target,
-      allAccounts: grant.allAccounts,
-      accountIds: grant.accountIds,
-    });
-    if (refusal) return { ok: false, error: refusal };
-
-    // Snapshot the current memberships for the audit before/after.
-    const beforeIds = (
-      await db
-        .select({ accountId: userAccounts.accountId })
-        .from(userAccounts)
-        .where(eq(userAccounts.userId, userId))
-    ).map((r) => r.accountId);
-
-    // Which brands this is NEWLY opening up. An all-brands user already had
-    // every brand, so flipping other things around them grants nothing; going
-    // from restricted to all-brands grants everything they didn't have.
-    const allBrands = await listAllAccounts();
-    const allIds = allBrands.map((a) => a.id);
-    const beforeSet = new Set(target.allAccounts ? allIds : beforeIds);
-    const afterIds = grant.allAccounts ? allIds : grant.accountIds;
-    const newlyGranted = afterIds.filter((id) => !beforeSet.has(id));
-
-    await db.transaction(async (tx) => {
-      await tx
-        .update(users)
-        .set({ allAccounts: grant.allAccounts })
-        .where(eq(users.id, userId));
-      // Full replace: clear then re-insert the exact set (empty for all-brands).
-      await tx.delete(userAccounts).where(eq(userAccounts.userId, userId));
-      if (!grant.allAccounts && grant.accountIds.length) {
-        await tx
-          .insert(userAccounts)
-          .values(grant.accountIds.map((accountId) => ({ userId, accountId })));
-      }
-      // A DIRECT notification: one obvious recipient, so it bypasses routing
-      // entirely. Stamped to the GRANTED brand, so it shows up where it's
-      // about — and written here, so it can't survive a failed grant.
-      await createNotifications(
-        tx,
-        newlyGranted.map((accountId) => ({
-          accountId,
-          recipientUserId: userId,
-          category: categoryForType(DIRECT_EVENT_TYPES.BRAND_GRANTED),
-          type: DIRECT_EVENT_TYPES.BRAND_GRANTED,
-          // The brand name is user-supplied: isolated, so an Arabic name
-          // can't flip the English sentence (lib/bidi.ts, 2026-10-20).
-          title: `You now have access to ${isolate(
-            allBrands.find((a) => a.id === accountId)?.name ?? "a new brand",
-          )}`,
-          body: "Switch to it with the brand picker in the top bar.",
-          href: "/",
-          actorUserId: me.id,
-          entityType: "account",
-          entityId: accountId,
-        })),
-      );
-    });
-
-    try {
-      revalidatePath("/admin/users");
-    } catch (err) {
-      console.warn("revalidatePath after brands change failed:", err);
-    }
-    await logAudit({
-      action: AUDIT_ACTIONS.USER_BRANDS_UPDATE,
-      entityType: "user",
-      entityId: userId,
-      entityLabel: target.email,
-      actorUserId: me.id,
-      meta: {
-        from: { allAccounts: target.allAccounts, accountIds: beforeIds.sort() },
-        to: {
-          allAccounts: grant.allAccounts,
-          accountIds: [...grant.accountIds].sort(),
-        },
-      },
-    });
-    return { ok: true };
-  } catch (err) {
-    return {
-      ok: false,
-      error: actionError(err, "user"),
-    };
-  }
+/** Is `next` what is already stored? The order permissions are listed in says nothing. */
+function sameAccess(
+  next: { role: string; permissions: readonly string[] | null },
+  saved: { role: string; permissions: readonly string[] | null },
+): boolean {
+  const key = (a: typeof next) => JSON.stringify([a.role, a.permissions && [...a.permissions].sort()]);
+  return key(next) === key(saved);
 }
 
 /**

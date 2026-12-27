@@ -1,5 +1,8 @@
 import type { RoleTier } from "@/lib/enums";
 
+/** The `users.job_title` column's length, for the schema, the validator and the input. */
+export const JOB_TITLE_MAX_LENGTH = 80;
+
 /**
  * One member as the Team page hands them to the client (D4, 2026-11-06) — a
  * plain, serialisable shape: dates are ISO strings, nothing from the schema.
@@ -10,6 +13,8 @@ export interface TeamMember {
   id: string;
   name: string;
   email: string;
+  /** What they do here, or null. */
+  jobTitle: string | null;
   role: RoleTier;
   /** null → derive from the role preset; array → an explicit custom grant. */
   permissions: string[] | null;
@@ -22,6 +27,21 @@ export interface TeamMember {
   /** ISO timestamps. */
   createdAt: string;
   deactivatedAt: string | null;
+  lastSignInAt: string | null;
+}
+
+/**
+ * Someone removed from the team, as the Removed tab shows them: read only. No
+ * role or brands: removal took both away.
+ */
+export interface RemovedMember {
+  id: string;
+  name: string;
+  email: string;
+  jobTitle: string | null;
+  avatarUrl: string | null;
+  /** ISO timestamps. */
+  removedAt: string;
   lastSignInAt: string | null;
 }
 

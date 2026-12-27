@@ -1,7 +1,6 @@
 import {
   ALL_PERMISSIONS,
   permissionLabel,
-  presetPermissions,
   resolvePermissions,
   type Permission,
   type RoleTier,
@@ -15,7 +14,7 @@ import {
  * people only WITHIN their own access:
  *
  *  - never makes an admin, and never changes an admin's access, brands,
- *    password or photo;
+ *    password, photo, name or job title;
  *  - switches on or off only permissions they hold themselves — anything
  *    else on the person stays as it was;
  *  - if they are restricted to some brands: grants or removes only those
@@ -62,6 +61,8 @@ export type TeamChange =
   | {
       kind: "invite";
       role: RoleTier;
+      /** A hand-picked start; left out or null → the role's preset. */
+      permissions?: readonly string[] | null;
       allAccounts: boolean;
       accountIds: readonly string[];
     }
@@ -79,6 +80,8 @@ export type TeamChange =
     }
   | { kind: "password"; target: MemberAccess }
   | { kind: "photo"; target: Pick<MemberAccess, "role"> }
+  /** Their name and job title. */
+  | { kind: "profile"; target: Pick<MemberAccess, "role"> }
   /** Deactivate or reactivate — the same judgement either way (D4). */
   | { kind: "status"; target: MemberAccess }
   /** Remove from the team for good (D4). */
@@ -93,6 +96,7 @@ export const TEAM_REFUSAL = {
   adminBrands: "Only an admin can change an admin's brands.",
   adminPassword: "Only an admin can set an admin's password.",
   adminPhoto: "Only an admin can change an admin's photo.",
+  adminProfile: "Only an admin can change an admin's name or job title.",
   grantEveryBrand: "Only someone with every brand can grant every brand.",
   everyBrandMember: "Only someone with every brand can change this person's brands.",
   grantBrand: "You can only grant brands you belong to.",
@@ -182,7 +186,7 @@ export function teamGuard(scope: ManagerScope, change: TeamChange): string | nul
   switch (change.kind) {
     case "invite": {
       if (change.role === "admin") return TEAM_REFUSAL.makeAdmin;
-      const unheld = firstUnheld(scope, new Set(presetPermissions(change.role)));
+      const unheld = firstUnheld(scope, resolvePermissions(change.role, change.permissions ?? null));
       if (unheld) return grantRefusal(unheld);
       return brandGrantRefusal(scope, change.allAccounts, change.accountIds);
     }
@@ -227,6 +231,9 @@ export function teamGuard(scope: ManagerScope, change: TeamChange): string | nul
 
     case "photo":
       return change.target.role === "admin" ? TEAM_REFUSAL.adminPhoto : null;
+
+    case "profile":
+      return change.target.role === "admin" ? TEAM_REFUSAL.adminProfile : null;
 
     case "status": {
       if (change.target.role === "admin") return TEAM_REFUSAL.adminStatus;

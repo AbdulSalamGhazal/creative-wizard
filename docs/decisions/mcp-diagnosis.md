@@ -56,7 +56,8 @@
   component, lift it into the pure module first (as the Budget range model
   was, 2026-11-14), then call it from both.
 - **`get_home` is the first tool for "how is the month going"** (2026-12-25):
-  Home's own figures and its needs-attention list (`homePayload`), each part
+  Home's own figures (the CML split included, 2026-12-27) and its
+  needs-attention list (`homePayload`), each part
   left out for a member who can't open the page behind it.
 - **Currency is stated per field when a tool mixes them.** Ads money is USD;
   Store money is SAR (`get_store`, and `revenue_sar` in `get_budget`). Field

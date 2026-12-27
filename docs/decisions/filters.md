@@ -204,11 +204,13 @@ as it stood before the restructure.*
     (phase 2, 2026-09): **Ads · Library · Campaigns · Canvas · Store orders ·
     Store Insights · Attribution · Budget Analysis** (Pacing until 2026-11-14) — joined in 2026-10 (D27)
     by the **Audit log** (one `single` def keyed
-    `category`, its options carrying their event counts, not remembered). (`FilterStrip` — the shared
+    `category`, its options carrying their event counts, not remembered; opens on
+    the last 7 days with today, `fallbackLabel` naming them). (`FilterStrip` — the shared
     Dashboard/Trends strip — is a different thing: one bar shared BY many
     pages, not a page's own.)
     - **THREE TIERS.** (1) The page's 2–4 always-visible controls, passed as a
-      `tier1({ fullWidth })` render prop into the sticky bar (`top-14 z-10`).
+      `tier1({ fullWidth })` render prop into the sticky bar
+      (`top-[var(--header)] z-10`).
       (2) Everything else as a DECLARATIVE `FilterDef[]` — `{ key, label,
       type: "multi" | "single" | "custom", options, values, onChange }` (+
       `header` for a scope picker, `emptyHint`, `chipFormat`). (3) A chips row

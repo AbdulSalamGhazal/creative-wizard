@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
 import { Check, Lock } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -19,157 +17,95 @@ import {
   type Permission,
 } from "@/lib/permissions";
 import {
-  accessChanged,
-  accessPayload,
   classifyChecked,
-  effectivePermissions,
-  presetOf,
   PRESET_DESCRIPTION,
   PRESET_LABEL,
   type AccessPreset,
 } from "@/lib/team-presets";
-import { updateUserAccess } from "@/app/actions/user";
-import { safeAction } from "@/lib/action-failure";
-import { toastActionFailure } from "@/lib/action-toast";
-import { useNavTransition } from "@/lib/nav-progress";
-import {
-  holdsPermission,
-  teamGuard,
-  type ManagerScope,
-  type MemberAccess,
-} from "@/lib/team-guard";
-import type { TeamMember } from "@/lib/team-member";
+import { holdsPermission, type ManagerScope } from "@/lib/team-guard";
 
 /**
- * WHAT a member may do — the role cards and one tile per module (the pages it
- * opens as pills, what it changes as ticks), with a dirty Save/Discard bar (2026-07; the drawer's first section since D4). It
- * was the body of the old per-member card; the identity header, the password
- * button and the brands moved to the drawer around it.
+ * WHAT a member may do, as controlled fields: the role cards and one tile per
+ * module (the pages it opens as pills, what it changes as ticks). The member
+ * drawer draws both; the invite panel draws the tiles for a hand-picked start.
+ * Whoever holds the state saves it.
  *
  * Below admin, a manager works within their own access (`teamGuard`, D1): the
- * same guard the action enforces decides what is hidden or greyed out here.
+ * same guard the action enforces decides what is greyed out here.
  */
-export function MemberAccessEditor({
-  user,
-  isSelf,
-  scope,
-  onDirtyChange,
+export interface AccessDraft {
+  preset: AccessPreset;
+  checked: ReadonlySet<string>;
+}
+
+/** Choosing a role ticks what it means; Custom keeps the ticks as they are. */
+export function withPreset(draft: AccessDraft, preset: AccessPreset): AccessDraft {
+  if (preset === "custom") return { ...draft, preset };
+  const perms =
+    preset === "admin" ? ALL_PERMISSIONS : preset === "editor" ? EDITOR_PRESET : VIEWER_PRESET;
+  return { preset, checked: new Set(perms) };
+}
+
+export function RoleCards({
+  name,
+  labelledBy,
+  value,
+  readOnly,
+  refusal,
+  onChoose,
 }: {
-  user: TeamMember;
-  isSelf: boolean;
-  /** What the signed-in manager may hand out — `teamGuard` decides with it. */
-  scope: ManagerScope;
-  /** The drawer refuses to close over unsaved changes. */
-  onDirtyChange?: (dirty: boolean) => void;
+  /** The radio group's name, one per form. */
+  name: string;
+  labelledBy: string;
+  value: AccessPreset;
+  readOnly: boolean;
+  /** Why a role can't be given by this manager, or null. */
+  refusal: (preset: AccessPreset) => string | null;
+  onChoose: (preset: AccessPreset) => void;
 }) {
-  const initialPreset = presetOf(user.role, user.permissions);
-  const initialChecked = useMemo(
-    () => effectivePermissions(user.role, user.permissions),
-    [user.role, user.permissions],
+  return (
+    <div role="radiogroup" aria-labelledby={labelledBy} className="grid gap-2 sm:grid-cols-2">
+      {(Object.keys(PRESET_LABEL) as AccessPreset[]).map((p) => (
+        <RoleCard
+          key={p}
+          preset={p}
+          name={name}
+          checked={value === p}
+          disabled={readOnly}
+          refusal={readOnly ? null : refusal(p)}
+          onChoose={() => onChoose(p)}
+        />
+      ))}
+    </div>
   );
-  // A custom grant keeps the user's non-admin tier; a demoted admin becomes editor.
-  const customTier = user.role === "admin" ? "editor" : user.role;
+}
 
-  const [preset, setPreset] = useState<AccessPreset>(initialPreset);
-  const [checked, setChecked] = useState<Set<string>>(initialChecked);
-  const [isPending, startTransition] = useNavTransition();
-
-  const isAdmin = preset === "admin";
-
-  // The saved access every change is judged against — the SAME judgement the
-  // server makes (lib/team-guard.ts), so nothing here offers what it refuses.
-  const saved: MemberAccess = {
-    role: user.role,
-    permissions: user.permissions,
-    allAccounts: user.allAccounts,
-    accountIds: user.accountIds,
-  };
-  // Below admin, an admin's access is read-only.
-  const adminOffLimits = !scope.isAdmin && user.role === "admin";
-  const readOnly = isSelf || adminOffLimits;
-  /** Why a preset can't be chosen, or null: the saved one and Custom always can. */
-  const presetRefusal = (p: AccessPreset) =>
-    p === initialPreset || p === "custom"
-      ? null
-      : teamGuard(scope, { kind: "access", target: saved, role: p, permissions: null });
-  /** A permission the manager doesn't hold stays exactly as it is. */
+/** One tile per module. A permission the manager lacks stays exactly as it is. */
+export function PermissionTiles({
+  draft,
+  readOnly = false,
+  scope,
+  onChange,
+}: {
+  draft: AccessDraft;
+  readOnly?: boolean;
+  /** What the signed-in manager may hand out. */
+  scope: ManagerScope;
+  onChange: (next: AccessDraft) => void;
+}) {
+  const { checked } = draft;
+  const isAdmin = draft.preset === "admin";
   const outOfReach = (perm: Permission) => !holdsPermission(scope, perm);
-
-  const payload = accessPayload(preset, checked, customTier);
-  const dirty = !readOnly && accessChanged(payload, user);
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
-
-  function selectPreset(p: AccessPreset) {
-    setPreset(p);
-    if (p === "admin") setChecked(new Set(ALL_PERMISSIONS));
-    else if (p === "editor") setChecked(new Set(EDITOR_PRESET));
-    else if (p === "viewer") setChecked(new Set(VIEWER_PRESET));
-    // custom: keep the current checkboxes
-  }
 
   /** Switch some permissions together; a page and what is done on it stay coherent. */
   function set(perms: readonly Permission[], on: boolean) {
     if (isAdmin || readOnly) return;
     const next = withPermissions(checked, perms, on, (p) => !outOfReach(p));
-    setChecked(next);
-    setPreset(classifyChecked(next));
-  }
-
-  function discard() {
-    setPreset(initialPreset);
-    setChecked(new Set(initialChecked));
-  }
-
-  function save() {
-    startTransition(async () => {
-      const res = await safeAction(() => updateUserAccess({ userId: user.id, ...payload }));
-      if (!res.ok) {
-        // The unsaved changes stay, so a retry is one click.
-        toastActionFailure(res, "Couldn't save access");
-        return;
-      }
-      // The action revalidated, so the `user` prop (and thus the dirty
-      // baseline) arrives with the saved state in its response — the
-      // unsaved-changes bar collapses without a second render (W2-1).
-      toast.success(`Updated ${user.name}'s access`);
-    });
+    onChange({ preset: classifyChecked(next), checked: next });
   }
 
   return (
-    <section aria-labelledby="member-access-heading" className="space-y-3">
-      <h3 id="member-access-heading" className="text-label text-ink-2">
-        Role
-      </h3>
-
-      {readOnly && (
-        <p className="text-xs text-ink-2">
-          {isSelf
-            ? "You can't change your own access."
-            : "Only an admin can change an admin's access."}
-        </p>
-      )}
-
-      <div role="radiogroup" aria-labelledby="member-access-heading" className="grid gap-2 sm:grid-cols-2">
-        {(Object.keys(PRESET_LABEL) as AccessPreset[]).map((p) => (
-          <RoleCard
-            key={p}
-            preset={p}
-            name={`role-${user.id}`}
-            checked={preset === p}
-            disabled={readOnly}
-            refusal={readOnly ? null : presetRefusal(p)}
-            onChoose={() => selectPreset(p)}
-          />
-        ))}
-      </div>
-
-      <h3 className="flex items-baseline gap-2 pt-3 text-label text-ink-2">
-        Permissions
-        <span className="font-medium tabular-nums">
-          {checked.size} of {ALL_PERMISSIONS.length} on
-        </span>
-      </h3>
-
+    <div className="space-y-3">
       {PERMISSION_GROUPS.map((group) => {
         const pages: readonly { key: Permission; label: string }[] = group.pages;
         const perms: readonly { key: Permission; label: string }[] = group.perms;
@@ -239,22 +175,7 @@ export function MemberAccessEditor({
           </div>
         );
       })}
-
-      {/* Stays at the foot of the drawer while the long grid scrolls. */}
-      {dirty && (
-        <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 rounded-md bg-surface px-3.5 py-2.5 shadow-2">
-          <span className="text-xs font-semibold text-ink-2">Unsaved changes</span>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={discard} disabled={isPending}>
-              Discard
-            </Button>
-            <Button type="button" size="sm" onClick={save} disabled={isPending}>
-              {isPending ? "Saving…" : "Save changes"}
-            </Button>
-          </div>
-        </div>
-      )}
-    </section>
+    </div>
   );
 }
 

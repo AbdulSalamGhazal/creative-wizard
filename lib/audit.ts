@@ -72,8 +72,8 @@ export const AUDIT_ACTIONS = {
   // Users
   USER_INVITE: "user.invite",
   USER_ROLE_CHANGE: "user.role_change",
-  USER_PERMISSIONS_UPDATE: "user.permissions_update",
-  USER_BRANDS_UPDATE: "user.brands_update",
+  /** The member drawer's one save: name, job title, access, brands. */
+  USER_UPDATE: "user.update",
   USER_PASSWORD_RESET: "user.password_reset",
   // The member lifecycle (D4, 2026-11-06).
   USER_DEACTIVATE: "user.deactivate",
@@ -322,6 +322,9 @@ export const LEGACY_AUDIT_LABELS: Record<string, string> = {
   "audience.record": "Recorded audience sizes",
   "audience.update": "Corrected an audience size",
   "audience.delete": "Deleted an audience snapshot",
+  // Retired 2026-12-27: one save covers access and brands (`user.update`).
+  "user.permissions_update": "Updated user access",
+  "user.brands_update": "Updated brand access",
 };
 
 export const AUDIT_LABELS: Record<AuditAction, string> = {
@@ -357,8 +360,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "landing_page.delete": "Deleted landing page",
   "user.invite": "Invited user",
   "user.role_change": "Changed user role",
-  "user.permissions_update": "Updated user access",
-  "user.brands_update": "Updated brand access",
+  "user.update": "Updated member",
   "user.password_reset": "Reset user password",
   "user.deactivate": "Deactivated user",
   "user.reactivate": "Reactivated user",

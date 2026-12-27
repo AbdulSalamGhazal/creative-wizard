@@ -50,6 +50,7 @@ export function DateRangePicker({
   onChange,
   remember = false,
   fallback,
+  fallbackLabel,
   fullWidth = false,
   hidePresets,
   pageRange = true,
@@ -67,6 +68,8 @@ export function DateRangePicker({
    * stays driven by `from`/`to` — when they form a valid range.
    */
   fallback?: DateRangeValue;
+  /** What the fallback is called when no preset has its dates (the Audit log's 7 days include today). */
+  fallbackLabel?: string;
   /** Full-width stacked trigger for the mobile filter Sheet. */
   fullWidth?: boolean;
   /**
@@ -133,7 +136,7 @@ export function DateRangePicker({
   // a fresh click always starts a new range instead of extending the seeded one.
   const [anchor, setAnchor] = useState<Date | null>(null);
 
-  const label = useMemo(() => presetLabel(eff.from, eff.to), [eff]);
+  const label = !explicit && fallbackLabel ? fallbackLabel : presetLabel(eff.from, eff.to);
   const presetActive = activePresetKey(eff.from, eff.to);
 
   // `triggerDate` is the day actually clicked — we ignore react-day-picker's
