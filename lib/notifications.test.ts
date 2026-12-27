@@ -34,8 +34,13 @@ import {
   burstSummary,
   TOAST_BURST_LIMIT,
   TOAST_SCOPES,
-  TOAST_SCOPE_HINT,
-  TOAST_SCOPE_LABEL,
+  BELL_FILTERS,
+  PRODUCED_CATEGORIES,
+  bellFilterMatches,
+  mergeOpenFeed,
+  popupsOn,
+  scopeForPopups,
+  titleLead,
 } from "@/lib/notifications";
 
 describe("the catalog", () => {
@@ -176,13 +181,17 @@ describe("what counts as PERSONAL", () => {
 });
 
 describe("the toast scope setting", () => {
-  it("has a label and a hint for every option, and defaults to personal", () => {
+  it("keeps three stored values and defaults to personal", () => {
     expect(TOAST_SCOPES).toEqual(["personal", "all", "off"]);
-    for (const s of TOAST_SCOPES) {
-      expect(TOAST_SCOPE_LABEL[s]).toBeTruthy();
-      expect(TOAST_SCOPE_HINT[s]).toBeTruthy();
-    }
     expect(DEFAULT_TOAST_SCOPE).toBe("personal");
+  });
+
+  it("shows as one switch: personal reads ON, a flip writes all or off", () => {
+    expect(TOAST_SCOPES.map(popupsOn)).toEqual([true, true, false]);
+    expect(scopeForPopups(true)).toBe("all");
+    expect(scopeForPopups(false)).toBe("off");
+    // Whatever a flip writes reads back as the side it was flipped to.
+    for (const on of [true, false]) expect(popupsOn(scopeForPopups(on))).toBe(on);
   });
 
   it("reads a junk or retired stored value as the default", () => {
@@ -514,3 +523,46 @@ describe("day groups and their labels share ONE clock — UTC (W1-13)", () => {
   });
 });
 
+describe("the bell's list", () => {
+  const at = (id: string, minute: number, read = false) => ({
+    id,
+    read,
+    createdAt: `2026-12-27T10:${String(minute).padStart(2, "0")}:00.000Z`,
+  });
+
+  it("offers no pill that nothing could ever fill", () => {
+    for (const f of BELL_FILTERS) {
+      if (f !== "all") expect(PRODUCED_CATEGORIES).toContain(f);
+    }
+    expect(bellFilterMatches("all", "system")).toBe(true);
+    expect(bellFilterMatches("reply", "reply")).toBe(true);
+    expect(bellFilterMatches("alert", "system")).toBe(false);
+  });
+
+  it("keeps every row in place on a reload while open, arrivals on top", () => {
+    const shown = [at("c", 30, true), at("b", 20, true), at("a", 10, true)];
+    // The server now returns fewer read rows, one arrival, and one unread
+    // from beyond the cap ("old").
+    const fresh = [at("d", 40), at("c", 30, true), at("old", 1)];
+    expect(mergeOpenFeed(shown, fresh).map((i) => i.id)).toEqual(["d", "c", "b", "a"]);
+    expect(mergeOpenFeed([], fresh)).toEqual(fresh);
+    // An answer sent before the marking landed said "b" was unread; the next
+    // one leaves "b" out, which means it is read ("+N more" counts on it).
+    const stale = [at("c", 30), at("b", 20)];
+    expect(mergeOpenFeed(stale, [at("c", 30, true)]).every((i) => i.read)).toBe(true);
+  });
+
+  it("splits who from what", () => {
+    const by = (title: string, category: string, actor: string | null) =>
+      titleLead({ title, category, actor });
+    expect(by("\u2068سارة\u2069 mentioned you on \u2068Hero\u2069", "mention", "سارة")).toEqual({
+      lead: "سارة",
+      text: "mentioned you on \u2068Hero\u2069",
+    });
+    expect(by("Sara replied on Hero", "reply", "Sara")).toEqual({ lead: "Sara", text: "replied on Hero" });
+    expect(by("No store orders for 9 hours", "alert", null).lead).toBe("Alert");
+    expect(by("Upload rolled back", "system", "Sara")).toEqual({ lead: "Sara", text: "· Upload rolled back" });
+    // A setup's name opens this title; it is not the person.
+    expect(by("\u2068Winter\u2069 was committed to Budget", "system", null).lead).toBeNull();
+  });
+});

@@ -13,7 +13,7 @@ export const metadata = { title: ALL_COMMENTS_TITLE };
 /**
  * "All comments" (renamed from Activity, 2026-11-07, when each entity got an
  * Activity of its own). Every comment in the brand, newest first (2026-10). No sidebar entry — the
- * bell's footer and the comment panel are the ways in — and no permission:
+ * comment panel's empty state and ⌘K are the ways in — and no permission:
  * comment reads are brand-scoped, and the query hides the few pages that
  * would refuse the viewer.
  */

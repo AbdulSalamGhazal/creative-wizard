@@ -1,5 +1,6 @@
 import { safeInternalPath } from "@/lib/url";
 import { longDate } from "@/lib/format";
+import { FSI, PDI } from "@/lib/bidi";
 /**
  * Notifications — the vocabulary, and the single source every surface derives
  * from (the page's filter chips, the routing config's rows, the producers).
@@ -293,6 +294,66 @@ export function bellSeenPlan(
   return { ids, beyond: Math.max(0, unreadCount - ids.length) };
 }
 
+/**
+ * The bell's filter pills (2026-12-27): what is on the list, narrowed on the
+ * spot. System events have no pill, so they show under All only.
+ */
+export const BELL_FILTERS = ["all", "mention", "reply", "alert"] as const satisfies readonly (
+  | "all"
+  | NotificationCategory
+)[];
+export type BellFilter = (typeof BELL_FILTERS)[number];
+
+export function bellFilterMatches(filter: BellFilter, category: string): boolean {
+  return filter === "all" || category === filter;
+}
+
+/**
+ * A reload while the popover is OPEN: arrivals join at the top and every row
+ * already on screen stays put. Without this, marking 15 items read made the
+ * next answer carry only the newest 10, and rows vanished while being read.
+ * Unread items from beyond the cap are not arrivals, so they stay out and the
+ * "+N more" line keeps counting them. The answer carries the newest unread
+ * first, so a listed row it left out has been read.
+ */
+export function mergeOpenFeed<T extends { id: string; createdAt: string; read: boolean }>(
+  shown: readonly T[],
+  fresh: readonly T[],
+): T[] {
+  const newest = shown[0];
+  if (!newest) return [...fresh];
+  const byId = new Map(fresh.map((i) => [i.id, i]));
+  const listed = new Set(shown.map((i) => i.id));
+  const arrived = fresh.filter((i) => !listed.has(i.id) && i.createdAt >= newest.createdAt);
+  return [...arrived, ...shown.map((i) => byId.get(i.id) ?? { ...i, read: true })];
+}
+
+/**
+ * A title split into WHO (drawn bold) and the rest. A comment's title opens
+ * with the isolated name; an alert has no person, so it says "Alert"; any
+ * other event names who did it in front of what happened.
+ */
+export function titleLead(item: {
+  title: string;
+  category: string;
+  actor: string | null;
+}): { lead: string | null; text: string } {
+  const { title, category, actor } = item;
+  if (category === "alert") return { lead: "Alert", text: title };
+  if ((PERSONAL_CATEGORIES as readonly string[]).includes(category)) {
+    const end = title.indexOf(PDI);
+    if (title.startsWith(FSI) && end > 0) {
+      return { lead: title.slice(1, end), text: title.slice(end + 1).trim() };
+    }
+    // Rows written before names were isolated.
+    if (actor && title.startsWith(`${actor} `)) {
+      return { lead: actor, text: title.slice(actor.length).trim() };
+    }
+    return { lead: null, text: title };
+  }
+  return actor ? { lead: actor, text: `· ${title}` } : { lead: null, text: title };
+}
+
 /** Above this the badge stops counting and says "9+". */
 export const BADGE_CAP = 9;
 
@@ -366,10 +427,11 @@ export function onNotificationsChanged(
 }
 
 /**
- * The account menu changed which arrivals may toast (W2-1, 2026-10). The
+ * Somebody changed which arrivals may toast (W2-1, 2026-10; the bell's own
+ * switch since 2026-12-27). The
  * setting used to reach the bell by re-rendering the whole layout (a
  * `revalidatePath` plus a `router.refresh()` — two full renders per click);
- * now the menu announces the new value and the bell obeys it at once. The
+ * now the control announces the new value and the bell obeys it at once. The
  * next full render reads the same value from the `users` row.
  */
 export const TOAST_SCOPE_CHANGED_EVENT = "cw:toast-scope-changed";
@@ -427,19 +489,6 @@ export function safeHref(href: string | null | undefined): string | null {
 export const TOAST_SCOPES = ["personal", "all", "off"] as const;
 export type ToastScope = (typeof TOAST_SCOPES)[number];
 
-export const TOAST_SCOPE_LABEL: Record<ToastScope, string> = {
-  personal: "Personal only",
-  all: "Everything",
-  off: "Off",
-};
-
-/** What each option means, for the menu's second line. */
-export const TOAST_SCOPE_HINT: Record<ToastScope, string> = {
-  personal: "Mentions, replies and anything addressed to you",
-  all: "Every notification you receive",
-  off: "Badge and bell only — never a toast",
-};
-
 export const DEFAULT_TOAST_SCOPE: ToastScope = "personal";
 
 export function isToastScope(value: unknown): value is ToastScope {
@@ -449,6 +498,19 @@ export function isToastScope(value: unknown): value is ToastScope {
 /** A stored value that predates (or outlives) the vocabulary reads as the default. */
 export function toToastScope(value: unknown): ToastScope {
   return isToastScope(value) ? value : DEFAULT_TOAST_SCOPE;
+}
+
+/**
+ * The setting as the bell shows it: one switch, "Pop-up for new ones"
+ * (2026-12-27). `personal` reads as ON and is left stored until the person
+ * flips the switch; switching on writes `all`.
+ */
+export function popupsOn(scope: ToastScope): boolean {
+  return scope !== "off";
+}
+
+export function scopeForPopups(on: boolean): ToastScope {
+  return on ? "all" : "off";
 }
 
 /**

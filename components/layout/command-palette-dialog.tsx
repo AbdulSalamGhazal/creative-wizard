@@ -104,7 +104,7 @@ const EXTRA_PAGES: Array<{
     exclusions: EyeOff,
     columns: Settings,
   }),
-  // The user-level pages the bell footer and the avatar menu lead to — open to
+  // The user-level pages the bell, the comment panel and the avatar menu lead to — open to
   // every member and otherwise unreachable by search (R-001 / A3-20).
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/activity", label: ALL_COMMENTS_TITLE, icon: MessagesSquare },

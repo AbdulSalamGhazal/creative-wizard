@@ -483,7 +483,13 @@ as it stood before the restructure.*
 - **Light is the default and `:root`; dark is `.dark`** (Studio, 2026-12-25,
   replacing Midnight / Contrast / Frost / Paper). next-themes
   (`attribute="class"`, `storageKey="cw-theme"`, `defaultTheme="light"`,
-  `enableSystem={false}`) puts the class on `<html>`; `dark:` matches `.dark`.
+  `enableSystem`) puts the class on `<html>`; `dark:` matches `.dark`.
+- **Three choices, two themes (2026-12-27):** Light · Dark · Auto in the
+  account menu. Auto is next-themes' `system`, so `theme` may say "system":
+  anything that needs to know what is on screen reads `resolvedTheme`.
+- **A choice of one inside a menu is `DropdownMenuSegmented`**, the
+  `SegmentedControl` look on the menu's own radio items: a menu swallows Tab,
+  so the plain control can't be reached by keyboard there.
 - **A new colour is set in both blocks** of `app/globals.css` and looked at in
   both. The dark data colours are lighter siblings of the light ones, never
   the same hex.
@@ -491,7 +497,7 @@ as it stood before the restructure.*
   portalled out of the page still takes the page's colour.
 - **Old choices are mapped before paint** by the inline script in
   `app/layout.tsx`: frost, paper, sand, rose → light; midnight, contrast,
-  slate, carbon, ocean → dark; anything else → light.
+  slate, carbon, ocean → dark; `system` is kept; anything else → light.
 
 ### One UI font
 

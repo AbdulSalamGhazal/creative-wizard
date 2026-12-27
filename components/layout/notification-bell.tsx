@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, brandFetch } from "@/lib/brand-nav";
 import Link from "@/components/nav/link";
 import { toast } from "sonner";
-import { Bell } from "lucide-react";
+import { ArrowRight, Bell } from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -14,31 +14,47 @@ import { dateTimeLabel, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   BADGE_CAP,
+  BELL_FILTERS,
+  CATEGORY_LABEL,
   DEFAULT_TOAST_SCOPE,
   POLL_MS,
   announceNotificationsChanged,
+  announceToastScope,
   badgeCount,
+  bellFilterMatches,
   bellSeenPlan,
   burstSummary,
+  mergeOpenFeed,
   navigationLoadDelay,
   onNotificationsChanged,
   onToastScopeChanged,
+  popupsOn,
   safeHref,
+  scopeForPopups,
   stripUnreadPrefix,
+  titleLead,
   titleWithUnread,
   toastPlan,
   toastedStorageKey,
+  type BellFilter,
   type ToastScope,
 } from "@/lib/notifications";
-import { markNotificationRead, markNotificationsRead } from "@/app/actions/notifications";
+import {
+  markAllRead,
+  markNotificationRead,
+  markNotificationsRead,
+} from "@/app/actions/notifications";
+import { setToastScope as saveToastScope } from "@/app/actions/user-prefs";
 import { safeAction } from "@/lib/action-failure";
 import { useNavTransition } from "@/lib/nav-progress";
 import { afterNavigation } from "@/lib/router-queue";
 import { toastActionFailure } from "@/lib/action-toast";
 import { useNow } from "@/components/layout/server-render";
 import { NotificationAvatar } from "@/components/notifications/notification-avatar";
-import { ALL_COMMENTS_TITLE } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { Switch } from "@/components/ui/switch";
+import { pillClass } from "@/components/filters/filter-pill";
 import { shellButtonClass } from "@/components/layout/shell-styles";
 
 interface FeedItem {
@@ -56,6 +72,10 @@ interface FeedItem {
   createdAt: string;
   read: boolean;
 }
+
+/** The popover's text links (the mockup's `.go`). */
+const linkClass =
+  "flex items-center gap-1 whitespace-nowrap rounded-xs text-[13px] font-semibold text-module-ink hover:underline";
 
 /**
  * The toasted-pointer store: the newest id this BROWSER has already toasted
@@ -91,7 +111,11 @@ function writeToasted(userId: string, accountId: string, id: string): void {
  * once, ONE bounded action marks the listed ids, and the items that were
  * unread keep their "new" look for as long as this popover stays open (a
  * client snapshot) — you still see what was new. Unread beyond the cap stays
- * unread, and the footer says "+N more".
+ * unread ("+N more unread" under the list) until "Mark all read".
+ *
+ * AS DRAWN (redesign/approach-c/22-states.html, 2026-12-27): the "N new" chip
+ * and "Mark all read" in the header, filter pills over the listed items, rows
+ * as soft cards, and the pop-up switch in the footer.
  *
  * FRESHNESS, deliberately cheap: refetch on every route change, on window
  * focus, on an interval while the tab is focused, and when another surface
@@ -112,8 +136,8 @@ export function NotificationBell({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  // The saved setting, then whatever the account menu announces (W2-1): the
-  // menu no longer re-renders the layout to hand this one word down.
+  // The saved setting, then whatever is announced (W2-1): the footer's switch
+  // never re-renders the layout to hand this one word down.
   const [toastScope, setToastScope] = useState<ToastScope>(savedScope);
   useEffect(() => setToastScope(savedScope), [savedScope]);
   useEffect(() => onToastScopeChanged(setToastScope), []);
@@ -125,8 +149,10 @@ export function NotificationBell({
   const [failed, setFailed] = useState(false);
   /** Unread ids LISTED when this popover opened — they look new until it closes. */
   const [seenNow, setSeenNow] = useState<ReadonlySet<string>>(() => new Set());
-  /** Unread the popover did NOT list when it opened (beyond the cap). */
-  const [beyond, setBeyond] = useState(0);
+  const [filter, setFilter] = useState<BellFilter>("all");
+  /** The last answer, for the list to return to when the popover closes. */
+  const latest = useRef<FeedItem[]>([]);
+  const openNow = useRef(false);
   const [, startTransition] = useTransition();
   // Every navigation the bell starts goes through the nav transition, so the
   // progress bar shows (W3-6) — opening a notification is a page load.
@@ -219,7 +245,8 @@ export function NotificationBell({
       const data = (await res.json()) as { count: number; items: FeedItem[] };
       const next = data.items ?? [];
       setCount(data.count ?? 0);
-      setItems(next);
+      latest.current = next;
+      setItems((shown) => (openNow.current ? mergeOpenFeed(shown, next) : next));
       setLoaded(true);
       setFailed(false);
       announce(next);
@@ -296,20 +323,63 @@ export function NotificationBell({
     return () => window.clearTimeout(t);
   }, [count, loaded]);
 
+  /** Show items as read now; the server's answer follows. */
+  const markLocal = (match: (item: FeedItem) => boolean) => {
+    const mark = (list: FeedItem[]) => list.map((i) => (match(i) ? { ...i, read: true } : i));
+    latest.current = mark(latest.current);
+    setItems(mark);
+  };
+
+  /** Everything unread in the brand, past the cap too, and the "new" look. */
+  const readAll = () => {
+    setSeenNow(new Set());
+    setCount(0);
+    markLocal(() => true);
+    startTransition(async () => {
+      const res = await safeAction(() => markAllRead());
+      if (!res.ok) toastActionFailure(res, "Couldn't mark those read");
+      else announceNotificationsChanged("bell");
+      void load();
+    });
+  };
+
+  // The value the server holds — where a failed save puts the switch back.
+  const savedPopups = useRef(savedScope);
+  useEffect(() => {
+    savedPopups.current = savedScope;
+  }, [savedScope]);
+
+  const changePopups = (on: boolean) => {
+    const value = scopeForPopups(on);
+    setToastScope(value);
+    startTransition(async () => {
+      const res = await safeAction(() => saveToastScope(value));
+      if (!res.ok) {
+        setToastScope(savedPopups.current);
+        toastActionFailure(res, "Couldn't save that setting");
+        return;
+      }
+      savedPopups.current = value;
+      announceToastScope(value);
+    });
+  };
+
   /** Opening = seen: snapshot, drop the badge, mark the listed ids read. */
   const onOpenChange = (next: boolean) => {
     setOpen(next);
+    openNow.current = next;
     if (!next) {
-      // The "new" look lasts for ONE open.
+      // The "new" look lasts for ONE open, and so does a filter.
       setSeenNow(new Set());
+      setFilter("all");
+      setItems(latest.current);
       return;
     }
     const plan = bellSeenPlan(items, count);
     setSeenNow(new Set(plan.ids));
-    setBeyond(plan.beyond);
     if (plan.ids.length === 0) return;
     setCount(plan.beyond);
-    setItems((list) => list.map((i) => (plan.ids.includes(i.id) ? { ...i, read: true } : i)));
+    markLocal((i) => plan.ids.includes(i.id));
     startTransition(async () => {
       const res = await safeAction(() => markNotificationsRead({ ids: plan.ids }));
       if (!res.ok) toastActionFailure(res, "Couldn't mark those read");
@@ -330,7 +400,7 @@ export function NotificationBell({
       // an action still pending when the navigation starts costs the
       // destination a second render (lib/router-queue.ts).
       setCount((c) => Math.max(0, c - 1));
-      setItems((list) => list.map((i) => (i.id === item.id ? { ...i, read: true } : i)));
+      markLocal((i) => i.id === item.id);
       afterNavigation(() =>
         startTransition(async () => {
           const res = await safeAction(() => markNotificationRead({ id: item.id }));
@@ -343,6 +413,11 @@ export function NotificationBell({
   };
 
   const badge = badgeCount(count);
+  const isNew = (item: FeedItem) => !item.read || seenNow.has(item.id);
+  const newCount = items.filter(isNew).length;
+  /** Unread the list does NOT show (beyond the cap). */
+  const beyond = Math.max(0, count - items.filter((i) => !i.read).length);
+  const visible = items.filter((i) => bellFilterMatches(filter, i.category));
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -366,15 +441,30 @@ export function NotificationBell({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-[min(22rem,calc(100vw-1.5rem))] p-0"
+        // The bell isn't the last button: on a phone, keep off both edges.
+        collisionPadding={12}
+        aria-label="Notifications"
+        className="w-[min(380px,calc(100vw-1.5rem))] p-2"
       >
-        <div className="border-b border-line px-3 py-2">
-          <span className="text-sm font-medium text-ink">Notifications</span>
+        <div className="flex min-h-10 items-center justify-between gap-2 px-2.5 py-1">
+          <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+            Notifications
+            {newCount > 0 && (
+              <Chip tone="brand" className="tabular-nums">
+                {newCount} new
+              </Chip>
+            )}
+          </h2>
+          {(newCount > 0 || count > 0) && (
+            <button type="button" onClick={readAll} className={linkClass}>
+              Mark all read
+            </button>
+          )}
         </div>
 
         {items.length === 0 ? (
           !loaded && failed ? (
-            <div className="px-3 py-8 text-center text-xs text-ink-3" aria-live="polite">
+            <div className="px-3 py-8 text-center text-sm text-ink-2" aria-live="polite">
               Couldn&rsquo;t load notifications
               <div className="mt-2">
                 <Button type="button" variant="ghost" size="xs" onClick={() => void load()}>
@@ -383,99 +473,107 @@ export function NotificationBell({
               </div>
             </div>
           ) : (
-            <p className="px-3 py-8 text-center text-xs text-ink-3">
+            <p className="px-3 py-8 text-center text-sm text-ink-2">
               {loaded ? "Nothing yet." : "Loading…"}
             </p>
           )
         ) : (
-          <ul className="max-h-[min(24rem,60vh)] divide-y divide-line overflow-y-auto">
-            {items.map((item) => {
-              const isNew = !item.read || seenNow.has(item.id);
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => openItem(item)}
-                    className={cn(
-                      "flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-surface-2",
-                      isNew && "bg-brand-soft/40",
-                    )}
-                  >
-                    <NotificationAvatar
-                      actor={item.actor}
-                      avatarUrl={item.actorAvatarUrl}
-                      category={item.category}
-                    />
-                    <span className="min-w-0 flex-1">
-                      {/* The title is an English template: LTR, with the
-                          names inside it already isolated by the producer. */}
-                      <span
-                        dir="ltr"
+          <>
+            <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5 px-2.5 pb-2">
+              {BELL_FILTERS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
+                  className={pillClass(filter === f, "h-7 px-3 text-xs")}
+                >
+                  {f === "all" ? "All" : CATEGORY_LABEL[f]}
+                </button>
+              ))}
+            </div>
+            {visible.length === 0 ? (
+              <p className="px-3 py-8 text-center text-sm text-ink-2" aria-live="polite">
+                {filter === "all" ? "Nothing yet." : `No ${CATEGORY_LABEL[filter].toLowerCase()} here.`}
+              </p>
+            ) : (
+              <ul className="max-h-[min(26rem,55vh)] space-y-0.5 overflow-y-auto">
+                {visible.map((item) => {
+                  const fresh = isNew(item);
+                  const { lead, text } = titleLead(item);
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => openItem(item)}
                         className={cn(
-                          "line-clamp-2 text-xs",
-                          isNew ? "font-medium text-ink" : "text-ink-2",
+                          // Inset ring: the scroll box would clip an outer one.
+                          "flex w-full items-start gap-2.5 rounded-md p-2.5 text-left transition-colors -outline-offset-2",
+                          fresh ? "bg-module-soft hover:bg-module-soft-2" : "hover:bg-surface-2",
                         )}
                       >
-                        {item.title}
-                      </span>
-                      {item.body && (
-                        // The comment itself — its OWN direction.
-                        <span dir="auto" className="mt-0.5 line-clamp-2 text-[11px] text-ink-3">
-                          {item.body}
+                        <NotificationAvatar
+                          actor={item.actor}
+                          avatarUrl={item.actorAvatarUrl}
+                          category={item.category}
+                          size="lg"
+                          plain
+                        />
+                        <span className="min-w-0 flex-1">
+                          {/* The title is an English template: LTR, with the
+                              names inside it already isolated by the producer. */}
+                          <span dir="ltr" className="line-clamp-2 break-words text-sm text-ink">
+                            {lead && <bdi className="font-semibold">{lead}</bdi>} {text}
+                          </span>
+                          {item.body && (
+                            // The comment itself — its OWN direction.
+                            <span
+                              dir="auto"
+                              className="mt-0.5 line-clamp-2 break-words text-[13px] text-ink-2"
+                            >
+                              {item.body}
+                            </span>
+                          )}
+                          <span className="mt-0.5 block text-xs text-ink-2">
+                            <time dateTime={item.createdAt} title={dateTimeLabel(item.createdAt)}>
+                              {relativeTime(item.createdAt, now)}
+                            </time>
+                            {!fresh && " · read"}
+                          </span>
                         </span>
-                      )}
-                      <time
-                        dateTime={item.createdAt}
-                        title={dateTimeLabel(item.createdAt)}
-                        className="mt-0.5 block text-[10px] text-ink-2"
-                      >
-                        {relativeTime(item.createdAt, now)}
-                      </time>
-                    </span>
-                    {isNew && (
-                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand">
-                        <span className="sr-only">New</span>
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                        {fresh && (
+                          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand">
+                            <span className="sr-only">New</span>
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {beyond > 0 && (
+              <Link
+                href="/notifications?tab=unread"
+                onClick={() => onOpenChange(false)}
+                className={cn(linkClass, "mx-auto mt-1.5 w-fit tabular-nums")}
+              >
+                +{beyond} more unread
+              </Link>
+            )}
+          </>
         )}
 
-        <div className="flex items-center justify-between border-t border-line px-3 py-2">
-          <span className="flex items-center gap-1.5 text-xs">
-            <Link
-              href="/notifications"
-              onClick={() => onOpenChange(false)}
-              className="text-brand hover:underline"
-            >
-              View all
-            </Link>
-            <span aria-hidden className="text-ink-3">
-              ·
-            </span>
-            {/* The brand's comment feed (2026-10; "All comments" since
-                2026-11-07) — the bell is its way in. */}
-            <Link
-              href="/activity"
-              onClick={() => onOpenChange(false)}
-              className="text-brand hover:underline"
-            >
-              {ALL_COMMENTS_TITLE}
-            </Link>
-          </span>
-          {beyond > 0 && (
-            <Link
-              href="/notifications?tab=unread"
-              onClick={() => onOpenChange(false)}
-              className="tabular-nums text-xs text-brand hover:underline"
-              aria-label={`${beyond} more unread`}
-            >
-              +{beyond} more
-            </Link>
-          )}
+        <div aria-hidden className="my-1.5 h-px bg-line" />
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+          <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-[13px] font-medium text-ink">
+            <Switch checked={popupsOn(toastScope)} onCheckedChange={changePopups} />
+            Pop-up for new ones
+          </label>
+          <Link href="/notifications" onClick={() => onOpenChange(false)} className={linkClass}>
+            All notifications
+            <ArrowRight aria-hidden className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </PopoverContent>
     </Popover>

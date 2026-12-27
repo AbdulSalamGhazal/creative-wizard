@@ -10,8 +10,9 @@ import { useTheme } from "next-themes";
  * `theme` still matters for sonner's own defaults (close button, shadows).
  */
 export function ThemedToaster() {
-  const { theme } = useTheme();
-  const sonnerTheme = theme === "dark" ? "dark" : "light";
+  // The RESOLVED theme: `theme` may say "system" (Auto).
+  const { resolvedTheme } = useTheme();
+  const sonnerTheme = resolvedTheme === "dark" ? "dark" : "light";
   return (
     <Toaster
       theme={sonnerTheme}

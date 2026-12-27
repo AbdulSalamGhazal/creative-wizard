@@ -3,6 +3,19 @@
 import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+/** The look, shared with the menu form (`DropdownMenuSegmented`). */
+export const segmentedTrayClass =
+  "inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-surface-3 p-[3px] text-xs font-medium";
+
+export function segmentedOptionClass(on: boolean): string {
+  return cn(
+    // On touch the 28px option's hit box grows 8px up and down only, so
+    // neighbours never overlap (R-036).
+    "relative inline-flex items-center gap-1.5 px-3 h-7 rounded-full transition-colors whitespace-nowrap pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2 pointer-coarse:after:content-['']",
+    on ? "bg-surface font-semibold text-ink shadow-xs" : "text-ink-2 hover:text-ink",
+  );
+}
+
 /**
  * The one segmented control: a small row of mutually-exclusive options in a
  * bordered tray. Three copies of this markup had grown independently (the chart
@@ -67,10 +80,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn(
-        "inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-surface-3 p-[3px] text-xs font-medium",
-        className,
-      )}
+      className={cn(segmentedTrayClass, className)}
     >
       {options.map((o, i) => (
         <button
@@ -88,10 +98,7 @@ export function SegmentedControl<T extends string>({
           onClick={() => onChange(o.value)}
           onKeyDown={(e) => onKeyDown(e, i)}
           className={cn(
-            // On touch the 28px option's hit box grows 8px up and down only, so
-            // neighbours never overlap (R-036).
-            "relative inline-flex items-center gap-1.5 px-3 h-7 rounded-full transition-colors whitespace-nowrap pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2 pointer-coarse:after:content-['']",
-            value === o.value ? "bg-surface font-semibold text-ink shadow-xs" : "text-ink-2 hover:text-ink",
+            segmentedOptionClass(value === o.value),
             // An unavailable option stays readable but visibly out of reach —
             // hiding it would leave the reader wondering where it went.
             // The chosen one keeps its full ink: it still says what is set.

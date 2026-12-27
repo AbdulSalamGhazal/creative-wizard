@@ -18,8 +18,8 @@ interface Props {
   activeAccountId: string;
   /** The user's effective permission keys — drives which nav items appear. */
   granted: string[];
-  /** Which arrivals may toast (migration 0050) — the bell obeys it, the menu
-   *  shows it. */
+  /** Which arrivals may toast (migration 0050) — the bell obeys it and holds
+   *  its switch. */
   toastScope: ToastScope;
 }
 
@@ -71,7 +71,6 @@ export function TopBar({ user, accounts, activeAccountId, granted, toastScope }:
                 role: user.role,
                 avatarUrl: user.avatarUrl,
               }}
-              toastScope={toastScope}
             />
           </div>
         </div>

@@ -214,8 +214,8 @@
   the resolver uses too. Day groups come from `groupNotifications` — the one
   grouping engine, UTC like /notifications — rendered as a header per
   consecutive same-anchor run with every comment beneath (user decision). No
-  sidebar entry (the bell's footer and the panel's anchor-less state are the
-  ways in; `/activity` sits in `NOT_COMMENTABLE` beside `/notifications`),
+  sidebar entry (the panel's anchor-less state and ⌘K are the ways in; the
+  bell's footer link left with the drawn bell, 2026-12-27; `/activity` sits in `NOT_COMMENTABLE` beside `/notifications`),
   no live refresh (nothing signals another member's comment reliably), one
   bounded mentions lookup so a body highlights as it does in its thread, and
   two PARTIAL indexes on live rows only (`comments_account_created_idx`,
@@ -251,7 +251,7 @@
   preloaded when the browser is idle or the pointer/focus reaches the toggle,
   so a first open stays instant without it being in every page's download.
 - **The toast setting reaches the bell without a render** (W2-1, 2026-10):
-  `setToastScope` revalidates nothing; the account menu announces the new
+  `setToastScope` revalidates nothing; the bell's own switch announces the new
   value on `TOAST_SCOPE_CHANGED_EVENT` (lib/notifications.ts) and the bell
   obeys it at once. The next full render reads it from the row.
 - **ONE avatar.** `UserAvatar` (components/user/user-avatar.tsx): the photo
@@ -271,7 +271,19 @@
   unread item up to `BELL_UNREAD_CAP` (newest read ones fill to
   `BELL_RECENT_LIMIT`), so opening it marks read exactly what it showed —
   one bounded, self-scoped `markNotificationsRead({ ids })`; those items keep
-  a "new" look for that open; unread beyond the cap stays unread ("+N more").
+  a "new" look for that open; unread beyond the cap stays unread ("+N more
+  unread", under the list) until "Mark all read", which clears every unread
+  one and the "new" look. While it is open a reload only ADDS arrivals on top
+  (`mergeOpenFeed`): marking 15 read used to shrink the list to the newest 10
+  under the reader.
+- **The bell is drawn** (`redesign/approach-c/22-states.html`, 2026-12-27):
+  "N new" chip and "Mark all read" · pills All, Mentions, Replies, Alerts over
+  the LISTED items (`BELL_FILTERS`; system events show under All only) · rows
+  as soft cards, who in bold (`titleLead`), "· read" on old ones · the pop-up
+  switch and "All notifications" in the footer.
+- **"Pop-up for new ones" is one switch over three stored values**: `personal`
+  (still the column default) and `all` read ON, `off` reads OFF. Nothing is
+  written until it is flipped; ON writes `all` (`popupsOn`, `scopeForPopups`).
   The toast pointer is per USER and brand.
 - **A thread on screen has been read.** When the panel shows an anchor,
   `markThreadRead` snapshots `comment_reads.last_read_at` (the "New"
@@ -396,8 +408,8 @@ as it stood before the restructure.*
       an Open action that runs the same mark-read-then-navigate flow the
       popover does. An item already read elsewhere never toasts.
     - **TOAST SCOPE — a per-user setting (`users.toast_scope`), default
-      `personal`** (user decision), in the avatar menu's Notifications submenu
-      (the Theme submenu's shape). `personal` = a mention or a reply, or a
+      `personal`** (user decision), set by the bell's "Pop-up for new ones"
+      switch (until 2026-12-27 a submenu of the account menu). `personal` = a mention or a reply, or a
       DIRECT event (one natural recipient — `user.brand_granted`), derived by
       `isPersonalNotification`, never a second hand-kept list. `all` = every
       notification; `off` silences **toasts only** — the badge, the tab title
@@ -881,3 +893,14 @@ the case fails on the old rule.
   nothing (the feed never sends anyone there — orphaned rows are inert); a
   comment older than the panel's newest-100-threads window may not
   highlight after its deep link (`deepLinkStep` reloads once).
+
+### 2026-12-27: the bell and the account menu as drawn
+
+- Studio had given both only its colours; the user approved building the
+  drawn layout. The three-level pop-up setting became one switch in the bell,
+  and "All comments" left the bell's footer.
+- `NotificationAvatar plain` is the bell's drawing: no category glyph on the
+  picture, an amber circle for an alert. /notifications keeps the glyph.
+- "Mark all read" stays while anything still LOOKS new, not only while
+  something is unread: opening already reads the listed ones, so by the
+  stricter rule the link would almost never show.

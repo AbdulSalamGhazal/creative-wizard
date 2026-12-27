@@ -56,8 +56,8 @@ export async function setPreferredRange(value: string): Promise<{ ok: boolean }>
  * history (the same reasoning as notification reads).
  *
  * NO `revalidatePath` (W2-1): re-rendering the whole layout (and the page in
- * it) just to hand the bell one word was a full render per click. The account
- * menu announces the new value on `TOAST_SCOPE_CHANGED_EVENT` and the bell
+ * it) just to hand the bell one word was a full render per click. The bell's
+ * switch announces the new value on `TOAST_SCOPE_CHANGED_EVENT` and the bell
  * obeys it at once; the next full render reads it from the row.
  */
 export async function setToastScope(value: unknown): Promise<{ ok: boolean }> {

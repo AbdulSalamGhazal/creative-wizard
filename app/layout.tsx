@@ -4,7 +4,8 @@ import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ThemedToaster } from "@/components/theme/themed-toaster";
 import "./globals.css";
 
-// Studio's two themes. Light is the default and matches :root.
+// Studio's two themes. Light is the default and matches :root; "Auto" in the
+// account menu follows the device and lands on one of these two.
 const THEMES = ["light", "dark"];
 
 // The one UI font — Plus Jakarta Sans. Exposes `--ff-jakarta`, which
@@ -33,7 +34,7 @@ const tajawal = Tajawal({
 // Pre-paint migration of stored themes from before Studio, BEFORE next-themes
 // reads them: someone who picked a light tone stays light, someone who picked a
 // dark one stays dark, anything unknown is dropped (→ the light default).
-const themeMigrationScript = `(function(){try{var k='cw-theme',v=localStorage.getItem(k),m={frost:'light',paper:'light',sand:'light',rose:'light',midnight:'dark',contrast:'dark',slate:'dark',carbon:'dark',ocean:'dark'};if(v&&v!=='light'&&v!=='dark'){if(m[v]){localStorage.setItem(k,m[v]);}else{localStorage.removeItem(k);}}localStorage.removeItem('cw-font');}catch(e){}})();`;
+const themeMigrationScript = `(function(){try{var k='cw-theme',v=localStorage.getItem(k),m={frost:'light',paper:'light',sand:'light',rose:'light',midnight:'dark',contrast:'dark',slate:'dark',carbon:'dark',ocean:'dark'};if(v&&v!=='light'&&v!=='dark'&&v!=='system'){if(m[v]){localStorage.setItem(k,m[v]);}else{localStorage.removeItem(k);}}localStorage.removeItem('cw-font');}catch(e){}})();`;
 
 /**
  * Browser-tab titles. Every page sets its own `metadata.title` (details use
@@ -67,7 +68,7 @@ export default function RootLayout({
           attribute="class"
           defaultTheme="light"
           themes={THEMES}
-          enableSystem={false}
+          enableSystem
           storageKey="cw-theme"
           disableTransitionOnChange
         >
