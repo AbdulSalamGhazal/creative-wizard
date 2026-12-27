@@ -131,3 +131,59 @@ window.DEFS = {
       src: "Fills in after the next upload" },
   ],
 };
+
+/* Second tier: shown only while explanation mode is on. */
+const T2 = {
+  home: [
+    { key: "orders", title: "Orders", value: "1,486", how: "Every order placed in these dates, whatever happened to it afterwards.",
+      work: "1,486 placed, of which 223 cancelled or returned", steps: [["Delivered", "921"], ["On the way or not shipped yet", "342"], ["Cancelled or returned", "223"], ["Orders", "1,486"]],
+      counts: ["Cancelled and returned orders"], leaves: ["Nothing"], src: "Store through Dec 24", link: "Orders" },
+    { key: "aov", title: "Average order", value: "317 SAR", how: "Store revenue divided by orders. Cancelled and returned orders are in both.",
+      work: "471,200 SAR ÷ 1,486 = <b>317 SAR</b>", steps: [["Store revenue", "471,200 SAR"], ["÷ Orders", "1,486"], ["Average order", "317 SAR"]],
+      counts: ["VAT and shipping", "Cancelled and returned orders"], leaves: ["Nothing"], src: "Store through Dec 24", link: "Insights" },
+    { key: "deliv", title: "Delivery rate", value: "62%", how: "Delivered orders over delivered, cancelled, returned and on the way. Orders on the way pull it down, so recent dates read low.",
+      work: "921 ÷ (921 + 223 + 342) = <b>62%</b>", steps: [["Delivered", "921"], ["Cancelled and returned", "223"], ["On the way", "342"], ["Delivered ÷ all three", "62%"]],
+      counts: ["Orders that have been shipped"], leaves: ["Orders not shipped yet", "The delivery rate typed in Brands: Pricing uses that one"], src: "Store through Dec 24", link: "Orders" },
+    { key: "newc", title: "New customers", value: "76%", how: "Of the orders whose customer is known, the share that were that customer's first order with this brand. A share of orders, not of people.",
+      work: "1,094 first orders ÷ 1,440 = <b>76%</b>", steps: [["First orders", "1,094"], ["÷ Orders with a known customer", "1,440"], ["New customers", "76%"]],
+      counts: ["A customer is a phone number, or the Salla customer ID"], leaves: ["46 orders with no known customer"], src: "As far back as the orders go", link: "Insights" },
+    { key: "running", title: "Running ads", value: "37", how: "Creatives with spend inside the brand's active window, counted back from each platform's latest spend day. The dates on this page do not change it.",
+      work: "37 active on at least one platform", steps: [["Active on at least one platform", "37"], ["Getting tired, counted per platform", "3"]],
+      counts: ["Any platform"], leaves: ["Excluded records", "Google: it has no creatives"], src: "Active window set in Ads settings", link: "Ads" },
+  ],
+  budget: [
+    { key: "day", title: "Day 24 of 31", value: "24", how: "The days the most up-to-date platform has uploaded, not today's date.",
+      work: "Latest uploaded day: Dec 24", steps: [["TikTok, Instagram, Facebook, Google", "Dec 24"], ["Snapchat", "Dec 22"], ["Day", "24 of 31"]],
+      counts: ["The freshest platform"], leaves: ["Today, if nothing is uploaded for it yet"], src: "Each platform is still judged on its own days" },
+    { key: "gap", title: "Gap", value: "+$1,530", how: "Spend minus expected so far. Blue is ahead of the plan, amber is behind. On track only when it rounds to nothing.",
+      work: "$31,480 − $29,950 = <b>+$1,530 (+5%)</b>", steps: [["Spend", "$31,480"], ["− Expected so far", "− $29,950"], ["Gap", "+$1,530"], ["÷ Expected so far", "+5%"]],
+      counts: ["Stronger colour from 15% off"], leaves: ["Days with no plan"], src: "Ahead is not good or bad by itself" },
+    { key: "brev", title: "Revenue", value: "471,200 SAR", how: "Every store order's total through the store's last day, for the whole brand. The plan is the month's revenue target.",
+      work: "1,486 orders = <b>471,200 SAR</b> of 620,000", steps: [["Store revenue through Dec 24", "471,200 SAR"], ["Revenue target for the month", "620,000 SAR"]],
+      counts: ["VAT, shipping, cancelled and returned orders", "The whole brand, even with a platform picked"], leaves: ["Any split by platform"], src: "Store through Dec 24", link: "Orders" },
+    { key: "pgap", title: "Gap by platform", value: "+$1,200 (+10%)", how: "A platform's ad spend minus what its plan expected up to its own last uploaded day. Ad money only: extra costs are never in a platform's pace.",
+      work: "TikTok: $13,310 − $12,110 = <b>+$1,200 (+10%)</b>", steps: [["TikTok spend", "$13,310"], ["− Expected through Dec 24", "− $12,110"], ["Gap", "+$1,200 (+10%)"]],
+      counts: ["Every uploaded record: exclusions do not apply in Budget"], leaves: ["Extra costs", "Days not uploaded yet"], src: "Each platform on its own days" },
+  ],
+  results: [
+    { key: "rcogs", title: "COGS", value: "35.4%", how: "What the products in these orders cost, as a share of net revenue. Each unit at the cost in force on its order day.",
+      work: "183,400 ÷ 518,000 = <b>35.4%</b>", steps: [["Units × unit cost", "183,400 SAR"], ["÷ Net revenue", "518,000"], ["COGS", "35.4%"]],
+      counts: ["Open orders, at the delivery rate"], leaves: ["Cancelled and returned orders"], src: "Costs set in Store, Products", link: "Products" },
+    { key: "rextra", title: "Extra costs", value: "0.7%", how: "Budget's extra costs on the days that have come, in riyals at Sidra's rate, as a share of net revenue.",
+      work: "$960 × 3.75 ÷ 518,000 = <b>0.7%</b>", steps: [["Extra costs so far", "$960"], ["× Sidra's rate, 3.75", "3,600 SAR"], ["÷ Net revenue", "0.7%"]],
+      counts: ["What was really paid, once entered"], leaves: ["Days still to come", "Cancelled costs"], src: "Entered in Budget, Extra costs", link: "Extra costs" },
+    { key: "rcmlsar", title: "CML in riyals", value: "188,000 SAR", how: "Net revenue minus cost of goods, ads and extra costs. The same thing as the percentage, as money.",
+      work: "518,000 − 183,400 − 143,000 − 3,600 = <b>188,000 SAR</b>", steps: [["Net revenue", "518,000"], ["− Cost of goods", "− 183,400"], ["− Ads", "− 143,000"], ["− Extra costs", "− 3,600"], ["CML", "188,000 SAR"]],
+      counts: ["Only days with ad spend uploaded"], leaves: ["Shipping the brand pays, payment fees, salaries and rent"], src: "Before VAT" },
+    { key: "rorders", title: "Orders", value: "2,291", how: "Every order placed in these dates, cancelled and returned ones included. The plan is the placed orders the setup expected by today.",
+      work: "2,291 placed · plan 2,496", steps: [["Orders placed", "2,291"], ["Plan for the same days", "2,496"], ["Difference", "− 205"]],
+      counts: ["Every day, also days with no ads uploaded"], leaves: ["Nothing"], src: "Store through Dec 24, 21:42", link: "Orders" },
+  ],
+};
+for (const p in T2) window.DEFS[p].push(...T2[p].map((d) => ({ ...d, tier: 2 })));
+/* The order the figures appear in on each page (the guide follows it). */
+window.ORDER = {
+  home: ["spend", "rev", "roas", "cml", "orders", "net", "aov", "cpo", "gp", "deliv", "newc", "running", "all"],
+  budget: ["day", "bspend", "expected", "gap", "projected", "brev", "broas", "pgap", "needed", "reported", "reserve"],
+  results: ["rcml", "rplan", "rnet", "rcogs", "rads", "rextra", "rcmlsar", "rorders", "rfinal"],
+};

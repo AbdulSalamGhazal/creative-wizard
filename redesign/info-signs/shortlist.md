@@ -2,10 +2,17 @@
 
 Which numbers get an explanation, and the words it would say. Nothing is built.
 
-- **47 numbers get a sign**, in 15 page groups (8 on Home, 7 on Budget · Daily, 6 on Pricing · Results, 5 on Store · Orders and Insights, 4 on Ads overview, 1 to 3 on the others). Plain counts and self-evident sums get none.
-- **7 signs that exist today need new words** (second table).
+**Second round: explanation mode.** One switch in the account menu. Off: no explanation sign on any number. On: the numbers below can be explained. Because the mode is opt-in, the list has two tiers:
+
+- **Tier 1 (section 1): 47 numbers.** The ones a colleague is most likely to misread.
+- **Tier 2 (section 5): 62 more.** Simpler numbers a newcomer may still ask about. Most already have a hover sentence today; the mode makes it reachable on the phone.
+- **109 in all when the mode is on**, 13 at most on one page. The count per page is at the top of section 5.
+- **7 signs that exist today need new words** (section 2).
+
+How to read it:
+
 - The rule in each text was read from the code named in "Source". It was read, not run: nothing here was checked against a live page.
-- The sign today is the house `InfoTip` (`components/ui/info-tip.tsx`): a small round button, hover shows the sentence, click / Enter / Space opens a popover, Escape closes. It is used in 32 files, mostly on section headings and form fields, almost never on a number tile. Every approach in the mockups extends it; none adds a second component.
+- The sign today is the house `InfoTip` (`components/ui/info-tip.tsx`): a small round "?" button, hover shows the sentence, click / Enter / Space opens a popover, Escape closes. It is used in 32 files, mostly on section headings and form fields, almost never on a number tile. Every approach in the mockups extends it; none adds a second component.
 - "Today" column: **none** = no help at all · **hover** = a hover title only (a phone cannot reach it) · **page** = said once in the page header's ⓘ, away from the number.
 
 ## 1. Numbers that get a sign
@@ -174,3 +181,107 @@ No sign. Nothing there is worked out.
 - Home's chart leaves extra costs out of daily spend; the Ad spend card above it includes them.
 - The same bucket is called "Other sources" in one place and "Not from ads" in another on Attribution.
 - The approved Studio mockup of Results says open orders are "left out until they are delivered"; the code counts them at the brand's delivery rate.
+
+## 5. Tier 2: shown only in explanation mode
+
+### How many signs a page carries when the mode is on
+
+| Page | Tier 1 | Tier 2 | On |
+|---|---|---|---|
+| Home | 8 | 5 | 13 |
+| Budget · Daily | 7 | 4 | 11 |
+| Store · Orders and Insights | 5 | 6 | 11 |
+| Pricing · Results | 6 | 4 | 10 |
+| Ads overview | 4 | 4 | 8 |
+| Ads list and creative page | 3 | 4 | 7 |
+| Budget · Plan | 2 | 4 | 6 |
+| Store · Attribution | 2 | 4 | 6 (plus 3 it has today) |
+| Pricing · Lab | 0 | 6 | 6 |
+| Pricing · Plan | 2 | 4 | 6 |
+| Campaigns and ad set pages | 2 | 3 | 5 |
+| Canvas | 2 | 2 | 4 |
+| Funnel | 1 | 3 | 4 |
+| Budget · Extra costs | 1 | 3 | 4 |
+| Library | 1 | 2 | 3 |
+| Breakdown | 1 | 2 | 3 |
+| Compare | 0 | 2 | 2 |
+| Team, Audit log, Upload | 0 | 0 | 0 |
+| **All** | **47** | **62** | **109** |
+
+A table column counts once (one sign on its title), however many rows it has.
+
+### The tier 2 numbers and their words
+
+| Page | Number | The explanation |
+|---|---|---|
+| Home | Orders | Every order placed in these dates, whatever happened to it afterwards. |
+| Home | Average order | Store revenue divided by orders. Cancelled and returned orders are in both. |
+| Home | Delivery rate | Delivered orders over delivered, cancelled, returned and on the way. Orders on the way pull it down, so recent dates read low. |
+| Home | New customers | Of the orders whose customer is known, the share that were that customer's first order with this brand. A share of orders, not of people. |
+| Home | Running ads | Creatives with spend inside the brand's active window, counted back from each platform's latest spend day. The dates on the page do not change it. |
+| Ads overview | Spend | Everything the ad platforms charged in these dates. Excluded records are left out unless "Excluded shown" is on, so it can be lower than Budget's spend. |
+| Ads overview | CPA | Spend divided by the purchases the platforms report. |
+| Ads overview | "vs previous N days" | Against the same number of days just before these dates. |
+| Ads overview | Top creatives | Only creatives that spent $300 or more in these dates are ranked. |
+| Library | Spend, last 7 days | The 7 days before today, Saudi time. Follows the platform filter and the Excluded switch, not a date range. |
+| Library | Lifetime spend | Every record the creative has, on the chosen platforms. |
+| Ads list, creative page | Priority (stars) | Set by hand by the team. Rate is the computed one. |
+| Ads list, creative page | CvR | Purchases over landing-page views. Google is left out of both sides. |
+| Ads list, creative page | VOC | Landing-page views over clicks: how many clicks reached the page. Google is left out. |
+| Ads list, creative page | Viewer curve (creative page) | 100% is the people who watched 2 seconds, not everyone who saw the ad. |
+| Campaigns, ad set | Active / Inactive | An ad set is active when it spent within the brand's active window of its platform's latest spend day. A campaign is active when any of its ad sets is. |
+| Campaigns, ad set | Daily budget, all ad sets | The current budgets of the ad sets that are live now, added up. |
+| Campaigns, ad set | "N% of the flight" | The time gone between the first spend day and the end date. |
+| Canvas | Box size | Spend in these dates, compared only with boxes of the same kind. Twice the size is not twice the spend. |
+| Canvas | Pattern chips | Losing everywhere: rated Bad in two or more ad sets and Good or Decent in none. Leans on one: one creative took 70% or more of the ad set's spend. Winner: rated Good and still spending in one ad set, not running in any other yet. |
+| Funnel | "X% overall" | Purchases over impressions, start to end. |
+| Funnel | CvR (AP) | Purchases over payment details added. CvR (LP) is purchases over landing-page views. |
+| Funnel | Green cell in the platform table | The best among the platforms shown, for that rate. |
+| Breakdown | Too little / Too much | Too little: ROAS above the weighted average and a share of spend below an equal share. Too much: the reverse. |
+| Breakdown | Share of spend | Of the spend of the angles shown. A creative with two angles counts in both. |
+| Compare | B vs A | The change from A to B, in percent. Each side is worked out over its own dates. |
+| Compare | The tick | The better side: higher for rates, lower for costs. Volumes are not judged. |
+| Budget · Daily | Day N of M | The days the most up-to-date platform has uploaded, not today's date. |
+| Budget · Daily | Gap | Spend minus expected so far. Blue is ahead of the plan, amber is behind. On track only when it rounds to nothing. |
+| Budget · Daily | Revenue | Every store order's total through the store's last day, for the whole brand. The plan is the month's revenue target. |
+| Budget · Daily | Gap by platform | A platform's ad spend minus what its plan expected up to its own last uploaded day. Ad money only. |
+| Budget · Plan | Revenue target | The target you typed, plus the revenue that on-top extra costs are meant to add. |
+| Budget · Plan | Planned for platforms | The platforms' money as stored, before extra costs paid from the plan take their part. |
+| Budget · Plan | Share % | A platform's share is of the platforms and the reserve together. A stage's share is of its platform. |
+| Budget · Plan | Reserve left | The reserve, minus what extra costs took, minus what platforms spent above their whole plan. Real spend, not the projection. |
+| Budget · Extra costs | Planned | Every live cost day, in dollars. A cost in riyals is divided by the brand's rate. Cancelled costs count for nothing. |
+| Budget · Extra costs | Still to come | The cost days after today. |
+| Budget · Extra costs | Paid vs planned | What was really paid minus what was planned. A dash while nothing has been entered. |
+| Store · Orders, Insights | Orders "N a day" | Orders divided by the days in these dates. |
+| Store · Orders, Insights | Average order | Revenue over orders. Cancelled and returned orders are in both. |
+| Store · Orders, Insights | Cancelled or returned | Of all orders. A different base from Delivery rate, so the two do not add up to 100%. |
+| Store · Orders, Insights | SAR lost (COD vs prepaid) | The order totals of cancelled and returned orders, VAT and shipping included. Not cash lost. |
+| Store · Orders, Insights | Discounts and offers | Three separate amounts, before VAT: coupon codes, Salla special offers, and sale prices (regular price minus sold price). Every order counts, lost ones too. |
+| Store · Orders, Insights | Bought together: Share | Of the orders with the less-ordered product, how many also hold the other. (Check first: see section 2.) |
+| Store · Attribution | With an ad UTM / Without a UTM | Orders whose link named an ad platform, and orders that arrived with no source at all. Each as a share of all orders. |
+| Store · Attribution | Difference | Claimed by the platform minus its UTM orders, over the whole range. |
+| Store · Attribution | Δ incl. app / Δ excl. app | Claimed minus store orders, with and without app orders. The app keeps few UTMs, so "excl. app" is the fairer gap. |
+| Store · Attribution | vs its past / vs the others | Points above or below the same platform over the days just before, and the other platforms together. |
+| Pricing · Lab | Customer pays | What the customer pays for the order, VAT included, after every discount. |
+| Pricing · Lab | Net revenue | Customer pays, minus VAT. |
+| Pricing · Lab | Marketing | Ad spend per placed order, divided by the delivery rate: delivered orders carry the ads of the undelivered ones. |
+| Pricing · Lab | CML | Clean money left: net revenue minus product cost minus marketing, per delivered order. |
+| Pricing · Lab | Platform ROAS / Accountant ROAS | Platform: customer pays, VAT included, over ad spend per placed order. Accountant: net revenue over marketing, delivered orders only, so always lower. |
+| Pricing · Lab | ROAS for A / B | The platform ROAS that just reaches each CML target. A is the minimum, B is the goal. |
+| Pricing · Plan | Spend target | The ad money the plan needs, in dollars: each offer's ad spend per placed order, times its orders. |
+| Pricing · Plan | Orders / Delivered | Orders are placed orders. Delivered is orders times the brand's delivery rate. |
+| Pricing · Plan | CML | After Budget's extra costs on the plan's dates. Delivered orders, before VAT. |
+| Pricing · Plan | ROAS needed, A / B | The platform ROAS the whole account needs for each target, after extra costs, so it can be higher than the Lab's. |
+| Pricing · Results | COGS | What the products in these orders cost, as a share of net revenue. Each unit at the cost in force on its order day. |
+| Pricing · Results | Extra costs | Budget's extra costs on the days that have come, in riyals at the brand's rate, as a share of net revenue. |
+| Pricing · Results | CML in riyals | Net revenue minus cost of goods, ads and extra costs. The same thing as the percentage, as money. |
+| Pricing · Results | Orders | Every order placed in these dates, cancelled and returned ones included. |
+
+## 6. Not decided: questions the mode raises
+
+1. **Where the choice is kept.** With your account, so it follows you to every device (as your saved date range does), or on this device only (as the theme is today).
+2. **How a new member starts.** On, so they meet the explanations first and turn them off when ready; or off, like everyone else.
+3. **A keyboard shortcut.** None, or one (for example `Shift` + `?`; plain `?` already opens the shortcuts list).
+4. **The signs that exist today on headings and form fields** (about 60 signs in 32 files, such as "What the reserve is" in the plan editor or "Where the budget lives" on a campaign form). Either they stay as they are and the mode governs only number explanations, or "off" hides them too.
+5. **The words that exist today as hover text** (about 40 numbers). Either they stay on mouse hover when the mode is off, or off removes those too.
+6. **All brands or one.** The mode is one choice for the person across every brand, or one per brand.

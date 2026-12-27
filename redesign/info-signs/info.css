@@ -92,7 +92,33 @@ body.guide-open .xmark.lit { border-radius: 8px; box-shadow: 0 0 0 6px var(--mod
   .mockbar .go { margin-left: 0; }
   /* On the phone the panel rises from the bottom. */
   .xsheet { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 82vh; border-radius: 24px 24px 0 0; }
+  .xsheet header .btn { margin-right: 4px; }
   .xsheet::before { content: ""; width: 40px; height: 5px; border-radius: 9px; background: var(--line-2); margin: 10px auto 0; flex: none; }
   .xsheet header { padding-top: 10px; }
   .door span.lbl { display: none; } .door { padding: 0 12px; }
 }
+
+/* ── Explanation mode (mode-a/b/c.html) ─────────────────────────────────── */
+/* The account menu, as live, with the one new row. */
+.acct { position: fixed; z-index: 70; top: 68px; right: 16px; width: 288px; max-width: calc(100vw - 24px); background: var(--card); border-radius: 18px; box-shadow: var(--sh-3); border: 1px solid var(--line); padding: 8px; font-size: 13.5px; }
+.acct .who { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; } .acct .who b { display: block; font-weight: 800; } .acct .who small { color: var(--ink-2); font-size: 12px; }
+.acct .it { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px; border-radius: 10px; font-weight: 600; cursor: pointer; color: var(--ink); }
+.acct .it:hover { background: var(--card-2); } .acct .it kbd { margin-left: auto; }
+.acct .row2 > :last-child { margin-left: auto; } .acct .switch { gap: 0; }
+.acct .new { background: var(--module-soft); } .acct .new:hover { background: var(--module-soft-2); }
+.acct .sepl { height: 1px; background: var(--line); margin: 6px 4px; }
+/* A · on: a "?" on the avatar, nothing else. */
+.avatar.has-q { position: relative; }
+.qbadge { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 99px; display: grid; place-items: center; background: var(--module); color: var(--on-module); font-size: 11px; font-weight: 800; box-shadow: 0 0 0 2px var(--bg); }
+/* B · on: a bar that stays until it is turned off. */
+.modebar { position: fixed; z-index: 50; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 99px; background: var(--ink); color: var(--card); box-shadow: var(--sh-3); font-size: 13px; white-space: nowrap; }
+.modebar .tip { background: var(--card); color: var(--ink); } .modebar span:not(.tip) { opacity: .75; } .modebar .btn { box-shadow: none; }
+/* C · on: the guide is docked beside the page and stays through every page. */
+body.docked .page { padding-right: 448px; }
+.guidepill { position: fixed; z-index: 50; left: 50%; bottom: 92px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 10px 0 12px; border: 0; border-radius: 99px; background: var(--ink); color: var(--card); box-shadow: var(--sh-3); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.guidepill .tip { background: var(--card); color: var(--ink); }
+/* B · on: the doors are plain to see, because being seen is the point of the mode. */
+.em-on .xnum { border-bottom: 0; padding: 0 5px; margin: 0 -5px; border-radius: 8px; background: var(--module-soft-2); }
+.em-on .xnum:hover, .em-on .xnum[aria-expanded="true"] { background: var(--module); color: var(--on-module); }
+@media (max-width: 1179px) { body.docked .page { padding-right: 0; } .guidepill { bottom: 24px; } }
+@media (max-width: 760px) { .modebar, .guidepill { bottom: 92px; } .acct { top: 60px; right: 12px; } }
