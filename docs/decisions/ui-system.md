@@ -45,7 +45,23 @@
   - **Needs attention is about NOW**, whatever dates are picked: at most five
     (`HOME_MAX`), heaviest first, only what the person can open and act on
     (`lib/home-attention.ts`). The four alerts read the same list.
-  - The brands table shows with two brands or more, only those they may open.
+  - **Eight smaller figures sit under the three cards (2026-12-27, user's
+    pick of three mockups)**: Orders, Net revenue, Average order, Ad cost per
+    order, Gross profit, Delivery rate, New customers, Running ads
+    (`homeStats`, `HomeStatsTiles`), each beside the EQUAL PERIOD BEFORE
+    (`prevPeriod`) and each a door to its page. Orders are Budget's series;
+    Net revenue is Pricing's (before VAT; "—" without a live setup or its
+    page); the three Store figures are Store · Insights' own helpers and show
+    to whoever opens Insights; Running ads to whoever opens Ads. Ad cost per
+    order counts only days EVERY running platform is uploaded
+    (`adCostPerOrder`), so half a day's ads never reads as cheap orders.
+  - **"All your brands" is the last part, full width, with two brands or
+    more, only those they may open**: total tiles, then one row per brand and
+    a total line. A total is `brandTotals`: counts and money summed; Average
+    order, ROAS and CML divide the SUMS of their parts (each brand's dollars
+    at its own rate, via `RangeCardData.roas.parts`), never a mean of the
+    brands' ratios, and a brand missing one side of a ratio leaves both.
+    Store money stays SAR and ad spend USD: no tile adds the two.
   - The Overview's old links (`/?platforms=…`) redirect with their query.
 - **A timestamp's date is its BUSINESS day (2026-11-01).** `isoDate`
   (lib/format) shows a timestamp's day in `BUSINESS_TZ` (KSA) — the UTC day

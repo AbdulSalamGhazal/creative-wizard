@@ -58,7 +58,11 @@
 - **`get_home` is the first tool for "how is the month going"** (2026-12-25):
   Home's own figures (the CML split included, 2026-12-27) and its
   needs-attention list (`homePayload`), each part
-  left out for a member who can't open the page behind it.
+  left out for a member who can't open the page behind it. Since 2026-12-27
+  it also states the page's smaller figures (`homeStats`), and
+  **`get_brands_overview`** reads Home's "All your brands" part: every brand
+  the member may open (`allowedAccountsForUser`) and `brandTotals`' totals.
+  It takes no `brand`; `homeBrandFigures` is brand-explicit, so no tenant is entered.
 - **Currency is stated per field when a tool mixes them.** Ads money is USD;
   Store money is SAR (`get_store`, and `revenue_sar` in `get_budget`). Field
   names carry the unit (`spend_usd`, `revenue_sar`) so the model can't add them.

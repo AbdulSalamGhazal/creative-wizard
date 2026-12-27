@@ -607,6 +607,27 @@ describe("get_home — the month so far on the MCP (2026-12-25)", () => {
     expect(Array.isArray(out.needs_attention)).toBe(true);
   });
 
+  it("states the smaller figures, and every brand the member may open with their totals", async () => {
+    const out = parse(await call(null, JAN));
+    expect(out.orders).toHaveProperty("actual");
+    expect(out.period_before).toEqual({ from: "2025-12-29", to: "2025-12-31" });
+    expect(out.store).toHaveProperty("average_order_sar");
+    expect(out).toHaveProperty("ads_running_now");
+    const all = (permissions: SessionUser["permissions"]) =>
+      runWithMcpActor({ user: { ...restricted, permissions }, tokenId: "t" }, () => loadTools().get("get_brands_overview")!(JAN, {}));
+    const brands = parse(await all(null));
+    expect(brands.range).toEqual(JAN);
+    // Only the brands this member belongs to: account B never appears.
+    expect(brands.brands.map((b: { id: string }) => b.id)).toEqual([ACCOUNT_A]);
+    expect(brands.brands[0].spend_usd).toBe(1400);
+    expect(brands.all_brands.spend_usd).toBe(1400);
+    expect(brands.all_brands.orders).toBe(out.orders.actual);
+    const ordersOnly = parse(await all(["open.orders"]));
+    expect(ordersOnly.all_brands).not.toHaveProperty("spend_usd");
+    expect(ordersOnly.brands[0]).not.toHaveProperty("roas");
+    expect((await all(["open.library"])).isError).toBe(true);
+  });
+
   it("leaves out what the member can't open, and refuses someone Home is closed to", async () => {
     const orders = parse(await call(["open.orders"], JAN));
     expect(orders).toHaveProperty("revenue_sar");

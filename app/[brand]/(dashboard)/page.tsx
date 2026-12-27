@@ -69,15 +69,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <Suspense key={`figures ${range.from} ${range.to}`} fallback={<HomeFiguresSkeleton />}>
         <HomeFigures {...part} />
       </Suspense>
-      {/* An only card (one brand, or nothing to act on that they may see) takes the row. */}
-      <div className="grid grid-cols-1 gap-4 empty:hidden @4xl/main:grid-cols-12 @4xl/main:items-start [&>*:only-child]:col-span-full">
-        <Suspense fallback={<HomeAttentionSkeleton />}>
-          <HomeAttention today={today} />
-        </Suspense>
-        <Suspense fallback={null}>
-          <HomeBrandTable {...part} />
-        </Suspense>
-      </div>
+      <Suspense fallback={<HomeAttentionSkeleton />}>
+        <HomeAttention today={today} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <HomeBrandTable {...part} />
+      </Suspense>
     </PageShell>
   );
 }

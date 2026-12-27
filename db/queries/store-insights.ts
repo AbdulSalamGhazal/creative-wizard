@@ -321,8 +321,10 @@ export async function storeInsightsKpis(
   from: string,
   to: string,
   f: StoreInsightsFilters = {},
+  /** A brand the CALLER may open (Home's brand); omitted = the active one. */
+  brand?: string,
 ): Promise<StoreInsightsKpis> {
-  const acct = await getActiveAccountId();
+  const acct = brand ?? (await getActiveAccountId());
   const rows = await db.execute<Record<string, string | number | null>>(sql`
     WITH seq AS MATERIALIZED (
       SELECT s.id, ROW_NUMBER() OVER (PARTITION BY s.ck ORDER BY s.order_date, s.created_at, s.id) AS n
@@ -809,8 +811,10 @@ export async function storeInsightsProfit(
   from: string,
   to: string,
   f: StoreInsightsFilters = {},
+  /** As in `storeInsightsKpis`. */
+  brand?: string,
 ): Promise<Pick<ProductTotals, "units" | "costedSalesExVat" | "cogs" | "unitsWithoutCost">> {
-  const acct = await getActiveAccountId();
+  const acct = brand ?? (await getActiveAccountId());
   const [r] = await db.execute<Record<string, string | number | null>>(sql`
     SELECT COALESCE(SUM(q), 0)::int AS units,
            COALESCE(SUM(sales) FILTER (WHERE uc IS NOT NULL), 0) / ${1 + SAUDI_VAT_RATE} AS costed_ex,

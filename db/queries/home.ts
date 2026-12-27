@@ -2,19 +2,25 @@ import { and, eq, gt, gte, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { performanceRecords, storeConnections } from "@/db/schema";
-import { budgetPacingSeries, budgetPlansForMonths } from "@/db/queries/budget";
+import { budgetPacingSeries, budgetPlansForMonths, type BudgetPacingDayTotals } from "@/db/queries/budget";
 import { extraCostsInRange } from "@/db/queries/budget-costs";
 import { creativeStatusMap } from "@/db/queries/creative-status";
 import { brandUsdToSar } from "@/db/queries/fx";
 import { launchFatigue } from "@/db/queries/performance";
 import { pricingResults } from "@/db/queries/price-structure-actual";
 import { platformHorizons, storeDataHorizon } from "@/db/queries/series-bounds";
+import { storeInsightsKpis, storeInsightsProfit } from "@/db/queries/store-insights";
 import { resolveIncludeExcluded } from "@/db/queries/user-prefs";
 import { monthBucketsInRange, monthStartIso } from "@/lib/budget";
 import { buildRangeModel, type RangeModel } from "@/lib/budget-range";
 import { shiftIso, type DateRangeValue } from "@/lib/date-presets";
+import { prevPeriod } from "@/lib/period";
+import { deliveryRate, grossProfit, aov, rate as shareOf } from "@/lib/store-insights";
 import {
+  adCostPerOrder,
   budgetWindow,
+  ordersIn,
+  type BrandParts,
   homeDays,
   homeTotals,
   homeYesterday,
@@ -24,7 +30,7 @@ import {
 } from "@/lib/home";
 import { OFF_PLAN_MIN_DAYS, type HomeFacts, type HomeFactsWanted, type OrderRhythm } from "@/lib/home-attention";
 import { assessFatigue, worstDrop } from "@/lib/launch-fatigue";
-import type { ResultsModel } from "@/price-structure/actual/results";
+import type { Figure, ResultsModel } from "@/price-structure/actual/results";
 
 /**
  * Home (2026-12-25) reads other pages' numbers through their own queries, for
@@ -37,6 +43,8 @@ export interface HomeBudget {
   model: RangeModel;
   rate: number;
   storeHorizon: string | null;
+  /** The store's orders and revenue, day by day (the series the model was built from). */
+  days: BudgetPacingDayTotals[];
 }
 
 /** Budget · Daily's model over any dates. Cached: the cards, the chart and Needs attention share a month. */
@@ -54,12 +62,13 @@ export const homeBudget = cache(async (brand: string, from: string, to: string, 
     model: buildRangeModel({ from, to, series, plans, costs, rate, platforms: [], coverage, storeHorizon, today }),
     rate,
     storeHorizon,
+    days: series.days,
   };
 });
 
 /** Pricing · Results over the same dates, each day against the setup live that day. */
-const homeResults = cache((brand: string, from: string, to: string) =>
-  pricingResults(from, to, "then", { brand, compare: false }),
+const homeResults = cache((brand: string, from: string, to: string, compare = false) =>
+  pricingResults(from, to, "then", { brand, compare }),
 );
 
 export interface HomeCml {
@@ -77,6 +86,10 @@ export interface HomeCml {
   missingAds: number;
   /** Null = not in yet. */
   yesterdayPct: number | null;
+  /** Pricing's net revenue (SAR before VAT), every day of the range; `prev` only when asked for. */
+  netRevenue: Figure;
+  /** The net revenue CML is a share of: the days with ads. Null while CML is withheld. */
+  cmlNet: number | null;
 }
 
 /** Pricing's own four shares, or nothing: a bar with a part missing would lie. */
@@ -85,9 +98,9 @@ function splitOf(f: ResultsModel["figures"]): HomeCml["split"] {
   return cogs === null || ads === null || extra === null || cml === null ? null : { cogs, ads, extra, cml };
 }
 
-/** Null without a live pricing setup. */
-export async function homeCml(brand: string, range: DateRangeValue, today: string): Promise<HomeCml | null> {
-  const out = await homeResults(brand, range.from, range.to);
+/** Null without a live pricing setup. `compare` also reads the equal period before (the page's own brand). */
+export async function homeCml(brand: string, range: DateRangeValue, today: string, compare = false): Promise<HomeCml | null> {
+  const out = await homeResults(brand, range.from, range.to, compare);
   if (!out) return null;
   const { figures: f, withheld, missingAds, days } = out.model;
   const yesterday = shiftIso(today, -1);
@@ -105,6 +118,9 @@ export async function homeCml(brand: string, range: DateRangeValue, today: strin
     withheld: withheld && (withheld.units > 0 ? "cost" : "products"),
     missingAds: missingAds.length,
     yesterdayPct: day?.complete && day.adsUploaded && day.netRevenue > 0 ? day.cml / day.netRevenue : null,
+    netRevenue: out.model.hasData ? f.netRevenue : { value: null, plan: f.netRevenue.plan, prev: f.netRevenue.prev },
+    // Results' own division, read back: CML ÷ its share.
+    cmlNet: f.cml.value !== null && f.cmlPct.value ? f.cml.value / f.cmlPct.value : null,
   };
 }
 
@@ -142,6 +158,14 @@ export interface HomeBrandFigures {
   revenueDeviation: number | null;
   cmlPct: number | null;
   cmlWithheld: boolean;
+  /** Store orders in the dates; null = the store's orders don't reach them. */
+  orders: number | null;
+  averageOrder: number | null;
+  /** Pricing's, SAR before VAT. */
+  netRevenue: number | null;
+  roas: number | null;
+  /** What the totals line adds up. */
+  parts: BrandParts;
 }
 
 export async function homeBrandFigures(
@@ -159,13 +183,129 @@ export async function homeBrandFigures(
   const totals = money && homeTotals(money.model, see.plan);
   const vsPlan = (side: "spend" | "revenue") =>
     see.plan && card && card[side].unplanned.months === 0 ? card[side].bar.deviation : null;
+  const sold = money && see.revenue ? ordersIn(money.days, range, money.storeHorizon, today) : null;
+  const both = see.spend && see.revenue && card ? card.roas : null;
+  const spend = see.spend ? (totals?.spend ?? null) : null;
+  const revenue = see.revenue ? (totals?.revenue ?? null) : null;
+  const netRevenue = cml?.netRevenue.value ?? null;
   return {
-    spend: see.spend ? (totals?.spend ?? null) : null,
+    spend,
     spendDeviation: vsPlan("spend"),
-    revenue: see.revenue ? (totals?.revenue ?? null) : null,
+    revenue,
     revenueDeviation: vsPlan("revenue"),
     cmlPct: cml?.pct ?? null,
     cmlWithheld: Boolean(cml?.withheld),
+    orders: sold?.orders ?? null,
+    averageOrder: sold ? aov(sold.revenueSar, sold.orders) : null,
+    netRevenue,
+    roas: both?.actual ?? null,
+    parts: {
+      orders: sold?.orders ?? null,
+      ordersRevenue: sold?.revenueSar ?? null,
+      revenue,
+      spend,
+      roasRevenue: both && both.actual !== null ? both.parts.revenueSar : null,
+      roasSpendSar: both && both.actual !== null && money ? both.parts.spendUsd * money.rate : null,
+      net: netRevenue,
+      cmlSar: cml && !cml.withheld ? cml.sar : null,
+      cmlNet: cml && !cml.withheld ? cml.cmlNet : null,
+    },
+  };
+}
+
+// ── More figures for the page's own brand (2026-12-27) ──────────────────────
+
+/** Store · Insights' own tiles, worked out by its own helpers. */
+export interface HomeStoreStats {
+  averageOrder: number | null;
+  /** Null while no sold line has a cost. */
+  grossProfit: number | null;
+  unitsWithoutCost: number;
+  /** Delivered ÷ (delivered + lost + on the way), and the three as shares of that. */
+  deliveryRate: number | null;
+  onTheWayShare: number | null;
+  lostShare: number | null;
+  /** First orders ÷ orders whose customer is known. */
+  newShare: number | null;
+}
+
+async function storeStats(brand: string, from: string, to: string): Promise<HomeStoreStats> {
+  const [k, profit] = await Promise.all([
+    storeInsightsKpis(from, to, {}, brand),
+    storeInsightsProfit(from, to, {}, brand),
+  ]);
+  const lost = k.cancelled + k.refunded;
+  const shipped = k.delivered + lost + k.onTheWay;
+  return {
+    averageOrder: aov(k.revenue, k.orders),
+    grossProfit: grossProfit(profit).profit,
+    unitsWithoutCost: profit.unitsWithoutCost,
+    deliveryRate: deliveryRate({ delivered: k.delivered, lost, onTheWay: k.onTheWay }),
+    onTheWayShare: shareOf(k.onTheWay, shipped),
+    lostShare: shareOf(lost, shipped),
+    newShare: shareOf(k.newOrders, k.newOrders + k.returningOrders),
+  };
+}
+
+/** A figure beside the equal period before it. */
+export interface Then<T> {
+  now: T;
+  before: T;
+}
+
+export interface HomeStats {
+  /** The period every `before` is: equal length, right before the dates. */
+  before: DateRangeValue;
+  /** Null = the viewer can't open a page that states it. */
+  orders: (Then<number | null> & { yesterday: number | null }) | null;
+  store: Then<HomeStoreStats> | null;
+  adCostPerOrder: Then<number | null> | null;
+  /** Ads running now, whatever the dates; `tired` null = Fatigue is closed to the viewer. */
+  ads: { running: number; tired: number | null } | null;
+}
+
+/**
+ * The page's smaller figures. `ads` reads the ACTIVE brand (as Needs
+ * attention's tired ads do), so `brand` must be it.
+ */
+export async function homeStats(brand: string, range: DateRangeValue, today: string, see: HomeAccess): Promise<HomeStats> {
+  const before = prevPeriod(range.from, range.to);
+  const window = budgetWindow(range, today);
+  const money = see.revenue || see.spend;
+  const [now, then, store, storeBefore, status, tired] = await Promise.all([
+    money ? homeBudget(brand, window.from, window.to, today) : null,
+    money ? homeBudget(brand, before.from, before.to, today) : null,
+    see.store ? storeStats(brand, range.from, range.to) : null,
+    see.store ? storeStats(brand, before.from, before.to) : null,
+    see.ads ? creativeStatusMap() : null,
+    see.ads && see.tired ? tiredCreatives() : null,
+  ]);
+  const yesterday = shiftIso(today, -1);
+  const day =
+    now && range.to >= yesterday && now.storeHorizon !== null && now.storeHorizon >= yesterday
+      ? (now.days.find((d) => d.date === yesterday) ?? (await homeBudget(brand, yesterday, yesterday, today)).days[0])
+      : undefined;
+  return {
+    before,
+    orders:
+      see.revenue && now && then
+        ? {
+            now: ordersIn(now.days, range, now.storeHorizon, today)?.orders ?? null,
+            before: ordersIn(then.days, before, then.storeHorizon, today)?.orders ?? null,
+            yesterday: day?.orders ?? null,
+          }
+        : null,
+    store: store && storeBefore ? { now: store, before: storeBefore } : null,
+    adCostPerOrder:
+      see.spend && see.revenue && now && then
+        ? {
+            now: adCostPerOrder(now.model, now.days, range, now.storeHorizon, today).usd,
+            before: adCostPerOrder(then.model, then.days, before, then.storeHorizon, today).usd,
+          }
+        : null,
+    ads: status
+      ? { running: [...status.values()].filter((s) => s.general === "active").length, tired: tired?.length ?? null }
+      : null,
   };
 }
 

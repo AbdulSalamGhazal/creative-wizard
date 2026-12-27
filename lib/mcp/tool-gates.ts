@@ -16,6 +16,7 @@ export const TOOL_GATES: Record<string, Gate> = {
   get_data_freshness: null,
   // Its parts are split further, as the page's are (`homeAccess`).
   get_home: HOME_GATE,
+  get_brands_overview: HOME_GATE,
   get_kpis: [P["/overview"], P["/summary"], P["/compare"]],
   get_timeseries: [P["/overview"], P["/compare"], P["/trends/breakdown"]],
   list_creatives: [P["/library"], P["/summary"]],

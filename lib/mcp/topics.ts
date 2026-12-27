@@ -46,7 +46,7 @@ export const AI_TOPICS: ReadonlyArray<{ label: string; ask: string; tools: reado
   {
     label: "The month so far",
     ask: "How is the month going, and what needs action now?",
-    tools: ["get_home"],
+    tools: ["get_home", "get_brands_overview"],
   },
   {
     label: "Budget",

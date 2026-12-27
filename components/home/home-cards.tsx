@@ -8,6 +8,7 @@ import { SeriesSwatch } from "@/components/platform/platform-logo";
 import { Against } from "@/components/price-structure/results/against";
 import { plural, roas as fmtRoas, sar, sar0, usd, usd0 } from "@/lib/format";
 import type { HomeTotals, HomeYesterday } from "@/lib/home";
+import { ShareBar } from "./share-bar";
 import { PLATFORM_COLOR, type PlatformKey } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import { money0, pct1 } from "@/price-structure/format";
@@ -218,35 +219,9 @@ const SPLIT = [
   { key: "cml", label: "CML", color: "var(--m-pricing)" },
 ] as const;
 
-/** Where each riyal went. A loss has no room in the bar: its share is told below it. */
+/** Where each riyal went. */
 function CmlSplit({ split }: { split: NonNullable<HomeCmlFigures["split"]> }) {
-  const drawn = SPLIT.filter((p) => split[p.key] > 0);
-  const total = drawn.reduce((sum, p) => sum + split[p.key], 0);
-  return (
-    <div className="mt-3">
-      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden>
-        {drawn.map((p) => (
-          <span
-            key={p.key}
-            className="min-w-0.5 rounded-xs"
-            title={`${p.label} ${pct1(split[p.key])}`}
-            style={{ width: `${(split[p.key] / total) * 100}%`, background: p.color }}
-          />
-        ))}
-      </div>
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2">
-        {SPLIT.map((p) => (
-          <li key={p.key} className="flex items-center gap-1.5 whitespace-nowrap">
-            <span className="size-2.5 rounded-xs" style={{ background: p.color }} aria-hidden />
-            {p.label}
-            <span className={cn("font-semibold tabular-nums", split[p.key] < 0 ? "text-neg" : "text-ink")}>
-              {pct1(split[p.key])}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <ShareBar parts={SPLIT.map((p) => ({ ...p, value: split[p.key] }))} />;
 }
 
 function Yesterday({ value, missing, note }: { value: string | null; missing: string; note?: string | null }) {

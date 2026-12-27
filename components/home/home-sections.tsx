@@ -1,9 +1,10 @@
-import { homeBrandFigures, homeCml, homeFacts, homeMoney } from "@/db/queries/home";
+import { homeBrandFigures, homeCml, homeFacts, homeMoney, homeStats } from "@/db/queries/home";
 import { can, requireAuth } from "@/lib/auth";
 import { shiftIso, type DateRangeValue } from "@/lib/date-presets";
 import { latestCoverage } from "@/lib/budget";
 import { monthDay } from "@/lib/format";
-import { homeTotals, rangeWords, type HomeAccess } from "@/lib/home";
+import { Suspense } from "react";
+import { brandTotals, homeTotals, rangeWords, type HomeAccess } from "@/lib/home";
 import { factsWanted, homeItems, visibleHomeItems } from "@/lib/home-attention";
 import { PAGE_PERMS } from "@/lib/page-gates";
 import type { Permission } from "@/lib/permissions";
@@ -14,6 +15,8 @@ import { HomeBrands } from "./home-brands";
 import { HomeCards, type CardLink } from "./home-cards";
 import { HomeChart } from "./home-chart";
 import { HomePlan } from "./home-plan";
+import { HomeStatsSkeleton } from "./home-skeletons";
+import { HomeStatsTiles } from "./home-stats";
 
 /**
  * Home's streamed parts. Each reads only what the viewer may open, so a number
@@ -48,6 +51,13 @@ function doors(has: Has, { from, to }: DateRangeValue) {
     ]),
     plan: budget.href,
     cml: { href: `/price-structure/results${dates}`, label: "Results" },
+    orders: pick([
+      [PAGE_PERMS["/store/orders"], { href: `/store/orders${dates}`, label: "Orders" }],
+      [PAGE_PERMS["/store/insights"], { href: `/store/insights${dates}`, label: "Insights" }],
+      [PAGE_PERMS["/budget"], budget],
+    ]),
+    store: pick([[PAGE_PERMS["/store/insights"], { href: `/store/insights${dates}`, label: "Insights" }]]),
+    ads: pick([[PAGE_PERMS["/summary"], { href: `/summary${dates}`, label: "Ads" }]]),
   };
 }
 
@@ -70,7 +80,8 @@ export async function HomeFigures({ range, today, see }: HomePartProps) {
   const [user, brand] = await Promise.all([requireAuth(), getActiveAccountId()]);
   const [money, cml] = await Promise.all([
     see.spend || see.revenue ? homeMoney(brand, range, today) : null,
-    see.cml ? homeCml(brand, range, today) : null,
+    // With the equal period before: the Net revenue tile shows its change, and shares this read.
+    see.cml ? homeCml(brand, range, today, true) : null,
   ]);
   const links = doors((p) => can(user, p), range);
   const none = { spend: null, revenue: null, roas: null, parts: [] };
@@ -101,6 +112,9 @@ export async function HomeFigures({ range, today, see }: HomePartProps) {
         cml={see.cml ? { link: links.cml, figures: cml, yesterday: range.to >= shiftIso(today, -1) } : null}
         trend={{ spend: see.spend ? known("spendUsd") : [], revenue: see.revenue ? known("revenueSar") : [] }}
       />
+      <Suspense key={`stats ${range.from} ${range.to}`} fallback={<HomeStatsSkeleton />}>
+        <HomeStatsStrip range={range} today={today} see={see} />
+      </Suspense>
       {money && (
         <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-12 @4xl/main:items-start">
           <div className={see.plan ? "min-w-0 @4xl/main:col-span-8" : "min-w-0 @4xl/main:col-span-12"}>
@@ -127,6 +141,24 @@ export async function HomeFigures({ range, today, see }: HomePartProps) {
   );
 }
 
+/** The smaller figures: their own stream, so the three cards never wait for them. */
+async function HomeStatsStrip({ range, today, see }: Omit<HomePartProps, "query">) {
+  const [user, brand] = await Promise.all([requireAuth(), getActiveAccountId()]);
+  const [stats, cml] = await Promise.all([
+    homeStats(brand, range, today, see),
+    see.cml ? homeCml(brand, range, today, true) : undefined,
+  ]);
+  const links = doors((p) => can(user, p), range);
+  return (
+    <HomeStatsTiles
+      stats={stats}
+      net={cml === undefined ? undefined : (cml?.netRevenue ?? null)}
+      range={range}
+      links={{ orders: links.orders, net: see.cml ? links.cml : null, store: links.store, spend: links.spend, ads: links.ads }}
+    />
+  );
+}
+
 export async function HomeAttention({ today }: { today: string }) {
   const [user, brand] = await Promise.all([requireAuth(), getActiveAccountId()]);
   const has: Has = (p) => can(user, p);
@@ -150,5 +182,12 @@ export async function HomeBrandTable({ range, today, see, query }: HomePartProps
       ...(await homeBrandFigures(b.id, range, today, see)),
     })),
   );
-  return <HomeBrands rows={rows} see={see} />;
+  return (
+    <HomeBrands
+      rows={rows.map(({ parts: _parts, ...row }) => row)}
+      see={see}
+      totals={brandTotals(rows.map((r) => r.parts))}
+      dates={rangeWords(range)}
+    />
+  );
 }

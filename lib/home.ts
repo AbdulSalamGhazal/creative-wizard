@@ -60,6 +60,12 @@ export interface HomeAccess {
   /** The plan beside them. */
   plan: boolean;
   cml: boolean;
+  /** Store · Insights' own figures: average order, gross profit, delivery, customers. */
+  store: boolean;
+  /** How many ads are running. */
+  ads: boolean;
+  /** How many of them are getting tired. */
+  tired: boolean;
 }
 
 export function homeAccess(has: (p: Permission) => boolean): HomeAccess {
@@ -69,6 +75,9 @@ export function homeAccess(has: (p: Permission) => boolean): HomeAccess {
     spend: plan || has(PAGE_PERMS["/overview"]) || has(PAGE_PERMS["/summary"]),
     revenue: plan || has(PAGE_PERMS["/store/insights"]) || has(PAGE_PERMS["/store/orders"]),
     cml: has(PAGE_PERMS["/price-structure/results"]),
+    store: has(PAGE_PERMS["/store/insights"]),
+    ads: has(PAGE_PERMS["/summary"]),
+    tired: has(PAGE_PERMS["/trends/fatigue"]),
   };
 }
 
@@ -183,4 +192,123 @@ export function homeYesterday(
   const revenueSar = revenueOn(model, day, storeHorizon);
   const whole = ads.uploaded === ads.running && spendUsd !== null && spendUsd > 0 && revenueSar !== null;
   return { day, ...ads, spendUsd, revenueSar, roas: whole ? revenueSar / (spendUsd * rate) : null };
+}
+
+// ── More figures (2026-12-27) ───────────────────────────────────────────────
+
+/** A day's store orders, as Budget's series carries them. */
+export interface OrdersDay {
+  date: string;
+  orders: number;
+  revenueSar: number;
+}
+
+/** The last day of a range that has come. */
+const lastDay = (range: DateRangeValue, today: string) => (range.to < today ? range.to : today);
+
+/**
+ * Orders and their revenue over the days of the range the store's orders
+ * reach. Null when they reach none of it: no figure, never a zero.
+ */
+export function ordersIn(
+  days: readonly OrdersDay[],
+  range: DateRangeValue,
+  storeHorizon: string | null,
+  today: string,
+): { orders: number; revenueSar: number } | null {
+  if (storeHorizon === null || storeHorizon < range.from) return null;
+  const last = [lastDay(range, today), storeHorizon].sort()[0]!;
+  let orders = 0;
+  let revenueSar = 0;
+  for (const d of days) {
+    if (d.date < range.from || d.date > last) continue;
+    orders += d.orders;
+    revenueSar += d.revenueSar;
+  }
+  return { orders, revenueSar: round2(revenueSar) };
+}
+
+/**
+ * Ad spend (extra costs in it, as the Ad spend card) per store order, over
+ * the days BOTH sides are in: every running platform uploaded and the store's
+ * orders reaching the day. A day with half its ads would read as cheap orders.
+ */
+export function adCostPerOrder(
+  model: RangeModel,
+  days: readonly OrdersDay[],
+  range: DateRangeValue,
+  storeHorizon: string | null,
+  today: string,
+): { usd: number | null; spendUsd: number; orders: number } {
+  const last = lastDay(range, today);
+  const ordersOn = new Map(days.map((d) => [d.date, d.orders]));
+  let spendUsd = 0;
+  let orders = 0;
+  if (storeHorizon !== null && range.from <= last) {
+    for (const day of isoDaysBetween(range.from, last)) {
+      if (day > storeHorizon) break;
+      const ads = spendOnDay(model, day);
+      if (ads.spendUsd === null || ads.uploaded < ads.running) continue;
+      spendUsd += ads.spendUsd + (model.costs.actual.get(day) ?? 0);
+      orders += ordersOn.get(day) ?? 0;
+    }
+  }
+  return { usd: orders > 0 ? spendUsd / orders : null, spendUsd: round2(spendUsd), orders };
+}
+
+/** What one brand adds to the totals of "All your brands". Null = not theirs to see, or not known. */
+export interface BrandParts {
+  orders: number | null;
+  /** SAR; with `orders`, the average order. */
+  ordersRevenue: number | null;
+  /** SAR, as the brand's own line states it. */
+  revenue: number | null;
+  /** USD, as the brand's own line states it. */
+  spend: number | null;
+  /** What its ROAS divides: SAR, and USD already turned to SAR at ITS rate. */
+  roasRevenue: number | null;
+  roasSpendSar: number | null;
+  /** SAR before VAT. */
+  net: number | null;
+  /** Its CML in SAR and the net revenue it is a share of; both null while withheld. */
+  cmlSar: number | null;
+  cmlNet: number | null;
+}
+
+export interface BrandTotals {
+  orders: number | null;
+  revenue: number | null;
+  spend: number | null;
+  net: number | null;
+  averageOrder: number | null;
+  roas: number | null;
+  cmlPct: number | null;
+  /** Brands left out of the CML: withheld, or no live pricing setup. */
+  cmlMissing: number;
+}
+
+/**
+ * Every brand added up. A ratio is its parts summed first, then divided:
+ * never a mean of the brands' own ratios. A brand missing one side of a ratio
+ * is left out of BOTH sides of it.
+ */
+export function brandTotals(rows: readonly BrandParts[]): BrandTotals {
+  const sum = (pick: (r: BrandParts) => number | null, when: (r: BrandParts) => boolean = () => true) => {
+    const values = rows.filter(when).flatMap((r) => pick(r) ?? []);
+    return values.length > 0 ? values.reduce((a, b) => a + b, 0) : null;
+  };
+  const over = (a: number | null, b: number | null) => (a !== null && b !== null && b > 0 ? a / b : null);
+  const ordered = (r: BrandParts) => r.orders !== null && r.ordersRevenue !== null;
+  const roasKnown = (r: BrandParts) => r.roasRevenue !== null && r.roasSpendSar !== null && r.roasSpendSar > 0;
+  const cmlKnown = (r: BrandParts) => r.cmlSar !== null && r.cmlNet !== null;
+  return {
+    orders: sum((r) => r.orders),
+    revenue: sum((r) => r.revenue),
+    spend: sum((r) => r.spend),
+    net: sum((r) => r.net),
+    averageOrder: over(sum((r) => r.ordersRevenue, ordered), sum((r) => r.orders, ordered)),
+    roas: over(sum((r) => r.roasRevenue, roasKnown), sum((r) => r.roasSpendSar, roasKnown)),
+    cmlPct: over(sum((r) => r.cmlSar, cmlKnown), sum((r) => r.cmlNet, cmlKnown)),
+    cmlMissing: rows.filter((r) => !cmlKnown(r)).length,
+  };
 }

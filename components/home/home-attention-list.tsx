@@ -36,7 +36,7 @@ const ICON: Record<HomeItem["kind"], LucideIcon> = {
 /** What needs action now, most important first (list 6.9–6.11); each line opens the page that settles it. */
 export function HomeAttentionList({ items }: { items: HomeItem[] }) {
   return (
-    <section className={cn(panelClass({ padding: "none" }), "min-w-0 p-2 @4xl/main:col-span-5")} aria-labelledby="home-attention">
+    <section className={cn(panelClass({ padding: "none" }), "min-w-0 p-2")} aria-labelledby="home-attention">
       <header className="flex items-center gap-2 px-3 pb-2 pt-3">
         <h2 id="home-attention" className="text-base font-bold tracking-tight text-ink">
           Needs attention

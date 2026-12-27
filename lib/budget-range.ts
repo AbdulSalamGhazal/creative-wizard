@@ -87,6 +87,8 @@ export interface RangeCardData {
     through: string | null;
     lastData: string | null;
     actual: number | null;
+    /** What `actual` divides, over the same days: so several brands add up before they divide. */
+    parts: { revenueSar: number; spendUsd: number };
     /** The on-plan ROAS to date (over the whole range before it starts). */
     target: number | null;
     /**
@@ -375,11 +377,13 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
   };
 
   const roasState = stateOf(roasThrough);
-  const roasActual = roasOf(
-    sumThrough(judgedRevenue, from, roasThrough),
-    sumThrough(judgedSpend.get(TOTAL_SERIES_KEY), from, roasThrough) +
+  const roasParts = {
+    revenueSar: sumThrough(judgedRevenue, from, roasThrough),
+    spendUsd:
+      sumThrough(judgedSpend.get(TOTAL_SERIES_KEY), from, roasThrough) +
       sumThrough(costs.actual, from, roasThrough),
-  );
+  };
+  const roasActual = roasOf(roasParts.revenueSar, roasParts.spendUsd);
   const roasTarget = roasOf(
     sumThrough(planRevenuePerDay, from, roasThrough),
     sumThrough(planSpendPerDay.get(TOTAL_SERIES_KEY), from, roasThrough) +
@@ -402,6 +406,7 @@ export function buildRangeModel(input: RangeModelInput): RangeModel {
         roasThrough,
       ),
       actual: roasActual,
+      parts: roasParts,
       target: roasTarget ?? roasRangeTarget,
       rangeTarget: roasRangeTarget ?? roasTarget,
       projected: roasProjected,

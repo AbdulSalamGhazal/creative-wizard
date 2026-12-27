@@ -35,12 +35,14 @@ import { saveExtraCost } from "@/app/actions/budget-costs";
 import { sendAlerts } from "@/db/queries/alerts";
 import { budgetPacingSeries, budgetPlansForMonths } from "@/db/queries/budget";
 import { extraCostsInRange } from "@/db/queries/budget-costs";
-import { homeBrandFigures, homeCml, homeFacts, homeMoney } from "@/db/queries/home";
+import { homeBrandFigures, homeCml, homeFacts, homeMoney, homeStats } from "@/db/queries/home";
+import { storeInsightsKpis, storeInsightsProfit } from "@/db/queries/store-insights";
+import { grossProfit } from "@/lib/store-insights";
 import { bootstrapVersion } from "@/db/queries/price-structure";
 import { pricingResults } from "@/db/queries/price-structure-actual";
 import { platformHorizons, storeDataHorizon } from "@/db/queries/series-bounds";
 import { buildRangeModel } from "@/lib/budget-range";
-import { homeTotals } from "@/lib/home";
+import { brandTotals, homeTotals } from "@/lib/home";
 import { homeItems } from "@/lib/home-attention";
 import { sampleVersionData } from "@/price-structure/engine/sample";
 import { resetAndSeed, USER } from "./fixtures";
@@ -51,7 +53,7 @@ import { resetAndSeed, USER } from "./fixtures";
 
 const TODAY = "2026-01-05";
 const MONTH = { from: "2026-01-01", to: TODAY };
-const SEE = { spend: true, revenue: true, plan: true, cml: true };
+const SEE = { spend: true, revenue: true, plan: true, cml: true, store: true, ads: true, tired: true };
 const PLAN = {
   month: "2026-01",
   allocations: [
@@ -135,8 +137,59 @@ describe("Home's figures", () => {
   });
 
   it("gives no part the viewer can't open", async () => {
-    const none = await homeBrandFigures(ACCOUNT_A, MONTH, TODAY, { spend: true, revenue: false, plan: false, cml: false });
-    expect(none).toEqual({ spend: 1400, spendDeviation: null, revenue: null, revenueDeviation: null, cmlPct: null, cmlWithheld: false });
+    const none = await homeBrandFigures(ACCOUNT_A, MONTH, TODAY, { ...SEE, revenue: false, plan: false, cml: false });
+    const { parts, ...line } = none;
+    expect(line).toEqual({
+      spend: 1400, spendDeviation: null, revenue: null, revenueDeviation: null, cmlPct: null, cmlWithheld: false,
+      orders: null, averageOrder: null, netRevenue: null, roas: null,
+    });
+    // Nor does it reach the totals line.
+    expect(parts).toEqual({
+      orders: null, ordersRevenue: null, revenue: null, spend: 1400, roasRevenue: null, roasSpendSar: null, net: null, cmlSar: null, cmlNet: null,
+    });
+    const closed = await homeStats(ACCOUNT_A, MONTH, TODAY, { spend: false, revenue: false, plan: false, cml: false, store: false, ads: false, tired: false });
+    expect(closed).toMatchObject({ orders: null, store: null, adCostPerOrder: null, ads: null });
+  });
+
+  it("a brand's line carries its orders, and what its ROAS divides", async () => {
+    const mine = await homeBrandFigures(ACCOUNT_A, MONTH, TODAY, SEE);
+    expect(mine).toMatchObject({ orders: 2, averageOrder: 862.5 });
+    expect(mine.parts).toMatchObject({ orders: 2, ordersRevenue: 1725 });
+    expect(mine.roas).not.toBeNull();
+    expect(mine.parts.roasRevenue! / mine.parts.roasSpendSar!).toBeCloseTo(mine.roas!, 6);
+    // Two brands: the total ROAS is the sums divided, each brand's dollars at its own rate.
+    const other = await homeBrandFigures(ACCOUNT_B, MONTH, TODAY, SEE);
+    const all = brandTotals([mine.parts, other.parts]);
+    expect(all.orders).toBe(3);
+    expect(all.revenue).toBe(1725 + 99_999);
+    if (other.parts.roasRevenue !== null && other.parts.roasSpendSar !== null) {
+      expect(all.roas).toBeCloseTo(
+        (mine.parts.roasRevenue! + other.parts.roasRevenue) / (mine.parts.roasSpendSar! + other.parts.roasSpendSar),
+        6,
+      );
+    }
+  });
+
+  it("the smaller figures are Store · Insights' own, beside the equal period before, for the brand named", async () => {
+    await order(ACCOUNT_A, "2025-12-30", "230.00"); // the period before: Dec 27 – Dec 31
+    // Running ads read the signed-in person's Excluded choice: the MCP suite covers them.
+    const stats = await homeStats(ACCOUNT_A, MONTH, TODAY, { ...SEE, ads: false, tired: false });
+    expect(stats.before).toEqual({ from: "2025-12-27", to: "2025-12-31" });
+    expect(stats.orders).toEqual({ now: 2, before: 1, yesterday: 1 });
+    const [kpis, profit] = await Promise.all([
+      storeInsightsKpis(MONTH.from, MONTH.to),
+      storeInsightsProfit(MONTH.from, MONTH.to),
+    ]);
+    expect(stats.store!.now.averageOrder).toBe(kpis.revenue / kpis.orders);
+    expect(stats.store!.now.averageOrder).toBe(862.5);
+    expect(stats.store!.now.grossProfit).toBe(grossProfit(profit).profit);
+    expect(stats.store!.now.deliveryRate).toBe(1);
+    expect(stats.store!.before.averageOrder).toBe(230);
+    // The other brand's one order, asked for by name while A is active.
+    const other = await homeStats(ACCOUNT_B, MONTH, TODAY, { ...SEE, ads: false, tired: false });
+    expect(other.orders!.now).toBe(1);
+    expect(other.store!.now.averageOrder).toBe(99_999);
+    expect((await storeInsightsKpis(MONTH.from, MONTH.to, {}, ACCOUNT_B)).orders).toBe(1);
   });
 
   it("CML is Pricing · Results' own", async () => {
@@ -149,6 +202,10 @@ describe("Home's figures", () => {
     const page = await pricingResults(MONTH.from, MONTH.to, "then");
     const home = await homeCml(ACCOUNT_A, MONTH, TODAY);
     expect(page!.model.figures.cmlPct.value).not.toBeNull();
+    expect(home!.netRevenue.value).toBe(page!.model.figures.netRevenue.value);
+    // What the totals line divides gives the page's own share back.
+    expect(home!.sar! / home!.cmlNet!).toBeCloseTo(home!.pct!, 9);
+    expect((await homeCml(ACCOUNT_A, MONTH, TODAY, true))!.netRevenue.prev).toBe(page!.model.figures.netRevenue.prev);
     expect(home).toMatchObject({
       hasData: true,
       withheld: null,

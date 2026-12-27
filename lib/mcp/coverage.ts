@@ -71,7 +71,7 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   // targets, plan) is get_pricing_setup since 2026-12-25; a member's private
   // trial is never read.
   // Home (2026-12-25): the month across the modules, and what needs action.
-  home: { mcp: "tools", tools: ["get_home"] },
+  home: { mcp: "tools", tools: ["get_home", "get_brands_overview"] },
   "price-structure-actual": { mcp: "tools", tools: ["get_actual_cml"] },
   "price-structure": { mcp: "tools", tools: ["get_pricing_setup", "get_actual_cml"] },
 

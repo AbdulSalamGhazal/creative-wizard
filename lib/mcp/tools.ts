@@ -144,10 +144,10 @@ import { planDates, planOf } from "@/price-structure/engine/plan";
 import { PLAN_AGAINST } from "@/price-structure/actual/results";
 import { can } from "@/lib/auth";
 import type { Permission } from "@/lib/permissions";
-import { homeCml, homeFacts, homeMoney } from "@/db/queries/home";
+import { homeBrandFigures, homeCml, homeFacts, homeMoney, homeStats } from "@/db/queries/home";
 import { homeAccess, homeRange } from "@/lib/home";
 import { factsWanted, homeItems, visibleHomeItems } from "@/lib/home-attention";
-import { homePayload } from "@/lib/mcp/home";
+import { brandsPayload, homePayload } from "@/lib/mcp/home";
 import { actualCmlPayload } from "@/lib/mcp/price-structure-actual";
 import { pricingSetupPayload } from "@/lib/mcp/price-structure-setup";
 import {
@@ -2030,7 +2030,7 @@ export function registerMcpTools(mcp: McpServer): void {
     "get_home",
     {
       description:
-        "Home: how a brand is doing across its modules, and what needs action now. The first tool for \"how is the month going\"; get_budget, get_store and get_actual_cml go deeper. Defaults to this month so far. `spend_usd` = ad spend plus Budget's extra costs, with what each platform spent; `revenue_sar` = the STORE's revenue, never the platforms' claims; `roas` = that revenue over that spend at `usd_to_sar_rate`. Beside each, Budget's own plan: `plan` = the whole range's (this month so far is judged as the whole month), `plan_to_date` and `deviation` (positive = ahead) through the days that are uploaded. `cml` = Pricing · Results' CML % and SAR beside its plan; null while a sold product has no cost or an order lists no products (`incomplete_because`). `yesterday` = the same numbers for yesterday; null = not in yet, never zero. `by_day` = ad spend (no extra costs) and store revenue per day, with how many of the running platforms are uploaded. `needs_attention` = what is wrong NOW, most important first, whatever dates were asked for: no store orders for longer than the store's own normal, ads not uploaded for two days, a product sold with no cost, the month's spend more than 10% off plan, CML below target A, a platform's share of ad spend 10 points off its planned share, creatives getting tired. Parts the member can't open in the app are left out.",
+        "Home: how a brand is doing across its modules, and what needs action now. The first tool for \"how is the month going\"; get_budget, get_store and get_actual_cml go deeper. Defaults to this month so far. `spend_usd` = ad spend plus Budget's extra costs, with what each platform spent; `revenue_sar` = the STORE's revenue, never the platforms' claims; `roas` = that revenue over that spend at `usd_to_sar_rate`. Beside each, Budget's own plan: `plan` = the whole range's (this month so far is judged as the whole month), `plan_to_date` and `deviation` (positive = ahead) through the days that are uploaded. `cml` = Pricing · Results' CML % and SAR beside its plan; null while a sold product has no cost or an order lists no products (`incomplete_because`). `yesterday` = the same numbers for yesterday; null = not in yet, never zero. `by_day` = ad spend (no extra costs) and store revenue per day, with how many of the running platforms are uploaded. `orders` = store orders; `net_revenue_sar` = Pricing's (before VAT, after discounts; null without a live setup); `ad_cost_per_order_usd` = spend over store orders, only over days every running platform is uploaded; `store` = Store · Insights' average order, gross profit (null while a sold unit has no cost), and delivered / on the way / lost and new-customer shares; each beside `period_before`, the equal period right before the dates. `ads_running_now` / `ads_getting_tired` = today's, whatever the dates. `needs_attention` = what is wrong NOW, most important first, whatever dates were asked for: no store orders for longer than the store's own normal, ads not uploaded for two days, a product sold with no cost, the month's spend more than 10% off plan, CML below target A, a platform's share of ad spend 10 points off its planned share, creatives getting tired. Parts the member can't open in the app are left out.",
       inputSchema: { brand: brandField, from: fromField, to: toField },
     },
     async (args) =>
@@ -2041,14 +2041,36 @@ export function registerMcpTools(mcp: McpServer): void {
         const today = todayIso();
         const range = homeRange(args.from, args.to, today);
         const want = factsWanted(has);
-        const [money, cml, facts] = await Promise.all([
+        const [money, cml, facts, stats] = await Promise.all([
           see.spend || see.revenue ? homeMoney(brand.id, range, today) : null,
-          see.cml ? homeCml(brand.id, range, today) : null,
+          see.cml ? homeCml(brand.id, range, today, true) : null,
           want ? homeFacts(brand.id, today, want) : null,
+          homeStats(brand.id, range, today, see),
         ]);
         const items = facts ? visibleHomeItems(homeItems(facts), has) : [];
-        return ok(brand, rangeEcho(range.from, range.to), homePayload({ see, money, cml, items }));
+        return ok(brand, rangeEcho(range.from, range.to), homePayload({ see, money, cml, items, stats }));
       }),
+  );
+
+  // ── Home · All your brands (2026-12-27) ───────────────────────────────────
+  server.registerTool(
+    "get_brands_overview",
+    {
+      description:
+        "Home's \"All your brands\" part: every brand you can open side by side, and what they add up to. Defaults to this month so far. Per brand: `orders`, `revenue_sar` (the STORE's revenue), `average_order_sar`, `net_revenue_sar` and `cml_pct` (Pricing's: before VAT, after discounts; null without a live Pricing setup, `cml_incomplete` while a sold product has no cost), `spend_usd` (ad spend plus Budget's extra costs), `roas` (store revenue over that spend at the brand's own USD→SAR rate, over the days both are in), and `spend_vs_plan` / `revenue_vs_plan` (positive = ahead; null = no plan). `all_brands` = the totals: counts and money are sums; `average_order_sar`, `roas` and `cml_pct` divide the SUMS of their parts, never an average of the brands' ratios, and a brand missing one side of a ratio is left out of both (`brands_without_cml`). Store money is SAR and ad spend USD: never add the two. Parts you can't open in the app are left out. get_home goes deeper on one brand.",
+      inputSchema: { from: fromField, to: toField },
+    },
+    async (args) => {
+      const { user } = currentActor();
+      const see = homeAccess((p: Permission) => can(user, p));
+      const today = todayIso();
+      const range = homeRange(args.from, args.to, today);
+      const brands = await allowedAccountsForUser(user);
+      const rows = await Promise.all(
+        brands.map(async (b) => ({ id: b.id, name: b.name, figures: await homeBrandFigures(b.id, range, today, see) })),
+      );
+      return { content: [{ type: "text" as const, text: JSON.stringify({ range, ...brandsPayload(rows, see) }) }] };
+    },
   );
 
   // ── Pricing · Results (2026-11-27, user decision; rebuilt 2026-12-25) ────
