@@ -447,7 +447,8 @@
   title is `StoreHeading` / `StoreCard` (`components/store/store-card.tsx`),
   and a table's title and tools sit INSIDE its card (`heading`).
   - Orders: CSV and Upload beside the title, the Salla connection as a strip
-    under it, status tabs, then four tiles (`StoreOrderTotals`). The delivery
+    under it, whose "Feed settings" opens the Order fields tab for people who
+    may edit fields (user decision 2026-12-27), status tabs, then four tiles (`StoreOrderTotals`). The delivery
     rate always covers every status, and says so while one tab is open. No
     tiles before the first order.
   - The order panel: status beside the title, products and total, profit in its

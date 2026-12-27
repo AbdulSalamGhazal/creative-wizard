@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
+import Link from "@/components/nav/link";
 import { InfoTip } from "@/components/ui/info-tip";
 import { panelClass } from "@/components/ui/panel";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -40,7 +42,14 @@ const STATE_WORD: Record<ConnectionState, string> = {
  * the last order arrived, how many came today. Rendered only for a brand
  * linked to a store — an unlinked brand's page is exactly as it was.
  */
-export function StoreConnectionLine({ status }: { status: StoreConnectionStatus }) {
+export function StoreConnectionLine({
+  status,
+  settingsHref,
+}: {
+  status: StoreConnectionStatus;
+  /** The order fields, for people who may open them; else no link. */
+  settingsHref?: string;
+}) {
   const now = useNow();
   const state = connectionState(status, now);
   const parts = [
@@ -68,6 +77,15 @@ export function StoreConnectionLine({ status }: { status: StoreConnectionStatus 
           status.lastPullAt ? ` (last ${dateTimeLabel(status.lastPullAt)})` : ""
         }. Uploads still work: on an order Salla already sent they only add the columns Salla doesn't.`}
       </InfoTip>
+      {settingsHref && (
+        <Link
+          href={settingsHref}
+          className="ml-auto inline-flex items-center gap-1.5 rounded-sm font-semibold text-module-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          Feed settings
+          <ArrowRight className="size-3.5" aria-hidden />
+        </Link>
+      )}
     </div>
   );
 }

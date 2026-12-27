@@ -1,7 +1,7 @@
 import { Upload } from "lucide-react";
 import Link from "@/components/nav/link";
 import { Button } from "@/components/ui/button";
-import { NAV_ROUTE_GATES } from "@/lib/page-gates";
+import { NAV_ROUTE_GATES, passes, UPLOAD_ORDERS_TABS } from "@/lib/page-gates";
 import { auth, can } from "@/lib/auth";
 import { PageShell } from "@/components/layout/page-shell";
 import { refusePage } from "@/components/layout/access-refused";
@@ -56,6 +56,9 @@ export default async function StoreOrdersPage({
   const canOpenUploads = user
     ? NAV_ROUTE_GATES["/store/uploads"].some((p) => can(user, p))
     : false;
+  // "Feed settings" is the order fields: shown to whoever may open that tab.
+  const fieldsTab = UPLOAD_ORDERS_TABS[1];
+  const canFields = user ? passes(fieldsTab.perm, (p) => can(user, p)) : false;
 
   const sp = await searchParams;
   // URL → remembered → none, for the Filters dialog's keys (0049); the CSV
@@ -107,7 +110,12 @@ export default async function StoreOrdersPage({
           </div>
         }
       />
-      {connection && <StoreConnectionLine status={connection} />}
+      {connection && (
+        <StoreConnectionLine
+          status={connection}
+          settingsHref={canFields ? `/store/uploads?tab=${fieldsTab.key}` : undefined}
+        />
+      )}
 
       <div className="space-y-4">
         <StoreFilterBar
