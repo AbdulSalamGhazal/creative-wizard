@@ -1,0 +1,62 @@
+/* Only what the three Home mockups add on top of ../approach-c/c.css. */
+.platline { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 13px; min-height: 26px; }
+.platline .track { height: 8px; border-radius: 99px; background: var(--card-3); overflow: hidden; } .platline .track i { display: block; height: 100%; border-radius: 99px; }
+.planrow + .planrow { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.homecard { display: flex; flex-direction: column; }
+.homecard .go { margin-top: auto; padding-top: 14px; }
+
+/* Mockup chrome: the state switcher above the page. Not part of the design. */
+.mockbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; margin: 4px 0 14px; border-radius: 16px; border: 1.5px dashed var(--line-2); font-size: 13px; }
+.mockbar .go { margin-left: auto; }
+
+/* The new part's heading: a title, the dates once, a way through. */
+.sect { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.sect h2 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.sect .go { margin-left: auto; }
+
+/* Small figure tiles. */
+.tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: var(--gap); }
+.tile { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+a.tile:hover { box-shadow: var(--sh-2); }
+.tile .lab { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+.tile .lab .delta { margin-left: auto; }
+.tile .val { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile .val small { font-size: 13px; font-weight: 700; color: var(--ink-2); letter-spacing: 0; margin-left: 3px; }
+.tile .yday { margin-top: auto; }
+.tile.total { background: var(--module-soft); box-shadow: none; }
+
+/* A ledger line: label, value, change. */
+.ledger { display: flex; flex-direction: column; }
+.ledger .ln { display: grid; grid-template-columns: 1fr auto 64px; gap: 12px; align-items: center; min-height: 44px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.ledger .ln:first-child { border-top: 0; }
+.ledger .ln > span:first-child { color: var(--ink-2); font-weight: 600; }
+.ledger .ln b { font-variant-numeric: tabular-nums; font-weight: 800; white-space: nowrap; }
+.ledger .ln .delta { justify-self: end; }
+.ledger .ln small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 500; }
+
+/* A brand card (approach B). */
+.bcard { display: flex; flex-direction: column; gap: 14px; }
+.bcard .six { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+.bcard .six div { min-width: 0; } .bcard .six span { display: block; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.bcard .six b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.01em; }
+
+/* The matrix (approach C): figures down, brands across. */
+.mx td, .mx th { height: 46px; }
+.mx .mine { background: var(--module-soft); }
+.mx th.mine { border-radius: 14px 14px 0 0; } .mx tr:last-child td.mine { border-radius: 0 0 14px 14px; }
+.mx td.mine b { font-size: 15px; font-weight: 800; }
+.mx tr.sec td { height: 34px; border-top: 0; font-size: 12px; font-weight: 800; color: var(--ink-2); padding-top: 12px; }
+.mx tr.sec td.mine { background: var(--module-soft); }
+.mx .all { font-weight: 800; border-left: 1px solid var(--line); }
+.mx tbody tr:hover td { background: inherit; border-radius: 0 !important; } .mx tbody tr:hover td.mine { background: var(--module-soft); }
+
+@media (max-width: 760px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile { padding: 14px; border-radius: 18px; } .tile .val { font-size: 20px; }
+  .sect h2 { font-size: 18px; }
+  .mockbar .go { margin-left: 0; }
+  .ledger .ln { grid-template-columns: 1fr auto 58px; gap: 8px; }
+}
+.mx th.n { text-align: right; } .mx th.n a { display: inline-flex; }
+.mx td.pin, .mx th.pin { min-width: 150px; }
+@media (max-width: 760px) { .tiles[style*="--n:5"] > :first-child { grid-column: 1 / -1; } }

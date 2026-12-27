@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · more data — B · Two views</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../home-more-data/home.css">
+<script src="c.js"></script>
+<script src="../home-more-data/home.js"></script>
+</head>
+<body data-page="01-home">
+<main class="page" id="app"></main>
+<script>
+/* B · Two views. A switch in the header: "Sidra" or "All brands".
+   Sidra = today's Home plus two lists of figures (Store, Ads).
+   All brands = its own view: totals, one chart, one card per brand. */
+const { me, total, list, state, q, F, I, k, sar, pc, mark } = H, empty = state === "empty";
+const view = state === "many" && q.get("view") === "all" ? "all" : "brand";
+const href = (v) => `../home-more-data/b.html?state=${state}&theme=${q.get("theme") === "dark" ? "dark" : "light"}${v === "all" ? "&view=all" : ""}${q.get("frame") ? "&frame=1" : ""}`;
+const sw = state !== "many" ? "" : `<span class="seg"><a class="${view === "brand" ? "on" : ""}" href="${href("brand")}">${mark(me).replace("avatar", "avatar sm")} Sidra</a><a class="${view === "all" ? "on" : ""}" href="${href("all")}">All brands</a></span>`;
+
+const ln = (label, value, delta, small) => `<div class="ln"><span>${label}${small && !empty ? `<small>${small}</small>` : ""}</span><b>${empty ? `<span class="faint">—</span>` : value}</b>${empty ? "<span></span>" : delta || "<span></span>"}</div>`;
+const d = me.d || {};
+const ledgers = `
+  <section class="card c6" style="--module:var(--m-store)">
+    <div class="card-head"><span class="bubble sm">${I("store", 15)}</span><h3>Store</h3><div class="tools"><a class="go" href="16-store-insights.html">Insights ${I("arrowR", 14)}</a></div></div>
+    <div class="ledger">
+      ${ln("Orders", F.num(me.orders), C.delta(d.orders), "Yesterday 71")}
+      ${ln("Net revenue", sar(me.net), C.delta(d.net), "Before VAT · plan 412,000 SAR")}
+      ${ln("Average order", sar(me.aov), C.delta(d.aov))}
+      ${ln("Gross profit", sar(me.gp), C.delta(d.gp))}
+      ${ln("Delivered", pc(me.delivered), C.deltaText("−1 pt", "flat"), "On the way 23% · lost 15%")}
+      ${ln("New customers", pc(me.newC), C.deltaText("+2 pt", "flat"), "Returning 24%")}
+      ${ln("Orders with a coupon", "18%", C.deltaText("+1 pt", "flat"))}
+    </div>
+  </section>
+  <section class="card c6" style="--module:var(--m-ads)">
+    <div class="card-head"><span class="bubble sm">${I("ads", 15)}</span><h3>Ads</h3><div class="tools"><a class="go" href="02-overview.html">Overview ${I("arrowR", 14)}</a></div></div>
+    <div class="ledger">
+      ${ln("Ad spend", F.usd(me.spend), C.delta(d.spend, { tone: "flat" }), "Extra costs in it: $2,040")}
+      ${ln("ROAS from store revenue", me.roas.toFixed(2) + "×", C.delta(d.roas))}
+      ${ln("Ad cost per order", F.usd(me.cpo, 2), C.delta(d.cpo, { tone: "flat" }))}
+      ${ln("Purchases the platforms report", "2,189", C.delta(0.11), "Store orders: 1,486")}
+      ${ln("Click-through rate", "1.92%", C.deltaText("+0.2 pt", "good"))}
+      ${ln("Running ads", "37", "", "3 getting tired")}
+      ${ln("CML", pc(me.cml, 1), C.deltaText("−3.9 pt", "behind"), "Plan 40.2%")}
+    </div>
+  </section>`;
+
+const brandView = `<div class="grid">${H.cards()}${H.chartPlan()}${ledgers}${H.attention("c12")}</div>`;
+
+const per = H.all.map((b, i) => CW.series(31 + i * 7, 24, b.rev / 24 * 0.93, b.rev / 24 * 0.006, 0.2));
+const bcard = (b) => `<a class="card link bcard c4" href="${href("brand")}">
+  <div class="row"><span class="grow row g8">${mark(b, true)}<span><b style="font-size:16px;font-weight:800">${b.name}</b><small class="ar muted" dir="auto" style="display:block;font-size:12px">${b.ar}</small></span></span>${C.spark(per[H.all.indexOf(b)], b.color, 96, 36)}</div>
+  <div class="six">
+    <div><span>Orders</span><b>${F.num(b.orders)}</b></div><div><span>Store revenue</span><b>${k(b.rev)} SAR</b></div><div><span>Net revenue</span><b>${k(b.net)} SAR</b></div>
+    <div><span>Ad spend</span><b>${F.usd(b.spend)}</b></div><div><span>ROAS</span><b>${b.roas.toFixed(2)}×</b></div><div><span>CML</span><b>${pc(b.cml, 1)}</b></div>
+  </div>
+  <div class="row g8 wrap">${C.deltaText("Spend " + b.sp[0], b.sp[1])}${C.deltaText("Revenue " + b.rp[0], b.rp[1])}<span class="go right">Open ${I("arrowR", 14)}</span></div>
+</a>`;
+const allView = `<div class="grid">
+  <div class="tiles" style="--n:5">
+    <div class="tile"><span class="lab">Orders</span><span class="val">${F.num(total.orders)}</span></div>
+    <div class="tile"><span class="lab">Store revenue</span><span class="val">${k(total.rev)}<small>SAR</small></span></div>
+    <div class="tile"><span class="lab">Ad spend</span><span class="val">${F.usd(total.spend)}</span></div>
+    <div class="tile"><span class="lab">ROAS ${C.tipIcon("All brands' store revenue ÷ all brands' ad spend, each brand's dollars turned to riyals at its own rate.")}</span><span class="val">${total.roas.toFixed(2)}<small>×</small></span></div>
+    <div class="tile"><span class="lab">CML ${C.tipIcon("All brands' clean money left ÷ all brands' net revenue.")}</span><span class="val">${pc(total.cml, 1)}</span></div>
+  </div>
+  <section class="card c8">
+    <div class="card-head"><h3>Store revenue</h3><span class="muted">SAR a day</span><div class="tools">${C.legend(H.all.map((b) => ({ label: b.name, color: b.color })))}</div></div>
+    ${C.line({ series: H.all.map((b, i) => ({ name: b.name, color: b.color, data: per[i] })), labels: H.dl, h: 250, w: 860, tip: 17, tipFmt: (v) => F.num(v) + " SAR", fmt: (v) => C.short(v) })}
+  </section>
+  <section class="card c4">
+    <div class="card-head"><h3>Who brings what</h3></div>
+    ${[["Orders", "orders"], ["Store revenue", "rev"], ["Ad spend", "spend"], ["CML in riyals", "cmlSar"]].map(([label, key]) => `<div style="margin-bottom:14px"><div class="eyebrow" style="margin-bottom:6px">${label}</div>${C.stack(H.all.map((b) => ({ value: b[key], color: b.color })), 12)}
+      <div class="row g16 tn" style="font-size:12px;margin-top:5px">${H.all.map((b) => `<span><b>${pc(b[key] / total[key])}</b> <span class="muted">${b.name}</span></span>`).join("")}</div></div>`).join("")}
+  </section>
+  ${H.all.map(bcard).join("")}
+</div>`;
+
+app.innerHTML = `${H.chrome("B", "Two views")}${H.head(sw)}${view === "all" ? allView : brandView}
+${H.foot("Days follow Saudi time · store money in SAR, ad money in USD")}`;
+if (view === "all") document.querySelector(".page-head .sub").textContent = "3 brands · Dec 1 – Dec 24";
+C.shell();
+</script>
+</body>
+</html>

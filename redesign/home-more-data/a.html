@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · more data — A · One longer page</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../home-more-data/home.css">
+<script src="c.js"></script>
+<script src="../home-more-data/home.js"></script>
+</head>
+<body data-page="01-home">
+<main class="page" id="app"></main>
+<script>
+/* A · One longer page. Today's Home stays as it is. Under the three cards: a
+   strip of eight small figures for this brand. At the bottom: "All your
+   brands" grows into a full-width part with totals and a wider table. */
+const { me, total, list, state, F, I, k, sar, pc, mark } = H, empty = state === "empty";
+const tile = (o) => `<a class="tile ${o.cls || ""}" href="${o.href || "#"}"><span class="lab">${o.label}${!empty && o.delta ? o.delta : ""}</span>
+  <span class="val">${empty ? `<span class="faint">—</span>` : o.value}${!empty && o.unit ? `<small>${o.unit}</small>` : ""}</span>${!empty && o.extra ? o.extra : ""}${!empty && o.sub ? `<span class="yday">${o.sub}</span>` : ""}</a>`;
+const d = me.d;
+
+const brandTiles = `<div class="tiles">
+  ${tile({ label: "Orders", value: F.num(me.orders), delta: C.delta(d.orders), sub: `Yesterday <b>${me.y.orders}</b>`, href: "15-store-orders.html" })}
+  ${tile({ label: "Net revenue", value: k(me.net), unit: "SAR", delta: C.deltaText("−6% vs plan", "behind"), sub: `Plan <b>${k(me.netPlan)} SAR</b> · before VAT`, href: "19-pricing-results.html" })}
+  ${tile({ label: "Average order", value: F.num(me.aov), unit: "SAR", delta: C.delta(d.aov), sub: `Before <b>308 SAR</b>`, href: "16-store-insights.html" })}
+  ${tile({ label: "Ad cost per order", value: F.usd(me.cpo, 2), delta: C.delta(d.cpo, { tone: "flat" }), sub: `Before <b>$21.61</b>`, href: "02-overview.html" })}
+  ${tile({ label: "Gross profit", value: k(me.gp), unit: "SAR", delta: C.delta(d.gp), sub: `Sales before VAT − product cost`, href: "16-store-insights.html" })}
+  ${tile({ label: "Delivered", value: pc(me.delivered), extra: C.stack([{ value: me.delivered, color: "var(--good)" }, { value: me.open, color: "var(--s8)" }, { value: me.lost, color: "var(--bad)" }], 8), sub: `On the way <b>${pc(me.open)}</b> · lost <b>${pc(me.lost)}</b>`, href: "15-store-orders.html" })}
+  ${tile({ label: "New customers", value: pc(me.newC), extra: C.stack([{ value: me.newC, color: "var(--m-store)" }, { value: 1 - me.newC, color: "var(--s2)" }], 8), sub: `Returning <b>${pc(1 - me.newC)}</b>`, href: "16-store-insights.html" })}
+  ${tile({ label: "Running ads", value: "37", sub: `<b>3</b> getting tired · <b>5</b> new this month`, href: "04-ads.html" })}
+</div>`;
+
+const allBrands = state !== "many" ? "" : `
+  <div class="sect"><h2>All your brands</h2><span class="muted">3 brands · Dec 1 – Dec 24</span></div>
+  <div class="tiles" style="--n:5">
+    <div class="tile total"><span class="lab">Orders</span><span class="val">${F.num(total.orders)}</span></div>
+    <div class="tile total"><span class="lab">Store revenue</span><span class="val">${k(total.rev)}<small>SAR</small></span></div>
+    <div class="tile total"><span class="lab">Ad spend</span><span class="val">${F.usd(total.spend)}</span></div>
+    <div class="tile total"><span class="lab">ROAS ${C.tipIcon("All brands' store revenue ÷ all brands' ad spend, each brand's dollars turned to riyals at its own rate.")}</span><span class="val">${total.roas.toFixed(2)}<small>×</small></span></div>
+    <div class="tile total"><span class="lab">CML ${C.tipIcon("All brands' clean money left ÷ all brands' net revenue.")}</span><span class="val">${pc(total.cml, 1)}</span></div>
+  </div>
+  <section class="card flush c12">
+    ${C.table({ cols: [
+      { k: "name", label: "Brand", pin: true, fmt: (v, r) => r.color ? `<div class="name-cell">${mark(r)}<b>${v}</b></div>` : `<b>${v}</b>` },
+      { k: "orders", label: "Orders", n: true, fmt: (v) => F.num(v) },
+      { k: "rev", label: "Store revenue", n: true, fmt: (v) => sar(v) },
+      { k: "net", label: "Net revenue", n: true, fmt: (v) => sar(v) },
+      { k: "aov", label: "Average order", n: true, fmt: (v) => sar(v) },
+      { k: "spend", label: "Ad spend", n: true, fmt: (v) => F.usd(v) },
+      { k: "roas", label: "ROAS", n: true, fmt: (v) => v.toFixed(2) + "×" },
+      { k: "cml", label: "CML", n: true, fmt: (v) => pc(v, 1) },
+      { k: "sp", label: "Spend vs plan", n: true, fmt: (v) => v ? `<span class="${v[1]}">${v[0]}</span>` : "" },
+      { k: "rp", label: "Revenue vs plan", n: true, fmt: (v) => v ? `<span class="${v[1]}">${v[0]}</span>` : "" },
+    ], rows: list, total })}
+  </section>`;
+
+app.innerHTML = `${H.chrome("A", "One longer page")}${H.head()}
+<div class="grid">
+  ${H.cards()}
+  ${brandTiles}
+  ${H.chartPlan()}
+  ${H.attention("c12")}
+  ${allBrands}
+</div>
+${H.foot("Days follow Saudi time · store money in SAR, ad money in USD")}`;
+C.shell();
+</script>
+</body>
+</html>
