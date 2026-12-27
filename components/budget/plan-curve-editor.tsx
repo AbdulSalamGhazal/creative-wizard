@@ -57,6 +57,9 @@ const boxMoney = (n: number) => {
 /** A level as text: "off", "×3", "×0.68". */
 const times = (w: number) => (w === 0 ? "off" : w < 0.005 ? "×<0.01" : `×${plain(w)}`);
 
+/** The card's title (Studio as drawn, 2026-12-27). The code still calls it the curve. */
+export const CURVE_TITLE = "How the money spreads over the month";
+
 /**
  * The plan curve (2026-12, second pass — user: "I should be able to customize
  * it as much as I want, and read it as easy as I want").
@@ -559,12 +562,13 @@ export function PlanCurveEditor({
     <div ref={root} className={`${panelClass()} @container/curve space-y-3`}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-ink">
-          Plan curve
+          {CURVE_TITLE}
           <InfoTip label="How the curve works">
             The month always totals your plan — raising a day gives it a bigger slice and every
             other day gets a little less. A day keeps its share when the total changes.
           </InfoTip>
         </h2>
+        <span className="mr-auto text-[13px] text-ink-2">one curve for every platform and for the revenue target</span>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="text-xs text-ink-2">
             Normal day ≈ <span className="tabular-nums text-ink">{money(normalDay)}</span>

@@ -166,7 +166,7 @@ async function writePlan(tx: Tx, input: PlanWrite): Promise<BudgetPlanInput> {
     }`,
     body:
       source === "delete"
-        ? `${note} — the previous plan is in Revisions.`
+        ? `${note} — the previous plan is in the history of plan changes.`
         : note?.trim()
           ? note.trim()
           : `${plan.allocations.length} ${

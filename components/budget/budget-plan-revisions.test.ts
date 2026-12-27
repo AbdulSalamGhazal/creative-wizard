@@ -143,7 +143,7 @@ describe("diffPlans — the plan's MODE, day cells and target ROAS count (W1-13)
 });
 
 
-describe("the Revisions card", () => {
+describe("the history card", () => {
   const card = (plan: CurrentPlan) =>
     renderToStaticMarkup(
       createElement(BudgetPlanRevisions, {
@@ -156,7 +156,7 @@ describe("the Revisions card", () => {
       }),
     );
   it("says so when a plan has no saved version yet", () => {
-    expect(card(current())).toContain("No revisions yet");
+    expect(card(current())).toContain("No versions yet");
   });
   it("stays away while the month has no plan", () => {
     expect(card(current({ allocations: [], reserveSpendUsd: 0, plannedRevenueSar: null }))).toBe("");

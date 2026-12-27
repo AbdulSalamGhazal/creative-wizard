@@ -44,6 +44,7 @@ import {
 
 import type { SpentCells } from "@/lib/budget-edit";
 import { platformHorizons } from "@/db/queries/series-bounds";
+import { buildPastResults, pastSpan, pastWindows, type PastResults, type PastWindow } from "@/lib/budget-past-results";
 
 /**
  * Budget module queries — monthly plan vs actual. STANDING DECISION: actuals
@@ -442,6 +443,22 @@ export async function spentCells(month: string): Promise<SpentCells> {
       })),
     coveredDay,
   };
+}
+
+/**
+ * What each platform reported in the last full month and in the last 30 days,
+ * for the planner's rows. ONE scan over both windows.
+ */
+export async function pastResults(month: string, today: string): Promise<Record<PastWindow, PastResults>> {
+  const windows = pastWindows(month, today);
+  const span = pastSpan(windows);
+  const [series, coverage, rate] = await Promise.all([
+    budgetPacingSeries(span.from, span.to),
+    platformHorizons(),
+    getUsdToSarRate(),
+  ]);
+  const build = (w: { from: string; to: string }) => buildPastResults({ ...w, series, coverage, rate, today });
+  return { month: build(windows.month), "30d": build(windows["30d"]) };
 }
 
 /**
@@ -856,6 +873,8 @@ export interface PlanRevisionRow {
   note: string | null;
   /** Display label for the author — name, else email, else "Unknown". */
   savedBy: string;
+  /** Their photo, when they have one. */
+  savedByAvatar: string | null;
   /** Derived from the snapshot so the list needs no second read. */
   allocationCount: number;
   plannedTotal: number;
@@ -893,6 +912,7 @@ export async function listPlanRevisions(
       snapshot: budgetPlanRevisions.snapshot,
       name: users.name,
       email: users.email,
+      avatarUrl: users.avatarUrl,
     })
     .from(budgetPlanRevisions)
     .leftJoin(users, eq(users.id, budgetPlanRevisions.savedBy))
@@ -913,6 +933,7 @@ export async function listPlanRevisions(
       createdAt: r.createdAt.toISOString(),
       note: r.note,
       savedBy: r.name ?? r.email ?? "Unknown",
+      savedByAvatar: r.avatarUrl,
       allocationCount: snap?.allocations.length ?? 0,
       plannedTotal: snap?.allocations.reduce((s, a) => s + a.plannedSpend, 0) ?? 0,
       plannedRevenueSar: snap?.plannedRevenueSar ?? null,
@@ -962,6 +983,7 @@ export async function firstPlanRevision(month: string): Promise<PlanRevisionSumm
       snapshot: budgetPlanRevisions.snapshot,
       name: users.name,
       email: users.email,
+      avatarUrl: users.avatarUrl,
     })
     .from(budgetPlanRevisions)
     .leftJoin(users, eq(users.id, budgetPlanRevisions.savedBy))
@@ -983,6 +1005,7 @@ function revisionSummary(r: {
   snapshot: unknown;
   name: string | null;
   email: string | null;
+  avatarUrl: string | null;
 }): PlanRevisionSummary {
   const parsed = storedSnapshotSchema.safeParse(r.snapshot);
   const snap = parsed.success ? parsed.data : null;
@@ -991,6 +1014,7 @@ function revisionSummary(r: {
     createdAt: r.createdAt.toISOString(),
     note: r.note,
     savedBy: r.name ?? r.email ?? "Unknown",
+    savedByAvatar: r.avatarUrl,
     allocationCount: snap?.allocations.length ?? 0,
     plannedTotal: snap?.allocations.reduce((s, a) => s + a.plannedSpend, 0) ?? 0,
     plannedRevenueSar: snap?.plannedRevenueSar ?? null,
@@ -1023,6 +1047,7 @@ export async function listPlanRevisionLog(
       snapshot: budgetPlanRevisions.snapshot,
       name: users.name,
       email: users.email,
+      avatarUrl: users.avatarUrl,
     })
     .from(budgetPlanRevisions)
     .leftJoin(users, eq(users.id, budgetPlanRevisions.savedBy))

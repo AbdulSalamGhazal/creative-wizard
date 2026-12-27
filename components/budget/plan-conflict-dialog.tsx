@@ -68,7 +68,7 @@ export function PlanConflictDialog({
             </section>
           )}
           <p className="text-xs text-ink-2">
-            Saving yours replaces theirs. Both stay in the revisions.
+            Saving yours replaces theirs. Both stay in the history of plan changes.
           </p>
         </div>
         <DialogFooter>

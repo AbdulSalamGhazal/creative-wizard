@@ -75,9 +75,13 @@
   really changed (snapshots compared, so an extra cost's history line is no
   conflict), the server refuses with what they changed, and the person picks
   Keep editing · Use theirs · Save mine. Both versions stay in the revisions.
-- **The planner shows nothing from past months** (user decision, 2026-12-24) —
-  no last-month share, ROAS or CPA beside a platform or a stage. A running
-  month does show what each platform has spent so far and what is left.
+- **The planner shows each platform's LAST results while editing** (user
+  decision 2026-12-27, reversing 2026-12-24's "nothing from past months"):
+  share, ROAS, CPA and purchases beside a platform, the last three beside a
+  stage, switched-off platforms included. "Last full month" is the last month
+  that is over and before the planned one; "Last 30 days" ends yesterday
+  (`lib/budget-past-results.ts`, through `buildRangeModel`). PLATFORM-REPORTED,
+  never store revenue. A running month also shows its spend so far.
 - **EXTRA COSTS are their own records beside the plan, never a rewrite of it**
   (2026-12-24; `budget_extra_costs`, `lib/budget-costs.ts`): marketing money no
   upload reports — an influencer deal, a partnership ad.
@@ -127,6 +131,10 @@
   skeleton while it loads and "Couldn't load this revision · Retry" if it
   fails. The page used to ship all 50 snapshots to view one. The month's
   FIRST plan is marked in the list (2026-12-24).
+- **"History of plan changes" lists every kept version (up to 50) on the page,
+  each with Open and Restore** (2026-12-27). Restore confirms with what it
+  changes, goes through `replaceBudgetMonth`, and becomes a new version. During
+  an edit the confirm says the unsaved changes are lost (`unsavedWords`).
 - The revision drawer's "Vs the current plan" compares the MODE, the day
   cells and the target ROAS too — a daily → curve restore is never
   "Identical" — and a reserve-only month IS a plan (W1-13, 2026-10-23).
@@ -769,11 +777,13 @@ as it stood before the restructure.*
       the ⋯ menu. Editing puts its own bar under the month (note · Move money ·
       Discard · Save plan) with what blocks the save, and its fixes, beneath it.
     - Plan: targets beside the reserve and the extra costs, then ONE "Split by
-      platform" card. In edit mode a platform's stages open on demand, and an
+      platform" card. In edit mode the first planned platform's stages start open
+      (2026-12-27), the others open on demand, and an
       unfinished stage split is held open because it is what stops the save. A
       platform just switched on stays open, also once its split reaches 100%.
-    - The Revisions button is now a card at the foot of Plan (the last five
-      saves); a row opens the drawer on itself. A plan with no saved version says
+    - The day card is "How the money spreads over the month" (`CURVE_TITLE`).
+    - The Revisions button is now a card at the foot of Plan (the history,
+      above). A plan with no saved version says
       so in the card; no plan at all, no card.
     - Daily ends in one card: the reserve left, and the month's extra costs with
       their total, spent of planned.

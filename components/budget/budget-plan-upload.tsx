@@ -264,7 +264,7 @@ export function BudgetPlanUpload({
             <DialogDescription>
               A sheet of days × platform · bucket, in USD. Uploading REPLACES{" "}
               {monthLabel(month)}&rsquo;s allocations and reserve entirely. You can still edit the
-              plan here afterwards, and roll it back from Revisions.
+              plan here afterwards, and roll it back from the history of plan changes.
             </DialogDescription>
           </DialogHeader>
 

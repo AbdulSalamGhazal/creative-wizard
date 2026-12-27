@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRightLeft,
   ChevronRight,
@@ -144,7 +144,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Callout } from "@/components/ui/callout";
 import { panelClass } from "@/components/ui/panel";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes-guard";
-import { PlanCurveEditor } from "@/components/budget/plan-curve-editor";
+import { CURVE_TITLE, PlanCurveEditor } from "@/components/budget/plan-curve-editor";
+import type { PastFigures, PastResults, PastWindow } from "@/lib/budget-past-results";
 
 /** An objective's share of its platform colour, in BUDGET_OBJECTIVES order. */
 const OBJECTIVE_SHADE = [100, 60, 35, 20] as const;
@@ -266,6 +267,8 @@ export function BudgetPlanEditor({
   costs,
   costMonths,
   spent,
+  past,
+  me,
   canManage,
   brand,
 }: {
@@ -289,6 +292,10 @@ export function BudgetPlanEditor({
   costMonths: CostWindow;
   /** The running month's real spend per day; null for any other month. */
   spent: SpentCells | null;
+  /** What each platform reported lately, beside its share while editing; null when nobody can edit. */
+  past: Record<PastWindow, PastResults> | null;
+  /** Whoever is editing, for the unsaved line of the history. */
+  me: { name: string; avatarUrl: string | null } | null;
   canManage: boolean;
   /** The brand this page rendered under — every save is pinned to it. */
   brand: string;
@@ -316,6 +323,7 @@ export function BudgetPlanEditor({
   const [shareEdit, setShareEdit] = useState<{ key: string; raw: string } | null>(null);
   /** Platforms whose stages are open for editing. */
   const [openPlatforms, setOpenPlatforms] = useState<string[]>([]);
+  const [pastWindow, setPastWindow] = useState<PastWindow>("month");
   const [totalFocused, setTotalFocused] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string>("");
@@ -418,6 +426,10 @@ export function BudgetPlanEditor({
     setBaseline(draftKey(nextDraft, nextWeights, data.unplannedDays));
     setNote("");
     setShareEdit(null);
+    // The first planned platform opens on its stages, so the second level is
+    // seen without hunting for it; the rest open on a click.
+    const first = ALL_PLATFORMS.find((p) => nextDraft.platformShares[p] !== undefined);
+    setOpenPlatforms(first ? [first] : []);
     setEditing(true);
   };
   const stopEditing = () => {
@@ -965,7 +977,7 @@ export function BudgetPlanEditor({
             overwrite,
           }),
         ),
-      `${monthLabel(month)}'s plan deleted. It's in Revisions if you need it back`,
+      `${monthLabel(month)}'s plan deleted. It's in the history of plan changes if you need it back`,
       "Couldn't delete the plan",
       () => {
         setDeleteOpen(false);
@@ -1110,6 +1122,10 @@ export function BudgetPlanEditor({
   );
   /** The column beside the targets has something in it. */
   const sideCards = data.reserveSpendUsd > 0 || costs.length > 0 || canManage;
+  const pastOf = past?.[pastWindow] ?? null;
+  const hasPast = past !== null && Object.values(past).some((w) => Object.keys(w.platforms).length > 0);
+  const pastName =
+    past === null ? "" : pastWindow === "month" ? monthLabel(past.month.from.slice(0, 7)) : "Last 30 days";
   const allocatedDraft = activePlatforms.reduce((sum, p) => sum + amountOf(p), 0);
   const copyBlocked = copyOptions.length === 0 ? "No other month has a plan to copy." : undefined;
   const openMove = () => {
@@ -1487,6 +1503,24 @@ export function BudgetPlanEditor({
                 <Chip tone={totalSharesOk ? "pos" : "warn"} className="tabular-nums">
                   {pct1(totalShareSum / 100)} of 100%
                 </Chip>
+                {past && hasPast && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:ml-auto">
+                    <span className="text-[13px] text-ink-2">Beside each platform</span>
+                    <SegmentedControl<PastWindow>
+                      ariaLabel="Which results to show beside each platform"
+                      value={pastWindow}
+                      onChange={setPastWindow}
+                      options={[
+                        { value: "month", label: "Last full month", title: monthLabel(past.month.from.slice(0, 7)) },
+                        {
+                          value: "30d",
+                          label: "Last 30 days",
+                          title: `${monthDay(past["30d"].from)} – ${monthDay(past["30d"].to)}`,
+                        },
+                      ]}
+                    />
+                  </div>
+                )}
               </header>
               <CompositionBar
                 total={Math.max(total, round2(allocatedDraft + reserve))}
@@ -1499,8 +1533,23 @@ export function BudgetPlanEditor({
               />
               {/* DOM order is the visual order, so Enter-advance walks platform by
                   platform, through the open one's stages. */}
+              <div className="@container">
+              <div
+                className={cn(EDIT_ROW, "hidden rounded-md bg-surface-2 py-2 text-xs font-semibold text-ink-2 @3xl:grid")}
+                aria-hidden
+              >
+                <span className="pl-2">On</span>
+                <span className="pl-6">Platform</span>
+                <span className="flex gap-1.5">
+                  <span className="w-20 pl-3">Share</span>
+                  <span className="pl-3">Amount</span>
+                </span>
+                <span />
+                {hasPast && ["Share", "ROAS", "CPA", "Purch."].map((h) => <span key={h} className="text-right">{h}</span>)}
+              </div>
               <ul className="divide-y divide-line">
                 {ALL_PLATFORMS.map((platform) => {
+                  const was = pastOf?.platforms[platform];
                   const on = draft.platformShares[platform] !== undefined;
                   const label = PLATFORM_LABEL[platform];
                   const objectiveShares = objectiveSharesOf(platform);
@@ -1515,8 +1564,8 @@ export function BudgetPlanEditor({
                   const open = on && (!objectivesOk || openPlatforms.includes(platform));
                   const stagesId = `stages-${platform}`;
                   return (
-                    <li key={platform} className="@container py-3 first:pt-0 last:pb-0">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <li key={platform} className="py-3 last:pb-0">
+                      <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", EDIT_ROW)}>
                         <Switch
                           checked={on}
                           onCheckedChange={() => togglePlatform(platform)}
@@ -1547,7 +1596,7 @@ export function BudgetPlanEditor({
                           {label}
                         </button>
                         {on ? (
-                          <div className="@min-[26rem]:ml-auto">
+                          <div className="@min-[26rem]:ml-auto @3xl:ml-0">
                             {shareCell(
                               `p:${platform}`,
                               parse(draft.platformShares[platform]),
@@ -1560,16 +1609,41 @@ export function BudgetPlanEditor({
                             )}
                           </div>
                         ) : (
-                          <span className="ml-auto text-xs text-ink-2">Not planned this month</span>
+                          <span className="ml-auto text-xs text-ink-2 @3xl:ml-0">Not planned this month</span>
                         )}
-                        {on && (
+                        {on ? (
                           <ShareBar
                             share={pctShare(amountOf(platform), total) ?? 0}
                             color={PLATFORM_COLOR[platform]}
-                            className="hidden w-40 @3xl:block"
+                            className="hidden @3xl:block"
                           />
+                        ) : (
+                          <span className="hidden @3xl:block" />
+                        )}
+                        {hasPast && (
+                          <>
+                            {/* Under the header's four columns where there is room… */}
+                            <PastCell name="Share of spend" window={pastName}>
+                              {was?.share == null ? "—" : pct1(was.share / 100)}
+                            </PastCell>
+                            <PastCell name="ROAS" window={pastName}>{fmtRoas(was?.roas ?? null)}</PastCell>
+                            <PastCell name="CPA" window={pastName}>{was?.cpa == null ? "—" : usd(was.cpa)}</PastCell>
+                            <PastCell name="Purchases" window={pastName}>
+                              {was?.purchases == null ? "—" : int(was.purchases)}
+                            </PastCell>
+                          </>
                         )}
                       </div>
+                      {/* …and named, on a line of their own, where there isn't. */}
+                      {hasPast && was && (
+                        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 @3xl:hidden">
+                          <span className="w-full text-xs text-ink-2">{pastName}</span>
+                          <Figure label="Share" value={was.share === null ? "—" : pct1(was.share / 100)} strong />
+                          <Figure label="ROAS" value={fmtRoas(was.roas)} strong />
+                          <Figure label="CPA" value={was.cpa === null ? "—" : usd(was.cpa)} strong />
+                          <Figure label="Purchases" value={was.purchases === null ? "—" : int(was.purchases)} strong />
+                        </p>
+                      )}
 
                       {todayDay !== null && (on || (spentBy[platform] ?? 0) > 0) && (
                         <div className="mt-2 sm:pl-12">
@@ -1615,12 +1689,38 @@ export function BudgetPlanEditor({
                               </div>
                             )}
                           </div>
+                          <div className={cn(STAGE_ROW, "hidden text-xs font-semibold text-ink-2 @3xl:grid")} aria-hidden>
+                            <span>Funnel stage</span>
+                            <span className="flex gap-1.5">
+                              <span className="w-20 pl-3">Share</span>
+                              <span className="pl-3">Amount</span>
+                            </span>
+                            <span className="truncate">
+                              of {label}&rsquo;s {usd(amountOf(platform))}
+                            </span>
+                            {hasPast && (
+                              <span className="text-right">
+                                {pastWindow === "month" ? "last month" : "last 30 days"}: ROAS · CPA · purchases
+                              </span>
+                            )}
+                          </div>
                           {BUDGET_OBJECTIVES.map((objective, i) => (
                             <div
                               key={objective}
-                              className="flex flex-col gap-1 @min-[22rem]:flex-row @min-[22rem]:items-center @min-[22rem]:justify-between @min-[22rem]:gap-3"
+                              className={cn(
+                                "flex flex-col gap-1 @min-[22rem]:flex-row @min-[22rem]:items-center @min-[22rem]:justify-between @min-[22rem]:gap-3",
+                                STAGE_ROW,
+                              )}
                             >
-                              <span className="text-sm text-ink">{objective}</span>
+                              <span className="min-w-0 text-sm text-ink">
+                                {objective}
+                                {hasPast && was?.stages[objective] && (
+                                  <span className="block text-xs tabular-nums text-ink-2 @3xl:hidden">
+                                    <span className="sr-only">{pastName}: </span>
+                                    {stagePast(was.stages[objective])}
+                                  </span>
+                                )}
+                              </span>
                               {shareCell(
                                 `o:${platform}:${objective}`,
                                 objectiveShares[i] ?? 0,
@@ -1631,6 +1731,18 @@ export function BudgetPlanEditor({
                                 `${objective} amount on ${label} in USD`,
                                 objectiveLock,
                               )}
+                              <ShareBar
+                                share={objectiveShares[i] ?? 0}
+                                color={PLATFORM_COLOR[platform]}
+                                small
+                                className="hidden @3xl:block"
+                              />
+                              {hasPast && (
+                                <span className="hidden text-right text-xs tabular-nums text-ink-2 @3xl:block">
+                                  <span className="sr-only">{pastName}, ROAS, CPA and purchases: </span>
+                                  {stagePast(was?.stages[objective])}
+                                </span>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -1639,6 +1751,11 @@ export function BudgetPlanEditor({
                   );
                 })}
               </ul>
+              </div>
+              <p className="text-xs text-ink-2">
+                Typing a share fills the amount, and the other way round.
+                {hasPast && " Past results are what each platform reported."}
+              </p>
             </section>
           </>
         ) : (
@@ -1846,7 +1963,7 @@ export function BudgetPlanEditor({
           // Every day equal: nothing to read in a calendar of ones, so the panel
           // collapses to one line that still opens. In edit mode it is always
           // open (the curve is being set).
-          <CollapsibleSection title="Plan curve" subtitle="every day equal">
+          <CollapsibleSection title={CURVE_TITLE} subtitle="every day equal">
             {curveEditor}
           </CollapsibleSection>
         ) : (
@@ -1863,6 +1980,12 @@ export function BudgetPlanEditor({
           first={firstRevision}
           current={loadedPlan}
           canManage={canManage}
+          unsaved={
+            dirty && baseline !== null
+              ? { words: unsavedWords(baseline, draft), total: monthTotal, by: me }
+              : null
+          }
+          onRestored={stopEditing}
         />
 
         <PlanConflictDialog
@@ -1895,7 +2018,7 @@ export function BudgetPlanEditor({
               <ToneDialogTitle tone="destructive">Delete {monthLabel(month)}&rsquo;s plan?</ToneDialogTitle>
               <DialogDescription>
                 Deletes {monthLabel(month)}&rsquo;s plan entirely. Recoverable — the previous
-                plan stays in Revisions.
+                plan stays in the history of plan changes.
               </DialogDescription>
             </DialogHeader>
             <Input
@@ -2133,6 +2256,59 @@ function CompositionBar({
 /** A split row's one grid: the platform's and its stages' figures share columns. */
 const SPLIT_ROW =
   "grid grid-cols-[minmax(0,1fr)_3.5rem_7rem] items-center gap-x-3 sm:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)_3.5rem_8rem]";
+
+/**
+ * The editor's platform row, once it has room: switch · name · share and amount
+ * · bar · the four past figures. Narrower, the same children wrap.
+ */
+const EDIT_ROW =
+  "@3xl:grid @3xl:grid-cols-[2.75rem_minmax(7rem,1.2fr)_12.5rem_minmax(3rem,1fr)_3.5rem_3.5rem_5rem_3.5rem] @3xl:items-center @3xl:gap-x-3";
+/** Its stages, in the same grammar. */
+const STAGE_ROW =
+  "@3xl:grid @3xl:grid-cols-[minmax(6rem,8rem)_12.5rem_minmax(3rem,1fr)_minmax(10rem,auto)] @3xl:items-center @3xl:gap-x-3";
+
+/** One past figure under its header; the words are for a screen reader. */
+function PastCell({ name, window, children }: { name: string; window: string; children: ReactNode }) {
+  return (
+    <span className="hidden text-right text-[13px] font-semibold tabular-nums text-ink @3xl:block">
+      <span className="sr-only">
+        {window}, {name}:{" "}
+      </span>
+      {children}
+    </span>
+  );
+}
+
+/** A stage's past, in one line: ROAS · CPA · purchases. */
+function stagePast(f: PastFigures | undefined): string {
+  if (!f || f.spend <= 0) return "—";
+  return [
+    fmtRoas(f.roas),
+    f.cpa === null ? "—" : usd(f.cpa),
+    f.purchases === null ? "—" : int(f.purchases),
+  ].join(" · ");
+}
+
+/** What this edit has changed so far, said the way the history says a save. */
+export function unsavedWords(baseline: string, draft: Draft): string {
+  const [was] = JSON.parse(baseline) as [Draft];
+  const shown = (raw: string | undefined) => `${Number(parse(raw).toFixed(1))}%`;
+  const moved = ALL_PLATFORMS.filter(
+    (p) => shown(was.platformShares[p]) !== shown(draft.platformShares[p]),
+  ).map((p) => `${platformLabel(p)} ${shown(was.platformShares[p])} → ${shown(draft.platformShares[p])}`);
+  const parts = [
+    ...(parse(was.total) !== parse(draft.total) ? [`total ${usd(parse(was.total))} → ${usd(parse(draft.total))}`] : []),
+    ...moved,
+    ...(shown(was.reserveShare) !== shown(draft.reserveShare)
+      ? [`reserve ${shown(was.reserveShare)} → ${shown(draft.reserveShare)}`]
+      : []),
+    ...(parse(was.revenue) !== parse(draft.revenue)
+      ? [`revenue target ${sar(parse(was.revenue))} → ${sar(parse(draft.revenue))}`]
+      : []),
+  ];
+  if (parts.length === 0) return "Unsaved changes";
+  return `Unsaved: ${parts.slice(0, 2).join(", ")}${parts.length > 2 ? ` and ${parts.length - 2} more` : ""}`;
+}
 
 /** A share as a short bar, in its platform's colour; the figure beside it says it. */
 function ShareBar({

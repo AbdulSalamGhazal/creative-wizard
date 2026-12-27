@@ -10,6 +10,7 @@ import {
   firstPlanRevision,
   getBudgetMonth,
   listPlanRevisionSummaries,
+  pastResults,
   plannedMonths,
   spentCells,
 } from "@/db/queries/budget";
@@ -24,8 +25,9 @@ export const metadata = { title: "Budget · Plan" };
 /**
  * Budget Plan — the month's plan: money per platform and stage, the revenue
  * target, the reserve, the curve over its days, and the extra costs beside it.
- * Nothing from other months is shown here (user, 2026-12-24); a running month
- * shows what it has spent so far while it is re-planned. Viewing is open to any
+ * While it is edited, each platform and stage shows what it reported in the
+ * last full month or the last 30 days (Studio as drawn, 2026-12-27), and a
+ * running month what it has spent so far. Viewing is open to any
  * brand member; every edit needs budget.manage, is audited, and leaves a
  * revision that can be inspected and restored.
  */
@@ -45,7 +47,7 @@ export default async function BudgetPlanPage({
   const canManage = user ? can(user, "budget.manage") : false;
   const brand = await getActiveAccountId();
   const running = today.slice(0, 7) === month;
-  const [data, months, revisions, firstRevision, costs, costMonths, spent] = await Promise.all([
+  const [data, months, revisions, firstRevision, costs, costMonths, spent, past] = await Promise.all([
     getBudgetMonth(month),
     plannedMonths(),
     // Summaries only — the drawer loads a revision's snapshot when it's
@@ -56,6 +58,7 @@ export default async function BudgetPlanPage({
     // Only whoever can add a cost needs to know what each month still holds.
     canManage ? costWindow(month, today) : { from: month, months: [] },
     canManage && running ? spentCells(month) : null,
+    canManage ? pastResults(month, today) : null,
   ]);
 
   // The empty state's "Copy <month>'s plan" needs only the month's NAME —
@@ -80,6 +83,8 @@ export default async function BudgetPlanPage({
         costs={costs}
         costMonths={costMonths}
         spent={spent}
+        past={past}
+        me={user ? { name: user.name ?? user.email, avatarUrl: user.avatarUrl ?? null } : null}
         canManage={canManage}
         brand={brand}
       />
