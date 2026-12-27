@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Information signs — three approaches</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<style>
+  body::before { display: none; }
+  .wrap { max-width: 1760px; margin: 0 auto; padding: 24px 24px 60px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 22px; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .ap { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ap h2 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ap p { color: var(--ink-2); min-height: 84px; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); position: relative; }
+  .shot.desk { height: 620px; } .shot.desk iframe { width: 1440px; height: 2600px; border: 0; transform-origin: 0 0; }
+  .phones { display: flex; justify-content: center; }
+  .shot.phone { width: 375px; height: 680px; max-width: 100%; } .shot.phone iframe { width: 375px; height: 680px; border: 0; }
+  .cap { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  @media (max-width: 1100px) { .three { grid-template-columns: minmax(0, 1fr); } .ap p { min-height: 0; } }
+</style>
+</head>
+<body data-module="home">
+<div class="wrap">
+  <h1>Information signs</h1>
+  <p class="muted" style="margin-top:6px;max-width:860px">Three ways to show how an important number is worked out, on three real pages. Only shortlisted numbers get an explanation (the list is in <a class="go" href="shortlist.md" style="display:inline">shortlist.md</a>). Mockups only: the rules are the app's own, the amounts are invented.</p>
+  <div class="ctl">
+    <span class="seg" id="pg"><button data-v="home" class="on">Home</button><button data-v="budget">Budget · Daily</button><button data-v="results">Pricing · Results</button></span>
+    <span class="seg" id="op"><button data-v="open" class="on">Explanation open</button><button data-v="closed">Closed</button></span>
+    <span class="seg" id="th"><button data-v="light" class="on">Light</button><button data-v="dark">Dark</button></span>
+  </div>
+  <div class="three">
+    <section class="ap"><h2><span class="chip mod">A</span> A quiet sign <span class="chip green">recommended</span></h2>
+      <p>The small ⓘ you already have, beside the label of a shortlisted number only. It opens a small card right there: the rule in plain words, this number's own sum on one line, what is counted and what is left out.</p>
+      <a class="btn sm" data-open="a" target="_blank">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="a" title="A desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="a" title="A phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">B</span> The number is the door</h2>
+      <p>No sign at all. A shortlisted number carries a dotted line; pressing it opens a side panel (a bottom sheet on the phone) that walks through every step with the real amounts.</p>
+      <a class="btn sm" data-open="b" target="_blank">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="b" title="B desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="b" title="B phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">C</span> One door per page</h2>
+      <p>Nothing on the tiles. One quiet button in the page header opens a guide to every explained number on the page; while it is open, each of those numbers shows its place in the guide.</p>
+      <a class="btn sm" data-open="c" target="_blank">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="c" title="C desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="c" title="C phone"></iframe></div></div></section>
+  </div>
+</div>
+<script>
+const KEY = { home: "roas", budget: "expected", results: "rcml" };
+const pick = { pg: "home", op: "open", th: document.documentElement.dataset.theme === "dark" ? "dark" : "light" };
+const url = (p, frame) => `${p}.html?page=${pick.pg}&theme=${pick.th}${frame ? "&frame=1" : ""}${pick.op === "open" ? "&open=" + KEY[pick.pg] : ""}`;
+function paint() {
+  document.documentElement.dataset.theme = pick.th;
+  for (const id of ["pg", "op", "th"]) document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle("on", b.dataset.v === pick[id]));
+  /* One frame at a time: six pages at once is more than a small local server takes. */
+  const frames = [...document.querySelectorAll("iframe")], run = ++paint.run || (paint.run = 1);
+  (function next(i) { if (i >= frames.length || run !== paint.run) return; const f = frames[i]; f.onload = () => next(i + 1); f.src = url(f.dataset.p, true); })(0);
+  document.querySelectorAll("[data-open]").forEach((a) => { a.href = url(a.dataset.open); });
+  fit();
+}
+function fit() { document.querySelectorAll(".shot.desk").forEach((s) => { const k = s.clientWidth / 1440; const f = s.firstElementChild; f.style.transform = `scale(${k})`; f.style.height = (620 / k) + "px"; }); }
+for (const id of ["pg", "op", "th"]) document.getElementById(id).addEventListener("click", (e) => { const v = e.target.closest("button")?.dataset.v; if (v) { pick[id] = v; paint(); } });
+addEventListener("resize", fit); paint();
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+/* Only what the three information-sign mockups add on top of ../approach-c/c.css. */
+
+/* Mockup chrome: the switcher above the page. Not part of the design. */
+.mockbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; margin: 4px 0 14px; border-radius: 16px; border: 1.5px dashed var(--line-2); font-size: 13px; }
+.mockbar .go { margin-left: auto; }
+
+/* Page furniture shared by the three sample pages. */
+.platline { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 13px; min-height: 26px; }
+.platline .track { height: 8px; border-radius: 99px; background: var(--card-3); overflow: hidden; } .platline .track i { display: block; height: 100%; border-radius: 99px; }
+.planrow + .planrow { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.homecard { display: flex; flex-direction: column; } .homecard .go { margin-top: auto; padding-top: 14px; }
+.sect { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 12px; } .sect h2 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: var(--gap); }
+.tile { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tile .lab { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); } .tile .lab .delta { margin-left: auto; }
+.tile .val { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile .val small { font-size: 13px; font-weight: 700; color: var(--ink-2); letter-spacing: 0; margin-left: 3px; }
+.tile .yday { margin-top: auto; } .tile.total { background: var(--module-soft); box-shadow: none; }
+.standing { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-radius: 99px; background: var(--card); box-shadow: var(--sh-1); font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.standing b { color: var(--ink); font-weight: 800; } .standing i { width: 4px; height: 4px; border-radius: 9px; background: var(--ink-3); }
+.big { font-size: 34px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; } .big small { font-size: 15px; color: var(--ink-2); font-weight: 700; margin-left: 4px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; } .facts > div { background: var(--card-2); border-radius: 14px; padding: 10px 12px; min-width: 0; } .facts b { display: block; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.facts .eyebrow { display: flex; align-items: center; gap: 5px; }
+.board { display: grid; grid-template-columns: 150px minmax(180px, 1.6fr) 150px 96px 64px 70px 84px; gap: 6px 16px; align-items: center; padding: 10px 12px; border-radius: 16px; font-size: 13.5px; }
+.board.hd { font-size: 12px; font-weight: 700; color: var(--ink-2); padding-top: 0; padding-bottom: 4px; } .board .n { text-align: right; font-variant-numeric: tabular-nums; }
+.board.hd .n { display: flex; justify-content: flex-end; align-items: center; gap: 5px; }
+.board.res { background: var(--module-soft); margin-top: 6px; } .boardwrap { overflow-x: auto; } .boardwrap > div { min-width: 880px; } .dline { display: block; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .two > div { border-radius: 22px; padding: 18px 20px; background: var(--module-soft); min-width: 0; }
+.two .eyebrow, .five .eyebrow { display: flex; align-items: center; gap: 6px; }
+.two b.v { display: block; font-size: 48px; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0; } .two b.v small { font-size: 17px; color: var(--ink-2); margin-left: 5px; font-weight: 700; }
+.five { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; } .five > div { background: var(--card-2); border-radius: 14px; padding: 10px 12px; min-width: 0; } .five b { display: block; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; } .five small { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ledger { display: grid; grid-template-columns: 1fr auto; gap: 7px 16px; font-size: 13.5px; } .ledger span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; } .ledger .tot { font-weight: 800; padding-top: 8px; border-top: 1px solid var(--line-2); font-size: 15px; }
+th .tip, .card-head .tip { vertical-align: -2px; }
+
+/* ── A · the sign. The house ⓘ (.tip in c.css), now a button that opens a popover. ── */
+button.tip { border: 0; padding: 0; font-family: inherit; line-height: 1; vertical-align: -2px; }
+button.tip:hover, button.tip[aria-expanded="true"] { background: var(--module-soft-2); color: var(--module-ink); }
+button.tip:focus-visible, .xnum:focus-visible, .door:focus-visible { outline: 2px solid var(--module); outline-offset: 2px; }
+.xpop { position: fixed; z-index: 60; width: 320px; max-width: calc(100vw - 24px); background: var(--card); color: var(--ink); border-radius: 18px; box-shadow: var(--sh-3); border: 1px solid var(--line); padding: 16px; font-size: 13px; font-weight: 500; line-height: 1.45; text-align: left; letter-spacing: 0; white-space: normal; }
+.xpop h4 { margin: 0 0 6px; font-size: 14px; font-weight: 800; }
+.xpop p { margin: 0; color: var(--ink); }
+.xwork { margin: 10px 0 0; padding: 9px 11px; border-radius: 12px; background: var(--module-soft); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
+.xwork b { font-weight: 800; }
+.xfacts { margin: 10px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; font-size: 12.5px; }
+.xfacts dt { color: var(--ink-2); font-weight: 700; } .xfacts dd { margin: 0; color: var(--ink); }
+.xsrc { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.xsrc .go { margin-left: auto; font-size: 12.5px; }
+
+/* ── B · the number is the door. No sign: a dotted line under the figure. ── */
+.xnum { all: unset; cursor: pointer; border-bottom: 2px dotted var(--line-2); padding-bottom: 1px; font: inherit; color: inherit; letter-spacing: inherit; }
+.xnum:hover, .xnum[aria-expanded="true"] { border-bottom-color: var(--module); color: var(--module-ink); }
+.xnum small { color: inherit; }
+.scrim { position: fixed; inset: 0; z-index: 55; background: color-mix(in srgb, #0B0D12 34%, transparent); }
+.xsheet { position: fixed; z-index: 60; top: 12px; right: 12px; bottom: 12px; width: 420px; max-width: calc(100vw - 24px); background: var(--card); border-radius: 24px; box-shadow: var(--sh-3); border: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; font-size: 13.5px; }
+.xsheet header { display: flex; align-items: flex-start; gap: 10px; padding: 18px 20px 12px; }
+.xsheet header .eyebrow { display: block; } .xsheet header h3 { font-size: 18px; font-weight: 800; letter-spacing: -.01em; margin: 2px 0 0; }
+.xsheet header .iconbtn { margin-left: auto; flex: none; }
+.xsheet .body { padding: 0 20px 20px; overflow: auto; flex: 1; }
+.xsheet .now { font-size: 34px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; } .xsheet .now small { font-size: 15px; color: var(--ink-2); font-weight: 700; margin-left: 4px; }
+.xsheet .how { margin: 10px 0 14px; font-size: 14px; font-weight: 600; }
+.xsheet h5 { margin: 16px 0 8px; font-size: 12px; font-weight: 800; color: var(--ink-2); }
+.xsheet .steps { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; padding: 14px; border-radius: 16px; background: var(--card-2); }
+.xsheet .steps span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.xsheet .steps small { display: block; color: var(--ink-2); font-size: 12px; font-weight: 500; }
+.xsheet .steps .tot { font-weight: 800; padding-top: 9px; border-top: 1px solid var(--line-2); font-size: 15px; }
+.xsheet ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; } .xsheet li { display: flex; gap: 8px; align-items: flex-start; } .xsheet li svg { flex: none; margin-top: 2px; color: var(--ink-3); }
+.xsheet footer { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.xsheet footer .go { margin-left: auto; }
+
+/* ── C · one door per page. A quiet button in the header, a guide in the panel. ── */
+.door { height: 40px; padding: 0 14px; border-radius: var(--r-md); border: 0; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; background: transparent; color: var(--ink-2); }
+.door:hover, .door[aria-expanded="true"] { background: var(--module-soft-2); color: var(--module-ink); }
+.door .tip { background: currentColor; color: var(--card); cursor: inherit; }
+.door .tip b { color: var(--card); }
+.guide { display: grid; gap: 8px; }
+.guide details { border-radius: 16px; background: var(--card-2); }
+.guide summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-weight: 700; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary .v { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 800; white-space: nowrap; }
+.guide .in { padding: 0 14px 14px 46px; } .guide .in p { margin: 0; }
+.dot { flex: none; width: 22px; height: 22px; border-radius: 99px; display: inline-grid; place-items: center; background: var(--module); color: var(--on-module); font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+/* While the guide is open, each explained figure carries its number. */
+.xmark { position: relative; }
+.xmark > .dot { display: none; position: absolute; top: -10px; left: -12px; width: 20px; height: 20px; font-size: 11px; box-shadow: 0 0 0 2px var(--card); z-index: 2; }
+body.guide-open .xmark > .dot { display: inline-grid; }
+body.guide-open .xmark.lit { border-radius: 8px; box-shadow: 0 0 0 6px var(--module-soft-2); background: var(--module-soft-2); }
+
+@media (max-width: 1000px) { .two { grid-template-columns: 1fr; } .five { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile { padding: 14px; border-radius: 18px; } .tile .val { font-size: 20px; }
+  .big { font-size: 28px; } .boardwrap { margin: 0 -8px; } .two b.v { font-size: 38px; }
+  .mockbar .go { margin-left: 0; }
+  /* On the phone the panel rises from the bottom. */
+  .xsheet { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 82vh; border-radius: 24px 24px 0 0; }
+  .xsheet::before { content: ""; width: 40px; height: 5px; border-radius: 9px; background: var(--line-2); margin: 10px auto 0; flex: none; }
+  .xsheet header { padding-top: 10px; }
+  .door span.lbl { display: none; } .door { padding: 0 12px; }
+}

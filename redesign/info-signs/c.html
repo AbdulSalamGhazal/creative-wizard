@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Information signs — C · One door per page</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../info-signs/info.css">
+<script src="c.js"></script>
+<script src="../info-signs/defs.js"></script>
+<script src="../info-signs/info.js"></script>
+</head>
+<body data-page="01-home">
+<main class="page" id="app"></main>
+<script>
+/* C · One door per page. Nothing on the tiles: one quiet button in the page header opens a guide to every explained figure on the page, numbered where it sits.
+   Pages: ?page=home|budget|results · ?theme=light|dark · ?open=<key> opens one explanation. */
+/* A small local server sometimes drops one of the files: try again, three times at most. */
+if (window.X && window.C) X.render("c", "C", "One door per page");
+else { const n = +(location.hash.slice(2) || 0); if (n < 3) { location.hash = "r" + (n + 1); location.reload(); } }
+</script>
+</body>
+</html>
