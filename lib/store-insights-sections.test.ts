@@ -12,6 +12,7 @@ import {
   insightDimensions,
   isGroupable,
   payMetric,
+  stageTotals,
   rate,
   weekdayCounts,
   type LensSums,
@@ -135,6 +136,7 @@ describe("payMetric", () => {
     expect(payMetric("aov", cod, 10)).toBe(200);
     expect(payMetric("delivery", cod, 10)).toBe(0.5);
     expect(payMetric("lost", cod, 10)).toBe(200);
+    expect(payMetric("lostRate", cod, 10)).toBe(0.25);
   });
   it("has no value on a day with no orders", () => {
     for (const m of PAY_METRICS) expect(payMetric(m, NO_PAY, 0)).toBeNull();
@@ -156,5 +158,19 @@ describe("hourGrid", () => {
   });
   it("is empty with no timed order", () => {
     expect(hourGrid([], "2026-12-01", "2026-12-02")).toMatchObject({ max: 0, total: 0, peak: null });
+  });
+});
+
+describe("stageTotals", () => {
+  const row = (value: string | null, orders: number) => ({ value, orders, revenue: orders * 100 });
+  it("gathers statuses into stages, in the ring's order, and loses no order", () => {
+    const out = stageTotals([
+      row("shipped", 2), row("delivered", 5), row("delivering", 1), row("canceled", 1),
+      row("deleted", 1), row("restored", 1), row("completed", 3), row("something_new", 1), row(null, 4),
+    ]);
+    expect(out.map((s) => [s.stage, s.orders])).toEqual([
+      ["delivered", 5], ["on_the_way", 3], ["in_progress", 4], ["cancelled", 2], ["refunded", 1], ["none", 4],
+    ]);
+    expect(out.reduce((a, s) => a + s.revenue, 0)).toBe(1900);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/nav/link";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/lib/brand-nav";
@@ -51,6 +51,9 @@ function Stamp({ iso }: { iso: string | null }) {
   );
 }
 
+/** The order-number button of a row: where focus lands when its panel closes. */
+const orderButtonId = (rowId: string) => `store-order-${rowId}`;
+
 export function StoreOrdersTable({
   title,
   rows,
@@ -91,7 +94,7 @@ export function StoreOrdersTable({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [, startNav] = useNavTransition();
+  const [navigating, startNav] = useNavTransition();
 
   // Every custom field is a column now (the "show in table" toggle was retired
   // — visibility is each viewer's per-browser choice via the Columns menu).
@@ -137,8 +140,23 @@ export function StoreOrdersTable({
   // column carries a `sortValue` — DataTable would re-sort the page by it, and
   // the server's order is the one order.
   const [openOrder, setOpenOrder] = useState<StoreOrderRow | null>(null);
-  // The order-number button that opened the panel gets focus back on close.
-  const returnFocus = useRef<HTMLElement | null>(null);
+  // The panel's arrows walk the list as filtered and sorted. Past the page's
+  // edge they load the next page and open its first (or last) order.
+  const [turning, setTurning] = useState<{ page: number; open: "first" | "last" } | null>(null);
+  const at = openOrder ? rows.findIndex((r) => r.id === openOrder.id) : -1;
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  const step = (by: 1 | -1) => {
+    const next = rows[at + by];
+    if (next) return setOpenOrder(next);
+    setTurning({ page: page + by, open: by === 1 ? "first" : "last" });
+    goToPage(page + by);
+  };
+  useEffect(() => {
+    if (!turning || navigating) return;
+    const landed = page === turning.page ? (turning.open === "first" ? rows[0] : rows[rows.length - 1]) : undefined;
+    if (landed) setOpenOrder(landed);
+    setTurning(null);
+  }, [turning, navigating, page, rows]);
 
   const columns: DataColumn<StoreOrderRow>[] = useMemo(() => {
     const cols: DataColumn<StoreOrderRow>[] = [
@@ -155,9 +173,9 @@ export function StoreOrdersTable({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              returnFocus.current = e.currentTarget;
               setOpenOrder(r);
             }}
+            id={orderButtonId(r.id)}
             className="block max-w-[12rem] truncate rounded-sm font-mono text-xs underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:max-w-none"
             aria-label={`Order ${r.orderId}: show details`}
           >
@@ -392,8 +410,14 @@ export function StoreOrdersTable({
       <OrderProductsSheet
         order={openOrder}
         items={openOrder ? (itemsByOrder[openOrder.id] ?? []) : []}
-        onClose={() => setOpenOrder(null)}
-        returnFocus={returnFocus}
+        onClose={() => {
+          setOpenOrder(null);
+          setTurning(null);
+        }}
+        onPrevious={at > 0 || (at === 0 && page > 1) ? () => step(-1) : undefined}
+        onNext={at >= 0 && (at < rows.length - 1 || page < lastPage) ? () => step(1) : undefined}
+        turning={turning !== null}
+        buttonId={orderButtonId}
       />
     </div>
   );

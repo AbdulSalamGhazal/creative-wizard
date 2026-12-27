@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -55,13 +56,21 @@ export function OrderProductsSheet({
   order,
   items,
   onClose,
-  returnFocus,
+  onPrevious,
+  onNext,
+  turning = false,
+  buttonId,
 }: {
   order: StoreOrderRow | null;
   items: StoreOrderItem[];
   onClose: () => void;
-  /** Where focus goes on close (the control that opened it); else Radix's default. */
-  returnFocus?: RefObject<HTMLElement | null>;
+  /** The orders above and below in the list; absent at its ends. */
+  onPrevious?: () => void;
+  onNext?: () => void;
+  /** The next page of the list is loading. */
+  turning?: boolean;
+  /** The id of an order's own button in the list: focus lands there on close. */
+  buttonId: (rowId: string) => string;
 }) {
   const status = order?.attributes[ORDER_STATUS_FIELD_KEY];
   const statusSlug = typeof status === "string" && status !== "" ? status : null;
@@ -69,23 +78,45 @@ export function OrderProductsSheet({
   const linesSum = items.reduce((a, l) => a + (l.lineTotal ?? 0), 0);
   const other = order && linesKnown ? Math.round((order.totalAmount - linesSum) * 100) / 100 : 0;
   const profit = orderProfit(items);
+  // The order last shown, which the arrows may have moved on from the one clicked.
+  const lastOpen = useRef<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const openId = order?.id;
+  useEffect(() => {
+    if (!openId) return;
+    lastOpen.current = openId;
+    panel.current?.scrollTo({ top: 0 });
+  }, [openId]);
 
   return (
     <Sheet open={order !== null} onOpenChange={(o) => !o && onClose()}>
       <SheetContent
+        ref={panel}
         side="right"
+        // The panel, not its first arrow: a ring round a dimmed control reads as a fault.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          panel.current?.focus();
+        }}
         className="w-[min(32rem,100vw)] gap-0 overflow-y-auto sm:max-w-none"
         onCloseAutoFocus={(e) => {
-          const el = returnFocus?.current;
+          const el = lastOpen.current && document.getElementById(buttonId(lastOpen.current));
           if (!el) return;
           e.preventDefault();
           el.focus();
-          returnFocus.current = null;
         }}
       >
         {order && (
           <>
-            <SheetHeader className="gap-1 px-5 pb-3 pt-5 pr-12">
+            <div className="absolute right-12 top-3 flex">
+              <StepButton label="Previous order" onClick={onPrevious} busy={turning}>
+                <ChevronUp className="size-4" aria-hidden />
+              </StepButton>
+              <StepButton label="Next order" onClick={onNext} busy={turning}>
+                <ChevronDown className="size-4" aria-hidden />
+              </StepButton>
+            </div>
+            <SheetHeader className="gap-1 px-5 pb-3 pt-5 pr-32" aria-live="polite" aria-busy={turning}>
               <div className="flex flex-wrap items-center gap-2">
                 <SheetTitle className="text-xl font-bold tracking-tight tabular-nums">
                   Order {order.orderId}
@@ -158,6 +189,33 @@ export function OrderProductsSheet({
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** One arrow of the panel. `aria-disabled` at the list's end, so focus stays on it. */
+function StepButton({
+  label,
+  onClick,
+  busy,
+  children,
+}: {
+  label: string;
+  onClick?: () => void;
+  busy: boolean;
+  children: ReactNode;
+}) {
+  const off = busy || !onClick;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={onClick ? label : `No ${label.toLowerCase()} in this list`}
+      aria-disabled={off}
+      onClick={off ? undefined : onClick}
+      className="inline-flex size-8 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-surface-3 hover:text-ink focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
+    >
+      {children}
+    </button>
   );
 }
 

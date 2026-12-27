@@ -29,6 +29,7 @@ import {
   storeInsightsPairs,
   storeInsightsPayment,
   storeInsightsProducts,
+  storeInsightsProfit,
   storeInsightsSections,
 } from "@/db/queries/store-insights";
 import { orderStatusTone } from "@/store/order-status";
@@ -260,6 +261,21 @@ describe("storeInsightsProducts", () => {
     // o1 and o2 came from TikTok; o3's product lines did not.
     const p = await storeInsightsProducts(D1, D2, { platforms: ["tiktok"] });
     expect(p.total.units).toBe(4);
+  });
+});
+
+describe("storeInsightsProfit", () => {
+  it("leaves lost orders out, on both sides, and names the units with no cost", async () => {
+    // Only o2 was kept: 2 × SKU-A (115 incl. VAT, 40 each) and one SKU-B with no cost.
+    const p = await storeInsightsProfit(D1, D2);
+    expect(p).toEqual({ units: 3, costedSalesExVat: 100, cogs: 80, unitsWithoutCost: 1 });
+    expect(grossProfit(p)).toEqual({ profit: 20, margin: 0.2 });
+  });
+
+  it("follows the filters and the brand", async () => {
+    expect((await storeInsightsProfit(D1, D2, { platforms: ["snapchat"] })).units).toBe(0);
+    setAccount(ACCOUNT_B);
+    expect(grossProfit(await storeInsightsProfit(D1, D2)).profit).toBeNull();
   });
 });
 

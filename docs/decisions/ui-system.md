@@ -233,7 +233,10 @@ and as-you-type name validation.
   Three shades of one hue (2026-12-26): `brand`/`module` draws bars, dots and
   tints; `bg-primary` is the deeper fill that carries white text; the hue after
   `text-` is deeper again. So **text on a solid accent sits on `bg-primary`,
-  never on `bg-brand`** (white on the Store orange is 2.8:1).
+  never on `bg-brand`** (white on the Store orange is 2.8:1). One user-approved
+  exception, 2026-12-27: the Store's own fill IS that orange, `#F2762E`, with
+  white text in light. It is named in `app/contrast.test.ts`; no other pair may
+  join it without the user's yes.
 - **Text reads at 4.5:1 in both themes**, 3:1 when large.
   `app/contrast.test.ts` checks every text token against its surfaces; a new
   value that fails it is the wrong value. A disabled field keeps readable text

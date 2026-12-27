@@ -128,7 +128,6 @@ export function StoreUploadPanel({
   }
 
   return (
-    <div className="space-y-4">
       <div className={`${panelClass()} space-y-3`}>
         <h2 className={STORE_CARD_TITLE}>Upload orders</h2>
 
@@ -252,15 +251,15 @@ export function StoreUploadPanel({
           </Button>
         )}
         </div>
+        {/* What is wrong, in the same card as the file it is about. */}
+        {stage.s === "invalid" && (
+          <ValidationReport
+            inset
+            filename="order-upload-errors"
+            errors={stage.report.errors}
+            warnings={stage.report.warnings}
+          />
+        )}
       </div>
-      {/* Its own card, under the upload one: a card never holds a card. */}
-      {stage.s === "invalid" && (
-      <ValidationReport
-        filename="order-upload-errors"
-        errors={stage.report.errors}
-        warnings={stage.report.warnings}
-      />
-    )}
-    </div>
   );
 }

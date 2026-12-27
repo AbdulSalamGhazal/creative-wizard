@@ -37,6 +37,7 @@ export function ValidationReport<E extends ReportEntry>({
   actions,
   footer,
   filename = "upload-errors",
+  inset = false,
 }: {
   errors: E[];
   warnings: E[];
@@ -48,6 +49,8 @@ export function ValidationReport<E extends ReportEntry>({
   footer?: ReactNode;
   /** CSV filename stem; the date is appended. */
   filename?: string;
+  /** Drawn inside the caller's own card: no frame, a line above instead. */
+  inset?: boolean;
 }) {
   const all = [...errors, ...warnings];
   if (all.length === 0) return null;
@@ -66,7 +69,7 @@ export function ValidationReport<E extends ReportEntry>({
   ]);
 
   return (
-    <div className={cn(panelClass({ padding: "none" }), "overflow-hidden")}>
+    <div className={inset ? "-mx-4 -mb-4 border-t border-line sm:-mx-5 sm:-mb-5" : cn(panelClass({ padding: "none" }), "overflow-hidden")}>
       <div className="px-4 py-3 sm:px-5 border-b border-line flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ink">
           <AlertTriangle className="w-4 h-4 shrink-0 text-neg" />

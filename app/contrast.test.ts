@@ -44,6 +44,12 @@ function ratio(a: Rgb, b: Rgb): number {
 }
 
 const SURFACES = ["--bg", "--surface", "--surface-2", "--surface-3"];
+/**
+ * USER-APPROVED EXCEPTION, 2026-12-27: white on the Store's main button is the
+ * approved orange #F2762E (2.8:1), in the light theme. This one pair and these
+ * exact colours; anything else on this list needs the user's own yes.
+ */
+const APPROVED = [{ theme: "light", on: "store button", fill: "#f2762e", text: "#ffffff" }];
 const MODULES = ["home", "ads", "budget", "store", "pricing", "admin"];
 
 describe.each(Object.entries(THEMES))("text contrast, %s", (theme, base) => {
@@ -67,7 +73,15 @@ describe.each(Object.entries(THEMES))("text contrast, %s", (theme, base) => {
         { on: `${m} button`, r: ratio(color("--on-module", vars), color("--module-fill", vars)) },
       ];
     });
-    expect(low.filter((x) => x.r < 4.5)).toEqual([]);
+    const approved = APPROVED.filter((a) => a.theme === theme).map((a) => a.on);
+    expect(low.filter((x) => x.r < 4.5 && !approved.includes(x.on))).toEqual([]);
+  });
+
+  it("the approved exceptions are still the exact colours approved", () => {
+    for (const a of APPROVED.filter((x) => x.theme === theme)) {
+      const m = a.on.split(" ")[0];
+      expect([base[`--m-${m}-fill`], base["--on-module"]]).toEqual([a.fill, a.text]);
+    }
   });
 
   it("meaning text reads on cards and on its own tint", () => {

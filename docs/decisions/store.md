@@ -79,21 +79,27 @@
   is a TOGGLE (`?compare=1`), OFF by default and not remembered (2026-11-27,
   superseding v1's "no comparison"). Every scan carries the SAME range and
   filters (trend · KPIs · sections · products · breakdown), so the tiles and
-  the sections add up to each other; the comparison adds three scans only
+  the sections add up to each other; the comparison adds its scans only
   when on. A rate's previous value is shown as itself ("23.0% before"), never
   as a % change of a %.
-- **No profit on Insights** (user decision 2026-12-24: "It's not in its
-  place"). It lives in the order panel, Pricing · Results and the MCP. The tiles
-  are orders · revenue · revenue kept · AOV · delivery rate · cancelled or
-  returned · returning.
+- **Eight tiles, gross profit among them** (user decision 2026-12-27, reversing
+  2026-12-24's "no profit on Insights"): orders · revenue · revenue kept ·
+  average order · gross profit · delivery rate · cancelled or returned ·
+  returning customers. Profit counts only orders NOT lost, so it sits beside
+  revenue kept, and only products with a cost: units without one are counted
+  under it (`storeInsightsProfit`; the MCP's `gross_profit.on_orders_kept`). The
+  Products table still shows no costs.
 - **Delivery rate = delivered ÷ (delivered + cancelled + returned + on the
   way)** — `deliveryRate`, the one formula. On-the-way orders COUNT against
   it (user: a late one is usually a return Salla hasn't updated). Orders not
   shipped yet are in neither half. It is a reading, never Pricing's brand
   delivery rate, which stays a setting.
-- **COD vs prepaid** (2026-12-24, `storeInsightsPayment`, one scan): share,
-  average order, delivery rate and SAR lost side by side, one of them over
-  time, and the cities and platforms that bring the LOST COD orders.
+- **COD vs prepaid is ONE card beside the trend** (2026-12-27;
+  `storeInsightsPayment`, one scan): each side leads with its lost rate, then
+  share, average order, delivery rate and SAR lost; the lost rate over time;
+  the city and platform with the most LOST COD orders (by count, never by
+  rate: one lost of one is 100%). Its dialog holds every reading over time and
+  the full lists.
   Prepaid = every order paid online; an order waiting for payment or with no
   method is neither, counted beside the title.
 - **People read "Returned"**, never "Refunded"; the stored status slugs and
@@ -106,6 +112,9 @@
   scan (`storeInsightsSections`, a MATERIALIZED CTE grouped six ways, each
   lens capped at `SECTION_VALUE_CAP`); `foldSection` folds the tail into
   "Other" from the range total and always shows the "Not reported" bucket.
+  "Where orders end up" is a ring of the Orders page's stages (`stageTotals`)
+  around the delivery rate, which is NOT the delivered slice; every Salla
+  status opens under it (2026-12-27).
   **Lost = cancelled, deleted or refunded** — `IS_CANCELLED_SQL` /
   `IS_REFUNDED_SQL` mirror `orderStatusTone` and a DB test pins them to it. A
   status is a flag: every order still counts in every total.
@@ -442,16 +451,17 @@
     rate always covers every status, and says so while one tab is open. No
     tiles before the first order.
   - The order panel: status beside the title, products and total, profit in its
-    tinted box, customer and delivery as one list, the other orders.
-  - Insights: tiles 4 + 3 (no profit tile, see above); the trend beside COD vs
-    prepaid; COD over time beside the lost orders by city; products; the
+    tinted box, customer and delivery as one list, the other orders. Its
+    arrows walk the list as filtered and sorted, across pages (2026-12-27).
+  - Insights: tiles 4 + 4; the trend beside COD vs prepaid; products; the
     section cards by threes; hours beside pairs; Break down by, with the CSV.
     A ranked list keeps its share bar in a narrow card: it goes under the name.
   - Attribution: each table owns its switch, Mappings and CSV.
   - Products: search, filters, Show SKUs and a visible **New product** button in
     the "All products" card; the rest stays in its ⋯ menu.
   - Uploads: the cleanup tool is a `DangerZone`; a file's validation report is
-    its own card under the upload one (a card never holds a card).
+    the lower half of the upload card (`ValidationReport inset`: a line, not a
+    card in a card; 2026-12-27).
 
 ## History and rationale
 

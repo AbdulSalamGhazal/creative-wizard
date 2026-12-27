@@ -37,7 +37,8 @@
 
   /* Module accents. The hue itself draws bars, dots and tints. What carries
      white on it (`-fill`: buttons, ticks, menu icons) and the hue as TEXT
-     (`-ink`) are deeper shades of it that pass 4.5:1. */
+     (`-ink`) are deeper shades of it that pass 4.5:1 — except the Store fill,
+     the user's own orange (2026-12-27, a named exception in contrast.test). */
   --m-home: #475569;
   --m-ads: #6d4aff;
   --m-budget: #2f7bf6;
@@ -47,7 +48,7 @@
   --m-home-fill: #475569;
   --m-ads-fill: #6d4aff;
   --m-budget-fill: #2269e0;
-  --m-store-fill: #c04e0b;
+  --m-store-fill: #f2762e;
   --m-pricing-fill: #0c7d5d;
   --m-admin-fill: #3f3f46;
   --m-home-ink: #3e4a5c;

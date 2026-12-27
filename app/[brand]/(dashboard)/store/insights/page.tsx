@@ -10,6 +10,7 @@ import {
   storeInsightsPairs,
   storeInsightsPayment,
   storeInsightsProducts,
+  storeInsightsProfit,
   storeInsightsSections,
 } from "@/db/queries/store-insights";
 import { storeInsightsFiltersSchema } from "@/validators/store";
@@ -35,8 +36,7 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
  * 2026-12-24, user-chosen) — products, what is bought together, when customers
  * order, how they pay and where orders end up, new vs returning customers and
  * cities, discounts and offers — and the curated "Break down by" explorer.
- * Gross profit left the page 2026-12-24: it lives in the order panel and
- * Pricing.
+ * Gross profit is a tile again since 2026-12-27, over the orders not lost.
  *
  * STORE FACTS ONLY, SAR ONLY (standing decision, 2026-09) — no spend, no ROAS,
  * no platform-claimed conversions. The previous-period comparison is a TOGGLE,
@@ -91,8 +91,8 @@ export default async function StoreInsightsPage({
   // Every scan carries the SAME range and filters — the tiles, the sections
   // and the breakdown describe one set of orders, or their shares lie.
   // `lib/db.ts` is `max: 1`, so these run one after another; the previous
-  // window costs two more only when the toggle is on.
-  const [daily, breakdown, kpis, sections, products, payment, hours, pairs, prevDaily, prevKpis] =
+  // window costs three more only when the toggle is on.
+  const [daily, breakdown, kpis, sections, products, payment, hours, pairs, profit, prevDaily, prevKpis, prevProfit] =
     await Promise.all([
       storeInsightsDaily(range.from, range.to, filters),
       dimension
@@ -104,8 +104,10 @@ export default async function StoreInsightsPage({
       storeInsightsPayment(range.from, range.to, filters),
       storeInsightsHours(range.from, range.to, filters),
       storeInsightsPairs(range.from, range.to, filters),
+      storeInsightsProfit(range.from, range.to, filters),
       prev ? storeInsightsDaily(prev.from, prev.to, filters) : Promise.resolve(null),
       prev ? storeInsightsKpis(prev.from, prev.to, filters) : Promise.resolve(null),
+      prev ? storeInsightsProfit(prev.from, prev.to, filters) : Promise.resolve(null),
     ]);
 
   return (
@@ -131,8 +133,11 @@ export default async function StoreInsightsPage({
         payment={payment}
         hours={hours}
         pairs={pairs}
+        profit={profit}
         compare={
-          prev && prevDaily && prevKpis ? { range: prev, daily: prevDaily, kpis: prevKpis } : null
+          prev && prevDaily && prevKpis && prevProfit
+            ? { range: prev, daily: prevDaily, kpis: prevKpis, profit: prevProfit }
+            : null
         }
       />
     </PageShell>

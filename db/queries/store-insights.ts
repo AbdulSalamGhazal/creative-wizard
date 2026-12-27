@@ -685,8 +685,9 @@ export interface StoreInsightsProducts {
  * `storeTopProducts` (unfiltered, for the MCP). Rows are the user's own
  * products (Store → Products), each holding its SKUs; a SKU no product holds
  * is a row of its own (2026-12-24). Rows, SKUs and the grand total come from
- * one scan. The COSTS (gross profit) left the page the same day and are read
- * only when asked (`costs`, the MCP): each is a subquery per line.
+ * one scan. The table shows no costs, so they are read only when asked
+ * (`costs`, the MCP): each is a subquery per line. The profit tile has its own
+ * scan, `storeInsightsProfit`.
  */
 export async function storeInsightsProducts(
   from: string,
@@ -795,4 +796,42 @@ export async function storeInsightsProducts(
     }
   }
   return { rows: out, total, ordersWithoutProducts: Number(bare?.n ?? 0) };
+}
+
+/**
+ * The profit tile (2026-12-27): line sales before VAT minus product cost, over
+ * the orders that were NOT lost, so it sits beside Revenue kept. Only costed
+ * lines count, on both sides; the rest are named by `unitsWithoutCost`. The
+ * unit cost is a subquery per line, so this is its own scan and only the
+ * tile (and its comparison) pays for it.
+ */
+export async function storeInsightsProfit(
+  from: string,
+  to: string,
+  f: StoreInsightsFilters = {},
+): Promise<Pick<ProductTotals, "units" | "costedSalesExVat" | "cogs" | "unitsWithoutCost">> {
+  const acct = await getActiveAccountId();
+  const [r] = await db.execute<Record<string, string | number | null>>(sql`
+    SELECT COALESCE(SUM(q), 0)::int AS units,
+           COALESCE(SUM(sales) FILTER (WHERE uc IS NOT NULL), 0) / ${1 + SAUDI_VAT_RATE} AS costed_ex,
+           COALESCE(SUM(q * uc), 0) AS cogs,
+           COALESCE(SUM(q) FILTER (WHERE uc IS NULL), 0)::int AS units_without_cost
+      FROM (
+        SELECT ${storeOrderItems.quantity} AS q,
+               COALESCE(${storeOrderItems.lineTotalSar}, 0) AS sales,
+               ${lineUnitCost} AS uc
+          FROM ${storeOrderItems},
+               ${filteredOrders(acct, from, to, f)}
+           AND ${storeOrderItems.storeOrderId} = ${storeOrders.id}
+           AND ${storeOrderItems.accountId} = ${acct}
+           AND NOT ${IS_LOST_SQL}
+      ) li
+  `);
+  const n = (k: string) => Number(r?.[k] ?? 0);
+  return {
+    units: n("units"),
+    costedSalesExVat: Math.round(n("costed_ex") * 100) / 100,
+    cogs: n("cogs"),
+    unitsWithoutCost: n("units_without_cost"),
+  };
 }

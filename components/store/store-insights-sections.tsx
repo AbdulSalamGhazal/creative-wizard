@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { Cell, Pie, PieChart } from "recharts";
+import { seriesColor } from "@/lib/palette";
 import { Chip } from "@/components/ui/chip";
 import { StoreCard, StoreHeading } from "@/components/store/store-card";
 import { RowToggle } from "@/components/ui/row-split-toggle";
@@ -9,23 +12,25 @@ import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TotalLabel } from "@/components/ui/total-label";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
-import { int, num, pct1, sar0, sarBare } from "@/lib/format";
+import { int, intCompact, num, pct1, sar0, sarBare } from "@/lib/format";
 import {
   OTHER_VALUE,
   WEEKDAYS,
   aov,
   avgDeliveryDays,
+  deliveryRate,
   foldSection,
   hourGrid,
   rate,
   share,
+  stageTotals,
   type HourCell,
   type LensSums,
   type LensValue,
   type SectionLens,
   type SectionRow,
 } from "@/lib/store-insights";
-import { orderStatusLabel, orderStatusTone } from "@/store/order-status";
+import { ORDER_STAGE_LABEL, orderStatusLabel, orderStatusTone, type OrderStage } from "@/store/order-status";
 import { paymentMethodLabel } from "@/store/payment-methods";
 import type {
   ProductPair,
@@ -210,7 +215,12 @@ export function StoreInsightsSections({
           />
         </StoreCard>
 
-        <StatusSection rows={fold.status} total={total.orders} />
+        <StatusSection
+          values={lenses.status}
+          rows={fold.status}
+          total={total.orders}
+          delivery={deliveryRate({ delivered: kpis.delivered, lost: kpis.cancelled + kpis.refunded, onTheWay: kpis.onTheWay })}
+        />
 
         <CustomersSection kpis={kpis} />
 
@@ -264,49 +274,108 @@ export function StoreInsightsSections({
 
 // ── Where orders end up ────────────────────────────────────────────────────
 
-const STAGE_FILL: Record<ReturnType<typeof orderStatusTone>, string> = {
-  pos: "bg-pos",
-  info: "bg-ahead",
-  neutral: "bg-ink-3",
-  warn: "bg-warn",
-  neg: "bg-neg",
+const STAGE_COLOR: Record<OrderStage, string> = {
+  delivered: "var(--pos)",
+  on_the_way: "var(--ahead)",
+  in_progress: seriesColor(0),
+  cancelled: "var(--neg)",
+  refunded: "var(--warn)",
+  awaiting: "var(--ink-3)",
+  none: "var(--line-2)",
 };
+const DONUT = 132;
 
-function StatusSection({ rows, total }: { rows: readonly SectionRow[]; total: number }) {
-  const named = rows.filter((r) => r.value !== null && r.value !== OTHER_VALUE);
+/**
+ * Where orders end up: one ring of the Orders page's stages, the delivery rate
+ * in its middle, and each Salla status behind the disclosure.
+ */
+function StatusSection({
+  values,
+  rows,
+  total,
+  delivery,
+}: {
+  values: readonly LensValue[];
+  rows: readonly SectionRow[];
+  total: number;
+  /** Delivered ÷ (delivered + lost + on the way), as its tile states it. */
+  delivery: number | null;
+}) {
+  const stages = useMemo(() => stageTotals(values), [values]);
   return (
     <StoreCard
       className="@3xl/main:col-span-6 @5xl/main:col-span-4"
       id="ins-status"
       title="Where orders end up"
-      info="Each order's current Salla status. A status is a flag, never a filter: cancelled and returned orders still count in every total."
+      info="Each order's current Salla status, by stage: its share of the orders and their revenue in SAR. The rate in the middle is delivered ÷ (delivered + cancelled + returned + on the way), so it leaves out orders not shipped yet. Cancelled and returned orders still count in every total."
     >
       {total === 0 ? (
         <p className="py-2 text-sm text-ink-2">No orders in this range.</p>
       ) : (
         <>
-          <div className="mb-3 flex h-2.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-            {named.map((r) => (
-              <span
-                key={r.value}
-                className={STAGE_FILL[orderStatusTone(r.value!)]}
-                style={{ width: `${(r.orders / total) * 100}%` }}
-              />
-            ))}
+          <div className="flex flex-col items-center gap-x-4 gap-y-4 @2xs:flex-row">
+            <div className="relative shrink-0" style={{ width: DONUT, height: DONUT }} aria-hidden>
+              <PieChart width={DONUT} height={DONUT}>
+                <Pie
+                  data={stages}
+                  dataKey="orders"
+                  nameKey="stage"
+                  innerRadius={48}
+                  outerRadius={DONUT / 2}
+                  startAngle={90}
+                  endAngle={-270}
+                  paddingAngle={stages.length > 1 ? 2 : 0}
+                  stroke="none"
+                  isAnimationActive={false}
+                  rootTabIndex={-1}
+                >
+                  {stages.map((s) => (
+                    <Cell key={s.stage} fill={STAGE_COLOR[s.stage]} />
+                  ))}
+                </Pie>
+              </PieChart>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="font-display text-xl leading-none tabular-nums text-ink">{pct1(delivery, 0)}</span>
+                <span className="mt-1 text-[11px] text-ink-2">delivery rate</span>
+              </div>
+            </div>
+            <dl className="w-full min-w-0 flex-1 space-y-1.5 text-xs">
+              {stages.map((s) => (
+                <div key={s.stage} className="flex items-baseline gap-2" title={`${int(s.orders)} orders · ${sar0(s.revenue)}`}>
+                  <dt className="flex min-w-0 flex-1 items-baseline gap-1.5 text-ink">
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: STAGE_COLOR[s.stage] }} aria-hidden />
+                    <span className="min-w-0">{ORDER_STAGE_LABEL[s.stage]}</span>
+                  </dt>
+                  <dd className="shrink-0 font-bold tabular-nums text-ink">{pct1(share(s.orders, total))}</dd>
+                  <dd className="w-10 shrink-0 text-right tabular-nums text-ink-2">
+                    {intCompact(s.revenue)}
+                    <span className="sr-only"> SAR</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <RankedList
-            rows={rows}
-            total={total}
-            labelOf={(r) =>
-              r.value === null || r.value === OTHER_VALUE ? (
-                rowLabel(r, (v) => v)
-              ) : (
-                <Chip tone={orderStatusTone(r.value)}>{orderStatusLabel(r.value)}</Chip>
-              )
-            }
-            columns={[{ label: "Revenue", render: (r) => sar0(r.revenue) }]}
-            empty="No orders in this range."
-          />
+          <details className="group/statuses mt-4">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs font-semibold text-module-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="size-3 transition-transform group-open/statuses:rotate-90" aria-hidden />
+              Every Salla status
+            </summary>
+            <div className="mt-3">
+              <RankedList
+                rows={rows}
+                total={total}
+                labelOf={(r) =>
+                  r.value === null || r.value === OTHER_VALUE ? (
+                    rowLabel(r, (v) => v)
+                  ) : (
+                    <Chip tone={orderStatusTone(r.value)}>{orderStatusLabel(r.value)}</Chip>
+                  )
+                }
+                columns={[{ label: "Revenue", render: (r) => sar0(r.revenue) }]}
+                empty="No orders in this range."
+              />
+            </div>
+          </details>
         </>
       )}
     </StoreCard>

@@ -2,6 +2,7 @@ import type { StoreField } from "@/store/fields";
 import { CHANNEL_LABEL, CHANNEL_DESTINATIONS, UNMAPPED_CHANNEL } from "@/store/channels";
 import { PLATFORM_LABEL } from "@/lib/palette";
 import { UNATTRIBUTED } from "@/store/sources";
+import { orderStatusStage, type OrderStage } from "@/store/order-status";
 
 /**
  * Store Insights — the pure half (no React, no SQL), so the dimension list,
@@ -412,13 +413,15 @@ export function sumPay(rows: readonly PayCounts[]): PayCounts {
   );
 }
 
-/** The four readings of the COD vs prepaid section, and its chart. */
-export const PAY_METRICS = ["share", "aov", "delivery", "lost"] as const;
+/** The five readings of the COD vs prepaid section, and its chart. */
+export const PAY_METRICS = ["lostRate", "share", "aov", "delivery", "lost"] as const;
 export type PayMetric = (typeof PAY_METRICS)[number];
 
 /** One reading of one kind; `allOrders` = COD + prepaid of the same days. */
 export function payMetric(metric: PayMetric, c: PayCounts, allOrders: number): number | null {
   switch (metric) {
+    case "lostRate":
+      return rate(c.lost, c.orders);
     case "share":
       return share(c.orders, allOrders);
     case "aov":
@@ -480,4 +483,36 @@ export function hourGrid(rows: readonly HourCell[], from: string, to: string): H
     }
   }
   return { cells, max, total, peak };
+}
+
+// ── Where orders end up ──────────────────────────────────────────────────────
+
+/** The donut's order: from done, through moving, to lost and not started. */
+const STAGE_ORDER: readonly OrderStage[] = [
+  "delivered",
+  "on_the_way",
+  "in_progress",
+  "cancelled",
+  "refunded",
+  "awaiting",
+  "none",
+];
+
+export interface StageTotal {
+  stage: OrderStage;
+  orders: number;
+  revenue: number;
+}
+
+/** Salla's statuses gathered into the Orders page's stages; an empty stage is left out. */
+export function stageTotals(rows: readonly Pick<LensValue, "value" | "orders" | "revenue">[]): StageTotal[] {
+  const by = new Map<OrderStage, StageTotal>();
+  for (const r of rows) {
+    const stage = orderStatusStage(r.value);
+    const at = by.get(stage) ?? { stage, orders: 0, revenue: 0 };
+    at.orders += r.orders;
+    at.revenue += r.revenue;
+    by.set(stage, at);
+  }
+  return STAGE_ORDER.flatMap((s) => by.get(s) ?? []);
 }
