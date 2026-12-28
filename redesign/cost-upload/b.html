@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cost upload — B · The cost list</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../cost-upload/cost.css">
+<script src="c.js"></script>
+</head>
+<body data-module="store">
+<main class="page" id="app"></main>
+<script src="../cost-upload/cost.js"></script>
+<script>
+/* B · The cost list. A third view of Store → Products: one flat line per SKU,
+   the same two columns as the file. A file dropped on it is checked IN the
+   list: every row shows what it holds now, what the file says and what will
+   happen. Waiting SKUs are simply lines of the list. */
+const { I, state, step, cnt, by, rows, waiting, n, m2, PRODUCTS } = K, empty = state === "empty";
+const fixed = step === "done" || step === "waiting";
+const newCost = new Map(fixed ? by("apply").map((r) => [r.sku, r.cost]) : []);
+/* The list today: every SKU the orders carry, with the cost in force. */
+const base = empty ? [] : PRODUCTS.flatMap((p) => p.skus.map((s) => ({ sku: s, product: p.name, cost: newCost.get(s) ?? (p.cost == null ? null : m2(p.cost)), units: Math.round(p.units / p.skus.length), fresh: newCost.has(s) })));
+const wl = fixed ? waiting : [];
+const noCost = base.filter((r) => r.cost == null).length;
+
+const pills = (on) => `<div class="tabs">${[["All", base.length + wl.length], ["In use", base.length - noCost], ["Waiting", wl.length], ["No cost", noCost]].filter((x, i) => !i || x[1] > 0)
+  .map((x) => `<a class="tab ${x[0] === on ? "on" : ""}" href="#">${x[0]}<span class="cnt">${n(x[1])}</span></a>`).join("")}</div>`;
+const toolbar = (on) => `<div class="toolbar">${pills(on)}<div class="right">${K.views("Cost list", ["Cost list"])}<span class="search hide-phone">${I("search", 15)}<span>Search SKUs</span></span></div></div>`;
+const actions = `<a class="btn" href="#">${I("download", 16)}Download the list</a>`;
+
+const line = (r) => `<div class="fr wide"><span></span><span class="who">${K.skuT(r.sku)}</span><span class="prod trunc">${r.product || `<span class="faint">Not sold yet</span>`}</span>
+  <span class="n">${r.cost == null ? `<span class="cc warn">Add cost</span>` : `<span class="cc tn ${r.fresh ? "flash" : ""}">${r.cost}</span>`}</span><span class="n now muted">${r.units == null ? "—" : n(r.units)}</span>
+  <span class="st">${r.wait ? `<span class="chip blue">Waiting</span> <a class="faint" href="#" aria-label="Remove ${r.sku}">✕</a>` : r.cost == null ? `<span class="chip amber">No cost</span>` : `<span class="chip green">In use</span>`}</span></div>`;
+const listHead = `<div class="fr wide hd"><span></span><span>SKU</span><span>Product</span><span class="n">Cost · SAR</span><span class="n">Units · 30 days</span><span class="st">Status</span></div>`;
+const list = (items, total) => `<section class="card flush c12" style="padding:6px 0">${listHead}${items.slice(0, 12).map(line).join("")}${total > 12 ? C.pager(`1–12 of ${n(total)}`, 1, Math.ceil(total / 12)) : ""}</section>`;
+
+/* The check: the file's rows in the list's shape. Refused first, then the rest in file order. */
+const ordered = [...by("refused"), ...rows.filter((r) => r.kind !== "refused")];
+const checkLine = (r) => `<div class="fr wide ${r.kind}"><span class="rn tn">${r.row}</span><span class="who">${K.skuT(r.sku)}</span><span class="prod trunc">${r.product || `<span class="faint">Not sold yet</span>`}</span>
+  <span class="n now muted">${r.was == null ? "—" : m2(r.was)}</span><span class="n">${r.kind === "refused" ? `<span class="bad">${r.cost}</span>` : `<b>${r.cost}</b>`}</span><span class="st">${K.kchip(r.kind)}</span>
+  ${r.code ? `<span class="why">${K.code(r.code)} ${r.why}</span>` : ""}</div>`;
+const check = () => `<div class="checkbar"><span class="bubble" style="--module:var(--m-store)">${I("list", 18)}</span><div><b class="f">${K.file}</b><div class="muted tn" style="font-size:12.5px">${n(cnt.rows)} rows · ${n(cnt.apply)} apply now · ${n(cnt.wait)} wait${cnt.same ? ` · ${cnt.same} same as saved` : ""}${cnt.refused ? ` · <span class="bad">${cnt.refused} refused</span>` : ""}</div></div>
+    <div class="right">${cnt.refused ? `<span class="reason">${I("info", 14)} Nothing is saved until the file is clean</span>` : ""}<a class="btn quiet" href="#">Discard</a><a class="btn primary ${cnt.refused ? "disabled" : ""}" href="#">Save ${n(cnt.apply + cnt.wait)} costs</a></div></div>
+  <div class="toolbar"><div class="tabs">${[["All rows", cnt.rows], ["Apply now", cnt.apply], ["Wait", cnt.wait], ["Same", cnt.same], ["Refused", cnt.refused]].filter((x, i) => !i || x[1] > 0).map((x, i) => `<a class="tab ${i ? "" : "on"}" href="#">${x[0]}<span class="cnt">${n(x[1])}</span></a>`).join("")}</div></div>
+  <section class="card flush c12" style="padding:6px 0"><div class="fr wide hd"><span class="rn">Row</span><span>SKU</span><span>Product</span><span class="n">Now</span><span class="n">In the file</span><span class="st">Result</span></div>
+    ${ordered.slice(0, 14).map(checkLine).join("")}${ordered.length > 14 ? C.pager(`1–14 of ${n(ordered.length)}`, 1, Math.ceil(ordered.length / 14)) : ""}</section>`;
+
+const dropBar = `<div style="margin-bottom:14px">${K.drop({ slim: !empty })}</div>`;
+const waitLines = wl.map((r) => ({ sku: r.sku, cost: r.cost, units: null, wait: true }));
+let body;
+if (step === "check") body = check();
+else if (step === "waiting") body = `${toolbar("Waiting")}${wl.length ? `<div class="waitnote" style="padding:0 0 12px">${I("info", 15)} No order carries these SKUs yet. Each cost applies by itself when its SKU first sells.</div>` : ""}${list(waitLines, waitLines.length)}`;
+else if (empty && step === "place") body = `${toolbar("All")}${dropBar}<section class="card c12"><div class="empty"><span class="art">${I("list", 30)}</span><h4>No SKUs yet</h4><p>The list fills with the first order. A file dropped above is kept: each cost waits for its SKU.</p></div></section>`;
+else body = `${toolbar("All")}${dropBar}${list([...waitLines, ...base], base.length + waitLines.length)}`;
+
+app.innerHTML = `${K.chrome("B", "The cost list")}${K.head({ actions })}${body}${step === "done" ? K.toast(`${empty ? "" : `${n(cnt.apply)} costs saved · `}${n(cnt.wait)} waiting`, true) : ""}`;
+C.shell();
+</script>
+</body>
+</html>

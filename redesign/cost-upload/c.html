@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cost upload — C · Uploads with a receipt</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../cost-upload/cost.css">
+<script src="c.js"></script>
+</head>
+<body data-module="store">
+<main class="page" id="app"></main>
+<script src="../cost-upload/cost.js"></script>
+<script>
+/* C · Uploads with a receipt. The way in is the warning that costs are
+   missing (here, on Insights and on Pricing · Results). A three-step window:
+   file, check, receipt. Good rows can be saved while refused ones are skipped
+   and handed back. Every upload is kept in a history, with its waiting SKUs,
+   and can be undone. */
+const { I, state, step, cnt, by, waiting, n } = K, empty = state === "empty";
+const fixed = step === "done" || step === "waiting", after = fixed && !empty;
+const good = cnt.apply + cnt.wait;
+const actions = `${fixed && cnt.wait ? `<a class="chip blue lg2" href="#">${n(cnt.wait)} costs waiting</a>` : ""}<a class="btn primary" href="#">${I("upload", 16) || I("download", 16)}Upload costs</a><a class="btn" href="#">${I("plus", 16)}New product</a>`;
+const toolbar = (view) => `<div class="toolbar">${view === "Uploads" ? "" : K.tabs({ after })}<div class="right">${K.views(view, ["Uploads"])}</div></div>`;
+const warn = empty || after ? "" : `<div style="margin-bottom:14px">${C.callout("", "Gross profit is withheld: 3 SKUs sold without a cost", "241 units in the last 30 days. The same note sits on Insights and on Pricing · Results.", "")}</div>`;
+
+const steps = (at) => `<div class="steps">${["File", "Check", "Receipt"].map((s, i) => `${i ? `<span class="sep"></span>` : ""}<span class="${i <= at ? "on" : ""}"><i>${i < at ? "✓" : i + 1}</i> ${s}</span>`).join("")}</div>`;
+const fold = (title, list, tone, open) => !list.length ? "" : `<div class="grp"><h4>${I(open ? "down" : "arrowR", 14)}<span class="chip ${tone}">${n(list.length)}</span>${title}</h4>${open ? `<div class="scroll">${list.slice(0, 6).map((r) => K.fileRow(r)).join("")}${K.more(list, 6)}</div>` : ""}</div>`;
+const modal = (inner) => `<div class="scrim"></div><div class="modal-center"><div class="modal wide">${inner}</div></div>`;
+
+const checkModal = () => modal(`${steps(1)}<h3>${K.file}</h3><div class="lead tn">${n(cnt.rows)} rows read from the first sheet</div>
+  <div style="margin-top:16px">${K.three()}</div>
+  ${fold("Refused", by("refused"), "red", true)}
+  ${fold("Apply now", by("apply"), "green", !cnt.refused)}
+  ${fold("Wait for their first order", by("wait"), "blue", !cnt.refused && state !== "many")}
+  ${cnt.same ? `<div class="grp"><h4><span class="chip">${cnt.same}</span>Same as saved <span class="faint">nothing to change</span></h4></div>` : ""}
+  ${cnt.refused ? `<div class="choice">${C.radio(`Save the ${good} good rows, skip the ${cnt.refused} refused`, true)}${C.radio("Save nothing until the file is fixed", false)}<a class="go" href="#" style="margin-top:4px">${I("download", 14)} Download the ${cnt.refused} refused rows</a></div>` : ""}
+  <div class="foot-row"><a class="btn quiet" href="#">Back</a><a class="btn primary" href="#">Save ${n(good)} costs</a></div>`);
+
+const receipt = () => modal(`${steps(3)}<h3>${empty ? `${n(cnt.wait)} costs are waiting` : `${n(cnt.apply)} costs saved`}</h3><div class="lead">${K.file} · today 14:20 · Salma</div>
+  <div class="receipt"><div class="t3 good"><b class="tn">${n(cnt.apply)}</b><span>applied</span></div><div class="t3 wait"><b class="tn">${n(cnt.wait)}</b><span>waiting</span></div><div class="t3 ${cnt.refused ? "bad" : ""}"><b class="tn">${n(cnt.refused)}</b><span>skipped</span></div></div>
+  ${empty ? "" : `<div style="margin-top:12px">${C.callout("ok", "Every sold SKU has a cost", "Gross profit and the actual CML are complete again.")}</div>`}
+  ${cnt.refused ? `<div style="margin-top:10px"><a class="go" href="#">${I("download", 14)} Download the ${cnt.refused} skipped rows to fix</a></div>` : ""}
+  <div class="foot-row"><a class="btn quiet" href="#" style="margin-right:auto">${I("undo", 15)}Undo this upload</a>${cnt.wait ? `<a class="btn" href="#">See waiting costs</a>` : ""}<a class="btn primary" href="#">Done</a></div>`);
+
+const up = (u, open) => `<div class="up"><div><b>${u.file}</b><small>${u.when} · ${u.who}</small></div>
+  <div class="nums"><span class="chip green">${n(u.applied)} applied</span>${u.waiting ? `<span class="chip blue">${n(u.waiting)} waiting</span>` : ""}${u.skipped ? `<span class="chip red">${u.skipped} skipped</span>` : ""}</div>
+  <div class="row g4">${u.undo ? `<a class="btn sm quiet" href="#">${I("undo", 14)}Undo</a>` : ""}<button class="iconbtn flat sm" aria-label="${open ? "Close" : "Open"}">${I(open ? "down" : "arrowR", 16)}</button></div></div>
+  ${open && waiting.length ? `<div class="up-open"><div class="waitnote" style="padding:0 0 6px">${I("info", 15)} Waiting for their first order. Each cost applies by itself when its SKU first sells.</div><div class="wl" style="padding:0">
+    ${waiting.slice(0, 8).map((r) => `<div class="fr"><span class="who">${K.skuT(r.sku)}</span><span class="n"><span class="cc tn">${r.cost}</span></span><span class="n since muted tn">${r.since}</span><a class="x" href="#" aria-label="Remove ${r.sku}">✕</a></div>`).join("")}${K.more(waiting, 8)}</div></div>` : ""}`;
+const history = () => { const mine = { file: K.file, when: "Today 14:20", who: "Salma", applied: cnt.apply, waiting: cnt.wait, skipped: cnt.refused, undo: true };
+  const old = empty ? [] : [{ file: "costs-november.xlsx", when: "Nov 30", who: "Abdulsalam", applied: 38, waiting: 0, skipped: 0 }, { file: "pasted rows", when: "Nov 12", who: "Salma", applied: 9, waiting: 1, skipped: 2 }];
+  return `<section class="card flush c12" style="padding:6px 0">${up(mine, true)}${old.map((u) => up(u, false)).join("")}</section>`; };
+
+const emptyCard = `<section class="card c12"><div class="empty"><span class="art">${I("store", 30)}</span><h4>No products yet</h4><p>Products appear with the first order. Costs can go in before that: each one waits for its SKU.</p><a class="btn primary" href="#">Upload costs</a></div></section>`;
+const page = step === "waiting" ? `${toolbar("Uploads")}${history()}` : `${warn}${toolbar("Products")}<div class="grid">${empty ? emptyCard : K.grid({ after })}</div>`;
+
+app.innerHTML = `${K.chrome("C", "Uploads with a receipt")}${K.head({ actions })}${page}${step === "check" ? checkModal() : step === "done" ? receipt() : ""}`;
+C.shell();
+</script>
+</body>
+</html>

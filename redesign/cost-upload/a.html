@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cost upload — A · Inside Products</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../cost-upload/cost.css">
+<script src="c.js"></script>
+</head>
+<body data-module="store">
+<main class="page" id="app"></main>
+<script src="../cost-upload/cost.js"></script>
+<script>
+/* A · Inside Products. One new button on Store → Products opens the side sheet
+   the page already uses for its bulk sheet. The check is three counts and three
+   short lists; nothing is saved while a row is refused. Waiting costs are one
+   more tab of the same grid. */
+const { I, state, step, cnt, by, waiting, n } = K, empty = state === "empty";
+const fixed = step === "done" || step === "waiting";          // a refused file saves nothing: these steps show it once fixed
+const after = fixed && !empty;
+const waitTab = fixed && cnt.wait ? [["Waiting", cnt.wait, true]] : [];
+const actions = `<a class="btn ${empty && step === "place" ? "" : "soft"}" href="#">${I("upload", 16) || I("download", 16)}Upload costs</a><a class="btn" href="#">${I("plus", 16)}New product</a><button class="iconbtn" aria-label="More">${I("dots", 18)}</button>`;
+const toolbar = (on) => `<div class="toolbar">${K.tabs({ after, extra: waitTab, on })}<div class="right">${K.views("Products")}<span class="search hide-phone">${I("search", 15)}<span>Search products and SKUs</span></span></div></div>`;
+
+const group = (title, list, cap, tone) => !list.length ? "" : `<div class="grp"><h4><span class="chip ${tone}">${n(list.length)}</span>${title}</h4>${list.slice(0, cap).map((r) => K.fileRow(r)).join("")}${K.more(list, cap)}</div>`;
+const sheet = () => `<aside class="sheet" aria-label="Upload costs">
+  <div class="sheet-head"><h3>Upload costs</h3>${C.tipIcon("A cost covers every order of that SKU, past and future. A blank cost cell changes nothing.")}<button class="iconbtn flat sm" style="margin-left:auto" aria-label="Close">✕</button></div>
+  <div class="sheet-body">
+    ${K.drop({ file: true })}
+    <div style="margin:10px 0 14px"><a class="go" href="#">${I("download", 14)} Download every SKU with its cost</a></div>
+    ${K.three()}
+    ${cnt.refused ? `<div style="margin-top:14px">${C.callout("bad", `${cnt.refused} rows need fixing`, "Nothing is saved until the file is clean. Fix them in the file and choose it again.")}</div>` : ""}
+    ${group("Refused", by("refused"), 20, "red")}
+    ${group("Apply now", by("apply"), 5, "green")}
+    ${group("Wait for their first order", by("wait"), 5, "blue")}
+    ${cnt.same ? `<div class="grp"><h4><span class="chip">${cnt.same}</span>Same as saved <span class="faint">nothing to change</span></h4></div>` : ""}
+  </div>
+  <div class="sheet-foot">${cnt.refused ? `<span class="reason">${I("info", 14)} Fix the ${cnt.refused} refused rows first</span>` : ""}<a class="btn quiet" href="#">Cancel</a><a class="btn primary ${cnt.refused ? "disabled" : ""}" href="#">Save ${n(cnt.apply + cnt.wait)} costs</a></div>
+</aside>`;
+
+const waitCard = () => `<section class="card flush c12"><div class="card-head"><h3>Waiting for their first order</h3><span class="chip blue">${n(waiting.length)}</span></div>
+  <div class="waitnote">${I("info", 15)} No order carries these SKUs yet. Each cost applies by itself when its SKU first sells.</div>
+  <div class="wl"><div class="fr hd"><span>SKU</span><span class="n">Cost · SAR</span><span class="n since">Uploaded</span><span></span></div>
+  ${waiting.slice(0, 10).map((r) => `<div class="fr"><span class="who">${K.skuT(r.sku)}</span><span class="n"><span class="cc tn">${r.cost}</span></span><span class="n since muted tn">${r.since}</span><a class="x" href="#" aria-label="Remove ${r.sku}">✕</a></div>`).join("")}</div>
+  ${waiting.length > 10 ? C.pager(`1–10 of ${n(waiting.length)}`, 1, Math.ceil(waiting.length / 10)) : ""}</section>`;
+
+const emptyCard = `<section class="card c12"><div class="empty"><span class="art">${I("store", 30)}</span><h4>No products yet</h4><p>Products appear with the first order. Costs can go in before that: each one waits for its SKU.</p><a class="btn primary" href="#">${I("upload", 16) || ""}Upload costs</a></div></section>`;
+
+let body;
+if (step === "waiting" || (step === "done" && empty)) body = `${toolbar("Waiting")}<div class="grid">${waitCard()}</div>`;
+else body = `${toolbar()}<div class="grid">${empty ? emptyCard : K.grid({ after })}</div>`;
+const toastText = `${empty ? "" : `${n(cnt.apply)} costs saved · `}${n(cnt.wait)} waiting`;
+
+app.innerHTML = `${K.chrome("A", "Inside Products")}<div class="${step === "check" ? "behind" : ""}">${K.head({ actions })}${body}</div>
+  ${step === "check" ? sheet() : ""}${step === "done" ? K.toast(toastText, true) : ""}`;
+if (step === "check") app.classList.add("with-sheet");
+C.shell();
+</script>
+</body>
+</html>
