@@ -88,6 +88,26 @@ export function formatKeys(keys: string): string {
   return keys.toUpperCase().split("").join(" ");
 }
 
+/**
+ * The single-key shortcuts (2026-12-28): E turns explanation mode on or off,
+ * R opens the brand switcher, D opens the page's dates, [ and ] move them one
+ * period back or on. None may ever lead a two-letter group (test-pinned).
+ */
+export const EXPLAIN_KEY = "e";
+export const BRAND_KEY = "r";
+export const DATES_KEY = "d";
+export const PREV_DATES_KEY = "[";
+export const NEXT_DATES_KEY = "]";
+
+/** Inside the date picker each of these presets is one key (keys of `DATE_PRESETS`). */
+export const DATE_PRESET_KEYS: Readonly<Record<string, string>> = {
+  today: "t",
+  yesterday: "y",
+  "7": "7",
+  "this-month": "m",
+  "last-month": "l",
+};
+
 /** The shape of a key event the resolver reads (a DOM KeyboardEvent fits). */
 export interface ShortcutKeyEvent {
   key: string;
@@ -96,27 +116,93 @@ export interface ShortcutKeyEvent {
   ctrlKey: boolean;
   altKey: boolean;
   repeat: boolean;
+  shiftKey?: boolean;
   isComposing?: boolean;
 }
 
 /**
- * The shortcut key an event means: a lowercase a–z, "?", "escape", or null.
- * Letters are read from the PHYSICAL key (`code`), so B is B on an Arabic
- * layout too (where `key` would be "لا"). Anything held with ⌘/Ctrl/Alt is
- * someone else's shortcut (⌘K, the browser's own) and is ignored.
+ * The shortcut key an event means: a lowercase a–z, "[", "]", "?", "escape",
+ * or null. Letters and brackets are read from the PHYSICAL key (`code`), so B
+ * is B on an Arabic layout too (where `key` would be "لا"). Anything held with
+ * ⌘/Ctrl/Alt is someone else's shortcut (⌘K, the browser's own) and is ignored.
  */
-/**
- * The one single-key shortcut: E turns explanation mode on or off
- * (2026-12-28). It must never lead a two-letter group (test-pinned).
- */
-export const EXPLAIN_KEY = "e";
-
 export function shortcutKey(e: ShortcutKeyEvent): string | null {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.isComposing) return null;
   if (e.key === "Escape") return "escape";
   if (e.key === "?" || (e.code === "Slash" && e.key !== "/")) return "?";
+  if (e.code === "BracketLeft") return PREV_DATES_KEY;
+  if (e.code === "BracketRight") return NEXT_DATES_KEY;
   const m = /^Key([A-Z])$/.exec(e.code);
   return m ? m[1]!.toLowerCase() : null;
+}
+
+/**
+ * The digit 1–9 an event means, or null: the physical key again, so it is the
+ * same key where the layout prints ١. With Shift the key is a sign ("&"), and
+ * a keypad key that moves the cursor (Num Lock off) is not a digit.
+ */
+export function digitKey(e: ShortcutKeyEvent): number | null {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return null;
+  const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+  return m && e.key.length === 1 ? Number(m[1]) : null;
+}
+
+/** Inside the date picker: the `DATE_PRESETS` key an event picks, or null. */
+export function datePresetFor(e: ShortcutKeyEvent): string | null {
+  const key = shortcutKey(e) ?? digitKey(e)?.toString();
+  return Object.entries(DATE_PRESET_KEYS).find(([, k]) => k === key)?.[0] ?? null;
+}
+
+/** What a keypress does. */
+export type ShortcutAction =
+  | { do: "nothing" }
+  /** End a half-typed pair (Escape is ours then; any other key isn't). */
+  | { do: "lapse"; prevent: boolean }
+  | { do: "arm"; group: ShortcutGroup }
+  | { do: "go"; entry: ShortcutEntry }
+  | { do: "list" | "explain" | "brand" | "dates" }
+  | { do: "step"; dir: -1 | 1 };
+
+export interface ShortcutContext {
+  /** Shortcut mode. Off: nothing here ever fires. */
+  on: boolean;
+  /** What has focus keeps its own keys (`ownsKeys`). */
+  owned: boolean;
+  /** The group whose first key was just pressed. */
+  pending: ShortcutGroup | null;
+  groups: readonly ShortcutGroup[];
+  /** The person can open more than one brand. */
+  manyBrands: boolean;
+  /** The page on screen has dates to change. */
+  hasDates: boolean;
+}
+
+/** The whole key map in one place: what this key does here, for this person. */
+export function resolveShortcut(key: string | null, ctx: ShortcutContext): ShortcutAction {
+  if (!ctx.on || ctx.owned) return { do: "nothing" };
+  if (ctx.pending) {
+    const entry = ctx.pending.entries.find((x) => x.key === key);
+    return entry ? { do: "go", entry } : { do: "lapse", prevent: key === "escape" };
+  }
+  switch (key) {
+    case null:
+      return { do: "nothing" };
+    case "?":
+      return { do: "list" };
+    case EXPLAIN_KEY:
+      return { do: "explain" };
+    case BRAND_KEY:
+      return { do: ctx.manyBrands ? "brand" : "nothing" };
+    case DATES_KEY:
+      return { do: ctx.hasDates ? "dates" : "nothing" };
+    case PREV_DATES_KEY:
+    case NEXT_DATES_KEY:
+      return ctx.hasDates
+        ? { do: "step", dir: key === PREV_DATES_KEY ? -1 : 1 }
+        : { do: "nothing" };
+  }
+  const group = ctx.groups.find((g) => g.leader === key);
+  return group ? { do: "arm", group } : { do: "nothing" };
 }
 
 /**

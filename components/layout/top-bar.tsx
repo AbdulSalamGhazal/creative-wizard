@@ -54,9 +54,9 @@ export function TopBar({ user, accounts, activeAccountId, granted, toastScope }:
               <AccountSwitcher accounts={accounts} activeId={activeAccountId} look="mark" />
             </div>
             <CommandPalette accountId={activeAccountId} granted={granted} />
-            {/* Two-letter page shortcuts + the "?" list — renders nothing
-                until a key asks for it. */}
-            <KeyboardShortcuts granted={granted} />
+            {/* The letter shortcuts + the "?" list, in shortcut mode only —
+                renders nothing until a key asks for it. */}
+            <KeyboardShortcuts granted={granted} manyBrands={accounts.length > 1} />
             {/* Comments + Activity on an entity's page — HERE only below lg; on
                 a desktop they live in the rail at the page's right edge
                 (2026-11-07). Elsewhere they don't render at all. */}

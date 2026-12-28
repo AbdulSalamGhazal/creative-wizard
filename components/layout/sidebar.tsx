@@ -25,11 +25,13 @@ import { LogoMark } from "@/components/layout/logo-mark";
 import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { Kbd } from "@/components/ui/kbd";
 import { openShortcutSheet } from "@/lib/shortcut-sheet";
+import { useShortcutMode } from "@/components/layout/shortcut-mode";
 import type { BrandStyle } from "@/lib/brand-style";
 
 const STORAGE_KEY = "sidebar-collapsed";
 
-/** "Budget · Plan" + "bp" → "Budget · Plan (B P)" — a nav tooltip with its shortcut. */
+/** "Budget · Plan" + "bp" → "Budget · Plan (B P)" — a nav tooltip with its
+ *  shortcut. No keys are passed while shortcut mode is off. */
 function withKeys(label: string, keys: string | undefined): string {
   return keys ? `${label} (${formatKeys(keys)})` : label;
 }
@@ -58,6 +60,7 @@ export function Sidebar({ granted, userId, accounts, activeAccountId, openGroups
   const searchParams = useSearchParams();
   const linkProps = useNavLinkProps(pathname, searchParams);
   const [collapsed, setCollapsed] = useState(false);
+  const { on: shortcutsOn } = useShortcutMode();
 
   // Restore the persisted collapse preference after mount. Server renders the
   // expanded default, so there's no hydration mismatch — collapsed users see a
@@ -151,7 +154,7 @@ export function Sidebar({ granted, userId, accounts, activeAccountId, openGroups
           ) : (
             <Link
               {...linkProps(home)}
-              title={withKeys(home.label, home.keys)}
+              title={withKeys(home.label, shortcutsOn ? home.keys : undefined)}
               aria-current={isActive(pathname, home.href) ? "page" : undefined}
               style={moduleHue("home")}
               className={cn(
@@ -161,7 +164,7 @@ export function Sidebar({ granted, userId, accounts, activeAccountId, openGroups
             >
               <HeadIcon icon={home.icon} here={isActive(pathname, home.href)} />
               <span className="flex-1">{home.label}</span>
-              <Kbd className={keyHintClass}>{formatKeys(home.keys!)}</Kbd>
+              {shortcutsOn && <Kbd className={keyHintClass}>{formatKeys(home.keys!)}</Kbd>}
             </Link>
           ))}
 
@@ -225,7 +228,7 @@ export function Sidebar({ granted, userId, accounts, activeAccountId, openGroups
                             label={c.label}
                             hub={item.label}
                             title={`${item.label} · ${c.label}`}
-                            keys={c.keys}
+                            keys={shortcutsOn ? c.keys : undefined}
                             active={isActive(pathname, c.href)}
                             near={here}
                           />
@@ -236,7 +239,7 @@ export function Sidebar({ granted, userId, accounts, activeAccountId, openGroups
                             link={linkProps(item)}
                             label={item.label}
                             title={qualifiedNavLabel(section, item.label)}
-                            keys={item.keys}
+                            keys={shortcutsOn ? item.keys : undefined}
                             active={isActive(pathname, item.href, item.exact)}
                             near={here}
                           />,
@@ -266,7 +269,7 @@ export function Sidebar({ granted, userId, accounts, activeAccountId, openGroups
           {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
           {!collapsed && "Collapse"}
         </button>
-        {!collapsed && (
+        {!collapsed && shortcutsOn && (
           <button type="button" onClick={openShortcutSheet} className={footButtonClass}>
             <Kbd>?</Kbd> shortcuts
           </button>
@@ -368,10 +371,11 @@ function RailLink({
   module: NavSectionKey | "home";
 }) {
   const Icon = item.icon;
+  const { on: shortcutsOn } = useShortcutMode();
   return (
     <Link
       {...link}
-      title={withKeys(title, item.keys)}
+      title={withKeys(title, shortcutsOn ? item.keys : undefined)}
       aria-label={title}
       aria-current={active ? "page" : undefined}
       style={moduleHue(module)}

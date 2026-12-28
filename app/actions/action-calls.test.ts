@@ -338,7 +338,7 @@ describe("a caller that navigates away gets ONE render — the navigation", () =
 describe("preference writes are write-through, like the remembered filters", () => {
   // The URL the person is on already says what they picked; the preference is
   // for the NEXT bare visit, which reads it fresh (every page is dynamic).
-  it.each(["setPreferredRange", "setIncludeExcludedPref", "setToastScope"])(
+  it.each(["setPreferredRange", "setIncludeExcludedPref", "setToastScope", "setShortcutMode"])(
     "%s does not re-render the caller",
     (name) => {
       expect(rerenders("user-prefs", name)).toBe(false);

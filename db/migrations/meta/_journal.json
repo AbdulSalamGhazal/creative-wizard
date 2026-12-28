@@ -827,6 +827,13 @@
       "when": 1798445484417,
       "tag": "0117_explanation_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798451665394,
+      "tag": "0118_shortcut_mode",
+      "breakpoints": true
     }
   ]
 }

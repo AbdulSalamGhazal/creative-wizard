@@ -84,6 +84,7 @@ export function AuditFilterBar({
             // Today is in it, which the preset of the same name leaves out.
             fallbackLabel="Last 7 days"
             pageRange={false}
+            keys
             fullWidth={fullWidth}
           />
           <button

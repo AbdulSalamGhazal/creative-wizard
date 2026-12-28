@@ -340,7 +340,7 @@ and as-you-type name validation.
   `TABLE_ANCHOR`. Never a card around the table for them.
 - **A number explains itself through `<Explain>`, and only in explanation
   mode (2026-12-28).** One switch per person in the account menu (also the
-  key E), stored on the user (`users.explanation_mode`), one choice across
+  key E, in shortcut mode), stored on the user (`users.explanation_mode`), one choice across
   brands and devices. OFF: a wrapped number renders exactly as before and
   carries NO explanation, not even a hover `title` that says how it is worked
   out (a title that shows the exact value or a cut-off name stays). ON: the
@@ -487,6 +487,26 @@ and as-you-type name validation.
   keeps `?month=` and Pricing `?v=`. "?" (and the account menu's "Keyboard
   shortcuts", md+) opens the list; every sidebar tooltip carries its keys.
   A printed key is `Kbd` (`components/ui/kbd.tsx`).
+- **Every letter shortcut waits for SHORTCUT MODE (2026-12-28, user
+  decision).** One switch per person in the account menu, under Explanation
+  mode; stored on the user (`users.shortcut_mode`), one choice across brands
+  and devices, OFF for everyone until they turn it on, new members included.
+  OFF: no letter, bracket or "?" does anything and nothing on screen prints
+  one (sidebar, tooltips, the ⌘K rows, menu hints, the "Keyboard shortcuts"
+  item). A new place that prints a shortcut reads `useShortcutMode()` first.
+  ⌘K and Esc are not shortcuts in this sense: they always work.
+- **The single keys: E explanation mode, R change the brand, D change the
+  dates, `[` `]` previous and next dates.** None of them may lead a two-letter
+  group (`nav-shortcuts.test.ts`). `resolveShortcut` decides what a press
+  means and is pure; `lib/shortcut-targets.ts` is how the shell reaches the
+  brand switcher and the page's date picker. A key without a target (one
+  brand, a page with no dates) does nothing and is not in the "?" list. R
+  opens the switcher with the cursor in its search field: type to filter,
+  1–9 pick by the position SHOWN, Enter picks the highlighted one, through the
+  same `choose()` as a click. D opens the page's `DateRangePicker` with focus
+  inside: T today, Y yesterday, 7 last 7 days, M this month, L last month. A
+  picker that is not the page's own range passes `keys={false}`; the page's own
+  passes `keys` when it isn't the shared one (the Audit log).
 - **An entity name links to its page** (an `href` on a table's identity
   column; row click alone is not enough) (R-008, R-015).
 - **A gated page refuses in the shell with `AccessRefused` via
@@ -925,6 +945,27 @@ as it stood before the restructure.*
   (what the mockup showed); it lapses after 4 s, on Esc, on a click, on a
   navigation or on any key that isn't one of them. A modifier alone (Shift on
   the way to "?") does not end it.
+
+### Shortcut mode, and keys for the brand and the dates (2026-12-28)
+
+The user asked for the shortcuts to sit behind a switch like explanation mode,
+and for two more actions on the keyboard. Picked: R for the brand (search, or a
+number) and D for the dates with letters inside, plus `[` and `]`. Accepted
+with it: the shortcuts people already used go quiet until each person turns
+the mode on. No mockups: the user approved the description.
+
+- Numbers are positions here, which the page shortcuts refuse. The difference
+  is that the list is on screen with its numbers when one is pressed.
+- The switcher became a `Popover` with a search field (a menu can't hold one).
+  It is hand-written rather than `cmdk`, which stays out of the shell's first
+  download (W2-8). The field is there with the mode off too; the digits pick
+  only in shortcut mode.
+- A second quick `[` continues from the first, not from the dates still on
+  screen, so two presses go back two periods.
+- Budget's month switchers and Pricing · Plan's own dates are not the shared
+  picker, so D and the brackets do nothing there.
+
+MCP: not extended. The mode is a display preference.
 
 ### The page-weight pass (2026-12-14)
 

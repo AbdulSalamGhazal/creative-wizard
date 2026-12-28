@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { DateRange } from "react-day-picker";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -21,10 +22,21 @@ import {
   resolveDefaultRange,
   stepRange,
   todayIso,
+  type DatePreset,
   type DateRangeValue,
 } from "@/lib/date-presets";
 import { rememberRange, useRangeCatchUp } from "@/lib/pref-sync";
 import { useRegisterResolvedView } from "@/lib/filter-scope";
+import { useDatesTarget } from "@/lib/shortcut-targets";
+import { useShortcutMode } from "@/components/layout/shortcut-mode";
+import {
+  DATE_PRESET_KEYS,
+  datePresetFor,
+  NEXT_DATES_KEY,
+  PREV_DATES_KEY,
+  shortcutKey,
+} from "@/components/layout/nav-shortcuts";
+import { Kbd } from "@/components/ui/kbd";
 
 /**
  * Reusable date-range control: the full preset list on the left, a live
@@ -54,6 +66,7 @@ export function DateRangePicker({
   fullWidth = false,
   hidePresets,
   pageRange = true,
+  keys = pageRange,
   named = false,
   name = "Date",
 }: {
@@ -84,6 +97,9 @@ export function DateRangePicker({
    * Compare's per-side windows), which is not what the page shows.
    */
   pageRange?: boolean;
+  /** D, [ and ] reach this picker (shortcut mode). Follows `pageRange`; the
+   *  Audit log's range is the page's but is no part of a comment's view. */
+  keys?: boolean;
   /** A label beside the picker already names it (Compare's "Window"), so the
    *  trigger drops its own "Date" and the dates get the room. */
   named?: boolean;
@@ -92,6 +108,11 @@ export function DateRangePicker({
   name?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { on: shortcutsOn } = useShortcutMode();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const presetsRef = useRef<HTMLDivElement>(null);
+  // Opened by D: focus starts on the presets, not on the ‹ button.
+  const byKey = useRef(false);
   // Two months side by side from `sm` up; one on a phone (W3, 375px).
   const wide = useSyncExternalStore(subscribeWide, readWide, () => true);
 
@@ -166,28 +187,75 @@ export function DateRangePicker({
   const today = todayIso();
   const stepBack = stepRange(eff, -1, today);
   const stepForward = stepRange(eff, 1, today);
-  const step = (next: DateRangeValue) => {
+  // Where the last step went, until the page arrives there: a second quick
+  // step continues from it instead of repeating the first.
+  const stepped = useRef<DateRangeValue | null>(null);
+  useEffect(() => {
+    stepped.current = null;
+  }, [eff.from, eff.to]);
+  const step = (dir: -1 | 1) => {
+    const next = stepRange(stepped.current ?? eff, dir, todayIso());
+    if (!next) return;
+    stepped.current = next;
     persist(encodePreferredRange(null, next.from, next.to));
     setPending({ from: isoToLocalDate(next.from), to: isoToLocalDate(next.to) });
     setAnchor(null);
     onChange(next.from, next.to);
   };
 
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) {
-          // Re-seed from the current range and reset the in-progress anchor.
-          setPending(initial);
-          setAnchor(null);
+  const presets = DATE_PRESETS.filter((p) => !hidePresets?.includes(p.key));
+  const pickPreset = (p: DatePreset) => {
+    persist(p.key);
+    const res = p.range(todayIso());
+    if (res) onChange(res.from, res.to);
+    else onChange(null, null);
+    setOpen(false);
+  };
+
+  const onOpenChange = (o: boolean) => {
+    setOpen(o);
+    if (o) {
+      // Re-seed from the current range and reset the in-progress anchor.
+      setPending(initial);
+      setAnchor(null);
+    }
+  };
+
+  useDatesTarget(
+    {
+      trigger: triggerRef,
+      step,
+      open: () => {
+        byKey.current = true;
+        // A bar that scrolled away: the panel hangs off the button.
+        const box = triggerRef.current?.getBoundingClientRect();
+        if (box && (box.top < 0 || box.bottom > window.innerHeight)) {
+          triggerRef.current?.scrollIntoView({ block: "center" });
         }
-      }}
-    >
+        onOpenChange(true);
+      },
+    },
+    keys,
+  );
+
+  // Shortcut mode, inside the panel: a preset or a step is one key away.
+  const onPanelKey = (e: ReactKeyboardEvent) => {
+    if (!shortcutsOn || e.defaultPrevented) return;
+    const preset = presets.find((p) => p.key === datePresetFor(e.nativeEvent));
+    const key = shortcutKey(e.nativeEvent);
+    if (preset) pickPreset(preset);
+    else if (key === PREV_DATES_KEY) step(-1);
+    else if (key === NEXT_DATES_KEY) step(1);
+    else return;
+    e.preventDefault();
+  };
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
+          ref={triggerRef}
           {...calendarIntent}
           // The exact dates behind a preset ("Last 30 days"), in ONE place —
           // the page headers no longer restate the range (R-049).
@@ -215,6 +283,17 @@ export function DateRangePicker({
         align="start"
         collisionPadding={8}
         className="p-0 w-auto max-w-[calc(100vw-1rem)]"
+        onKeyDown={onPanelKey}
+        onOpenAutoFocus={(e) => {
+          if (!byKey.current) return;
+          byKey.current = false;
+          e.preventDefault();
+          const list = presetsRef.current;
+          (
+            list?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+            list?.querySelector<HTMLElement>("button")
+          )?.focus();
+        }}
       >
         {/* ‹ › step the SAME-length window back/forward (R-087) — "Last 7
             days" → the 7 days before them in one click. The popover stays
@@ -232,18 +311,13 @@ export function DateRangePicker({
             <div className="px-2 py-1.5 text-label text-ink-3">
               Quick ranges
             </div>
-            <div className="grid grid-cols-2 gap-0.5 sm:block sm:space-y-0.5">
-              {DATE_PRESETS.filter((p) => !hidePresets?.includes(p.key)).map((p) => (
+            <div ref={presetsRef} className="grid grid-cols-2 gap-0.5 sm:block sm:space-y-0.5">
+              {presets.map((p) => (
                 <button
                   key={p.key}
                   type="button"
-                  onClick={() => {
-                    persist(p.key);
-                    const res = p.range(todayIso());
-                    if (res) onChange(res.from, res.to);
-                    else onChange(null, null);
-                    setOpen(false);
-                  }}
+                  aria-pressed={presetActive === p.key}
+                  onClick={() => pickPreset(p)}
                   className={cn(
                     "w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-sm hover:bg-surface-2 hover:text-ink",
                     presetActive === p.key ? "bg-module-soft-2 font-semibold text-module-ink" : "text-ink-2",
@@ -252,6 +326,9 @@ export function DateRangePicker({
                   <span className="flex-1 text-left">{p.label}</span>
                   {presetActive === p.key && (
                     <Check className="w-3.5 h-3.5 text-brand" />
+                  )}
+                  {shortcutsOn && DATE_PRESET_KEYS[p.key] && (
+                    <Kbd className="hidden md:inline-flex">{DATE_PRESET_KEYS[p.key]!.toUpperCase()}</Kbd>
                   )}
                 </button>
               ))}
@@ -282,7 +359,7 @@ function StepButton({
 }: {
   dir: -1 | 1;
   target: DateRangeValue | null;
-  onStep: (next: DateRangeValue) => void;
+  onStep: (dir: -1 | 1) => void;
 }) {
   const Icon = dir === -1 ? ChevronLeft : ChevronRight;
   const label = target
@@ -294,7 +371,7 @@ function StepButton({
     <button
       type="button"
       disabled={!target}
-      onClick={() => target && onStep(target)}
+      onClick={() => onStep(dir)}
       aria-label={label}
       title={label}
       className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"

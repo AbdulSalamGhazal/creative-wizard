@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/command";
 import { homeNavItem, navSections, qualifiedNavLabel } from "@/components/layout/nav-items";
 import { formatKeys } from "@/components/layout/nav-shortcuts";
+import { useShortcutMode } from "@/components/layout/shortcut-mode";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { useNavTransition } from "@/lib/nav-progress";
@@ -117,17 +118,18 @@ const EXTRA_PAGES: Array<{
  * and labels all come from the one nav source.
  */
 function usePages(granted: string[]) {
+  const { on: shortcutsOn } = useShortcutMode();
   return useMemo(() => {
     const held = new Set(granted);
     const out: Array<{
       href: string;
       label: string;
       icon: React.ComponentType<{ className?: string }>;
-      /** Its module and keys, printed at the row's end. */
+      /** Its module, and its keys in shortcut mode, printed at the row's end. */
       where?: string;
     }> = [];
     const where = (module: string, keys: string | undefined) =>
-      [module, keys && formatKeys(keys)].filter(Boolean).join(" · ");
+      [module, shortcutsOn && keys && formatKeys(keys)].filter(Boolean).join(" · ");
     const home = homeNavItem(granted);
     if (home) out.push({ href: home.href, label: home.label, icon: home.icon, where: where("", home.keys) });
     for (const section of navSections(granted)) {
@@ -158,7 +160,7 @@ function usePages(granted: string[]) {
       }
     }
     return out;
-  }, [granted]);
+  }, [granted, shortcutsOn]);
 }
 
 /**

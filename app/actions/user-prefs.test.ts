@@ -24,7 +24,12 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { setExplanationMode, setFilterPrefs, setIncludeExcludedPref } from "@/app/actions/user-prefs";
+import {
+  setExplanationMode,
+  setFilterPrefs,
+  setIncludeExcludedPref,
+  setShortcutMode,
+} from "@/app/actions/user-prefs";
 
 beforeEach(() => {
   updateMock.mockClear();
@@ -42,6 +47,18 @@ describe("setExplanationMode", () => {
 
   it("refuses anything that is not a boolean", async () => {
     expect(await setExplanationMode("yes" as unknown as boolean)).toEqual({ ok: false });
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("setShortcutMode", () => {
+  it("stores the person's choice, and refuses anything that is not a boolean", async () => {
+    expect(await setShortcutMode(true)).toEqual({ ok: true });
+    expect(setMock).toHaveBeenCalledWith({ shortcutMode: true });
+    await setShortcutMode(false);
+    expect(setMock).toHaveBeenLastCalledWith({ shortcutMode: false });
+    updateMock.mockClear();
+    expect(await setShortcutMode(1 as unknown as boolean)).toEqual({ ok: false });
     expect(updateMock).not.toHaveBeenCalled();
   });
 });

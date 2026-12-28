@@ -112,6 +112,22 @@ export async function setExplanationMode(on: boolean): Promise<{ ok: boolean }> 
 }
 
 /**
+ * Turn shortcut mode on or off for the signed-in person (2026-12-28), on
+ * `setExplanationMode`'s terms: self-only, every brand and device, not
+ * audited, and no re-render (the provider already shows the new state).
+ */
+export async function setShortcutMode(on: boolean): Promise<{ ok: boolean }> {
+  try {
+    if (typeof on !== "boolean") return { ok: false };
+    const user = await requireAuth();
+    await db.update(users).set({ shortcutMode: on }).where(eq(users.id, user.id));
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
  * Write-through for the FilterShell's remembered filters (2026-09). Called
  * fire-and-forget by `useFilterParams` after every filter change it writes —
  * a set, a single chip removal, or Clear (which sends empty value sets, and

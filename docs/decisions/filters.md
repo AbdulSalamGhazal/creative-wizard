@@ -96,7 +96,8 @@
   forward by the range's own length (`stepRange`, lib/date-presets), in the
   popover header, never on the strip. No step forward past today, none back
   from the Lifetime floor; a step is a custom range and is remembered like
-  any pick.
+  any pick. In shortcut mode `[` and `]` are the same two steps, and D opens
+  the picker (→ `ui-system.md`, "The single keys").
 - **"Today" is a preset on every date picker** (2026-11-18, user decision —
   store orders arrive live from Salla). It is the single day; the rolling
   "Last N days" presets and every page's default range still END YESTERDAY.

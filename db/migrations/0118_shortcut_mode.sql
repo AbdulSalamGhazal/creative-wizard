@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "shortcut_mode" boolean DEFAULT false NOT NULL;

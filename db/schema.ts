@@ -129,6 +129,12 @@ export const users = pgTable(
    */
   explanationMode: boolean("explanation_mode").notNull().default(false),
   /**
+   * Shortcut mode (2026-12-28): whether the letter shortcuts work, and are
+   * shown, for this person. ONE choice, across every brand and device. Off for
+   * everyone until they turn it on, a new member included.
+   */
+  shortcutMode: boolean("shortcut_mode").notNull().default(false),
+  /**
    * The person's profile photo — a public Vercel Blob URL of a square WebP
    * the browser downscaled before upload (`POST /api/uploads/avatar`).
    * NULL = none: every surface falls back to coloured initials

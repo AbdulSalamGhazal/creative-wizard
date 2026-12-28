@@ -9,6 +9,7 @@ import {
   Copy,
   Keyboard,
   KeyRound,
+  List,
   Loader2,
   LogOut,
   Sparkles,
@@ -16,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useExplainMode } from "@/components/explain/explain-mode";
+import { useShortcutMode } from "@/components/layout/shortcut-mode";
 import { SwitchMark } from "@/components/ui/switch";
 import {
   DropdownMenu,
@@ -66,6 +68,7 @@ const itemClass = "gap-2.5 font-medium";
  */
 export function UserMenu({ user }: Props) {
   const explain = useExplainMode();
+  const shortcuts = useShortcutMode();
   const [isPending, startTransition] = useTransition();
   const [changeOpen, setChangeOpen] = useState(false);
   // Which sign-out was chosen — both items wait while either runs.
@@ -195,9 +198,40 @@ export function UserMenu({ user }: Props) {
           >
             <CircleHelp />
             <span className="flex-1">Explanation mode</span>
-            <DropdownMenuShortcut className="ml-0 hidden tracking-normal md:inline">E</DropdownMenuShortcut>
+            {shortcuts.on && (
+              <DropdownMenuShortcut className="ml-0 hidden tracking-normal md:inline">E</DropdownMenuShortcut>
+            )}
             <SwitchMark checked={explain.on} />
           </DropdownMenuItem>
+          {/* Shortcut mode (2026-12-28): off, no letter key does anything and
+              none is shown. Turning it on brings its list up right under it.
+              Neither is on a phone: it has no keyboard to use them with. */}
+          <DropdownMenuItem
+            role="menuitemcheckbox"
+            aria-checked={shortcuts.on}
+            className={cn(itemClass, "hidden md:flex")}
+            onSelect={(e) => {
+              e.preventDefault();
+              shortcuts.setOn(!shortcuts.on);
+            }}
+          >
+            <Keyboard />
+            <span className="flex-1">Shortcut mode</span>
+            <SwitchMark checked={shortcuts.on} />
+          </DropdownMenuItem>
+          {shortcuts.on && (
+            <DropdownMenuItem
+              className={cn(itemClass, "hidden md:flex")}
+              onSelect={() => {
+                // After the menu closes, so its focus return doesn't race the dialog.
+                window.setTimeout(openShortcutSheet, 0);
+              }}
+            >
+              <List />
+              Keyboard shortcuts
+              <DropdownMenuShortcut className="tracking-normal">?</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             className={itemClass}
             onSelect={() => {
@@ -208,19 +242,6 @@ export function UserMenu({ user }: Props) {
           >
             <Copy />
             Copy screenshot
-          </DropdownMenuItem>
-          {/* The shortcut list (2026-11-22). Not on a phone — it has no
-              keyboard to use them with. */}
-          <DropdownMenuItem
-            className={cn(itemClass, "hidden md:flex")}
-            onSelect={() => {
-              // After the menu closes, so its focus return doesn't race the dialog.
-              window.setTimeout(openShortcutSheet, 0);
-            }}
-          >
-            <Keyboard />
-            Keyboard shortcuts
-            <DropdownMenuShortcut className="tracking-normal">?</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className={itemClass}>
             <Link href="/account/api">

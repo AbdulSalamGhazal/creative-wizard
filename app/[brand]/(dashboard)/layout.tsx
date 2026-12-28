@@ -26,8 +26,14 @@ import { NoBrandAccess } from "@/components/layout/no-brand-access";
 import { BrandRefused } from "@/components/layout/brand-refused";
 import { RememberBrand } from "@/components/layout/remember-brand";
 import { ANY_BRAND, stripBrand, withBrand } from "@/lib/brand-path";
-import { getExplanationMode, getToastScope, resolveTablePrefs } from "@/db/queries/user-prefs";
+import {
+  getExplanationMode,
+  getShortcutMode,
+  getToastScope,
+  resolveTablePrefs,
+} from "@/db/queries/user-prefs";
 import { ExplainModeProvider } from "@/components/explain/explain-mode";
+import { ShortcutModeProvider } from "@/components/layout/shortcut-mode";
 import { TABLE_KEY_LIST } from "@/lib/table-columns";
 import { TablePrefsProvider } from "@/components/ui/table-prefs-context";
 import type { Metadata } from "next";
@@ -102,6 +108,7 @@ export default async function DashboardLayout({
   const toastScope = await getToastScope();
   // Explanation mode: the person's one choice, across brands (2026-12-28).
   const explanationMode = await getExplanationMode();
+  const shortcutMode = await getShortcutMode();
 
   // Every table's remembered columns, in ONE cache()-deduped read, handed to
   // the client once. A table anywhere under this layout reads its own entry by
@@ -131,6 +138,7 @@ export default async function DashboardLayout({
             its Compare and Canvas destinations (2026-11-21). */}
         <RailLinksProvider>
         <ExplainModeProvider saved={explanationMode}>
+        <ShortcutModeProvider saved={shortcutMode}>
           <ShellFrame>
             <RememberBrand slug={slug} />
             <NavProgressBar />
@@ -188,6 +196,7 @@ export default async function DashboardLayout({
               <TabBar granted={granted} />
             </Suspense>
           </ShellFrame>
+        </ShortcutModeProvider>
         </ExplainModeProvider>
         </RailLinksProvider>
         </CommentPanelProvider>

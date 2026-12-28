@@ -79,6 +79,11 @@ export const getExplanationMode = cache(async (): Promise<boolean> => {
   return (await sessionPrefs())?.explanationMode ?? false;
 });
 
+/** Whether the signed-in user has shortcut mode on (2026-12-28), on the same terms. */
+export const getShortcutMode = cache(async (): Promise<boolean> => {
+  return (await sessionPrefs())?.shortcutMode ?? false;
+});
+
 /**
  * The signed-in user's remembered Excluded-toggle state, or null when they
  * never chose. `cache()`-deduped per request.

@@ -43,8 +43,10 @@ vi.mock("@/lib/auth-cookie", async (importOriginal) => ({
 import { db } from "@/lib/db";
 import { users } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { setShortcutMode } from "@/app/actions/user-prefs";
 import {
   getPreferredRange,
+  getShortcutMode,
   getToastScope,
   resolveIncludeExcluded,
 } from "@/db/queries/user-prefs";
@@ -54,7 +56,7 @@ beforeAll(async () => {
   await resetAndSeed();
   await db
     .update(users)
-    .set({ preferredDateRange: "custom:2026-01-01..2026-01-31", includeExcluded: true, toastScope: "all" })
+    .set({ preferredDateRange: "custom:2026-01-01..2026-01-31", includeExcluded: true, toastScope: "all", shortcutMode: true })
     .where(eq(users.id, USER));
 });
 
@@ -69,6 +71,7 @@ describe("the signed-in user's row, once per request", () => {
     expect(await getPreferredRange()).toEqual({ from: "2026-01-01", to: "2026-01-31" });
     expect(await resolveIncludeExcluded(undefined)).toBe(true);
     expect(await getToastScope()).toBe("all");
+    expect(await getShortcutMode()).toBe(true);
     expect(spy.mock.calls.length).toBe(afterAuth);
     spy.mockRestore();
   });
@@ -76,7 +79,25 @@ describe("the signed-in user's row, once per request", () => {
   it("the preferences never reach SessionUser (it is handed to client components)", async () => {
     const me = await auth();
     expect(Object.keys(me ?? {})).not.toEqual(
-      expect.arrayContaining(["preferredDateRange", "includeExcluded", "toastScope"]),
+      expect.arrayContaining(["preferredDateRange", "includeExcluded", "toastScope", "shortcutMode"]),
     );
+  });
+});
+
+describe("shortcut mode (2026-12-28)", () => {
+  it("is off until a person turns it on, and the action writes only their own row", async () => {
+    const [other] = await db
+      .insert(users)
+      .values({ email: "new.member@example.com", name: "New Member", role: "viewer" })
+      .returning({ id: users.id, on: users.shortcutMode });
+    expect(other!.on).toBe(false);
+
+    const modeOf = async (id: string) =>
+      (await db.select({ on: users.shortcutMode }).from(users).where(eq(users.id, id)))[0]!.on;
+    expect(await setShortcutMode(false)).toEqual({ ok: true });
+    expect(await modeOf(USER)).toBe(false);
+    expect(await setShortcutMode(true)).toEqual({ ok: true });
+    expect(await modeOf(USER)).toBe(true);
+    expect(await modeOf(other!.id)).toBe(false);
   });
 });

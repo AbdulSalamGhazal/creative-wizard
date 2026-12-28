@@ -65,6 +65,7 @@ export interface SessionPrefs {
   includeExcluded: boolean | null;
   toastScope: string | null;
   explanationMode: boolean;
+  shortcutMode: boolean;
 }
 
 /**
@@ -91,14 +92,22 @@ async function loadUserRow(
       includeExcluded: users.includeExcluded,
       toastScope: users.toastScope,
       explanationMode: users.explanationMode,
+      shortcutMode: users.shortcutMode,
     })
     .from(users)
     .where(and(eq(users.id, userId), isNull(users.deactivatedAt), isNull(users.removedAt)))
     .limit(1);
 
   if (!row) return null;
-  const { sessionsRevokedAt, preferredDateRange, includeExcluded, toastScope, explanationMode, ...rest } =
-    row;
+  const {
+    sessionsRevokedAt,
+    preferredDateRange,
+    includeExcluded,
+    toastScope,
+    explanationMode,
+    shortcutMode,
+    ...rest
+  } = row;
   return {
     user: {
       ...rest,
@@ -106,7 +115,7 @@ async function loadUserRow(
       permissions: rest.permissions ?? null,
     },
     sessionsRevokedAt,
-    prefs: { preferredDateRange, includeExcluded, toastScope, explanationMode },
+    prefs: { preferredDateRange, includeExcluded, toastScope, explanationMode, shortcutMode },
   };
 }
 
