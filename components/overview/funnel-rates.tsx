@@ -110,6 +110,7 @@ export function FunnelRates({
               dot={color}
               aside={r.delta ? <Trend delta={r.delta} inverted={r.inverted} /> : null}
               hideBreakdown
+              explain={{ k: "ads.funnelRates" }}
               trend={<Sparkline values={series(r.key)} color={color} height={34} baseline="data" responsive />}
             />
           );

@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "explanation_mode" boolean DEFAULT false NOT NULL;

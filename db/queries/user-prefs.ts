@@ -72,6 +72,14 @@ export const getToastScope = cache(async (): Promise<ToastScope> => {
 });
 
 /**
+ * Whether the signed-in user has explanation mode on (2026-12-28). One choice
+ * per person, across brands. `cache()`-deduped; signed out reads as off.
+ */
+export const getExplanationMode = cache(async (): Promise<boolean> => {
+  return (await sessionPrefs())?.explanationMode ?? false;
+});
+
+/**
  * The signed-in user's remembered Excluded-toggle state, or null when they
  * never chose. `cache()`-deduped per request.
  */

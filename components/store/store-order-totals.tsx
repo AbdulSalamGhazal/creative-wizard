@@ -30,6 +30,7 @@ export function StoreOrderTotals({
         label="Revenue"
         value={sar0(revenue)}
         valueTitle={sar(revenue)}
+        explain={{ k: "store.revenue" }}
         icon={Coins}
         hideBreakdown
       />
@@ -48,7 +49,17 @@ export function StoreOrderTotals({
             onTheWay: counts.on_the_way,
           }),
         )}
-        valueTitle="Delivered ÷ (delivered + cancelled + returned + on the way)"
+        explain={{
+          k: "store.deliveryRate",
+          steps: empty
+            ? undefined
+            : [
+                { label: "Delivered", value: int(counts.delivered) },
+                { label: "Cancelled", value: int(counts.cancelled) },
+                { label: "Returned", value: int(counts.refunded) },
+                { label: "On the way", value: int(counts.on_the_way) },
+              ],
+        }}
         icon={PackageCheck}
         hideBreakdown
         caption={stage ? "Across every status" : undefined}

@@ -24,12 +24,26 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { setFilterPrefs, setIncludeExcludedPref } from "@/app/actions/user-prefs";
+import { setExplanationMode, setFilterPrefs, setIncludeExcludedPref } from "@/app/actions/user-prefs";
 
 beforeEach(() => {
   updateMock.mockClear();
   setMock.mockClear();
   setMock.mockReturnValue({ where: whereMock });
+});
+
+describe("setExplanationMode", () => {
+  it("stores the person's choice, on or off", async () => {
+    expect(await setExplanationMode(true)).toEqual({ ok: true });
+    expect(setMock).toHaveBeenCalledWith({ explanationMode: true });
+    await setExplanationMode(false);
+    expect(setMock).toHaveBeenLastCalledWith({ explanationMode: false });
+  });
+
+  it("refuses anything that is not a boolean", async () => {
+    expect(await setExplanationMode("yes" as unknown as boolean)).toEqual({ ok: false });
+    expect(updateMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("setIncludeExcludedPref", () => {

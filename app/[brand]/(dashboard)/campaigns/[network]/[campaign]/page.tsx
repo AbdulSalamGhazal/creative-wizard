@@ -245,7 +245,7 @@ export default async function ParentCampaignPage({
       {meta.hasRecords ? (
         <>
           {/* 1 ─── Headline KPIs, broken down by ad set ─── */}
-          <CampaignCreativeKpis analytics={analytics} creatives={series} />
+          <CampaignCreativeKpis analytics={analytics} creatives={series} explain="ads.campaignTotals" />
 
           {/* 1b ─── Its budget, against what it spent (2026-12) ─── */}
           {budgetSection}

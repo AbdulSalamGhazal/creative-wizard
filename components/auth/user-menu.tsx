@@ -5,6 +5,7 @@ import Link from "@/components/nav/link";
 import { useTheme } from "next-themes";
 import {
   Camera,
+  CircleHelp,
   Copy,
   Keyboard,
   KeyRound,
@@ -14,6 +15,8 @@ import {
   Sun,
   Trash2,
 } from "lucide-react";
+import { useExplainMode } from "@/components/explain/explain-mode";
+import { SwitchMark } from "@/components/ui/switch";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,6 +65,7 @@ const itemClass = "gap-2.5 font-medium";
  * own switch now, not a submenu here.
  */
 export function UserMenu({ user }: Props) {
+  const explain = useExplainMode();
   const [isPending, startTransition] = useTransition();
   const [changeOpen, setChangeOpen] = useState(false);
   // Which sign-out was chosen — both items wait while either runs.
@@ -177,6 +181,23 @@ export function UserMenu({ user }: Props) {
               onChange={setTheme}
             />
           </div>
+          {/* Explanation mode (2026-12-28): on, the important numbers open a
+              panel saying how they were worked out. Flipping keeps the menu
+              open, like the theme, so the result is seen. */}
+          <DropdownMenuItem
+            role="menuitemcheckbox"
+            aria-checked={explain.on}
+            className={itemClass}
+            onSelect={(e) => {
+              e.preventDefault();
+              explain.setOn(!explain.on);
+            }}
+          >
+            <CircleHelp />
+            <span className="flex-1">Explanation mode</span>
+            <DropdownMenuShortcut className="ml-0 hidden tracking-normal md:inline">E</DropdownMenuShortcut>
+            <SwitchMark checked={explain.on} />
+          </DropdownMenuItem>
           <DropdownMenuItem
             className={itemClass}
             onSelect={() => {

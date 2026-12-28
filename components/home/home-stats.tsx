@@ -72,7 +72,7 @@ export function HomeStatsTiles({ stats, net, range, links }: HomeStatsProps) {
       tile({
         label: "Net revenue",
         value: net ? sar0(net.value) : "—",
-        valueTitle: net?.value != null ? "After coupons and offers, before VAT; open orders at the delivery rate" : undefined,
+        explain: { k: "home.netRevenue" },
         empty: !net || net.value === null,
         ...(net ? vs(net.value, net.prev, sar0) : {}),
         caption: !net ? "no live pricing setup yet" : net.value === null ? "no orders in these dates" : <Against f={net} kind="money" />,
@@ -97,7 +97,7 @@ export function HomeStatsTiles({ stats, net, range, links }: HomeStatsProps) {
       tile({
         label: "Ad cost per order",
         value: usd(c.now),
-        valueTitle: "Ad spend with extra costs ÷ store orders, over the days every platform is uploaded",
+        explain: { k: "home.adCostPerOrder" },
         empty: c.now === null,
         ...vs(c.now, c.before, usd),
         deltaInverted: true,
@@ -112,7 +112,7 @@ export function HomeStatsTiles({ stats, net, range, links }: HomeStatsProps) {
       tile({
         label: "Gross profit",
         value: sar0(profit.now),
-        valueTitle: profit.now !== null ? "Product sales before VAT minus product cost, on orders not cancelled or returned" : undefined,
+        explain: { k: "home.grossProfit" },
         empty: profit.now === null,
         ...(profit.now === null ? {} : vs(profit.now, profit.before, sar0)),
         caption:

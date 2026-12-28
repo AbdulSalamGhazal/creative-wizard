@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Film, Image as ImageIcon, Layers, X } from "lucide-react";
 import { MetricCard } from "@/components/overview/metric-card";
+import { Explain, ExplainSign } from "@/components/explain/explain";
 import { PlatformLogo, PlatformName } from "@/components/platform/platform-logo";
 import { StatusDot } from "@/components/ui/status-dot";
 import { PriorityStars } from "@/components/creative/priority-stars";
@@ -99,8 +100,17 @@ export function CanvasInspector({
                     {int(node.adSets)} ad set{node.adSets === 1 ? "" : "s"}
                   </span>
                 )}
-                <span className="tabular-nums" title="Creatives currently spending here / creatives that spent here in the range">
-                  {node.liveChildren}/{node.totalChildren} live
+                <span className="tabular-nums">
+                  <Explain
+                    k="ads.canvasLines"
+                    value={`${node.liveChildren}/${node.totalChildren} live`}
+                    steps={[
+                      { label: "Creatives spending here now", value: int(node.liveChildren) },
+                      { label: "Creatives that spent here in these dates", value: int(node.totalChildren) },
+                    ]}
+                  >
+                    {node.liveChildren}/{node.totalChildren} live
+                  </Explain>
                 </span>
               </>
             ) : (
@@ -138,9 +148,13 @@ export function CanvasInspector({
         </div>
 
         {/* Pairings */}
-        <p className="mb-1 mt-4 text-[13px] font-bold text-ink">
-          {isCampaign ? "Creatives" : sideLevel === "campaign" ? "Campaigns" : "Ad sets"} ·{" "}
-          {int(pairings.length)}
+        <p className="mb-1 mt-4 flex items-center gap-1.5 text-[13px] font-bold text-ink">
+          <span>
+            {isCampaign ? "Creatives" : sideLevel === "campaign" ? "Campaigns" : "Ad sets"} ·{" "}
+            {int(pairings.length)}
+          </span>
+          {/* Each row's Rate dot is this pairing's own Rate. */}
+          <ExplainSign k="ads.pairingRate" />
         </p>
         {pairings.length === 0 ? (
           <p className="py-2 text-ink-2">No spend in this range.</p>

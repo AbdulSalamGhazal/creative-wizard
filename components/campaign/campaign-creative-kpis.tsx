@@ -11,6 +11,7 @@ import { MetricCard, type BreakdownBar } from "@/components/overview/metric-card
 import { seriesColor } from "@/lib/palette";
 import { int, pct, roas, usd } from "@/lib/format";
 import type { CampaignAnalytics } from "@/db/queries/campaign";
+import type { ExplainKey, ExplainStep } from "@/lib/explain/catalog";
 
 /**
  * One series of the cards' breakdown bars. On an AD SET's page it is a
@@ -44,9 +45,12 @@ const TOP_N = 8;
 export function CampaignCreativeKpis({
   analytics,
   creatives,
+  explain,
 }: {
   analytics: CampaignAnalytics;
   creatives: CampaignCreativeRow[];
+  /** Explanation mode: the entry the four RATE tiles open (a campaign's page). */
+  explain?: ExplainKey;
 }) {
   const t = analytics.totals;
   const d = analytics.deltas;
@@ -96,6 +100,7 @@ export function CampaignCreativeKpis({
   // Empty window (no records) → suppress the delta chips so an empty range
   // doesn't read as an alarming drop next to the "—" values.
   const empty = t.spend == null;
+  const door = (steps?: ExplainStep[]) => (explain ? { k: explain, steps } : undefined);
 
   return (
     // Seven tiles, no hole: four over three on a desktop, and two across (the
@@ -132,6 +137,10 @@ export function CampaignCreativeKpis({
         delta={d?.roas}
         empty={empty}
         bars={rateBars((c) => c.roas, (n) => roas(n))}
+        explain={door([
+          { label: "Revenue the platform reports, all ad sets", value: usd(t.conversionValue) },
+          { label: "Spend, all ad sets", value: usd(t.spend) },
+        ])}
       />
       <MetricCard
         label="CPA"
@@ -141,6 +150,10 @@ export function CampaignCreativeKpis({
         empty={empty}
         deltaInverted
         bars={rateBars((c) => c.cpa, (n) => usd(n))}
+        explain={door([
+          { label: "Spend, all ad sets", value: usd(t.spend) },
+          { label: "Conversions, all ad sets", value: int(t.conversions) },
+        ])}
       />
       <MetricCard
         label="CTR"
@@ -149,6 +162,7 @@ export function CampaignCreativeKpis({
         delta={d?.ctr}
         empty={empty}
         bars={rateBars((c) => c.ctr, (n) => pct(n))}
+        explain={door()}
       />
       <MetricCard
         label="CvR"
@@ -157,6 +171,7 @@ export function CampaignCreativeKpis({
         delta={d?.cvr}
         empty={empty}
         bars={rateBars((c) => c.cvr, (n) => pct(n))}
+        explain={door()}
       />
     </div>
   );

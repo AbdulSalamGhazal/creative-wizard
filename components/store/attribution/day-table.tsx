@@ -32,6 +32,7 @@ import type { ChannelDay, PlatformDay } from "@/lib/store-attribution";
 import { CHANNEL_LABEL, channelDeltas, sumChannelDays } from "@/store/channels";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
+import { Explain } from "@/components/explain/explain";
 
 type Mode = "channel" | "platform";
 type PlatformKey = keyof typeof PLATFORM_COLOR;
@@ -610,7 +611,11 @@ function ByPlatformTable({
                   {show("store_total") && (
                   <th className={cn(SUB, "border-l border-line")}>Total</th>
             )}
-                  {show("unattributed") && <th className={SUB}>Unattr.</th>}
+                  {show("unattributed") && (
+                    <th className={SUB}>
+                      <Explain k="store.unattributed">Unattr.</Explain>
+                    </th>
+                  )}
                   {show("unattributed_pct") && (
                   <th className={SUB} title="Unattributed ÷ store total">%</th>
             )}

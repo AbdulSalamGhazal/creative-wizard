@@ -131,6 +131,9 @@ export async function inviteUser(input: unknown): Promise<UserMutationResult> {
           permissions,
           passwordHash: hash,
           allAccounts: grant.allAccounts,
+          // A new member starts with explanation mode on (user decision,
+          // 2026-12-28); they turn it off in the account menu.
+          explanationMode: true,
         })
         .returning({ id: users.id });
       if (created && !grant.allAccounts && grant.accountIds.length) {

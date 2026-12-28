@@ -3,9 +3,10 @@ import Link from "@/components/nav/link";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Panel } from "@/components/ui/panel";
+import { Explain } from "@/components/explain/explain";
 import { Utilization } from "@/components/campaign/campaign-budget-section";
 import { isoDate, usd } from "@/lib/format";
-import { BUDGET_TYPE_LABEL, isBudgetSetUp } from "@/lib/campaign-budget";
+import { BUDGET_TYPE_LABEL, isBudgetSetUp, wholePct } from "@/lib/campaign-budget";
 import type { CampaignBudgetView } from "@/db/queries/campaign-budget";
 
 /**
@@ -47,7 +48,17 @@ export function AdSetBudgetStrip({
           <>
             <span className="tabular-nums text-sm text-ink">{usd(fig.current)}</span>
             <span className="text-ink-2">
-              Used <Utilization value={fig.utilization} band={fig.band} />
+              Used{" "}
+              <Explain
+                k="ads.budgetUsed"
+                value={wholePct(fig.utilization)}
+                steps={[
+                  { label: "Spend on the days counted", value: usd(fig.spend) },
+                  { label: "Budget on those days", value: usd(fig.budget) },
+                ]}
+              >
+                <Utilization value={fig.utilization} band={fig.band} />
+              </Explain>
             </span>
             {view.lastRecorded && (
               <span className="tabular-nums text-ink-2">as of {isoDate(view.lastRecorded)}</span>

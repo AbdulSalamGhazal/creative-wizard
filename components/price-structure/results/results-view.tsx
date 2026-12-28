@@ -10,6 +10,7 @@ import { MetricCard } from "@/components/overview/metric-card";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Chip } from "@/components/ui/chip";
+import { Explain } from "@/components/explain/explain";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useRouter } from "@/lib/brand-nav";
@@ -26,7 +27,7 @@ import { dayLabel, daysText } from "./days";
 import { Against, type Kind } from "./against";
 import { PeriodTable } from "./period-table";
 import { ProductResults } from "./product-results";
-import { OpenOrdersSection, StoreTotal } from "./store-money";
+import { OpenOrdersSection, StoreTotal, storeTotalBars } from "./store-money";
 import { explainsGap, WhyGap } from "./why-gap";
 
 /**
@@ -116,6 +117,16 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
                 caption={<Against f={f.cmlPct} kind="share" />}
                 footer={<Before f={f.cmlPct} kind="share" title={prev(pct1(f.cmlPct.prev))} />}
                 hideBreakdown
+                explain={{
+                  k: "pricing.realCml",
+                  steps: model.withheld
+                    ? undefined
+                    : [
+                        { label: "COGS", value: pct1(f.cogsPct.value) },
+                        { label: PART_LABEL.marketing, value: pct1(f.adPct.value) },
+                        { label: "Extra costs", value: pct1(f.extraPct.value) },
+                      ],
+                }}
               />
             </LeadFigure>
             <LeadFigure>
@@ -127,6 +138,13 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
                 caption={<Against f={f.netRevenue} kind="money" />}
                 footer={<Before f={f.netRevenue} kind="money" title={prev(money0(f.netRevenue.prev))} />}
                 hideBreakdown
+                explain={{
+                  k: "pricing.netRevenue",
+                  // The same steps the card at the foot of the page draws, without the result itself.
+                  steps: storeTotalBars(model.store)
+                    .filter((b) => b.key !== "net")
+                    .map((b) => ({ label: b.label, value: money0(Math.round(b.value) || 0) })),
+                }}
               />
             </LeadFigure>
           </div>
@@ -155,6 +173,7 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
                 </>
               }
               hideBreakdown
+              explain={{ k: "pricing.marketing" }}
             />
             <MetricCard
               size="sm"
@@ -225,7 +244,11 @@ function Notices({ model }: { model: ResultsModel }) {
     <>
       {model.missingAds.length > 0 && (
         <Callout tone="warn" size="md">
-          No ads uploaded for {daysText(model.missingAds)}: CML and the percentages leave {model.missingAds.length === 1 ? "it" : "them"} out.{" "}
+          No ads uploaded for{" "}
+          <Explain k="pricing.notFinal" value={daysText(model.missingAds)}>
+            {daysText(model.missingAds)}
+          </Explain>
+          : CML and the percentages leave {model.missingAds.length === 1 ? "it" : "them"} out.{" "}
           <Link href="/uploads" className="text-module-ink hover:underline">
             Upload ads
           </Link>
@@ -252,7 +275,7 @@ function Notices({ model }: { model: ResultsModel }) {
 function PlannedBy({ setups }: { setups: ResultsModel["setups"] }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
-      Plan
+      <Explain k="pricing.vsPlan">Plan</Explain>
       {setups.map((s) => (
         <Chip key={`${s.name}${s.from}`} tone="brand" className="max-w-full tabular-nums">
           <bdi className="truncate">{s.name}</bdi>

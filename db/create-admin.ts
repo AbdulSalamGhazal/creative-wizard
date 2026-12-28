@@ -53,7 +53,7 @@ async function main() {
         .returning({ id: users.id, email: users.email })
     : await db
         .insert(users)
-        .values({ email, name, role: "admin", passwordHash })
+        .values({ email, name, role: "admin", passwordHash, explanationMode: true })
         .returning({ id: users.id, email: users.email });
 
   console.log(`Admin ${existing ? "reset" : "created"}: ${row?.email} (${row?.id})`);

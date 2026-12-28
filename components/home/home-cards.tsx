@@ -1,5 +1,7 @@
 "use client";
 
+import { Explain } from "@/components/explain/explain";
+import type { ExplainKey, ExplainStep } from "@/lib/explain/catalog";
 import { Calculator, MonitorPlay, Store } from "lucide-react";
 import { platformLabel } from "@/components/budget/budget-shared";
 import { Sparkline } from "@/components/charts/sparkline";
@@ -64,6 +66,7 @@ export function HomeCards({ totals, yesterday: y, spend, revenue, roas, cml, tre
           label="Ad spend"
           icon={MonitorPlay}
           value={usd0(totals.spend)}
+          explain={{ k: "home.adSpend", steps: bars.map((b) => ({ label: b.label, value: b.display })) }}
           valueTitle={usd(totals.spend)}
           trend={trend.spend.length > 1 && <Sparkline values={trend.spend} color="var(--m-ads)" responsive height={36} />}
           caption={
@@ -101,6 +104,7 @@ export function HomeCards({ totals, yesterday: y, spend, revenue, roas, cml, tre
           label="Store revenue"
           icon={Store}
           value={sar0(totals.revenue)}
+          explain={{ k: "home.storeRevenue" }}
           valueTitle={sar(totals.revenue)}
           trend={trend.revenue.length > 1 && <Sparkline values={trend.revenue} color="var(--m-store)" responsive height={36} />}
           caption={
@@ -116,6 +120,7 @@ export function HomeCards({ totals, yesterday: y, spend, revenue, roas, cml, tre
             <SecondFigure
               label="ROAS from store revenue"
               value={fmtRoas(totals.roas)}
+              explain={{ k: "home.roas" }}
               besideLabel={y && y.running > 0 ? "Yesterday" : undefined}
               beside={y && (y.roas === null ? "ads not all uploaded" : fmtRoas(y.roas))}
             />
@@ -133,9 +138,12 @@ function SecondFigure({
   value,
   besideLabel,
   beside,
+  explain,
 }: {
   label: string;
   value: string;
+  /** Explanation mode: how this figure is worked out. */
+  explain?: { k: ExplainKey; steps?: readonly ExplainStep[] };
   besideLabel?: string;
   beside?: React.ReactNode;
 }) {
@@ -143,7 +151,15 @@ function SecondFigure({
     <div className="mt-4 flex items-end justify-between gap-4 border-t border-line pt-3.5">
       <div className="min-w-0">
         <div className="text-label text-ink-2">{label}</div>
-        <div className="mt-1 whitespace-nowrap font-display text-3xl leading-none tabular-nums text-ink">{value}</div>
+        <div className="mt-1 whitespace-nowrap font-display text-3xl leading-none tabular-nums text-ink">
+          {explain ? (
+            <Explain k={explain.k} value={value} steps={explain.steps}>
+              {value}
+            </Explain>
+          ) : (
+            value
+          )}
+        </div>
       </div>
       {besideLabel && beside && (
         <div className="min-w-0 text-right">
@@ -164,6 +180,7 @@ function CmlCard({ link, figures: f, yesterday }: NonNullable<HomeCardsProps["cm
         label="CML"
         icon={Calculator}
         value={f?.withheld ? "Incomplete" : "—"}
+        explain={f ? { k: "home.cml" } : undefined}
         caption={!f ? "no live pricing setup yet" : f.withheld ? WITHHELD[f.withheld] : "no orders or ad spend in these dates"}
         hideBreakdown
         door={link}
@@ -175,6 +192,17 @@ function CmlCard({ link, figures: f, yesterday }: NonNullable<HomeCardsProps["cm
       label="CML"
       icon={Calculator}
       value={pct1(f.pct)}
+      explain={{
+        k: "home.cml",
+        steps: f.split
+          ? [
+              { label: "Product cost, of net revenue", value: pct1(f.split.cogs) },
+              { label: "Ads", value: pct1(f.split.ads) },
+              { label: "Extra costs", value: pct1(f.split.extra) },
+              { label: "Clean money left", value: pct1(f.split.cml) },
+            ]
+          : undefined,
+      }}
       caption={
         <>
           <Against f={{ value: f.pct, plan: f.planPct }} kind="share" />

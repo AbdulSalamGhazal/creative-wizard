@@ -207,6 +207,7 @@ export function CreativeTable({
       {
         key: "status",
         label: "Status",
+        explain: "ads.status",
         sortable: true,
         render: (r) => <StatusBadge status={r.status} />,
       },

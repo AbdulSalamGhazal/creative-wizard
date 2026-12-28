@@ -13,16 +13,20 @@ import { StepBars, type StepBar } from "./step-bars";
 /** A deduction as a step: 0 stays 0 (never "−0"). */
 const neg = (v: number) => (v === 0 ? 0 : -v);
 
-/** The store's total down to net revenue: what VAT, the lost orders and the open ones took. */
-export function StoreTotal({ model }: { model: ResultsModel }) {
-  const s = model.store;
-  const bars: StepBar[] = [
+/** The steps from the store's total to net revenue: the card below, and the Net revenue tile's explanation. */
+export function storeTotalBars(s: ResultsModel["store"]): StepBar[] {
+  return [
     { key: "total", label: "Store total", value: s.storeTotalInclVat, kind: "total" },
     { key: "vat", label: "VAT", value: neg(s.vat), kind: "step", color: "var(--ink-3)" },
     { key: "lost", label: "Lost orders", value: neg(s.lostNet), kind: "step", color: "var(--neg)", title: "Cancelled, deleted or returned" },
     { key: "open", label: "Open, expected to fail", value: neg(s.openFailNet + s.uploadedFailNet), kind: "step", color: "var(--neg)" },
     { key: "net", label: "Net revenue", value: s.netRevenue, kind: "total", strong: true },
   ];
+}
+
+/** The store's total down to net revenue: what VAT, the lost orders and the open ones took. */
+export function StoreTotal({ model }: { model: ResultsModel }) {
+  const bars = storeTotalBars(model.store);
   return (
     <SectionCard title="From the store's total to net revenue" subtitle="SAR">
       <StepBars bars={bars} />

@@ -3,6 +3,8 @@ import { ArrowRight } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import Link from "@/components/nav/link";
 import { DeltaBadge } from "@/components/kpi/delta-badge";
+import { Explain } from "@/components/explain/explain";
+import type { ExplainKey, ExplainStep } from "@/lib/explain/catalog";
 import type { Delta } from "@/lib/period";
 import { cn } from "@/lib/utils";
 
@@ -92,6 +94,7 @@ export function MetricCard({
   trend,
   deltaBelow,
   door,
+  explain,
   children,
 }: {
   label: string;
@@ -153,6 +156,11 @@ export function MetricCard({
   deltaBelow?: string;
   /** The page the figure comes from: a link at the foot of the tile. */
   door?: { href: string; label: string };
+  /**
+   * Explanation mode: the entry that says how this figure is worked out, and
+   * the parts behind it when the page holds them. Off, the tile is unchanged.
+   */
+  explain?: { k: ExplainKey; steps?: readonly ExplainStep[] };
   /** Rich content under the figure — Budget's pace bar + verdict, a sparkline. */
   children?: ReactNode;
 }) {
@@ -216,7 +224,13 @@ export function MetricCard({
               }}
               title={valueTitle}
             >
-              {value}
+              {explain ? (
+                <Explain k={explain.k} value={value} steps={explain.steps}>
+                  {value}
+                </Explain>
+              ) : (
+                value
+              )}
             </div>
             {trend && (
               <div

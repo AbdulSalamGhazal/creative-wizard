@@ -5,7 +5,9 @@ import { currentAppPathname, usePathname, useRouter } from "@/lib/brand-nav";
 import { useNavTransition } from "@/lib/nav-progress";
 import { onOpenShortcutSheet } from "@/lib/shortcut-sheet";
 import { navItemHref } from "@/components/layout/nav-items";
+import { useExplainMode } from "@/components/explain/explain-mode";
 import {
+  EXPLAIN_KEY,
   formatKeys,
   ownsKeys,
   shortcutGroups,
@@ -45,6 +47,10 @@ export function KeyboardShortcuts({ granted }: { granted: string[] }) {
   const router = useRouter();
   const [, startNav] = useNavTransition();
   const pathname = usePathname();
+  // Read through a ref so the key listener is not re-bound on every flip.
+  const explainMode = useExplainMode();
+  const explainRef = useRef(explainMode);
+  explainRef.current = explainMode;
 
   const arm = useCallback((group: ShortcutGroup | null) => {
     window.clearTimeout(timer.current);
@@ -97,6 +103,12 @@ export function KeyboardShortcuts({ granted }: { granted: string[] }) {
         setSheetOpen(true);
         return;
       }
+      // E flips explanation mode (2026-12-28). No two-letter group leads with it.
+      if (key === EXPLAIN_KEY) {
+        e.preventDefault();
+        explainRef.current.setOn(!explainRef.current.on);
+        return;
+      }
       const next = groups.find((g) => g.leader === key);
       if (next) {
         e.preventDefault();
@@ -147,7 +159,8 @@ export function KeyboardShortcuts({ granted }: { granted: string[] }) {
             <DialogTitle>Keyboard shortcuts</DialogTitle>
             <DialogDescription className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2">
               Two keys open a page — <Kbd>B</Kbd> then <Kbd>P</Kbd> is Budget · Plan.{" "}
-              <Kbd>?</Kbd> shows this list.
+              <Kbd>?</Kbd> shows this list. <Kbd>{EXPLAIN_KEY.toUpperCase()}</Kbd> turns explanation mode on or
+              off.
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">

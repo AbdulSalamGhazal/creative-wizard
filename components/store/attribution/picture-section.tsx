@@ -60,6 +60,7 @@ export function PictureSection({
         <MetricCard
           label="Claimed by platforms"
           value={int(p.claimed)}
+          explain={{ k: "store.claimed" }}
           icon={Megaphone}
           hideBreakdown
         />

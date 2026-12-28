@@ -105,6 +105,12 @@ export interface ShortcutKeyEvent {
  * layout too (where `key` would be "لا"). Anything held with ⌘/Ctrl/Alt is
  * someone else's shortcut (⌘K, the browser's own) and is ignored.
  */
+/**
+ * The one single-key shortcut: E turns explanation mode on or off
+ * (2026-12-28). It must never lead a two-letter group (test-pinned).
+ */
+export const EXPLAIN_KEY = "e";
+
 export function shortcutKey(e: ShortcutKeyEvent): string | null {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.isComposing) return null;
   if (e.key === "Escape") return "escape";

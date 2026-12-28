@@ -5,6 +5,7 @@ import Link from "@/components/nav/link";
 import { Hash } from "lucide-react";
 import { ListHeading } from "@/components/creative/list-heading";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { ExplainSign } from "@/components/explain/explain";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -209,6 +210,7 @@ export function AngleRollupTable({
       heading={
         <ListHeading title={isAngle ? "Angles" : "Products"} count={int(rows.length)}>
           {modeHint && <span className="hidden text-xs text-ink-2 @3xl/main:inline">{modeHint}</span>}
+          {mode === "avg" && <ExplainSign k="ads.vsAvg" />}
           <SegmentedControl
             ariaLabel="What each cell shows"
             options={MODES.map((m) => ({ value: m.k, label: m.label }))}

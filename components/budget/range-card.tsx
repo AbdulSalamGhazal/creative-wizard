@@ -7,6 +7,7 @@ import { pacingDeviation, pacingTone, variancePct, type TrackerBar } from "@/lib
 import type { RangeCardData } from "@/lib/budget-range";
 import { MetricCard } from "@/components/overview/metric-card";
 import { FactTile, PaceBar, VerdictPill, anchorWords, toneText } from "@/components/budget/budget-shared";
+import { Explain } from "@/components/explain/explain";
 
 /**
  * The hero card for a date range — Daily draws three (spend · revenue · ROAS)
@@ -64,8 +65,17 @@ export function RangeCard({
 
   if (metric === "roas") {
     const r = card.roas;
+    const roasExplain = {
+      k: "budget.roas",
+      steps: [
+        { label: "Store revenue", value: sar(r.parts.revenueSar) },
+        { label: "Ad spend with extra costs", value: fmtSpend(r.parts.spendUsd) },
+      ],
+    } as const;
     if (r.target === null) {
-      return <MetricCard {...shell} value={fmtRoas(r.actual)} caption="No plan for this month" />;
+      return (
+        <MetricCard {...shell} value={fmtRoas(r.actual)} explain={roasExplain} caption="No plan for this month" />
+      );
     }
     const whole = r.rangeTarget ?? r.target;
     const future = r.state === "future";
@@ -75,6 +85,8 @@ export function RangeCard({
       <MetricCard
         {...shell}
         value={fmtRoas(future ? whole : r.actual)}
+        // Before the range starts the figure is the plan's, not a worked-out ROAS.
+        explain={future ? undefined : roasExplain}
         aside={!future && <VerdictPill bar={bar} fmt={fmtRoas} variant="target" />}
         caption={future ? `On plan for ${title}` : <Planned amount={fmtRoas(whole)} title={title} />}
       >
@@ -104,7 +116,14 @@ export function RangeCard({
   const short = metric === "revenue" ? sarCompact : fmtWhole;
   const { bar } = side;
   if (bar.plan <= 0) {
-    return <MetricCard {...shell} value={fmt(bar.actual)} caption="No plan for this month" />;
+    return (
+      <MetricCard
+        {...shell}
+        value={fmt(bar.actual)}
+        explain={metric === "spend" ? { k: "budget.spend" } : undefined}
+        caption="No plan for this month"
+      />
+    );
   }
   const future = side.state === "future";
   // Part of the range has actuals and no plan: the bar still shows the plan
@@ -115,6 +134,7 @@ export function RangeCard({
     <MetricCard
       {...shell}
       value={fmt(future ? bar.plan : bar.actual)}
+      explain={metric === "spend" && !future ? { k: "budget.spend" } : undefined}
       aside={!future && judged && <VerdictPill bar={bar} fmt={short} />}
       caption={future ? `Planned for ${title}` : <Planned amount={fmt(bar.plan)} title={title} />}
     >
@@ -134,6 +154,7 @@ export function RangeCard({
           projected={side.projected}
           plan={bar.plan}
           fmt={short}
+          explained={metric === "spend"}
         />
       ) : (
         <p className="mt-3 text-xs text-ink-2">
@@ -161,20 +182,41 @@ function Facts({
   projected,
   plan,
   fmt,
+  explained = false,
 }: {
   state: RangeCardData["spend"]["state"];
   expected: string;
   projected: number | null;
   plan: number;
   fmt: (v: number) => string;
+  /** The spend card's figures explain themselves (explanation mode). */
+  explained?: boolean;
 }) {
   if (state === "final") return <p className="mt-3 text-xs text-ink-2">Final</p>;
   if (state !== "live") return null;
   const off = projected === null ? null : variancePct(projected, plan);
   return (
     <div className="mt-4 grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-1.5 [&>*]:px-2">
-      <FactTile label="Expected so far">{expected}</FactTile>
-      <FactTile label="Projected">{projected === null ? "—" : fmt(projected)}</FactTile>
+      <FactTile label="Expected so far">
+        {explained ? (
+          <Explain k="budget.expected" value={expected}>
+            {expected}
+          </Explain>
+        ) : (
+          expected
+        )}
+      </FactTile>
+      <FactTile label="Projected">
+        {explained && projected !== null ? (
+          <Explain k="budget.projected" value={fmt(projected)}>
+            {fmt(projected)}
+          </Explain>
+        ) : projected === null ? (
+          "—"
+        ) : (
+          fmt(projected)
+        )}
+      </FactTile>
       <FactTile label="Projected vs plan">
         <span className={toneText(pacingTone(off), "text-ink")}>{off === null ? "—" : signedPct(off, 0)}</span>
       </FactTile>

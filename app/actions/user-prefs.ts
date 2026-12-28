@@ -94,6 +94,24 @@ export async function setIncludeExcludedPref(on: boolean): Promise<{ ok: boolean
 }
 
 /**
+ * Turn explanation mode on or off for the signed-in person (2026-12-28).
+ * SELF-ONLY, one choice across every brand and device, not audited (a
+ * preference, like the two above). NO `revalidatePath`: the provider in the
+ * dashboard layout already shows the new state; the row is for the next
+ * full render.
+ */
+export async function setExplanationMode(on: boolean): Promise<{ ok: boolean }> {
+  try {
+    if (typeof on !== "boolean") return { ok: false };
+    const user = await requireAuth();
+    await db.update(users).set({ explanationMode: on }).where(eq(users.id, user.id));
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
  * Write-through for the FilterShell's remembered filters (2026-09). Called
  * fire-and-forget by `useFilterParams` after every filter change it writes —
  * a set, a single chip removal, or Clear (which sends empty value sets, and

@@ -39,6 +39,8 @@ import { ThumbnailUpload } from "@/components/creative/thumbnail-upload";
 import { AngleMultiSelect } from "@/components/creative/angle-multi-select";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes-guard";
 import { StatusBadge } from "@/components/creative/status-badge";
+import { Explain } from "@/components/explain/explain";
+import { STATUS_LABEL } from "@/lib/creative-status";
 import { SourceLinkControl } from "@/components/creative/source-link-control";
 import {
   patchCreative,
@@ -301,7 +303,9 @@ export function CreativeDetailHeader({
             aside={
               <span className="inline-flex items-center gap-3">
                 {saveState}
-                <StatusBadge status={status.general} />
+                <Explain k="ads.status" value={STATUS_LABEL[status.general]}>
+                  <StatusBadge status={status.general} />
+                </Explain>
               </span>
             }
             error={nameTrimmed === "" ? "Name can\u2019t be empty." : nameError}

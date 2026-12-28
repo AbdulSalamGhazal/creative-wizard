@@ -18,7 +18,6 @@ import { METRIC_LABEL } from "@/lib/metric-labels";
 import {
   RATING_META,
   rateBlock,
-  MIN_SPEND_DAYS,
   rulesForScope,
   type RatableBlock,
   type RatingConfig,
@@ -64,6 +63,7 @@ import type { PlatformStatus } from "@/lib/creative-status";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
 import { RateChip } from "@/components/rating/rate-chip";
+import { Explain, ExplainSign } from "@/components/explain/explain";
 
 interface Props {
   /**
@@ -621,11 +621,6 @@ export function SummaryTable({
                     className={
                       "px-1 py-1 text-eyebrow border-l border-line text-left text-ink"
                     }
-                    title={
-                      isTotal
-                        ? "Combined across every platform, whichever platform columns are shown."
-                        : undefined
-                    }
                   >
                     {/* A band in the platform's own colour spans its columns. */}
                     <span
@@ -648,7 +643,7 @@ export function SummaryTable({
                         ◀
                       </button>
                       {!isTotal && <PlatformLogo platform={g} />}
-                      {groupLabel}
+                      {isTotal ? <Explain k="ads.blendedTotal">{groupLabel}</Explain> : groupLabel}
                       <button
                         type="button"
                         onClick={() => moveGroup(g, 1)}
@@ -1089,7 +1084,6 @@ function RateAndMetricsHead({
           )}
           <th
             className="font-medium px-3 py-2 whitespace-nowrap text-center"
-            title={`ROAS in these dates, once the creative spent the minimum in Ads settings → Rate rules on at least ${MIN_SPEND_DAYS} days.`}
             aria-sort={ariaSort(sort.key === `${scope}.rate`, sort.dir)}
           >
             <SortLink
@@ -1102,6 +1096,7 @@ function RateAndMetricsHead({
               Rate
               <SortIcon active={sort.key === `${scope}.rate`} dir={sort.dir} />
             </SortLink>
+            <ExplainSign k="ads.rate" className="ml-1 align-middle" />
           </th>
         </>
       )}

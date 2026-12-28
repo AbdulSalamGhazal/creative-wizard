@@ -33,6 +33,8 @@ import {
 } from "@/lib/budget";
 import { useNavTransition } from "@/lib/nav-progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Explain } from "@/components/explain/explain";
+import type { ExplainStep } from "@/lib/explain/catalog";
 
 /**
  * Shared client-side plumbing for the Budget pages: the month bar (with a year
@@ -668,15 +670,22 @@ export function ReserveAmounts({
   reserve,
   fmt,
   className,
+  steps,
 }: {
   used: number;
   reserve: number;
   fmt: (v: number) => string;
   className?: string;
+  /** Explanation mode: what the used figure is made of, when the caller holds it. */
+  steps?: readonly ExplainStep[];
 }) {
   return (
     <p className={cn("mt-1 text-[11px] text-ink-2", className)}>
-      <span className="tabular-nums text-ink">{fmt(used)}</span>
+      <span className="tabular-nums text-ink">
+        <Explain k="budget.reserveUsed" value={fmt(used)} steps={steps}>
+          {fmt(used)}
+        </Explain>
+      </span>
       {reserve > 0 && (
         <>
           {" "}

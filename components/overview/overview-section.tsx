@@ -43,6 +43,7 @@ import { ProductMixDonut } from "@/components/charts/product-mix";
 import { TypeMixBars } from "@/components/charts/type-mix-bars";
 import { AngleLeaderboard } from "@/components/charts/angle-leaderboard";
 import { StatusFlowGrid } from "@/components/overview/status-flow-grid";
+import { Explain } from "@/components/explain/explain";
 import { FunnelRates } from "@/components/overview/funnel-rates";
 import { WhatChanged } from "@/components/overview/what-changed";
 import { WhatChangedSkeleton } from "@/components/overview/dashboard-skeletons";
@@ -324,7 +325,10 @@ export async function OverviewSection({
           breakoutNoun={breakoutNoun}
           dimensionPlatform={dimensionPlatform}
         />
-        <AngleLeaderboard rows={angleMixRows} title="Spend by angle" />
+        <AngleLeaderboard
+          rows={angleMixRows}
+          title={<Explain k="ads.spendByAngle">Spend by angle</Explain>}
+        />
       </div>
 
       {/* What changed — against the window just before (list 1.16–1.26) */}

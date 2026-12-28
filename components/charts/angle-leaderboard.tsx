@@ -1,7 +1,7 @@
 "use client";
 
 import { PlatformLogo } from "@/components/platform/platform-logo";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "@/components/nav/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -70,7 +70,7 @@ export function AngleLeaderboard({
   links,
 }: {
   rows: AngleLeaderboardRow[];
-  title?: string;
+  title?: ReactNode;
   limit?: number;
   picker?: boolean;
   linked?: boolean;

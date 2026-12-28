@@ -9,6 +9,7 @@ import { MetricCard } from "@/components/overview/metric-card";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Chip } from "@/components/ui/chip";
+import { Explain } from "@/components/explain/explain";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
@@ -103,6 +104,12 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
   const roasA = target ? roasFor(b, target.metric, target.a) : NaN;
   const roasB = target ? roasFor(b, target.metric, target.b) : NaN;
   const short = target ? METRICS[target.metric].short : "";
+  // What both ROAS figures are worked out from, as the tiles above already show them.
+  const roasSteps = [
+    { label: "Revenue, incl. VAT", value: `${money0(b.gross * mult)} SAR` },
+    { label: "Net revenue", value: `${money0(b.netRevenue * mult)} SAR` },
+    { label: "Ad spend", value: `${money0(b.adSpend * mult)} SAR` },
+  ];
   const goalShort = plan.goalBy === "revenue" ? (plan.revenueGoal ?? 0) - b.gross * result.days : 0;
 
   const marks: LadderMark[] = [
@@ -165,6 +172,7 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
                 icon={Banknote}
                 hideBreakdown
                 caption="incl. VAT"
+                explain={{ k: "pricing.revenueTarget" }}
                 footer={<span className="tabular-nums">Net revenue {money0(b.netRevenue * mult)}{sells && ` · COGS ${pct1(b.cogsPct)}`}</span>}
               />
             </LeadFigure>
@@ -204,7 +212,24 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
                 ) : undefined
               }
             />
-            <MetricCard size="sm" variant="quiet" label="Blended ROAS" value={sells ? roas2(b.platformRoas) : "—"} icon={Gauge} hideBreakdown footer={sells ? <span className="tabular-nums">Accountant {roas2(b.accountantRoas)}</span> : undefined} />
+            <MetricCard
+              size="sm"
+              variant="quiet"
+              label="Blended ROAS"
+              value={sells ? roas2(b.platformRoas) : "—"}
+              icon={Gauge}
+              hideBreakdown
+              explain={{ k: "pricing.blendedRoas", steps: sells ? roasSteps : undefined }}
+              footer={
+                sells ? (
+                  <span className="tabular-nums">
+                    <Explain k="pricing.blendedRoas" value={roas2(b.accountantRoas)} steps={roasSteps}>
+                      Accountant {roas2(b.accountantRoas)}
+                    </Explain>
+                  </span>
+                ) : undefined
+              }
+            />
             <MetricCard
               size="sm"
               variant="quiet"

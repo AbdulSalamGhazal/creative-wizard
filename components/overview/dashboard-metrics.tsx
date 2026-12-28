@@ -148,6 +148,7 @@ export async function DashboardMetrics({
         <MetricTileButton metric="conversions" label="Conversions">
           <MetricCard
             label="Conversions"
+            explain={{ k: "ads.platformClaims" }}
             value={int(k.conversions)}
             icon={Target}
             delta={d?.conversions}
@@ -160,6 +161,7 @@ export async function DashboardMetrics({
         <MetricTileButton metric="revenue" label="Revenue">
           <MetricCard
             label="Revenue"
+            explain={{ k: "ads.platformClaims" }}
             value={usd0(k.conversionValue)}
             icon={Banknote}
             delta={revenueDelta}
@@ -172,6 +174,7 @@ export async function DashboardMetrics({
         <MetricTileButton metric="cpa" label="CPA">
           <MetricCard
             label="CPA"
+            explain={{ k: "ads.platformClaims" }}
             value={usd(k.cpa)}
             icon={Receipt}
             delta={d?.cpa}
@@ -185,6 +188,7 @@ export async function DashboardMetrics({
         <MetricTileButton metric="roas" label="ROAS">
           <MetricCard
             label="ROAS"
+            explain={{ k: "ads.platformClaims" }}
             value={roas(k.roas)}
             icon={TrendingUp}
             delta={d?.roas}

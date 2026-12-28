@@ -577,6 +577,7 @@ export function StoreInsightsView({
           label="Revenue"
           value={empty ? "—" : sar0(totals.revenue)}
           valueTitle={empty ? undefined : sar(totals.revenue)}
+          explain={{ k: "store.revenue" }}
           icon={Coins}
           hideBreakdown
           empty={empty}
@@ -585,7 +586,8 @@ export function StoreInsightsView({
         <MetricCard
           label="Revenue kept"
           value={empty ? "—" : sar0(kpis.keptRevenue)}
-          valueTitle={empty ? undefined : `${sar(kpis.keptRevenue)} without cancelled and returned orders`}
+          valueTitle={empty ? undefined : sar(kpis.keptRevenue)}
+          explain={{ k: "store.revenueKept" }}
           icon={Wallet}
           hideBreakdown
           empty={empty}
@@ -609,11 +611,17 @@ export function StoreInsightsView({
         <MetricCard
           label="Gross profit"
           value={empty ? "—" : sar0(gp.profit)}
-          valueTitle={
-            gp.profit === null
-              ? undefined
-              : `${sar(gp.profit)}: product sales before VAT minus product cost, on orders not cancelled or returned`
-          }
+          valueTitle={gp.profit === null ? undefined : sar(gp.profit)}
+          explain={{
+            k: "store.grossProfit",
+            steps:
+              empty || gp.profit === null
+                ? undefined
+                : [
+                    { label: "Product sales before VAT", value: sar0(profit.costedSalesExVat) },
+                    { label: "Product cost", value: sar0(profit.cogs) },
+                  ],
+          }}
           icon={TrendingUp}
           hideBreakdown
           empty={empty}
@@ -634,7 +642,17 @@ export function StoreInsightsView({
         <MetricCard
           label="Delivery rate"
           value={pct1(delivery)}
-          valueTitle="Delivered ÷ (delivered + cancelled + returned + on the way)"
+          explain={{
+            k: "store.deliveryRate",
+            steps: empty
+              ? undefined
+              : [
+                  { label: "Delivered", value: int(kpis.delivered) },
+                  { label: "Cancelled", value: int(kpis.cancelled) },
+                  { label: "Returned", value: int(kpis.refunded) },
+                  { label: "On the way", value: int(kpis.onTheWay) },
+                ],
+          }}
           icon={PackageCheck}
           hideBreakdown
           empty={empty}
@@ -661,6 +679,15 @@ export function StoreInsightsView({
         <MetricCard
           label="Returning customers"
           value={pct1(returningShare)}
+          explain={{
+            k: "store.returning",
+            steps: empty
+              ? undefined
+              : [
+                  { label: "Orders from returning customers", value: int(kpis.returningOrders) },
+                  { label: "Orders with a known customer", value: int(knownCustomers) },
+                ],
+          }}
           icon={RotateCcw}
           hideBreakdown
           empty={empty}

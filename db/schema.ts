@@ -121,6 +121,14 @@ export const users = pgTable(
    */
   includeExcluded: boolean("include_excluded"),
   /**
+   * Explanation mode (2026-12-28): when on, the important numbers open a
+   * panel that says how they were worked out; when off, no number carries an
+   * explanation. ONE choice per person, across every brand and device. The
+   * column default is off (so everyone who was here before starts off); a
+   * NEW member is created with it on, by the two places that create a person.
+   */
+  explanationMode: boolean("explanation_mode").notNull().default(false),
+  /**
    * The person's profile photo — a public Vercel Blob URL of a square WebP
    * the browser downscaled before upload (`POST /api/uploads/avatar`).
    * NULL = none: every surface falls back to coloured initials

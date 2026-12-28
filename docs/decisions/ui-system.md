@@ -338,6 +338,21 @@ and as-you-type name validation.
   tools go INSIDE its card through `DataTable`'s `heading`, which also holds the
   empty state; the grouped-header twins do it with `TABLE_HEADING` above
   `TABLE_ANCHOR`. Never a card around the table for them.
+- **A number explains itself through `<Explain>`, and only in explanation
+  mode (2026-12-28).** One switch per person in the account menu (also the
+  key E), stored on the user (`users.explanation_mode`), one choice across
+  brands and devices. OFF: a wrapped number renders exactly as before and
+  carries NO explanation, not even a hover `title` that says how it is worked
+  out (a title that shows the exact value or a cut-off name stays). ON: the
+  number is tinted and opens ONE panel (right on a desktop, from the bottom on
+  a phone) with the words from `lib/explain/catalog.ts`, the value, and the
+  parts behind it when the page already holds them (`steps`; never a new
+  query or new arithmetic for them). A KPI tile takes `MetricCard`'s `explain`
+  prop. A value that repeats down a table column gets ONE door, on the column
+  header. Never wrap a card, or anything inside a link or a button. The words
+  state the rule the code follows: change the rule, change the entry in the
+  same commit. `InfoTip` on headings and form fields is a different thing and
+  stays visible in both states.
 - **Notices are `<Callout>`** (neg / warn / info), a tint with no border; delete sections are
   `<DangerZone>` (components/ui/callout.tsx) (R-106).
 - **Forms:** one `Field` (components/ui/field.tsx; `size="sm"` in dense
@@ -953,3 +968,29 @@ switch that names what we have too much and too little of (12.10–12.13,
 Fatigue** (13): one row per creative per platform, active by default with a
 switch for paused, and the counts filter the list. The menu shortcut `gd`
 kept its keys under the new name.
+
+### Explanation mode (2026-12-28)
+
+The owner asked for a sign on the important numbers saying how each was worked
+out, then replaced that with a mode: "if I'm confused or someone new to the
+system, he will activate the explanation mode and see everything; when it's all
+clear and we want a very simplistic interface, we can just turn it off." Three
+mockups were drawn twice (`redesign/info-signs/`); the pick was B, "numbers as
+doors". Decided with it: the choice lives with the account, one for every
+brand; people already on the team start OFF, a newly invited member starts ON
+(the column defaults to false and the two places that create a person write
+true); the key is E ("Shift + ?" was the first suggestion and cannot work: "?"
+already is Shift + /, and it opens the shortcut list); the signs on headings
+and form fields stay as they are; a hover that explained a wired number is
+removed, so off is truly off. On Home, pressing a number opens its explanation
+while the card's link at its foot still goes to the page.
+
+The first pass wires 47 numbers, the ones a colleague is most likely to
+misread (`redesign/info-signs/shortlist.md`, section 1). A second tier of 62
+simpler numbers is listed in section 5 of that file and is NOT built; their
+hover texts remain until that pass. `lib/explain/catalog.test.ts` fails on an
+entry no page uses.
+
+MCP: not extended. The mode is a display preference and the catalog is fixed
+words about rules, not brand data; the tools already return the numbers.
+

@@ -1,6 +1,7 @@
 import { Sparkline } from "@/components/charts/sparkline";
 import { MetricCard } from "@/components/overview/metric-card";
 import { pct, usd } from "@/lib/format";
+import type { ExplainKey } from "@/lib/explain/catalog";
 import { FUNNEL_METRIC_COLOR } from "@/lib/palette";
 import type { FunnelOverview, FunnelDailyPoint } from "@/db/queries/funnel";
 
@@ -65,6 +66,14 @@ export function FunnelRateTiles({
     });
   };
 
+  // Explanation mode: ATC, AP and the two CvRs say what they are a share of.
+  // Words only: a platform that does not report a step is dropped from both
+  // sides of its rate, so the page's plain totals would not divide to it.
+  const explainFor = (key: RateKey): { k: ExplainKey } | undefined =>
+    key === "atcRate" || key === "apRate" || key === "cvr" || key === "purchaseRate"
+      ? { k: "ads.funnelTiles" }
+      : undefined;
+
   const tile = (r: (typeof RATES)[number], size: "md" | "sm") => (
     <MetricCard
       key={r.key}
@@ -75,6 +84,7 @@ export function FunnelRateTiles({
       deltaInverted={r.inverted}
       hideBreakdown
       size={size}
+      explain={explainFor(r.key)}
     >
       <div className={size === "sm" ? "mt-1.5" : "mt-2.5"}>
         <Sparkline

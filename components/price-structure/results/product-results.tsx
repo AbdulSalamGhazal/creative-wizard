@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { setAdShareMode } from "@/app/actions/price-results";
 import { Chip } from "@/components/ui/chip";
+import { Explain } from "@/components/explain/explain";
 import Link from "@/components/nav/link";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { RowToggle } from "@/components/ui/row-split-toggle";
@@ -49,7 +50,8 @@ export function ProductResults({ model, canEdit }: { model: ResultsModel; canEdi
   const [view, setView] = useViewPref<"table" | "bars">("results.products", "table", ["table", "bars"]);
   const known = model.withheld === null;
   const about = {
-    title: "By product",
+    // The CML column repeats on every row and a column label is a string: the one door is the heading.
+    title: <Explain k="pricing.productCml">By product</Explain>,
     subtitle: canEdit ? undefined : model.adShareMode === "revenue" ? "Ads shared by revenue" : "Ads from Advertising",
     info: "Open a product to see how it really sold. The small number is the distance from the plan. An order with two products counts once in each. By revenue: every product carries ad spend in proportion to its net revenue. From Advertising: each product carries what was spent on its own ads (Store → Products → Ad costs).",
   };

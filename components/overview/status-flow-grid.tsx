@@ -1,5 +1,6 @@
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Explain } from "@/components/explain/explain";
 import {
   CREATIVE_STATUSES,
   STATUS_DOT,
@@ -154,7 +155,9 @@ export function StatusFlowGrid({
   return (
     <Card className="h-full">
       <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
-        <CardTitle>Status flow</CardTitle>
+        <CardTitle>
+          <Explain k="ads.statusFlow">Status flow</Explain>
+        </CardTitle>
         <span className="text-[11px] text-ink-2 font-normal">
           {dimension === "campaign" ? `top ${breakoutNoun}s · ` : "by platform · "}
           start of period → now

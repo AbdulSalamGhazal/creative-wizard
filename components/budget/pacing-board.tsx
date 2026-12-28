@@ -13,6 +13,8 @@ import { TABLE_KEYS } from "@/lib/table-columns";
 import { Sparkline } from "@/components/charts/sparkline";
 import { int, pct1, roas as fmtRoas, signedPct } from "@/lib/format";
 import { InfoTip } from "@/components/ui/info-tip";
+import { Explain } from "@/components/explain/explain";
+import { useExplainMode } from "@/components/explain/explain-mode";
 import { cn } from "@/lib/utils";
 import {
   MUTED_TONE,
@@ -131,6 +133,7 @@ export function PacingBoard({
   planMonth: string | null;
   canManage: boolean;
 }) {
+  const explainOn = useExplainMode().on;
   const hidden = totalRows - rows.length;
   // What the reserve has given up: to platforms past their plan, and to costs.
   const drawn = reserve.kind === "month" ? round2(reserve.used + reserve.taken) : 0;
@@ -235,15 +238,25 @@ export function PacingBoard({
       ) : (
         <>
           {/* Each cell says its own words to a reader; the heads are for the eye. */}
-          <div aria-hidden className={cn(GRID, "hidden px-4 pb-2 text-xs text-ink-2 @5xl/main:grid")}>
-            <span>Platform</span>
-            <span>Pace</span>
-            <span>Daily</span>
-            <span className="text-right">Gap · spent of plan</span>
-            <span className="text-right">Needed/day</span>
-            <span className="text-right">ROAS</span>
-            <span className="text-right">CPA</span>
-            <span className="text-right">Purchases</span>
+          {/* In explanation mode four heads are doors, so a reader must reach
+              them; with the mode off every head is hidden as before. */}
+          <div className={cn(GRID, "hidden px-4 pb-2 text-xs text-ink-2 @5xl/main:grid")}>
+            <span aria-hidden>Platform</span>
+            <span aria-hidden>Pace</span>
+            <span aria-hidden>Daily</span>
+            <span aria-hidden className="text-right">Gap · spent of plan</span>
+            <span aria-hidden={!explainOn} className="text-right">
+              <Explain k="budget.neededPerDay">Needed/day</Explain>
+            </span>
+            <span aria-hidden={!explainOn} className="text-right">
+              <Explain k="budget.platformResults">ROAS</Explain>
+            </span>
+            <span aria-hidden={!explainOn} className="text-right">
+              <Explain k="budget.platformResults">CPA</Explain>
+            </span>
+            <span aria-hidden={!explainOn} className="text-right">
+              <Explain k="budget.platformResults">Purchases</Explain>
+            </span>
           </div>
           <ul className="divide-y divide-line border-t border-line px-4 pb-2">
             {rows.map((p) => (
@@ -411,6 +424,15 @@ function ReserveRow({
   drawn: number;
   fmt: (v: number) => string;
 }) {
+  // What the "used" figure is made of, for explanation mode.
+  const reserveSteps =
+    reserve.kind === "month"
+      ? [
+          { label: "Platforms past their plan", value: fmt(reserve.used) },
+          { label: "Taken by extra costs", value: fmt(reserve.taken) },
+          { label: "Reserve", value: fmt(reserve.reserve) },
+        ]
+      : undefined;
   return (
     <div className={cn(GRID, "rounded-md bg-module-soft px-2 py-3")}>
       <div className="flex items-center justify-between gap-2">
@@ -455,7 +477,7 @@ function ReserveRow({
           />
         )}
         {reserve.kind === "month" && (
-          <ReserveAmounts used={drawn} reserve={reserve.reserve} fmt={fmt} className="sm:hidden" />
+          <ReserveAmounts used={drawn} reserve={reserve.reserve} fmt={fmt} className="sm:hidden" steps={reserveSteps} />
         )}
       </div>
       <div className="hidden sm:block" />
@@ -463,7 +485,7 @@ function ReserveRow({
         {reserve.kind === "month" ? (
           <>
             <ReserveVerdict used={drawn} reserve={reserve.reserve} fmt={fmt} />
-            <ReserveAmounts used={drawn} reserve={reserve.reserve} fmt={fmt} className="mt-0.5" />
+            <ReserveAmounts used={drawn} reserve={reserve.reserve} fmt={fmt} className="mt-0.5" steps={reserveSteps} />
           </>
         ) : (
           <span className="tabular-nums text-xs text-ink-3">—</span>
@@ -966,6 +988,7 @@ function BoardTable({
       },
       {
         key: "needed",
+        explain: "budget.neededPerDay",
         label: "Needed/day",
         align: "right",
         sortable: true,
@@ -979,6 +1002,7 @@ function BoardTable({
       // Platform-reported results (2026-11-14): figures, no verdict.
       {
         key: "roas",
+        explain: "budget.platformResults",
         label: "ROAS (platform)",
         align: "right",
         sortable: true,
@@ -989,6 +1013,7 @@ function BoardTable({
       },
       {
         key: "cpa",
+        explain: "budget.platformResults",
         label: "CPA (platform)",
         align: "right",
         sortable: true,
@@ -1005,6 +1030,7 @@ function BoardTable({
       },
       {
         key: "purchases",
+        explain: "budget.platformResults",
         label: "Purchases (platform)",
         align: "right",
         sortable: true,

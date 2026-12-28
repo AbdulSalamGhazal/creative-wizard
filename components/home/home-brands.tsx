@@ -105,8 +105,8 @@ export function HomeBrands({ rows, see, totals, dates }: { rows: HomeBrandRow[];
         </span>
         {(both || see.cml) && (
           <InfoTip label="How the totals are worked out">
-            Orders and money are added up. ROAS is every brand&apos;s store revenue over every brand&apos;s ad spend, its
-            dollars turned to riyals at its own rate. CML is every brand&apos;s clean money left over every brand&apos;s
+            Orders and money are added up. ROAS is every brand&apos;s store revenue over every brand&apos;s ad spend with extra
+            costs, its dollars turned to riyals at its own rate. CML is every brand&apos;s clean money left over every brand&apos;s
             net revenue. A brand missing one side is left out of both.
           </InfoTip>
         )}
@@ -115,11 +115,12 @@ export function HomeBrands({ rows, see, totals, dates }: { rows: HomeBrandRow[];
         {see.revenue && tile({ label: "Orders", value: int(totals.orders), empty: totals.orders === null })}
         {see.revenue && tile({ label: "Store revenue", value: sar0(totals.revenue), empty: totals.revenue === null })}
         {see.spend && tile({ label: "Ad spend", value: usd0(totals.spend), empty: totals.spend === null })}
-        {both && tile({ label: "ROAS", value: fmtRoas(totals.roas), empty: totals.roas === null })}
+        {both && tile({ label: "ROAS", value: fmtRoas(totals.roas), empty: totals.roas === null, explain: { k: "home.brandsTotals" } })}
         {see.cml &&
           tile({
             label: "CML",
             value: pct1(totals.cmlPct),
+            explain: { k: "home.brandsTotals" },
             empty: totals.cmlPct === null,
             caption: totals.cmlPct !== null && totals.cmlMissing > 0 ? `${plural(totals.cmlMissing, "brand")} without a CML left out` : undefined,
           })}

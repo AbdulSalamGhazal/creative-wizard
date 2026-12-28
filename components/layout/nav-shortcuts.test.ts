@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALL_PERMISSIONS, VIEWER_PRESET } from "@/lib/permissions";
 import { ANALYZERS_CHILDREN, NAV_ITEMS, NAV_SECTIONS } from "@/components/layout/nav-items";
 import {
+  EXPLAIN_KEY,
   formatKeys,
   shortcutGroups,
   shortcutKey,
@@ -33,6 +34,8 @@ describe("the keyboard shortcut map (user-approved 2026-11-22)", () => {
     expect(new Set(flat).size).toBe(flat.length);
     const leaders = everything.map((g) => g.leader);
     expect(new Set(leaders).size).toBe(leaders.length);
+    // E alone flips explanation mode, so it can never start a pair.
+    expect(leaders).not.toContain(EXPLAIN_KEY);
   });
 
   it("each page's first key is its group's", () => {

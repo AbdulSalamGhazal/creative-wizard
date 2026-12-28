@@ -11,6 +11,7 @@ import { getRatingConfig } from "@/db/queries/rating";
 import { rulesForScope } from "@/lib/rating";
 import { assessFatigue, combinePlatformFatigue } from "@/lib/launch-fatigue";
 import { RateChip } from "@/components/rating/rate-chip";
+import { Explain } from "@/components/explain/explain";
 import { InfoTip } from "@/components/ui/info-tip";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { PLATFORM_LABEL } from "@/lib/palette";
@@ -252,7 +253,21 @@ export async function CreativeResults({ data }: { data: Analytics }) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-2">
           <span className="inline-flex items-center gap-2">
             <span className="text-label">Rate</span>
-            <RateChip block={overall.block} rules={overall.rules} />
+            <Explain
+              k="ads.rate"
+              steps={
+                overall.block
+                  ? [
+                      { label: "Spend in these dates", value: usd(overall.block.spend) },
+                      { label: "Days with spend", value: int(overall.block.spendDays) },
+                      { label: "Minimum spend for a fair test", value: usd(overall.rules.minSpend) },
+                      { label: "ROAS the platforms report", value: roas(overall.block.roas) },
+                    ]
+                  : undefined
+              }
+            >
+              <RateChip block={overall.block} rules={overall.rules} />
+            </Explain>
           </span>
           {cards.length > 1 &&
             cards.map((c) => (
@@ -358,8 +373,8 @@ function CreativeViewers({ funnel }: { funnel: Awaited<ReturnType<typeof creativ
       {funnel.v2s > 0 ? (
         <div className="grid grid-cols-1 @3xl/main:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] gap-3">
           <div className="grid grid-cols-3 @3xl/main:grid-cols-1 gap-3">
-            <MetricCard label="Hook rate" value={pct(funnel.hookRate)} hideBreakdown />
-            <MetricCard label="Hold rate" value={pct(funnel.holdRate)} hideBreakdown />
+            <MetricCard label="Hook rate" value={pct(funnel.hookRate)} hideBreakdown explain={{ k: "ads.hookHold" }} />
+            <MetricCard label="Hold rate" value={pct(funnel.holdRate)} hideBreakdown explain={{ k: "ads.hookHold" }} />
             <MetricCard label="Complete rate" value={pct(funnel.completeRate)} hideBreakdown />
           </div>
           <CreativeVideoCurve funnel={funnel} />

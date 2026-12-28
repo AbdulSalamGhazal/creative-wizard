@@ -39,6 +39,8 @@ import {
 } from "@/components/ui/select";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { InfoTip } from "@/components/ui/info-tip";
+import { Explain } from "@/components/explain/explain";
+import type { ExplainKey, ExplainStep } from "@/lib/explain/catalog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1444,7 +1446,9 @@ export function BudgetPlanEditor({
                       </span>
                     }
                   >
-                    {fmtRoas(impliedRoas)}
+                    <Explain k="budget.targetRoas" value={fmtRoas(impliedRoas)}>
+                      {fmtRoas(impliedRoas)}
+                    </Explain>
                   </FactTile>
                   <FactTile label="Planned for platforms">{usd(allocatable)}</FactTile>
                   <FactTile label="Reserve">{usd(reserve)}</FactTile>
@@ -1770,7 +1774,18 @@ export function BudgetPlanEditor({
                   <section className={cn(panelClass(), "space-y-4", sideCards ? "@4xl/main:col-span-7" : "@4xl/main:col-span-12")}>
                     <h2 className={CARD_TITLE}>Targets</h2>
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <BigFigure label="Total budget" value={fmtSpend(fullTotal)} />
+                      <BigFigure
+                        label="Total budget"
+                        value={fmtSpend(fullTotal)}
+                        explain={{
+                          k: "budget.totalBudget",
+                          steps: [
+                            { label: "Planned for platforms", value: fmtSpend(storedAllocated) },
+                            { label: "Reserve", value: fmtSpend(data.reserveSpendUsd) },
+                            { label: "Extra costs paid on top", value: fmtSpend(extra.onTop) },
+                          ],
+                        }}
+                      />
                       <BigFigure label="Revenue target" value={fullRevenue !== null ? sar(fullRevenue) : "—"} />
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -1785,7 +1800,21 @@ export function BudgetPlanEditor({
                           </span>
                         }
                       >
-                        {fmtRoas(storedImpliedRoas)}
+                        <Explain
+                          k="budget.targetRoas"
+                          value={fmtRoas(storedImpliedRoas)}
+                          steps={
+                            fullRevenue !== null
+                              ? [
+                                  { label: "Revenue target", value: sar(fullRevenue) },
+                                  { label: "Ad money", value: fmtSpend(extra.adPlan) },
+                                  { label: "Extra costs", value: fmtSpend(extra.planned) },
+                                ]
+                              : undefined
+                          }
+                        >
+                          {fmtRoas(storedImpliedRoas)}
+                        </Explain>
                       </FactTile>
                       <FactTile label="Planned for platforms">{fmtSpend(storedAllocated)}</FactTile>
                       <FactTile label="Extra costs">{extra.planned > 0 ? fmtSpend(extra.planned) : "—"}</FactTile>
@@ -2334,7 +2363,16 @@ function ShareBar({
 }
 
 /** One of the two numbers a month is planned from. */
-function BigFigure({ label, value }: { label: string; value: string }) {
+function BigFigure({
+  label,
+  value,
+  explain,
+}: {
+  label: string;
+  value: string;
+  /** Explanation mode: how this figure is worked out, and its parts. */
+  explain?: { k: ExplainKey; steps?: readonly ExplainStep[] };
+}) {
   return (
     <div className="@container min-w-0">
       <span className="block text-xs text-ink-2">{label}</span>
@@ -2342,7 +2380,13 @@ function BigFigure({ label, value }: { label: string; value: string }) {
         className="mt-1 block whitespace-nowrap font-display leading-tight tabular-nums text-ink"
         style={{ fontSize: displayValueFontSize(value, "2rem") }}
       >
-        {value}
+        {explain ? (
+          <Explain k={explain.k} value={value} steps={explain.steps}>
+            {value}
+          </Explain>
+        ) : (
+          value
+        )}
       </span>
     </div>
   );

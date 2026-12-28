@@ -1,5 +1,7 @@
 "use client";
 
+import { ExplainSign } from "@/components/explain/explain";
+import type { ExplainKey } from "@/lib/explain/catalog";
 import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import Link from "@/components/nav/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical } from "lucide-react";
@@ -39,6 +41,11 @@ import { InfoTip } from "@/components/ui/info-tip";
 export interface DataColumn<T> {
   key: string;
   label: string;
+  /**
+   * Explanation mode: how this column's value is worked out. One sign after
+   * the header, drawn only while the mode is on (never a door in every cell).
+   */
+  explain?: ExplainKey;
   align?: "left" | "right";
   sortable?: boolean;
   /** The identity column: pinned sticky-left, never hidden or reordered. */
@@ -615,6 +622,7 @@ export function DataTable<T>({
                       c.label
                     )}
                     {c.info && <InfoTip label={`About ${c.label}`}>{c.info}</InfoTip>}
+                    {c.explain && <ExplainSign k={c.explain} />}
                   </span>
                   <span
                     onMouseDown={(e) => onResizeStart(c.key, e)}

@@ -5,6 +5,7 @@ import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Panel } from "@/components/ui/panel";
 import { MetricCard } from "@/components/overview/metric-card";
+import { Explain } from "@/components/explain/explain";
 import { BudgetSetupDialog } from "@/components/campaign/budget-setup-dialog";
 import { BudgetChart } from "@/components/campaign/budget-chart";
 import { int, isoDate, usd } from "@/lib/format";
@@ -113,7 +114,18 @@ export function CampaignBudgetSection({
             <MetricCard
               label="Used"
               value={wholePct(view.total.utilization)}
-              figure={<Utilization value={view.total.utilization} band={view.total.band} />}
+              figure={
+                <Explain
+                  k="ads.budgetUsed"
+                  value={wholePct(view.total.utilization)}
+                  steps={[
+                    { label: "Spend on the days counted", value: usd(view.total.spend) },
+                    { label: "Budget on those days", value: usd(view.total.budget) },
+                  ]}
+                >
+                  <Utilization value={view.total.utilization} band={view.total.band} />
+                </Explain>
+              }
               hideBreakdown
               empty={view.total.utilization === null}
               caption={

@@ -26,7 +26,8 @@ import { NoBrandAccess } from "@/components/layout/no-brand-access";
 import { BrandRefused } from "@/components/layout/brand-refused";
 import { RememberBrand } from "@/components/layout/remember-brand";
 import { ANY_BRAND, stripBrand, withBrand } from "@/lib/brand-path";
-import { getToastScope, resolveTablePrefs } from "@/db/queries/user-prefs";
+import { getExplanationMode, getToastScope, resolveTablePrefs } from "@/db/queries/user-prefs";
+import { ExplainModeProvider } from "@/components/explain/explain-mode";
 import { TABLE_KEY_LIST } from "@/lib/table-columns";
 import { TablePrefsProvider } from "@/components/ui/table-prefs-context";
 import type { Metadata } from "next";
@@ -99,6 +100,8 @@ export default async function DashboardLayout({
   // Which arrivals may toast for this user (migration 0050). Read once here
   // and handed down: the bell obeys it, the account menu shows it.
   const toastScope = await getToastScope();
+  // Explanation mode: the person's one choice, across brands (2026-12-28).
+  const explanationMode = await getExplanationMode();
 
   // Every table's remembered columns, in ONE cache()-deduped read, handed to
   // the client once. A table anywhere under this layout reads its own entry by
@@ -127,6 +130,7 @@ export default async function DashboardLayout({
         {/* What the rail links to below its divider — an entity page registers
             its Compare and Canvas destinations (2026-11-21). */}
         <RailLinksProvider>
+        <ExplainModeProvider saved={explanationMode}>
           <ShellFrame>
             <RememberBrand slug={slug} />
             <NavProgressBar />
@@ -184,6 +188,7 @@ export default async function DashboardLayout({
               <TabBar granted={granted} />
             </Suspense>
           </ShellFrame>
+        </ExplainModeProvider>
         </RailLinksProvider>
         </CommentPanelProvider>
       </CommentAnchorProvider>
