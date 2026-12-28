@@ -27,17 +27,19 @@ export const storeErrorCodes = {
   S061: "WARNING", // workbook had several sheets; the first one was read
   // S07x — the Products sheet (Store → Product costs: paste or template, 2026-12-02)
   S070: "FATAL", // no SKU column
-  S071: "ERROR", // SKU not in the brand's orders
+  // S071 retired 2026-12-28: a SKU no order carries is no longer refused anywhere —
+  // its cost waits for the SKU's first order (S080 says what could not wait with it)
   S072: "ERROR", // the same SKU twice
   S073: "ERROR", // a cost that is not a SAR amount
   // S074 retired 2026-12-04: the sheet has no date (a cost covers every order)
   S075: "ERROR", // one product given two different costs
   S076: "ERROR", // a product cost on a SKU with no product
   // The cost file (two columns: SKU, cost — 2026-12-28). It reuses S070, S072
-  // and S073; an unknown SKU is NOT S071 there: its cost waits for the SKU.
+  // and S073; an unknown SKU is never refused: its cost waits for the SKU.
   S077: "FATAL", // no cost column
   S078: "ERROR", // a cost with no SKU beside it
   S079: "WARNING", // an unknown SKU that differs from a known one only by capitals or spaces: it waits
+  S080: "WARNING", // the Products sheet: a waiting SKU's product / product cost cells were skipped
 } as const;
 
 export type StoreErrorCode = keyof typeof storeErrorCodes;

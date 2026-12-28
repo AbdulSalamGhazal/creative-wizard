@@ -26,7 +26,6 @@ import {
 import {
   attachSkus,
   brandKnownSkus,
-  brandSkuKeys,
   confirmSkus,
   deleteEmptyStoreProduct,
   detachSkus,
@@ -338,7 +337,7 @@ export async function deleteStoreProductAction(input: unknown): Promise<StoreCos
 
 /** One line of the preview: what applying would do. */
 export interface SheetPreviewLine {
-  kind: "move" | "new-product" | "product-cost" | "sku-cost";
+  kind: "move" | "new-product" | "product-cost" | "sku-cost" | "waiting";
   text: string;
 }
 
@@ -347,6 +346,8 @@ export interface SheetPreview {
   error?: string;
   rows: number;
   errors: StoreValidationError[];
+  /** Said, never blocking: a waiting SKU's skipped product (S080), a look-alike SKU (S079). */
+  warnings: StoreValidationError[];
   lines: SheetPreviewLine[];
   /** True when there is something to apply and nothing blocks it. */
   canApply: boolean;
@@ -374,16 +375,21 @@ async function sheetTable(input: unknown): Promise<{ ok: true; table: string[][]
  * `changes` comes back holding ONLY those lines' writes — a row that restates
  * today's value is dropped here, so Apply writes exactly what the preview
  * listed (an unchanged cost row used to replace that product's dated history).
+ * A SKU no order carries is not refused: its cost is a `waiting` line, kept
+ * on the SKU for its first order (the cost file's rule, in this door too).
  */
 async function planSheet(
   acct: string,
   table: string[][],
-): Promise<{ changes: SheetChanges; errors: StoreValidationError[]; lines: SheetPreviewLine[]; list: StoreProductList }> {
+): Promise<{ changes: SheetChanges; errors: StoreValidationError[]; warnings: StoreValidationError[]; lines: SheetPreviewLine[]; list: StoreProductList }> {
   const today = todayIso();
-  const [known, list] = [await brandSkuKeys(acct), await listStoreProducts(today)];
+  const [known, list] = [await brandKnownSkus(acct), await listStoreProducts(today)];
+  const waiting = new Map((await listWaitingCosts(today, acct)).map((w) => [w.sku, w.unitCost]));
   const productOfSku = new Map<string, string>();
   for (const p of list.products) for (const s of p.skus) productOfSku.set(s.sku, p.name);
-  const { changes, errors } = readProductSheet(table, known, (sku) => productOfSku.get(sku) ?? null);
+  const { changes, errors, warnings } = readProductSheet(table, known, (sku) => productOfSku.get(sku) ?? null);
+  const looksLike = new Map<string, string>();
+  for (const k of known) if (!looksLike.has(looseSku(k))) looksLike.set(looseSku(k), k);
   const names = new Set(list.products.map((p) => p.name));
   const productCost = new Map(list.products.map((p) => [p.name, p]));
   const own = new Map([...list.products.flatMap((p) => p.skus), ...list.unassigned].map((s) => [s.sku, s]));
@@ -410,14 +416,28 @@ async function planSheet(
     lines.push({ kind: "product-cost", text: `“${isolate(name)}” costs ${Number(c.cost).toFixed(2)} SAR` });
   }
   for (const [sku, c] of changes.skuCosts) {
-    const cur = own.get(sku);
-    if (cur && cur.ownCost !== null && cur.ownCost.toFixed(2) === Number(c.cost).toFixed(2)) {
+    const waits = !known.has(sku);
+    const saved = waits ? (waiting.get(sku) ?? null) : (own.get(sku)?.ownCost ?? null);
+    if (saved !== null && saved.toFixed(2) === Number(c.cost).toFixed(2)) {
       changes.skuCosts.delete(sku);
       continue;
     }
-    lines.push({ kind: "sku-cost", text: `${isolate(sku)} costs ${Number(c.cost).toFixed(2)} SAR (its own)` });
+    if (!waits) {
+      lines.push({ kind: "sku-cost", text: `${isolate(sku)} costs ${Number(c.cost).toFixed(2)} SAR (its own)` });
+      continue;
+    }
+    lines.push({ kind: "waiting", text: `${isolate(sku)} costs ${Number(c.cost).toFixed(2)} SAR, waiting for its first order` });
+    const twin = looksLike.get(looseSku(sku));
+    if (twin) {
+      warnings.push(
+        storeErr("S079", `“${isolate(sku)}” looks like “${isolate(twin)}” but is not the same SKU, so its cost will wait. Fix the spelling if they are one.`, {
+          field: "sku",
+          value: sku,
+        }),
+      );
+    }
   }
-  return { changes, errors, lines, list };
+  return { changes, errors, warnings, lines, list };
 }
 
 /** Preview a pasted (`{ text }`) or uploaded (FormData `file`) Products sheet. Writes nothing. */
@@ -425,17 +445,17 @@ export async function previewProductSheet(input: unknown): Promise<SheetPreview>
   try {
     await requirePermission("config.store");
     const t = await sheetTable(input);
-    if (!t.ok) return { ok: false, error: t.error, rows: 0, errors: [], lines: [], canApply: false };
+    if (!t.ok) return { ok: false, error: t.error, rows: 0, errors: [], warnings: [], lines: [], canApply: false };
     const acct = await getActiveAccountId();
-    const { changes, errors, lines } = await planSheet(acct, t.table);
-    return { ok: true, rows: changes.rows, errors, lines, canApply: lines.length > 0 && errors.length === 0 };
+    const { changes, errors, warnings, lines } = await planSheet(acct, t.table);
+    return { ok: true, rows: changes.rows, errors, warnings, lines, canApply: lines.length > 0 && errors.length === 0 };
   } catch (err) {
-    return { ok: false, error: actionError(err, "store_products"), rows: 0, errors: [], lines: [], canApply: false };
+    return { ok: false, error: actionError(err, "store_products"), rows: 0, errors: [], warnings: [], lines: [], canApply: false };
   }
 }
 
 /** Apply the sheet: re-read and re-checked here, then every change in one transaction. */
-export async function applyProductSheet(input: unknown): Promise<StoreCostResult & { applied?: number }> {
+export async function applyProductSheet(input: unknown): Promise<StoreCostResult & { applied?: number; waiting?: number }> {
   try {
     const me = await requirePermission("config.store");
     const t = await sheetTable(input);
@@ -457,15 +477,19 @@ export async function applyProductSheet(input: unknown): Promise<StoreCostResult
       for (const [name, c] of changes.productCosts) {
         await replaceStoreCost(tx, acct, { productId: await ensure(name) }, c.cost, me.id);
       }
-      for (const [sku, c] of changes.skuCosts) {
-        await replaceStoreCost(tx, acct, { sku }, c.cost, me.id);
-      }
+      // The SKUs' own costs in one batch — a waiting SKU's among them, stored the same way.
+      await replaceSkuCosts(
+        tx,
+        acct,
+        [...changes.skuCosts].map(([sku, c]) => ({ sku, unitCost: Number(c.cost).toFixed(2) })),
+        me.id,
+      );
     });
     revalidateSafe();
     await auditProducts(me.id, `applied a Products sheet: ${lines.length} ${lines.length === 1 ? "change" : "changes"}`, {
       changes: lines.slice(0, 50).map((l) => l.text),
     });
-    return { ok: true, applied: lines.length };
+    return { ok: true, applied: lines.length, waiting: lines.filter((l) => l.kind === "waiting").length };
   } catch (err) {
     return { ok: false, error: actionError(err, "store_products") };
   }

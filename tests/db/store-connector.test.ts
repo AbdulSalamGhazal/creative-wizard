@@ -687,16 +687,18 @@ describe("product costs and COGS", () => {
       "webhook", "live",
     );
     const bad = await previewProductSheet({ text: "sku,product,product_cost\nNOPE,X,1\nS005-Black,Ultra 3,abc" });
-    expect(bad.errors.map((e) => e.code)).toEqual(["S071", "S073"]);
+    // NOPE has no order: its cost waits (S080 says its product was skipped), never a refusal.
+    expect(bad.errors.map((e) => e.code)).toEqual(["S073"]);
+    expect(bad.warnings.map((w) => w.code)).toEqual(["S080"]);
     expect(bad.canApply).toBe(false);
-    expect((await applyProductSheet({ text: "sku,product\nNOPE,X" })).ok).toBe(false);
+    expect(await applyProductSheet({ text: "sku,product\nNOPE,X" })).toEqual({ ok: true, applied: 0 });
 
     // Pasted from a spreadsheet: tabs, no header, the template's column order.
     const text = "S005-Black\tUltra 3\tUltra 3\t90\t\t2026-11-01\nS005-Silver\t\tUltra 3\t90\t95\t2026-11-01\nStrap\tStrap\tStrap\t5\t\t2026-11-01";
     const pv = await previewProductSheet({ text });
     expect(pv.errors).toEqual([]);
     expect(pv.lines.map((l) => l.kind)).toEqual(["new-product", "move", "move", "new-product", "move", "product-cost", "product-cost", "sku-cost"]);
-    expect(await applyProductSheet({ text })).toEqual({ ok: true, applied: 8 });
+    expect(await applyProductSheet({ text })).toEqual({ ok: true, applied: 8, waiting: 0 });
     const list = await listStoreProducts("2026-11-23");
     expect(list.products.map((p) => [p.name, p.skus.length, p.currentCost]).sort()).toEqual([
       ["Strap", 1, 5],
@@ -713,7 +715,7 @@ describe("product costs and COGS", () => {
     await db.insert(storeProductCosts).values({ accountId: ACCOUNT_A, storeProductId: ultra.id, unitCostSar: "90", effectiveFrom: "2026-11-10" });
     const next = "sku,product,product_cost\nS005-Black,Ultra 3,90\nStrap,Strap,6";
     expect((await previewProductSheet({ text: next })).lines.map((l) => l.kind)).toEqual(["product-cost"]);
-    expect(await applyProductSheet({ text: next })).toEqual({ ok: true, applied: 1 });
+    expect(await applyProductSheet({ text: next })).toEqual({ ok: true, applied: 1, waiting: 0 });
     const history = await db
       .select({ cost: storeProductCosts.unitCostSar, from: storeProductCosts.effectiveFrom })
       .from(storeProductCosts)

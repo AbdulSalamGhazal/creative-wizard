@@ -532,7 +532,15 @@ export function ProductCostsView({
       )}
 
       {adsFor && <AdsSheet product={adsFor} sources={adSources} products={list.products} canEdit={canEdit} onClose={() => setAdsFor(null)} />}
-      {canEdit && <BulkSheet open={bulkOpen} onClose={() => setBulkOpen(false)} onTemplate={downloadTemplate} />}
+      {canEdit && (
+        <BulkSheet
+          open={bulkOpen}
+          onClose={() => setBulkOpen(false)}
+          onTemplate={downloadTemplate}
+          // A sheet whose only changes wait has changed nothing in the grid: show where they went.
+          onSaved={({ applied, waiting: kept }) => kept > 0 && kept === applied && setShow("waiting")}
+        />
+      )}
       {canEdit && <NewProductSheet open={creating} onClose={() => setCreating(false)} />}
       {canEdit && (
         <CostUploadSheet
@@ -1138,7 +1146,17 @@ function NewProductSheet({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 /** A whole sheet — products and costs for many SKUs — pasted or uploaded → preview → apply. */
-function BulkSheet({ open, onClose, onTemplate }: { open: boolean; onClose: () => void; onTemplate: () => void }) {
+function BulkSheet({
+  open,
+  onClose,
+  onTemplate,
+  onSaved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onTemplate: () => void;
+  onSaved: (saved: { applied: number; waiting: number }) => void;
+}) {
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<SheetPreview | null>(null);
@@ -1168,7 +1186,11 @@ function BulkSheet({ open, onClose, onTemplate }: { open: boolean; onClose: () =
     start(async () => {
       const res = await safeAction(() => applyProductSheet(payload()));
       if (!res.ok) return toastActionFailure(res, "Couldn't apply the sheet");
-      toast.success(res.applied ? `Applied ${int(res.applied)} ${res.applied === 1 ? "change" : "changes"}` : "Nothing to change");
+      const kept = res.waiting ?? 0;
+      toast.success(
+        res.applied ? `Applied ${int(res.applied)} ${res.applied === 1 ? "change" : "changes"}${kept > 0 ? ` · ${int(kept)} waiting` : ""}` : "Nothing to change",
+      );
+      onSaved({ applied: res.applied ?? 0, waiting: kept });
       reset();
       onClose();
     });
@@ -1178,7 +1200,9 @@ function BulkSheet({ open, onClose, onTemplate }: { open: boolean; onClose: () =
       <SheetContent side="right" className="w-[min(40rem,100vw)] gap-0 overflow-y-auto sm:max-w-none">
         <SheetHeader className="border-b border-line pr-12">
           <SheetTitle>Paste or upload a sheet</SheetTitle>
-          <SheetDescription>Columns: sku · salla_name · product · product_cost · sku_cost. A blank cell changes nothing.</SheetDescription>
+          <SheetDescription>
+            Columns: sku · salla_name · product · product_cost · sku_cost, or just sku · cost. A blank cell changes nothing.
+          </SheetDescription>
         </SheetHeader>
         <div className="space-y-3 px-4 py-4">
           <Button type="button" variant="outline" size="sm" onClick={onTemplate}>
@@ -1232,7 +1256,7 @@ function BulkSheet({ open, onClose, onTemplate }: { open: boolean; onClose: () =
                   {int(preview.errors.length)} {preview.errors.length === 1 ? "row needs" : "rows need"} fixing before anything is saved.
                 </Callout>
               ) : preview.lines.length === 0 ? (
-                <p className="text-sm text-ink-2">Nothing to change: every row matches what is saved.</p>
+                <p className="text-sm text-ink-2">{preview.warnings.length > 0 ? "Nothing to change." : "Nothing to change: every row matches what is saved."}</p>
               ) : (
                 <p className="text-sm tabular-nums">
                   {int(preview.lines.length)} {preview.lines.length === 1 ? "change" : "changes"} from {int(preview.rows)} rows
@@ -1244,6 +1268,16 @@ function BulkSheet({ open, onClose, onTemplate }: { open: boolean; onClose: () =
                     <li key={i} className="flex gap-2">
                       <span className="font-mono text-xs text-neg">{e.code}</span>
                       <span dir="auto">{e.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {preview.warnings.length > 0 && (
+                <ul className="space-y-1 text-sm">
+                  {preview.warnings.slice(0, 50).map((w, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span className="font-mono text-xs text-warn">{w.code}</span>
+                      <span dir="auto">{w.message}</span>
                     </li>
                   ))}
                 </ul>

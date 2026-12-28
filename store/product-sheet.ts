@@ -15,6 +15,18 @@ import { err, type StoreValidationError } from "./errors";
  * A blank cell changes nothing. A cost applies to every order, past and
  * future (2026-12-04, user decision): it replaces the target's history. Any
  * other column (an old template's `from`) is ignored.
+ *
+ * A SKU no order carries is NEVER refused (2026-12-28, user: "it should
+ * accept every SKU, even if there is no order of it"): its cost is kept on
+ * the SKU and waits for the first order, exactly like the cost file. A
+ * waiting SKU cannot join a product yet, so a product name on its row is
+ * skipped and said so (S080); a cost on its row — `sku_cost`, else
+ * `product_cost` — is the SKU's own.
+ *
+ * TWO COLUMNS — SKU and cost, under the headers `sku, cost` or with no header
+ * at all — are read as the cost file reads them: the cost is the SKU's own.
+ * (Pasting those two columns is what a person does first; under the template's
+ * order the second column is the ignored Salla name, so the paste did nothing.)
  */
 
 export const SHEET_COLUMNS = ["sku", "salla_name", "product", "product_cost", "sku_cost"] as const;
@@ -36,6 +48,9 @@ const ALIASES: Record<string, Column> = {
 
 const COST = /^\d{1,9}(\.\d{1,2})?$/;
 
+/** A cost header that names no target: beside a lone SKU column it is the SKU's own cost. */
+const PLAIN_COST = new Set(["cost", "unit cost", "unit_cost", "cost (sar)", "cost sar", "التكلفة", "تكلفة"]);
+
 export interface SheetCost {
   cost: string;
 }
@@ -54,6 +69,8 @@ export interface SheetChanges {
 export interface SheetResult {
   changes: SheetChanges;
   errors: StoreValidationError[];
+  /** What was read but could not be placed yet (S080). Never blocks. */
+  warnings: StoreValidationError[];
 }
 
 /** A cost cell as typed: commas and a trailing "SAR" tolerated. */
@@ -73,8 +90,9 @@ export function readProductSheet(
 ): SheetResult {
   const changes: SheetChanges = { assign: new Map(), productCosts: new Map(), skuCosts: new Map(), rows: 0 };
   const errors: StoreValidationError[] = [];
+  const warnings: StoreValidationError[] = [];
   const rows = table.filter((r) => r.some((c) => c.trim() !== ""));
-  if (rows.length === 0) return { changes, errors };
+  if (rows.length === 0) return { changes, errors, warnings };
 
   // A header row names its columns; without one, the template's order.
   const head = rows[0]!.map((c) => ALIASES[c.trim().toLowerCase()]);
@@ -82,10 +100,20 @@ export function readProductSheet(
   const colOf = new Map<Column, number>();
   if (hasHeader) head.forEach((c, i) => c && !colOf.has(c) && colOf.set(c, i));
   else SHEET_COLUMNS.forEach((c, i) => colOf.set(c, i));
+  // Two columns, SKU and cost: the cost is the SKU's own (see the header comment).
+  const titles = rows[0]!.map((c) => c.trim().toLowerCase());
+  const lone = titles.findIndex((c) => PLAIN_COST.has(c));
+  if (hasHeader && titles.filter(Boolean).length === 2 && lone >= 0) {
+    colOf.delete("product_cost");
+    colOf.set("sku_cost", lone);
+  } else if (!hasHeader && rows.every((r) => r.slice(2).every((c) => c.trim() === "")) && rows.some((r) => costOf(r[1] ?? "") !== null)) {
+    colOf.clear();
+    colOf.set("sku", 0).set("sku_cost", 1);
+  }
   // A row of column names without a SKU among them is a header missing its key column.
   if (!colOf.has("sku") || (!hasHeader && head.filter(Boolean).length >= 2)) {
     errors.push(err("S070", "The sheet has no SKU column. Download the template, or paste rows that start with the SKU."));
-    return { changes, errors };
+    return { changes, errors, warnings };
   }
   const body = hasHeader ? rows.slice(1) : rows;
   const cell = (r: readonly string[], c: Column) => {
@@ -101,16 +129,39 @@ export function readProductSheet(
     changes.rows += 1;
     const sku = cell(r, "sku");
     if (!sku) return;
-    if (!knownSkus.has(sku)) {
-      errors.push(err("S071", `Row ${row}: no order carries the SKU “${sku}”.`, { row, field: "sku", value: sku }));
-      return;
-    }
     const first = seen.get(sku);
     if (first !== undefined) {
       errors.push(err("S072", `Row ${row}: “${sku}” is already on row ${first}.`, { row, field: "sku", value: sku }));
       return;
     }
     seen.set(sku, row);
+
+    if (!knownSkus.has(sku)) {
+      // No order carries it yet: its cost waits on the SKU; a product has to wait for the SKU itself.
+      const joins = cell(r, "product");
+      const own = cell(r, "sku_cost");
+      const raw = own || cell(r, "product_cost");
+      if (raw) {
+        const cost = costOf(raw);
+        if (cost === null) {
+          errors.push(err("S073", `Row ${row}: “${raw}” is not a cost in SAR, like 84 or 84.50.`, { row, field: own ? "sku_cost" : "product_cost", value: raw }));
+          return;
+        }
+        changes.skuCosts.set(sku, { cost });
+      }
+      if (joins || (own && cell(r, "product_cost"))) {
+        warnings.push(
+          err(
+            "S080",
+            raw
+              ? `Row ${row}: no order carries “${sku}” yet. Its cost waits for the first order; ${joins ? "its product was" : "its product cost was"} skipped, so set that once it has sold.`
+              : `Row ${row}: no order carries “${sku}” yet, so it can't join “${joins}”. Set its product once it has sold.`,
+            { row, field: "product", value: sku },
+          ),
+        );
+      }
+      return;
+    }
 
     const product = cell(r, "product");
     if (product) changes.assign.set(sku, product);
@@ -144,7 +195,7 @@ export function readProductSheet(
       else changes.skuCosts.set(sku, { cost });
     }
   });
-  return { changes, errors };
+  return { changes, errors, warnings };
 }
 
 /**

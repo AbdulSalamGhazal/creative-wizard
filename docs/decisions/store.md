@@ -393,10 +393,20 @@
     S078 a cost with no SKU · S072 the same SKU twice with DIFFERENT costs
     (the same cost twice is read once) · S079 (warning) an unknown SKU that
     differs from a known one only by capitals or spaces: it waits, named.
-    S071 is never raised here. Matching is trim-then-exact.
-  - The five-column Products sheet stays beside it (it also moves SKUs
-    between products, which a waiting SKU cannot do — it still refuses an
-    unknown SKU, S071).
+    Matching is trim-then-exact.
+  - **NO door on Store → Products refuses a SKU because no order carries it**
+    (S071 retired 2026-12-28). The five-column Products sheet stays beside
+    the cost file (it also moves SKUs between products) and follows the same
+    rule: a waiting SKU's cost — `sku_cost`, else `product_cost` — is kept on
+    the SKU through the same `replaceSkuCosts`, a `waiting` preview line. A
+    waiting SKU cannot join a product yet, so a product name on its row (or a
+    second cost) is skipped and SAID (S080, a warning); a look-alike is S079
+    there too.
+  - Two columns, SKU and cost (`sku, cost`, or no header), pasted or uploaded
+    into the Products sheet are read as the cost file reads them: the SKU's
+    own cost. A named target (`product_cost`, `sku_cost`) keeps its meaning.
+  - The in-table column paste fills cells that are already on screen; it
+    matches no SKU, so it has nothing to refuse.
 - **Gross profit = product sales BEFORE VAT − product cost** (user decision:
   "the VAT isn't yours"; `store/vat.ts`, 15%). Shipping and COD fees are not
   in it. A line with no cost is never guessed: the order panel shows the cost
@@ -875,3 +885,19 @@ needed a reader that stops refusing, and a list of what is still waiting,
 not a new table. The shared parser keeps the first row as a header, so a
 one-row file with no header is refused in its own words rather than as
 "no data rows".
+
+### The other door still refused (2026-12-28, same day)
+
+Hours after the cost file landed the user pasted SKUs and costs and was
+refused: "it's refusing the rows that has no order carries the SKU… It should
+accept every SKUs, even if there is no order of it. Then when we receive an
+order… it matches." The cost file kept unknown SKUs; the older "Paste or
+upload a sheet" in the page menu — the ONLY place on the page that takes a
+paste — still raised S071. Leaving the old sheet "beside" the new upload with
+its old rule was the mistake: a rule about what the page accepts has to hold
+at every door of the page. S071 is retired; the sheet keeps the cost waiting
+and warns (S080) about the product cell it cannot place. The same paste
+exposed a second trap: two columns with no header fell on the template's
+order, where column 2 is the ignored Salla name, so the paste "changed
+nothing"; and under `sku, cost` the cost became the PRODUCT's. Two columns now
+mean what they mean in the cost file.

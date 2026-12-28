@@ -26,7 +26,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getActiveAccountId } from "@/lib/tenant";
 import { storeOrderItems, storeOrders, storeProductCosts, storeProductSkus, storeProducts } from "@/db/schema";
-import { applyCostFile, previewCostFile, setStoreCosts } from "@/app/actions/store-costs";
+import { applyCostFile, applyProductSheet, previewCostFile, previewProductSheet, setStoreCosts } from "@/app/actions/store-costs";
 import { lineUnitCost, listWaitingCosts } from "@/db/queries/store-costs";
 import { resetAndSeed } from "./fixtures";
 
@@ -145,5 +145,36 @@ describe("the cost file", () => {
     expect(prev.apply.map((l) => [l.sku, l.was, l.product])).toEqual([["NM-100", 20, "Night Musk"]]);
     await applyCostFile(file("sku,cost\nNM-100,40\n"));
     expect(await waiting()).toEqual({});
+  });
+
+  // The OTHER door on the page (the ⋯ menu's "Paste or upload a sheet"): it refused
+  // every SKU with no order (S071) while the cost file kept them — the user hit it.
+  it("the Products sheet keeps an unsold SKU's cost waiting too: pasted or uploaded", async () => {
+    const text = "sku\tcost\nNM-30\t21\nRA-KIT\t44\nnm-50\t9\nLM-250\t\n";
+    const pv = await previewProductSheet({ text });
+    expect(pv.errors).toEqual([]);
+    expect(pv.lines.map((l) => l.kind)).toEqual(["sku-cost", "waiting", "waiting"]);
+    expect(pv.warnings.map((w) => w.code)).toEqual(["S079"]); // nm-50 looks like NM-50
+    expect(pv.canApply).toBe(true);
+    expect(await applyProductSheet({ text })).toEqual({ ok: true, applied: 3, waiting: 2 });
+    expect(await waiting()).toEqual({ "RA-KIT": 44, "nm-50": 9 });
+    expect(Number(await costOfLine("NM-30"))).toBe(21);
+
+    // The same rows as a file with no header, and nothing left to change.
+    expect((await previewProductSheet(file("NM-30,21\nRA-KIT,44\nnm-50,9\n"))).lines).toEqual([]);
+
+    // The full sheet: the waiting SKU's own cost is kept; its product has to wait for the SKU.
+    const full = "sku,product,product_cost,sku_cost\nNEW-9,Later,,15\nRA-KIT,,,45";
+    const pv2 = await previewProductSheet({ text: full });
+    expect(pv2.errors).toEqual([]);
+    expect(pv2.warnings.map((w) => w.code)).toEqual(["S080"]);
+    expect(await applyProductSheet({ text: full })).toEqual({ ok: true, applied: 2, waiting: 2 });
+    expect(await waiting()).toEqual({ "NEW-9": 15, "RA-KIT": 45, "nm-50": 9 });
+    expect((await db.select().from(storeProducts).where(eq(storeProducts.name, "Later"))).length).toBe(0);
+
+    // The first order arrives: the cost is in force, and the SKU has left the waiting list.
+    await line(ACCOUNT_A, "NEW-9", "New thing");
+    expect(Number(await costOfLine("NEW-9"))).toBe(15);
+    expect(Object.keys(await waiting())).toEqual(["RA-KIT", "nm-50"]);
   });
 });
