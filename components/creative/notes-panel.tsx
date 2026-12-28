@@ -1,139 +1,65 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Check, Edit3, X } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { FormError } from "@/components/ui/form-error";
+import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { updateCreativeNotes } from "@/app/actions/creative";
-import { safeAction } from "@/lib/action-failure";
-import { toastActionFailure } from "@/lib/action-toast";
-import { useCan } from "@/components/auth/permissions-context";
+import { NOTES_MAX } from "@/lib/creative-fields";
 
-const MAX = 5000;
-
-/** The notes field of the creative's details card. */
+/**
+ * The notes field of the creative's details card. It is a field of the card's
+ * draft (2026-12-28): typing changes the draft, the card's one Save writes it.
+ * A viewer who cannot edit reads the notes as text.
+ */
 export function NotesPanel({
-  creativeId,
-  initialNotes,
+  value,
+  onChange,
+  canEdit,
+  tip,
+  error,
 }: {
-  creativeId: string;
-  initialNotes: string | null;
+  value: string;
+  onChange: (next: string) => void;
+  canEdit: boolean;
+  /** Beside the label — the card's "not saved yet" dot. */
+  tip?: React.ReactNode;
+  error?: string | null;
 }) {
-  const canEdit = useCan("creative.edit");
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(initialNotes ?? "");
-  const [saved, setSaved] = useState(initialNotes ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  const save = () => {
-    setError(null);
-    // Nothing changed: finishing just closes the editor.
-    if (value === saved) {
-      setEditing(false);
-      return;
-    }
-    if (value.length > MAX) return;
-    startTransition(async () => {
-      const res = await safeAction(() => updateCreativeNotes(creativeId, value));
-      if (!res.ok) {
-        // Still editing: the typed notes stay in the box (W2-2).
-        setError(res.error ?? "Couldn't save notes");
-        toastActionFailure(res, "Notes not saved");
-        return;
-      }
-      setSaved(value);
-      setEditing(false);
-      toast.success("Notes saved");
-    });
-  };
-
-  const cancel = () => {
-    setValue(saved);
-    setEditing(false);
-    setError(null);
-  };
-
-  if (!editing) {
+  if (!canEdit) {
     return (
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-label text-ink-2">Notes</h2>
-          {canEdit && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => setEditing(true)}
-              className="text-ink-2 hover:text-ink"
-            >
-              <Edit3 className="w-3 h-3" />
-              Edit
-            </Button>
-          )}
-        </div>
-        {saved ? (
-          <p className="whitespace-pre-wrap break-words rounded-md bg-surface-2 px-3 py-2.5 text-sm text-ink" dir="auto">{saved}</p>
-        ) : (
-          <p className="text-sm text-ink-2">
-            No notes yet — add hooks, variations, briefs, or links.
+        <h2 className="text-xs font-semibold text-ink-2">Notes</h2>
+        {value ? (
+          <p className="whitespace-pre-wrap break-words rounded-md bg-surface-2 px-3 py-2.5 text-sm text-ink" dir="auto">
+            {value}
           </p>
+        ) : (
+          <p className="text-sm text-ink-2">No notes yet.</p>
         )}
       </div>
     );
   }
 
+  const over = value.length > NOTES_MAX;
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-label text-ink-2">Edit notes</h2>
-        <span
-          className={
-            value.length > MAX
-              ? "text-[11px] text-neg tabular-nums"
-              : "text-[11px] text-ink-2 tabular-nums"
-          }
-        >
-          {value.length} / {MAX}
-        </span>
-      </div>
-      {/* Notes save on their own when the user finishes — clicking away or
-          Done (2026-12, Ads list 4.8); Escape or Cancel throws the edit away. */}
+    <Field
+      label="Notes"
+      tip={tip}
+      // The count appears only near the limit: until then it is noise.
+      aside={
+        value.length > NOTES_MAX * 0.9 ? (
+          <span className={over ? "text-[11px] text-neg tabular-nums" : "text-[11px] text-ink-2 tabular-nums"}>
+            {value.length} / {NOTES_MAX}
+          </span>
+        ) : undefined
+      }
+      error={over ? `Notes too long (${NOTES_MAX} characters at most).` : error}
+    >
       <Textarea
         value={value}
-        onChange={(e) => setValue(e.target.value)}
-        // Leaving the box saves; Cancel and Done keep its focus on press
-        // (their onMouseDown), so a click on either does what it says.
-        onBlur={() => {
-          if (!isPending) save();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") cancel();
-        }}
-        className="min-h-[160px]"
-        autoFocus
-        aria-label="Notes"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? "notes-error" : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Hooks, variations, briefs, links"
+        dir="auto"
+        className="min-h-[72px]"
       />
-      <FormError id="notes-error" className="text-[11px]">{error}</FormError>
-      <div className="flex items-center justify-end gap-2">
-        <Button variant="ghost" type="button" onClick={cancel} disabled={isPending} onMouseDown={(e) => e.preventDefault()}>
-          <X className="w-3 h-3" />
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          onClick={save}
-          disabled={isPending || value.length > MAX}
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          <Check className="w-3 h-3" />
-          {isPending ? "Saving…" : "Done"}
-        </Button>
-      </div>
-    </div>
+    </Field>
   );
 }

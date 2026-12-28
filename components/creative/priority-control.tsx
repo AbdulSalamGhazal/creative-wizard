@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
  * judgment of importance, independent of performance (never conflate with the
  * computed "Rate"). Click an icon to set that priority; click the currently-set
  * one again to clear back to NULL (unrated — all three empty). A `radiogroup`;
- * on the creative page the value saves on its own like every other field
- * (2026-12, 4.8); on the add form it rides the create (2026-12, list 2.22). Read-only viewers see the icons statically (disabled, no
+ * on the creative page the value joins the card's draft and is written on Save
+ * (2026-12-28); on the add form it rides the create (2026-12, list 2.22). Read-only viewers see the icons statically (disabled, no
  * hover/pointer).
  */
 export function PriorityControl({

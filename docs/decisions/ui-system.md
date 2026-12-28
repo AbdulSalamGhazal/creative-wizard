@@ -203,10 +203,20 @@
   editing" / "Discard and leave" — discard resets the draft, then the guard
   pushes the destination); a reload or tab close gets the browser prompt.
   Which clicks count is the pure `lib/unsaved-guard.ts` (new-tab clicks,
-  downloads, hash jumps and cross-origin links pass). The browser's Back
-  button and programmatic navigations (⌘K, the brand switcher) are NOT
-  intercepted — App Router gives no hook to cancel them, and fighting
-  `popstate` breaks the router.
+  downloads, hash jumps and cross-origin links pass). By default the
+  browser's Back button and programmatic navigations (⌘K, the brand switcher)
+  are NOT intercepted. **`strict` (2026-12-28, the creative page) guards those
+  too:** every brand-aware `router.push/replace` asks the leave gate first
+  (`leaveBlocked` in `lib/brand-nav.ts`; a navigation the guard must not
+  question — its own, a rename, leaving a deleted entity — goes through
+  `leaveFreely`), and Back is caught by sitting one same-URL history entry
+  above the page while dirty (`armBackGuard`; the entry is dropped when the
+  draft is clean, and ONLY while the page still sits on it — a date change
+  pushed above it is never undone). A strict guard lets the page's own query
+  changes pass. With `onSave` the dialog reads "Save your changes?", names
+  the changed fields and offers Keep editing / Discard / Save; a save that
+  fails closes the dialog and stays. Budget plan and the rating rules still
+  mount the default guard.
 - **An action and a navigation never overlap in the router's queue.** Next 15
   discards a pending action's state and schedules a full `router.refresh()`
   when a navigation starts behind it (`needsRefresh`) — the destination
@@ -928,6 +938,15 @@ as it stood before the restructure.*
   the `Link` never fires), opens the house `Dialog`, and pushes the
   destination itself on discard; `beforeunload` covers a real leave. It is a
   component, not a hook, so the dialog comes with it and no editor forks one.
+- **2026-12-28 — the guard learned Back, ⌘K and Save.** The creative page
+  went from saving every field by itself to one Save, so a forgotten Save
+  became possible and the user asked for "Discard or save" on leaving. The
+  guard grew a `strict` mode (above) rather than a second component. Two
+  things the signed-in walk caught that no unit test would: the first Back
+  guard stepped back one entry whenever the draft became clean, which undid a
+  date or Excluded change made while editing (now it steps back only from its
+  own entry, told apart by an id in `history.state`); and in dev a discarded
+  leave looks dead for as long as the destination page compiles.
 
 ### Keyboard page shortcuts (2026-11-22)
 

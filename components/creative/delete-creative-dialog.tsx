@@ -20,6 +20,7 @@ import { ToneDialogTitle } from "@/components/ui/dialog-tone";
 import { deleteCreative } from "@/app/actions/creative";
 import { safeAction } from "@/lib/action-failure";
 import { actionSettled } from "@/lib/router-queue";
+import { leaveFreely } from "@/lib/unsaved-guard";
 import { toastActionFailure } from "@/lib/action-toast";
 import { int } from "@/lib/format";
 import { useCan } from "@/components/auth/permissions-context";
@@ -68,7 +69,9 @@ export function DeleteCreativeDialog({
       // no longer exists); the navigation renders the Library fresh (W2-1) —
       // once the router is done with the action.
       await actionSettled();
-      startNav(() => router.push("/library"));
+      // The creative is gone: its unsaved edits have nothing to be saved to,
+      // so the leave guard is not asked (lib/unsaved-guard.ts).
+      leaveFreely(() => startNav(() => router.push("/library")));
     });
   };
 

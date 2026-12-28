@@ -10,6 +10,7 @@ import {
 } from "@/lib/funnel-stages";
 import { hasLandingMarker } from "@/lib/landing-code";
 import { isBlobStorageUrl } from "@/lib/url";
+import { NOTES_MAX } from "@/lib/creative-fields";
 import { csvEnum, csvList } from "@/validators/shared";
 import { creativeSortValues, creativeViewValues } from "@/lib/creative-sort";
 
@@ -182,6 +183,26 @@ export const creativePatchSchema = z
     // Manual Stage(s). Sent only when changed; [] clears to unassigned.
     stages: stagesSchema.optional(),
     angles: z.array(z.string().min(1).max(64)).max(50).optional(),
+    // Notes and the source link ride the same Save (2026-12-28). Absent =
+    // untouched; "" or null clears. (A patch can't reuse `sourceLinkSchema`:
+    // that one reads a blank as "unset", and here unset means "not sent".)
+    notes: z
+      .string()
+      .max(NOTES_MAX, `Notes too long (${NOTES_MAX} char max).`)
+      .nullable()
+      .optional()
+      .transform((v) => (v === undefined ? undefined : v || null)),
+    sourceLink: z
+      .preprocess(
+        (v) => (typeof v === "string" ? v.trim() || null : v),
+        z
+          .string()
+          .max(2048)
+          .url("Not a link")
+          .refine((u) => /^https?:\/\//i.test(u), "Must start with http:// or https://")
+          .nullable()
+          .optional(),
+      ),
   })
   .refine(
     (d) => Object.entries(d).some(([key, value]) => key !== "id" && value !== undefined),

@@ -67,3 +67,52 @@ describe("patchCreative — a single field alone", () => {
     expect(res.error).toBe("No fields to update.");
   });
 });
+
+/**
+ * Manual save (2026-12-28): the page has ONE Save, so notes and the source
+ * link ride `patchCreative` with every other field — one call, one write.
+ */
+describe("patchCreative — notes and the source link ride the same save", () => {
+  it("one call writes a field, the notes and the link together", async () => {
+    const res = await patchCreative({
+      id: CREATIVE_1,
+      priority: 2,
+      notes: "Gift sleeve at second 4",
+      sourceLink: "  https://drive.example.com/a  ",
+    });
+    expect(res.ok).toBe(true);
+    const detail = await getCreativeByName(NAME);
+    expect(detail?.priority).toBe(2);
+    expect(detail?.notes).toBe("Gift sleeve at second 4");
+    expect(detail?.sourceLink).toBe("https://drive.example.com/a");
+  });
+
+  it("a patch without them leaves them alone; \"\" or null clears", async () => {
+    await patchCreative({ id: CREATIVE_1, notes: "keep me", sourceLink: "https://x.example.com" });
+    await patchCreative({ id: CREATIVE_1, priority: 1 });
+    let detail = await getCreativeByName(NAME);
+    expect(detail?.notes).toBe("keep me");
+    expect(detail?.sourceLink).toBe("https://x.example.com");
+
+    expect((await patchCreative({ id: CREATIVE_1, notes: "", sourceLink: null })).ok).toBe(true);
+    detail = await getCreativeByName(NAME);
+    expect(detail?.notes).toBeNull();
+    expect(detail?.sourceLink).toBeNull();
+  });
+
+  it("a refused link fails the WHOLE save: nothing else in the call is written", async () => {
+    const before = await getCreativeByName(NAME);
+    const res = await patchCreative({ id: CREATIVE_1, priority: 1, notes: "new", sourceLink: "drive.example.com/a" });
+    expect(res.ok).toBe(false);
+    expect(res.fieldErrors?.sourceLink).toBeTruthy();
+    const after = await getCreativeByName(NAME);
+    expect(after?.priority).toBe(before?.priority);
+    expect(after?.notes).toBe(before?.notes);
+  });
+
+  it("notes past the limit are refused", async () => {
+    const res = await patchCreative({ id: CREATIVE_1, notes: "x".repeat(5001) });
+    expect(res.ok).toBe(false);
+    expect(res.fieldErrors?.notes).toBeTruthy();
+  });
+});

@@ -224,7 +224,7 @@ describe("client calls to server actions", () => {
   it("finds the callers it is guarding (the scan itself works)", () => {
     const callers = clientFiles.filter((f) => actionImports(read(f)).length > 0);
     expect(callers.length).toBeGreaterThan(50);
-    expect(rerenders("creative", "updateCreativeNotes")).toBe(true);
+    expect(rerenders("creative", "patchCreative")).toBe(true);
     expect(rerenders("budget", "saveBudgetMonth")).toBe(true); // via revalidateBudget()
     expect(rerenders("account", "setActiveAccount")).toBe(true);
     expect(rerenders("comments", "createComment")).toBe(false);

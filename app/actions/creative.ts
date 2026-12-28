@@ -15,7 +15,6 @@ import {
   creativeCreateSchema,
   creativePatchSchema,
   creativeTerminationSchema,
-  sourceLinkSchema,
 } from "@/validators/creative";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit";
 import { addedValues, sameMembers, touchesFromRecords } from "@/lib/audit-touches";
@@ -165,96 +164,6 @@ export async function createCreative(
   }
 }
 
-export async function updateCreativeNotes(
-  creativeId: string,
-  notes: string,
-): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const user = await requirePermission("creative.edit");
-    if (typeof notes !== "string") return { ok: false, error: "Invalid notes." };
-    if (notes.length > 5000) {
-      return { ok: false, error: "Notes too long (5000 char max)." };
-    }
-    const acct = await getActiveAccountId();
-    const [updated] = await db
-      .update(creatives)
-      .set({ notes: notes || null, updatedAt: new Date() })
-      .where(and(eq(creatives.accountId, acct), eq(creatives.id, creativeId)))
-      .returning({ id: creatives.id, name: creatives.name });
-    // Nothing matched — the creative was deleted, or the tab is on another
-    // brand. "Saved" here was a lie the next reload exposed (2026-10-31).
-    if (!updated) return { ok: false, error: "Creative not found." };
-    try {
-      revalidatePath("/library");
-    } catch (err) {
-      console.warn("revalidatePath after notes update failed:", err);
-    }
-    await logAudit({
-      action: AUDIT_ACTIONS.CREATIVE_NOTES_UPDATE,
-      entityType: "creative",
-      entityId: updated.id,
-      entityLabel: updated.name,
-      actorUserId: user.id,
-      meta: { length: notes.length },
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: actionError(err, "creative") };
-  }
-}
-
-/**
- * Update a creative's source link. Like notes, this has its own inline editor
- * (SourceLinkPanel) and a dedicated action, so it never clobbers the fields
- * edited by `patchCreative`. The value is validated + cleaned by
- * `sourceLinkSchema` (trims, requires an http(s) URL, blank → unset → NULL).
- * Editor-or-admin only; account-scoped.
- */
-export async function updateCreativeSourceLink(
-  creativeId: string,
-  link: unknown,
-): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const user = await requirePermission("creative.edit");
-    const parsed = sourceLinkSchema.safeParse(link);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: parsed.error.issues[0]?.message ?? "Invalid link.",
-      };
-    }
-    const url = parsed.data ?? null; // undefined (blank) → clear
-
-    const acct = await getActiveAccountId();
-    const [updated] = await db
-      .update(creatives)
-      .set({ sourceLink: url, updatedAt: new Date() })
-      .where(and(eq(creatives.accountId, acct), eq(creatives.id, creativeId)))
-      .returning({ id: creatives.id, name: creatives.name });
-    if (!updated) return { ok: false, error: "Creative not found." };
-
-    try {
-      revalidatePath("/library");
-      revalidatePath(`/library/${encodeURIComponent(updated.name)}`);
-    } catch (err) {
-      console.warn("revalidatePath after source-link update failed:", err);
-    }
-
-    await logAudit({
-      action: AUDIT_ACTIONS.CREATIVE_SOURCE_UPDATE,
-      entityType: "creative",
-      entityId: updated.id,
-      entityLabel: updated.name,
-      actorUserId: user.id,
-      meta: { set: Boolean(url) },
-    });
-
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: actionError(err, "creative") };
-  }
-}
-
 /**
  * Set (or clear) the manual per-platform TERMINATION on a creative — the only
  * manual status lever now that the rest of the status is derived. A row in
@@ -339,7 +248,8 @@ export async function setCreativeTermination(
 
 /**
  * Inline edit from the creative detail page — the single save path for every
- * editable field (name / product / type / thumbnail / launch date / angles).
+ * editable field (name / product / type / thumbnail / launch date / priority /
+ * stage / angles / notes / source link).
  * Status is NOT here — it's derived dynamically, with per-platform termination
  * as the only manual lever (see setCreativeTermination). Every field is
  * optional; only the fields actually present in the payload are written. Angles, when provided, replace the whole set (wipe +
@@ -347,8 +257,8 @@ export async function setCreativeTermination(
  * like the old full-edit form — the detail page now edits everything in place,
  * so there is no separate `/edit` route.
  *
- * Notes are NOT handled here — they have their own inline editor
- * (`updateCreativeNotes` via NotesPanel), so this never clobbers them.
+ * Notes and the source link ride this save too (2026-12-28, manual save):
+ * the page has ONE Save, so it is one action and one write. Absent = untouched.
  */
 
 export async function patchCreative(
@@ -381,6 +291,8 @@ export async function patchCreative(
         launchDate: creatives.launchDate,
         priority: creatives.priority,
         stages: creatives.stages,
+        notes: creatives.notes,
+        sourceLink: creatives.sourceLink,
       })
       .from(creatives)
       .where(and(eq(creatives.accountId, acct), eq(creatives.id, data.id)))
@@ -432,6 +344,8 @@ export async function patchCreative(
     if (data.launchDate !== undefined) set.launchDate = data.launchDate;
     if (data.priority !== undefined) set.priority = data.priority;
     if (data.stages !== undefined) set.stages = data.stages;
+    if (data.notes !== undefined) set.notes = data.notes;
+    if (data.sourceLink !== undefined) set.sourceLink = data.sourceLink;
     const hasScalarChange = Object.keys(set).length > 1; // more than updatedAt
 
     const { vocabularyAdded, anglesBefore } = await db.transaction(async (tx) => {
@@ -511,6 +425,14 @@ export async function patchCreative(
     }
     if (data.stages !== undefined && !sameMembers(oldRow.stages, data.stages)) {
       changes.stages = { from: oldRow.stages, to: data.stages };
+    }
+    // Notes and the link are logged by shape, never by content (as their own
+    // audit actions did before they joined this save).
+    if (data.notes !== undefined && (oldRow.notes ?? null) !== data.notes) {
+      changes.notes = { from: oldRow.notes?.length ?? 0, to: data.notes?.length ?? 0 };
+    }
+    if (data.sourceLink !== undefined && (oldRow.sourceLink ?? null) !== data.sourceLink) {
+      changes.sourceLink = { from: Boolean(oldRow.sourceLink), to: Boolean(data.sourceLink) };
     }
     const anglesAdded = data.angles === undefined ? [] : addedValues(anglesBefore, data.angles);
     const anglesRemoved = data.angles === undefined ? [] : addedValues(data.angles, anglesBefore);

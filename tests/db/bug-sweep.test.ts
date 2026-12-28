@@ -38,7 +38,7 @@ import { requirePermission } from "@/lib/auth";
 import { creatives, products, storeProducts, users } from "@/db/schema";
 import { restoreProduct } from "@/app/actions/product";
 import { createStoreProduct } from "@/app/actions/store-costs";
-import { updateCreativeNotes } from "@/app/actions/creative";
+import { patchCreative } from "@/app/actions/creative";
 import { updateMember } from "@/app/actions/user";
 import { CREATIVE_1, CREATIVE_B, PRODUCT_B, resetAndSeed } from "./fixtures";
 
@@ -49,14 +49,16 @@ beforeEach(async () => {
 
 describe("a write that matched nothing says so", () => {
   it("notes on another brand's creative — not 'saved'", async () => {
-    const res = await updateCreativeNotes(CREATIVE_B, "hello");
+    const res = await patchCreative({ id: CREATIVE_B, notes: "hello" });
     expect(res).toEqual({ ok: false, error: "Creative not found." });
     const [b] = await db.select({ notes: creatives.notes }).from(creatives).where(eq(creatives.id, CREATIVE_B));
     expect(b?.notes).toBeNull();
   });
 
   it("notes on our own creative still save", async () => {
-    expect(await updateCreativeNotes(CREATIVE_1, "hello")).toEqual({ ok: true });
+    expect(await patchCreative({ id: CREATIVE_1, notes: "hello" })).toMatchObject({ ok: true });
+    const [own] = await db.select({ notes: creatives.notes }).from(creatives).where(eq(creatives.id, CREATIVE_1));
+    expect(own?.notes).toBe("hello");
   });
 
   it("restoring another brand's product — not 'restored'", async () => {

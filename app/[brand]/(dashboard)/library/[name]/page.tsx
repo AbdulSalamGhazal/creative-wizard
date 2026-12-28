@@ -26,7 +26,6 @@ import {
   ResultsSkeleton,
 } from "@/components/creative/creative-detail-skeletons";
 import { AnalyticsDateFilter } from "@/components/creative/analytics-date-filter";
-import { NotesPanel } from "@/components/creative/notes-panel";
 import { CommentAnchor } from "@/components/comments/comment-anchor-context";
 import { Panel } from "@/components/ui/panel";
 import { PageShell } from "@/components/layout/page-shell";
@@ -194,7 +193,6 @@ export default async function CreativeDetailPage({
         terminated={terminated}
         allAngles={allAngles}
         products={products}
-        notes={<NotesPanel creativeId={creative.id} initialNotes={creative.notes} />}
       />
 
       {/* ─────────── Results (streamed) ───────────

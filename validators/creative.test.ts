@@ -53,6 +53,8 @@ describe("creativePatchSchema", () => {
     priority: 2,
     stages: ["Retargeting"],
     angles: ["ugc"],
+    notes: "hook first",
+    sourceLink: "https://drive.example.com/a",
   };
 
   it("has a sample for EVERY field — a new field must be tested alone too", () => {
@@ -96,6 +98,30 @@ describe("creativePatchSchema", () => {
     expect(creativePatchSchema.safeParse({ id, priority: null }).success).toBe(true);
     expect(creativePatchSchema.safeParse({ id, thumbnailUrl: null }).success).toBe(true);
     expect(creativePatchSchema.safeParse({ id, launchDate: null }).success).toBe(true);
+  });
+
+  // Manual save (2026-12-28): notes and the link ride the patch.
+  it("notes and the source link: blank or null CLEARS (it is an update), absent is untouched", () => {
+    const cleared = creativePatchSchema.safeParse({ id, notes: "", sourceLink: "   " });
+    expect(cleared.success).toBe(true);
+    if (cleared.success) expect(cleared.data).toMatchObject({ notes: null, sourceLink: null });
+    expect(creativePatchSchema.safeParse({ id, notes: null }).success).toBe(true);
+    expect(creativePatchSchema.safeParse({ id, sourceLink: null }).success).toBe(true);
+    const other = creativePatchSchema.safeParse({ id, priority: 1 });
+    if (other.success) {
+      expect(other.data.notes).toBeUndefined();
+      expect(other.data.sourceLink).toBeUndefined();
+    }
+  });
+
+  it("a source link is trimmed and must be http(s); notes stop at 5000", () => {
+    const ok = creativePatchSchema.safeParse({ id, sourceLink: "  https://drive.example.com/a " });
+    expect(ok.success && ok.data.sourceLink).toBe("https://drive.example.com/a");
+    for (const sourceLink of ["drive.example.com/a", "ftp://x.example.com/a", "javascript:alert(1)"]) {
+      expect(creativePatchSchema.safeParse({ id, sourceLink }).success, sourceLink).toBe(false);
+    }
+    expect(creativePatchSchema.safeParse({ id, notes: "x".repeat(5000) }).success).toBe(true);
+    expect(creativePatchSchema.safeParse({ id, notes: "x".repeat(5001) }).success).toBe(false);
   });
 
   it("rejects { id } alone — there is nothing to update", () => {

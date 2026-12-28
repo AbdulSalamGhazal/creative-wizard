@@ -58,6 +58,8 @@ describe("navigation stays in the tab's brand", () => {
         // These rewrite window.location's OWN pathname (already branded).
         "components/comments/comment-drawer.tsx",
         "components/user/team-directory.tsx",
+        // The Back guard re-writes window.location.href itself, unchanged.
+        "lib/unsaved-guard.ts",
       ]),
     ).toEqual([]);
   });

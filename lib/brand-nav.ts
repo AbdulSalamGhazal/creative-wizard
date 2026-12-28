@@ -6,6 +6,7 @@ import {
   useRouter as useNextRouter,
 } from "next/navigation";
 import { BRAND_HEADER, splitBrandPath, stripBrand, withBrand } from "@/lib/brand-path";
+import { leaveBlocked } from "@/lib/unsaved-guard";
 
 /**
  * The brand-aware stand-ins for `next/navigation`'s `useRouter` and
@@ -37,8 +38,16 @@ export function useRouter(): ReturnType<typeof useNextRouter> {
   return useMemo(
     () => ({
       ...router,
-      push: (href, options) => router.push(withBrand(slug, href), options),
-      replace: (href, options) => router.replace(withBrand(slug, href), options),
+      // A page with unsaved edits may take the navigation over and ask first
+      // (the leave gate, lib/unsaved-guard.ts); with no such page this is a no-op.
+      push: (href, options) => {
+        const to = withBrand(slug, href);
+        if (!leaveBlocked(to)) router.push(to, options);
+      },
+      replace: (href, options) => {
+        const to = withBrand(slug, href);
+        if (!leaveBlocked(to)) router.replace(to, options);
+      },
       prefetch: (href, options) => router.prefetch(withBrand(slug, href), options),
     }),
     [router, slug],

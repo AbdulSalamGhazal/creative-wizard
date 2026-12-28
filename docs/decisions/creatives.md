@@ -49,10 +49,22 @@
   rename or delete there reaches every creative. Un-assigning keeps the word:
   the vocabulary is curated on that tab, never derived. Pinned by
   `tests/db/angle-vocabulary.test.ts`.
-- **"Add" in the detail dropdown saves like every other pick** (2026-12,
-  Ads list 4.8): the angle is on the creative a moment later, through
-  `patchCreative` → `addToVocabulary`. Leaving before a change reached the
-  server asks first (`UnsavedChangesGuard`, ui-system.md).
+- **The creative page saves BY HAND (2026-12-28, user decision).** Every
+  field of the details card — name, picture, source link, product, type,
+  launch date, priority, stage, angles, notes — edits ONE draft; nothing is
+  written until Save. Save is ONE `patchCreative` call carrying only what
+  changed, in one transaction (notes and the source link ride it; they have
+  no action of their own). A failed save keeps the draft on screen and says
+  why. What stays instant, outside the Save: Terminate / Bring back (its own
+  dialog with Apply), comments, excluding a record, deleting the creative,
+  the dates and the Excluded toggle. A picked picture is uploaded at once but
+  attached to the creative only on Save; a newly typed angle joins the
+  brand's list only on Save (`patchCreative` → `addToVocabulary`).
+- **Leaving with unsaved changes asks: Keep editing / Discard / Save**
+  (`UnsavedChangesGuard` in strict mode, ui-system.md) — links, the pager,
+  ⌘K, the brand switch, shortcut keys and the browser's Back. Changing the
+  dates or the Excluded toggle is the same page and asks nothing. Save in
+  that dialog that fails stays on the page with the error.
 - **`createCreative` revalidates `/library/new`** although its caller
   navigates away — the documented exception to one-render-per-action
   (ui-system.md): Back returns to the form from the router cache, which only a
@@ -90,8 +102,8 @@
   transaction (`productUsage`), audited `product.rename` / `product.delete`.
 - **The creative page (2026-12, Ads list 4.7–4.16a).** The details are ONE
   compact block (a 160 px thumbnail beside the name and a grid of fields) so
-  the results get the room, and every field saves on its own (see the detail
-  page note in History). Under the five headline tiles, **each platform it
+  the results get the room, and nothing saves until Save (the invariant
+  above). Under the five headline tiles, **each platform it
   spent on in the dates shown is a card, side by side** — its five numbers,
   its **Rate** (`fairTests.byPlatform`, the platform's rules) and its
   **fatigue verdict** — heaviest spend first; the creative's overall Rate
@@ -116,18 +128,21 @@ as it stood before the restructure.*
 - **Creative detail page edits EVERYTHING inline; there is no `/edit` route.**
   The detail header (`components/creative/creative-detail-header.tsx`, a client
   component) is a full editor for name / product / type / status / thumbnail /
-  launch-date / **priority** / stage / angles. **Every field saves on its own
-  when the user finishes it (2026-12, Ads list 4.8) — there is no Save
-  button:** a pick saves ~400 ms after the last change (a run of chip clicks
-  is one save), the name on Enter or blur; one save at a time, each calling
-  `patchCreative` with only what changed (renaming is uniqueness-checked and
-  the client follows the new URL). A small line beside the status says
-  Saving… / Saved; a failed save keeps the edit on screen with Retry. Notes
-  and the source link save when their box loses focus (Done / Enter too;
-  Escape throws the edit away). The old `/library/[name]/edit` page,
+  launch-date / **priority** / stage / angles / notes / source link.
+  **Nothing saves by itself (2026-12-28, user decision):** the fields edit one
+  draft, a changed field wears a dot, and a bar rises at the bottom of the
+  window with what changed, Discard and Save. Save calls `patchCreative` once
+  with only what changed (renaming is uniqueness-checked and the client
+  follows the new URL); Enter in the name saves too. A failed save keeps the
+  draft and the bar says why, with Save again. The draft and its diff are the
+  pure `lib/creative-draft.ts`. *Before that (2026-12, Ads list 4.8) every
+  field saved on its own ~400 ms after the last change, and notes and the
+  source link saved on blur through `updateCreativeNotes` /
+  `updateCreativeSourceLink`; the user asked for a Save they press, because
+  an edit made by accident was already written. Both actions were DELETED —
+  their audit names stay for history.* The old `/library/[name]/edit` page,
   `creative-edit-form.tsx`, and the `updateCreative` action were DELETED — don't
-  reintroduce them. Notes stay on their own inline editor (`updateCreativeNotes`
-  via NotesPanel); `patchCreative` never touches notes. Angle editing uses
+  reintroduce them. Angle editing uses
   `angle-multi-select.tsx` (a Popover dropdown), and the launch date uses a
   Calendar popover. It is called "Launch date" everywhere (2026-12; the
   creative page said "Publish date").

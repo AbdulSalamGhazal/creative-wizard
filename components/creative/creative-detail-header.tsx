@@ -3,13 +3,7 @@
 import { PlatformName } from "@/components/platform/platform-logo";
 import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import { useRouter } from "@/lib/brand-nav";
-import {
-  CalendarDays,
-  Check,
-  Loader2,
-  RotateCcw,
-  X,
-} from "lucide-react";
+import { CalendarDays, Check, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -42,6 +36,12 @@ import { StatusBadge } from "@/components/creative/status-badge";
 import { Explain, ExplainSign } from "@/components/explain/explain";
 import { STATUS_LABEL } from "@/lib/creative-status";
 import { SourceLinkControl } from "@/components/creative/source-link-control";
+import { NotesPanel } from "@/components/creative/notes-panel";
+import { DisabledReason } from "@/components/ui/disabled-reason";
+import { useExplainMode } from "@/components/explain/explain-mode";
+import { NOTES_MAX } from "@/lib/creative-fields";
+import { disarmBackGuard, leaveFreely } from "@/lib/unsaved-guard";
+import { changedLabels, diffCreativeDraft as diffDraft, type CreativeDraft as Draft } from "@/lib/creative-draft";
 import {
   patchCreative,
   setCreativeTermination,
@@ -66,7 +66,7 @@ import type {
 } from "@/lib/creative-status";
 import { useNavTransition } from "@/lib/nav-progress";
 
-type Type = CreativeDetail["type"];
+type Type = Draft["type"];
 
 const TYPE_LABEL: Record<Type, string> = {
   video: "Video",
@@ -87,48 +87,29 @@ function fmtISO(d: Date): string {
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
-function sameSet(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) return false;
-  const sb = new Set(b);
-  return a.every((x) => sb.has(x));
+/** The mark on a changed field's label: not saved yet. */
+function Unsaved({ on }: { on: boolean }) {
+  if (!on) return null;
+  return (
+    <span className="inline-flex items-center" title="Not saved yet">
+      <span aria-hidden className="size-1.5 rounded-full bg-warn" />
+      <span className="sr-only">Not saved yet</span>
+    </span>
+  );
 }
-
-type Draft = {
-  name: string;
-  productId: string;
-  type: Type;
-  thumbnailUrl: string | null;
-  launchDate: string | null;
-  priority: number | null;
-  stages: string[];
-  angles: string[];
-};
-
-/** What changed between the saved creative and the drafts — the next save. */
-function diffDraft(draft: Draft, saved: Draft): Partial<Draft> {
-  const out: Partial<Draft> = {};
-  if (draft.name !== saved.name) out.name = draft.name;
-  if (draft.productId !== saved.productId) out.productId = draft.productId;
-  if (draft.type !== saved.type) out.type = draft.type;
-  if (draft.thumbnailUrl !== saved.thumbnailUrl) out.thumbnailUrl = draft.thumbnailUrl;
-  if (draft.launchDate !== saved.launchDate) out.launchDate = draft.launchDate;
-  if (draft.priority !== saved.priority) out.priority = draft.priority;
-  if (!sameSet(draft.stages, saved.stages)) out.stages = draft.stages;
-  if (!sameSet(draft.angles, saved.angles)) out.angles = draft.angles;
-  return out;
-}
-
-/** A pick saves this long after the last change, so a run of chip clicks is one save. */
-const SAVE_DELAY_MS = 400;
 
 /**
- * The creative's details (2026-12, Ads list 4.7–4.8): one compact block — a
- * small thumbnail beside the name and a grid of fields — so the results get
- * the room. EVERY FIELD SAVES ON ITS OWN when the user finishes it: a pick
- * (product, type, date, priority, stage, angle, thumbnail) a moment after the
- * last change, the name on Enter or when it loses focus. There is no Save
- * button; a small line says Saving… / Saved, and a failed save keeps the
- * edit on screen with a Retry (the house rule: an editor keeps its input).
+ * The creative's details: one compact block — a small thumbnail beside the
+ * name and a grid of fields — so the results get the room.
+ *
+ * NOTHING SAVES BY ITSELF (2026-12-28, user decision; it replaced the
+ * per-field auto-save of 2026-12 "Ads list 4.8"). Every field — the picture,
+ * the source link and the notes too — edits ONE draft; a changed field wears
+ * a dot, and a bar rises at the bottom of the window with what changed,
+ * Discard and Save. Save is one `patchCreative` call carrying only what
+ * changed. A failed save keeps the draft on screen and says why. Leaving with
+ * a dirty draft asks first (`UnsavedChangesGuard`, strict): Keep editing /
+ * Discard / Save.
  */
 export function CreativeDetailHeader({
   creative,
@@ -136,7 +117,6 @@ export function CreativeDetailHeader({
   terminated,
   allAngles,
   products,
-  notes,
 }: {
   creative: CreativeDetail;
   /** Dynamic status (general + per-platform), computed by the page. */
@@ -145,19 +125,16 @@ export function CreativeDetailHeader({
   terminated: Platform[];
   allAngles: string[];
   products: Array<{ id: string; name: string }>;
-  /** The notes field, which saves on its own. */
-  notes?: React.ReactNode;
 }) {
   const router = useRouter();
   const canEdit = useCan("creative.edit");
-  const [isPending, startTransition] = useTransition();
+  const [isPending, setPending] = useState(false);
   // Navigations show the progress bar (W3-6).
   const [, startNav] = useNavTransition();
   const [dateOpen, setDateOpen] = useState(false);
 
   // Read-only viewers see the same layout with every control disabled (the
-  // server rejects a patch regardless — this is just UX). An editor keeps
-  // editing while a save is in flight: the next change rides the next save.
+  // server rejects a patch regardless — this is just UX).
   const locked = !canEdit;
   const fid = useId();
 
@@ -170,106 +147,113 @@ export function CreativeDetailHeader({
     priority: creative.priority,
     stages: creative.stages,
     angles: creative.angles,
+    notes: creative.notes ?? "",
+    sourceLink: creative.sourceLink,
   };
-  // The saved creative, and the drafts. `draft.name` is the COMMITTED name;
-  // the input's text is `nameInput` until Enter or blur commits it.
+  // The saved creative, and the draft. The name is typed into `nameInput`;
+  // the draft's name is that text, trimmed.
   const [saved, setSaved] = useState<Draft>(initial);
-  const [draft, setDraft] = useState<Draft>(initial);
+  const [fields, setFields] = useState<Draft>(initial);
   const [nameInput, setNameInput] = useState(creative.name);
-  const [failed, setFailed] = useState(false);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [savedOnce, setSavedOnce] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
-    setFailed(false);
-    setDraft((d) => ({ ...d, [key]: value }));
+    setFailure(null);
+    setFieldErrors((e) => (key in e ? { ...e, [key]: "" } : e));
+    setFields((d) => ({ ...d, [key]: value }));
   };
 
   const nameTrimmed = nameInput.trim();
-  const commitName = () => {
-    if (nameTrimmed === "") return; // the field says why; nothing saves
-    setNameInput(nameTrimmed);
-    if (nameTrimmed !== draft.name) {
-      setNameError(null);
-      set("name", nameTrimmed);
-    }
-  };
-
+  const nameEmpty = nameTrimmed === "";
+  // An emptied name is a change too (the bar shows, Save says why it can't).
+  const draft = useMemo<Draft>(() => ({ ...fields, name: nameTrimmed }), [fields, nameTrimmed]);
   const patch = useMemo(() => diffDraft(draft, saved), [draft, saved]);
-  const waiting = Object.keys(patch).length > 0;
-  const dirty = waiting || nameTrimmed !== draft.name;
+  const changed = useMemo(() => changedLabels(patch), [patch]);
+  const dirty = canEdit && changed.length > 0;
+  const notesTooLong = draft.notes.length > NOTES_MAX;
+  const blocked = nameEmpty
+    ? "The name can\u2019t be empty"
+    : notesTooLong
+      ? "The notes are too long"
+      : null;
 
-  // Save what changed, a moment after the last change — one save at a time.
-  useEffect(() => {
-    if (!canEdit || isPending || failed || !waiting) return;
-    const timer = setTimeout(() => {
-      const sent = patch;
-      startTransition(async () => {
-        const res = await safeAction(() => patchCreative({ id: creative.id, ...sent }));
-        if (!res.ok) {
-          // The edit stays on screen; Retry (or the next change) sends it again.
-          setFailed(true);
-          const fieldError = "fieldErrors" in res ? res.fieldErrors?.name : undefined;
-          if (fieldError) setNameError(fieldError);
-          toastActionFailure(fieldError ? { ...res, error: fieldError } : res, "Couldn't save");
-          return;
-        }
-        const newName = res.name ?? sent.name ?? saved.name;
-        setSaved((s) => ({ ...s, ...sent, name: sent.name !== undefined ? newName : s.name }));
-        setSavedOnce(true);
-        // The detail URL is keyed on the name — a rename follows it, once the
-        // router is done with the action (the action skips its revalidation
-        // for a rename; lib/router-queue.ts).
-        if (sent.name !== undefined && newName !== saved.name) {
-          await actionSettled();
-          startNav(() => router.replace(`/library/${encodeURIComponent(newName)}`));
-        }
-      });
-    }, SAVE_DELAY_MS);
-    return () => clearTimeout(timer);
-    // `saved` and `patch` move together; the effect re-runs when either does.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patch, isPending, failed, canEdit]);
+  /**
+   * Save the draft: ONE call with only what changed. Resolves true when it is
+   * saved. `follow: false` (the leave dialog) skips following a rename to its
+   * new URL — the person is going somewhere else.
+   */
+  const save = async ({ follow = true }: { follow?: boolean } = {}): Promise<boolean> => {
+    if (!dirty || isPending) return !dirty;
+    if (blocked) {
+      setFailure(blocked);
+      return false;
+    }
+    const sent = patch;
+    const before = saved;
+    setPending(true);
+    setFailure(null);
+    const res = await safeAction(() => patchCreative({ id: creative.id, ...sent }));
+    setPending(false);
+    if (!res.ok) {
+      // The draft stays on screen; the bar and the field say why.
+      const errors = ("fieldErrors" in res ? res.fieldErrors : undefined) ?? {};
+      setFieldErrors(errors);
+      const why = errors.name === "Already in use" ? "Another creative already has this name" : res.error;
+      setFailure(why ?? "Couldn\u2019t save");
+      toastActionFailure({ ...res, error: why ?? res.error }, "Couldn\u2019t save");
+      return false;
+    }
+    const newName = res.name ?? sent.name ?? before.name;
+    setSaved({ ...before, ...sent, name: sent.name !== undefined ? newName : before.name });
+    setFieldErrors({});
+    setNameInput((n) => n.trim());
+    toast.success("Saved");
+    // The detail URL is keyed on the name — a rename follows it, once the
+    // router is done with the action (the action skips its revalidation for a
+    // rename; lib/router-queue.ts) and the guard's Back entry is gone.
+    if (follow && sent.name !== undefined && newName !== before.name) {
+      await actionSettled();
+      await disarmBackGuard();
+      leaveFreely(() => startNav(() => router.replace(`/library/${encodeURIComponent(newName)}`)));
+    }
+    return true;
+  };
 
   const discard = () => {
-    setDraft(saved);
+    setFields(saved);
     setNameInput(saved.name);
-    setFailed(false);
-    setNameError(null);
+    setFailure(null);
+    setFieldErrors({});
   };
 
-  const saveState = !canEdit ? null : failed ? (
-    <span className="inline-flex items-center gap-1.5 text-[11px] text-neg">
-      Not saved
-      <button
-        type="button"
-        onClick={() => setFailed(false)}
-        className="inline-flex items-center gap-1 text-ink-2 hover:text-ink underline-offset-2 hover:underline"
-      >
-        <RotateCcw className="w-3 h-3" />
-        Retry
-      </button>
-    </span>
-  ) : isPending || waiting ? (
-    <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-2">
-      <Loader2 className="w-3 h-3 animate-spin" />
-      Saving…
-    </span>
-  ) : savedOnce ? (
-    <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-2" role="status">
-      <Check className="w-3 h-3" />
-      Saved
-    </span>
-  ) : null;
+  const nameError = nameEmpty ? "Name can\u2019t be empty." : fieldErrors.name || null;
 
   return (
     <div className={cn(panelClass(), "@container space-y-5")}>
-      {/* Leaving before a change reached the server asks first (the house guard). */}
+      {/* Leaving with unsaved changes asks first — links, ⌘K, Back (the house guard, strict). */}
       <UnsavedChangesGuard
-        dirty={canEdit && dirty}
+        strict
+        dirty={dirty}
         onDiscard={discard}
-        description="Your last edit to this creative has not been saved yet."
+        onSave={() => save({ follow: false })}
+        changes={changed}
+        description={
+          changed.length === 1
+            ? "This creative has 1 change that is not saved."
+            : `This creative has ${changed.length} changes that are not saved.`
+        }
       />
+      {dirty && (
+        <SaveBar
+          changed={changed}
+          failure={failure}
+          blocked={blocked}
+          pending={isPending}
+          onDiscard={discard}
+          onSave={() => void save()}
+        />
+      )}
 
       {/* Two columns by the BLOCK's width, not the viewport's: with the
           comment panel docked the page is narrow. A small thumbnail column so
@@ -283,15 +267,22 @@ export function CreativeDetailHeader({
             disabled={locked}
           />
           {canEdit && (
-            <p className="text-[10px] text-ink-2 px-0.5">
+            <p className="flex items-center gap-1.5 px-0.5 text-[10px] text-ink-2">
               Click or drag to {draft.thumbnailUrl ? "replace" : "add"}.
+              <Unsaved on={"thumbnailUrl" in patch} />
             </p>
           )}
-          <div className="pt-1">
+          <div className="flex items-start gap-1.5 pt-1">
             <SourceLinkControl
-              creativeId={creative.id}
-              initialLink={creative.sourceLink}
+              value={draft.sourceLink}
+              onChange={(v) => set("sourceLink", v)}
+              error={fieldErrors.sourceLink || null}
             />
+            {"sourceLink" in patch && (
+              <span className="flex h-8 items-center">
+                <Unsaved on />
+              </span>
+            )}
           </div>
         </div>
 
@@ -300,15 +291,13 @@ export function CreativeDetailHeader({
           <Field
             label="Creative name"
             htmlFor={`${fid}-name`}
+            tip={<Unsaved on={"name" in patch} />}
             aside={
-              <span className="inline-flex items-center gap-3">
-                {saveState}
-                <Explain k="ads.status" value={STATUS_LABEL[status.general]}>
-                  <StatusBadge status={status.general} />
-                </Explain>
-              </span>
+              <Explain k="ads.status" value={STATUS_LABEL[status.general]}>
+                <StatusBadge status={status.general} />
+              </Explain>
             }
-            error={nameTrimmed === "" ? "Name can\u2019t be empty." : nameError}
+            error={nameError}
           >
             {/* A textarea that grows, so a long name wraps and stays readable
                 on a phone; it holds one line of text (Enter commits). */}
@@ -318,16 +307,17 @@ export function CreativeDetailHeader({
               value={nameInput}
               onChange={(e) => {
                 setNameInput(e.target.value.replace(/[\r\n]+/g, " "));
-                setNameError(null);
+                setFailure(null);
+                setFieldErrors((errs) => (errs.name ? { ...errs, name: "" } : errs));
               }}
-              onBlur={commitName}
               onKeyDown={(e) => {
+                // One line of text: Enter saves the card, Escape puts the saved name back.
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  e.currentTarget.blur();
+                  void save();
                 }
                 if (e.key === "Escape") {
-                  setNameInput(draft.name);
+                  setNameInput(saved.name);
                   e.currentTarget.blur();
                 }
               }}
@@ -344,7 +334,7 @@ export function CreativeDetailHeader({
 
           {/* Product · Type · Launch date · Priority */}
           <div className="grid grid-cols-1 @[28rem]:grid-cols-2 @[56rem]:grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-6 gap-y-4">
-            <Field label="Product" htmlFor={`${fid}-product`}>
+            <Field label="Product" htmlFor={`${fid}-product`} tip={<Unsaved on={"productId" in patch} />}>
               <Select
                 value={draft.productId}
                 onValueChange={(v) => set("productId", v)}
@@ -363,7 +353,7 @@ export function CreativeDetailHeader({
               </Select>
             </Field>
 
-            <Field label="Type">
+            <Field label="Type" tip={<Unsaved on={"type" in patch} />}>
               <SegmentedControl
                 ariaLabel="Type"
                 value={draft.type}
@@ -377,7 +367,7 @@ export function CreativeDetailHeader({
             </Field>
 
             {/* Launch date — one name everywhere (2026-12) */}
-            <Field label="Launch date">
+            <Field label="Launch date" tip={<Unsaved on={"launchDate" in patch} />}>
               <div className="flex items-center gap-1.5">
                 <Popover open={dateOpen} onOpenChange={setDateOpen}>
                   <PopoverTrigger asChild>
@@ -426,7 +416,15 @@ export function CreativeDetailHeader({
 
             {/* Priority — the team's manual importance judgment (1–3, 3 =
              *  highest). NULL = unrated. Distinct from the computed "Rate". */}
-            <Field label="Priority" tip={<ExplainSign k="ads.priority" />}>
+            <Field
+              label="Priority"
+              tip={
+                <>
+                  <ExplainSign k="ads.priority" />
+                  <Unsaved on={"priority" in patch} />
+                </>
+              }
+            >
               <PriorityControl
                 value={draft.priority}
                 onChange={(v) => set("priority", v)}
@@ -441,7 +439,7 @@ export function CreativeDetailHeader({
             {/* Stage — the team's MANUAL declaration of where this creative
              *  sits in the funnel. Never derived from the campaign objective
              *  it runs under or from where it spends. */}
-            <Field label="Stage">
+            <Field label="Stage" tip={<Unsaved on={"stages" in patch} />}>
               <StagePicker
                 value={draft.stages}
                 onChange={(v) => set("stages", v)}
@@ -449,7 +447,7 @@ export function CreativeDetailHeader({
               />
             </Field>
 
-            <Field label="Angles">
+            <Field label="Angles" tip={<Unsaved on={"angles" in patch} />}>
               <AngleMultiSelect
                 value={draft.angles}
                 onChange={(v) => set("angles", v)}
@@ -459,7 +457,13 @@ export function CreativeDetailHeader({
             </Field>
           </div>
 
-          {notes}
+          <NotesPanel
+            value={draft.notes}
+            onChange={(v) => set("notes", v)}
+            canEdit={canEdit}
+            tip={<Unsaved on={"notes" in patch} />}
+            error={fieldErrors.notes || null}
+          />
         </div>
       </div>
 
@@ -469,6 +473,74 @@ export function CreativeDetailHeader({
         perPlatform={status.perPlatform}
         terminated={terminated}
       />
+    </div>
+  );
+}
+
+/**
+ * The save bar: rises at the bottom of the window while the draft differs
+ * from the saved creative and stays in view as the page scrolls. Sits where
+ * the explanation-mode strip sits, one step above it when both show.
+ */
+function SaveBar({
+  changed,
+  failure,
+  blocked,
+  pending,
+  onDiscard,
+  onSave,
+}: {
+  changed: string[];
+  /** Why the last save did not go through. */
+  failure: string | null;
+  /** Why the draft cannot be saved as it stands. */
+  blocked: string | null;
+  pending: boolean;
+  onDiscard: () => void;
+  onSave: () => void;
+}) {
+  const { on: explaining } = useExplainMode();
+  const count = changed.length === 1 ? "1 unsaved change" : `${changed.length} unsaved changes`;
+  return (
+    <div
+      data-screenshot-exclude
+      className={cn(
+        "pointer-events-none fixed inset-x-0 z-40 flex justify-center px-[var(--gutter)]",
+        explaining
+          ? "bottom-[calc(4rem+var(--tabbar,0px))]"
+          : "bottom-[calc(1rem+var(--tabbar,0px))]",
+      )}
+    >
+      <div
+        role="region"
+        aria-label="Unsaved changes"
+        className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-popover py-1.5 pr-1.5 pl-4 shadow-3"
+      >
+        <span className="flex min-w-0 flex-col">
+          <span
+            role="status"
+            className={cn(
+              "flex items-center gap-1.5 text-xs font-semibold",
+              failure ? "text-neg" : "text-ink",
+            )}
+          >
+            <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", failure ? "bg-neg" : "bg-warn")} />
+            <span className="tabular-nums">{failure ? "Not saved" : count}</span>
+          </span>
+          <span className="hidden truncate text-[11px] text-ink-2 sm:block">
+            {failure ?? changed.join(" · ")}
+          </span>
+        </span>
+        <Button type="button" size="sm" variant="ghost" onClick={onDiscard} disabled={pending}>
+          Discard
+        </Button>
+        <DisabledReason disabled={blocked !== null} reason={blocked ?? ""}>
+          <Button type="button" size="sm" onClick={onSave} disabled={pending || blocked !== null}>
+            {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+            {failure ? "Save again" : "Save"}
+          </Button>
+        </DisabledReason>
+      </div>
     </div>
   );
 }
