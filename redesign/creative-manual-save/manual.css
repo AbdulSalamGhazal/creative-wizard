@@ -1,0 +1,85 @@
+/* Only what the three manual-save mockups add on top of ../approach-c/c.css. */
+
+/* Mockup chrome: the switcher above the page, and notes about the mockup. Not part of the design. */
+.mockbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; margin: 4px 0 14px; border-radius: 16px; border: 1.5px dashed var(--line-2); font-size: 13px; }
+.mockbar .go { margin-left: auto; } .mockbar .seg { flex-wrap: wrap; border-radius: 16px; }
+.mocknote { border: 1.5px dashed var(--line-2); border-radius: 14px; padding: 10px 14px; font-size: 12.5px; color: var(--ink-2); background: var(--card); max-width: 520px; }
+.mocknote b { color: var(--ink); }
+
+/* The details card, as the page is built today. */
+.pagerrow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.det { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; }
+.det .media { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.det .media .field { width: 100%; } .det .media .input { overflow: hidden; } .det .media .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.det .thumb.xl { width: 180px; height: 224px; border-radius: 18px; }
+.det .body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.namein { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; padding: 0 0 6px; border-bottom: 1.5px solid var(--line-2); overflow-wrap: anywhere; }
+.namein.focus { border-color: var(--module); } .namein.err { border-color: var(--bad); }
+.ferr { color: var(--bad); font-size: 12.5px; font-weight: 700; }
+.f4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 24px; }
+.f2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; }
+.tagbox { flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
+.tagbox .pill.tag { height: 26px; }
+.prow { display: grid; grid-template-columns: 130px auto 1fr auto; gap: 12px; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 14px; background: var(--card-2); }
+.prows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wins { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.win { border-radius: 16px; background: var(--card-2); padding: 14px; } .win b.v { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stack20 { display: flex; flex-direction: column; gap: 20px; }
+
+/* A changed field: one dot on its label, in the "not yet" colour. */
+.chg { width: 7px; height: 7px; border-radius: 99px; background: var(--behind); flex: none; }
+.was { color: var(--ink-3); font-weight: 500; font-size: 12px; }
+
+/* A · the save bar. Sits at the bottom of the window while something is unsaved. */
+.savebar-wrap { position: sticky; bottom: 20px; z-index: 30; display: grid; place-items: center; margin-top: 20px; pointer-events: none; }
+.savebar { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px; border-radius: 99px; background: var(--ink); color: var(--card); box-shadow: var(--sh-3); max-width: 100%; }
+.savebar .what { display: flex; flex-direction: column; min-width: 0; }
+.savebar .what b { font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.savebar .what small { opacity: .7; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.savebar .btn { height: 36px; }
+.savebar .btn.ghost { background: color-mix(in srgb, var(--card) 16%, transparent); color: inherit; box-shadow: none; }
+.savebar .btn.primary { box-shadow: none; }
+.savebar.bad .chg { background: var(--bad); }
+.savebar.bad .what b { color: color-mix(in srgb, var(--bad) 55%, var(--card)); }
+
+/* B · Save in the card's own heading. */
+.dethead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+.dethead h3 { font-size: 17px; font-weight: 800; }
+.dethead .acts { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.reason { font-size: 12.5px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+
+/* C · read first, edit in a panel. */
+.rd dl { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); gap: 4px 32px; margin: 0; justify-content: start; }
+.rd dl .wide { grid-column: span 3; }
+.rd dt { font-size: 12.5px; font-weight: 700; color: var(--ink-2); } .rd dd { margin: 0 0 10px; font-weight: 700; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-height: 26px; }
+.rd .rname { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.rd .notes { border-radius: 12px; background: var(--card-2); padding: 10px 12px; }
+.with-sheet { padding-right: 476px; }
+.sheet .stackf { display: flex; flex-direction: column; gap: 14px; }
+.sheet-foot { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding: 14px 20px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.sheet-foot .reason { margin-right: auto; }
+.sheet .thumbrow { display: flex; gap: 12px; align-items: center; }
+
+.toastwrap { position: fixed; left: 0; right: 0; bottom: 96px; display: grid; place-items: center; z-index: 40; pointer-events: none; }
+.leave .foot-row { flex-wrap: wrap; } .leave .foot-row .keep { margin-right: auto; }
+.modal-center.col { align-content: center; gap: 14px; grid-auto-rows: max-content; }
+.leave ul { margin: 10px 0 0; padding: 0; list-style: none; display: flex; gap: 6px; flex-wrap: wrap; }
+
+@media (max-width: 1180px) { .with-sheet { padding-right: var(--gutter); } .sheet { position: fixed !important; width: 440px !important; margin: 0 !important; } }
+@media (max-width: 760px) {
+  .det { grid-template-columns: minmax(0, 1fr); } .det .media .field { width: 100%; } .det .media .input { overflow: hidden; } .det .media .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.det .thumb.xl { width: 132px; height: 164px; }
+  .namein, .rd .rname { font-size: 22px; }
+  .prows { grid-template-columns: minmax(0, 1fr); } .f4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .f4 > :first-child, .f4 > :nth-child(2) { grid-column: 1 / -1; }
+  .wins { grid-template-columns: 1fr 1fr; } .win b.v { font-size: 19px; }
+  .prow { grid-template-columns: 1fr auto auto; padding: 8px 12px; }
+  .rd dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; } .rd dl .wide { grid-column: 1 / -1; }
+  .savebar-wrap { bottom: 84px; } .savebar { padding-left: 14px; gap: 8px; } .savebar .what small { display: none; } .savebar .btn { padding: 0 12px; }
+  .dethead .acts { margin-left: 0; width: 100%; } .dethead .acts .btn { flex: 1; justify-content: center; }
+  .behind { display: none; }
+  .sheet { position: static !important; width: auto !important; margin-top: 8px !important; }
+  .sheet-foot .btn { flex: 1; justify-content: center; } .sheet-foot .reason { width: 100%; }
+  .mockbar .go { margin-left: 0; }
+  .toastwrap { bottom: 84px; }
+  .leave .foot-row .btn { flex: 1; justify-content: center; } .leave .foot-row .keep { flex-basis: 100%; order: 3; }
+}

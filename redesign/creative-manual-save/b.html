@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creative manual save — B · Save in the card</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../creative-manual-save/manual.css">
+<script src="c.js"></script>
+</head>
+<body data-page="05-creative" data-parent="03-library" data-title="OUD_UGC_unboxing_v3" data-entity="1">
+<main class="page" id="app"></main>
+<script src="../creative-manual-save/manual.js"></script>
+<script>
+/* B · Save in the card. The details card gets a heading row of its own with
+   Discard and Save in it, always there. Save is off until a field changes; the
+   row says how many changes wait. It scrolls away with the card. */
+const { I, step, dirty, failed, changed } = M;
+const headRow = `<div class="dethead"><h3>Details</h3>
+  ${failed ? C.chip("Not saved", "red") : dirty ? C.chip(`${changed.length} unsaved`, "amber") : step === "saved" ? `<span class="saved">${I("check", 13)} Saved</span>` : ""}
+  <div class="acts">${dirty ? "" : `<span class="reason hide-phone">${I("info", 14)} Nothing to save yet</span>`}
+  <a class="btn quiet ${dirty ? "" : "disabled"}" href="#">Discard</a><a class="btn primary ${dirty ? "" : "disabled"}" href="#">${I("check", 15)}Save</a></div></div>
+  ${failed ? `<div style="margin-bottom:16px">${C.callout("bad", "Not saved", "Another creative already has this name. Your edits are still here.")}</div>` : ""}`;
+app.innerHTML = `${M.chrome("B", "Save in the card")}${M.pager()}<div class="stack20">
+  <section class="card">${headRow}${M.fields({ mark: true })}${M.platforms()}</section>${M.results()}</div>
+  ${step === "leave" ? M.leave() : ""}`;
+C.shell();
+</script>
+</body>
+</html>

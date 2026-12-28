@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creative manual save — A · Save bar</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../creative-manual-save/manual.css">
+<script src="c.js"></script>
+</head>
+<body data-page="05-creative" data-parent="03-library" data-title="OUD_UGC_unboxing_v3" data-entity="1">
+<main class="page" id="app"></main>
+<script src="../creative-manual-save/manual.js"></script>
+<script>
+/* A · Save bar. The card stays exactly as it is today. The moment a field
+   changes, one bar rises at the bottom of the window and stays there while the
+   page scrolls: what changed, Discard, Save. No changes, no bar. */
+const { I, step, dirty, failed, changed } = M;
+const bar = !dirty ? "" : `<div class="savebar-wrap"><div class="savebar ${failed ? "bad" : ""}" role="status">
+  <span class="what"><b><i class="chg"></i>${failed ? "Not saved" : `${changed.length} unsaved changes`}</b><small>${failed ? "Another creative already has this name" : changed.join(" · ")}</small></span>
+  <a class="btn ghost" href="#">Discard</a><a class="btn primary" href="#">${I("check", 15)}${failed ? "Save again" : "Save"}</a></div></div>`;
+app.innerHTML = `${M.chrome("A", "Save bar")}${M.pager()}<div class="stack20">
+  <section class="card">${M.fields({ mark: true })}${M.platforms()}</section>${M.results()}</div>
+  ${bar}${step === "leave" ? M.leave() : ""}${step === "saved" ? M.toast("Saved") : ""}`;
+C.shell();
+</script>
+</body>
+</html>

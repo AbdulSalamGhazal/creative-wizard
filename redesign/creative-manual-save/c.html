@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creative manual save — C · Edit, then save</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../creative-manual-save/manual.css">
+<script src="c.js"></script>
+</head>
+<body data-page="05-creative" data-parent="03-library" data-title="OUD_UGC_unboxing_v3" data-entity="1">
+<main class="page" id="app"></main>
+<script src="../creative-manual-save/manual.js"></script>
+<script>
+/* C · Edit, then save. The page opens for reading: the details are plain
+   values, and a stray click changes nothing. Edit opens the fields in a side
+   panel (the whole screen on a phone) with Cancel and Save at its foot. */
+const { I, step, dirty, failed, changed, cur, c0 } = M;
+const editing = dirty;
+const read = `<section class="card rd"><div class="det"><div class="media">${C.thumb(c0, "xl")}<a class="btn sm quiet" href="#">${I("external", 14)} Source</a></div>
+  <div class="body"><div class="row between top g12 wrap"><div class="rname">${editing ? M.SAVED.name : cur.name}</div>
+    <div class="row g8">${C.status("active")}<a class="btn soft" href="#">${I("edit", 15)}Edit</a></div></div>
+  <dl><div><dt>Product</dt><dd>${cur.product}</dd></div><div><dt>Type</dt><dd>${I("video", 15)}Video</dd></div><div><dt>Launch date</dt><dd class="tn">${cur.launch}</dd></div><div><dt>Priority</dt><dd>${C.stars(editing ? 3 : cur.priority)}</dd></div>
+    <div><dt>Stage</dt><dd>${C.chip(cur.stage, "mod")}</dd></div><div class="wide"><dt>Angles</dt><dd>${(editing ? M.SAVED.angles : cur.angles).map((a) => C.chip(a)).join("")}</dd></div></dl>
+  <div><dt class="flabel" style="margin-bottom:6px">Notes</dt><div class="notes">${cur.notes}</div></div></div></div>${M.platforms()}</section>`;
+const sheet = `<aside class="sheet" aria-label="Edit creative">
+  <div class="sheet-head"><h3>Edit creative</h3>${failed ? C.chip("Not saved", "red") : C.chip(`${changed.length} unsaved`, "amber")}<button class="iconbtn flat sm" style="margin-left:auto" aria-label="Close">✕</button></div>
+  <div class="sheet-body">${failed ? `<div style="margin-bottom:14px">${C.callout("bad", "Not saved", "Another creative already has this name. Your edits are still here.")}</div>` : ""}${M.fields({ mark: true, stacked: true })}</div>
+  <div class="sheet-foot"><a class="btn quiet" href="#">Cancel</a><a class="btn primary" href="#">${I("check", 15)}Save</a></div></aside>`;
+app.innerHTML = `${M.chrome("C", "Edit, then save")}<div class="${editing ? "behind" : ""}">${M.pager()}<div class="stack20">${read}${M.results()}</div></div>
+  ${editing ? sheet : ""}${step === "leave" ? M.leave() : ""}${step === "saved" ? M.toast("Saved") : ""}`;
+if (editing) app.classList.add("with-sheet");
+C.shell();
+</script>
+</body>
+</html>

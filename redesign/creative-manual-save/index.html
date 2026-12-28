@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creative manual save — three approaches</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<style>
+  body::before { display: none; }
+  .wrap { max-width: 1760px; margin: 0 auto; padding: 24px 24px 60px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 22px; }
+  .ctl .seg { flex-wrap: wrap; border-radius: 16px; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .ap { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ap h2 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ap p { color: var(--ink-2); min-height: 84px; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); position: relative; }
+  .shot.desk { height: 620px; } .shot.desk iframe { width: 1440px; height: 2600px; border: 0; transform-origin: 0 0; }
+  .phones { display: flex; justify-content: center; }
+  .shot.phone { width: 375px; height: 640px; max-width: 100%; } .shot.phone iframe { width: 375px; height: 640px; border: 0; }
+  .cap { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  @media (max-width: 1100px) { .three { grid-template-columns: minmax(0, 1fr); } .ap p { min-height: 0; } }
+</style>
+</head>
+<body data-module="ads">
+<div class="wrap">
+  <h1>The creative page: save by hand</h1>
+  <p class="muted" style="margin-top:6px;max-width:860px">Today every field of a creative saves by itself. Here nothing saves until Save is pressed, and leaving with unsaved changes asks first: Discard or Save. The sample edit changes the name, the priority and the angles. Mockups only, invented creative.</p>
+  <div class="ctl">
+    <span class="seg" id="sp"><button data-v="clean">1 Nothing edited</button><button data-v="edited">2 Edited</button><button data-v="leave">3 Leaving</button><button data-v="failed">4 Save failed</button><button data-v="saved">5 Saved</button></span>
+    <span class="seg" id="th"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+  </div>
+  <div class="three">
+    <section class="ap"><h2><span class="chip mod">A</span> Save bar <span class="chip green">recommended</span></h2>
+      <p>The card stays as it is. When a field changes, a bar rises at the bottom of the window with what changed, Discard and Save, and it stays in view while the page scrolls. No changes, no bar.</p>
+      <a class="btn sm" data-open="a" target="_blank">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="a" title="A desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="a" title="A phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">B</span> Save in the card</h2>
+      <p>The details card gets a heading row with Discard and Save, always there, off until something changes. Nothing floats over the page, but the buttons scroll away with the card when you read the results.</p>
+      <a class="btn sm" data-open="b" target="_blank">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="b" title="B desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="b" title="B phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">C</span> Edit, then save</h2>
+      <p>The page opens for reading: plain values, so a stray click changes nothing. Edit opens every field in a side panel (the whole screen on a phone) with Cancel and Save. The biggest change to the page.</p>
+      <a class="btn sm" data-open="c" target="_blank">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="c" title="C desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="c" title="C phone"></iframe></div></div></section>
+  </div>
+</div>
+<script>
+const pick = { sp: "edited", th: document.documentElement.dataset.theme === "dark" ? "dark" : "light" };
+const url = (p, frame) => `${p}.html?step=${pick.sp}&theme=${pick.th}${frame ? "&frame=1" : ""}`;
+function paint() {
+  document.documentElement.dataset.theme = pick.th;
+  for (const id of ["sp", "th"]) document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle("on", b.dataset.v === pick[id]));
+  document.querySelectorAll("iframe").forEach((f) => { f.src = url(f.dataset.p, true); });
+  document.querySelectorAll("[data-open]").forEach((a) => { a.href = url(a.dataset.open); });
+  fit();
+}
+function fit() { document.querySelectorAll(".shot.desk").forEach((s) => { const k = s.clientWidth / 1440; const f = s.firstElementChild; f.style.transform = `scale(${k})`; f.style.height = (620 / k) + "px"; }); }
+for (const id of ["sp", "th"]) document.getElementById(id).addEventListener("click", (e) => { const v = e.target.closest("button")?.dataset.v; if (v) { pick[id] = v; paint(); } });
+addEventListener("resize", fit); paint();
+</script>
+</body>
+</html>
