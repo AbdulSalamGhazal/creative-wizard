@@ -363,6 +363,40 @@
   those who can open Pricing; a link the open version lacks falls back to the
   name). It moves a comparison, never the CML. Editing is `config.store`; the page is
   read-open. (Top products on Insights still rank SKUs.)
+- **The cost file: SKU, cost — and a cost can WAIT** (user decision
+  2026-12-28: "column 1 the SKU, column 2 the cost, and that's it. So even if
+  the product did not show at all through the connector, its value is still
+  stored"). Store → Products → **Upload costs** takes a two-column CSV or
+  Excel file through `csv/parse.ts`; ONE reader (`store/cost-file.ts`), checked
+  the moment the file is chosen, saved whole or not at all
+  (`previewCostFile` / `applyCostFile`, `config.store`, audited as
+  `store.cost_set` with `source: "cost file"`). A header row is optional (it
+  is one when a cell names the SKU column; the cost column is the one named
+  cost, else the one after the SKU); the parser keeps the first row apart, so a
+  file needs two rows. The decisions, all the user's:
+  - Every cost lands on **the SKU itself** (`product_key`), never the
+    product, replaces what was saved for that SKU and covers every order
+    (`replaceSkuCosts`, from `ALL_ORDERS_FROM`). A blank cost cell changes
+    nothing. The cost is **before VAT**, like every cost here.
+  - A row that restates the cost IN FORCE for the SKU (its own, else its
+    product's) is "same as saved" and writes nothing — so the downloaded list
+    (`costFileCsv`: every SKU with the cost in force) uploaded back unchanged
+    pins no SKU.
+  - A SKU the brand does not know (no order line, no product holds it) is
+    **not refused: its cost WAITS**. No table and no refill job — the row is
+    an ordinary SKU cost, and `lineUnitCost` finds it by the same text when
+    the SKU's first line is written. "Waiting" is only a READ
+    (`listWaitingCosts`: SKU costs whose key no line and no product carries),
+    shown as the grid's **Waiting** tab (edit in place, remove) and to the MCP
+    as `get_store.costs_waiting`.
+  - Codes: S070 no SKU column · S077 no cost column · S073 not an amount ·
+    S078 a cost with no SKU · S072 the same SKU twice with DIFFERENT costs
+    (the same cost twice is read once) · S079 (warning) an unknown SKU that
+    differs from a known one only by capitals or spaces: it waits, named.
+    S071 is never raised here. Matching is trim-then-exact.
+  - The five-column Products sheet stays beside it (it also moves SKUs
+    between products, which a waiting SKU cannot do — it still refuses an
+    unknown SKU, S071).
 - **Gross profit = product sales BEFORE VAT − product cost** (user decision:
   "the VAT isn't yours"; `store/vat.ts`, 15%). Shipping and COD fees are not
   in it. A line with no cost is never guessed: the order panel shows the cost
@@ -826,3 +860,18 @@ editable from the store product's side and only by revenue; the user asked to
 see it from the ads side and to have both ways ("by revenue or by percentage
 entered manually"). A product inside a bundle still counts for all its
 orders. Migration `store_product_naming_and_ad_shares` (additive).
+
+### The cost file, and costs that wait (2026-12-28)
+
+Typing a cost per product was "a headache", and
+the Products sheet refused every SKU that had not sold yet (S071), so costs
+for a new product could not go in ahead of its launch. Three mockups
+(`redesign/cost-upload/`: inside Products · a flat cost list · uploads with
+a receipt and undo); the user picked the first and took all ten
+recommendations as put. The finding that shaped the build: a SKU's own cost
+was already keyed by plain text with no foreign key, so a cost for a SKU
+nobody ordered is picked up by `lineUnitCost` on its own — the feature
+needed a reader that stops refusing, and a list of what is still waiting,
+not a new table. The shared parser keeps the first row as a header, so a
+one-row file with no header is refused in its own words rather than as
+"no data rows".

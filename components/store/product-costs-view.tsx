@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,6 +28,7 @@ import { TABLE_FRAME, TABLE_HEADING } from "@/components/ui/table-columns-contro
 import { Textarea } from "@/components/ui/textarea";
 import { StoreHeading } from "@/components/store/store-card";
 import { Dropzone } from "@/components/upload/dropzone";
+import { CostUploadSheet } from "@/components/store/cost-upload-sheet";
 import { int, sarBare, usd0 } from "@/lib/format";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
@@ -45,8 +47,9 @@ import {
   setStoreProductPlanProduct,
   type SheetPreview,
 } from "@/app/actions/store-costs";
-import type { AdSourceRow, StoreProductList, StoreProductRow, StoreSkuRow } from "@/db/queries/store-costs";
+import type { AdSourceRow, StoreProductList, StoreProductRow, StoreSkuRow, WaitingCostRow } from "@/db/queries/store-costs";
 import { productSheetCsv } from "@/store/product-sheet";
+import { costFileCsv } from "@/store/cost-file";
 
 /**
  * Store → Products (2026-12-04, user: "a good idea but a very bad interface"):
@@ -62,7 +65,7 @@ import { productSheetCsv } from "@/store/product-sheet";
 
 /** A Pricing product; `storeProductId` = the Store product Pricing picked it from. */
 type PlanProduct = { id: string; name: string; storeProductId: string | null };
-type Show = "all" | "nocost" | "new" | "unassigned";
+type Show = "all" | "nocost" | "new" | "unassigned" | "waiting";
 type Target = { productId: string } | { sku: string };
 type MoveTo = { productId: string } | { newName: string } | null;
 
@@ -71,12 +74,15 @@ const UNASSIGN = "__none__";
 
 export function ProductCostsView({
   list,
+  waiting,
   adSources,
   planProducts,
   today,
   canEdit,
 }: {
   list: StoreProductList;
+  /** Costs saved for SKUs nobody ordered yet (the cost file, 2026-12-28). */
+  waiting: WaitingCostRow[];
   adSources: AdSourceRow[];
   /** The brand's Pricing products ("Plan product"); null when the viewer can't open Pricing. */
   planProducts: PlanProduct[] | null;
@@ -85,7 +91,10 @@ export function ProductCostsView({
 }) {
   const [adsFor, setAdsFor] = useState<StoreProductRow | null>(null);
   const [query, setQuery] = useState("");
-  const [show, setShow] = useState<Show>("all");
+  const [picker, setShow] = useState<Show>("all");
+  // The Waiting tab goes when its last cost applies or is removed.
+  const show: Show = picker === "waiting" && waiting.length === 0 ? "all" : picker;
+  const [costsOpen, setCostsOpen] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -97,7 +106,7 @@ export function ProductCostsView({
   const products = useMemo(
     () =>
       list.products.filter((p) => {
-        if (show === "unassigned") return false;
+        if (show === "unassigned" || show === "waiting") return false;
         if (show === "nocost" && p.uncostedSkus === 0) return false;
         if (show === "new" && p.newSkus === 0) return false;
         return !needle || p.name.toLowerCase().includes(needle) || p.skus.some(skuHit);
@@ -187,6 +196,34 @@ export function ProductCostsView({
     URL.revokeObjectURL(url);
   };
 
+  const waitingShown = waiting.filter((w) => !needle || w.sku.toLowerCase().includes(needle));
+  // The cost file's own shape, filled in: every SKU with the cost in force for it today.
+  const downloadCosts = () => {
+    const out = [
+      ...list.products.flatMap((p) => p.skus.map((s) => ({ sku: s.sku, cost: s.ownCost ?? p.currentCost }))),
+      ...list.unassigned.map((s) => ({ sku: s.sku, cost: s.ownCost })),
+      ...waiting.map((w) => ({ sku: w.sku, cost: w.unitCost })),
+    ];
+    const blob = new Blob([costFileCsv(out)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `costs-${today}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  // A column pasted into a waiting cost fills the waiting costs below it.
+  const pasteWaiting = (from: Target, values: string[]) => {
+    const i = waitingShown.findIndex((w) => "sku" in from && w.sku === from.sku);
+    if (i < 0) return;
+    const items = values.slice(0, waitingShown.length - i).flatMap((raw, k) => {
+      const v = raw.replace(/,/g, "").replace(/\s*(sar|ر\.?س\.?)$/i, "").trim();
+      return /^\d{1,9}(\.\d{1,2})?$/.test(v) ? [{ target: { sku: waitingShown[i + k]!.sku }, unitCost: v }] : [];
+    });
+    if (items.length === 0) return toast.error("Nothing to paste: copy a column of costs, like 84 or 84.50");
+    saveCosts(items);
+  };
+
   const pickedList = [...picked];
   const empty = products.length === 0 && unassigned.length === 0;
 
@@ -213,6 +250,7 @@ export function ProductCostsView({
             { value: "nocost", label: `No cost ${counts.nocost}` },
             ...(counts.new > 0 ? [{ value: "new" as const, label: `New ${counts.new}` }] : []),
             ...(counts.unassigned > 0 ? [{ value: "unassigned" as const, label: `Unassigned ${counts.unassigned}` }] : []),
+            ...(waiting.length > 0 ? [{ value: "waiting" as const, label: `Waiting ${waiting.length}` }] : []),
           ]}
         />
       <Button
@@ -221,10 +259,17 @@ export function ProductCostsView({
           size="sm"
           onClick={() => setExpanded(allOpen ? new Set() : new Set(products.map((p) => p.id)))}
           disabled={products.length === 0}
+          className={cn(show === "waiting" && "hidden")}
         >
         {allOpen ? "Collapse all" : "Show SKUs"}
       </Button>
       <div className="ml-auto flex items-center gap-2">
+        {canEdit && (
+          <Button type="button" variant="outline" size="sm" onClick={() => setCostsOpen(true)}>
+            <Upload className="size-3.5" />
+            Upload costs
+          </Button>
+        )}
         {canEdit && (
           <Button type="button" size="sm" onClick={() => setCreating(true)}>
             <Plus className="size-3.5" />
@@ -272,13 +317,90 @@ export function ProductCostsView({
         </div>
       )}
 
-      {empty ? (
+      {show === "waiting" ? (
+        <div className={cn(TABLE_FRAME, "isolate")}>
+          <div className={TABLE_HEADING}>{heading}</div>
+          {waitingShown.length === 0 ? (
+            <EmptyState size="lg" title="Nothing matches" hint="Try another SKU." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full table-fixed border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-line text-left text-xs text-ink-2">
+                    <th className="py-2 pr-3 pl-3 font-normal">
+                      <span className="flex items-center gap-1.5">
+                        SKU waiting for its first order
+                        <InfoTip label="What a waiting cost is">
+                          No order carries these SKUs yet. Each cost applies by itself when its SKU first sells, and then leaves this list.
+                        </InfoTip>
+                      </span>
+                    </th>
+                    <th className="w-32 py-2 pr-3 text-right font-normal">Unit cost (SAR)</th>
+                    <th className="hidden w-28 py-2 pr-3 text-right font-normal @lg/main:table-cell">Saved</th>
+                    <th className="w-10 py-2 pr-2" aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {waitingShown.map((w) => (
+                    <tr key={w.sku} className="border-b border-line">
+                      <td className="py-1.5 pr-3 pl-3">
+                        <bdi className="block truncate font-mono text-xs">{w.sku}</bdi>
+                      </td>
+                      <td className="py-1.5 pr-3 text-right">
+                        <CostCell
+                          target={{ sku: w.sku }}
+                          value={w.unitCost}
+                          label={`Waiting unit cost of ${w.sku}`}
+                          warn={false}
+                          canEdit={canEdit}
+                          onSave={(v) => saveCosts([{ target: { sku: w.sku }, unitCost: v }])}
+                          onPasteColumn={pasteWaiting}
+                        />
+                      </td>
+                      <td className="hidden py-1.5 pr-3 text-right tabular-nums text-ink-2 @lg/main:table-cell">{w.since.slice(0, 10)}</td>
+                      <td className="py-1.5 pr-2 text-right">
+                        {canEdit && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={pending}
+                            onClick={() => saveCosts([{ target: { sku: w.sku }, unitCost: null }], () => toast.success(`Removed the waiting cost of ${w.sku}`))}
+                            aria-label={`Remove the waiting cost of ${w.sku}`}
+                            title="Remove this waiting cost"
+                          >
+                            <X />
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : empty ? (
         <div className={cn(TABLE_FRAME, "[&_[data-slot=empty-state]]:shadow-none")}>
           <div className={TABLE_HEADING}>{heading}</div>
           <EmptyState
           size="lg"
           title={needle || show !== "all" ? "Nothing matches" : "No products yet"}
-          hint={needle || show !== "all" ? "Try another name, SKU or filter." : "Products appear here once Salla orders with products arrive."}
+          hint={
+            needle || show !== "all"
+              ? "Try another name, SKU or filter."
+              : canEdit
+                ? "Products appear here once Salla orders with products arrive. Costs can go in before that: each one waits for its SKU."
+                : "Products appear here once Salla orders with products arrive."
+          }
+          action={
+            canEdit && !needle && show === "all" ? (
+              <Button type="button" size="sm" onClick={() => setCostsOpen(true)}>
+                <Upload className="size-3.5" />
+                Upload costs
+              </Button>
+            ) : undefined
+          }
         />
         </div>
       ) : (
@@ -403,7 +525,7 @@ export function ProductCostsView({
           </div>
         </div>
       )}
-      {canEdit && (
+      {canEdit && show !== "waiting" && (
         <p className="px-1 text-xs text-ink-2">
           Type a cost and press Enter. It applies to every order. Paste a column of costs from a spreadsheet into a cell to fill the cells below it.
         </p>
@@ -412,6 +534,15 @@ export function ProductCostsView({
       {adsFor && <AdsSheet product={adsFor} sources={adSources} products={list.products} canEdit={canEdit} onClose={() => setAdsFor(null)} />}
       {canEdit && <BulkSheet open={bulkOpen} onClose={() => setBulkOpen(false)} onTemplate={downloadTemplate} />}
       {canEdit && <NewProductSheet open={creating} onClose={() => setCreating(false)} />}
+      {canEdit && (
+        <CostUploadSheet
+          open={costsOpen}
+          onClose={() => setCostsOpen(false)}
+          onDownload={downloadCosts}
+          // A file that only waits has changed nothing in the grid: show where its costs went.
+          onSaved={({ applied, waiting: kept }) => applied === 0 && kept > 0 && setShow("waiting")}
+        />
+      )}
     </div>
   );
 }

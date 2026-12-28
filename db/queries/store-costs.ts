@@ -316,6 +316,69 @@ export async function replaceStoreCost(exec: Exec, acct: string, target: CostTar
   await upsertStoreProductCost(exec, { accountId: acct, target, unitCost, effectiveFrom: ALL_ORDERS_FROM, userId });
 }
 
+/**
+ * The cost file (2026-12-28): many SKUs' own costs in one go. Each REPLACES
+ * that SKU's history and is stored from `ALL_ORDERS_FROM`, exactly like a
+ * typed cost — batched, so a 2,000-row file is a handful of statements.
+ */
+export async function replaceSkuCosts(
+  exec: Exec,
+  acct: string,
+  entries: readonly { sku: string; unitCost: string }[],
+  userId: string,
+): Promise<void> {
+  const CHUNK = 500;
+  for (let i = 0; i < entries.length; i += CHUNK) {
+    const part = entries.slice(i, i + CHUNK);
+    await exec
+      .delete(storeProductCosts)
+      .where(and(eq(storeProductCosts.accountId, acct), inArray(storeProductCosts.productKey, part.map((e) => e.sku))));
+    await exec.insert(storeProductCosts).values(
+      part.map((e) => ({ accountId: acct, productKey: e.sku, unitCostSar: e.unitCost, effectiveFrom: ALL_ORDERS_FROM, createdByUserId: userId })),
+    );
+  }
+}
+
+/** A cost saved for a SKU nobody ordered yet. */
+export interface WaitingCostRow {
+  sku: string;
+  unitCost: number;
+  /** When it was saved (ISO timestamp). */
+  since: string;
+}
+
+/**
+ * WAITING costs (2026-12-28): a SKU's own cost whose SKU no order line
+ * carries and no product holds. Nothing "refills" them — `lineUnitCost` looks
+ * a line's cost up by this same text, so the cost is in force the moment the
+ * SKU's first line is written, and the row simply leaves this list. One row
+ * per SKU (the cost in force today). The two NOT EXISTS probe
+ * `store_order_items_account_sku_idx` (a key is the SKU, or the name when the
+ * SKU is NULL) and `store_product_skus_account_sku_idx`.
+ */
+export async function listWaitingCosts(today: string, account?: string): Promise<WaitingCostRow[]> {
+  const acct = account ?? (await getActiveAccountId());
+  const rows = await db
+    .selectDistinctOn([storeProductCosts.productKey], {
+      sku: sql<string>`${storeProductCosts.productKey}`,
+      unitCost: storeProductCosts.unitCostSar,
+      since: storeProductCosts.createdAt,
+    })
+    .from(storeProductCosts)
+    .where(
+      and(
+        eq(storeProductCosts.accountId, acct),
+        isNotNull(storeProductCosts.productKey),
+        sql`${storeProductCosts.effectiveFrom} <= ${today}`,
+        sql`NOT EXISTS (SELECT 1 FROM ${storeOrderItems} WHERE ${storeOrderItems.accountId} = ${storeProductCosts.accountId} AND ${storeOrderItems.sku} = ${storeProductCosts.productKey})`,
+        sql`NOT EXISTS (SELECT 1 FROM ${storeOrderItems} WHERE ${storeOrderItems.accountId} = ${storeProductCosts.accountId} AND ${storeOrderItems.sku} IS NULL AND ${storeOrderItems.name} = ${storeProductCosts.productKey})`,
+        sql`NOT EXISTS (SELECT 1 FROM ${storeProductSkus} WHERE ${storeProductSkus.accountId} = ${storeProductCosts.accountId} AND ${storeProductSkus.sku} = ${storeProductCosts.productKey})`,
+      ),
+    )
+    .orderBy(storeProductCosts.productKey, desc(storeProductCosts.effectiveFrom));
+  return rows.map((r) => ({ sku: r.sku, unitCost: Number(r.unitCost), since: r.since.toISOString() }));
+}
+
 /** The brand's product by id, or null (tenancy rule 4: re-validate a caller's id). */
 export async function storeProductInAccount(exec: Exec, acct: string, id: string): Promise<{ id: string; name: string } | null> {
   const [row] = await exec
@@ -668,6 +731,14 @@ export async function libraryProductsInAccount(acct: string, ids: readonly strin
     .from(libraryProducts)
     .where(and(eq(libraryProducts.accountId, acct), inArray(libraryProducts.id, [...ids])));
   return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** Every SKU the brand KNOWS: on an order line, or held by a product (the cost file: these apply now, the rest wait). */
+export async function brandKnownSkus(acct: string): Promise<Set<string>> {
+  const held = await db.select({ sku: storeProductSkus.sku }).from(storeProductSkus).where(eq(storeProductSkus.accountId, acct));
+  const known = await brandSkuKeys(acct);
+  for (const h of held) known.add(h.sku);
+  return known;
 }
 
 /** Every SKU key the brand's lines carry (for validating an import). */

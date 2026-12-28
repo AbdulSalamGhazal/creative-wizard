@@ -2,8 +2,8 @@
  * Store-order upload error catalog — the SECOND catalog in the app (the ads
  * pipeline has its own in `csv/errors.ts`). Codes are S-prefixed and grouped by
  * band: S00x file integrity, S01x header mapping, S02x-S04x per-field, S05x
- * duplicates/already-imported, S06x info, S07x the Products sheet (Store →
- * Product costs, pasted or uploaded). Same structure as the ads taxonomy
+ * duplicates/already-imported, S06x info, S07x the Products sheet and the cost
+ * file (Store → Products, pasted or uploaded). Same structure as the ads taxonomy
  * (code → severity, fully-rendered message per site) but a distinct namespace.
  */
 
@@ -33,6 +33,11 @@ export const storeErrorCodes = {
   // S074 retired 2026-12-04: the sheet has no date (a cost covers every order)
   S075: "ERROR", // one product given two different costs
   S076: "ERROR", // a product cost on a SKU with no product
+  // The cost file (two columns: SKU, cost — 2026-12-28). It reuses S070, S072
+  // and S073; an unknown SKU is NOT S071 there: its cost waits for the SKU.
+  S077: "FATAL", // no cost column
+  S078: "ERROR", // a cost with no SKU beside it
+  S079: "WARNING", // an unknown SKU that differs from a known one only by capitals or spaces: it waits
 } as const;
 
 export type StoreErrorCode = keyof typeof storeErrorCodes;

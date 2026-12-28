@@ -25,16 +25,19 @@ import {
 } from "@/validators/store";
 import {
   attachSkus,
+  brandKnownSkus,
   brandSkuKeys,
   confirmSkus,
   deleteEmptyStoreProduct,
   detachSkus,
   ensureStoreProduct,
   listStoreProducts,
+  listWaitingCosts,
   mergeStoreProducts,
   renameStoreProduct,
   storeProductInAccount,
   libraryProductsInAccount,
+  replaceSkuCosts,
   replaceStoreCost,
   setAdLinks,
   setAdSharing,
@@ -43,9 +46,10 @@ import {
   type StoreProductList,
 } from "@/db/queries/store-costs";
 import { readProductSheet, type SheetChanges } from "@/store/product-sheet";
+import { looseSku, readCostFile } from "@/store/cost-file";
 import { brandPricingProducts } from "@/db/queries/price-structure";
 import { libraryProductOf } from "@/db/queries/products";
-import type { StoreValidationError } from "@/store/errors";
+import { err as storeErr, type StoreValidationError } from "@/store/errors";
 
 /**
  * Store → Products: the brand's products (2026-12-02) and their costs —
@@ -464,5 +468,158 @@ export async function applyProductSheet(input: unknown): Promise<StoreCostResult
     return { ok: true, applied: lines.length };
   } catch (err) {
     return { ok: false, error: actionError(err, "store_products") };
+  }
+}
+
+// ── The cost file: two columns (SKU, cost) → preview → save ───────────────
+
+/** One row the cost file would write. */
+export interface CostFileLine {
+  row: number;
+  sku: string;
+  /** The cost in the file, two decimals. */
+  cost: string;
+  /** What the SKU costs today (its own, else its product's; a waiting cost for a waiting SKU), or null. */
+  was: number | null;
+  /** The product holding the SKU, or null (unassigned, or not sold yet). */
+  product: string | null;
+}
+
+export interface CostFilePreview {
+  ok: boolean;
+  error?: string;
+  /** Data rows read. */
+  rows: number;
+  /** SKUs the brand knows: the cost is in force as soon as it is saved. */
+  apply: CostFileLine[];
+  /** SKUs no order carries yet: the cost is kept and applies with the first order. */
+  wait: CostFileLine[];
+  /** Rows that restate today's cost. */
+  same: number;
+  /** Rows whose cost cell is empty: they change nothing. */
+  blank: number;
+  errors: StoreValidationError[];
+  warnings: StoreValidationError[];
+  /** What the file reader had to say (a workbook with several sheets). */
+  notices: string[];
+  canApply: boolean;
+}
+
+const NO_PREVIEW = { rows: 0, apply: [], wait: [], same: 0, blank: 0, errors: [], warnings: [], notices: [], canApply: false } satisfies Omit<CostFilePreview, "ok">;
+
+type CostTable = { ok: true; table: string[][]; fileRows: number[]; notices: string[] };
+
+/**
+ * The uploaded cost file as rows of strings, through the ONE conversion layer.
+ * That layer keeps the first row apart as a header, so a file needs two rows:
+ * a lone cost with no header row is told so in its own words.
+ */
+async function costTable(input: unknown): Promise<CostTable | { ok: false; error: string }> {
+  const file = input instanceof FormData ? input.get("file") : null;
+  if (!(file instanceof File)) return { ok: false, error: "No file received." };
+  if (file.size > MAX_FILE_BYTES) return { ok: false, error: FILE_TOO_LARGE_MESSAGE };
+  const content = await file.arrayBuffer();
+  const parsed = parseFile({ content, fileName: file.name, byteLength: content.byteLength });
+  if (!parsed.ok) {
+    const lone = parsed.error.code === "E003" && content.byteLength > 0;
+    return { ok: false, error: lone ? "The file has one row or none. Put sku and cost in the first row, then one row per SKU." : parsed.error.message };
+  }
+  return { ok: true, table: [parsed.header, ...parsed.rows], fileRows: [1, ...parsed.rowNumbers], notices: parsed.warnings.map((w) => w.message) };
+}
+
+/**
+ * Sort the file's costs against the brand: a known SKU applies now, an
+ * unknown one waits (never refused — the user's point), a row that restates
+ * today's cost is dropped. "Today's cost" is the cost in force for the SKU —
+ * its own, else its product's — so a downloaded list uploaded back unchanged
+ * writes nothing. Every write is the SKU's OWN cost (user decision).
+ */
+async function planCostFile(acct: string, file: CostTable): Promise<Omit<CostFilePreview, "ok" | "notices">> {
+  const today = todayIso();
+  const { costs, rows, blank, errors } = readCostFile(file.table, file.fileRows);
+  const known = await brandKnownSkus(acct);
+  const list = await listStoreProducts(today);
+  const waiting = new Map((await listWaitingCosts(today, acct)).map((w) => [w.sku, w.unitCost]));
+  const now = new Map<string, { cost: number | null; product: string | null }>();
+  for (const p of list.products) for (const s of p.skus) now.set(s.sku, { cost: s.ownCost ?? p.currentCost, product: p.name });
+  for (const s of list.unassigned) now.set(s.sku, { cost: s.ownCost, product: null });
+  const looksLike = new Map<string, string>();
+  for (const k of known) if (!looksLike.has(looseSku(k))) looksLike.set(looseSku(k), k);
+
+  const apply: CostFileLine[] = [];
+  const wait: CostFileLine[] = [];
+  const warnings: StoreValidationError[] = [];
+  let same = 0;
+  for (const [sku, c] of costs) {
+    const isKnown = known.has(sku);
+    const cur = isKnown ? (now.get(sku) ?? { cost: null, product: null }) : { cost: waiting.get(sku) ?? null, product: null };
+    if (cur.cost !== null && cur.cost.toFixed(2) === c.cost) {
+      same += 1;
+      continue;
+    }
+    (isKnown ? apply : wait).push({ row: c.row, sku, cost: c.cost, was: cur.cost, product: cur.product });
+    const twin = isKnown ? undefined : looksLike.get(looseSku(sku));
+    if (twin) {
+      warnings.push(
+        storeErr("S079", `Row ${c.row}: “${isolate(sku)}” looks like “${isolate(twin)}” but is not the same SKU, so its cost will wait. Fix the spelling if they are one.`, {
+          row: c.row,
+          field: "sku",
+          value: sku,
+        }),
+      );
+    }
+  }
+  return { rows, apply, wait, same, blank, errors, warnings, canApply: errors.length === 0 && apply.length + wait.length > 0 };
+}
+
+/** Check an uploaded cost file (FormData `file`). Writes nothing. */
+export async function previewCostFile(input: unknown): Promise<CostFilePreview> {
+  try {
+    await requirePermission("config.store");
+    const t = await costTable(input);
+    if (!t.ok) return { ok: false, error: t.error, ...NO_PREVIEW };
+    const acct = await getActiveAccountId();
+    return { ok: true, notices: t.notices, ...(await planCostFile(acct, t)) };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "store_cost"), ...NO_PREVIEW };
+  }
+}
+
+/** Save the cost file: read and checked again here, then every cost in one transaction — or none. */
+export async function applyCostFile(input: unknown): Promise<StoreCostResult & { applied?: number; waiting?: number }> {
+  try {
+    const me = await requirePermission("config.store");
+    const t = await costTable(input);
+    if (!t.ok) return { ok: false, error: t.error };
+    const acct = await getActiveAccountId();
+    const plan = await planCostFile(acct, t);
+    if (plan.errors.length > 0) return { ok: false, error: `${plan.errors.length} ${plan.errors.length === 1 ? "row needs" : "rows need"} fixing first.` };
+    const lines = [...plan.apply, ...plan.wait];
+    if (lines.length === 0) return { ok: true, applied: 0, waiting: 0 };
+    await db.transaction(async (tx) => {
+      await replaceSkuCosts(
+        tx,
+        acct,
+        lines.map((l) => ({ sku: l.sku, unitCost: l.cost })),
+        me.id,
+      );
+    });
+    revalidateSafe();
+    await logAudit({
+      action: AUDIT_ACTIONS.STORE_COST_SET,
+      entityType: "store",
+      actorUserId: me.id,
+      meta: {
+        source: "cost file",
+        count: lines.length,
+        applied: plan.apply.length,
+        waiting: plan.wait.length,
+        scope: "all orders",
+        changes: lines.slice(0, 50).map((l) => `${l.sku}: ${l.cost}`),
+      },
+    });
+    return { ok: true, applied: plan.apply.length, waiting: plan.wait.length };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "store_cost") };
   }
 }
