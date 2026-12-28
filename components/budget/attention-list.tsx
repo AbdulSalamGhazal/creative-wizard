@@ -53,7 +53,7 @@ export function AttentionList({
         </h2>
         <span className="text-xs tabular-nums text-ink-2">{items.length}</span>
         <InfoTip label="About this list">
-          Platforms more than 15% off their pace, a projected overshoot the reserve can&rsquo;t
+          Platforms 15% or more off their pace, a projected overshoot the reserve can&rsquo;t
           cover, spend with no plan, and platforms whose uploads trail the rest. Each platform is
           judged through its own last uploaded day.
         </InfoTip>

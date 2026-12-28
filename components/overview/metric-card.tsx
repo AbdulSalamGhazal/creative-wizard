@@ -153,7 +153,7 @@ export function MetricCard({
   /** A small line drawn beside the figure; a narrow tile drops it. */
   trend?: ReactNode;
   /** Put the delta under the figure, with these words after it ("vs previous 7 days"). */
-  deltaBelow?: string;
+  deltaBelow?: ReactNode;
   /** The page the figure comes from: a link at the foot of the tile. */
   door?: { href: string; label: string };
   /**

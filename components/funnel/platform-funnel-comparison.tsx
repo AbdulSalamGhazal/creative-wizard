@@ -315,9 +315,9 @@ export function PlatformFunnelComparison({
             <div className="flex flex-col items-end gap-1" title={rate.hint}>
               <span
                 className={cn(isBest ? "font-semibold text-pos" : "text-ink")}
-                title={isBest ? `Best ${rate.label} across platforms` : undefined}
               >
                 {rate.fmt(v)}
+                {isBest && <span className="sr-only">, best across platforms</span>}
               </span>
               <span className="block h-1 w-14 overflow-hidden rounded-sm bg-surface-2">
                 <span

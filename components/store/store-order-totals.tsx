@@ -37,6 +37,15 @@ export function StoreOrderTotals({
       <MetricCard
         label="Average order"
         value={empty ? "—" : sar0(average)}
+        explain={{
+          k: "store.averageOrder",
+          steps: empty
+            ? undefined
+            : [
+                { label: "Revenue", value: sar0(revenue) },
+                { label: "Orders", value: int(orders) },
+              ],
+        }}
         icon={Receipt}
         hideBreakdown
       />

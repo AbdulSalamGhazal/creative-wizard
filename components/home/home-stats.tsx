@@ -55,6 +55,7 @@ export function HomeStatsTiles({ stats, net, range, links }: HomeStatsProps) {
       tile({
         label: "Orders",
         value: int(o.now),
+        explain: { k: "home.orders" },
         empty: o.now === null,
         ...vs(o.now, o.before, int),
         caption:
@@ -85,6 +86,7 @@ export function HomeStatsTiles({ stats, net, range, links }: HomeStatsProps) {
       tile({
         label: "Average order",
         value: sar0(average.now),
+        explain: { k: "home.averageOrder" },
         empty: average.now === null,
         ...vs(average.now, average.before, sar0),
         door: door(links.store),
@@ -127,7 +129,7 @@ export function HomeStatsTiles({ stats, net, range, links }: HomeStatsProps) {
       tile({
         label: "Delivery rate",
         value: pct1(delivery.now),
-        valueTitle: "Delivered ÷ (delivered + cancelled + returned + on the way)",
+        explain: { k: "home.deliveryRate" },
         empty: delivery.now === null,
         caption: delivery.now === null ? "no order has a status in these dates" : before(delivery.before),
         door: door(links.store),
@@ -149,7 +151,7 @@ export function HomeStatsTiles({ stats, net, range, links }: HomeStatsProps) {
       tile({
         label: "New customers",
         value: pct1(fresh.now),
-        valueTitle: "First orders ÷ orders whose customer is known",
+        explain: { k: "home.newCustomers" },
         empty: fresh.now === null,
         caption: fresh.now === null ? "no customers on these orders" : before(fresh.before),
         door: door(links.store),
@@ -171,7 +173,7 @@ export function HomeStatsTiles({ stats, net, range, links }: HomeStatsProps) {
       tile({
         label: "Running ads",
         value: int(a.running),
-        valueTitle: "Ads with spend inside the brand's active window, on any platform",
+        explain: { k: "home.runningAds" },
         caption: a.tired === null ? undefined : a.tired > 0 ? `${int(a.tired)} getting tired` : "none getting tired",
         door: door(links.ads),
       }),

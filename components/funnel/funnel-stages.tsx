@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { computeDelta } from "@/lib/period";
 import { DeltaBadge } from "@/components/kpi/delta-badge";
 import { InfoTip } from "@/components/ui/info-tip";
+import { Explain } from "@/components/explain/explain";
 import { FUNNEL_METRIC_COLOR } from "@/lib/palette";
 import {
   biggestFall,
@@ -85,7 +86,17 @@ export function FunnelStages({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-xs text-ink-2 tabular-nums">
             {intCompact(totals.impressions)} → {int(totals.conversions)} ·{" "}
-            {pct(overall)} overall
+            <Explain
+              k="ads.funnelOverall"
+              value={pct(overall)}
+              steps={[
+                { label: "Conversions", value: int(totals.conversions) },
+                { label: "Impressions", value: int(totals.impressions) },
+              ]}
+            >
+              {pct(overall)}
+            </Explain>{" "}
+            overall
           </span>
           <button
             type="button"

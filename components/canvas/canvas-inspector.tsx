@@ -102,6 +102,7 @@ export function CanvasInspector({
                 )}
                 <span className="tabular-nums">
                   <Explain
+                    className="whitespace-nowrap"
                     k="ads.canvasLines"
                     value={`${node.liveChildren}/${node.totalChildren} live`}
                     steps={[

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { ListHeading } from "@/components/creative/list-heading";
+import { ExplainSign } from "@/components/explain/explain";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
@@ -222,7 +223,15 @@ export function TopCreativesTable({
       // Title and ranking metric in the card; the shared segmented control
       // wraps on a phone and tells a screen reader which metric ranks.
       heading={
-        <ListHeading title="Top creatives" count="spend ≥ $300">
+        <ListHeading
+          title="Top creatives"
+          count={
+            <>
+              spend ≥ $300
+              <ExplainSign k="ads.topCreatives" className="ml-1 align-middle" />
+            </>
+          }
+        >
           <SegmentedControl
             ariaLabel="Rank by"
             options={RANK_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}

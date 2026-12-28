@@ -985,11 +985,16 @@ and form fields stay as they are; a hover that explained a wired number is
 removed, so off is truly off. On Home, pressing a number opens its explanation
 while the card's link at its foot still goes to the page.
 
-The first pass wires 47 numbers, the ones a colleague is most likely to
-misread (`redesign/info-signs/shortlist.md`, section 1). A second tier of 62
-simpler numbers is listed in section 5 of that file and is NOT built; their
-hover texts remain until that pass. `lib/explain/catalog.test.ts` fails on an
-entry no page uses.
+The first pass wired 47 numbers, the ones a colleague is most likely to
+misread (`redesign/info-signs/shortlist.md`, section 1). The second pass, the
+same day, wired the simpler ones a newcomer may still ask about (section 5):
+106 entries in all. Every text was read against the code that works the number
+out before it was used, and a dozen changed from the shortlist's wording. One
+listed number has no door: Canvas's box size (the canvas legend already says
+it in words). The same pass corrected six existing signs
+(15% or more, the Total row, latest spend day, the plain average, the
+less-ordered product, ad spend with extra costs). `lib/explain/catalog.test.ts`
+fails on an entry no page uses.
 
 MCP: not extended. The mode is a display preference and the catalog is fixed
 words about rules, not brand data; the tools already return the numbers.

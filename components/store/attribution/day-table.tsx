@@ -225,6 +225,7 @@ export function DayTable({
       },
       {
         key: "delta_incl",
+        explain: "store.deltaApp",
         label: "Δ incl. app",
         align: "right",
         sortable: true,
@@ -248,6 +249,7 @@ export function DayTable({
       },
       {
         key: "delta_excl",
+        explain: "store.deltaApp",
         label: "Δ excl. app",
         align: "right",
         sortable: true,

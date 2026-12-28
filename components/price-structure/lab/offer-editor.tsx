@@ -19,6 +19,7 @@ import { Num } from "../num";
 import { StatusBadge } from "../status-badge";
 import { showWhatItTakes } from "./what-it-takes";
 import { Chip } from "@/components/ui/chip";
+import { Explain } from "@/components/explain/explain";
 
 /**
  * One offer (Studio, 2026-12-26). Closed it is a row: its name, a status per
@@ -330,20 +331,71 @@ export function OfferEditor({
 
         {/* ── Results ────────────────────────────────────────────────────── */}
         <dl className="grid grid-cols-2 gap-2 @md/editor:grid-cols-3 @xl/editor:grid-cols-5">
-          <Result big label="Customer pays" title="What the customer pays for the order, incl. VAT, after all discounts."><Num value={r.paidGross} kind="money2" /></Result>
-          <Result big label="Net revenue" title="Customer pays minus VAT."><Num value={r.netRevenue} kind="money2" /></Result>
-          <Result big label="CML" title="Clean Money Left: net revenue − COGS − marketing."><Num value={r.profit} kind="money2" /></Result>
+          <Result big label="Customer pays"><Explain k="pricing.labCustomerPays" value={money2(r.paidGross)}><Num value={r.paidGross} kind="money2" /></Explain></Result>
+          <Result big label="Net revenue">
+            <Explain
+              k="pricing.labNetRevenue"
+              value={money2(r.netRevenue)}
+              steps={[
+                { label: "Customer pays", value: money2(r.paidGross) },
+                { label: "VAT", value: money2(r.vat) },
+              ]}
+            >
+              <Num value={r.netRevenue} kind="money2" />
+            </Explain>
+          </Result>
+          <Result big label="CML">
+            <Explain
+              k="pricing.labCml"
+              value={money2(r.profit)}
+              steps={[
+                { label: "Net revenue", value: money2(r.netRevenue) },
+                { label: "COGS", value: money2(r.cogs) },
+                { label: "Marketing", value: money2(r.marketing) },
+              ]}
+            >
+              <Num value={r.profit} kind="money2" />
+            </Explain>
+          </Result>
           <Result big label="CML %" title="CML ÷ net revenue."><Num value={r.margin} kind="pct2" /></Result>
-          <Result big label="Platform ROAS" title="What the ad platform shows: customer pays ÷ ad spend per placed order."><Num value={r.platformRoas} kind="roas" /></Result>
+          <Result big label="Platform ROAS">
+            <Explain
+              k="pricing.labRoas"
+              value={roas2(r.platformRoas)}
+              steps={[
+                { label: "Customer pays", value: money2(r.paidGross) },
+                { label: "Ad spend per placed order", value: money2(r.adSpend) },
+              ]}
+            >
+              <Num value={r.platformRoas} kind="roas" />
+            </Explain>
+          </Result>
         </dl>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @md/editor:grid-cols-3 @xl/editor:grid-cols-4">
           <Result label="CML / unit" title="CML ÷ units in the order."><Num value={r.profitPerUnit} kind="money2" /></Result>
           <Result label="Effective discount" title="List price − customer pays, as a share of list."><Num value={r.discount} kind="pct1" /></Result>
           <Result label="COGS %" title="Product cost ÷ net revenue."><Num value={r.cogsPct} kind="pct2" /></Result>
           <Result label="Ad cost %" title="marketing ÷ net revenue = 1 ÷ accountant ROAS."><Num value={r.adCostPct} kind="pct2" /></Result>
-          <Result label="Accountant ROAS" title="Net revenue (ex VAT, delivered) ÷ marketing."><Num value={r.accountantRoas} kind="roas" /></Result>
-          <Result label="ROAS for A / B" title={needed ? `Platform ROAS needed for ${needed.text}` : NO_TARGET}>
-            {needed ? <span className="tabular-nums">{roas2(needed.a.roas)} / {roas2(needed.b.roas)}</span> : "—"}
+          <Result label="Accountant ROAS">
+            <Explain
+              k="pricing.labRoas"
+              value={roas2(r.accountantRoas)}
+              steps={[
+                { label: "Net revenue", value: money2(r.netRevenue) },
+                { label: "Marketing", value: money2(r.marketing) },
+              ]}
+            >
+              <Num value={r.accountantRoas} kind="roas" />
+            </Explain>
+          </Result>
+          <Result label="ROAS for A / B" title={needed ? undefined : NO_TARGET}>
+            {needed ? (
+              <Explain k="pricing.labRoasTargets" value={`${roas2(needed.a.roas)} / ${roas2(needed.b.roas)}`}>
+                <span className="tabular-nums">{roas2(needed.a.roas)} / {roas2(needed.b.roas)}</span>
+              </Explain>
+            ) : (
+              "—"
+            )}
           </Result>
           <Result label="Most per order for A / B" title={needed ? `The most one placed order may cost in ads for ${needed.text}` : NO_TARGET}>
             {needed ? <span className="tabular-nums">{usd2(needed.a.maxCpaUsd)} / {usd2(needed.b.maxCpaUsd)}</span> : "—"}
@@ -370,7 +422,7 @@ export function OfferEditor({
 
 const NO_TARGET = "Turn on a CML target above";
 
-function Result({ label, title, big = false, children }: { label: string; title: string; big?: boolean; children: React.ReactNode }) {
+function Result({ label, title, big = false, children }: { label: string; title?: string; big?: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("min-w-0", big && "rounded-md bg-module-soft px-3 py-2.5")} title={title}>
       <dt className="text-xs leading-tight text-ink-2">{label}</dt>

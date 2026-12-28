@@ -21,7 +21,7 @@ const PRESETS = [
  * two-paragraph explainer card became this).
  */
 export const STATUS_WINDOW_INFO =
-  "A creative is Active on a platform when it has spent within this window of that platform's latest data day. Uploads are daily-grain, so the window rounds to whole days — 24 h is the latest day only. Each brand has its own window; a change applies on the next page load.";
+  "A creative is Active on a platform when it has spent within this window of that platform's latest spend day. Uploads are daily-grain, so the window rounds to whole days — 24 h is the latest day only. Each brand has its own window; a change applies on the next page load.";
 
 /**
  * The Ads settings → Active window row (16.12, 2026-12): its label, the ⓘ

@@ -104,6 +104,7 @@ export function CampaignBudgetSection({
             <MetricCard
               label={lifetime ? "Lifetime budget" : adSetLevel ? "Daily budget, all ad sets" : "Daily budget"}
               value={usd(view.total.current)}
+              explain={!lifetime && adSetLevel ? { k: "ads.dailyBudgetAll" } : undefined}
               hideBreakdown
               caption={
                 view.lastRecorded ? (
@@ -131,7 +132,16 @@ export function CampaignBudgetSection({
               caption={
                 <span className="tabular-nums">
                   {usd(view.total.spend)} of {usd(view.total.budget)}
-                  {lifetime && view.elapsed !== null && <> · {wholePct(view.elapsed)} of the flight</>}
+                  {lifetime && view.elapsed !== null && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      <Explain k="ads.flightShare" value={wholePct(view.elapsed)}>
+                        {wholePct(view.elapsed)}
+                      </Explain>{" "}
+                      of the flight
+                    </>
+                  )}
                 </span>
               }
             >

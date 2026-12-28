@@ -201,7 +201,7 @@ export function AngleRollupTable({
 
   const modeHint =
     mode === "rank" ? `Each cell is the ${noun}'s rank among all ${noun}s for that metric.`
-    : mode === "avg" ? `Each cell is the delta vs the average ${noun} this period.`
+    : mode === "avg" ? `Each cell against the plain average of the ${noun}s shown.`
     : mode === "prev" ? "Each cell is the delta vs the previous period."
     : null;
 

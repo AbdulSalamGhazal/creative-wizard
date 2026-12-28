@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
+import { ExplainSign } from "@/components/explain/explain";
+import type { ExplainKey } from "@/lib/explain/catalog";
 import { panelClass } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 
@@ -16,12 +18,15 @@ export function StoreHeading({
   id,
   title,
   info,
+  explain,
   note,
   children,
 }: {
   id?: string;
   title: string;
   info?: ReactNode;
+  /** Explanation mode: a "?" after the title, for a section with no single number to press. */
+  explain?: ExplainKey;
   note?: ReactNode;
   /** The tools. */
   children?: ReactNode;
@@ -33,6 +38,7 @@ export function StoreHeading({
           {title}
         </h2>
         {info && <InfoTip label={`About ${title.toLowerCase()}`}>{info}</InfoTip>}
+        {explain && <ExplainSign k={explain} />}
       </span>
       {note && <span className="min-w-0 text-xs tabular-nums text-ink-2">{note}</span>}
       {children && <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>}
@@ -45,6 +51,7 @@ export function StoreCard({
   id,
   title,
   info,
+  explain,
   note,
   tools,
   className,
@@ -53,6 +60,7 @@ export function StoreCard({
   id: string;
   title: string;
   info?: ReactNode;
+  explain?: ExplainKey;
   note?: ReactNode;
   tools?: ReactNode;
   className?: string;
@@ -64,7 +72,7 @@ export function StoreCard({
       aria-labelledby={`${id}-title`}
     >
       <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StoreHeading id={`${id}-title`} title={title} info={info} note={note}>
+        <StoreHeading id={`${id}-title`} title={title} info={info} explain={explain} note={note}>
           {tools}
         </StoreHeading>
       </header>

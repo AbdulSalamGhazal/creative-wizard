@@ -39,7 +39,7 @@ import { ThumbnailUpload } from "@/components/creative/thumbnail-upload";
 import { AngleMultiSelect } from "@/components/creative/angle-multi-select";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes-guard";
 import { StatusBadge } from "@/components/creative/status-badge";
-import { Explain } from "@/components/explain/explain";
+import { Explain, ExplainSign } from "@/components/explain/explain";
 import { STATUS_LABEL } from "@/lib/creative-status";
 import { SourceLinkControl } from "@/components/creative/source-link-control";
 import {
@@ -426,7 +426,7 @@ export function CreativeDetailHeader({
 
             {/* Priority — the team's manual importance judgment (1–3, 3 =
              *  highest). NULL = unrated. Distinct from the computed "Rate". */}
-            <Field label="Priority">
+            <Field label="Priority" tip={<ExplainSign k="ads.priority" />}>
               <PriorityControl
                 value={draft.priority}
                 onChange={(v) => set("priority", v)}

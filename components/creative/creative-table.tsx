@@ -236,6 +236,7 @@ export function CreativeTable({
       {
         key: "spend7d",
         label: "Spend, last 7 days",
+        explain: "ads.spend7d",
         align: "right",
         sortable: true,
         render: (r) => (
@@ -247,6 +248,7 @@ export function CreativeTable({
       {
         key: "spendLifetime",
         label: "Lifetime spend",
+        explain: "ads.lifetimeSpend",
         align: "right",
         sortable: true,
         render: (r) => (

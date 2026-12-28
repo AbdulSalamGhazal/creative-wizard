@@ -238,13 +238,15 @@ export function PacingBoard({
       ) : (
         <>
           {/* Each cell says its own words to a reader; the heads are for the eye. */}
-          {/* In explanation mode four heads are doors, so a reader must reach
+          {/* In explanation mode five heads are doors, so a reader must reach
               them; with the mode off every head is hidden as before. */}
           <div className={cn(GRID, "hidden px-4 pb-2 text-xs text-ink-2 @5xl/main:grid")}>
             <span aria-hidden>Platform</span>
             <span aria-hidden>Pace</span>
             <span aria-hidden>Daily</span>
-            <span aria-hidden className="text-right">Gap · spent of plan</span>
+            <span aria-hidden={!explainOn} className="text-right">
+              <Explain k="budget.platformGap">Gap · spent of plan</Explain>
+            </span>
             <span aria-hidden={!explainOn} className="text-right">
               <Explain k="budget.neededPerDay">Needed/day</Explain>
             </span>
@@ -937,6 +939,7 @@ function BoardTable({
       },
       {
         key: "delta",
+        explain: "budget.platformGap",
         label: "Δ",
         align: "right",
         sortable: true,

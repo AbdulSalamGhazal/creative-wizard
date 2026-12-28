@@ -152,6 +152,7 @@ export function PlatformSection({
       },
       {
         key: "change",
+        explain: "store.scoreVs",
         label: "vs its past",
         align: "right",
         sortable: true,
@@ -178,11 +179,12 @@ export function PlatformSection({
       },
       {
         key: "delta",
+        explain: "store.claimDifference",
         label: "Difference",
         align: "right",
         sortable: true,
         sortValue: (r) => r.delta,
-        render: (r) => num(signedInt(r.delta), undefined, "Claimed − UTM orders"),
+        render: (r) => num(signedInt(r.delta)),
         total: () => num(signedInt(totals.delta)),
       },
       {

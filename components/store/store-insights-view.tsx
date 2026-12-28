@@ -40,6 +40,7 @@ import { TotalLabel } from "@/components/ui/total-label";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
 import { MetricCard } from "@/components/overview/metric-card";
+import { Explain } from "@/components/explain/explain";
 import { DateRangePicker } from "@/components/filters/date-range-picker";
 import { FilterShell } from "@/components/filters/filter-shell";
 import { useFilterParams } from "@/components/filters/use-filter-params";
@@ -568,7 +569,15 @@ export function StoreInsightsView({
           caption={
             empty || rangeDays === 0 ? undefined : (
               <span className="tabular-nums">
-                {num(Math.round((totals.orders / rangeDays) * 10) / 10)} a day
+                <Explain
+                  k="store.ordersPerDay"
+                  steps={[
+                    { label: "Orders", value: int(totals.orders) },
+                    { label: "Days", value: int(rangeDays) },
+                  ]}
+                >
+                  {`${num(Math.round((totals.orders / rangeDays) * 10) / 10)} a day`}
+                </Explain>
               </span>
             )
           }
@@ -603,6 +612,15 @@ export function StoreInsightsView({
         <MetricCard
           label="Average order"
           value={sar0(aov(totals.revenue, totals.orders))}
+          explain={{
+            k: "store.averageOrder",
+            steps: empty
+              ? undefined
+              : [
+                  { label: "Revenue", value: sar0(totals.revenue) },
+                  { label: "Orders", value: int(totals.orders) },
+                ],
+          }}
           icon={Receipt}
           hideBreakdown
           empty={empty}
@@ -666,6 +684,16 @@ export function StoreInsightsView({
         <MetricCard
           label="Cancelled or returned"
           value={pct1(lostRate)}
+          explain={{
+            k: "store.lostShare",
+            steps: empty
+              ? undefined
+              : [
+                  { label: "Cancelled", value: int(kpis.cancelled) },
+                  { label: "Returned", value: int(kpis.refunded) },
+                  { label: "Orders", value: int(kpis.orders) },
+                ],
+          }}
           icon={Undo2}
           hideBreakdown
           empty={empty}

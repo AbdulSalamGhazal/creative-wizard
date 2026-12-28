@@ -52,6 +52,7 @@ import { MoveMoneySheet } from "@/components/budget/move-money-sheet";
 import { PacingBoard } from "@/components/budget/pacing-board";
 import { ReserveAndCosts } from "@/components/budget/reserve-and-costs";
 import { RangeCard } from "@/components/budget/range-card";
+import { Explain } from "@/components/explain/explain";
 import { useRememberedViews } from "@/components/budget/use-remembered-view";
 
 const VIEW_DEFAULTS = { dayview: "calendar", board: "bars", rank: "plan", group: "platform" };
@@ -429,7 +430,7 @@ function DayCounts({ grid }: { grid: DayCell[] }) {
       )}
       <InfoTip label="How a day is judged">
         Each day is compared with the ad money the plan gives it, counting only the platforms that
-        have uploaded it. Over or under means more than 15% off. Extra costs are shown beside a
+        have uploaded it. Over or under means 15% or more off. Extra costs are shown beside a
         day, never in its pace.
       </InfoTip>
     </span>
@@ -482,7 +483,7 @@ function Standing({
           <>
             Day{" "}
             <b className="font-semibold tabular-nums text-ink">
-              {through ? isoDaysBetween(model.from, through).length : 0}
+              <Explain k="budget.dayOf">{through ? isoDaysBetween(model.from, through).length : 0}</Explain>
             </b>{" "}
             of <span className="tabular-nums">{days}</span>
           </>

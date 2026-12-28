@@ -158,6 +158,7 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
               caption={<Against f={f.cogsPct} kind="share" lowerIsBetter />}
               footer={<Before f={f.cogsPct} kind="share" title={prev(pct1(f.cogsPct.prev))} />}
               hideBreakdown
+              explain={{ k: "pricing.cogs" }}
             />
             <MetricCard
               size="sm"
@@ -184,6 +185,7 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
               caption={<Against f={f.extraPct} kind="share" lowerIsBetter />}
               footer={<Before f={f.extraPct} kind="share" title={prev(pct1(f.extraPct.prev))} />}
               hideBreakdown
+              explain={{ k: "pricing.extraCosts" }}
             />
             <MetricCard
               size="sm"
@@ -194,6 +196,7 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
               caption={<Against f={f.cml} kind="money" />}
               footer={<Before f={f.cml} kind="money" title={prev(money0(f.cml.prev))} />}
               hideBreakdown
+              explain={{ k: "pricing.cmlSar" }}
             />
             <MetricCard
               size="sm"
@@ -204,6 +207,7 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
               caption={<Against f={f.orders} kind="count" />}
               footer={<Before f={f.orders} kind="count" title={prev(int0(f.orders.prev))} />}
               hideBreakdown
+              explain={{ k: "pricing.orders" }}
             />
           </div>
         </SectionCard>

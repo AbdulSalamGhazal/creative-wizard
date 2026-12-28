@@ -33,6 +33,6 @@ describe("the explanation catalog", () => {
   });
 
   it("keeps every key inside a known area", () => {
-    for (const key of keys) expect(key).toMatch(/^(home|ads|budget|store|pricing)\.[a-zA-Z]+$/);
+    for (const key of keys) expect(key).toMatch(/^(home|ads|budget|store|pricing)\.[a-zA-Z0-9]+$/);
   });
 });

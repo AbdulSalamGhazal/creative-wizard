@@ -19,8 +19,8 @@ export function TotalLabel({
       Total
       {suffix && <span className="font-normal text-ink-3">· {suffix}</span>}
       <InfoTip label="How totals are computed">
-        Rates and averages in this row are computed from the column sums (for
-        example total clicks ÷ total impressions), never averaged across rows.
+        Rates in this row are worked out again from the column totals, never averaged across the
+        rows.
       </InfoTip>
     </span>
   );

@@ -47,6 +47,7 @@ import {
 import type { CanvasFocusRequest } from "@/components/canvas/canvas-flow";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CanvasInspector } from "@/components/canvas/canvas-inspector";
+import { ExplainSign } from "@/components/explain/explain";
 import type { RatingRules } from "@/lib/rating";
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
@@ -496,6 +497,7 @@ export function CanvasView({
           <div className="flex items-center gap-2 overflow-x-auto px-3 pb-3 sm:px-4">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden />
             <span className="shrink-0 text-xs font-semibold text-ink-2">Patterns</span>
+            <ExplainSign k="ads.patterns" />
             {insights.map((i) => {
               const on = activeKey(i.focusIds);
               return (

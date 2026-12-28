@@ -13,6 +13,7 @@ import {
   PaceBar,
   toneText,
 } from "@/components/budget/budget-shared";
+import { Explain } from "@/components/explain/explain";
 import { CostPlatforms, CostStatusChip, spanText } from "@/components/budget/extra-cost-words";
 
 /**
@@ -58,8 +59,18 @@ export function ReserveAndCosts({
                 left < 0 && toneText(BEHIND_STRONG),
               )}
             >
-              {left < 0 && <span aria-hidden>&minus;</span>}
-              {fmt(Math.abs(left))}
+              <Explain
+                k="budget.reserveLeft"
+                value={`${left < 0 ? "\u2212" : ""}${fmt(Math.abs(left))}`}
+                steps={[
+                  { label: "Reserve", value: fmt(reserve.reserve) },
+                  { label: "Taken by extra costs", value: fmt(reserve.taken) },
+                  { label: "Platforms past their plan", value: fmt(reserve.used) },
+                ]}
+              >
+                {left < 0 && <span aria-hidden>&minus;</span>}
+                {fmt(Math.abs(left))}
+              </Explain>
             </span>
             {left < 0 ? "past the reserve" : "left"} of{" "}
             <span className="tabular-nums">{fmt(reserve.reserve)}</span>

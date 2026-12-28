@@ -182,6 +182,7 @@ export function ParentAdSetsTable({ adSets }: { adSets: ParentAdSetRow[] }) {
         align: c.align,
         sortable: true,
         defaultSortDir: c.defaultSortDir,
+        explain: c.key === "status" ? "ads.activeInactive" : undefined,
         render: (r) => cell(r, c.key),
         sortValue: (r) => sortVal(r, c.key),
         csv:

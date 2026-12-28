@@ -12,6 +12,7 @@ import {
 import type { VideoFunnel } from "@/db/queries/trends";
 import { CHART_CURSOR, ChartTooltip, CHART_STROKE } from "@/components/charts/chart-tooltip";
 import { ChartHeader, ChartShell, ExpandButton } from "@/components/charts/chart-shell";
+import { ExplainSign } from "@/components/explain/explain";
 // EXEMPT from fillDailyGaps: the x-axis here is funnel STAGE (2s → 100%), not
 // time — there are no calendar days to fill.
 
@@ -37,6 +38,7 @@ export function CreativeVideoCurve({ funnel }: { funnel: VideoFunnel }) {
         <>
           <ChartHeader
             title="Viewer curve"
+            picker={<ExplainSign k="ads.viewerCurve" />}
             controls={<ExpandButton inFull={inFull} onClick={toggleExpand} />}
           />
           <div className={inFull ? "flex-1 min-h-0" : "h-56 @3xl/main:h-[16.5rem]"}>

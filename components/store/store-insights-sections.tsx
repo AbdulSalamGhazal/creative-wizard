@@ -6,6 +6,7 @@ import { Cell, Pie, PieChart } from "recharts";
 import { seriesColor } from "@/lib/palette";
 import { Chip } from "@/components/ui/chip";
 import { StoreCard, StoreHeading } from "@/components/store/store-card";
+import { ExplainSign } from "@/components/explain/explain";
 import { RowToggle } from "@/components/ui/row-split-toggle";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
@@ -492,6 +493,7 @@ function DiscountsSection({
       className="@3xl/main:col-span-6 @5xl/main:col-span-4"
       id="ins-discounts"
       title="Discounts and offers"
+      explain="store.discounts"
       info="What promotions gave away, before VAT: coupon codes, Salla special offers (buy two, get one) and sale prices (the regular price minus what the item sold for). Offers before 2026-11-23 arrived as coupons."
     >
       {total === 0 ? (
@@ -549,7 +551,7 @@ function PairsSection({ pairs }: { pairs: readonly ProductPair[] }) {
       className="@3xl/main:col-span-12 @5xl/main:col-span-4"
       id="ins-pairs"
       title="Bought together"
-      info="The ten product pairs most often in one order. Share = of the orders with the first product, how many also hold the second. Two colours of one product are one product."
+      info="The ten product pairs most often in one order. Share = of the orders with the less-ordered product (shown first), how many also hold the other. Two colours of one product are one product."
     >
       {pairs.length === 0 ? (
         <p className="py-2 text-sm text-ink-2">No order in this range holds two products.</p>
@@ -564,6 +566,7 @@ function PairsSection({ pairs }: { pairs: readonly ProductPair[] }) {
             </span>
             <span role="columnheader" className="text-right">
               Share
+              <ExplainSign k="store.boughtTogether" className="ml-1 align-middle" />
             </span>
           </div>
           {pairs.map((p) => (

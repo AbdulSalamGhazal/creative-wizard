@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/select";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { InfoTip } from "@/components/ui/info-tip";
-import { Explain } from "@/components/explain/explain";
+import { Explain, ExplainSign } from "@/components/explain/explain";
 import type { ExplainKey, ExplainStep } from "@/lib/explain/catalog";
 import {
   DropdownMenu,
@@ -1786,7 +1786,20 @@ export function BudgetPlanEditor({
                           ],
                         }}
                       />
-                      <BigFigure label="Revenue target" value={fullRevenue !== null ? sar(fullRevenue) : "—"} />
+                      <BigFigure
+                        label="Revenue target"
+                        value={fullRevenue !== null ? sar(fullRevenue) : "—"}
+                        explain={{
+                          k: "budget.revenueTarget",
+                          steps:
+                            fullRevenue !== null && extra.onTopRevenue > 0
+                              ? [
+                                  { label: "Target typed", value: sar(data.plannedRevenueSar ?? 0) },
+                                  { label: "From extra costs on top", value: sar(extra.onTopRevenue) },
+                                ]
+                              : undefined,
+                        }}
+                      />
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                       <FactTile
@@ -1816,7 +1829,11 @@ export function BudgetPlanEditor({
                           {fmtRoas(storedImpliedRoas)}
                         </Explain>
                       </FactTile>
-                      <FactTile label="Planned for platforms">{fmtSpend(storedAllocated)}</FactTile>
+                      <FactTile label="Planned for platforms">
+                        <Explain k="budget.plannedForPlatforms" value={fmtSpend(storedAllocated)}>
+                          {fmtSpend(storedAllocated)}
+                        </Explain>
+                      </FactTile>
                       <FactTile label="Extra costs">{extra.planned > 0 ? fmtSpend(extra.planned) : "—"}</FactTile>
                     </div>
                   </section>
@@ -1840,9 +1857,11 @@ export function BudgetPlanEditor({
                               <span
                                 className={cn("text-[13px] tabular-nums", reserveLeft < 0 ? "text-behind" : "text-ink-2")}
                               >
-                                {reserveLeft < 0
-                                  ? `${fmtSpend(-reserveLeft)} over`
-                                  : `${fmtSpend(reserveLeft)} left`}
+                                <Explain k="budget.reserveLeft">
+                                  {reserveLeft < 0
+                                    ? `${fmtSpend(-reserveLeft)} over`
+                                    : `${fmtSpend(reserveLeft)} left`}
+                                </Explain>
                               </span>
                             )}
                           </p>
@@ -1885,7 +1904,10 @@ export function BudgetPlanEditor({
                     its stages. "Edit plan" turns these same rows into inputs. */}
                 {storedTotal > 0 && (
                   <section className={cn(panelClass(), "space-y-4")}>
-                    <h2 className={CARD_TITLE}>Split by platform</h2>
+                    <h2 className={CARD_TITLE}>
+                      Split by platform
+                      <ExplainSign k="budget.share" className="ml-1.5 align-middle" />
+                    </h2>
                     <CompositionBar
                       total={storedTotal}
                       platforms={viewPlatforms}

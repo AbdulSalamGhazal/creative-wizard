@@ -19,6 +19,8 @@ import { ParentCampaignEditDialog } from "@/components/campaign/parent-campaign-
 import { AddAdSetDialog } from "@/components/campaign/add-ad-set-dialog";
 import { DeleteParentCampaignDialog } from "@/components/campaign/delete-parent-campaign-dialog";
 import { CampaignStatusBadge } from "@/components/campaign/campaign-status-badge";
+import { CAMPAIGN_STATUS_LABEL } from "@/lib/campaign-status";
+import { Explain } from "@/components/explain/explain";
 import { adSetLabel, networkPlatforms } from "@/lib/campaign";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { RailLinks } from "@/components/layout/rail-links";
@@ -220,7 +222,9 @@ export default async function ParentCampaignPage({
       >
         {/* One muted meta line (R-065), the ad set page's own shape. */}
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
-          <CampaignStatusBadge status={meta.status} />
+          <Explain k="ads.activeInactive" value={CAMPAIGN_STATUS_LABEL[meta.status]}>
+            <CampaignStatusBadge status={meta.status} />
+          </Explain>
           <span aria-hidden className="text-ink-3">·</span>
           <PlatformName platform={meta.network} />
           <span aria-hidden className="text-ink-3">·</span>

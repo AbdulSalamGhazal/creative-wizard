@@ -12,6 +12,7 @@ import { METRIC_LABEL } from "@/lib/metric-labels";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/nav/link";
 import { Check } from "lucide-react";
+import { ExplainSign } from "@/components/explain/explain";
 import {
   BETTER_DIRECTION,
   betterSide,
@@ -160,6 +161,7 @@ export function CompareTotalsTable({ note, sides }: {
               }}
             />
             <span className={s.vs ? "font-normal text-ink-2" : undefined}>{s.label}</span>
+            {s.vs && s.index === 1 && <ExplainSign k="ads.compareChange" />}
           </span>
         ),
         csv: (s) => s.label,
@@ -242,7 +244,13 @@ export function CompareTotalsTable({ note, sides }: {
 
   return (
     <DataTable
-      heading={<ListHeading title="Totals" count={note} />}
+      heading={
+        <ListHeading
+          title="Totals"
+          count={note}
+          beside={sides.length > 1 ? <ExplainSign k="ads.compareTick" /> : undefined}
+        />
+      }
       columns={columns}
       rows={rows}
       rowKey={(s) => s.label}

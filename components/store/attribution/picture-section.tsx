@@ -67,6 +67,7 @@ export function PictureSection({
         <MetricCard
           label="With an ad UTM"
           value={int(p.adUtm)}
+          explain={{ k: "store.utmShares" }}
           icon={Tags}
           hideBreakdown
           caption={`${pct1(share(p.adUtm, p.orders))} of orders`}
@@ -74,6 +75,7 @@ export function PictureSection({
         <MetricCard
           label="Without a UTM"
           value={int(p.noUtm)}
+          explain={{ k: "store.utmShares" }}
           icon={CircleHelp}
           hideBreakdown
           caption={`${pct1(share(p.noUtm, p.orders))} of orders`}

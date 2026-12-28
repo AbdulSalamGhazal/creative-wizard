@@ -110,6 +110,13 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
     { label: "Net revenue", value: `${money0(b.netRevenue * mult)} SAR` },
     { label: "Ad spend", value: `${money0(b.adSpend * mult)} SAR` },
   ];
+  // What is left of net revenue, as the engine takes it apart (plan.ts: profit = net revenue − COGS − extra costs − ads).
+  const cmlSteps = [
+    { label: "Net revenue", value: `${money0(b.netRevenue * mult)} SAR` },
+    { label: "COGS", value: `${money0(b.cogs * mult)} SAR` },
+    { label: "Ad spend", value: `${money0(b.adSpend * mult)} SAR` },
+    ...(result.extra > 0 ? [{ label: "Extra costs", value: `${money0(result.extra * mult)} SAR` }] : []),
+  ];
   const goalShort = plan.goalBy === "revenue" ? (plan.revenueGoal ?? 0) - b.gross * result.days : 0;
 
   const marks: LadderMark[] = [
@@ -183,6 +190,7 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
                 value={usd0((b.adSpend / s.usdToSar) * mult)}
                 icon={Megaphone}
                 hideBreakdown
+                explain={{ k: "pricing.spendTarget" }}
                 aside={
                   <Chip tone={sells && b.margin < 0 ? "neg" : "brand"} className="tabular-nums" title="CML ÷ net revenue">
                     CML {sells ? `${pct1(b.margin)} of net` : "—"}
@@ -194,8 +202,8 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
             </LeadFigure>
           </div>
           <div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-3">
-            <MetricCard size="sm" variant="quiet" label="Orders" value={num2(Math.round(b.orders * mult * 10) / 10)} icon={Package} hideBreakdown />
-            <MetricCard size="sm" variant="quiet" label="Delivered" value={money0(b.delivered * mult)} icon={PackageCheck} hideBreakdown />
+            <MetricCard size="sm" variant="quiet" label="Orders" value={num2(Math.round(b.orders * mult * 10) / 10)} icon={Package} hideBreakdown explain={{ k: "pricing.planOrders" }} />
+            <MetricCard size="sm" variant="quiet" label="Delivered" value={money0(b.delivered * mult)} icon={PackageCheck} hideBreakdown explain={{ k: "pricing.planOrders" }} />
             <MetricCard size="sm" variant="quiet" label="Units" value={money0(b.units * mult)} icon={Boxes} hideBreakdown />
             <MetricCard
               size="sm"
@@ -204,6 +212,7 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
               value={`${money0(b.profit * mult)} SAR`}
               icon={Coins}
               hideBreakdown
+              explain={{ k: "pricing.planCml", steps: sells ? cmlSteps : undefined }}
               footer={
                 result.extra > 0 ? (
                   <Link href="/budget/costs" className="tabular-nums hover:text-ink hover:underline">
@@ -237,6 +246,7 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
               value={target && sells ? `${roas2(roasA)} / ${roas2(roasB)}` : "—"}
               icon={TargetIcon}
               hideBreakdown
+              explain={{ k: "pricing.planRoasNeeded" }}
               footer={
                 target ? (
                   `${short} ${formatMetric(target.metric, target.a)} / ${formatMetric(target.metric, target.b)}`

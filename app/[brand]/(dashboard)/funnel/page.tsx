@@ -23,6 +23,7 @@ import { FunnelRateTiles } from "@/components/funnel/funnel-rate-tiles";
 import { FunnelStages } from "@/components/funnel/funnel-stages";
 import { FunnelTrendChart } from "@/components/funnel/funnel-trend-chart";
 import { PlatformFunnelComparison } from "@/components/funnel/platform-funnel-comparison";
+import { ExplainSign } from "@/components/explain/explain";
 import { CampaignFunnelTable } from "@/components/funnel/campaign-funnel-table";
 import { dashboardFiltersSchema } from "@/validators/filters";
 import { pickFirst } from "@/lib/url";
@@ -125,6 +126,7 @@ export default async function FunnelPage({
           ? `${byPlatform.length} platform${byPlatform.length === 1 ? "" : "s"}`
           : `${campaigns.length} ${noun}${campaigns.length === 1 ? "" : "s"}`
       }
+      beside={grouped ? <ExplainSign k="ads.funnelBest" /> : undefined}
     >
       <ParamSwitch
         param="group"

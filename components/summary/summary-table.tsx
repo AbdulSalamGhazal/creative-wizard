@@ -64,6 +64,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
 import { RateChip } from "@/components/rating/rate-chip";
 import { Explain, ExplainSign } from "@/components/explain/explain";
+import type { ExplainKey } from "@/lib/explain/catalog";
 
 interface Props {
   /**
@@ -127,6 +128,9 @@ const METRIC_COLUMNS: Array<{
   { key: "revenue", label: METRIC_LABEL.revenue, format: (v) => usd(v), optIn: true },
   { key: "aov", label: "AOV", format: (v) => usd(v), optIn: true },
 ];
+
+/** Explanation mode: the metric columns whose header carries a door. */
+const METRIC_EXPLAIN: Partial<Record<string, ExplainKey>> = { voc: "ads.voc", cvr: "ads.cvr" };
 
 /** Picks the right field from a metric block given the column key. */
 function pickMetric(block: PlatformMetricBlock, key: string): number | null {
@@ -674,6 +678,7 @@ export function SummaryTable({
                   resizable={resizable}
                   sortable={!c.unsortable}
                   pinned={c.key === "name"}
+                  explain={c.key === "priority" ? "ads.priority" : undefined}
                   onResizeStart={(e) => startResize(c.key, e)}
                   thRef={(el) => {
                     thRefs.current[c.key] = el;
@@ -975,6 +980,7 @@ function IdentityTh({
   resizable,
   sortable = true,
   pinned = false,
+  explain,
   onResizeStart,
   thRef,
 }: {
@@ -990,6 +996,8 @@ function IdentityTh({
   sortable?: boolean;
   /** Freeze this header to the left edge during horizontal scroll. */
   pinned?: boolean;
+  /** Explanation mode: a sign after the label, outside the sort link. */
+  explain?: ExplainKey;
   onResizeStart: (e: React.MouseEvent) => void;
   thRef: (el: HTMLTableCellElement | null) => void;
 }) {
@@ -1018,6 +1026,7 @@ function IdentityTh({
       ) : (
         <span className={width ? "truncate" : ""}>{label}</span>
       )}
+      {explain && <ExplainSign k={explain} className="ml-1 align-middle" />}
       {resizable && (
         <span
           role="separator"
@@ -1109,6 +1118,7 @@ function RateAndMetricsHead({
           href={sortHref(`${scope}.${m.key}`)}
           icon={SortIcon}
           groupBorder={i === 0 && !showRate}
+          explain={METRIC_EXPLAIN[m.key]}
         />
       ))}
     </>
@@ -1123,6 +1133,7 @@ function SortableTh({
   href,
   icon: SortIcon,
   groupBorder = false,
+  explain,
 }: {
   label: string;
   active: boolean;
@@ -1130,6 +1141,7 @@ function SortableTh({
   href: string;
   icon: (props: { active: boolean; dir: SortDir }) => React.ReactElement;
   groupBorder?: boolean;
+  explain?: ExplainKey;
 }) {
   return (
     <th
@@ -1149,6 +1161,7 @@ function SortableTh({
         {label}
         <SortIcon active={active} dir={dir} />
       </SortLink>
+      {explain && <ExplainSign k={explain} className="ml-1 align-middle" />}
     </th>
   );
 }

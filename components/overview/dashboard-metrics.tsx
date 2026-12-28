@@ -1,3 +1,4 @@
+import { ExplainSign } from "@/components/explain/explain";
 import { Banknote, DollarSign, Receipt, Target, TrendingUp } from "lucide-react";
 import {
   metricBreakdown,
@@ -136,11 +137,16 @@ export async function DashboardMetrics({
         <MetricTileButton metric="spend" label="Spend">
           <MetricCard
             label="Spend"
+            explain={{ k: "ads.spend" }}
             value={usd0(k.spend)}
             icon={DollarSign}
             delta={d?.spend}
             deltaVs={kd ? vs(usd0(kd.previous.spend)) : undefined}
-            deltaBelow={below}
+            deltaBelow={
+              <>
+                {below} <ExplainSign k="ads.vsPrevious" className="align-middle" />
+              </>
+            }
             {...breakdown(shareBars((r) => r.spend, usdCompact))}
             empty={empty}
           />

@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { MetricPicker } from "@/components/charts/metric-picker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Chip } from "@/components/ui/chip";
+import { ExplainSign } from "@/components/explain/explain";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 import { PLATFORM_LABEL, swatchColor, type PlatformKey } from "@/lib/palette";
 import { int, pct, roas, usd } from "@/lib/format";
@@ -179,12 +180,17 @@ export function AngleLeaderboard({
           <div className="space-y-1 text-xs leading-relaxed">
             {tagged("little").length > 0 && (
               <p className="text-ink-2">
-                <span className="text-pos">Too little</span> · {tagged("little").join(", ")}
+                <span className="text-pos">Too little</span>
+                <ExplainSign k="ads.mixBalance" className="ml-1 align-middle" /> · {tagged("little").join(", ")}
               </p>
             )}
             {tagged("much").length > 0 && (
               <p className="text-ink-2">
-                <span className="text-warn">Too much</span> · {tagged("much").join(", ")}
+                <span className="text-warn">Too much</span>
+                {tagged("little").length === 0 && (
+                  <ExplainSign k="ads.mixBalance" className="ml-1 align-middle" />
+                )}{" "}
+                · {tagged("much").join(", ")}
               </p>
             )}
           </div>
@@ -226,12 +232,12 @@ export function AngleLeaderboard({
                         name
                       )}
                       {verdicts.get(r.angle) === "little" && (
-                        <Chip size="sm" tone="pos" title="ROAS above average, share of spend below average">
+                        <Chip size="sm" tone="pos">
                           Too little
                         </Chip>
                       )}
                       {verdicts.get(r.angle) === "much" && (
-                        <Chip size="sm" tone="warn" title="ROAS below average, share of spend above average">
+                        <Chip size="sm" tone="warn">
                           Too much
                         </Chip>
                       )}
@@ -240,7 +246,10 @@ export function AngleLeaderboard({
                   </div>
                   {balance && (
                     <div className="ml-6 flex gap-3 text-xs tabular-nums text-ink-2">
-                      <span>{pct(share(r))} of spend</span>
+                      <span>
+                        {pct(share(r))} of spend
+                        {i === 0 && <ExplainSign k="ads.shareOfSpend" className="ml-1 align-middle" />}
+                      </span>
                       <span>ROAS {roas(r.roas)}</span>
                     </div>
                   )}

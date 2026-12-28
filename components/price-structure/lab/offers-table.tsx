@@ -9,6 +9,7 @@ import { useTableColumns } from "@/components/ui/use-table-columns";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { rowsToCsv, type CsvColumn } from "@/lib/csv-export";
+import type { ExplainKey } from "@/lib/explain/catalog";
 import { isPlainClick } from "@/lib/shallow-url";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,10 @@ interface NumCol {
   label: string;
   kind: NumKind;
   value: (o: OfferRow) => number;
-  title: string;
+  /** The hover on each cell; a column with an `explain` door has none. */
+  title?: string;
+  /** Explanation mode: one sign on the column's header. */
+  explain?: ExplainKey;
   /** Colour a negative red (off where a negative means nothing bad). */
   red?: boolean;
 }
@@ -108,25 +112,25 @@ export function OffersTable({
   const numbers: NumCol[] = [
     { key: "units", label: "Units", kind: "money0", value: (o) => o.r.units, title: "Units in the order" },
     { key: "list", label: "List price", kind: "money2", value: (o) => o.r.listPrice, title: "List price of the units in the order" },
-    { key: "pays", label: "Customer pays", kind: "money2", value: (o) => o.r.paidGross, title: "Incl. VAT, after all discounts" },
+    { key: "pays", label: "Customer pays", kind: "money2", value: (o) => o.r.paidGross, explain: "pricing.labCustomerPays" },
     { key: "discount", label: "Discount", kind: "pct1", value: (o) => o.r.discount, title: "Effective discount off list", red: false },
     { key: "cogs", label: "COGS", kind: pct ? "pct2" : "money2", value: (o) => (pct ? o.r.cogsPct : o.r.cogs), title: "Product cost per delivered order", red: false },
-    { key: "marketing", label: "Marketing", kind: pct ? "pct2" : "money2", value: (o) => (pct ? o.r.marketingPct : o.r.marketing), title: "Ad spend per placed order ÷ delivery rate", red: false },
+    { key: "marketing", label: "Marketing", kind: pct ? "pct2" : "money2", value: (o) => (pct ? o.r.marketingPct : o.r.marketing), explain: "pricing.labMarketing", red: false },
     { key: "cmlPct", label: "CML %", kind: "pct2", value: (o) => o.r.margin, title: "CML ÷ net revenue" },
-    { key: "cml", label: "CML", kind: "money2", value: (o) => o.r.profit, title: "Clean Money Left: net revenue − COGS − marketing" },
+    { key: "cml", label: "CML", kind: "money2", value: (o) => o.r.profit, explain: "pricing.labCml" },
     { key: "cmlUnit", label: "CML / unit", kind: "money2", value: (o) => o.r.profitPerUnit, title: "CML ÷ units in the order" },
     { key: "cpa", label: "CPA $", kind: "usd2", value: (o) => o.r.cpaUsd, title: "Ad spend per placed order" },
-    { key: "platformRoas", label: "Platform ROAS", kind: "roas", value: (o) => o.r.platformRoas, title: "What the ad platform shows" },
-    { key: "acctRoas", label: "Acct. ROAS", kind: "roas", value: (o) => o.r.accountantRoas, title: "Net revenue ex VAT from delivered orders ÷ ad spend" },
+    { key: "platformRoas", label: "Platform ROAS", kind: "roas", value: (o) => o.r.platformRoas, explain: "pricing.labRoas" },
+    { key: "acctRoas", label: "Acct. ROAS", kind: "roas", value: (o) => o.r.accountantRoas, explain: "pricing.labRoas" },
     ...(roasTarget
       ? ([
-          { key: "roasA", label: "ROAS for A", kind: "roas", value: (o) => o.roasA, title: `Platform ROAS needed for ${targetA}` },
-          { key: "roasB", label: "ROAS for B", kind: "roas", value: (o) => o.roasB, title: `Platform ROAS needed for ${targetB}` },
+          { key: "roasA", label: "ROAS for A", kind: "roas", value: (o) => o.roasA, explain: "pricing.labRoasTargets" },
+          { key: "roasB", label: "ROAS for B", kind: "roas", value: (o) => o.roasB, explain: "pricing.labRoasTargets" },
           { key: "cpaA", label: "Max CPA for A $", kind: "usd2", value: (o) => o.cpaA, title: `Highest CPA that still meets ${targetA}` },
           { key: "cpaB", label: "Max CPA for B $", kind: "usd2", value: (o) => o.cpaB, title: `Highest CPA that still meets ${targetB}` },
         ] satisfies NumCol[])
       : []),
-    { key: "netRevenue", label: "Net revenue", kind: "money2", value: (o) => o.r.netRevenue, title: "Customer pays minus VAT" },
+    { key: "netRevenue", label: "Net revenue", kind: "money2", value: (o) => o.r.netRevenue, explain: "pricing.labNetRevenue" },
     { key: "vat", label: "VAT", kind: "money2", value: (o) => o.r.vat, title: "VAT in what the customer pays", red: false },
     { key: "discountValue", label: "Discount SAR", kind: "money2", value: (o) => o.r.discountValue, title: "List − paid", red: false },
     { key: "deliveryRate", label: "Delivery rate", kind: "pct1", value: (o) => o.r.deliveryRate, title: "Share of placed orders delivered", red: false },
@@ -196,6 +200,7 @@ export function OffersTable({
         key: c.key,
         label: c.label,
         align: "right",
+        explain: c.explain,
         render: (r) => (r.kind === "offer" ? <Num value={c.value(r.row)} kind={c.kind} title={c.title} red={c.red} /> : ""),
       }),
     ),

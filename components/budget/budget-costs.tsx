@@ -183,9 +183,9 @@ export function BudgetCosts({
         />
 
         <div className="grid grid-cols-2 gap-4 @2xl/main:grid-cols-4">
-          <MetricCard label="Planned" value={fmt(totals.planned)} hideBreakdown />
+          <MetricCard label="Planned" value={fmt(totals.planned)} hideBreakdown explain={{ k: "budget.costsPlanned" }} />
           <MetricCard label="Spent so far" value={fmt(totals.spent)} hideBreakdown explain={{ k: "budget.costsSpent" }} />
-          <MetricCard label="Still to come" value={fmt(totals.toCome)} hideBreakdown />
+          <MetricCard label="Still to come" value={fmt(totals.toCome)} hideBreakdown explain={{ k: "budget.costsToCome" }} />
           <MetricCard
             label="Paid vs planned"
             value={
@@ -200,6 +200,7 @@ export function BudgetCosts({
               </InfoTip>
             }
             hideBreakdown
+            explain={{ k: "budget.costsPaidVsPlanned" }}
           />
         </div>
 

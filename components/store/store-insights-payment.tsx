@@ -14,6 +14,7 @@ import { SeriesLegend } from "@/components/charts/series-legend";
 import { MetricPicker } from "@/components/charts/metric-picker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { STORE_LIST_TITLE, StoreCard } from "@/components/store/store-card";
+import { ExplainSign } from "@/components/explain/explain";
 import { cn } from "@/lib/utils";
 import { int, pct1, sar0, sarCompact } from "@/lib/format";
 import {
@@ -150,8 +151,18 @@ export function StoreInsightsPaymentCard({
                   </p>
                   <dl className="space-y-1.5 text-[11px]">
                     {METRICS.filter((m) => m.value !== "lostRate").map((m) => (
-                      <div key={m.value} className="flex flex-wrap items-baseline justify-between gap-x-1" title={m.title}>
-                        <dt className="text-ink-2">{m.label}</dt>
+                      <div
+                        key={m.value}
+                        className="flex flex-wrap items-baseline justify-between gap-x-1"
+                        // SAR lost explains itself through its sign (explanation mode).
+                        title={m.value === "lost" ? undefined : m.title}
+                      >
+                        <dt className="text-ink-2">
+                          {m.label}
+                          {m.value === "lost" && k === PAY_KINDS[0] && (
+                            <ExplainSign k="store.sarLost" className="ml-1 align-middle" />
+                          )}
+                        </dt>
                         <dd
                           className={cn(
                             "ml-auto font-bold tabular-nums",

@@ -32,6 +32,8 @@ import { AdSetBudgetStrip } from "@/components/campaign/ad-set-budget-strip";
 import { todayIso } from "@/lib/date-presets";
 import { campaignStatusFor, campaignStatusMap } from "@/db/queries/campaign-status";
 import { CampaignStatusBadge } from "@/components/campaign/campaign-status-badge";
+import { CAMPAIGN_STATUS_LABEL } from "@/lib/campaign-status";
+import { Explain } from "@/components/explain/explain";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { parseCampaignDetailParams } from "@/validators/campaign";
 import { PLATFORM_LABEL, PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
@@ -265,7 +267,9 @@ export default async function AdSetDetailPage({
               <span aria-hidden className="text-ink-3">·</span>
             </>
           )}
-          <CampaignStatusBadge status={campaignStatus} />
+          <Explain k="ads.activeInactive" value={CAMPAIGN_STATUS_LABEL[campaignStatus]}>
+            <CampaignStatusBadge status={campaignStatus} />
+          </Explain>
           <span aria-hidden className="text-ink-3">·</span>
           <span>{meta.objective}</span>
           {meta.platforms.map((p) => (

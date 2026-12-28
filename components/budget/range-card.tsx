@@ -120,7 +120,7 @@ export function RangeCard({
       <MetricCard
         {...shell}
         value={fmt(bar.actual)}
-        explain={metric === "spend" ? { k: "budget.spend" } : undefined}
+        explain={{ k: metric === "spend" ? "budget.spend" : "budget.revenue" }}
         caption="No plan for this month"
       />
     );
@@ -134,8 +134,19 @@ export function RangeCard({
     <MetricCard
       {...shell}
       value={fmt(future ? bar.plan : bar.actual)}
-      explain={metric === "spend" && !future ? { k: "budget.spend" } : undefined}
-      aside={!future && judged && <VerdictPill bar={bar} fmt={short} />}
+      // Before the range starts the figure is the plan's, not what happened.
+      explain={future ? undefined : { k: metric === "spend" ? "budget.spend" : "budget.revenue" }}
+      aside={
+        !future &&
+        judged &&
+        (metric === "spend" && bar.deviation !== null ? (
+          <Explain k="budget.gap">
+            <VerdictPill bar={bar} fmt={short} />
+          </Explain>
+        ) : (
+          <VerdictPill bar={bar} fmt={short} />
+        ))
+      }
       caption={future ? `Planned for ${title}` : <Planned amount={fmt(bar.plan)} title={title} />}
     >
       <div className="mt-4">

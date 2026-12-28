@@ -139,6 +139,7 @@ function metricColumns<T extends PlatformMixRow>(totals: Totals): DataColumn<T>[
     {
       key: "voc",
       label: METRIC_LABEL.voc,
+      explain: "ads.voc",
       align: "right",
       sortable: true,
       render: (r) => pct(r.voc),
@@ -148,6 +149,7 @@ function metricColumns<T extends PlatformMixRow>(totals: Totals): DataColumn<T>[
     {
       key: "cvr",
       label: METRIC_LABEL.cvr,
+      explain: "ads.cvr",
       align: "right",
       sortable: true,
       render: (r) => pct(r.cvr),

@@ -383,6 +383,7 @@ export function PortfolioTable({
       sortable: m.sortable,
       pinned: m.pinned,
       defaultSortDir: m.defaultSortDir,
+      explain: m.key === "status" ? "ads.activeInactive" : undefined,
       render: (r) => renderCell(r, m.key),
       total: () => renderTotal(m.key),
       sortValue: m.sortable ? (r) => sortVal(r, m.key) : undefined,
