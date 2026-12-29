@@ -1,0 +1,25 @@
+/* Only what these three mockups add on top of ../budget-plan-extra-costs/plan.css. */
+
+/* A · the sum, once: budget − extra costs = for ads. */
+.sumline { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.2fr); gap: 10px; align-items: stretch; margin-top: 16px; }
+.sumline .op { align-self: center; font-size: 20px; font-weight: 800; color: var(--ink-3); }
+.sumline .tile b { font-size: 20px; }
+.arow .sh { color: var(--ink-2); font-size: 12.5px; font-weight: 700; }
+.arow.a4 { grid-template-columns: 150px minmax(0, 1fr) 56px 140px; } .arow.a4 .sh { text-align: right; }
+.month i.x { --tone: var(--ink-3); }
+
+/* C · the steps: one statement from the budget down to each platform. */
+.st { display: grid; grid-template-columns: minmax(0, 1fr) 70px 150px; gap: 4px 16px; align-items: center; min-height: 48px; padding: 6px 12px; border-top: 1px solid var(--line); }
+.st:first-child { border-top: 0; } .st .n { text-align: right; } .st small { display: block; color: var(--ink-2); font-size: 12.5px; }
+.st.top b.n, .st.sum b.n { font-size: 18px; font-weight: 800; }
+.st.sum { background: var(--module-soft); border-radius: 14px; border-top: 0; margin: 6px 0; font-weight: 800; }
+.st.sum + .st { border-top: 0; }
+.st.cost .n { color: var(--ink-2); font-weight: 700; } .st.off b, .st.off .n { text-decoration: line-through; color: var(--ink-3); }
+.st .sh { color: var(--ink-2); text-align: right; font-size: 12.5px; font-weight: 700; } .st .amt { font-weight: 800; font-size: 15px; }
+.st.hd { min-height: 0; padding-bottom: 2px; font-size: 12px; font-weight: 700; color: var(--ink-2); border-top: 0; }
+
+@media (max-width: 760px) {
+  .sumline { grid-template-columns: minmax(0, 1fr); } .sumline .op { justify-self: center; line-height: 1; }
+  .arow.a4 { grid-template-columns: minmax(0, 1fr) auto auto; } .arow.a4 .twobar { grid-column: 1 / -1; order: 3; }
+  .st { grid-template-columns: minmax(0, 1fr) 52px auto; padding: 6px 4px; } .st.sum { padding: 6px 10px; }
+}

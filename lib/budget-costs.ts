@@ -19,9 +19,10 @@ import { openDayFor, planCellsOf, splitPlanAt } from "@/lib/budget-edit";
  * - WHEN it counts is its days (one, a range or picked ones, any month);
  * - WHERE is one platform, several, or none;
  * - it is paid ON TOP of the plan (the total grows, and the revenue target
- *   with it) or taken FROM the plan (platforms and/or the reserve), in which
- *   case the plan as stored is unchanged and `netPlanOf` carves the money out
- *   at read time. So cancelling or editing a cost gives the money back by
+ *   with it) or taken FROM the plan: off the platforms it names, or, naming
+ *   none, off the whole budget before the reserve and the platforms take
+ *   their shares. The plan as stored is unchanged and `netPlanOf` carves the
+ *   money out at read time. So cancelling or editing a cost gives the money back by
  *   itself, and restoring an old plan can't lose or double a cost.
  *
  * It is SPENT on its days, since nothing else will say so, and joins the spend
@@ -69,7 +70,10 @@ export interface ExtraCost {
   days: CostDay[];
   /** Where it ran; empty = no platform. Sums to the planned amount. */
   platforms: CostPart[];
-  /** `from_plan` only: what it is taken from. Sums to the planned amount. */
+  /**
+   * NOT READ since 2026-12-29: the per-source picks older rows carry. What a
+   * `from_plan` cost is taken from is `platforms`, or the whole budget.
+   */
   sources: CostPart[];
   /**
    * `from_plan` only: the first plan day the money may come off (the day it
@@ -218,8 +222,12 @@ export interface CostablePlan {
   unplannedDays?: number[];
 }
 
+/** The whole budget, as what a cost with no platform is taken from. */
+export const PLAN_SOURCE = "plan";
+
 export interface PlanTake {
   costId: string;
+  /** A platform key — or `PLAN_SOURCE`: the whole budget, by share. */
   source: string;
   /** USD out of this month. */
   amount: number;
@@ -227,7 +235,13 @@ export interface PlanTake {
   fromDay: number;
 }
 
-/** What the live `from_plan` costs take out of one month, per source. */
+/**
+ * What the live `from_plan` costs take out of one month (2026-12-29, user
+ * rule). A cost that names platforms comes off THOSE platforms, by its split;
+ * a cost that names none comes off the WHOLE budget, and the reserve and every
+ * platform then take their shares of what is left. Nothing else decides who
+ * pays: the per-source picks stored on older rows (`sources`) are not read.
+ */
 export function takesInMonth(costs: readonly ExtraCost[], month: string, rate: number): PlanTake[] {
   const start = monthStartIso(month);
   const key = start.slice(0, 7);
@@ -240,14 +254,16 @@ export function takesInMonth(costs: readonly ExtraCost[], month: string, rate: n
     if (total <= 0 || here <= 0) return [];
     const fromDay =
       cost.takeFrom && cost.takeFrom.slice(0, 7) === key ? Number(cost.takeFrom.slice(8, 10)) : 1;
-    return cost.sources.flatMap((s) => {
+    const parts: CostPart[] =
+      cost.platforms.length > 0 ? cost.platforms : [{ key: PLAN_SOURCE, amount: total }];
+    return parts.flatMap((s) => {
       const amount = round2(costUsd(cost, (s.amount * here) / total, rate));
       return amount > 0 ? [{ costId: cost.id, source: s.key, amount, fromDay }] : [];
     });
   });
 }
 
-/** One cost's part in a source this month, for the line under a platform. */
+/** One cost's part in a platform or the reserve this month. */
 export interface SourceCostLine {
   costId: string;
   name: string;
@@ -257,49 +273,104 @@ export interface SourceCostLine {
 }
 
 /**
- * What each source (a platform, or the reserve) gives to which cost this
- * month: the Plan page writes the sum out, "Plan − cost = for ads". A cancelled
- * cost is listed with what it WOULD have taken, so the page can say the money
- * is back; it takes nothing.
+ * What each platform and the reserve give to which cost this month, for the
+ * line under a row ("Plan − extra costs = for ads"). A cancelled cost is
+ * listed with what it WOULD have taken, so the page can say the money is back;
+ * it takes nothing.
  */
 export function costLinesBySource(
+  plan: CostablePlan,
   costs: readonly ExtraCost[],
-  month: string,
   rate: number,
 ): Record<string, SourceCostLine[]> {
   const names = new Map(costs.map((c) => [c.id, c.name]));
   const out: Record<string, SourceCostLine[]> = {};
-  const push = (takes: readonly PlanTake[], cancelled: boolean) => {
-    for (const t of takes) {
-      (out[t.source] ??= []).push({ costId: t.costId, name: names.get(t.costId) ?? "", amount: t.amount, cancelled });
+  const push = (given: NetPlan<CostablePlan>["given"], cancelled: boolean) => {
+    for (const g of given) {
+      (out[g.source] ??= []).push({ costId: g.costId, name: names.get(g.costId) ?? "", amount: g.amount, cancelled });
     }
   };
-  push(takesInMonth(costs, month, rate), false);
+  push(netPlanOf(plan, costs, rate).given, false);
   push(
-    takesInMonth(
+    netPlanOf(
+      plan,
       costs.filter((c) => c.cancelledAt !== null).map((c) => ({ ...c, cancelledAt: null })),
-      month,
       rate,
-    ),
+    ).given,
     true,
   );
   return out;
 }
 
 export type NetPlan<P extends CostablePlan> = P & {
-  /** Taken out of the reserve by costs, USD. */
+  /** The reserve's part of the costs taken off the whole budget, USD. */
   reserveTaken: number;
   /** Taken out of each platform by costs, USD. */
   takenByPlatform: Record<string, number>;
-  /** Sources holding less than the costs take from them, and by how much. */
+  /** What each platform and the reserve gave to each cost, USD. */
+  given: Array<{ costId: string; source: string; amount: number }>;
+  /** Where the costs ask for more than is there (a platform, or `PLAN_SOURCE`). */
   short: Array<{ source: string; amount: number }>;
 };
+
+interface Holder {
+  key: string;
+  /** Its stored plan: the share it pays by. */
+  weight: number;
+  /** What it can still give. */
+  cap: number;
+}
+
+/**
+ * One amount over the reserve and the platforms, by their shares of the
+ * stored plan. Platforms round to the cent and the reserve keeps the odd one.
+ * A holder with less than its part gives what it has, and the others share
+ * the rest; `short` is what nobody could give.
+ */
+function shareOut(amount: number, holders: readonly Holder[]): { parts: Map<string, number>; short: number } {
+  const parts = new Map<string, number>();
+  let left = round2(amount);
+  let active = holders.filter((h) => h.weight > 0 && h.cap > 0.005);
+  while (left > 0.005 && active.length > 0) {
+    const total = active.reduce((s, h) => s + h.weight, 0);
+    const over = active.filter((h) => (left * h.weight) / total > h.cap + 0.005);
+    if (over.length > 0) {
+      for (const h of over) {
+        parts.set(h.key, round2(h.cap));
+        left = round2(left - h.cap);
+      }
+      active = active.filter((h) => !over.includes(h));
+      continue;
+    }
+    const reserve = active.find((h) => h.key === RESERVE_SOURCE);
+    const platforms = active.filter((h) => h !== reserve);
+    const amounts = reserve
+      ? platforms.map((h) => round2((left * h.weight) / total))
+      : splitByWeights(left, platforms.map((h) => h.weight));
+    let given = 0;
+    platforms.forEach((h, i) => {
+      const part = Math.min(round2(h.cap), amounts[i] ?? 0);
+      parts.set(h.key, part);
+      given = round2(given + part);
+    });
+    if (reserve) {
+      const part = Math.min(round2(reserve.cap), round2(left - given));
+      parts.set(reserve.key, part);
+      given = round2(given + part);
+    }
+    left = round2(left - given);
+    break;
+  }
+  return { parts, short: left > 0.005 ? left : 0 };
+}
 
 /**
  * The month's AD plan: the plan as stored, less what the costs take from it —
  * the ONE place that carve-out happens, so every page, the board and the MCP
- * pace ad money against ad money. The reserve stays as planned, with what was
- * taken beside it. A month nothing is taken from comes back unchanged.
+ * pace ad money against ad money. A cost with no platform comes off the whole
+ * budget (reserve included, by share); a cost that names platforms comes off
+ * those. The reserve stays as planned, with what was taken beside it. A month
+ * nothing is taken from comes back unchanged.
  */
 export function netPlanOf<P extends CostablePlan>(
   plan: P,
@@ -307,37 +378,66 @@ export function netPlanOf<P extends CostablePlan>(
   rate: number,
 ): NetPlan<P> {
   const takes = takesInMonth(costs, plan.month, rate);
-  const reserveTaken = round2(
-    takes.filter((t) => t.source === RESERVE_SOURCE).reduce((s, t) => s + t.amount, 0),
-  );
-  const short: Array<{ source: string; amount: number }> = [];
-  if (reserveTaken > round2(plan.reserveSpendUsd)) {
-    short.push({
-      source: RESERVE_SOURCE,
-      amount: round2(reserveTaken - plan.reserveSpendUsd),
-    });
-  }
-  const fromPlatforms = takes.filter((t) => t.source !== RESERVE_SOURCE);
-  if (fromPlatforms.length === 0) {
-    return { ...plan, reserveTaken, takenByPlatform: {}, short };
+  if (takes.length === 0) {
+    return { ...plan, reserveTaken: 0, takenByPlatform: {}, given: [], short: [] };
   }
 
   const source = { ...plan, usdToSarRate: rate };
   const cells = planCellsOf(source);
+  const stored = new Map<string, number>();
+  for (const a of plan.allocations) stored.set(a.platform, (stored.get(a.platform) ?? 0) + a.plannedSpend);
   const takenByPlatform: Record<string, number> = {};
+  const given: Array<{ costId: string; source: string; amount: number }> = [];
   const shortBy = new Map<string, number>();
-  for (const take of fromPlatforms) {
-    const open = cells.filter((c) => c.platform === take.source && c.day >= take.fromDay);
-    const held = round2(open.reduce((s, c) => s + c.plannedSpend, 0));
-    const taken = Math.min(held, take.amount);
-    if (take.amount - taken > 0.005) {
-      shortBy.set(take.source, round2((shortBy.get(take.source) ?? 0) + take.amount - taken));
-    }
-    takenByPlatform[take.source] = round2((takenByPlatform[take.source] ?? 0) + taken);
+  let reserveTaken = 0;
+
+  const openCells = (platform: string, fromDay: number) =>
+    cells.filter((c) => c.platform === platform && c.day >= fromDay);
+  const heldIn = (open: ReadonlyArray<{ plannedSpend: number }>) =>
+    round2(open.reduce((s, c) => s + c.plannedSpend, 0));
+  /** Take from one platform's open days, each day keeping its share. */
+  const takeFromPlatform = (costId: string, platform: string, amount: number, fromDay: number): number => {
+    const open = openCells(platform, fromDay);
+    const held = heldIn(open);
+    const taken = Math.min(held, round2(amount));
+    if (taken <= 0) return 0;
+    takenByPlatform[platform] = round2((takenByPlatform[platform] ?? 0) + taken);
+    given.push({ costId, source: platform, amount: taken });
     const left = splitByWeights(round2(held - taken), open.map((c) => c.plannedSpend));
     open.forEach((c, i) => (c.plannedSpend = left[i] ?? 0));
+    return taken;
+  };
+  const lack = (key: string, amount: number) => {
+    if (amount > 0.005) shortBy.set(key, round2((shortBy.get(key) ?? 0) + amount));
+  };
+
+  // Off the whole budget first, so a platform's own cost meets what is left.
+  for (const take of takes.filter((t) => t.source === PLAN_SOURCE)) {
+    const holders: Holder[] = [...stored].map(([key, weight]) => ({
+      key,
+      weight,
+      cap: heldIn(openCells(key, take.fromDay)),
+    }));
+    holders.push({
+      key: RESERVE_SOURCE,
+      weight: plan.reserveSpendUsd,
+      cap: round2(plan.reserveSpendUsd - reserveTaken),
+    });
+    const { parts, short } = shareOut(take.amount, holders);
+    for (const [key, amount] of parts) {
+      if (amount <= 0) continue;
+      if (key === RESERVE_SOURCE) {
+        reserveTaken = round2(reserveTaken + amount);
+        given.push({ costId: take.costId, source: key, amount });
+      } else takeFromPlatform(take.costId, key, amount, take.fromDay);
+    }
+    lack(PLAN_SOURCE, short);
   }
-  for (const [key, amount] of shortBy) short.push({ source: key, amount });
+  for (const take of takes.filter((t) => t.source !== PLAN_SOURCE)) {
+    lack(take.source, take.amount - takeFromPlatform(take.costId, take.source, take.amount, take.fromDay));
+  }
+
+  const short = [...shortBy].map(([key, amount]) => ({ source: key, amount }));
   const planDays = cells.filter((c) => c.plannedSpend > 0);
   return {
     ...plan,
@@ -349,6 +449,7 @@ export function netPlanOf<P extends CostablePlan>(
     targetRoas: null,
     reserveTaken,
     takenByPlatform,
+    given,
     short,
   };
 }

@@ -49,7 +49,7 @@ import {
 } from "@/db/queries/budget";
 import { actionError } from "@/lib/action-error";
 import { composeEdit, splitPlanAt, type KeepMode, type OpenAmount } from "@/lib/budget-edit";
-import { netPlanOf, type CostablePlan } from "@/lib/budget-costs";
+import { PLAN_SOURCE, netPlanOf, type CostablePlan } from "@/lib/budget-costs";
 import { extraCostsInRange } from "@/db/queries/budget-costs";
 import { applyPlanMove } from "@/lib/budget-move";
 import {
@@ -662,7 +662,7 @@ export async function moveBudgetMoney(input: unknown): Promise<BudgetActionResul
     );
     for (const [key, amount] of after) {
       if (amount <= (before.get(key) ?? 0)) continue;
-      const name = key === "reserve" ? "The reserve" : (PLATFORM_LABEL[key as keyof typeof PLATFORM_LABEL] ?? key);
+      const name = key === PLAN_SOURCE ? "The plan" : (PLATFORM_LABEL[key as keyof typeof PLATFORM_LABEL] ?? key);
       return {
         ok: false,
         error: `${name} pays for extra costs — moving this would leave it ${usd(amount)} short.`,

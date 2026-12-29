@@ -140,11 +140,11 @@ export const EXPLANATIONS = {
   },
   "budget.reserveUsed": {
     title: "Reserve used",
-    text: "Money held back from the plan. It is used when a platform spends above its whole month's plan, or when an extra cost is paid from it. Each platform is counted on its own: one under its plan never cancels another over it.",
+    text: "Money held back from the plan. It is used when a platform spends above its whole month's plan. An extra cost with no platform comes off the whole budget, so the reserve gives its share of it. Each platform is counted on its own: one under its plan never cancels another over it.",
   },
   "budget.totalBudget": {
     title: "Total budget",
-    text: "The platforms' money, the reserve, and the extra costs paid on top. An extra cost paid from the plan is already inside a platform's money or the reserve, so the tiles are not meant to be added.",
+    text: "The platforms' money, the reserve, and the extra costs paid on top. An extra cost paid from the plan is already inside the platforms' money and the reserve, so the tiles are not meant to be added.",
   },
   "budget.targetRoas": {
     title: "Target ROAS",
@@ -339,7 +339,7 @@ export const EXPLANATIONS = {
   },
   "budget.forAds": {
     title: "For ads",
-    text: "The platforms' money as stored, minus what extra costs paid from the plan take from them. Daily judges each platform by this.",
+    text: "The platforms' money as stored, minus what extra costs paid from the plan take from them. A cost on a platform comes off that platform; a cost with no platform comes off the whole budget, each platform and the reserve giving its share. Daily judges each platform by this.",
   },
   "budget.share": {
     title: "Share",
@@ -347,7 +347,7 @@ export const EXPLANATIONS = {
   },
   "budget.reserveLeft": {
     title: "Reserve left",
-    text: "The reserve, minus what extra costs took, minus what platforms spent above their whole plan. Real spend, not the projection.",
+    text: "The reserve, minus its share of the extra costs that name no platform, minus what platforms spent above their whole plan. Real spend, not the projection.",
   },
   "budget.costsPlanned": {
     title: "Planned",

@@ -140,7 +140,7 @@ import {
   type OpenAmount,
   type SpentCells,
 } from "@/lib/budget-edit";
-import { RESERVE_SOURCE, buildCostSeries, costLinesBySource, exact, netPlanOf, type SourceCostLine } from "@/lib/budget-costs";
+import { PLAN_SOURCE, RESERVE_SOURCE, buildCostSeries, costLinesBySource, exact, netPlanOf, type CostablePlan, type SourceCostLine } from "@/lib/budget-costs";
 import type { CostWindow, ExtraCostRow } from "@/db/queries/budget-costs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Callout } from "@/components/ui/callout";
@@ -774,8 +774,7 @@ export function BudgetPlanEditor({
   const storedTotal = round2(storedAllocated + data.reserveSpendUsd);
   /** The plan less what extra costs take from it, and what the costs add. */
   const extra = useMemo(() => {
-    const net = netPlanOf(
-      {
+    const stored: CostablePlan = {
         month,
         allocations: data.allocations.map((a) => ({
           ...a,
@@ -788,16 +787,14 @@ export function BudgetPlanEditor({
         planDays: data.planDays,
         targetRoas: data.targetRoas,
         dayRevenue: data.dayRevenue,
-      },
-      costs,
-      rate,
-    );
+    };
+    const net = netPlanOf(stored, costs, rate);
     const range = { from: monthStartIso(month), to: monthEndIso(month), today, rate };
     const all = buildCostSeries({ costs, ...range });
     const onTop = buildCostSeries({ costs: costs.filter((c) => c.funding === "on_top"), ...range });
     return {
       net,
-      lines: costLinesBySource(costs, month, rate),
+      lines: costLinesBySource(stored, costs, rate),
       adPlan: round2(net.allocations.reduce((s, a) => s + a.plannedSpend, 0)),
       planned: all.total.plan,
       onTop: onTop.total.plan,
@@ -1921,7 +1918,7 @@ export function BudgetPlanEditor({
                     {extra.net.short.map((x) => (
                       <p key={x.source}>
                         Extra costs take {fmtSpend(x.amount)} more than{" "}
-                        {x.source === RESERVE_KEY ? "the reserve" : platformLabel(x.source)} holds.
+                        {x.source === PLAN_SOURCE ? "the plan" : platformLabel(x.source)} holds.
                       </p>
                     ))}
                   </Callout>
@@ -1975,7 +1972,7 @@ export function BudgetPlanEditor({
                             >
                               {/* The big number is what is left FOR ADS, the figure
                                   Daily judges the platform by; the line under the
-                                  bar writes the sum out: plan − each cost. */}
+                                  bar writes the sum out: plan − its extra costs. */}
                               <div className={PLAN_ROW}>
                                 <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
                                   <PlatformLogo platform={p.platform} />
@@ -2434,7 +2431,9 @@ function PlanBar({
 
 /**
  * The sum under a platform or the reserve, written out: the plan and its share,
- * then each cost taken from it by name. A cancelled cost stays, struck through.
+ * then what extra costs took from it as ONE figure. Which costs, and how much
+ * each, is in the hover and for a reader: a cost off the whole budget leaves a
+ * slice in every row, and naming each one in each row would bury the sum.
  */
 function CostSum({
   lines,
@@ -2453,9 +2452,10 @@ function CostSum({
   more?: ReadonlyArray<{ amount: number; name: string }>;
   className?: string;
 }) {
-  const live = [...lines.filter((l) => !l.cancelled), ...(more ?? [])];
-  const cancelled = lines.filter((l) => l.cancelled);
-  if (!plan && !share && live.length === 0 && cancelled.length === 0) return null;
+  const live = lines.filter((l) => !l.cancelled);
+  const taken = round2(live.reduce((sum, l) => sum + l.amount, 0));
+  if (!plan && !share && taken <= 0 && !more?.length) return null;
+  const which = live.map((l) => `${l.name} ${fmt(l.amount)}`).join(", ");
   return (
     <p className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-ink-2", className)}>
       {(plan || share) && (
@@ -2469,17 +2469,14 @@ function CostSum({
           {share}
         </span>
       )}
-      {live.map((l, i) => (
-        <span key={`live-${i}`} className="tabular-nums">
-          − {fmt(l.amount)} <bdi>{l.name}</bdi>
+      {taken > 0 && (
+        <span className="tabular-nums" title={which}>
+          − {fmt(taken)} extra costs<span className="sr-only">: {which}</span>
         </span>
-      ))}
-      {cancelled.map((l) => (
-        <span key={`off-${l.costId}`} className="tabular-nums">
-          <s>
-            {fmt(l.amount)} <bdi>{l.name}</bdi>
-          </s>{" "}
-          cancelled
+      )}
+      {(more ?? []).map((l, i) => (
+        <span key={i} className="tabular-nums">
+          − {fmt(l.amount)} {l.name}
         </span>
       ))}
     </p>

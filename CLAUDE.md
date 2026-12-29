@@ -367,7 +367,7 @@ this map is still a rule you broke.
 - Daily judges a day ONLY on the platforms that uploaded it: "not reported", never zero.
 - Results are PLATFORM-REPORTED, raw, via `resultFigures`/`combineResults`; never
   compared with store revenue, no targets.
-- Extra costs sit BESIDE the plan (`netPlanOf` carves at read time): spend and ROAS, never a platform's pace.
+- Extra costs sit BESIDE the plan (`netPlanOf` carves at read time: off its platforms, else the WHOLE budget by share): spend and ROAS, never a platform's pace.
 - "100%" is judged at the one decimal shown (`SHARE_EPSILON`). A NOT PLANNED day is judged against nothing; a day off is $0.
 
 → **`docs/decisions/budget.md`**

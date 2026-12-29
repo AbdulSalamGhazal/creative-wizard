@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costs off the whole budget — A · Off the top</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../budget-plan-extra-costs/plan.css">
+<link rel="stylesheet" href="../budget-costs-off-the-top/top.css">
+<script src="c.js"></script>
+</head>
+<body data-page="14-budget-plan">
+<main class="page" id="app"></main>
+<script src="../budget-costs-off-the-top/plan.js"></script>
+<script>
+/* A · Off the top. The sum is said ONCE, in Targets: budget − extra costs =
+   for ads. Below it every row is plain ad money with its share; no row carries
+   a cost line, because no row was singled out. */
+const { I, usd, pct, sums, rows, reserve, STORED } = P;
+const max = rows[0].ads;
+const bar = (r, of) => `<span class="twobar" style="--tone:${P.tone(r)}" role="img" aria-label="${usd(r.ads)}"><i style="width:${r.ads / of * 100}%"></i></span>`;
+const row = (r) => `<li class="arow a4">${P.name(r)}${bar(r, max)}<span class="sh tn">${pct(r.share)}</span><b class="big tn">${usd(r.ads)}</b></li>`;
+const month = `<div class="monthwrap"><div class="month" role="img" aria-label="The month's money">${sums.fromPlan ? `<i class="c x hatch" style="flex:${sums.fromPlan}" title="Extra costs ${usd(sums.fromPlan)}"></i>` : ""}${[...rows, reserve].map((r) => `<i style="--tone:${P.tone(r)};flex:${r.ads}" title="${r.label} ${usd(r.ads)}"></i>`).join("")}</div>
+  ${sums.onTop ? `<span class="ontop"><i class="hatch"></i><span class="tn">+ ${usd(sums.onTop)} on top</span></span>` : ""}</div>
+  <div class="keys">${sums.fromPlan ? `<span class="key"><i class="hatch"></i>Extra costs</span>` : ""}<span class="key"><i style="--tone:var(--ink)"></i>Ad money, in each platform&rsquo;s colour</span><span class="key"><i></i>Reserve</span></div>`;
+const sum = sums.fromPlan
+  ? `<div class="sumline">${P.tile("Planned", usd(STORED))}<span class="op">−</span>${P.tile("Extra costs", usd(sums.fromPlan))}<span class="op">=</span>${P.tile("For ads and the reserve", usd(sums.left), "main")}</div>`
+  : `<div class="tiles">${P.tile("For ads and the reserve", usd(sums.left), "main")}${P.tile("Extra costs", sums.onTop ? usd(sums.onTop) + " on top" : "—")}${P.tile("Target ROAS", sums.roas.toFixed(2) + "×")}</div>`;
+const resv = `<section class="card resv"><div class="card-head"><h3>Reserve</h3>${C.tipIcon("Held back for ad platforms and not paced.")}</div>
+  <div class="row between wrap g8" style="align-items:baseline"><b class="big tn">${usd(reserve.ads)}</b><span class="left tn">${pct(reserve.share)}</span></div></section>`;
+app.innerHTML = `${P.chrome("A", "Off the top")}${P.head()}<div class="stack20">
+  <div class="cols">${P.targets(sum)}<div class="stack20">${resv}${P.costList()}</div></div>
+  <section class="card"><div class="card-head"><h3>Split by platform</h3></div>${month}
+    <ul style="list-style:none;margin:8px 0 0;padding:0"><li class="arow a4 hd"><span>Platform</span><span></span><span style="text-align:right">Share</span><span>For ads</span></li>${rows.map(row).join("")}</ul></section>
+  </div>${P.note("The cost is shown once, as a sum at the top: Planned − Extra costs = For ads and the reserve. Each platform and the reserve then print one number, their share of what is left. The fewest numbers on the page.")}`;
+C.shell();
+</script>
+</body>
+</html>

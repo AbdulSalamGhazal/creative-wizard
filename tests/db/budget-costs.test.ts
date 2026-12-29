@@ -20,7 +20,7 @@ vi.mock("@/lib/auth", () => ({
 
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
-import { auditEventEntities, auditEvents } from "@/db/schema";
+import { auditEventEntities, auditEvents, budgetExtraCosts } from "@/db/schema";
 import { editBudgetMonth, moveBudgetMoney, saveBudgetMonth } from "@/app/actions/budget";
 import {
   cancelExtraCost,
@@ -53,7 +53,6 @@ const COST = {
   funding: "from_plan",
   days: spreadEvenly(1000, ["2026-01-10", "2026-01-11"]),
   platforms: [{ key: "tiktok", amount: 1000 }],
-  sources: [{ key: "tiktok", amount: 1000 }],
   keepPast: false,
 };
 const tiktokPlan = async () => {
@@ -97,14 +96,42 @@ describe("extra costs", () => {
     ]);
   });
 
+  it("with no platform: off the whole budget, the reserve and platforms by their shares", async () => {
+    // $4,500 in all (TikTok 3,000 · Instagram 1,000 · reserve 500); $450 is a tenth of each.
+    const res = await saveExtraCost({ ...COST, days: spreadEvenly(450, ["2026-01-10"]), platforms: [] });
+    expect(res.ok).toBe(true);
+    const [plan] = await budgetPlansForMonths([MONTH]);
+    const net = netPlanOf(plan!, await extraCostsInRange("2026-01-01", "2026-01-31"), 3.77);
+    expect(net.takenByPlatform).toEqual({ tiktok: 300, instagram: 100 });
+    expect([net.reserveSpendUsd, net.reserveTaken]).toEqual([500, 50]);
+    // Nobody picks what pays, so nothing is stored about it.
+    expect((await getExtraCost(res.id!))!.sources).toEqual([]);
+    expect((await listPlanRevisions(MONTH))[0]!.note).toBe(
+      "Extra cost added: Sara — partnership ad · $450.00 from the whole budget",
+    );
+    // More than the whole plan holds is refused.
+    const huge = await saveExtraCost({ ...COST, name: "Huge", days: spreadEvenly(5000, ["2026-01-12"]), platforms: [] });
+    expect(huge).toMatchObject({ ok: false, error: expect.stringContaining("The plan is $950.00 short") });
+  });
+
+  it("an older row that was pointed at the reserve follows the same rule when read", async () => {
+    const { id } = await saveExtraCost({ ...COST, days: spreadEvenly(450, ["2026-01-10"]), platforms: [] });
+    await db
+      .update(budgetExtraCosts)
+      .set({ sources: [{ key: "reserve", amount: 450 }] })
+      .where(eq(budgetExtraCosts.id, id!));
+    const [plan] = await budgetPlansForMonths([MONTH]);
+    const net = netPlanOf(plan!, await extraCostsInRange("2026-01-01", "2026-01-31"), 3.77);
+    expect(net.reserveTaken).toBe(50);
+  });
+
   it("refuses to take more than a source holds, counting other costs", async () => {
     expect((await saveExtraCost(COST)).ok).toBe(true);
     const big = await saveExtraCost({
       ...COST,
       name: "Second",
       days: spreadEvenly(2500, ["2026-01-20"]),
-      platforms: [],
-      sources: [{ key: "tiktok", amount: 2500 }],
+      platforms: [{ key: "tiktok", amount: 2500 }],
     });
     expect(big).toMatchObject({ ok: false, error: expect.stringContaining("TikTok is $500.00 short") });
     // …and Move money can't move what a cost already holds.
@@ -123,7 +150,6 @@ describe("extra costs", () => {
     const res = await saveExtraCost({
       ...COST,
       funding: "on_top",
-      sources: [],
       days: spreadEvenly(300, ["2026-01-31", "2026-02-01", "2026-02-02"]),
       platforms: [],
       revenueSar: 4500,
@@ -141,7 +167,7 @@ describe("extra costs", () => {
   });
 
   it("stores what was paid, and an edit keeps the day the money first came off", async () => {
-    const { id } = await saveExtraCost({ ...COST, keepPast: true, days: spreadEvenly(100, ["2099-01-05"]), platforms: [], sources: [{ key: "reserve", amount: 100 }] })
+    const { id } = await saveExtraCost({ ...COST, keepPast: true, days: spreadEvenly(100, ["2099-01-05"]), platforms: [] })
       .then((r) => (r.ok ? r : saveExtraCost({ ...COST, keepPast: false })));
     expect((await setExtraCostPaid({ id, paid: 640 })).ok).toBe(true);
     expect((await getExtraCost(id!))!.paid).toBe(640);
@@ -173,7 +199,6 @@ describe("extra costs", () => {
 
   it("refuses splits that don't add up", async () => {
     expect((await saveExtraCost({ ...COST, platforms: [{ key: "tiktok", amount: 1 }] })).error).toContain("platform split");
-    expect((await saveExtraCost({ ...COST, sources: [] })).error).toContain("taken from");
     expect((await saveExtraCost({ ...COST, days: [] })).error).toContain("at least one day");
   });
 });

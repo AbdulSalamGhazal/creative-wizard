@@ -57,8 +57,13 @@ const partsText = (cost: ExtraCost, parts: readonly CostPart[]) =>
 export const whereText = (cost: ExtraCost): string =>
   cost.platforms.length === 0 ? "No platform" : partsText(cost, cost.platforms);
 
+/** What pays: on top, the platforms it names, or the whole budget by share. */
 export const paidFromText = (cost: ExtraCost): string =>
-  cost.funding === "on_top" ? "On top of the plan" : partsText(cost, cost.sources);
+  cost.funding === "on_top"
+    ? "On top of the plan"
+    : cost.platforms.length === 0
+      ? "The whole budget"
+      : partsText(cost, cost.platforms);
 
 /** The platforms as dots with one name, the split in the hover and for a reader. */
 export function CostPlatforms({ cost }: { cost: ExtraCost }) {
@@ -81,18 +86,15 @@ export function CostPlatforms({ cost }: { cost: ExtraCost }) {
   );
 }
 
-/** A source's logo before its name; the reserve is not a platform and has none. */
-function SourceLogo({ source }: { source: string }) {
-  return source === RESERVE_SOURCE ? null : <PlatformLogo platform={source} className="mr-1.5" />;
-}
-
 /** What pays for it, by name; how much from each is in the hover and for a reader. */
 export function CostPaidFrom({ cost }: { cost: ExtraCost }) {
   const words = paidFromText(cost);
-  if (cost.funding === "on_top" || cost.sources.length < 2) {
+  if (cost.funding === "on_top" || cost.platforms.length < 2) {
     return (
       <span className="whitespace-nowrap">
-        {cost.funding !== "on_top" && cost.sources[0] && <SourceLogo source={cost.sources[0].key} />}
+        {cost.funding !== "on_top" && cost.platforms[0] && (
+          <PlatformLogo platform={cost.platforms[0].key} className="mr-1.5" />
+        )}
         {words}
       </span>
     );
@@ -100,10 +102,10 @@ export function CostPaidFrom({ cost }: { cost: ExtraCost }) {
   return (
     <span className="whitespace-nowrap" title={words}>
       <span aria-hidden>
-        {cost.sources.map((s, i) => (
+        {cost.platforms.map((s, i) => (
           <Fragment key={s.key}>
             {i > 0 && ", "}
-            <SourceLogo source={s.key} />
+            <PlatformLogo platform={s.key} className="mr-1.5" />
             {sourceName(s.key)}
           </Fragment>
         ))}

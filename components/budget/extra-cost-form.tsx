@@ -20,7 +20,7 @@ import { toastActionFailure } from "@/lib/action-toast";
 import { monthLabel, monthStartIso, round2 } from "@/lib/budget";
 import { openDayFor } from "@/lib/budget-edit";
 import {
-  RESERVE_SOURCE,
+  PLAN_SOURCE,
   costSpan,
   costTotal,
   costUsd,
@@ -103,10 +103,6 @@ export function ExtraCostSheet({
   });
   const [where, setWhere] = useState<SplitDraft>(cost ? splitDraftOf(cost.platforms) : NO_SPLIT);
   const [funding, setFunding] = useState<CostFunding>(cost?.funding ?? "on_top");
-  /** null = the same platforms, in the same split, as where it ran. */
-  const [sources, setSources] = useState<SplitDraft | null>(
-    cost?.funding === "from_plan" ? splitDraftOf(cost.sources) : null,
-  );
   const [keepPast, setKeepPast] = useState(cost?.funding === "from_plan" ? cost.takeFrom !== null : true);
   /** null = whatever keeps the plan's ROAS. */
   const [revenueText, setRevenueText] = useState<string | null>(
@@ -143,33 +139,34 @@ export function ExtraCostSheet({
   const planned = known.months.filter((m) => months.includes(m.month));
   const unplanned = describable ? months.filter((m) => !planned.some((p) => p.month === m)) : [];
   const running = months.some((m) => openDayFor(m, today) !== null);
-  /** USD a source has left, this cost's own take given back; null = unknown. */
+  /**
+   * USD a platform (or `PLAN_SOURCE`, the whole budget) has left, this cost's
+   * own take given back; null = unknown.
+   */
   const leftOf = (key: string): number | null => {
     if (!describable) return null;
-    const held = planned.reduce((s, m) => {
-      const source = m.sources.find((x) => x.key === key);
-      return s + (source ? (keepPast ? source.open : source.amount) : 0);
-    }, 0);
+    const held = planned.reduce(
+      (s, m) =>
+        s +
+        m.sources
+          .filter((x) => key === PLAN_SOURCE || x.key === key)
+          .reduce((t, x) => t + (keepPast ? x.open : x.amount), 0),
+      0,
+    );
     const own = cost
       ? months
           .flatMap((m) => takesInMonth([cost], m, rate))
-          .filter((t) => t.source === key)
+          .filter((t) => key === PLAN_SOURCE || t.source === key)
           .reduce((s, t) => s + t.amount, 0)
       : 0;
     return round2(held + own);
   };
 
   // ── Where, and what pays ──────────────────────────────────────────────────
-  const hasReserve = (leftOf(RESERVE_SOURCE) ?? 0) > 0;
-  const paying: SplitDraft =
-    sources ??
-    (where.keys.length > 0
-      ? where
-      : hasReserve
-        ? { ...NO_SPLIT, keys: [RESERVE_SOURCE] }
-        : NO_SPLIT);
+  const fromPlan = funding === "from_plan";
+  const planLeft = fromPlan && where.keys.length === 0 ? leftOf(PLAN_SOURCE) : null;
+  const planShort = planLeft !== null && costUsd({ currency }, total, rate) > planLeft + 0.005;
   const platformParts = resolveSplit(where, total);
-  const sourceParts = resolveSplit(paying, total);
   const suggestedRevenue = revenueToKeepRoas(days, currency, planned, rate);
   const revenue = revenueText === null ? suggestedRevenue : parse(revenueText);
 
@@ -181,14 +178,10 @@ export function ExtraCostSheet({
         ? "Pick at least one day."
         : platformParts === null
           ? "The platform split has to add up to the whole cost."
-          : funding === "from_plan" && paying.keys.length === 0
-            ? "Choose what the money is taken from."
-            : funding === "from_plan" && sourceParts === null
-              ? "What you take has to add up to the whole cost."
-              : null;
+          : null;
 
   const save = async () => {
-    if (problem || !platformParts || !sourceParts) return;
+    if (problem || !platformParts) return;
     setPending(true);
     setError(null);
     try {
@@ -202,7 +195,6 @@ export function ExtraCostSheet({
           funding,
           days,
           platforms: platformParts,
-          sources: funding === "from_plan" ? sourceParts : [],
           keepPast,
           revenueSar: funding === "on_top" ? revenue : 0,
           paid: paidText.trim() === "" ? null : Number(paidText) || 0,
@@ -394,6 +386,8 @@ export function ExtraCostSheet({
               currency={currency}
               name="Where it runs"
               none="No platform"
+              leftOf={fromPlan ? leftOf : undefined}
+              toUsd={(v) => costUsd({ currency }, v, rate)}
             />
           </Field>
 
@@ -448,16 +442,22 @@ export function ExtraCostSheet({
                 </Field>
               ) : (
                 <>
-                  <SplitField
-                    options={[...ALL_PLATFORMS, RESERVE_SOURCE]}
-                    draft={paying}
-                    onChange={setSources}
-                    total={total}
-                    currency={currency}
-                    name="Taken from"
-                    leftOf={leftOf}
-                    toUsd={(v) => costUsd({ currency }, v, rate)}
-                  />
+                  <p className="text-xs text-ink-2">
+                    {where.keys.length > 0 ? (
+                      "Comes off the platforms above, by the same split."
+                    ) : (
+                      <>
+                        Comes off the whole budget; the reserve and every platform keep their
+                        shares of what is left.
+                        {planLeft !== null && (
+                          <span className={cn("tabular-nums", planShort && "text-warn")}>
+                            {" "}
+                            {usd(planLeft)} left
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </p>
                   {running && (
                     <label className="flex items-center gap-2 text-xs text-ink-2">
                       <Switch checked={keepPast} onCheckedChange={setKeepPast} />
@@ -518,7 +518,7 @@ export function ExtraCostSheet({
 }
 
 /**
- * Pick platforms (or sources), then say how the money divides: evenly until
+ * Pick platforms, then say how the money divides: evenly until
  * someone types, by percentage or by amount.
  */
 function SplitField({
@@ -540,7 +540,7 @@ function SplitField({
   name: string;
   /** Said when nothing is picked. */
   none?: string;
-  /** USD each source has left; null = unknown. */
+  /** USD each platform has left in the plan; null = unknown or not asked. */
   leftOf?: (key: string) => number | null;
   toUsd?: (amount: number) => number;
 }) {
@@ -589,7 +589,7 @@ function SplitField({
               onClick={() => toggle(key)}
               className={cn(on && "border-brand/60")}
             >
-              {key !== RESERVE_SOURCE && <PlatformLogo platform={key} />}
+              <PlatformLogo platform={key} />
               {sourceName(key)}
             </Button>
           );
@@ -605,7 +605,7 @@ function SplitField({
             return (
               <div key={key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
                 <span className="inline-flex min-w-0 items-center gap-1.5 text-ink-2">
-                  {key !== RESERVE_SOURCE && <PlatformLogo platform={key} />}
+                  <PlatformLogo platform={key} />
                   {sourceName(key)}
                 </span>
                 <span className="inline-flex items-center gap-2">

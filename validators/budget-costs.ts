@@ -29,7 +29,9 @@ const sourcePartSchema = z.object({
   amount,
 });
 
-/** What the three jsonb columns hold — parsed on every read, so a hand-edited
+/** What the three jsonb columns hold (`sources` is kept for rows written before
+ *  2026-12-29 and no longer read: a cost comes off its platforms, or the whole
+ *  budget) — parsed on every read, so a hand-edited
  *  row fails to list rather than poisoning a total. */
 export const extraCostPartsSchema = z.object({
   days: z.array(costDaySchema).min(1).max(COST_MAX_DAYS),
@@ -55,7 +57,6 @@ export const saveExtraCostSchema = z
       .min(1, "Pick at least one day.")
       .max(COST_MAX_DAYS, "Spread it over a year at most."),
     platforms: z.array(platformPartSchema).default([]),
-    sources: z.array(sourcePartSchema).default([]),
     /** `from_plan`: leave the days before today as planned. */
     keepPast: z.boolean().default(true),
     revenueSar: z.number().min(0).max(999_999_999_999).default(0),
@@ -73,13 +74,6 @@ export const saveExtraCostSchema = z
     if (!unique(cost.platforms)) issue("A platform is listed twice.");
     if (cost.platforms.length > 0 && Math.abs(sum(cost.platforms) - total) > 0.01) {
       issue("The platform split has to add up to the whole cost.");
-    }
-    if (cost.funding === "from_plan") {
-      if (cost.sources.length === 0) issue("Choose what the money is taken from.");
-      else if (!unique(cost.sources)) issue("A source is listed twice.");
-      else if (Math.abs(sum(cost.sources) - total) > 0.01) {
-        issue("What you take has to add up to the whole cost.");
-      }
     }
   });
 export type SaveExtraCostInput = z.input<typeof saveExtraCostSchema>;

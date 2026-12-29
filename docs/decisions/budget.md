@@ -90,7 +90,21 @@
     or SAR and KEPT in that currency, converted at the brand's one rate.
   - PAID FROM: `on_top` grows the total and, by `revenue_sar`, the revenue
     target (suggested to keep the plan's ROAS, `revenueToKeepRoas`; editable),
-    or `from_plan` takes it from platforms and/or the reserve.
+    or `from_plan` takes it out of the plan (who pays: the next point).
+  - **WHO PAYS a `from_plan` cost is its WHERE, and nothing else** (user rule,
+    2026-12-29). A cost that names NO platform comes off the WHOLE budget
+    first; the reserve and every platform then take their shares of what is
+    left ($42,000 with a $100 cost: $41,900; a 10% reserve is $4,190, TikTok at
+    36.6% is $15,335.40). A cost that names platforms comes off THOSE
+    platforms, by its own split, and touches neither the reserve nor anyone
+    else. There is no "taken from" picker, and a cost is never pointed at the
+    reserve alone: "the reserve should only be for marketing ads". The shares
+    are of the STORED plan. Platforms round to the cent and the reserve keeps
+    the odd one. On kept past days a holder with too little left on the open
+    days gives what it has and the others cover the rest by share
+    (`shareOut`); only what nobody holds is `short` (`PLAN_SOURCE`, or the
+    platform). The `sources` column is NOT READ: rows written before this rule
+    keep theirs and follow the rule when read; new saves store `[]`.
   - The stored plan is NEVER changed by a cost. `netPlanOf` carves the taken
     money out when the plan is READ, from `takeFrom` on, so editing or
     cancelling a cost gives the money back by itself and restoring an old plan
@@ -104,15 +118,15 @@
     Daily judges it by. Its bar is the plan in two parts, ad money solid and the
     cost hatched (`hatch`, the one pattern, also on the split bar and the
     reserve). The line under it writes the sum out from `costLinesBySource`:
-    "Plan $15,385.73 · 36.6% − $100.10 <cost name>"; a cancelled cost stays,
-    struck. The share is ALWAYS of the stored plan and sits beside the plan
-    figure. An on-top cost lowers no row; it shows in the total and the bar's
+    "Plan $15,372.00 · 36.6% − $36.60 extra costs", ONE figure per row (user
+    pick from three mockups, 2026-12-29, `redesign/budget-costs-off-the-top/`,
+    B): a cost off the whole budget leaves a slice in every row, so which costs
+    and how much each is in the hover and for a screen reader, and a cancelled
+    cost is listed in the Extra costs card only. The share is ALWAYS of the
+    stored plan and sits beside the plan figure. An on-top cost lowers no row; it shows in the total and the bar's
     legend. The reserve card reads the same way: what is left, big, "left of"
     the plan. Funnel stages are behind a switch, OFF by default (view mode
     only; the editor still lists them), and are shares of the stored plan.
-  - A `from_plan` cost comes ONLY from the sources its author picked
-    (validator: "Choose what the money is taken from"); nothing spreads it over
-    every platform by share. Asked for and declined for now (2026-12-29).
   - What was really paid can be set (`paid_amount`), and a cost cancelled and
     brought back. Each write leaves a line in the history of every planned month
     it touches, with the plan's snapshot unchanged.
@@ -1341,3 +1355,21 @@ page printed the stored plan and never the lowered figure Daily judges by.
 Three mockups (`redesign/budget-plan-extra-costs/`); the user picked A, ad
 money first, and asked for the funnel stages to be hidden unless switched on.
 Nothing stored changed: no migration, and `netPlanOf` is still the one carve.
+
+### A cost comes off the whole budget (2026-12-29, the same day)
+
+Hours after the page above landed, the user looked at Klaviyo, a cost pointed
+at the reserve, and said: "The reserve should only be for marketing ads, media
+buying platforms. So the reserve should not be taken by the extra cost. Extra
+cost is deducted from the whole budget, and then we are taking a reserve by
+percentage, just like platforms." Spreading a cost by share had been recorded
+as declined that morning; this reverses it and removes the picker ("Yes,
+always"). While it was being built they added the second half: a cost that is
+assigned to platforms, at 100% or any split, comes off those platforms'
+budgets. So WHERE decides who pays, and the reserve is only ever touched for
+its share of a cost with no platform. Asked first whether a named platform
+should only label a cost, they had answered yes; their later, fuller statement
+is the rule. Three mockups (`redesign/budget-costs-off-the-top/`): A said the
+sum once at the top, B kept each row's own sum, C was a statement; the user
+picked B. Existing rows follow the rule when READ (their stored picks are
+ignored), so nothing was rewritten and there is no migration.

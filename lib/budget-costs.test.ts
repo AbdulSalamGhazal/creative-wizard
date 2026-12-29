@@ -78,33 +78,96 @@ describe("buildCostSeries", () => {
 });
 
 describe("netPlanOf", () => {
-  const taken = cost({
-    funding: "from_plan",
-    sources: [{ key: "tiktok", amount: 200 }, { key: "reserve", amount: 100 }],
-  });
+  /** Names TikTok: comes off TikTok alone. */
+  const onTiktok = cost({ funding: "from_plan", platforms: [{ key: "tiktok", amount: 300 }] });
+  /** Names no platform: comes off the whole budget. */
+  const offTheTop = cost({ funding: "from_plan" });
+  const spendOf = (net: CostablePlan, platform: string) =>
+    net.allocations.filter((a) => a.platform === platform).reduce((s, a) => s + a.plannedSpend, 0);
 
-  it("carves the money out of the platform and marks the reserve", () => {
-    const net = netPlanOf(plan, [taken], RATE);
-    expect(net.allocations.find((a) => a.platform === "tiktok")?.plannedSpend).toBe(2800);
-    expect(net.allocations.find((a) => a.platform === "instagram")?.plannedSpend).toBe(3000);
-    expect([net.reserveSpendUsd, net.reserveTaken]).toEqual([500, 100]);
+  it("takes a cost with no platform off the whole budget, then everyone keeps their share (the user's example)", () => {
+    // $42,000 with a 10% reserve; one $100 cost leaves $41,900.
+    const month: CostablePlan = {
+      ...plan,
+      allocations: [
+        { platform: "tiktok", objective: "Activation", plannedSpend: 15_372 },
+        { platform: "instagram", objective: "Activation", plannedSpend: 10_080 },
+        { platform: "facebook", objective: "Activation", plannedSpend: 6_300 },
+        { platform: "snapchat", objective: "Activation", plannedSpend: 3_948 },
+        { platform: "google", objective: "Activation", plannedSpend: 2_100 },
+      ],
+      reserveSpendUsd: 4_200,
+    };
+    const net = netPlanOf(month, [cost({ funding: "from_plan", days: spreadEvenly(100, ["2026-09-10"]) })], RATE);
+    expect(spendOf(net, "tiktok")).toBeCloseTo(15_335.4, 6); // 36.6% of 41,900
+    expect(spendOf(net, "instagram")).toBeCloseTo(10_056, 6);
+    expect(spendOf(net, "google")).toBeCloseTo(2_095, 6);
+    // The reserve as stored, with its 10% of the cost beside it: 4,190 left.
+    expect([net.reserveSpendUsd, net.reserveTaken]).toEqual([4_200, 10]);
+    const ads = net.allocations.reduce((s, a) => s + a.plannedSpend, 0);
+    expect(ads + net.reserveSpendUsd - net.reserveTaken).toBeCloseTo(41_900, 6);
+    expect(net.short).toEqual([]);
+  });
+  it("leaves the odd cent in the reserve", () => {
+    const net = netPlanOf(plan, [cost({ funding: "from_plan", days: spreadEvenly(100.01, ["2026-09-10"]) })], RATE);
+    expect(net.takenByPlatform).toEqual({ tiktok: 46.16, instagram: 46.16 });
+    expect(net.reserveTaken).toBe(7.69);
+  });
+  it("takes a cost that names a platform from that platform alone", () => {
+    const net = netPlanOf(plan, [onTiktok], RATE);
+    expect(spendOf(net, "tiktok")).toBe(2700);
+    expect(spendOf(net, "instagram")).toBe(3000);
+    expect([net.reserveSpendUsd, net.reserveTaken]).toEqual([500, 0]);
     expect(buildPlanSeries({ ...net, usdToSarRate: RATE }).plannedRevenueSar).toBeCloseTo(48_000, 1);
   });
+  it("splits a cost over the platforms it names, by its own split", () => {
+    const both = cost({
+      funding: "from_plan",
+      platforms: [{ key: "tiktok", amount: 200 }, { key: "instagram", amount: 100 }],
+    });
+    expect(netPlanOf(plan, [both], RATE).takenByPlatform).toEqual({ tiktok: 200, instagram: 100 });
+  });
+  it("does not read the per-source picks an older row carries", () => {
+    const old = cost({ funding: "from_plan", sources: [{ key: "reserve", amount: 300 }] });
+    const net = netPlanOf(plan, [old], RATE);
+    // 500 of 6,500 is the reserve's share: $23.08 of the $300, not all of it.
+    expect(net.reserveTaken).toBe(23.08);
+    expect(net.takenByPlatform).toEqual({ tiktok: 138.46, instagram: 138.46 });
+  });
   it("takes it only from the days left when past days are kept", () => {
-    const net = netPlanOf(plan, [{ ...taken, takeFrom: "2026-09-21" }], RATE);
+    const net = netPlanOf(
+      plan,
+      [{ ...onTiktok, days: spreadEvenly(200, ["2026-09-25"]), platforms: [{ key: "tiktok", amount: 200 }], takeFrom: "2026-09-21" }],
+      RATE,
+    );
     const perDay = buildPlanSeries({ ...net, usdToSarRate: RATE }).spendDays((p) => p === "tiktok");
     expect(perDay[19]).toBe(100);
     expect(perDay[20]).toBe(80);
   });
-  it("gives it all back when the cost is cancelled", () => {
-    expect(netPlanOf(plan, [{ ...taken, cancelledAt: "x" }], RATE).allocations).toEqual(plan.allocations);
+  it("lets the others cover a holder with too little left on the open days", () => {
+    // From the 30th on, each platform has $100 left; the reserve covers the rest.
+    const net = netPlanOf(plan, [{ ...offTheTop, takeFrom: "2026-09-30" }], RATE);
+    expect(net.takenByPlatform).toEqual({ tiktok: 100, instagram: 100 });
+    expect(net.reserveTaken).toBe(100);
+    expect(net.short).toEqual([]);
   });
-  it("says how much a source is short instead of going below zero", () => {
-    const big = cost({ days: spreadEvenly(4000, ["2026-09-10"]), funding: "from_plan", sources: [{ key: "tiktok", amount: 4000 }] });
+  it("gives it all back when the cost is cancelled", () => {
+    expect(netPlanOf(plan, [{ ...onTiktok, cancelledAt: "x" }], RATE).allocations).toEqual(plan.allocations);
+    expect(netPlanOf(plan, [{ ...offTheTop, cancelledAt: "x" }], RATE).reserveTaken).toBe(0);
+  });
+  it("says how much is short instead of going below zero", () => {
+    const big = cost({
+      days: spreadEvenly(4000, ["2026-09-10"]),
+      funding: "from_plan",
+      platforms: [{ key: "tiktok", amount: 4000 }],
+    });
     expect(netPlanOf(plan, [big], RATE).short).toEqual([{ source: "tiktok", amount: 1000 }]);
     expect(costShortfalls([plan], [], big, RATE)).toEqual([{ month: "2026-09", source: "tiktok", amount: 1000 }]);
     // Another cost already holds part of TikTok: only the NEW gap is this one's.
-    expect(costShortfalls([plan], [taken], big, RATE)[0]?.amount).toBe(1200);
+    expect(costShortfalls([plan], [onTiktok], big, RATE)[0]?.amount).toBe(1300);
+    // More than the whole plan holds.
+    const huge = cost({ days: spreadEvenly(7000, ["2026-09-10"]), funding: "from_plan" });
+    expect(netPlanOf(plan, [huge], RATE).short).toEqual([{ source: "plan", amount: 500 }]);
   });
 });
 
@@ -118,11 +181,11 @@ it("revenueToKeepRoas raises the target at the month's own ROAS", () => {
   expect(revenueToKeepRoas(crossing, "USD", [month], RATE)).toBe(2400);
   expect(revenueToKeepRoas(crossing, "USD", [], RATE)).toBe(0);
   // What each source still holds, once another cost took its part.
-  const other = cost({ funding: "from_plan", sources: [{ key: "reserve", amount: 300 }] });
+  const other = cost({ funding: "from_plan" });
   expect(costMonthOf(plan, [other], RATE, "2026-11-30").sources).toEqual([
-    { key: "tiktok", amount: 3000, open: 3000 },
-    { key: "instagram", amount: 3000, open: 3000 },
-    { key: "reserve", amount: 200, open: 200 },
+    { key: "instagram", amount: 2861.54, open: 2861.54 },
+    { key: "tiktok", amount: 2861.54, open: 2861.54 },
+    { key: "reserve", amount: 476.92, open: 476.92 },
   ]);
 });
 
@@ -160,9 +223,10 @@ describe("the range model with extra costs", () => {
     expect(roas.rangeTarget).toBeCloseTo(48_000 / (6300 * RATE), 6);
   });
   it("shows what is left in the reserve", () => {
-    const model = build([cost({ funding: "from_plan", sources: [{ key: "reserve", amount: 300 }] })]);
-    expect(model.reserve).toMatchObject({ kind: "month", reserve: 500, taken: 300, left: 200 });
-    // The total did not grow: the reserve paid.
+    const model = build([cost({ funding: "from_plan" })]);
+    // The reserve gives its share of the $300 (500 of 6,500), never all of it.
+    expect(model.reserve).toMatchObject({ kind: "month", reserve: 500, taken: 23.08, left: 476.92 });
+    // The total did not grow: the plan paid.
     expect(model.card.spend.bar.actual).toBe(1300);
   });
 });
@@ -216,7 +280,7 @@ describe("the Extra costs page's figures", () => {
   });
 
   it("puts each month's part in its own month, newest first", () => {
-    const taken = cost({ id: "c2", funding: "from_plan", sources: [{ key: "reserve", amount: 300 }] });
+    const taken = cost({ id: "c2", funding: "from_plan" });
     const rows = costsByMonth([crossing, taken, cost({ cancelledAt: "x" })], "2026-09-30", RATE);
     expect(rows.map((r) => [r.month, r.count, r.planned, r.onTop, r.fromPlan])).toEqual([
       ["2026-10", 1, 200, 200, 0],
@@ -226,24 +290,26 @@ describe("the Extra costs page's figures", () => {
 });
 
 describe("costLinesBySource", () => {
-  it("names each cost a source gives to, and keeps a cancelled one apart", () => {
+  it("says what each row gives to each cost, and keeps a cancelled one apart", () => {
     const from = (over: Partial<ExtraCost>) => cost({ funding: "from_plan", ...over });
+    const tiktok = [{ key: "tiktok", amount: 300 }];
     const lines = costLinesBySource(
+      plan,
       [
-        from({ id: "a", name: "Reem", sources: [{ key: "tiktok", amount: 300 }] }),
-        from({ id: "b", name: "Shoot", sources: [{ key: "tiktok", amount: 100 }, { key: "reserve", amount: 200 }] }),
-        from({ id: "c", name: "Prizes", sources: [{ key: "tiktok", amount: 300 }], cancelledAt: "2026-09-02" }),
+        from({ id: "a", name: "Reem", platforms: tiktok }),
+        from({ id: "b", name: "Shoot" }),
+        from({ id: "c", name: "Prizes", platforms: tiktok, cancelledAt: "2026-09-02" }),
         cost({ id: "d", name: "On top" }),
       ],
-      "2026-09",
       RATE,
     );
     expect(lines.tiktok).toEqual([
+      { costId: "b", name: "Shoot", amount: 138.46, cancelled: false },
       { costId: "a", name: "Reem", amount: 300, cancelled: false },
-      { costId: "b", name: "Shoot", amount: 100, cancelled: false },
       { costId: "c", name: "Prizes", amount: 300, cancelled: true },
     ]);
-    expect(lines.reserve).toEqual([{ costId: "b", name: "Shoot", amount: 200, cancelled: false }]);
-    expect(costLinesBySource([cost()], "2026-09", RATE)).toEqual({});
+    expect(lines.instagram).toEqual([{ costId: "b", name: "Shoot", amount: 138.46, cancelled: false }]);
+    expect(lines.reserve).toEqual([{ costId: "b", name: "Shoot", amount: 23.08, cancelled: false }]);
+    expect(costLinesBySource(plan, [cost()], RATE)).toEqual({});
   });
 });

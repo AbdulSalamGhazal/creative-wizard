@@ -11,11 +11,10 @@ import { AUDIT_ACTIONS, writeAudit, type AuditAction } from "@/lib/audit";
 import { todayIso } from "@/lib/date-presets";
 import { monthEndIso, monthLabel, monthStartIso } from "@/lib/budget";
 import {
-  RESERVE_SOURCE,
+  PLAN_SOURCE,
   costPaid,
   costShortfalls,
   costTotal,
-  type CostPart,
   type ExtraCost,
 } from "@/lib/budget-costs";
 import { PLATFORM_LABEL } from "@/lib/palette";
@@ -58,19 +57,21 @@ const money = (cost: Pick<ExtraCost, "currency">, amount: number) =>
   cost.currency === "USD" ? usd(amount) : sar(amount);
 
 const sourceLabel = (key: string) =>
-  key === RESERVE_SOURCE ? "the reserve" : (PLATFORM_LABEL[key as keyof typeof PLATFORM_LABEL] ?? key);
+  key === PLAN_SOURCE ? "The plan" : (PLATFORM_LABEL[key as keyof typeof PLATFORM_LABEL] ?? key);
 
-const listSources = (sources: readonly CostPart[]) => sources.map((s) => sourceLabel(s.key)).join(", ");
+/** What a from-plan cost comes off: its platforms, or the whole budget. */
+const paidFrom = (cost: Pick<ExtraCost, "platforms">) =>
+  cost.platforms.length > 0 ? cost.platforms.map((p) => sourceLabel(p.key)).join(", ") : "the whole budget";
 
 const monthsOf = (cost: Pick<ExtraCost, "days"> | null): string[] => [
   ...new Set((cost?.days ?? []).map((d) => d.date.slice(0, 7))),
 ];
 
-/** "Sara, partnership · $1,000 from TikTok" / "… on top of the plan". */
-function describe(cost: Pick<ExtraCost, "name" | "currency" | "days" | "funding" | "sources">) {
+/** "Sara, partnership · $1,000 from TikTok" / "… from the whole budget" / "… on top of the plan". */
+function describe(cost: Pick<ExtraCost, "name" | "currency" | "days" | "funding" | "platforms">) {
   const amount = money(cost, costTotal(cost));
   return cost.funding === "from_plan"
-    ? `${cost.name} · ${amount} from ${listSources(cost.sources)}`
+    ? `${cost.name} · ${amount} from ${paidFrom(cost)}`
     : `${cost.name} · ${amount} on top of the plan`;
 }
 
@@ -164,7 +165,8 @@ export async function saveExtraCost(input: unknown): Promise<CostActionResult> {
       funding: form.funding,
       days: [...form.days].sort((a, b) => (a.date < b.date ? -1 : 1)),
       platforms: form.platforms.filter((p) => p.amount > 0),
-      sources: fromPlan ? form.sources.filter((p) => p.amount > 0) : [],
+      // Not read any more (lib/budget-costs.ts); a saved cost carries none.
+      sources: [],
       // An edit keeps the day the money first came off, so days already gone
       // don't move because someone fixed a name.
       takeFrom: fromPlan && form.keepPast ? (before?.takeFrom ?? todayIso()) : null,
@@ -187,10 +189,9 @@ export async function saveExtraCost(input: unknown): Promise<CostActionResult> {
       rate,
     );
     if (short) {
-      const where = short.source === RESERVE_SOURCE ? "The reserve" : sourceLabel(short.source);
       return {
         ok: false,
-        error: `${where} is ${usd(short.amount)} short of this in ${monthLabel(short.month)}. Take less from it, or add the cost on top.`,
+        error: `${sourceLabel(short.source)} is ${usd(short.amount)} short of this in ${monthLabel(short.month)}. Lower the cost, or add it on top.`,
       };
     }
 
@@ -255,10 +256,9 @@ async function changeCost(
     ]);
     const [short] = costShortfalls(plans, others.filter((c) => c.id !== cost.id), after, rate);
     if (short) {
-      const where = short.source === RESERVE_SOURCE ? "The reserve" : sourceLabel(short.source);
       return {
         ok: false,
-        error: `${where} no longer has the money for this in ${monthLabel(short.month)} — it is ${usd(short.amount)} short.`,
+        error: `${sourceLabel(short.source)} no longer has the money for this in ${monthLabel(short.month)} — it is ${usd(short.amount)} short.`,
       };
     }
   }

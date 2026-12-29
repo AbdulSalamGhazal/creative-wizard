@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costs off the whole budget — C · The steps</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../budget-plan-extra-costs/plan.css">
+<link rel="stylesheet" href="../budget-costs-off-the-top/top.css">
+<script src="c.js"></script>
+</head>
+<body data-page="14-budget-plan">
+<main class="page" id="app"></main>
+<script src="../budget-costs-off-the-top/plan.js"></script>
+<script>
+/* C · The steps. One statement, read top to bottom: the budget, each cost off
+   it, what is left, then how what is left is shared. No bars. */
+const { I, usd, pct, sums, rows, reserve, fromPlanCosts, gone, live, STORED } = P;
+const paidTop = live.filter((c) => c.funding === "on_top");
+const cost = (c, off) => `<div class="st cost ${off ? "off" : ""}"><span><b>${c.name}</b><small>${c.when}${off ? " · cancelled" : ""}</small></span><span></span><span class="n tn">− ${usd(c.amount)}</span></div>`;
+const share = (r) => `<div class="st">${P.name(r)}<span class="sh tn">${pct(r.share)}</span><span class="n amt tn">${usd(r.ads)}</span></div>`;
+const tiles = `<div class="tiles">${P.tile("For ads", usd(sums.platLeft), "main")}${P.tile("Reserve", usd(reserve.ads))}${P.tile("Target ROAS", sums.roas.toFixed(2) + "×")}</div>`;
+app.innerHTML = `${P.chrome("C", "The steps")}${P.head()}<div class="stack20">
+  ${P.targets(tiles)}
+  <section class="card"><div class="card-head"><h3>Where the money goes</h3></div>
+    <div class="st top"><b>Planned</b><span></span><b class="n tn">${usd(STORED)}</b></div>
+    ${fromPlanCosts.map((c) => cost(c)).join("")}${gone.map((c) => cost(c, true)).join("")}
+    ${fromPlanCosts.length || gone.length ? `<div class="st sum"><span>Left for ads and the reserve</span><span></span><b class="n tn">${usd(sums.left)}</b></div>` : ""}
+    <div class="st hd"><span>Shared by</span><span class="n">Share</span><span class="n">Amount</span></div>
+    ${[reserve, ...rows].map(share).join("")}
+    ${paidTop.map((c) => `<div class="st cost"><span><b>${c.name}</b><small>${c.when} · on top of the plan, lowers nothing</small></span><span></span><span class="n tn">+ ${usd(c.amount)}</span></div>`).join("")}
+  </section></div>${P.note("One card reads like a statement: Planned, each cost taken off by name, what is left, then the reserve and each platform with their share of it. The costs card on the side is gone because the costs are in the statement. No bars, so platforms are compared by number only.")}`;
+C.shell();
+</script>
+</body>
+</html>
