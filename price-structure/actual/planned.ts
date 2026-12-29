@@ -53,6 +53,8 @@ export interface Planned {
   total: PlanSide;
   /** The CML of what the plan expects besides its products. */
   otherCml: number;
+  /** The net revenue of the same: it has no orders. */
+  otherNetRevenue: number;
   /** Every planned product: the current setup's, plus any it no longer has. */
   products: Product[];
   cells: PlanCell[];
@@ -75,6 +77,7 @@ export function plannedOver(
   const cells = new Map<string, PlanCell>();
   const byDay: Planned["byDay"] = new Map();
   let otherCml = 0;
+  let otherNetRevenue = 0;
   let sells = false;
 
   const sameProduct = (p: Product): Product => {
@@ -124,6 +127,7 @@ export function plannedOver(
     total.extraCosts += r.extra;
     total.cml += r.total.profit;
     otherCml += r.other.cml;
+    otherNetRevenue += r.other.netRevenue;
     for (const l of r.lines) {
       if (!(l.orders > 0)) continue;
       const productId = sameProduct(l.product).id;
@@ -139,7 +143,7 @@ export function plannedOver(
       cells.set(key, c);
     }
   }
-  return sells ? { days: days.length, total, otherCml, products, cells: [...cells.values()], byDay } : null;
+  return sells ? { days: days.length, total, otherCml, otherNetRevenue, products, cells: [...cells.values()], byDay } : null;
 }
 
 /** A period a setup was live: from its first day; the next one's start ends it. */

@@ -15,6 +15,7 @@ import {
   type OpenDay,
 } from "./engine";
 import type { ActualFacts } from "./facts";
+import { salesMix, type MixMeasure, type SalesMix } from "./mix";
 import { plannedOver, setupByDay, type LivePeriod, type Planned } from "./planned";
 
 /**
@@ -106,6 +107,8 @@ export interface ResultsModel {
   needsAdjusting: { key: string; name: string; gap: number } | null;
   /** Products sold that the plan gives no orders. */
   notInPlan: string[];
+  /** Each product's share of what sold, beside the plan's share, in orders and in net revenue. */
+  mix: Record<MixMeasure, SalesMix>;
   /** Over the days with ads. */
   bridge: BridgeStep[] | null;
   bridgeUnavailable: ActualResult["bridgeUnavailable"];
@@ -287,6 +290,10 @@ export function results({ facts, prev, live, liveName, periods, against, extras,
     others,
     needsAdjusting,
     notInPlan: planned ? products.filter((x) => x.orders > 0 && x.planOrders === null).map((x) => x.name) : [],
+    mix: {
+      orders: salesMix(products, "orders", planned !== null, 0),
+      revenue: salesMix(products, "revenue", planned !== null, planned?.otherNetRevenue ?? 0),
+    },
     bridge: known ? covered.bridge : null,
     bridgeUnavailable: known ? covered.bridgeUnavailable : "incomplete",
     store: {

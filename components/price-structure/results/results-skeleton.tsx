@@ -1,7 +1,7 @@
 import { ChartCardSkeleton, HeaderSkeleton, KpiRowSkeleton, TableSkeleton } from "@/components/layout/page-skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Mirrors Results: the header, the range bar, the card of two leading figures over five, the chart, the period and product tables, the two walks. */
+/** Mirrors Results: the header, the range bar, the card of two leading figures over five, the chart, the period table, the sales mix and the product table, the two walks. */
 export function ResultsSkeleton() {
   return (
     <div className="space-y-6">
@@ -17,6 +17,7 @@ export function ResultsSkeleton() {
       </div>
       <ChartCardSkeleton height="h-60" />
       <TableSkeleton rows={5} wide />
+      <ChartCardSkeleton height="h-56" />
       <TableSkeleton rows={6} wide />
       <div className="grid gap-4 @4xl/main:grid-cols-12">
         <div className="@4xl/main:col-span-7">

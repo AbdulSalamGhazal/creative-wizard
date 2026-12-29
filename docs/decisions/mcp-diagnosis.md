@@ -307,6 +307,10 @@ what was live. `get_pricing_setup` carries the plan's dates, totals and shares,
 and `get_budget` says which days are not planned (`not_planned_days`). Whether
 Budget still matches a committed plan is readable from the two.
 
+**2026-12-29 — the sales mix.** `get_actual_cml` carries `sales_mix`: each
+product's share of what sold beside the plan's share, by orders and by net
+revenue, a projection of the Results page's own `ResultsModel.mix`.
+
 ### Security round of the system audit (2026-12-06)
 
 - **Body caps on `/api/mcp`.** The pinned SDK (1.26, held exactly by

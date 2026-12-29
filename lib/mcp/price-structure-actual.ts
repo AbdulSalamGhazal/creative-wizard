@@ -1,5 +1,6 @@
 import type { ActualResult, BridgeStep, Money, OpenDay } from "@/price-structure/actual/engine";
 import type { PlanSide } from "@/price-structure/actual/planned";
+import type { MixLine, SalesMix } from "@/price-structure/actual/mix";
 import type { Figure, results } from "@/price-structure/actual/results";
 
 /**
@@ -60,6 +61,17 @@ const side = (p: PlanSide) => ({
   ad_spend: r2(p.adSpend),
   extra_costs: r2(p.extraCosts),
   cml: r2(p.cml),
+});
+
+const mixLine = (l: MixLine) => ({ product: l.name, value: r2(l.value), share: r4n(l.share), plan_share: r4n(l.planShare) });
+/** The page's Sales mix: shares of the product lines added up, the plan's beside them. */
+const salesMix = (m: SalesMix) => ({
+  total: r2(m.total),
+  plan_total: r2n(m.planTotal),
+  products: m.lines.map(mixLine),
+  not_in_the_plan: m.outside
+    ? { value: r2(m.outside.value), share: r4n(m.outside.share), plan_share_of_other_products: r4n(m.outside.planShare), products: m.outside.lines.map(mixLine) }
+    : null,
 });
 
 export function actualCmlPayload({ model, all: r, covered, planned }: ReturnType<typeof results>): Record<string, unknown> {
@@ -143,6 +155,8 @@ export function actualCmlPayload({ model, all: r, covered, planned }: ReturnType
       sold_as: p.buckets.map((b) => ({ as: b.label, orders: r2(b.orders), share: r4(b.share), plan_share: r4n(b.planShare) })),
     })),
     sold_but_not_planned: model.notInPlan,
+    // Shares of what sold beside the plan's shares: by orders, and by net revenue.
+    sales_mix: { by_orders: salesMix(model.mix.orders), by_net_revenue: salesMix(model.mix.revenue) },
     needs_adjusting_most: model.needsAdjusting
       ? { product: model.needsAdjusting.name, cml_vs_plan_sar: Math.round(model.needsAdjusting.gap) }
       : null,

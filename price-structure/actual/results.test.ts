@@ -85,6 +85,12 @@ describe("products", () => {
     expect(m.products.filter((p) => p.orders > 0).map((p) => p.name)).toEqual([b.name, a.name, "Not planned"]);
     expect(m.products[0]!.planOrders).toBeGreaterThan(0);
     expect(m.notInPlan).toEqual(["Not planned"]);
+    // The mix reads the same rows: the plan's products, then what sold outside it as one line.
+    expect(m.mix.revenue.lines.map((l) => l.name).slice(0, 2)).toEqual([b.name, a.name]);
+    expect(m.mix.revenue.outside!.lines.map((l) => l.name)).toEqual(["Not planned"]);
+    expect(m.mix.revenue.outside!.share).toBeCloseTo(10 / 6010, 9);
+    expect(m.mix.orders.planTotal).toBeCloseTo(m.figures.orders.plan!, 6);
+    expect(m.mix.revenue.planTotal).toBeCloseTo(m.figures.netRevenue.plan!, 6);
     // Ads by revenue: every product carries the same share.
     const [x, y] = m.products;
     expect(x!.margin.ads).toBeCloseTo(y!.margin.ads!, 9);

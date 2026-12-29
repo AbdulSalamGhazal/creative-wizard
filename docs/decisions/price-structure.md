@@ -253,6 +253,20 @@ so links and comment anchors keep resolving).
   - An order of two products counts once per product row, as the plan counts
     orders, and once in the Orders figure. An order's colours of ONE product
     are one order of their summed units.
+  - **Sales mix (2026-12-29, user: "how much I sold, percentage, the product
+    on all sales, and compared to it how much I allocated in the plan").** A
+    section above By product: each product's share of what sold beside the
+    share the plan gave it, in orders (the default, as the plan's shares are
+    typed) or net revenue. `actual/mix.ts` (`ResultsModel.mix`), never a
+    component. 100% is the PRODUCT LINES added up, so shares always add to
+    100%: an order of two products counts once in each, and shipping fees and
+    orders without products stay out. It follows the page's "Plan at the
+    time" / "Current plan". What sold outside the plan is ONE line, "Not in
+    the plan", that opens to its products; in net revenue it is held against
+    the plan's "Other products" (`Planned.otherNetRevenue`), which has no
+    orders, so in orders nothing is beside it. A planned product that sold
+    nothing keeps its line. Above the plan is blue, below amber. Units are not
+    offered: Results does not count a product's units against a plan.
   - **CML is withheld while ANY sold unit in the RANGE has no cost**: the
     figures, the rows, the reasons and every MCP margin go together. Margins
     on no net revenue are null ("—"), never 0%.
@@ -534,3 +548,11 @@ so links and comment anchors keep resolving).
   revenue while each product read "—"; they are null now, like `marginOf`.
   Pinned in `tests/db/ps-actual.test.ts`, `engine.test.ts` and
   `lib/mcp/price-structure-actual.test.ts`.
+- **2026-12-29 — Sales mix on Results.** The user asked where a product's
+  share of all sales could be read beside what the plan gave it; Results had
+  each product's orders and revenue with the gap as a number, never a share.
+  Three mockups (`redesign/sales-share-vs-plan/`: columns in the table, a
+  section, on the Plan page); the user chose the section with the
+  recommended answers (orders or net revenue, the page's own plan switch, one
+  "Not in the plan" line, 100% = the product lines). `get_actual_cml` carries
+  it as `sales_mix`.

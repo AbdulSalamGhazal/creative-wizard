@@ -65,4 +65,12 @@ describe("actualCmlPayload withholding", () => {
     expect(out.headline.cml.actual).toBeCloseTo(1000 - 300 - 20 * data.settings.usdToSar, 2);
     expect(out.headline.cml_pct.plan).not.toBeNull();
   });
+
+  it("carries the page's sales mix: shares of the product lines, the plan's beside them", () => {
+    const mix = run(0).sales_mix as Record<"by_orders" | "by_net_revenue", { total: number; products: Array<{ product: string; share: number | null; plan_share: number | null }> }>;
+    expect(mix.by_orders.total).toBe(5);
+    const mine = mix.by_net_revenue.products.find((p) => p.product === name)!;
+    expect(mine.share).toBe(1);
+    expect(mine.plan_share).toBeGreaterThan(0);
+  });
 });

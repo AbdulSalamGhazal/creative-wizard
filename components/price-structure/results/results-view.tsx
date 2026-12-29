@@ -23,6 +23,7 @@ import { int0, money0, pct1, pp1, signedPct1, usd0 } from "@/price-structure/for
 import { PART_LABEL } from "../palette";
 import { LeadFigure, SectionCard } from "../section-card";
 import { DailyChart } from "./daily-chart";
+import { SalesMixSection } from "./mix";
 import { dayLabel, daysText } from "./days";
 import { Against, type Kind } from "./against";
 import { PeriodTable } from "./period-table";
@@ -34,7 +35,7 @@ import { explainsGap, WhyGap } from "./why-gap";
  * Pricing · Results (2026-12-25; was CML and Plan · vs actual): what the
  * brand really kept over a range, beside what was planned for it. CML share
  * and net revenue lead; then where the rest went, day by day, product by
- * product, and why it differs from the plan. Everything is worked out on the
+ * product (the sales mix beside the plan's, then each one's margins), and why it differs from the plan. Everything is worked out on the
  * server (`price-structure/actual/results.ts`).
  */
 export function ResultsView({
@@ -215,6 +216,7 @@ function Body({ model, canEdit }: { model: ResultsModel; canEdit: boolean }) {
       </div>
       <DailyChart model={model} />
       <PeriodTable model={model} />
+      <SalesMixSection model={model} />
       <ProductResults model={model} canEdit={canEdit} />
       <div className="grid items-start gap-4 @4xl/main:grid-cols-12">
         {explainsGap(model) && (
