@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales share vs plan — B · Sales mix section</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../sales-share-vs-plan/share.css">
+<script src="c.js"></script>
+</head>
+<body data-page="19-pricing-results">
+<main class="page" id="app"></main>
+<script src="../sales-share-vs-plan/share.js"></script>
+<script>
+/* B · Sales mix. Pricing → Results gets one new section above By product:
+   what sold as one bar over the plan's bar, then a line per product with its
+   share, the plan's share and the distance. A switch picks orders or net
+   revenue. Sales outside the plan are one line that opens. */
+(function () {
+const { I, state, m, planned, num, pct, gap, name, dot } = S;
+const M = S.mix(m), unit = m === "orders" ? "orders" : "SAR";
+const scale = Math.max(0.01, ...M.lines.map((p) => Math.max(p.share || 0, p.planShare || 0)), M.outside.planShare || 0) * 1.08;
+const w = (v) => `${Math.min(100, (v / scale) * 100)}%`;
+const trk = (share, planShare, color) => `<span class="trk" aria-hidden="true"><i style="width:${w(share || 0)};background:${color}"></i>${planShare === null ? "" : `<u style="left:${w(planShare)}" title="Plan ${pct(planShare)}"></u>`}</span>`;
+const line = (p, cls) => `<div class="mx ${cls || ""}"><span class="nm">${cls ? "" : dot(p.color)}${name(p)}<small>${num(p.value)}${m === "orders" ? "" : " SAR"}</small></span>${trk(p.share, p.planShare, p.color)}
+  <span class="r sold">${pct(p.share)}</span><span class="r pl">${planned && !cls ? pct(p.planShare) : ""}</span><span class="r">${gap(p.gap)}</span></div>`;
+
+const seg = (parts, cls) => `<div class="mixbar ${cls || ""}">${parts.filter((x) => x.v > 0.0005).map((x) => `<i class="${x.out ? "out" : ""}" style="flex:${x.v};${x.out ? "" : `background:${x.color}`}" title="${x.label} ${pct(x.v)}">${x.v >= 0.07 ? (x.v * 100).toFixed(0) + "%" : ""}</i>`).join("")}</div>`;
+const soldParts = [...M.inPlan.length ? M.inPlan : M.lines].map((p) => ({ v: p.share, color: p.color, label: p.name }));
+if (planned && M.outside.value > 0) soldParts.push({ v: M.outside.share, out: true, label: "Not in the plan" });
+const planParts = M.inPlan.slice().sort((a, b) => b.share - a.share).map((p) => ({ v: p.planShare, color: p.color, label: p.name }));
+if (M.outside.planShare) planParts.push({ v: M.outside.planShare, out: true, label: "Other products" });
+
+const O = M.outside, outOpen = true;
+const outLine = planned && M.out.length ? `<div class="mx out ${outOpen ? "open" : ""}"><span class="nm">${I("down", 14)}<bdi>Not in the plan</bdi><small>${M.out.length} products</small></span>${trk(O.share, O.planShare, "var(--ink-3)")}
+    <span class="r sold">${pct(O.share)}</span><span class="r pl">${O.planShare === null ? `<span title="The plan gives its other products revenue, not orders">—</span>` : pct(O.planShare)}</span><span class="r">${gap(O.gap)}</span></div>
+  ${M.out.map((p, i) => line(p, "sub" + (i === M.out.length - 1 ? " last" : ""))).join("")}` : "";
+
+const body = state === "nosales" ? `<div class="none"><b>No products sold in these dates</b><span>Pick other dates, or check that the store's orders are up to date.</span></div>` : `
+  <div class="mixbars"><span>Sold</span>${seg(soldParts)}${planned ? `<span>Plan</span>${seg(planParts, "plan")}` : ""}</div>
+  <div class="mx head"><span>Product</span><span class="trkh"></span><span class="r">Sold</span><span class="r">${planned ? "Plan" : ""}</span><span class="r"></span></div>
+  ${(planned ? M.inPlan : M.lines).map((p) => line(p)).join("")}${outLine}
+  <div class="mixfoot"><span class="tn">${num(M.tot)} ${unit} on product lines</span>${planned ? `<span class="key"><u></u> the plan's share</span>` : ""}
+    ${planned && m === "revenue" ? `<span>Not in the plan is held against the plan's Other products</span>` : ""}</div>`;
+
+const noPlan = state === "noplan" ? `<div style="margin-bottom:16px">${C.callout("info", "Nothing was planned for these dates", "This is what sold. A plan with dates puts its share beside each product.", `<a class="go" href="#">Open Plan ${I("arrowR", 14)}</a>`)}</div>` : "";
+
+app.innerHTML = `${S.chrome("B", "Sales mix section")}
+<div class="page-head"><div><h1>Results</h1><div class="sub">What the brand really earned, set against the plan.</div></div></div>
+<div class="bar">${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}<span class="sepv"></span>${C.seg(["Plan at the time", "Current plan"], 0, "sm")}</div>
+<div class="grid">
+  ${S.asToday("The figures, CML over time and the breakdown by week")}
+  <section class="card c12">
+    <div class="card-head"><h3>Sales mix</h3>${C.tipIcon("Each product's part of everything sold in these dates, beside the part the plan gave it. Blue: it took more than planned. Amber: less. An order with two products counts once in each.")}
+      <div class="tools">${state === "nosales" ? "" : S.measureSeg()}</div></div>
+    ${noPlan}${body}
+  </section>
+  ${S.asToday("By product, From the plan to what happened, and the store's total")}
+</div>
+${S.questions("b")}`;
+C.shell();
+})();
+</script>
+</body>
+</html>

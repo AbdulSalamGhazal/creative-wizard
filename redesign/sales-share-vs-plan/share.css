@@ -1,0 +1,71 @@
+/* Only what the three sales-share mockups add on top of ../approach-c/c.css. */
+
+/* Mockup chrome: the switcher, the stand-ins and the questions. Not part of the design. */
+.mockbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; margin: 4px 0 14px; border-radius: 16px; border: 1.5px dashed var(--line-2); font-size: 13px; }
+.mockbar .go { margin-left: auto; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; } .mockbar .seg { flex-wrap: wrap; border-radius: 16px; }
+.astoday { border: 1.5px dashed var(--line-2); border-radius: 16px; padding: 12px 16px; color: var(--ink-2); font-weight: 600; font-size: 13px; grid-column: 1 / -1; }
+.astoday span { color: var(--ink-3); font-weight: 500; }
+.mockq { margin-top: 28px; border: 1.5px dashed var(--line-2); border-radius: 20px; padding: 18px 20px; background: var(--card); }
+.mockq h3 { font-size: 16px; font-weight: 800; margin-bottom: 10px; }
+.mockq ol { margin: 0; padding-left: 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 32px; }
+.mockq li b { font-weight: 800; } .mockq li p { margin-top: 5px; color: var(--ink-2); font-size: 13px; } .mockq li p.here { color: var(--ink); }
+.mockq .chip { margin-right: 4px; }
+
+/* Shared pieces. */
+.pdot { width: 9px; height: 9px; border-radius: 99px; flex: none; display: inline-block; }
+.gapv { font-weight: 800; } .gapv.ahead { color: var(--ahead); } .gapv.behind { color: var(--behind); }
+.nm { display: flex; align-items: center; gap: 8px; min-width: 0; } .nm bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; min-width: 0; }
+.seg a { text-decoration: none; }
+.none { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 40px 20px; color: var(--ink-2); }
+.none b { color: var(--ink); font-size: 16px; font-weight: 800; }
+
+/* A · two columns in the By product table. */
+.tbl td.two-l { line-height: 1.25; } .tbl td.two-l small { display: block; font-size: 11.5px; color: var(--ink-2); font-weight: 500; }
+.tbl td.two-l small .gapv { font-weight: 700; }
+.tbl .new { background: color-mix(in srgb, var(--module) 6%, var(--card)); }
+.tbl tr.total td.new { background: color-mix(in srgb, var(--module) 14%, var(--module-soft)); }
+.tbl tbody tr:hover td.new { background: color-mix(in srgb, var(--module) 9%, var(--card-2)); }
+.tbl th.new i { font-style: normal; font-size: 10px; font-weight: 800; color: var(--module-ink); background: var(--module-soft-2); border-radius: 99px; padding: 1px 6px; margin-left: 4px; }
+.tbl td .sub { display: block; font-size: 12px; color: var(--ink-2); font-weight: 500; }
+
+/* B · the Sales mix section. */
+.mixbars { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-bottom: 18px; }
+.mixbars > span { font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+.mixbar { display: flex; gap: 2px; height: 30px; }
+.mixbar i { display: grid; place-items: center; min-width: 3px; border-radius: 6px; font-style: normal; font-size: 11.5px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; overflow: hidden; }
+.mixbar i:first-child { border-radius: 99px 6px 6px 99px; } .mixbar i:last-child { border-radius: 6px 99px 99px 6px; }
+.mixbar.plan { height: 18px; } .mixbar.plan i { opacity: .5; color: transparent; }
+.mixbar .out { background: repeating-linear-gradient(135deg, var(--ink-3) 0 5px, color-mix(in srgb, var(--ink-3) 60%, var(--card)) 5px 10px); }
+.mx { display: grid; grid-template-columns: minmax(0, 280px) minmax(80px, 1fr) 64px 64px 78px; gap: 12px; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 14px; }
+.mx:hover { background: var(--card-2); }
+.mx.head { min-height: 28px; font-size: 12px; font-weight: 700; color: var(--ink-2); } .mx.head:hover { background: none; }
+.mx .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .mx .sold { font-weight: 800; font-size: 15px; } .mx .pl { color: var(--ink-2); }
+.mx .nm small { color: var(--ink-2); font-size: 12px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mx.sub { min-height: 36px; font-size: 13px; } .mx.sub .nm { padding-left: 22px; } .mx.sub .nm bdi { font-weight: 600; } .mx.sub .sold { font-size: 13.5px; font-weight: 700; }
+.mx.out { background: var(--card-2); margin-top: 6px; } .mx.out + .mx.sub, .mx.sub + .mx.sub { background: var(--card-2); border-radius: 0; } .mx.out.open { border-radius: 14px 14px 0 0; } .mx.sub.last { border-radius: 0 0 14px 14px !important; }
+.trk { position: relative; height: 12px; border-radius: 99px; background: var(--card-3); }
+.trk i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; }
+.trk u { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 3px; background: var(--ink); }
+.mixfoot { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
+.mixfoot .key { display: inline-flex; align-items: center; gap: 6px; } .mixfoot .key u { width: 3px; height: 14px; border-radius: 3px; background: var(--ink); display: inline-block; }
+
+/* C · on the Plan page, beside the typed shares. */
+.ws { display: grid; grid-template-columns: minmax(0, 200px) 84px minmax(80px, 1fr) 64px 78px; gap: 12px; align-items: center; min-height: 48px; padding: 0 10px; border-radius: 14px; }
+.ws:hover { background: var(--card-2); } .ws.head { min-height: 28px; font-size: 12px; font-weight: 700; color: var(--ink-2); } .ws.head:hover { background: none; }
+.ws .input { min-height: 34px; } .ws .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .ws .sold { font-weight: 800; }
+.ws.off { color: var(--ink-2); }
+.trk.planfill i { opacity: .38; } .trk.planfill u { background: var(--tone, var(--ink)); width: 4px; margin-left: -2px; }
+.notin { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; gap: 12px; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 14px; background: var(--card-2); margin-top: 6px; }
+.notin .r { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  .mockq ol { grid-template-columns: minmax(0, 1fr); } .mockbar .go { margin-left: 0; }
+  .mx { grid-template-columns: minmax(0, 1fr) 52px 48px 68px; gap: 4px 8px; padding: 8px; }
+  .mx .nm { grid-column: 1 / -1; } .mx.head .nm, .mx.head > span:first-child { display: none; } .mx.head { grid-template-columns: minmax(0, 1fr) 52px 48px 68px; }
+  .mx .sold { font-size: 14px; } .mx.sub .nm { padding-left: 14px; }
+  .mixbar i { font-size: 10px; }
+  .ws { grid-template-columns: 72px minmax(0, 1fr) 52px 68px; gap: 4px 8px; padding: 8px; }
+  .ws .nm { grid-column: 1 / -1; } .ws.head > span:first-child { display: none; }
+  .ws.off { grid-template-columns: minmax(0, 1fr) auto; } .ws.off .nm { grid-column: auto; } .ws.off > span:nth-child(n+3) { display: none; }
+  .ws .input { padding: 0 8px; } .ws .input .unit { display: none; }
+}

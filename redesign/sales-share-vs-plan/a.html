@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales share vs plan — A · In the table</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../sales-share-vs-plan/share.css">
+<script src="c.js"></script>
+</head>
+<body data-page="19-pricing-results">
+<main class="page" id="app"></main>
+<script src="../sales-share-vs-plan/share.js"></script>
+<script>
+/* A · In the table. Pricing → Results keeps its By product table. Two columns
+   are added, one beside Orders and one beside Net revenue: the product's share
+   of the total, with the plan's share and the distance under it. Nothing else
+   on the page changes. */
+(function () {
+const { I, state, planned, num, pct, gap, name, dot } = S;
+const O = S.mix("orders"), R = S.mix("revenue");
+const byKey = Object.fromEntries(R.lines.map((p) => [p.name, p]));
+const margins = { "Smart Burner": [0.33, 0.31, 0.36], "Royal Oud Incense": [0.31, 0.27, 0.42], "Night Musk": [0.29, 0.41, 0.30], "Hospitality Set": [0.36, 0.22, 0.42], "Linen Mist": [0.44, 0.20, 0.36], "Gift Bag": [0.52, 0.18, 0.30], "عطر مسك الليل · 100 مل": [0.34, 0.27, 0.39] };
+const p0 = (v) => (v * 100).toFixed(0) + "%";
+const diff = (v, unit) => `<small><span class="tn gapv ${v > 0 ? "ahead" : v < 0 ? "behind" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${num(Math.abs(v))}${unit || ""}</span></small>`;
+/** A share with the plan's share and the distance under it. */
+const shareCell = (p) => `<td class="n two-l new"><b>${pct(p.share)}</b>${p.planShare === null ? "" : `<small>plan ${pct(p.planShare)} · ${gap(p.gap)}</small>`}</td>`;
+
+const rows = O.lines.slice().sort((a, b) => byKey[b.name].value - byKey[a.name].value || (byKey[b.name].planValue || 0) - (byKey[a.name].planValue || 0)).map((o, i) => { const r = byKey[o.name], mg = margins[o.name];
+  return `<tr><td class="pin"><span class="nm">${I("right", 14)}${dot(o.color)}<span style="min-width:0">${name(o)}${planned && !o.plan ? `<span class="sub">Not in the plan</span>` : ""}</span></span></td>
+    <td class="n two-l"><b>${num(o.value)}</b>${o.planValue === null ? "" : diff(o.value - o.planValue)}</td>${shareCell(o)}
+    <td class="n two-l"><b>${num(r.value)}</b>${r.planValue === null ? "" : diff(r.value - r.planValue)}</td>${shareCell(r)}
+    <td class="n muted">${mg ? p0(mg[0]) : "—"}</td><td class="n muted">${mg ? p0(mg[1]) : "—"}</td><td class="n">${mg ? `<b>${p0(mg[2])}</b>` : "—"}</td></tr>`; }).join("");
+const totalShare = (M) => `<td class="n two-l new">${pct(1)}${planned ? `<small>plan ${pct(1)}</small>` : ""}</td>`;
+const total = `<tr class="total"><td class="pin">Total</td><td class="n two-l">${num(O.tot)}${planned ? diff(O.tot - O.planTot) : ""}</td>${totalShare(O)}
+  <td class="n two-l">${num(R.tot)}${planned ? diff(R.tot - R.planTot) : ""}</td>${totalShare(R)}<td class="n">35%</td><td class="n">28%</td><td class="n">37%</td></tr>`;
+
+const table = state === "nosales" ? `<div class="none"><b>No products sold in these dates</b><span>Pick other dates, or check that the store's orders are up to date.</span></div>`
+  : `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="pin">Product</th><th class="n">Orders</th><th class="n new">Share of orders <i>new</i></th><th class="n">Net revenue · SAR</th><th class="n new">Share of revenue <i>new</i></th><th class="n">COGS</th><th class="n">Marketing</th><th class="n">CML %</th></tr></thead>
+    <tbody>${rows}${total}</tbody></table></div>`;
+
+const noPlan = state === "noplan" ? C.callout("info", "Nothing was planned for these dates", "The shares are still shown. A plan with dates puts its share beside each one.", `<a class="go" href="#">Open Plan ${I("arrowR", 14)}</a>`) : "";
+
+app.innerHTML = `${S.chrome("A", "In the table")}
+<div class="page-head"><div><h1>Results</h1><div class="sub">What the brand really earned, set against the plan.</div></div></div>
+<div class="bar">${C.dateBar("Last 30 days", "Nov 25 – Dec 24")}<span class="sepv"></span>${C.seg(["Plan at the time", "Current plan"], 0, "sm")}</div>
+<div class="grid">
+  ${S.asToday("The figures, CML over time and the breakdown by week")}
+  ${noPlan ? `<div class="c12">${noPlan}</div>` : ""}
+  <section class="card c12 flush">
+    <div class="card-head"><h3>By product</h3>${C.tipIcon("Open a product to see how it really sold. The small number is the distance from the plan. A share is the product's part of all product lines; the plan's share is beside it.")}
+      <div class="tools">${state === "plan" ? `<span class="chip amber lg2">Needs adjusting most: Smart Burner · −25,100 SAR</span>` : ""}${C.seg(["Table", "Bars"], 0, "sm")}</div></div>
+    ${table}
+  </section>
+  ${S.asToday("From the plan to what happened, and the store's total")}
+</div>
+${S.questions("a")}`;
+C.shell();
+})();
+</script>
+</body>
+</html>

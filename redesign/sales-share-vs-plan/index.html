@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales share vs plan — three approaches</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<style>
+  body::before { display: none; }
+  .wrap { max-width: 1760px; margin: 0 auto; padding: 24px 24px 60px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 22px; }
+  .ctl .seg { flex-wrap: wrap; border-radius: 16px; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .ap { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ap h2 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ap p { color: var(--ink-2); min-height: 104px; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); position: relative; }
+  .shot.desk { height: 620px; } .shot.desk iframe { width: 1440px; height: 2600px; border: 0; transform-origin: 0 0; }
+  .phones { display: flex; justify-content: center; }
+  .shot.phone { width: 375px; height: 640px; max-width: 100%; } .shot.phone iframe { width: 375px; height: 640px; border: 0; }
+  .cap { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .qs { margin-top: 24px; background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 20px 22px; }
+  .qs h2 { font-size: 17px; font-weight: 800; margin-bottom: 12px; }
+  .qs table { width: 100%; border-collapse: collapse; font-size: 13.5px; } .qs th { text-align: left; font-size: 12px; font-weight: 700; color: var(--ink-2); padding: 0 12px 8px 0; }
+  .qs td { vertical-align: top; padding: 10px 12px 10px 0; border-top: 1px solid var(--line); color: var(--ink-2); } .qs td:first-child { color: var(--ink); font-weight: 800; white-space: nowrap; } .qs td.rec { color: var(--ink); }
+  .qs .scroll { overflow-x: auto; } .qs table { min-width: 880px; }
+  @media (max-width: 1100px) { .three { grid-template-columns: minmax(0, 1fr); } .ap p { min-height: 0; } }
+</style>
+</head>
+<body data-module="pricing">
+<div class="wrap">
+  <h1>Each product's share of sales, beside the plan's share</h1>
+  <p class="muted" style="margin-top:6px;max-width:900px">Today Pricing → Results shows each product's orders and revenue with the distance from the plan as a number, but nowhere shows "this product was 30% of what sold, and the plan gave it 34%". Three places it could live. Mockups only, invented brand and numbers; nothing is built.</p>
+  <div class="ctl">
+    <span class="seg" id="state"><button data-v="plan">1 With a plan</button><button data-v="noplan">2 Nothing planned</button><button data-v="nosales">3 Nothing sold</button></span>
+    <span class="seg" id="m"><button data-v="orders">Orders</button><button data-v="revenue">Net revenue</button></span>
+    <span class="seg" id="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+    <span class="muted" style="font-size:12.5px">State 1 holds a product outside the plan and a planned product that sold nothing. Orders or Net revenue only changes B.</span>
+  </div>
+  <div class="three">
+    <section class="ap"><h2><span class="chip mod">A</span> In the table</h2>
+      <p>The By product table on Results gets two columns: share of orders and share of revenue, each with the plan's share and the distance under it. The smallest change, and it goes into the CSV. But the table grows to eight columns, and on a phone the shares are a swipe away.</p>
+      <a class="btn sm" data-open="a" target="_blank">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="a" title="A desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="a" title="A phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">B</span> Sales mix section <span class="chip green">recommended</span></h2>
+      <p>A new section on Results, above By product: what sold as one bar over the plan's bar, then a line per product with sold, plan and the distance. One switch for orders or net revenue. It answers the question in one look and reads the same on a phone. It makes a long page one section longer.</p>
+      <a class="btn sm" data-open="b" target="_blank">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="b" title="B desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="b" title="B phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">C</span> On the Plan page</h2>
+      <p>Where the shares are typed (Plan, Who sells what), each one shows what really sold so far beside it. The check sits where the plan is fixed. But it only covers the open plan's own dates, in orders only, and Results still has no answer for a past range.</p>
+      <a class="btn sm" data-open="c" target="_blank">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="c" title="C desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="c" title="C phone"></iframe></div></div></section>
+  </div>
+  <section class="qs"><h2>For you to decide</h2><div class="scroll"><table>
+    <thead><tr><th>Question</th><th>Recommended</th><th>A draws</th><th>B draws</th><th>C draws</th></tr></thead>
+    <tbody>
+      <tr><td>Share of what?</td><td class="rec">Orders and net revenue, with a switch that opens on orders, because the plan's shares are typed as shares of orders. Units left out for now: Results does not count units per product yet.</td><td>Both, side by side, no switch.</td><td>A switch: Orders or Net revenue.</td><td>Orders only.</td></tr>
+      <tr><td>Which plan?</td><td class="rec">The switch Results already has: Plan at the time, or Current plan. No new switch.</td><td>The page's switch.</td><td>The page's switch.</td><td>The open setup's plan, its own dates up to today.</td></tr>
+      <tr><td>Sales not in the plan?</td><td class="rec">One line, Not in the plan, that opens to its products. In net revenue it is held against the plan's Other products line; in orders that line has no orders, so nothing is beside it.</td><td>Each product keeps its row with a mark; Other products has no row.</td><td>One line that opens.</td><td>A separate list under the shares.</td></tr>
+      <tr><td>What is 100%?</td><td class="rec">The product lines added up, so shares always add to 100%. An order with two products counts once in each, as the table counts today. Shipping fees and orders without products stay out.</td><td>As recommended.</td><td>As recommended.</td><td>As recommended.</td></tr>
+    </tbody></table></div></section>
+</div>
+<script>
+const pick = { state: "plan", m: "orders", theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" };
+const url = (p, frame) => `${p}.html?state=${pick.state}&m=${pick.m}&theme=${pick.theme}${frame ? "&frame=1" : ""}`;
+const ids = ["state", "m", "theme"];
+function paint() {
+  document.documentElement.dataset.theme = pick.theme;
+  for (const id of ids) document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle("on", b.dataset.v === pick[id]));
+  document.querySelectorAll("iframe").forEach((f) => { f.src = url(f.dataset.p, true); });
+  document.querySelectorAll("[data-open]").forEach((a) => { a.href = url(a.dataset.open); });
+  fit();
+}
+function fit() { document.querySelectorAll(".shot.desk").forEach((s) => { const k = s.clientWidth / 1440; const f = s.firstElementChild; f.style.transform = `scale(${k})`; f.style.height = (620 / k) + "px"; }); }
+for (const id of ids) document.getElementById(id).addEventListener("click", (e) => { const v = e.target.closest("button")?.dataset.v; if (v) { pick[id] = v; paint(); } });
+addEventListener("resize", fit); paint();
+</script>
+</body>
+</html>

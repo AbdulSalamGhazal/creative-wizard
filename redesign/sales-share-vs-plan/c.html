@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales share vs plan — C · On the Plan page</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../sales-share-vs-plan/share.css">
+<script src="c.js"></script>
+</head>
+<body data-page="18-pricing-plan">
+<main class="page" id="app"></main>
+<script src="../sales-share-vs-plan/share.js"></script>
+<script>
+/* C · On the Plan page. The shares are typed in "Who sells what". Each typed
+   share gets what really sold beside it, over the plan's own dates so far, so
+   the place where the plan is changed is the place where it is checked.
+   Orders only: that is what these shares are. */
+(function () {
+const { I, state, planned, num, pct, gap, name, dot } = S;
+const M = S.mix("orders");
+const scale = Math.max(0.01, ...M.lines.map((p) => Math.max(p.share || 0, p.planShare || 0))) * 1.08;
+const w = (v) => `${Math.min(100, (v / scale) * 100)}%`;
+const inp = (v) => `<div class="input"><span class="tn">${v}</span><span class="unit">%</span></div>`;
+const sold = state !== "nosales";
+/* The plan's fill is pale; the mark is what sold, in the direction colour. */
+const trk = (p) => `<span class="trk planfill" aria-hidden="true" style="--tone:var(--${S.tone(p.gap) || "ink"})"><i style="width:${w(p.planShare || 0)};background:${p.color}"></i>${sold && p.share !== null ? `<u style="left:${w(p.share)}" title="Sold ${pct(p.share)}"></u>` : ""}</span>`;
+const row = (p) => `<div class="ws"><span class="nm">${I("right", 14)}${dot(p.color)}${name(p)}</span>${inp(p.planShare === null ? "0" : (p.planShare * 100).toFixed(0))}${trk(p)}
+  <span class="r sold">${sold ? pct(p.share) : "—"}</span><span class="r">${sold ? gap(p.gap) : ""}</span></div>`;
+
+/* Nothing planned: the setup's products are listed with no share yet. */
+const planOnly = S.ALL.filter((p) => p.plan), planTot = planOnly.reduce((a, p) => a + p.plan.orders, 0);
+const list = !sold ? planOnly.map((p) => ({ ...p, share: null, planShare: p.plan.orders / planTot, gap: null }))
+  : planned ? M.inPlan.slice().sort((a, b) => b.planShare - a.planShare) : M.lines.filter((p) => !p.ar && p.name !== "Gift Bag");
+const outs = planned ? M.out : M.lines.filter((p) => p.ar || p.name === "Gift Bag");
+const notIn = sold && outs.length ? `<div class="divider"></div><div class="row between" style="margin-bottom:4px"><span class="eyebrow">Sold, not in this plan</span><span class="tn muted" style="font-size:12.5px">${pct(outs.reduce((a, p) => a + p.share, 0))} of orders</span></div>
+  ${outs.map((p) => `<div class="notin"><span class="nm">${name(p)}</span><span class="r">${pct(p.share)}</span><a class="btn sm" href="#">Add to the setup</a></div>`).join("")}` : "";
+
+const head = planned || !sold ? `<span class="chip green lg2">${I("check", 12)} Products add up to 100%</span>` : `<span class="chip amber lg2">${I("alert", 12)} No shares yet</span>`;
+const soFar = sold ? `<span class="chip outline lg2 tn">Sold Dec 12 – Dec 24 · 13 of 32 days · ${num(M.tot * 13 / 30)} orders</span>` : `<span class="chip outline lg2">Nothing sold yet in these dates</span>`;
+
+app.innerHTML = `${S.chrome("C", "On the Plan page")}
+<div class="page-head"><div><h1>Plan</h1><div class="sub">Turn the setup into a dated plan: orders, revenue and ad money.</div></div>
+  <div class="actions"><button class="btn primary">${I("budget", 16)} Commit to Budget</button></div></div>
+<div class="bar"><span class="pill on" style="height:42px;padding:0 16px">${C.chip("Live", "green")} <b>12 Dec – 12 Jan</b> ${I("down", 14)}</span>
+  <span class="datepill"><span>${I("calendar", 15)} <b>12 Dec 2026 – 12 Jan 2027</b> <small>32 days</small></span></span></div>
+<div class="grid">
+  ${S.asToday("What the plan asks for, and where each riyal goes")}
+  <section class="card c8">
+    <div class="card-head"><h3>Who sells what</h3>${C.tipIcon("Type each product's share of the plan's orders. Sold so far is its share of the orders really placed in the plan's dates up to today. Blue: selling more than its share. Amber: less.")}
+      <div class="tools">${C.seg(["Shares", "Order counts"], 0, "sm")}</div></div>
+    <div class="row between wrap" style="margin-bottom:10px">${head}${soFar}</div>
+    <div class="ws head"><span>Product</span><span>Plan share</span><span class="trkh"></span><span class="r">Sold so far</span><span class="r"></span></div>
+    ${list.map(row).join("")}
+    ${planned || !sold ? `<div class="ws off"><span class="nm"><span style="width:14px"></span>${dot("var(--ink-3)")}<bdi style="font-weight:600">Other products</bdi>${C.tipIcon("One line of expected revenue. It has no orders, so nothing sold is held against it here.")}</span><span class="r tn">16,000 SAR</span><span></span><span class="r">—</span><span></span></div>` : ""}
+    ${notIn}
+  </section>
+  <section class="card c4">
+    <div class="card-head"><h3>Per product and offer</h3></div>
+    ${S.asToday("The plan's table per product and offer")}
+  </section>
+</div>
+${S.questions("c")}`;
+C.shell();
+})();
+</script>
+</body>
+</html>
