@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan and extra costs — A · Ad money first</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../budget-plan-extra-costs/plan.css">
+<script src="c.js"></script>
+</head>
+<body data-page="14-budget-plan">
+<main class="page" id="app"></main>
+<script src="../budget-plan-extra-costs/plan.js"></script>
+<script>
+/* A · Ad money first. Each platform's big number is what is left for ads, the
+   number Daily judges it by. The bar shows the plan in two parts: ad money
+   solid, the cost hatched. One line under it does the sum: plan − cost. */
+const { I, usd, pct, sums, rows, reserve, costs } = P;
+const tone = (r) => (r.key === "reserve" ? "var(--ink-3)" : C.pcolor(r.key));
+const max = rows[0].plan;
+const line = (r) => [
+  r.taken > 0 ? `<span>Plan <b class="tn">${usd(r.plan)}</b> · <span class="tn">${pct(r.share)}</span></span>` : `<span class="tn">${pct(r.share)}</span>`,
+  ...r.parts.map((p) => `<span class="tn">− ${usd(p.amount)} ${p.name}</span>`),
+  ...r.gone.map((p) => `<span><s class="tn">${usd(p.amount)} ${p.name}</s> cancelled</span>`)].join("");
+const bar = (r, of) => `<span class="twobar" style="--tone:${tone(r)}" role="img" aria-label="${usd(r.ads)} left of a plan of ${usd(r.plan)}"><i style="width:${r.ads / of * 100}%"></i>${r.taken ? `<i class="c hatch" style="width:${r.taken / of * 100}%" title="Extra costs ${usd(r.taken)}"></i>` : ""}</span>`;
+const row = (r) => `<li class="arow">${P.name(r)}${bar(r, max)}<b class="big tn">${usd(r.ads)}</b><span class="line">${line(r)}</span></li>`;
+
+const month = `<div class="monthwrap"><div class="month" role="img" aria-label="The month's money">${[...rows, reserve].map((r) => `<i style="--tone:${tone(r)};flex:${r.ads}" title="${r.label} ${usd(r.ads)}"></i>${r.taken ? `<i class="c hatch" style="--tone:${tone(r)};flex:${r.taken}" title="Extra costs from ${r.label} ${usd(r.taken)}"></i>` : ""}`).join("")}</div>
+  ${sums.onTop ? `<span class="ontop"><i class="hatch"></i><span class="tn">+ ${usd(sums.onTop)} on top</span></span>` : ""}</div>
+  <div class="keys"><span class="key"><i style="--tone:var(--ink)"></i>Ad money, in each platform&rsquo;s colour</span>${sums.extra ? `<span class="key"><i class="hatch" style="--tone:var(--ink)"></i>Extra costs</span>` : ""}<span class="key"><i></i>Reserve</span></div>`;
+
+const tiles = `<div class="tiles">${P.tile("For ads", usd(sums.adMoney), "main")}${P.tile("Extra costs", sums.extra ? usd(sums.extra) : "—")}${P.tile("Reserve", usd(sums.reserveLeft))}${P.tile("Target ROAS", sums.roas.toFixed(2) + "×")}</div>`;
+const resv = `<section class="card resv"><div class="card-head"><h3>Reserve</h3>${C.tipIcon("Held back from the total and not paced.")}</div>
+  <div class="row between wrap g8" style="align-items:baseline"><b class="big tn">${usd(reserve.ads)}</b>${reserve.taken ? `<span class="left tn">left of ${usd(reserve.plan)}</span>` : ""}</div>
+  ${reserve.taken ? `<div style="margin:10px 0 8px">${bar(reserve, reserve.plan)}</div><div class="arow" style="padding:0;border:0"><span class="line" style="grid-column:1/-1">${reserve.parts.map((p) => `<span class="tn">− ${usd(p.amount)} ${p.name}</span>`).join("")}</span></div>` : ""}</section>`;
+
+app.innerHTML = `${P.chrome("A", "Ad money first")}${P.head()}<div class="stack20">
+  <div class="cols">${P.targets(tiles)}<div class="stack20">${resv}${P.costList()}</div></div>
+  <section class="card"><div class="card-head"><h3>Split by platform</h3></div>${month}
+    <ul style="list-style:none;margin:8px 0 0;padding:0"><li class="arow hd"><span>Platform</span><span></span><span>For ads</span></li>${rows.map(row).join("")}</ul></section>
+  </div>${P.questions([
+    "Here it is what is left for ads ($15,285.63). It is the number Daily judges the platform by. Recommended.",
+    "Here it stays a share of the full plan, and it sits beside the plan figure it belongs to (Plan $15,385.73 · 36.6%). Recommended: it is the number you typed.",
+    "“of which $100.10 for extra costs” becomes a sum you can read: Plan $15,385.73 − $100.10 Reem unboxing video, and the big number is headed “For ads”."])}`;
+C.shell();
+</script>
+</body>
+</html>

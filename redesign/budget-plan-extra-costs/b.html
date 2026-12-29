@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan and extra costs — B · Three figures</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../budget-plan-extra-costs/plan.css">
+<script src="c.js"></script>
+</head>
+<body data-page="14-budget-plan">
+<main class="page" id="app"></main>
+<script src="../budget-plan-extra-costs/plan.js"></script>
+<script>
+/* B · Three figures. One table: plan, extra costs, for ads, side by side for
+   every platform and the reserve, with a total row. Nothing is hidden in a
+   bar: every row is a sum that can be checked. */
+const { I, usd, pct, sums, rows, reserve, live, STORED } = P;
+const takenCell = (r) => { const off = r.gone.map((p) => `<small><s class="tn">${usd(p.amount)} ${p.name}</s> cancelled</small>`).join("");
+  if (!r.taken) return off ? `<span class="n taken" data-l="Extra costs">${off}</span>` : `<span class="n dash" data-l="Extra costs">—</span>`;
+  return `<span class="n taken" data-l="Extra costs"><b class="tn">− ${usd(r.taken)}</b><small>${r.parts.length === 1 ? r.parts[0].name : r.parts.map((p) => `${p.name} <span class="tn">${usd(p.amount)}</span>`).join(" · ")}</small>${off}</span>`; };
+const row = (r) => `<div class="led">${P.name(r)}<span class="n tn" style="color:var(--ink-2)">${pct(r.share)}</span><span class="n tn" data-l="Plan">${usd(r.plan)}</span>${takenCell(r)}
+  <span class="n left tn" data-l="${r.key === "reserve" ? "Left" : "For ads"}">${usd(r.ads)}${r.key === "reserve" ? `<span class="sub">in the reserve</span>` : ""}</span></div>`;
+const paidTop = live.filter((c) => c.funding === "on_top");
+const tiles = `<div class="tiles">${P.tile("Planned for platforms", usd(P.PLAT_SUM))}${P.tile("Extra costs", sums.extra ? usd(sums.extra) : "—")}${P.tile("Reserve", usd(P.RESERVE))}${P.tile("Target ROAS", sums.roas.toFixed(2) + "×")}</div>`;
+
+app.innerHTML = `${P.chrome("B", "Three figures")}${P.head()}<div class="stack20">
+  <div class="cols">${P.targets(tiles)}${P.costList()}</div>
+  <section class="card"><div class="card-head"><h3>Split by platform</h3></div>
+    <div class="led hd"><span>Platform</span><span class="n">Share</span><span class="n">Plan</span><span class="n">Extra costs</span><span class="n">For ads</span></div>
+    ${[...rows, reserve].map(row).join("")}
+    <div class="led sum"><span>Planned</span><span class="n tn">100.0%</span><span class="n tn" data-l="Plan">${usd(STORED)}</span><span class="n tn" data-l="Extra costs">${sums.fromPlan ? "− " + usd(sums.fromPlan) : "—"}</span><span class="n tn" data-l="Left">${usd(STORED - sums.fromPlan)}</span></div>
+    ${paidTop.length ? `<div class="led plus"><span><b>Paid on top</b><span class="sub">lowers no platform</span></span><span></span><span class="n dash" data-l="Plan">—</span><span class="n taken" data-l="Extra costs"><b class="tn">+ ${usd(sums.onTop)}</b><small>${paidTop.map((c) => c.name).join(" · ")}</small></span><span class="n dash" data-l="For ads">—</span></div>
+      <div class="led grand"><span>Total budget</span><span></span><span></span><span></span><span class="n left tn" data-l="Total">${usd(sums.total)}</span></div>` : ""}
+  </section></div>${P.questions([
+    "Here neither wins: plan, extra costs and for ads sit side by side, with “For ads” a little heavier. Choose this if you want to check the sum yourself every time.",
+    "Here it is a share of the full plan, in its own column next to the plan figure. Recommended.",
+    "The small line goes away. Three column heads say it once: Plan · Extra costs · For ads. The reserve row reads “in the reserve”."])}`;
+C.shell();
+</script>
+</body>
+</html>

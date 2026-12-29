@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan and extra costs — C · Costs strip</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../budget-plan-extra-costs/plan.css">
+<script src="c.js"></script>
+</head>
+<body data-page="14-budget-plan">
+<main class="page" id="app"></main>
+<script src="../budget-plan-extra-costs/plan.js"></script>
+<script>
+/* C · Costs strip. The costs get their own card above the split, one row per
+   cost, each showing where its money is taken from. The platform rows keep
+   the full plan as typed; a platform a cost touches says what is left. */
+const { I, usd, pct, sums, rows, reserve, costs, PLAT_SUM } = P;
+const tone = (k) => (k === "reserve" ? "var(--ink-3)" : C.pcolor(k));
+const src = (k, amount) => `<span>${k === "reserve" ? P.rsv(13) + "Reserve" : C.plat(k, { sm: true })} <b class="tn">${usd(amount)}</b></span>`;
+const from = (c) => { if (c.cancelled) return `<small>Cancelled. The money is back with ${c.sources.map((s) => P.label(s[0])).join(", ")}.</small>`;
+  if (c.funding === "on_top") return `<div class="srcs"><span>${C.chip("On top", "mod")}</span><span>Total budget becomes <b class="tn">${usd(sums.total)}</b></span><span>Revenue target <b class="tn">+ ${P.sar(c.revenue)}</b></span></div>`;
+  return `<div class="srcbar" role="img" aria-label="Taken ${P.paidFrom(c)}">${c.sources.map((s) => `<i class="hatch" style="--tone:${tone(s[0])};flex:${s[1]}"></i>`).join("")}</div>
+    <div class="srcs">${c.spread ? `<span>${C.chip("Every platform, by its share", "mod")}</span>` : ""}${c.sources.map((s) => src(s[0], s[1])).join("")}</div>`; };
+const strip = `<section class="card"><div class="card-head"><h3>Extra costs in January</h3><div class="tools"><a class="btn sm" href="#">${I("plus", 14)} Add a cost</a><a class="go" href="#">Extra costs ${I("arrowR", 14)}</a></div></div>
+  ${costs.length ? `${costs.map((c) => `<div class="cost ${c.cancelled ? "off" : ""}"><div class="nm"><b>${c.name}</b><small>${c.when}</small></div><div class="from">${from(c)}</div><b class="amt tn">${usd(c.amount)}</b></div>`).join("")}
+    <div class="after"><span>Planned for platforms <b class="tn">${usd(PLAT_SUM)}</b></span>${sums.fromPlatforms ? `<span class="tn">− ${usd(sums.fromPlatforms)} extra costs</span>` : ""}<span>For ads <b class="tn">${usd(sums.adMoney)}</b></span>${reserve.taken ? `<span>Reserve <b class="tn">${usd(reserve.ads)}</b> left of <span class="tn">${usd(reserve.plan)}</span></span>` : ""}</div>`
+    : `<div class="none">No extra costs this month. Every platform&rsquo;s plan is all ad money.</div>`}</section>`;
+const row = (r) => `<li class="crw">${P.name(r)}<span class="twobar bar2" style="--tone:${tone(r.key)}"><i style="width:${r.ads / rows[0].plan * 100}%"></i>${r.taken ? `<i class="c hatch" style="width:${r.taken / rows[0].plan * 100}%"></i>` : ""}</span>
+  <span class="n tn" style="color:var(--ink-2);font-size:12.5px">${pct(r.share)}</span><span class="n plan tn">${usd(r.plan)}</span>
+  <span class="then tn">${r.taken ? `− ${usd(r.taken)} → <b>${usd(r.ads)}</b> ${r.key === "reserve" ? "left" : "for ads"}` : ""}</span></li>`;
+const tiles = `<div class="tiles">${P.tile("Planned for platforms", usd(PLAT_SUM))}${P.tile("Extra costs", sums.extra ? usd(sums.extra) : "—")}${P.tile("Reserve", usd(P.RESERVE))}${P.tile("Target ROAS", sums.roas.toFixed(2) + "×")}</div>`;
+
+app.innerHTML = `${P.chrome("C", "Costs strip")}${P.head()}<div class="stack20">${P.targets(tiles)}${strip}
+  <section class="card"><div class="card-head"><h3>Split by platform</h3></div>
+    <ul style="list-style:none;margin:0;padding:0"><li class="crw hd"><span>Platform</span><span></span><span class="n">Share</span><span class="n">Plan</span><span class="n">After extra costs</span></li>${[...rows, reserve].map(row).join("")}</ul></section>
+  </div>${P.questions([
+    "Here it stays the full plan, as you typed it. What is left for ads is the smaller figure at the end of the row, only on platforms a cost touches.",
+    "Here it is a share of the full plan, beside the plan figure. Recommended.",
+    "The small line goes away. Each cost says where its money comes from, and a touched platform reads − $100.10 → $15,285.63 for ads."])}`;
+C.shell();
+</script>
+</body>
+</html>
