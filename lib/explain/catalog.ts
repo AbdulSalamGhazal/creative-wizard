@@ -337,9 +337,9 @@ export const EXPLANATIONS = {
     title: "Revenue target",
     text: "The target you typed, plus the revenue that on-top extra costs are meant to add.",
   },
-  "budget.plannedForPlatforms": {
-    title: "Planned for platforms",
-    text: "The platforms' money as stored, before extra costs paid from the plan take their part.",
+  "budget.forAds": {
+    title: "For ads",
+    text: "The platforms' money as stored, minus what extra costs paid from the plan take from them. Daily judges each platform by this.",
   },
   "budget.share": {
     title: "Share",

@@ -4,6 +4,7 @@ import { buildRangeModel } from "@/lib/budget-range";
 import {
   buildCostSeries,
   costFigures,
+  costLinesBySource,
   costMonthOf,
   costStatus,
   costTotals,
@@ -221,5 +222,28 @@ describe("the Extra costs page's figures", () => {
       ["2026-10", 1, 200, 200, 0],
       ["2026-09", 2, 500, 200, 300],
     ]);
+  });
+});
+
+describe("costLinesBySource", () => {
+  it("names each cost a source gives to, and keeps a cancelled one apart", () => {
+    const from = (over: Partial<ExtraCost>) => cost({ funding: "from_plan", ...over });
+    const lines = costLinesBySource(
+      [
+        from({ id: "a", name: "Reem", sources: [{ key: "tiktok", amount: 300 }] }),
+        from({ id: "b", name: "Shoot", sources: [{ key: "tiktok", amount: 100 }, { key: "reserve", amount: 200 }] }),
+        from({ id: "c", name: "Prizes", sources: [{ key: "tiktok", amount: 300 }], cancelledAt: "2026-09-02" }),
+        cost({ id: "d", name: "On top" }),
+      ],
+      "2026-09",
+      RATE,
+    );
+    expect(lines.tiktok).toEqual([
+      { costId: "a", name: "Reem", amount: 300, cancelled: false },
+      { costId: "b", name: "Shoot", amount: 100, cancelled: false },
+      { costId: "c", name: "Prizes", amount: 300, cancelled: true },
+    ]);
+    expect(lines.reserve).toEqual([{ costId: "b", name: "Shoot", amount: 200, cancelled: false }]);
+    expect(costLinesBySource([cost()], "2026-09", RATE)).toEqual({});
   });
 });

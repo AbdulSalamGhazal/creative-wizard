@@ -140,7 +140,7 @@ import {
   type OpenAmount,
   type SpentCells,
 } from "@/lib/budget-edit";
-import { buildCostSeries, exact, netPlanOf } from "@/lib/budget-costs";
+import { RESERVE_SOURCE, buildCostSeries, costLinesBySource, exact, netPlanOf, type SourceCostLine } from "@/lib/budget-costs";
 import type { CostWindow, ExtraCostRow } from "@/db/queries/budget-costs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Callout } from "@/components/ui/callout";
@@ -327,6 +327,8 @@ export function BudgetPlanEditor({
   const [openPlatforms, setOpenPlatforms] = useState<string[]>([]);
   const [pastWindow, setPastWindow] = useState<PastWindow>("month");
   const [totalFocused, setTotalFocused] = useState(false);
+  /** The funnel stages under each platform, in view mode. Off until asked for. */
+  const [showStages, setShowStages] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string>("");
   const [moveOpen, setMoveOpen] = useState(false);
@@ -795,6 +797,7 @@ export function BudgetPlanEditor({
     const onTop = buildCostSeries({ costs: costs.filter((c) => c.funding === "on_top"), ...range });
     return {
       net,
+      lines: costLinesBySource(costs, month, rate),
       adPlan: round2(net.allocations.reduce((s, a) => s + a.plannedSpend, 0)),
       planned: all.total.plan,
       onTop: onTop.total.plan,
@@ -813,6 +816,8 @@ export function BudgetPlanEditor({
       extra.net.reserveTaken -
       reserveUsed(extra.net.allocations, data.actualSpendByCombo),
   );
+  /** What platforms spent past their own plan, which the reserve covers. */
+  const reserveOver = reserveUsed(extra.net.allocations, data.actualSpendByCombo);
   /** Ad money spent in the month so far, per platform. */
   const spentBy = useMemo(() => {
     const out: Record<string, number> = {};
@@ -1829,9 +1834,16 @@ export function BudgetPlanEditor({
                           {fmtRoas(storedImpliedRoas)}
                         </Explain>
                       </FactTile>
-                      <FactTile label="Planned for platforms">
-                        <Explain k="budget.plannedForPlatforms" value={fmtSpend(storedAllocated)}>
-                          {fmtSpend(storedAllocated)}
+                      <FactTile label="For ads">
+                        <Explain
+                          k="budget.forAds"
+                          value={fmtSpend(extra.adPlan)}
+                          steps={[
+                            { label: "Planned for platforms", value: fmtSpend(storedAllocated) },
+                            { label: "Extra costs taken from them", value: fmtSpend(round2(storedAllocated - extra.adPlan)) },
+                          ]}
+                        >
+                          {fmtSpend(extra.adPlan)}
                         </Explain>
                       </FactTile>
                       <FactTile label="Extra costs">{extra.planned > 0 ? fmtSpend(extra.planned) : "—"}</FactTile>
@@ -1849,19 +1861,25 @@ export function BudgetPlanEditor({
                               draws on it, and so do extra costs paid from it.
                             </InfoTip>
                           </h2>
+                          {/* The big number is what is LEFT; the plan it came from sits beside it. */}
                           <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                            <span className="font-display text-2xl tabular-nums text-ink">
-                              {fmtSpend(data.reserveSpendUsd)}
+                            <span
+                              className={cn(
+                                "font-display text-2xl tabular-nums",
+                                reserveLeft < 0 ? "text-behind" : "text-ink",
+                              )}
+                            >
+                              {reserveLeft === data.reserveSpendUsd ? (
+                                fmtSpend(data.reserveSpendUsd)
+                              ) : (
+                                <Explain k="budget.reserveLeft">
+                                  {reserveLeft < 0 ? `${fmtSpend(-reserveLeft)} over` : fmtSpend(reserveLeft)}
+                                </Explain>
+                              )}
                             </span>
                             {reserveLeft !== data.reserveSpendUsd && (
-                              <span
-                                className={cn("text-[13px] tabular-nums", reserveLeft < 0 ? "text-behind" : "text-ink-2")}
-                              >
-                                <Explain k="budget.reserveLeft">
-                                  {reserveLeft < 0
-                                    ? `${fmtSpend(-reserveLeft)} over`
-                                    : `${fmtSpend(reserveLeft)} left`}
-                                </Explain>
+                              <span className="text-[13px] tabular-nums text-ink-2">
+                                {reserveLeft < 0 ? "of" : "left of"} {fmtSpend(data.reserveSpendUsd)}
                               </span>
                             )}
                           </p>
@@ -1882,6 +1900,15 @@ export function BudgetPlanEditor({
                               words={`Reserve: ${fmtSpend(round2(data.reserveSpendUsd - reserveLeft))} used of ${fmtSpend(data.reserveSpendUsd)}`}
                             />
                           )}
+                          <CostSum
+                            lines={extra.lines[RESERVE_SOURCE] ?? []}
+                            fmt={fmtSpend}
+                            more={
+                              reserveOver > 0
+                                ? [{ amount: reserveOver, name: "platforms over their plan" }]
+                                : undefined
+                            }
+                          />
                         </section>
                       )}
                       {extraCosts}
@@ -1904,61 +1931,90 @@ export function BudgetPlanEditor({
                     its stages. "Edit plan" turns these same rows into inputs. */}
                 {storedTotal > 0 && (
                   <section className={cn(panelClass(), "space-y-4")}>
-                    <h2 className={CARD_TITLE}>
-                      Split by platform
-                      <ExplainSign k="budget.share" className="ml-1.5 align-middle" />
-                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                      <h2 className={CARD_TITLE}>
+                        Split by platform
+                        <ExplainSign k="budget.share" className="ml-1.5 align-middle" />
+                      </h2>
+                      {viewPlatforms.length > 0 && (
+                        <label className="flex items-center gap-2 text-xs font-medium text-ink-2">
+                          <Switch
+                            aria-label="Show funnel stages"
+                            checked={showStages}
+                            onCheckedChange={setShowStages}
+                          />
+                          Funnel stages
+                        </label>
+                      )}
+                    </div>
                     <CompositionBar
                       total={storedTotal}
                       platforms={viewPlatforms}
                       reserve={data.reserveSpendUsd}
+                      taken={extra.net.takenByPlatform}
+                      reserveTaken={extra.net.reserveTaken}
+                      onTop={extra.onTop}
                       fmt={fmtSpend}
                     />
                     {viewPlatforms.length > 0 && (
                       <ul className="divide-y divide-line">
+                        <li className={cn(PLAN_ROW, "pb-2 text-xs font-semibold text-ink-2")} aria-hidden>
+                          <span>Platform</span>
+                          <span className="hidden sm:block" />
+                          <span className="text-right">For ads</span>
+                        </li>
                         {viewPlatforms.map((p) => {
                           const share = pctShare(p.amount, storedTotal) ?? 0;
                           const taken = extra.net.takenByPlatform[p.platform] ?? 0;
+                          const ads = round2(p.amount - taken);
                           return (
                             <li
                               key={p.platform}
                               id={platformAnchorId(p.platform)}
                               className="scroll-mt-24 space-y-2 py-3 last:pb-0"
                             >
-                              <div className={SPLIT_ROW}>
+                              {/* The big number is what is left FOR ADS, the figure
+                                  Daily judges the platform by; the line under the
+                                  bar writes the sum out: plan − each cost. */}
+                              <div className={PLAN_ROW}>
                                 <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
                                   <PlatformLogo platform={p.platform} />
                                   {PLATFORM_LABEL[p.platform]}
                                 </span>
-                                <ShareBar
-                                  share={share}
+                                <PlanBar
+                                  ads={ads}
+                                  taken={taken}
+                                  of={viewPlatforms.reduce((m, x) => Math.max(m, x.amount), 0)}
                                   color={PLATFORM_COLOR[p.platform]}
-                                  className="hidden sm:block"
+                                  className="order-3 col-span-2 sm:order-none sm:col-span-1"
                                 />
-                                <span className="text-right text-xs tabular-nums text-ink-2">{pct1(share / 100)}</span>
-                                <span className="text-right text-sm font-semibold tabular-nums text-ink">
-                                  {fmtSpend(p.amount)}
+                                <span className="text-right text-base font-bold tabular-nums text-ink">
+                                  <span className="sr-only">For ads: </span>
+                                  {fmtSpend(ads)}
                                 </span>
+                                <CostSum
+                                  className="order-4 col-span-2 sm:order-none sm:col-start-2"
+                                  lines={extra.lines[p.platform] ?? []}
+                                  fmt={fmtSpend}
+                                  plan={taken > 0 ? fmtSpend(p.amount) : undefined}
+                                  share={pct1(share / 100)}
+                                />
                               </div>
-                              {taken > 0 && (
-                                <p className="pl-7 text-xs text-ink-2">
-                                  of which <span className="tabular-nums text-ink">{fmtSpend(taken)}</span> for extra
-                                  costs
-                                </p>
+                              {showStages && (
+                                <ul className="space-y-1.5">
+                                  {p.objectives.map((o) => {
+                                    const of = pctShare(o.amount, p.amount) ?? 0;
+                                    return (
+                                      <li key={o.objective} className={cn(SPLIT_ROW, "text-xs text-ink-2")}>
+                                        <span className="truncate pl-7">{o.objective}</span>
+                                        <ShareBar share={of} color={o.color} small className="hidden sm:block" />
+                                        <span className="text-right tabular-nums">{pct1(of / 100)}</span>
+                                        <span className="text-right tabular-nums">{fmtSpend(o.amount)}</span>
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
                               )}
-                              <ul className="space-y-1.5">
-                                {p.objectives.map((o) => {
-                                  const of = pctShare(o.amount, p.amount) ?? 0;
-                                  return (
-                                    <li key={o.objective} className={cn(SPLIT_ROW, "text-xs text-ink-2")}>
-                                      <span className="truncate pl-7">{o.objective}</span>
-                                      <ShareBar share={of} color={o.color} small className="hidden sm:block" />
-                                      <span className="text-right tabular-nums">{pct1(of / 100)}</span>
-                                      <span className="text-right tabular-nums">{fmtSpend(o.amount)}</span>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
                             </li>
                           );
                         })}
@@ -2227,11 +2283,19 @@ function CompositionBar({
   total,
   platforms,
   reserve,
+  taken = {},
+  reserveTaken = 0,
+  onTop = 0,
   fmt,
 }: {
   total: number;
   platforms: ReadonlyArray<{ platform: (typeof ALL_PLATFORMS)[number]; amount: number }>;
   reserve: number;
+  /** What extra costs take from each platform: drawn hatched, at its end. */
+  taken?: Readonly<Record<string, number>>;
+  reserveTaken?: number;
+  /** Extra costs paid on top: outside the bar, since they lower nothing in it. */
+  onTop?: number;
   fmt: (usd: number) => string;
 }) {
   if (total <= 0) return null;
@@ -2241,16 +2305,30 @@ function CompositionBar({
       key: p.platform as string,
       label: PLATFORM_LABEL[p.platform],
       amount: p.amount,
+      taken: Math.min(p.amount, taken[p.platform] ?? 0),
       color: PLATFORM_COLOR[p.platform],
       reserve: false,
     })),
     ...(reserve > 0
-      ? [{ key: "reserve", label: "Reserve", amount: reserve, color: null, reserve: true }]
+      ? [
+          {
+            key: "reserve",
+            label: "Reserve",
+            amount: reserve,
+            taken: Math.min(reserve, reserveTaken),
+            color: null,
+            reserve: true,
+          },
+        ]
       : []),
   ];
+  const fromPlan = round2(segments.reduce((sum, s) => sum + s.taken, 0));
   const words = `${fmt(total)} in all: ${segments
-    .map((s) => `${s.label} ${fmt(s.amount)} (${pct1(share(s.amount) / 100)})`)
-    .join(", ")}`;
+    .map(
+      (s) =>
+        `${s.label} ${fmt(s.amount)} (${pct1(share(s.amount) / 100)})${s.taken > 0 ? `, of it ${fmt(s.taken)} for extra costs` : ""}`,
+    )
+    .join(", ")}${onTop > 0 ? `; ${fmt(onTop)} of extra costs on top` : ""}`;
   return (
     <div className="space-y-2">
       <div role="img" aria-label={words} title={words} className="flex h-7 w-full gap-0.5">
@@ -2264,15 +2342,22 @@ function CompositionBar({
             <div
               key={s.key}
               className={cn(
-                "@container flex min-w-0 items-center justify-center overflow-hidden rounded-md text-[10px] font-medium",
+                "@container relative flex min-w-0 items-center justify-center overflow-hidden rounded-md text-[10px] font-medium",
                 s.reserve
                   ? "border border-dashed border-line-2 text-ink-2"
                   : "text-on-fill",
               )}
               style={{ width: `${pct}%`, ...(s.color && { background: s.color, color: onFill(s.color) }) }}
             >
+              {s.taken > 0 && (
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0 right-0 min-w-1"
+                  style={{ width: `${(s.taken / s.amount) * 100}%`, background: hatch(s.color ?? "var(--ink-3)") }}
+                />
+              )}
               {pct >= LABEL_MIN_SHARE && (
-                <span className="hidden items-center gap-1 whitespace-nowrap px-1.5 tabular-nums @min-[2.75rem]:inline-flex">
+                <span className="relative hidden items-center gap-1 whitespace-nowrap px-1.5 tabular-nums @min-[2.75rem]:inline-flex">
                   <span className="hidden items-center gap-1 @min-[7rem]:inline-flex">
                     {!s.reserve && <PlatformLogo platform={s.key} />}
                     {s.label}
@@ -2299,8 +2384,105 @@ function CompositionBar({
             <span className="font-semibold tabular-nums text-ink">{pct1(share(s.amount) / 100)}</span>
           </li>
         ))}
+        {fromPlan + onTop > 0 && (
+          <li className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="h-2 w-3 shrink-0 rounded-xs" style={{ background: hatch("var(--ink-2)") }} />
+            <span className="text-ink-2">Extra costs</span>
+            <span className="font-semibold tabular-nums text-ink">
+              {[fromPlan > 0 ? fmt(fromPlan) : null, onTop > 0 ? `+ ${fmt(onTop)} on top` : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </li>
+        )}
       </ul>
     </div>
+  );
+}
+
+/** A cost's money: its source's colour, hatched. The one pattern for it. */
+const hatch = (color: string): string =>
+  `repeating-linear-gradient(135deg, color-mix(in srgb, ${color} 62%, var(--surface)) 0 3px, color-mix(in srgb, ${color} 20%, var(--surface)) 3px 6px)`;
+
+/** A platform's row: name · bar · what is left for ads; on a phone the bar drops under. */
+const PLAN_ROW =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(8rem,11rem)_minmax(0,1fr)_9rem]";
+
+/** The plan as one bar in two parts: ad money solid, what extra costs take hatched. */
+function PlanBar({
+  ads,
+  taken,
+  of,
+  color,
+  className,
+}: {
+  ads: number;
+  taken: number;
+  /** The amount a full-width bar stands for (the biggest platform's plan). */
+  of: number;
+  color: string;
+  className?: string;
+}) {
+  const width = (v: number) => `${of > 0 ? Math.min(100, Math.max(0, (v / of) * 100)) : 0}%`;
+  return (
+    <span aria-hidden className={cn("flex h-2 overflow-hidden rounded-full bg-surface-3", className)}>
+      <span className="h-full" style={{ width: width(ads), background: color }} />
+      {taken > 0 && <span className="h-full min-w-1.5" style={{ width: width(taken), background: hatch(color) }} />}
+    </span>
+  );
+}
+
+/**
+ * The sum under a platform or the reserve, written out: the plan and its share,
+ * then each cost taken from it by name. A cancelled cost stays, struck through.
+ */
+function CostSum({
+  lines,
+  fmt,
+  plan,
+  share,
+  more,
+  className,
+}: {
+  lines: readonly SourceCostLine[];
+  fmt: (usd: number) => string;
+  /** The full plan, printed when something is taken from it. */
+  plan?: string;
+  share?: string;
+  /** Other things taken, after the costs. */
+  more?: ReadonlyArray<{ amount: number; name: string }>;
+  className?: string;
+}) {
+  const live = [...lines.filter((l) => !l.cancelled), ...(more ?? [])];
+  const cancelled = lines.filter((l) => l.cancelled);
+  if (!plan && !share && live.length === 0 && cancelled.length === 0) return null;
+  return (
+    <p className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-ink-2", className)}>
+      {(plan || share) && (
+        <span className="tabular-nums">
+          {plan && (
+            <>
+              Plan <span className="font-semibold text-ink">{plan}</span>
+              {share && " · "}
+            </>
+          )}
+          {share}
+        </span>
+      )}
+      {live.map((l, i) => (
+        <span key={`live-${i}`} className="tabular-nums">
+          − {fmt(l.amount)} <bdi>{l.name}</bdi>
+        </span>
+      ))}
+      {cancelled.map((l) => (
+        <span key={`off-${l.costId}`} className="tabular-nums">
+          <s>
+            {fmt(l.amount)} <bdi>{l.name}</bdi>
+          </s>{" "}
+          cancelled
+        </span>
+      ))}
+    </p>
   );
 }
 

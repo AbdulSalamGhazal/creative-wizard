@@ -99,6 +99,20 @@
   - It is SPENT on its days, and counts in total spend and ROAS. **It never
     enters a platform's PACE**, which is ad money only; its costs are printed
     beside the platform.
+  - **Plan prints AD MONEY first** (user pick, 2026-12-29): a platform's big
+    number is what is left FOR ADS (stored plan − `takenByPlatform`), the figure
+    Daily judges it by. Its bar is the plan in two parts, ad money solid and the
+    cost hatched (`hatch`, the one pattern, also on the split bar and the
+    reserve). The line under it writes the sum out from `costLinesBySource`:
+    "Plan $15,385.73 · 36.6% − $100.10 <cost name>"; a cancelled cost stays,
+    struck. The share is ALWAYS of the stored plan and sits beside the plan
+    figure. An on-top cost lowers no row; it shows in the total and the bar's
+    legend. The reserve card reads the same way: what is left, big, "left of"
+    the plan. Funnel stages are behind a switch, OFF by default (view mode
+    only; the editor still lists them), and are shares of the stored plan.
+  - A `from_plan` cost comes ONLY from the sources its author picked
+    (validator: "Choose what the money is taken from"); nothing spreads it over
+    every platform by share. Asked for and declined for now (2026-12-29).
   - What was really paid can be set (`paid_amount`), and a cost cancelled and
     brought back. Each write leaves a line in the history of every planned month
     it touches, with the plan's snapshot unchanged.
@@ -1318,3 +1332,12 @@ now?" "Empty" needed a meaning Budget did not have, because a day at $0 reads
 as a day off and makes every dollar spent on it an overshoot. Hence the third
 state. Before this a blank sheet row meant 0; it now means not planned, and the
 upload says so. Migration `pricing_plan_and_unplanned_days`, additive.
+
+### Plan says what is left for ads (2026-12-29)
+
+The user read "TikTok $15,385.73, of which $100.10 for extra costs" and could
+not tell what it meant: they expected the platform's number to go down. The
+page printed the stored plan and never the lowered figure Daily judges by.
+Three mockups (`redesign/budget-plan-extra-costs/`); the user picked A, ad
+money first, and asked for the funnel stages to be hidden unless switched on.
+Nothing stored changed: no migration, and `netPlanOf` is still the one carve.

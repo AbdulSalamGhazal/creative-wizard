@@ -247,6 +247,45 @@ export function takesInMonth(costs: readonly ExtraCost[], month: string, rate: n
   });
 }
 
+/** One cost's part in a source this month, for the line under a platform. */
+export interface SourceCostLine {
+  costId: string;
+  name: string;
+  /** USD out of this month. */
+  amount: number;
+  cancelled: boolean;
+}
+
+/**
+ * What each source (a platform, or the reserve) gives to which cost this
+ * month: the Plan page writes the sum out, "Plan − cost = for ads". A cancelled
+ * cost is listed with what it WOULD have taken, so the page can say the money
+ * is back; it takes nothing.
+ */
+export function costLinesBySource(
+  costs: readonly ExtraCost[],
+  month: string,
+  rate: number,
+): Record<string, SourceCostLine[]> {
+  const names = new Map(costs.map((c) => [c.id, c.name]));
+  const out: Record<string, SourceCostLine[]> = {};
+  const push = (takes: readonly PlanTake[], cancelled: boolean) => {
+    for (const t of takes) {
+      (out[t.source] ??= []).push({ costId: t.costId, name: names.get(t.costId) ?? "", amount: t.amount, cancelled });
+    }
+  };
+  push(takesInMonth(costs, month, rate), false);
+  push(
+    takesInMonth(
+      costs.filter((c) => c.cancelledAt !== null).map((c) => ({ ...c, cancelledAt: null })),
+      month,
+      rate,
+    ),
+    true,
+  );
+  return out;
+}
+
 export type NetPlan<P extends CostablePlan> = P & {
   /** Taken out of the reserve by costs, USD. */
   reserveTaken: number;
