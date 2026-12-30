@@ -151,6 +151,8 @@ import { factsWanted, homeItems, visibleHomeItems } from "@/lib/home-attention";
 import { brandsPayload, homePayload } from "@/lib/mcp/home";
 import { actualCmlPayload } from "@/lib/mcp/price-structure-actual";
 import { pricingSetupPayload } from "@/lib/mcp/price-structure-setup";
+import { reportListPayload, reportPayload } from "@/lib/mcp/reports";
+import { computeReport, getReportVersion, listReports, listReportVersions, getReport, withholdFor } from "@/db/queries/reports";
 import {
   currentActor,
   withBrand,
@@ -2128,6 +2130,71 @@ export function registerMcpTools(mcp: McpServer): void {
         const dates = plan && planDates(plan);
         const extras = dates ? await plannedExtraDays(brand.id, dates.from, dates.to) : [];
         return ok(brand, null, pricingSetupPayload(version, all, extras));
+      }),
+  );
+
+  // ── Reports (2026-12-30) ─────────────────────────────────────────────────
+  server.registerTool(
+    "list_reports",
+    {
+      description:
+        "Reports: the brand's reports. A report is a document of blocks (key figures, a trend, a ranked table, budget pace, CML, text, insights) over one period; it REFILLS on every open unless its dates are fixed. A SAVED VERSION is a frozen copy: its numbers and words never change. Returns each report's id, name, period, block count, saved versions and how many public links are live. Read one with get_report. Needs access to Reports.",
+      inputSchema: { brand: brandField },
+    },
+    async (args) => withBrand(args.brand, async (brand) => ok(brand, null, reportListPayload(await listReports(brand.id)))),
+  );
+
+  server.registerTool(
+    "get_report",
+    {
+      description:
+        "Reports: ONE report with the numbers each block shows. By default the LIVE report, worked out now; pass `version` (its number) for a saved version, frozen as it was saved. Every block comes with its heading, its settings and its figures, and `before` = the same figure in the period before (`compared_with`, null = no comparison). UNITS: ad figures (spend, revenue, cost per purchase, CPM, CPC) are USD as the platforms report them; budget pace is spend in USD and store revenue in SAR; CML is SAR and a share of net revenue (a fraction). `shown_in` is how the report prints money (USD/SAR at `usd_to_sar_rate`); the values here are NOT converted. Ratios are fractions (CTR 0.012 = 1.2%). Ad blocks follow `counts_excluded_records`; budget pace and CML always count every record. A block from a page closed to you says `withheld`. Text and insight blocks carry their words. Needs access to Reports.",
+      inputSchema: {
+        brand: brandField,
+        report: z.string().describe("Report name or id (list_reports)."),
+        version: z.number().int().positive().optional().describe("A saved version's number. Omit for the live report."),
+      },
+    },
+    async (args) =>
+      withBrand(args.brand, async (brand) => {
+        const all = await listReports(brand.id);
+        const needle = args.report.trim().toLowerCase();
+        const found = all.find((r) => r.id === args.report || r.name.trim().toLowerCase() === needle);
+        if (!found) {
+          throw new McpToolError(
+            all.length === 0
+              ? "This brand has no reports yet."
+              : `Unknown report "${args.report}". Reports: ${all.map((r) => r.name).join(", ")}.`,
+          );
+        }
+        const { user } = currentActor();
+        const see = (p: Permission) => can(user, p);
+        const versions = await listReportVersions(brand.id, found.id);
+        if (args.version !== undefined) {
+          const summary = versions.find((v) => v.number === args.version);
+          const row = summary ? await getReportVersion(brand.id, found.id, summary.id) : null;
+          if (!summary || !row) {
+            throw new McpToolError(
+              versions.length === 0
+                ? "This report has no saved version yet."
+                : `No version ${args.version}. Saved versions: ${versions.map((v) => v.number).join(", ")}.`,
+            );
+          }
+          const snapshot = withholdFor(row.snapshot, see);
+          return ok(
+            brand,
+            rangeEcho(snapshot.results.range.from, snapshot.results.range.to),
+            reportPayload(snapshot, { number: row.number, label: row.label, saved_at: row.createdAt }, versions),
+          );
+        }
+        const report = await getReport(brand.id, found.id);
+        if (!report) throw new McpToolError("That report can't be read. Open it in the app.");
+        const results = await computeReport(report.data, { brand: brand.id, today: todayIso(), see });
+        return ok(
+          brand,
+          rangeEcho(results.range.from, results.range.to),
+          reportPayload({ name: report.name, doc: report.data, results }, null, versions),
+        );
       }),
   );
 }

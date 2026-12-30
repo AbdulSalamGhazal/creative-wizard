@@ -39,6 +39,7 @@ export const ANCHOR_TYPE_LABEL: Record<CommentAnchorType, string> = {
   budget_month: "Budget",
   ps_version: "Pricing setups",
   landing_page: "Landing pages",
+  report: "Reports",
   view: "Old page comments",
 };
 
@@ -55,6 +56,7 @@ export const ANCHOR_FALLBACK_LABEL: Record<CommentAnchorType, string> = {
   budget_month: "Budget month",
   ps_version: "Deleted pricing setup",
   landing_page: "Deleted landing page",
+  report: "Deleted report",
   view: "Retired page",
 };
 

@@ -103,6 +103,6 @@ export const config = {
   // this list once named `icon.svg` long after the icon became a png, so the
   // sign-in page's own logo redirected a signed-out visitor to /signin.
   matcher: [
-    "/((?!_next/static|_next/image|signin|api/health|api/mcp|api/oauth|api/webhooks|api/cron|\\.well-known|[^/]*\\.svg$|[^/]*\\.png$|[^/]*\\.webp$|[^/]*\\.ico$).*)",
+    "/((?!_next/static|_next/image|signin|api/health|api/mcp|api/oauth|api/webhooks|api/cron|r/|\\.well-known|[^/]*\\.svg$|[^/]*\\.png$|[^/]*\\.webp$|[^/]*\\.ico$).*)",
   ],
 };

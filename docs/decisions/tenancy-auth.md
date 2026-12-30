@@ -245,6 +245,12 @@
   campaign or Pricing product) it lands on that section's list and toasts why
   (`switchTarget`, user decision).
 
+- **Reports (2026-12-30): three grants and ONE deliberate exception.** `open.reports` · `reports.edit` ·
+  `reports.share` (off in the Editor and Viewer presets). Inside the app a report withholds every block
+  whose page is closed to the reader; a public link (`/r/<token>`, session-less, listed public in
+  `middleware.ts`) shows the whole saved version to whoever holds it — which is why making one has its
+  own permission. → `docs/decisions/reports.md`
+
 ## History and rationale
 
 *Moved verbatim from CLAUDE.md (2026-10). Line references are to the file

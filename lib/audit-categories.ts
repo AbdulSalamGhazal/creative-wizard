@@ -22,6 +22,7 @@ export const AUDIT_CATEGORY_LABEL: Record<AuditEntityType, string> = {
   notification: "Notifications",
   comment: "Comments",
   price_structure: "Pricing",
+  report: "Reports",
   exclusion: "Exclusions",
   user: "Team",
   mapping: "Column names",

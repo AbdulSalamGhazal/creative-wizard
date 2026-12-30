@@ -61,6 +61,7 @@ describe("role presets", () => {
         "store.cleanup",
         "config.store",
         "budget.manage",
+        "reports.edit",
       ].sort(),
     );
     // Lacks: rollback, catalog/config, user management, audit (admin-only today).
@@ -74,13 +75,15 @@ describe("role presets", () => {
       "config.brands",
       "users.manage",
       "audit.view",
+      // A public link leaves the team: its own grant, in no preset (2026-12-30).
+      "reports.share",
     ]) {
       expect(EDITOR_PRESET).not.toContain(denied);
     }
   });
 
   it("a viewer opens every page but Pricing's, and changes nothing", () => {
-    expect(VIEWER_PRESET).toHaveLength(17);
+    expect(VIEWER_PRESET).toHaveLength(18);
     expect(VIEWER_PRESET.every((p) => p.startsWith("open.") && !p.startsWith("open.price_"))).toBe(true);
   });
 

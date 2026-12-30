@@ -99,6 +99,7 @@ describe("the keyboard shortcut map (user-approved 2026-11-22)", () => {
       "Budget",
       "Store",
       "Pricing",
+      "Reports",
       "Admin",
     ]);
   });

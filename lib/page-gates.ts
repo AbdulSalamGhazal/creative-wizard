@@ -64,6 +64,7 @@ export const PAGE_PERMS = {
   "/price-structure/results": "open.price_results",
   "/price-structure/lab": "open.price_lab",
   "/price-structure/plan": "open.price_plan",
+  "/reports": "open.reports",
 } as const satisfies Record<string, PagePermission>;
 export type PageRoute = keyof typeof PAGE_PERMS;
 
@@ -253,6 +254,7 @@ export const ANCHOR_GATES = {
   landing_page: [PAGE_PERMS["/landing-pages"]],
   budget_month: [PAGE_PERMS["/budget"], PAGE_PERMS["/budget/plan"]],
   ps_version: PRICE_STRUCTURE_PAGES,
+  report: [PAGE_PERMS["/reports"]],
 } as const satisfies Record<string, readonly Permission[]>;
 
 /** The live anchor types whose page refuses the holder of `has`. */

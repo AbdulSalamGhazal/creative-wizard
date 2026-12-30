@@ -44,18 +44,21 @@
   --m-budget: #2f7bf6;
   --m-store: #f2762e;
   --m-pricing: #12a27a;
+  --m-reports: #0c8599;
   --m-admin: #3f3f46;
   --m-home-fill: #475569;
   --m-ads-fill: #6d4aff;
   --m-budget-fill: #2269e0;
   --m-store-fill: #f2762e;
   --m-pricing-fill: #0c7d5d;
+  --m-reports-fill: #0b7285;
   --m-admin-fill: #3f3f46;
   --m-home-ink: #3e4a5c;
   --m-ads-ink: #5638dd;
   --m-budget-ink: #1d5bc4;
   --m-store-ink: #a04206;
   --m-pricing-ink: #0a6b50;
+  --m-reports-ink: #0a6577;
   --m-admin-ink: #3f3f46;
   --module: var(--m-ads);
   --module-fill: var(--m-ads-fill);
@@ -173,18 +176,21 @@
   --m-budget: #5b9bff;
   --m-store: #ff8d4d;
   --m-pricing: #2cc79a;
+  --m-reports: #3cc6d6;
   --m-admin: #a1a1aa;
   --m-home-fill: var(--m-home);
   --m-ads-fill: var(--m-ads);
   --m-budget-fill: var(--m-budget);
   --m-store-fill: var(--m-store);
   --m-pricing-fill: var(--m-pricing);
+  --m-reports-fill: var(--m-reports);
   --m-admin-fill: var(--m-admin);
   --m-home-ink: color-mix(in srgb, var(--m-home) 70%, var(--ink));
   --m-ads-ink: color-mix(in srgb, var(--m-ads) 70%, var(--ink));
   --m-budget-ink: color-mix(in srgb, var(--m-budget) 70%, var(--ink));
   --m-store-ink: color-mix(in srgb, var(--m-store) 70%, var(--ink));
   --m-pricing-ink: color-mix(in srgb, var(--m-pricing) 70%, var(--ink));
+  --m-reports-ink: color-mix(in srgb, var(--m-reports) 70%, var(--ink));
   --m-admin-ink: color-mix(in srgb, var(--m-admin) 70%, var(--ink));
   --on-module: #0e1014;
   --module-soft: color-mix(in srgb, var(--module) 14%, var(--surface));
@@ -242,6 +248,7 @@
 :root:has([data-module="budget"]) { --module: var(--m-budget); --module-fill: var(--m-budget-fill); --module-ink: var(--m-budget-ink); }
 :root:has([data-module="store"]) { --module: var(--m-store); --module-fill: var(--m-store-fill); --module-ink: var(--m-store-ink); }
 :root:has([data-module="pricing"]) { --module: var(--m-pricing); --module-fill: var(--m-pricing-fill); --module-ink: var(--m-pricing-ink); }
+:root:has([data-module="reports"]) { --module: var(--m-reports); --module-fill: var(--m-reports-fill); --module-ink: var(--m-reports-ink); }
 :root:has([data-module="admin"]) { --module: var(--m-admin); --module-fill: var(--m-admin-fill); --module-ink: var(--m-admin-ink); }
 
 @theme inline {
@@ -284,6 +291,7 @@
   --color-m-budget: var(--m-budget);
   --color-m-store: var(--m-store);
   --color-m-pricing: var(--m-pricing);
+  --color-m-reports: var(--m-reports);
   --color-m-admin: var(--m-admin);
 
   /* The TEXT utilities of the meaning hues: readable, where the fill is vivid. */
@@ -598,4 +606,25 @@ body::before {
   background: var(--brand-soft);
   padding: 0 0.25rem;
   color: var(--ink);
+}
+
+/* ── A report on paper (2026-12-30) ─────────────────────────────────────────
+   PDF is the browser's own print. A page that holds a `data-print-root`
+   prints ONLY that element: the shell's menu, header, rail and tab bar are
+   taken out of the flow (hidden alone, they would still leave blank pages),
+   and anything marked `data-print-hide` (a block's tools) goes with them. */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html:has([data-print-root]),
+  html:has([data-print-root]) body { background: #fff !important; }
+  html:has([data-print-root]) :is(aside, header, nav, [data-print-hide]) { display: none !important; }
+  html:has([data-print-root]) main { max-width: none !important; padding: 0 !important; }
+  [data-print-root] {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  [data-print-root] [data-report-block] { break-inside: avoid; }
+  [data-print-root] [data-print-only] { display: block !important; }
 }

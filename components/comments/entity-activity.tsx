@@ -51,6 +51,7 @@ const EMPTY_HINT: Record<string, string> = {
   budget_month: "Changes to this month’s plan show here.",
   ps_version: "Edits to this setup show here.",
   landing_page: "Edits to this landing page show here.",
+  report: "Saved versions and public links show here.",
 };
 
 const platformLabel = (p: string): string =>

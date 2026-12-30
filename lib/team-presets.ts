@@ -28,7 +28,7 @@ export const PRESET_LABEL: Record<AccessPreset, string> = {
 /** The access selector's longer wording — what each preset means. */
 export const PRESET_DESCRIPTION: Record<AccessPreset, string> = {
   admin: "Full access — every permission, every brand",
-  editor: "Every page except Pricing; edits creatives, campaigns, uploads and budgets",
+  editor: "Every page except Pricing; edits creatives, campaigns, uploads, budgets and reports",
   viewer: "Every page except Pricing; changes nothing",
   custom: "You pick the pages and what they can change",
 };

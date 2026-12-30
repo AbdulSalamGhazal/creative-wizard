@@ -81,6 +81,15 @@ export const ENTITY_ACTIVITY_ACTIONS: Record<EntityActivityType, readonly AuditA
     AUDIT_ACTIONS.LANDING_PAGE_UPDATE,
     AUDIT_ACTIONS.LANDING_PAGE_DELETE,
   ],
+  report: [
+    AUDIT_ACTIONS.REPORT_CREATE,
+    AUDIT_ACTIONS.REPORT_RENAME,
+    AUDIT_ACTIONS.REPORT_VERSION_SAVE,
+    AUDIT_ACTIONS.REPORT_VERSION_DELETE,
+    AUDIT_ACTIONS.REPORT_LINK_CREATE,
+    AUDIT_ACTIONS.REPORT_LINK_UPDATE,
+    AUDIT_ACTIONS.REPORT_LINK_DELETE,
+  ],
 };
 
 /**
@@ -162,7 +171,7 @@ export async function entityStatusEvents(
   id: string,
 ): Promise<StatusEvent[]> {
   // A campaign's went-live / stopped lines are its AD SETS' — on their pages.
-  if (type === "budget_month" || type === "ps_version" || type === "parent_campaign") return [];
+  if (type === "budget_month" || type === "ps_version" || type === "parent_campaign" || type === "report") return [];
   const [acct, windowHours, latestDayByPlatform] = await Promise.all([
     getActiveAccountId(),
     getActiveStatusWindowHours(),

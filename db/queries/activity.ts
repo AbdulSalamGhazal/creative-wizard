@@ -9,6 +9,7 @@ import {
   landingPages,
   psVersions,
   users,
+  reports,
 } from "@/db/schema";
 import { auth, can } from "@/lib/auth";
 import { getActiveAccountId } from "@/lib/tenant";
@@ -136,9 +137,10 @@ export async function listActivity(params: ActivityParams): Promise<ActivityResu
   const topCampaignIds = idsOf("parent_campaign");
   const versionIds = idsOf("ps_version");
   const landingIds = idsOf("landing_page");
+  const reportIds = idsOf("report");
   const parentIds = [...new Set(rows.flatMap((r) => (r.parentId ? [r.parentId] : [])))];
 
-  const [creativeRows, campaignRows, topCampaignRows, versionRows, landingRows, parentRows, mentionRows] = await Promise.all([
+  const [creativeRows, campaignRows, topCampaignRows, versionRows, landingRows, reportRows, parentRows, mentionRows] = await Promise.all([
     creativeIds.length > 0
       ? db
           .select({ id: creatives.id, name: creatives.name })
@@ -175,6 +177,12 @@ export async function listActivity(params: ActivityParams): Promise<ActivityResu
           .from(landingPages)
           .where(and(eq(landingPages.accountId, acct), inArray(landingPages.id, landingIds)))
       : [],
+    reportIds.length > 0
+      ? db
+          .select({ id: reports.id, name: reports.name })
+          .from(reports)
+          .where(and(eq(reports.accountId, acct), inArray(reports.id, reportIds)))
+      : [],
     parentIds.length > 0
       ? db
           .select({ id: comments.id, name: users.name })
@@ -194,6 +202,7 @@ export async function listActivity(params: ActivityParams): Promise<ActivityResu
   const topCampaign = new Map(topCampaignRows.map((r) => [r.id, r]));
   const versionName = new Map(versionRows.map((r) => [r.id, r.name]));
   const landing = new Map(landingRows.map((r) => [r.id, r]));
+  const reportName = new Map(reportRows.map((r) => [r.id, r.name]));
   const parentName = new Map(parentRows.map((r) => [r.id, r.name]));
   const mentionsOf = new Map<string, string[]>();
   for (const m of mentionRows) {
@@ -209,6 +218,7 @@ export async function listActivity(params: ActivityParams): Promise<ActivityResu
     if (type === "parent_campaign") return topCampaign.get(id)?.name ?? null;
     if (type === "ps_version") return versionName.get(id) ?? null;
     if (type === "landing_page") return landing.get(id)?.name ?? null;
+    if (type === "report") return reportName.get(id) ?? null;
     if (type === "budget_month") return monthAnchorLabel(id);
     return viewLabel(id);
   };

@@ -38,6 +38,7 @@ export const BRANDED_SEGMENTS: ReadonlySet<string> = new Set([
   "notifications",
   "overview",
   "price-structure",
+  "reports",
   "store",
   "summary",
   "trends",
@@ -52,6 +53,8 @@ export const NON_BRAND_SEGMENTS: ReadonlySet<string> = new Set([
   ".well-known",
   "_next",
   "dev-uploads",
+  // A report's public link (`/r/<token>`): no session, no brand in the URL.
+  "r",
 ]);
 
 /**
@@ -168,6 +171,7 @@ const DETAIL_ROUTES: { re: RegExp; list: string; what: string; section: string }
     what: "product",
     section: "Pricing",
   },
+  { re: /^\/reports\/[^/]+$/, list: "/reports", what: "report", section: "Reports" },
 ];
 
 const BRAND_SCOPED_PARAMS = ["comment", "v"];

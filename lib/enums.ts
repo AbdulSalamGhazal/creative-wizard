@@ -68,6 +68,7 @@ export const auditTouchEntityEnum = [
   "budget_month",
   "ps_version",
   "landing_page",
+  "report",
 ] as const;
 export type AuditTouchEntity = (typeof auditTouchEntityEnum)[number];
 

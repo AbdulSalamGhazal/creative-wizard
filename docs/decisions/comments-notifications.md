@@ -904,3 +904,6 @@ the case fails on the old rule.
 - "Mark all read" stays while anything still LOOKS new, not only while
   something is unread: opening already reads the listed ones, so by the
   stricter rule the link would almost never show.
+
+**2026-12-30 — a report is an entity.** `/reports/<id>` takes comments and Activity from its first draft
+(anchor type `report`, addressed by id); a saved version opened with `?v=` is the same thread.

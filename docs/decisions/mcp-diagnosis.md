@@ -336,3 +336,10 @@ revenue, a projection of the Results page's own `ResultsModel.mix`.
   2048 chars, `grant_types`/`response_types` ≤ 10 entries of ≤ 64. The NUMBER
   of registrations is still unbounded (no per-address limit) — noted, not
   built. The MCP rate limit is in-memory per instance, as before.
+
+**2026-12-30 — `list_reports` and `get_report`.** The Reports module's two read-only tools: the brand's
+reports with their versions and live-link counts, and one report — the live one refilled now, or a saved
+version by number — with every block's numbers. Gated by `open.reports`, and each block is withheld from a
+reader whose page for it is closed, exactly as the page does; a version is never read through a public
+link's whole view. Values are page-native (USD for ads, SAR for CML), not converted to the report's currency
+choice, and the description says so. `db/queries/reports` is `tools` in `lib/mcp/coverage.ts`.

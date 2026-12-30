@@ -35,6 +35,9 @@ export const TOOL_GATES: Record<string, Gate> = {
   get_store: [P["/store/insights"], P["/store/attribution"]],
   get_actual_cml: [P["/price-structure/results"]],
   get_pricing_setup: [P["/price-structure/lab"], P["/price-structure/plan"]],
+  // A block from a page closed to the reader is withheld inside the answer.
+  list_reports: [P["/reports"]],
+  get_report: [P["/reports"]],
 };
 
 type Holder = Pick<SessionUser, "role" | "permissions">;

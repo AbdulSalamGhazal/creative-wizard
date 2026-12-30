@@ -96,6 +96,17 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    key: "reports",
+    label: "Reports",
+    pages: [{ key: "open.reports", label: "Reports" }],
+    perms: [
+      { key: "reports.edit", label: "Create and change reports, save versions" },
+      // Its own grant, in no preset: a public link is the one thing in the app
+      // a person reads without signing in (user decision, 2026-12-30).
+      { key: "reports.share", label: "Create public links" },
+    ],
+  },
+  {
     key: "admin",
     label: "Admin",
     // Each of these opens its own page: there is nothing to read without it.
@@ -159,6 +170,8 @@ const NEEDS: Partial<Record<Permission, readonly PagePermission[]>> = {
   "budget.manage": ["open.budget_plan", "open.budget_costs"],
   "price_structure.edit": ["open.price_lab", "open.price_plan"],
   "price_structure.versions": ["open.price_lab"],
+  "reports.edit": ["open.reports"],
+  "reports.share": ["open.reports"],
 };
 
 /**
@@ -221,6 +234,7 @@ export const EDITOR_PRESET: readonly Permission[] = [
   "store.cleanup",
   "config.store",
   "budget.manage",
+  "reports.edit",
 ];
 
 /** The `viewer` preset — every page but Pricing, and nothing to change. */

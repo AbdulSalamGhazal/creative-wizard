@@ -65,12 +65,13 @@ describe("visibleNavItems", () => {
 });
 
 describe("the nav's order and the current page's section", () => {
-  it("sections read Advertisements · Budget · Store · Pricing · Admin", () => {
+  it("sections read Advertisements · Budget · Store · Pricing · Reports · Admin", () => {
     expect(NAV_SECTIONS.map((s) => s.label)).toEqual([
       "Advertisements",
       "Budget",
       "Store",
       "Pricing",
+      "Reports",
       "Admin",
     ]);
   });

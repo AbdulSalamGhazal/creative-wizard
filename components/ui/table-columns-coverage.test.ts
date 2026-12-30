@@ -75,6 +75,7 @@ const HAND_ROLLED_OK: Record<string, string> = {
   "components/budget/budget-plan-upload.tsx": "the parsed sheet's preview before it is saved",
   "components/budget/day-panel.tsx": "Daily's one-day panel: GROUPED rows (a platform, its bar, its stages, its results) — nothing to sort or hide (2026-12-06)",
   "components/creative/bulk-creative-import.tsx": "the validated import preview before commit",
+  "components/reports/report-view.tsx": "a report's ranked block: a frozen, printed list that the public page draws with no session, so no column choice to keep (2026-12-30)",
 };
 
 describe("no flat data table is hand-rolled", () => {

@@ -27,6 +27,7 @@ export const COMMENT_ANCHOR_TYPES = [
   "budget_month",
   "ps_version",
   "landing_page",
+  "report",
   "view",
 ] as const;
 
@@ -46,6 +47,7 @@ export const LIVE_ANCHOR_TYPES = [
   "budget_month",
   "ps_version",
   "landing_page",
+  "report",
 ] as const;
 export type LiveAnchorType = (typeof LIVE_ANCHOR_TYPES)[number];
 
@@ -120,6 +122,8 @@ export function anchorPathFor(
   // A landing page is addressed by its CODE (unique per brand, locked once
   // records use it) — the caller passes the code as `name`.
   if (type === "landing_page") return name === null ? null : `/landing-pages/${encodeURIComponent(name)}`;
+  // A report is addressed by its id; `name` only says it still exists.
+  if (type === "report") return name === null ? null : `/reports/${encodeURIComponent(id)}`;
   if (name === null) return null;
   // A campaign is addressed by network + name; without its network the row
   // is unresolvable, never a guess at another page.
@@ -371,6 +375,8 @@ const ENTITY_ROUTE_PATTERNS: ReadonlyArray<RegExp> = [
   // A Pricing SETUP (the open one is `?v=`): the Lab (its product and offer
   // sit in the path) and Plan show it, so the thread follows across them.
   /^\/price-structure(\/(plan|lab(\/[^/]+){0,2}))?$/,
+  // A report, in the building and in any saved version (`?v=`): one thread.
+  /^\/reports\/[^/]+$/,
 ];
 
 export function isEntityRoute(pathname: string): boolean {

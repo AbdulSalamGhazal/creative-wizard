@@ -74,6 +74,9 @@ export const MCP_COVERAGE: Record<string, McpCoverage> = {
   home: { mcp: "tools", tools: ["get_home", "get_brands_overview"] },
   "price-structure-actual": { mcp: "tools", tools: ["get_actual_cml"] },
   "price-structure": { mcp: "tools", tools: ["get_pricing_setup", "get_actual_cml"] },
+  // Reports (2026-12-30): the list, and one report or saved version with the
+  // numbers each block printed. Public links are counted, their addresses never read.
+  reports: { mcp: "tools", tools: ["list_reports", "get_report"] },
 
   // ── Deliberately not on the MCP ───────────────────────────────────────────
   store: {

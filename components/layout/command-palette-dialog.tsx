@@ -86,6 +86,7 @@ const EXTRA_PAGES: Array<{
   perm?: Permission | readonly Permission[];
 }> = [
   { href: "/library/new", label: "New creative", icon: Plus, perm: "creative.create" },
+  { href: "/reports?new=1", label: "New report", icon: Plus, perm: "reports.edit" },
   // The in-page tabs read their gates from lib/page-gates — the same table
   // the page filters its tab row with (D18), so a tab and its palette entry
   // can't disagree. (Uploaders see Landing pages read-only; E023 sends them.)

@@ -64,6 +64,11 @@ export const AI_TOPICS: ReadonlyArray<{ label: string; ask: string; tools: reado
     tools: ["get_actual_cml", "get_pricing_setup"],
   },
   {
+    label: "Reports",
+    ask: "Read this week's report and tell me what changed.",
+    tools: ["list_reports", "get_report"],
+  },
+  {
     label: "Your brands, products and how fresh the data is",
     ask: "When was the last ads upload for each platform?",
     tools: ["list_brands", "list_products", "get_data_freshness"],

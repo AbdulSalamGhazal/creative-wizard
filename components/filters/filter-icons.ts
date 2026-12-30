@@ -138,6 +138,7 @@ export const ANCHOR_ICONS: Readonly<Record<CommentAnchorType, NavIcon>> = {
   ps_version: navIcon("/price-structure/lab"),
   // Landing pages have their own page (its All pages tab holds the registry).
   landing_page: navIcon("/library"),
+  report: navIcon("/reports"),
   view: LayoutDashboard,
 };
 

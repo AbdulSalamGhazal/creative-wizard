@@ -11,6 +11,7 @@ import {
   landingPages,
   psVersions,
   users,
+  reports,
 } from "@/db/schema";
 import { getActiveAccountId } from "@/lib/tenant";
 import {
@@ -330,6 +331,15 @@ export async function resolveAnchorPath(
       .where(and(eq(psVersions.id, anchorId), eq(psVersions.accountId, accountId)))
       .limit(1);
     const path = row ? anchorPathFor("ps_version", anchorId, row.name) : null;
+    return row && path ? { path, label: row.name } : null;
+  }
+  if (anchorType === "report") {
+    const [row] = await exec
+      .select({ name: reports.name })
+      .from(reports)
+      .where(and(eq(reports.id, anchorId), eq(reports.accountId, accountId)))
+      .limit(1);
+    const path = row ? anchorPathFor("report", anchorId, row.name) : null;
     return row && path ? { path, label: row.name } : null;
   }
   if (anchorType === "landing_page") {

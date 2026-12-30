@@ -69,6 +69,17 @@ export const AUDIT_ACTIONS = {
   LANDING_PAGE_UPDATE: "landing_page.update",
   LANDING_PAGE_DELETE: "landing_page.delete",
 
+  // Reports (2026-12-30). Every event names the REPORT; a version or a link
+  // is in the meta. Autosaved edits are not events.
+  REPORT_CREATE: "report.create",
+  REPORT_RENAME: "report.rename",
+  REPORT_DELETE: "report.delete",
+  REPORT_VERSION_SAVE: "report.version_save",
+  REPORT_VERSION_DELETE: "report.version_delete",
+  REPORT_LINK_CREATE: "report.link_create",
+  REPORT_LINK_UPDATE: "report.link_update",
+  REPORT_LINK_DELETE: "report.link_delete",
+
   // Users
   USER_INVITE: "user.invite",
   USER_ROLE_CHANGE: "user.role_change",
@@ -204,7 +215,8 @@ export type AuditEntityType =
   | "audience"
   | "notification"
   | "comment"
-  | "price_structure";
+  | "price_structure"
+  | "report";
 
 export interface AuditEventInput {
   action: AuditAction;
@@ -358,6 +370,14 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   "landing_page.create": "Created landing page",
   "landing_page.update": "Edited landing page",
   "landing_page.delete": "Deleted landing page",
+  "report.create": "Created report",
+  "report.rename": "Renamed report",
+  "report.delete": "Deleted report",
+  "report.version_save": "Saved report version",
+  "report.version_delete": "Deleted report version",
+  "report.link_create": "Created public link",
+  "report.link_update": "Changed public link",
+  "report.link_delete": "Deleted public link",
   "user.invite": "Invited user",
   "user.role_change": "Changed user role",
   "user.update": "Updated member",

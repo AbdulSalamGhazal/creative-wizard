@@ -384,15 +384,13 @@ this map is still a rule you broke.
 - Read-only facts: no number is edited; only a person's own box spots and box numbers are saved (8.18–8.21).
 - TWO CLOCKS: the range decides existence, the status window decides liveness. `?level=campaign` folds the SAME scan (`canvasPairs`) before totals and the cap; a folded pairing's clocks and Rate are judged per platform (`pairVerdict`).
 - `@xyflow/react` has exactly one importer, lazily loaded.
-- The Rate lens recolours, never restates: a pairing's Rate is `rateBlock`
-  over its range sums, by the ad set's platform rules (folded: `pairVerdict`).
+- The Rate lens recolours, never restates: a pairing's Rate is `rateBlock` over its range sums, by the ad set's platform rules (folded: `pairVerdict`).
 
 → **`docs/decisions/canvas.md`**
 
 ### Comments & notifications
 
-- An entity gets Comments and Activity only once it has its OWN page
-  (`isEntityRoute`); pages take no comments — old page comments are read-only.
+- An entity gets Comments and Activity only once it has its OWN page (`isEntityRoute`); pages take no comments — old page comments are read-only.
 - Producers write notifications inside the transaction of the thing they describe.
 - Every read and write is scoped to (session user, active brand).
 - Silent by default; the actor never hears about their own event.
@@ -421,8 +419,7 @@ this map is still a rule you broke.
 - Priority = manual judgment, Rate = computed performance — never conflate.
 - Stage has three states and is never auto-derived; never widen `FUNNEL_STAGES`.
 - The concept is an angle, never a tag.
-- Every assignment is a vocabulary row — one writer, `addToVocabulary`, in the
-  same transaction.
+- Every assignment is a vocabulary row — one writer, `addToVocabulary`, in the same transaction.
 
 → **`docs/decisions/creatives.md`**
 
@@ -462,16 +459,20 @@ this map is still a rule you broke.
 
 ### Price Structure
 
-- The engine (`price-structure/engine/*`) is pure and is the contract: the
-  brief's §11 numbers are its tests; no arithmetic in components.
+- The engine (`price-structure/engine/*`) is pure and is the contract: the brief's §11 numbers are its tests; no arithmetic in components.
 - Every blended figure is a weighted sum via component totals; x ÷ 0 is never NaN. Actual CML is REAL money (`price-structure/actual/`), withheld while a sold unit has no cost.
-- A setup (`ps_versions`) is ONE jsonb document, validated on write AND read. ONE is
-  live per brand, the rest are scenarios; changes to the live one stay a private trial until applied.
+- A setup (`ps_versions`) is ONE jsonb document, validated on write AND read. ONE is live per brand, the rest are scenarios; changes to the live one stay a private trial until applied.
 - A save carries its revision; a refused save merges by section and ASKS on a real clash. Only "Commit to Budget" writes a plan into Budget; after it Budget wins.
-- Three grants — view · edit · make live (`versions`) — and the SERVER decides per
-  action; the client only disables. `?v=` names the tab's open setup, itself a comment + Activity entity.
+- Three grants — view · edit · make live (`versions`) — and the SERVER decides per action; the client only disables. `?v=` names the tab's open setup, itself a comment + Activity entity.
 
 → **`docs/decisions/price-structure.md`**
+
+### Reports
+
+- A report computes nothing of its own: a jsonb recipe filled by the pages' own queries (`computeReport`). Live refills; a version is frozen WHOLE, for everyone (`see: "all"`), then cut to the reader (`withholdFor`).
+- A block whose page is closed is withheld in the app; a public link (`/r/<token>`, no session, ONE version, `reports.share`) shows it all bar an optional Hide CML. Deleting a report or version stops its links.
+
+→ **`docs/decisions/reports.md`**
 
 ### Schema and migrations
 
@@ -536,8 +537,7 @@ this map is still a rule you broke.
 
 - Five stages, in order, all-or-nothing.
 - Trim-then-exact matching; blank numerics are 0 — a decision, not a bug.
-- ` @code` names a registered landing page; it is part of the record identity,
-  and a code can't change on a live ad (E052).
+- ` @code` names a registered landing page; it is part of the record identity, and a code can't change on a live ad (E052).
 - CSV or XLSX through ONE conversion layer; nothing downstream branches on format.
 - Counts round at normalization and say so (W004).
 

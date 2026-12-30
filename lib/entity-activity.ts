@@ -25,6 +25,7 @@ export const ENTITY_ACTIVITY_TYPES = [
   "budget_month",
   "ps_version",
   "landing_page",
+  "report",
 ] as const;
 export type EntityActivityType = (typeof ENTITY_ACTIVITY_TYPES)[number];
 

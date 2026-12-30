@@ -2433,3 +2433,87 @@ export const psTrials = pgTable(
 // ps_sku_offer_mappings, ps_ad_product_mappings, 2026-11-27) were dropped on
 // 2026-12-02 (user decision): CML needs no mapping, and the sales mix is read
 // off the order lines themselves — docs/decisions/price-structure.md.
+
+/**
+ * REPORTS (2026-12-30) — docs/decisions/reports.md. A report is a RECIPE: one
+ * jsonb document (`ReportDoc`, validated on write AND read by
+ * `validators/reports.ts`) holding a relative period and a list of blocks,
+ * and no number. `revision` is the optimistic-concurrency counter, as on
+ * `ps_versions`. Tenant table (§4.1).
+ */
+export const reports = pgTable(
+  "reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: accountId(),
+    name: varchar("name", { length: 120 }).notNull(),
+    revision: integer("revision").notNull().default(1),
+    data: jsonb("data").notNull(),
+    // Nullable + SET NULL: a report outlives the people who touched it.
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    accountUpdatedIdx: index("reports_account_updated_idx").on(t.accountId, t.updatedAt.desc()),
+  }),
+);
+
+/**
+ * A saved VERSION of a report: the recipe as it stood and every number it
+ * produced (`ReportSnapshot`), frozen whole, words included. Never updated;
+ * a typo is a new version. `number` counts up per report.
+ */
+export const reportVersions = pgTable(
+  "report_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: accountId(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    label: varchar("label", { length: 80 }).notNull(),
+    data: jsonb("data").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    reportNumberIdx: uniqueIndex("report_versions_report_number_idx").on(t.reportId, t.number),
+    accountIdx: index("report_versions_account_idx").on(t.accountId),
+  }),
+);
+
+/**
+ * A PUBLIC LINK to ONE frozen version — the only thing in the app read
+ * without signing in. `token` is unguessable (32 random bytes) and is the
+ * whole credential; switching `enabled` off or passing `expiresAt` ends it.
+ * Deleting the version or the report deletes the link (CASCADE).
+ */
+export const reportLinks = pgTable(
+  "report_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: accountId(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => reportVersions.id, { onDelete: "cascade" }),
+    token: varchar("token", { length: 64 }).notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    /** NULL = no end. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    hideCml: boolean("hide_cml").notNull().default(false),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    tokenIdx: uniqueIndex("report_links_token_idx").on(t.token),
+    reportIdx: index("report_links_report_idx").on(t.reportId),
+    versionIdx: index("report_links_version_idx").on(t.versionId),
+    accountIdx: index("report_links_account_idx").on(t.accountId),
+  }),
+);

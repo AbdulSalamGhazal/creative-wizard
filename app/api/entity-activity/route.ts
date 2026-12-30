@@ -17,6 +17,7 @@ const AUDIT_ENTITY_OF = {
   budget_month: "budget",
   ps_version: "price_structure",
   landing_page: "landing_page",
+  report: "report",
 } as const;
 
 /**

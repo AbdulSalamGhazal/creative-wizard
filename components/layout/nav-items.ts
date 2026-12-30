@@ -26,6 +26,8 @@ import {
   Shield,
   Receipt,
   Building2,
+  FileChartColumn,
+  FileText,
 } from "lucide-react";
 import type { Permission } from "@/lib/permissions";
 import { NAV_ROUTE_GATES, PAGE_PERMS, type PageRoute } from "@/lib/page-gates";
@@ -68,6 +70,9 @@ export const NAV_SECTIONS = [
   // The module is "Price Structure" in code and URLs; its NAME is Pricing
   // (user, 2026-11-08) — labels, eyebrows, tab titles, the Team page.
   { key: "pricing", label: "Pricing", icon: Calculator, shortcut: "p" },
+  // Reports (2026-12-30): one page. "r" alone switches brands, so the section
+  // leads with "o".
+  { key: "reports", label: "Reports", icon: FileChartColumn, shortcut: "o" },
   { key: "admin", label: "Admin", icon: Shield, shortcut: "a" },
 ] as const;
 export type NavSectionKey = (typeof NAV_SECTIONS)[number]["key"];
@@ -260,6 +265,10 @@ export const NAV_ITEMS: NavItem[] = [
     group: "pricing",
     perms: opens("/price-structure/plan"),
   },
+
+  // ── Reports ──────────────────────────────────────────────────────────────
+  // Documents of blocks built from the other pages' numbers (2026-12-30).
+  { href: "/reports", label: "Reports", icon: FileText, group: "reports", keys: "or", perms: opens("/reports") },
 
   // ── Admin ────────────────────────────────────────────────────────────────
   {

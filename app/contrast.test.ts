@@ -50,7 +50,7 @@ const SURFACES = ["--bg", "--surface", "--surface-2", "--surface-3"];
  * exact colours; anything else on this list needs the user's own yes.
  */
 const APPROVED = [{ theme: "light", on: "store button", fill: "#f2762e", text: "#ffffff" }];
-const MODULES = ["home", "ads", "budget", "store", "pricing", "admin"];
+const MODULES = ["home", "ads", "budget", "store", "pricing", "reports", "admin"];
 
 describe.each(Object.entries(THEMES))("text contrast, %s", (theme, base) => {
   const color = (name: string, vars = base) => resolve(`var(${name})`, vars);

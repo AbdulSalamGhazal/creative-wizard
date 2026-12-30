@@ -60,6 +60,7 @@ export function mergeTouches(...sets: Array<AuditTouches | null | undefined>): A
     budget_month: [],
     ps_version: [],
     landing_page: [],
+    report: [],
   };
   for (const set of sets) {
     if (!set) continue;
@@ -144,6 +145,8 @@ export function selfTouches(input: {
   if (input.entityType === "price_structure") return { ps_version: [id] };
   // A landing page's own create / edit / delete (2026-11-12, its detail page).
   if (input.entityType === "landing_page") return { landing_page: [id] };
+  // A report (2026-12-30): its versions and links are events on the report.
+  if (input.entityType === "report") return { report: [id] };
   if (input.entityType === "budget" && input.action === "budget.update") {
     const m = toBudgetMonth(id);
     return m ? { budget_month: [m] } : {};
