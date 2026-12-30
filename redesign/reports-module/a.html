@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports — A · Document</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../reports-module/reports.css">
+<script src="c.js"></script>
+</head>
+<body>
+<main class="page" id="app"></main>
+<script src="../reports-module/reports.js"></script>
+<script>
+/* A · Document. A report is a page you read top to bottom: blocks in one
+   column, in the order you put them. You add a block with the + between two
+   blocks, pick one to move, set up or remove it, and its settings open in a
+   side panel. What you see while building is what prints and what is shared. */
+const { I, B, TITLES, ORDER, VERSIONS } = R;
+const d52 = R.data("w52"), d51 = R.data("w51");
+
+const tools = () => `<div class="rblk-tools" role="toolbar" aria-label="Block">
+  <button class="iconbtn flat" title="Drag to move">${I("drag", 16)}</button><button class="iconbtn flat" title="Move up">${I("arrowU", 16)}</button><button class="iconbtn flat" title="Move down">${I("arrowD", 16)}</button>
+  <span class="sepv"></span><button class="iconbtn flat on" title="Set up">${I("filter", 16)}</button><button class="iconbtn flat" title="Duplicate">${I("copy", 16)}</button><button class="iconbtn flat" title="Remove">${I("trash", 16)}</button></div>`;
+const menu = () => `<div class="pop rmenu"><h5>Add a block</h5>${R.KINDS.map((k) => `<div class="lrow ${k[0] === "ranked" ? "hover" : ""}"><span class="ic">${I(k[2], 16)}</span><div><b>${k[1]}</b><small>${k[3]}</small></div></div>`).join("")}</div>`;
+const add = (open) => `<div class="radd ${open ? "open" : ""}"><button aria-label="Add a block here">${I("plus", 14)}</button></div>${open ? menu() : ""}`;
+
+function blk(k, d, o) {
+  o = o || {}; const src = R.kind(k)[4];
+  const title = `<div class="rtitle">${TITLES[k]}${o.edit && src ? `<a class="go">${src} ${I("arrowR", 13)}</a>` : ""}</div>`;
+  const body = k === "text" ? `${title}${o.typing ? `<div style="margin:-4px 0 8px">${R.textBar()}</div>` : ""}<div class="rtext">${o.typing ? B.text(d).replace(/<\/p>$/, `<span class="caret"></span></p>`) : B.text(d)}</div>`
+    : k === "insight" ? `<div class="rinsight">${title}${B.insight(d)}</div>` : title + B[k](d);
+  return `<section class="rblk ${o.sel ? "sel" : ""}">${o.sel ? tools() : ""}${body}</section>`;
+}
+/** The whole document. o: edit, v (a saved version), sel (selected block), addAfter, typing, blocks, theme. */
+function doc(d, o) {
+  o = o || {}; const list = o.blocks || ORDER;
+  return `<div class="doc ${o.edit ? "edit" : ""}"><article class="rp" data-theme="${o.theme || "soft"}">${R.head(d, { v: o.v, title: o.title })}
+    ${o.edit ? add() : ""}${list.map((k) => blk(k, d, { edit: o.edit, sel: o.sel === k, typing: o.typing === k }) + (o.edit ? add(o.addAfter === k) : "")).join("")}</article></div>`;
+}
+const { toolbar, sheet } = R;
+
+const S = {
+  list: () => ({ html: `<div class="page-head"><div><h1>Reports</h1><div class="sub">4 reports</div></div><div class="actions"><button class="btn primary">${I("plus", 16)} New report</button></div></div>
+    <section class="card">${C.table({ hover: 0, cols: [
+      { k: "name", label: "Report", pin: true, fmt: (v, r) => `<b>${v}</b><small class="muted" style="display:block">${r.recipe}</small>` },
+      { k: "blocks", label: "Blocks", n: true, fmt: (v) => v.length },
+      { k: "versions", label: "Versions", fmt: (v, r) => v ? `<b class="tn">${v}</b> <span class="muted">· ${r.last}</span>` : `<span class="chip amber">Not saved yet</span>` },
+      { k: "link", label: "Public link", fmt: (v, r) => R.linkChip(r) }, { k: "by", label: "By", fmt: (v) => C.avatar(v, "sm") }, { k: "upd", label: "Edited" },
+      { k: "x", label: "", n: true, fmt: () => `<button class="iconbtn flat sm" aria-label="More">${I("dots", 16)}</button>` }], rows: R.REPORTS })}</section>
+    <div class="section-title">Ready reports <small>a copy you can change</small></div>${R.readyCards("doc")}
+    <div style="margin-top:20px">${R.linksCard()}</div>` }),
+  empty: () => ({ html: R.emptyList("doc") }),
+  start: () => ({ html: S.list().html + `<div class="scrim"></div><div class="modal-center"><div class="modal wide" role="dialog" aria-label="New report"><h3>New report</h3>
+    <div class="rstart"><div class="pick"><span class="eyebrow">Ready</span>${R.READY.map((r, i) => `<div class="lrow ${i === 0 ? "on" : ""}"><span class="ic">${I(r.icon, 16)}</span><b>${r.name}</b></div>`).join("")}
+        <span class="eyebrow" style="margin-top:8px">Or</span><div class="lrow"><span class="ic">${I("plus", 16)}</span><b>Blank report</b></div></div>
+      <div class="col g16">${C.field("Name", `<div class="input focus">Weekly performance</div>`)}
+        ${C.field("Period", `<div class="select">${I("calendar", 15)} Last 7 days, compared with the period before</div>`)}
+        <div><span class="flabel" style="margin-bottom:6px">What is inside, top to bottom</span><div class="rinside">${ORDER.map((k) => `<span>${I(R.kind(k)[2], 16)}${TITLES[k]}</span>`).join("")}</div></div></div></div>
+    <div class="foot-row"><button class="btn quiet">Cancel</button><button class="btn primary">Create report</button></div></div></div>` }),
+  blank: () => ({ crumb: "Untitled report", html: toolbar({ title: `<span class="ph">Untitled report</span>`, blank: true }) + `<div class="doc edit"><article class="rp" data-theme="plain">${R.head(d52, { title: `<span class="ph">Untitled report</span>` })}
+    <div class="rfirst"><div class="rtitle">Add the first block</div><div class="rmenu-grid">${R.KINDS.map((k) => `<div class="lrow"><span class="ic">${I(k[2], 16)}</span><div><b>${k[1]}</b><small>${k[3]}</small></div></div>`).join("")}</div></div></article></div>` }),
+  build: () => ({ crumb: "Weekly performance", sheet: true, html: toolbar() + doc(d52, { edit: true, sel: "figures", addAfter: "trend" })
+    + `<div style="display:grid;place-items:center;margin-top:16px"><span class="toast"><span class="ic info">${I("trash", 13)}</span>Block removed<button>Undo</button></span></div>`
+    + sheet(`${I("chart", 18)} Figures`, `${C.field("Title", `<div class="input">Key figures</div>`)}
+      <div class="field"><label>Figures ${C.tipIcon("Drag to reorder. Each is the number its page shows for these dates.")}</label><div class="row wrap g6">${["Spend", "Revenue", "ROAS", "Purchases", "Cost per purchase", "CTR"].map((m) => `<span class="pill tag">${m}<span class="x">${I("x", 11)}</span></span>`).join("")}<span class="pill add" style="height:30px">${I("plus", 13)} Add</span></div></div>
+      ${C.field("Platforms", `<div class="select">All platforms</div>`)}${C.field("Products", `<div class="select">All products</div>`)}
+      ${C.field("Compared with", C.seg(["The report’s period before", "Nothing"], 0, "sm"))}
+      ${C.callout("info", "The same numbers as Overview", "A block has no formula of its own.", `<a class="go nowrap">Open ${I("arrowR", 13)}</a>`)}`,
+      `<div class="row g8" style="padding:14px 20px"><button class="btn sm">${I("copy", 14)} Duplicate</button><button class="btn sm danger-soft right">${I("trash", 14)} Remove</button></div>`)
+    + R.note(`<b>Building in A.</b><ul><li>The + between two blocks opens the list of block kinds (shown open under the chart).</li><li>A picked block shows its bar: drag, up, down, set up, duplicate, remove. Remove is undone from the toast.</li><li>Set up opens the side panel; on the phone it is a sheet from the bottom.</li><li>Every block is the full width of the page. Two blocks never sit side by side.</li></ul>`) }),
+  period: () => ({ crumb: "Weekly performance", sheet: true, html: toolbar({ period: true, look: true }) + `<div class="rpops">${R.periodPop()}${R.lookPop("soft")}</div>` + doc(d52, { edit: true, sel: "insight", typing: "text", blocks: ["figures", "text", "insight"] })
+    + sheet(`${I("ai", 18)} Insight`, `${C.field("Title", `<div class="input">Insights</div>`)}${R.insightSteps()}`)
+    + R.note(`<b>One period for the whole report</b>, kept as words (“last 7 days”), so the report refills. Fixed dates are allowed and stop the refill. The text block is typed in place; the insight block is filled from your own Claude.`) }),
+  versions: () => ({ crumb: "Weekly performance", sheet: true, html: toolbar({ versions: true })
+    + `<div class="rfrozen doc"><span class="ic">${I("lock", 16)}</span><div class="grow"><b>Week 51 · saved Dec 18 by Salma Idris</b><p>The same days read $17,102 today: one upload and one exclusion rule came later. This version keeps $16,950.</p></div>
+      <div class="acts"><button class="btn sm">${I("print", 14)} PDF</button><button class="btn sm">${I("link", 14)} Share</button><button class="btn sm soft">Back to live</button></div></div>`
+    + doc(d51, { v: VERSIONS[1] })
+    + sheet(`${I("clock", 18)} Versions`, `<div class="col g4"><div class="vrow"><span class="ric">${I("refresh", 16)}</span><div class="grow"><b>Live</b><small>Refills when opened · Dec 18 – 24 today</small></div></div>
+      ${VERSIONS.map((v, i) => `<div class="vrow ${i === 1 ? "on" : ""}">${C.avatar(v.by, "sm")}<div class="grow"><b>${v.name}</b><small class="tn">${v.range} · saved ${v.saved}</small></div>${v.link === "on" ? `<span class="chip green">${I("link", 12)} On</span>` : ""}<button class="iconbtn flat sm" aria-label="Rename, share, delete">${I("dots", 16)}</button></div>`).join("")}</div>
+      <p class="muted" style="font-size:12.5px">A version is named after its period; you can rename it. It is kept until someone deletes it.</p>`)
+    + `<div style="display:grid;place-items:center;margin-top:16px"><span class="toast"><span class="ic">${I("check", 13)}</span>Saved as Week 52<button>Share</button></span></div>` }),
+  share: () => ({ crumb: "Weekly performance", html: toolbar({ share: true }) + doc(d52, { v: VERSIONS[0] }) + R.shareDialog() }),
+  public: () => ({ bare: true, html: R.publicPage(doc(d52, { v: VERSIONS[0] }), VERSIONS[0]) }),
+  print: () => { const run = (n) => `<div class="run"><span>${R.brand.name} · Weekly performance</span><span class="tn">Dec 18 – 24, 2026</span></div><div class="run foot"><span>Week 52 · saved Dec 25, 09:12</span><span class="tn">${n} / 2</span></div>`;
+    return { bare: true, html: `<div class="printbar"><b>Print preview</b>${C.seg(["Portrait", "Landscape"], 0, "sm")}<span class="chip">A4 · 2 pages</span><button class="btn sm primary">${I("print", 14)} Print or save as PDF</button></div>
+    <div class="sheets"><div class="a4">${run(1)}${R.head(d52, { nostamp: true })}${["figures", "trend", "text"].map((k) => blk(k, d52)).join("")}</div>
+      <div class="a4">${run(2)}${["ranked", "pace", "cml", "insight"].map((k) => blk(k, d52)).join("")}</div></div>
+    ${R.note(`<b>The page is already paper-shaped.</b> Blocks print in their order, at full width; a block is never cut in two, it moves to the next page. Every page carries the report, its dates, the version and the page number. Made with the browser&rsquo;s own Print, so “Save as PDF” is the browser&rsquo;s.`)}` }; },
+  access: () => ({ crumb: "Access", html: R.access() }),
+};
+R.mount("A", "Document", S);
+</script>
+</body>
+</html>

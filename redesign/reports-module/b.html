@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports — B · Board</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../reports-module/reports.css">
+<script src="c.js"></script>
+</head>
+<body>
+<main class="page" id="app"></main>
+<script src="../reports-module/reports.js"></script>
+<script>
+/* B · Board. A report is a board of tiles on a 12-column grid, like a
+   dashboard. You drag a tile from the strip onto the board, drag it to move,
+   pull a corner to resize, and set it up in a side panel. A tile can follow
+   the board's period or keep its own. */
+const { I, B, TITLES, VERSIONS, toolbar, sheet } = R;
+const d52 = R.data("w52"), d51 = R.data("w51");
+const LAYOUT = [["f:spend", 3], ["f:revenue", 3], ["f:roas", 3], ["f:purchases", 3], ["trend", 8], ["pace", 4], ["ranked", 7], ["cml", 5], ["text", 6], ["insight", 6]];
+const handles = (size) => `<i class="hd-i tl"></i><i class="hd-i tr"></i><i class="hd-i bl"></i><i class="hd-i br"></i><span class="chip mod size tn">${size}</span>`;
+
+function tile(id, span, d, o) {
+  o = o || {}; const sel = o.sel === id, grip = o.edit ? `<span class="grip" title="Drag to move">${I("drag", 15)}</span>` : "";
+  if (id.startsWith("f:")) return `<section class="rtile s${span} ${sel ? "sel" : ""}">${grip}${R.figure(d.fig[id.slice(2)])}${sel ? handles(span + " × 1") : ""}</section>`;
+  const own = id === "pace" ? `<span class="chip">This month</span>` : "";
+  const body = id === "text" ? `${o.typing === id ? `<div style="margin:-2px 0 8px">${R.textBar()}</div>` : ""}<div class="rtext">${o.typing === id ? B.text(d).replace(/<\/p>$/, `<span class="caret"></span></p>`) : B.text(d)}</div>` : B[id](d, { n: 4 });
+  return `<section class="rtile s${span} ${sel ? "sel" : ""} ${id === "insight" ? "tint" : ""}">${grip}<div class="rtitle">${TITLES[id]}${own && !o.edit ? own : ""}</div>${body}${sel ? handles(span + " × " + (id === "trend" ? 3 : 2)) : ""}</section>`;
+}
+/** The whole board. o: edit, v, sel, typing, ghost (a tile being dropped), layout. */
+function board(d, o) {
+  o = o || {}; const lay = o.layout || LAYOUT;
+  return `<div class="board ${o.edit ? "edit" : ""}"><div class="bhead"><article class="rp" data-theme="${o.theme || "soft"}">${R.head(d, { v: o.v })}</article></div>
+    ${lay.map(([id, span]) => (id === "ghost" ? `<div class="ghost s${span}">${I("list", 20)}Ranked table<small>drops here · 5 wide</small></div>` : tile(id, span, d, o))).join("")}</div>`;
+}
+const palette = () => `<div class="palette"><b style="margin-right:4px">Add a tile</b>${R.KINDS.map((k) => `<span class="pill ${k[0] === "ranked" ? "on" : ""}" title="${k[3]}">${I(k[2], 15)}${k[1]}</span>`).join("")}<span class="muted hide-phone" style="font-size:12.5px">drag onto the board, or click to add at the end</span></div>`;
+const card = (r) => `<a class="card link rcard">${R.mini(r.blocks, "grid")}<span class="row g8"><span class="grow"><b>${r.name}</b><small class="muted">${r.recipe}</small></span>${C.avatar(r.by, "sm")}</span>
+  <span class="row between wrap g8">${r.versions ? `<span class="chip">${I("clock", 12)} ${r.versions} · ${r.last.split(" · ")[0]}</span>` : `<span class="chip amber">Not saved yet</span>`}${r.link ? R.linkChip(r) : ""}</span></a>`;
+
+const S = {
+  list: () => ({ html: `<div class="page-head"><div><h1>Reports</h1><div class="sub">4 reports</div></div><div class="actions"><button class="btn primary">${I("plus", 16)} New report</button></div></div>
+    <div class="gal">${R.REPORTS.map(card).join("")}</div>
+    <div class="section-title">Ready reports <small>a copy you can change</small></div>${R.readyCards("grid", "tiles")}
+    <div style="margin-top:20px">${R.linksCard()}</div>` }),
+  empty: () => ({ html: R.emptyList("grid", "tiles") }),
+  start: () => ({ html: S.list().html + `<div class="scrim"></div><div class="modal-center"><div class="modal wide" role="dialog" aria-label="New report"><h3>New report</h3>
+    <div class="rstart"><div class="pick"><span class="eyebrow">Ready</span>${R.READY.map((r, i) => `<div class="lrow ${i === 0 ? "on" : ""}"><span class="ic">${I(r.icon, 16)}</span><b>${r.name}</b></div>`).join("")}
+        <span class="eyebrow" style="margin-top:8px">Or</span><div class="lrow"><span class="ic">${I("plus", 16)}</span><b>Blank board</b></div></div>
+      <div class="col g16">${C.field("Name", `<div class="input focus">Weekly performance</div>`)}
+        ${C.field("Period", `<div class="select">${I("calendar", 15)} Last 7 days, compared with the period before</div>`)}
+        <div><span class="flabel" style="margin-bottom:6px">How it is laid out · 10 tiles</span>${R.mini(["figures", "trend", "pace", "ranked", "cml", "text", "insight"], "grid")}</div></div></div>
+    <div class="foot-row"><button class="btn quiet">Cancel</button><button class="btn primary">Create report</button></div></div></div>` }),
+  blank: () => ({ crumb: "Untitled report", html: toolbar({ title: `<span class="ph">Untitled report</span>`, blank: true }) + palette() + `<div class="board edit"><div class="bhead"><article class="rp" data-theme="plain">${R.head(d52, { title: `<span class="ph">Untitled report</span>` })}</article></div>
+    <div class="ghost s6" style="min-height:200px">${I("plus", 22)}Drag a tile here<small>or click one in the strip above</small></div>
+    <div class="s12 hide-desktop"><div class="rmenu-grid">${R.KINDS.map((k) => `<div class="lrow" style="background:var(--card)"><span class="ic">${I(k[2], 16)}</span><div><b>${k[1]}</b><small>${k[3]}</small></div></div>`).join("")}</div></div></div>` }),
+  build: () => ({ crumb: "Weekly performance", sheet: true, html: toolbar() + palette()
+    + board(d52, { edit: true, sel: "trend", layout: [["f:spend", 3], ["f:revenue", 3], ["f:roas", 3], ["f:purchases", 3], ["trend", 8], ["pace", 4], ["ghost", 5], ["cml", 7], ["text", 6], ["insight", 6]] })
+    + sheet(`${I("trendUp", 18)} Trend chart`, `${C.field("Title", `<div class="input">Spend by day</div>`)}${C.field("Metric", `<div class="select">Spend</div>`)}
+      ${C.field("Lines", C.seg(["This and the period before", "By platform"], 0, "sm"))}
+      <div class="field"><label>Size ${C.tipIcon("Columns out of 12, and rows. Or pull a corner of the tile.")}</label><div class="row g8"><div class="input" style="width:110px">8 <span class="unit">wide</span></div><div class="input" style="width:110px">3 <span class="unit">tall</span></div></div></div>
+      ${C.field("Period", C.seg(["Follows the board", "Its own"], 0, "sm"))}
+      ${C.callout("info", "The same numbers as Overview", "A tile has no formula of its own.", `<a class="go nowrap">Open ${I("arrowR", 13)}</a>`)}`,
+      `<div class="row g8" style="padding:14px 20px"><button class="btn sm">${I("copy", 14)} Duplicate</button><button class="btn sm danger-soft right">${I("trash", 14)} Remove</button></div>`)
+    + R.note(`<b>Building in B.</b><ul><li>Drag a kind from the strip; a dashed box shows where it will land and how wide (shown: a ranked table being dropped).</li><li>Drag a tile by its grip to move it; pull a corner to resize (shown on the chart: 8 wide, 3 tall). The other tiles make room.</li><li>Each figure is its own tile, so one number can be made big or put beside a chart.</li><li>On the phone tiles stack in reading order. You can add, set up, reorder and remove there; sizes are changed on a wider screen.</li></ul>`) }),
+  period: () => ({ crumb: "Weekly performance", sheet: true, html: toolbar({ period: true, look: true }) + `<div class="rpops">${R.periodPop()}${R.lookPop("soft")}</div>`
+    + board(d52, { edit: true, sel: "insight", typing: "text", layout: [["f:spend", 3], ["f:revenue", 3], ["f:roas", 3], ["f:purchases", 3], ["text", 6], ["insight", 6], ["pace", 12]] })
+    + sheet(`${I("ai", 18)} Insight`, `${C.field("Title", `<div class="input">Insights</div>`)}${R.insightSteps()}`)
+    + R.note(`<b>The board has one period; a tile may keep its own.</b> Budget pace here always shows this month while the rest shows the last 7 days. Each tile with its own period says so on the tile.`) }),
+  versions: () => ({ crumb: "Weekly performance", html: toolbar({ versions: true })
+    + `<div class="vstrip"><div class="vcard"><b>${I("refresh", 14)} Live</b><small>Refills when opened</small></div>${VERSIONS.map((v, i) => `<div class="vcard ${i === 1 ? "on" : ""}"><b class="row g6">${v.name}${v.link === "on" ? `<span class="chip green">${I("link", 12)} On</span>` : ""}</b><small class="tn">${v.range}</small><small>saved ${v.saved.split(",")[0]} · ${v.by.split(" ")[0]}</small></div>`).join("")}</div>
+      <div class="rfrozen"><span class="ic">${I("lock", 16)}</span><div class="grow"><b>Week 51 · saved Dec 18 by Salma Idris</b><p>The same days read $17,102 today: one upload and one exclusion rule came later. This version keeps $16,950, and the layout it had that day.</p></div>
+      <div class="acts"><button class="btn sm">${I("print", 14)} PDF</button><button class="btn sm">${I("link", 14)} Share</button><button class="btn sm soft">Back to live</button></div></div>`
+    + board(d51, { v: VERSIONS[1] })
+    + `<div style="display:grid;place-items:center;margin-top:16px"><span class="toast"><span class="ic">${I("check", 13)}</span>Saved as Week 52<button>Share</button></span></div>` }),
+  share: () => ({ crumb: "Weekly performance", html: toolbar({ share: true }) + board(d52, { v: VERSIONS[0] }) + R.shareDialog() }),
+  public: () => ({ bare: true, html: R.publicPage(board(d52, { v: VERSIONS[0] }), VERSIONS[0], true) }),
+  print: () => { const run = (n) => `<div class="run"><span>${R.brand.name} · Weekly performance</span><span class="tn">Dec 18 – 24, 2026</span></div><div class="run foot"><span>Week 52 · saved Dec 25, 09:12</span><span class="tn">${n} / 2</span></div>`;
+    const part = (ids) => `<div class="board">${ids.map(([id, s]) => tile(id, s, d52)).join("")}</div>`;
+    return { bare: true, html: `<div class="printbar"><b>Print preview</b>${C.seg(["Portrait", "Landscape"], 1, "sm")}<span class="chip">A4 · 2 pages</span><button class="btn sm primary">${I("print", 14)} Print or save as PDF</button></div>
+    <div class="sheets land"><div class="a4 land">${run(1)}${R.head(d52, { nostamp: true })}${part(LAYOUT.slice(0, 6))}</div>
+      <div class="a4 land">${run(2)}${part(LAYOUT.slice(6))}</div></div>
+    ${R.note(`<b>A board is wider than paper.</b> It prints landscape, one row of tiles after another; a row that does not fit moves to the next page whole, so pages can end with empty space. In portrait the 12 columns become 6 and wide tiles take the full width. Made with the browser&rsquo;s own Print.`)}` }; },
+  access: () => ({ crumb: "Access", html: R.access() }),
+};
+R.mount("B", "Board", S);
+</script>
+</body>
+</html>

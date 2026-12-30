@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports module — three approaches</title>
+<meta name="claude:search" content="Three mockup approaches for a Reports module in an ad analytics app: a document of stacked blocks, a board of tiles, and a guided recipe of questions. Pick a screen (list, start, build, versions, share, PDF, access) and compare the three side by side at desktop and phone width, then read the recommendation and the open decisions.">
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<style>
+  :root { --m-reports: #0C8599; } [data-theme="dark"] { --m-reports: #3CC6D6; }
+  body { --module: var(--m-reports); } body::before { display: none; }
+  .wrap { max-width: 1760px; margin: 0 auto; padding: 24px 24px 60px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 22px; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .ctl .seg { flex-wrap: wrap; border-radius: 16px; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .ap { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ap h2 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ap p { color: var(--ink-2); min-height: 105px; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); position: relative; }
+  .shot.desk { height: 640px; } .shot.desk iframe { width: 1440px; height: 2600px; border: 0; transform-origin: 0 0; }
+  .phones { display: flex; justify-content: center; }
+  .shot.phone { width: 375px; height: 680px; max-width: 100%; } .shot.phone iframe { width: 375px; height: 680px; border: 0; }
+  .cap { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .qs { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 18px 22px; margin-top: 20px; }
+  .qs h2 { font-size: 17px; font-weight: 800; margin-bottom: 10px; }
+  .qs ol, .qs ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; max-width: 1040px; } .qs li span { color: var(--ink-2); }
+  .cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; } .cmp th, .cmp td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .cmp thead th { border-top: 0; font-size: 14px; } .cmp th:first-child { color: var(--ink-2); font-weight: 700; width: 150px; } .cmp td { color: var(--ink); }
+  .scroll { overflow-x: auto; } .cmp { min-width: 760px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 1100px) { .three, .two { grid-template-columns: minmax(0, 1fr); } .ap p { min-height: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Reports: three ways to build one</h1>
+  <p class="muted" style="margin-top:6px;max-width:980px">The three differ in how a report is built and moved through, not in look: all use Studio as it is. What you agreed is the same in every one: a report is a recipe that refills, a version is a frozen copy, six kinds of block that only reuse what the pages compute, a public link that shows one frozen version, PDF through the browser&rsquo;s print, insights from your own Claude, three ready reports and a blank start. Pick a screen below; each option also opens as a full page. Mockups only, invented brand.</p>
+  <div class="ctl">
+    <span class="seg" id="sc"><button data-v="list">1 List</button><button data-v="empty">Empty</button><button data-v="start">2 Start</button><button data-v="blank">Blank</button><button data-v="build">3 Build</button><button data-v="period">Period · look · words</button><button data-v="versions">4 Versions</button><button data-v="share">5 Share</button><button data-v="public">Public page</button><button data-v="print">6 PDF</button><button data-v="access">7 Access</button></span>
+    <span class="seg" id="th"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+  </div>
+  <div class="three">
+    <section class="ap"><h2><span class="chip mod">A</span> Document <span class="chip green">recommended</span></h2>
+      <p>A page you read top to bottom. Blocks sit in one column in the order you put them. A + between two blocks adds one; a picked block can be dragged, set up in a side panel, duplicated or removed. What you build is what prints and what is shared.</p>
+      <a class="btn sm" data-open="a">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="a" title="A desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="a" title="A phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">B</span> Board</h2>
+      <p>A dashboard of tiles on a 12-column grid. You drag a tile from a strip onto the board, drag to move it, pull a corner to resize. Each figure is its own tile, and a tile can keep its own period. The freest layout, and the furthest from a sheet of paper.</p>
+      <a class="btn sm" data-open="b">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="b" title="B desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="b" title="B phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">C</span> Guided recipe</h2>
+      <p>No layout at all. You answer four questions (about what, which period, compared with what, which sections) and the report is laid out for you in numbered sections. Afterwards you change the answers: switch a section on or off, reorder the list, write a note under one. Versions are editions, one per period.</p>
+      <a class="btn sm" data-open="c">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="c" title="C desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="c" title="C phone"></iframe></div></div></section>
+  </div>
+
+  <section class="qs"><h2>Side by side</h2><div class="scroll"><table class="cmp">
+    <thead><tr><th></th><th>A · Document</th><th>B · Board</th><th>C · Guided recipe</th></tr></thead><tbody>
+    <tr><th>Add a block</th><td>The + between two blocks, then pick a kind</td><td>Drag a kind from the strip onto the board</td><td>Switch a section on in the recipe</td></tr>
+    <tr><th>Reorder</th><td>Drag, or up and down</td><td>Drag anywhere; others make room</td><td>Drag in the list of sections</td></tr>
+    <tr><th>Words</th><td>A text block anywhere, typed in place</td><td>A text tile, any size</td><td>Three fixed places: Summary, a note under a section, Insights</td></tr>
+    <tr><th>Period</th><td>One for the report</td><td>One for the board; a tile may keep its own</td><td>One for the report, asked as a question</td></tr>
+    <tr><th>Versions</th><td>A list in a side panel</td><td>A strip of cards above the board; a version keeps its layout too</td><td>Editions, one per period; the list shows a period not saved yet</td></tr>
+    <tr><th>Best at</th><td>Reports that are read and sent: text beside numbers, PDF, the public link, the phone. Building feels like writing.</td><td>Dense overviews you look at on a big screen. Two things side by side, one number made big.</td><td>The same report every week with the least effort. The fastest to a first report, and the hardest to get wrong.</td></tr>
+    <tr><th>Makes hard</th><td>Two blocks side by side (not offered). A page of many small numbers gets long.</td><td>Paper: a wide board is cut into pages. The phone: sizes cannot be edited there. Long text in a tile. Tidy alignment is your job.</td><td>Anything outside the nine sections. It is the least “block by block”: a new kind of section is work for us each time.</td></tr>
+    <tr><th>Cost to build</th><td><b>Medium.</b> A list of blocks, one panel per kind, plain print rules.</td><td><b>Large.</b> Drag and resize on a grid has to be written by hand (or a new dependency approved), plus a second layout for the phone and a third for paper.</td><td><b>Small to medium.</b> No editor to build; each section is designed once, for screen and paper.</td></tr>
+    <tr><th>Later</th><td>Can take C&rsquo;s questions as its way to start, and a two-column row if you ask for it.</td><td>Hard to turn into a document later.</td><td>Can grow into A, but saved reports would need converting.</td></tr>
+    </tbody></table></div></section>
+
+  <div class="two">
+    <section class="qs"><h2>Recommendation: A · Document</h2><ul>
+      <li><b>It is what you described</b>: built block by block, with text and insights among the numbers. <span>C is quicker to build but it is the one that is not block by block.</span></li>
+      <li><b>Both ways out are paper-shaped.</b> <span>A PDF and a public link are read top to bottom. In A the report already has that shape, so what you build is what the reader gets, on a phone too.</span></li>
+      <li><b>It leaves the most doors open.</b> <span>The ready reports cover “I do not want to build”; C&rsquo;s four questions can be added later as a faster start. B&rsquo;s free layout is the costly part and the part a sent report needs least.</span></li>
+      <li><b>If the main use is a wall screen you look at, not a report you send</b>, <span>B is the right pick and the cost is the price of it.</span></li></ul></section>
+    <section class="qs"><h2>Assumed for the mockups</h2><ul>
+      <li><b>Place.</b> <span>Its own item in the menu between Pricing and Admin, one page (the list), shortcut G R, a seventh tab on the phone. A report is an entity page under it.</span></li>
+      <li><b>Three permissions.</b> <span>Can open (see, open versions, print) · Can change (create, edit, save a version, delete) · Can share (public links). Admins have all three. Screen 7 draws them.</span></li>
+      <li><b>Insights.</b> <span>The app calls no AI. The insight block gives a request to copy, your Claude reads the report through the read-only connection, and you paste its answer.</span></li>
+      <li><b>Not in the first version.</b> <span>Colouring every element (three themes and one highlight colour instead), scheduled emails, one report over several brands.</span></li></ul></section>
+  </div>
+
+  <section class="qs"><h2>Open decisions the pick does not settle</h2><ol>
+    <li><b>Who may create a public link?</b> <span>Recommended: its own tick, “Can share”, off in the Editor and Viewer presets. A link is the first thing in Wizard visible without signing in.</span></li>
+    <li><b>May a public link carry revenue, CML and costs?</b> <span>Recommended: yes, but the share dialog names what the version shows and offers “Hide CML” per link. The stricter choice: CML never leaves the app.</span></li>
+    <li><b>How many versions are kept?</b> <span>Recommended: all of them, until a person deletes one. No automatic removal; look again if a report passes about 100.</span></li>
+    <li><b>Who sees a report inside the brand?</b> <span>Recommended: everyone who can open Reports sees every report of the brand. Private drafts can come later.</span></li>
+    <li><b>A block from a page closed to the person looking.</b> <span>Recommended: in the app the block is withheld (“Budget is closed to you”), in live and in saved versions alike. Only a public link shows everything, which is why sharing is its own permission.</span></li>
+    <li><b>Excluded records.</b> <span>Recommended: the choice is kept in the report (hidden unless switched on), not taken from each person&rsquo;s own toggle, so two people opening one report read the same numbers.</span></li>
+    <li><b>Should your Claude read reports?</b> <span>Recommended: yes, two new read-only tools (list reports, read one report or version with its numbers). It still cannot write into the app, so the answer is pasted by hand.</span></li>
+    <li><b>When does a link end by default?</b> <span>Recommended: 30 days, with 7, 90 and “No end” offered.</span></li>
+    <li><b>What the public page carries.</b> <span>Recommended: the brand&rsquo;s name and logo, the version and its date, a small “made with Wizard” line, hidden from search engines, and no way to any other page.</span></li>
+    <li><b>Deleting a report or version that has a live link.</b> <span>Recommended: the link stops, and the confirm names each link that will stop.</span></li>
+    <li><b>Is a saved version frozen whole, words included?</b> <span>Recommended: yes. To fix a typo you save a new version; a shared link keeps pointing at the one it was made for.</span></li>
+    <li><b>Fixed dates in a recipe.</b> <span>Recommended: allowed, and the report then says it no longer refills.</span></li>
+    <li><b>Money.</b> <span>Recommended: each block prints the unit its page prints (ads in USD, store and CML in SAR). A report converts nothing.</span></li>
+    <li><b>The module&rsquo;s colour and the themes.</b> <span>Drawn: a deep teal accent; themes Plain, Soft and Ink with six highlight colours. Recommended: as drawn, the theme saved with the version.</span></li>
+    <li><b>Comments and Activity on a report.</b> <span>Recommended: yes, like any entity with its own page, but after the first version.</span></li>
+  </ol></section>
+</div>
+<script>
+const pick = { sc: "build", th: document.documentElement.dataset.theme === "dark" ? "dark" : "light" };
+const url = (p, frame) => `${p}.html?screen=${pick.sc}&theme=${pick.th}${frame ? "&frame=1" : ""}`;
+function paint() {
+  document.documentElement.dataset.theme = pick.th;
+  for (const id of ["sc", "th"]) document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle("on", b.dataset.v === pick[id]));
+  document.querySelectorAll("iframe").forEach((f) => { f.src = url(f.dataset.p, true); });
+  document.querySelectorAll("[data-open]").forEach((a) => { a.href = url(a.dataset.open); });
+  fit();
+}
+function fit() { document.querySelectorAll(".shot.desk").forEach((s) => { const k = s.clientWidth / 1440; const f = s.firstElementChild; f.style.transform = `scale(${k})`; f.style.height = (640 / k) + "px"; }); }
+for (const id of ["sc", "th"]) document.getElementById(id).addEventListener("click", (e) => { const v = e.target.closest("button")?.dataset.v; if (v) { pick[id] = v; paint(); } });
+addEventListener("resize", fit); paint();
+</script>
+</body>
+</html>

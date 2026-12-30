@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports — C · Guided recipe</title>
+<base href="../approach-c/">
+<script src="../shared/theme.js"></script>
+<script src="../shared/data.js"></script>
+<script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="stylesheet" href="../reports-module/reports.css">
+<script src="c.js"></script>
+</head>
+<body>
+<main class="page" id="app"></main>
+<script src="../reports-module/reports.js"></script>
+<script>
+/* C · Guided recipe. You do not lay anything out. You answer what the report
+   is about, which period, compared with what, and which sections you want;
+   the report is laid out for you in numbered sections. Afterwards you change
+   the answers: switch a section on or off, drag it in the list, open it for
+   its few options, write a note under it. Versions are editions, one per period. */
+const { I, B, TITLES, VERSIONS } = R;
+const d52 = R.data("w52"), d51 = R.data("w51");
+const SEC = ["figures", "trend", "ranked", "pace", "cml", "insight"];
+const NOTES = { w52: { trend: "The weekend lift is the Friday offer, not a new level.", pace: "Snapchat is held back on purpose until the two new hooks are ready." }, w51: { ranked: "The Smart Burner demo is tiring on Instagram; a new cut goes live Dec 18." } };
+
+/** The report, laid out from the answers. o: edit, v, typing (summary being typed), only (a slice of sections), from (first number), bare (no header). */
+function sections(d, o) {
+  o = o || {}; const list = o.only || SEC, notes = NOTES[d.key] || {}, from = o.from || 1;
+  const sec = (k, i) => `<section class="sec"><div class="sec-h"><span class="no">${from + i}</span><h3>${TITLES[k]}</h3>${o.edit && R.kind(k)[4] ? `<a class="go right">${R.kind(k)[4]} ${I("arrowR", 13)}</a>` : ""}</div>
+    ${k === "insight" ? B.insight(d) : B[k](d)}${notes[k] ? `<div class="sec-note">${notes[k]}</div>` : o.edit && k !== "insight" ? `<div class="sec-note add">Add a note…</div>` : ""}</section>`;
+  const body = `${o.nosummary ? "" : `<section class="sec"><div class="sec-h"><h3>Summary</h3></div>${o.typing ? `<div style="margin:-4px 0 8px">${R.textBar()}</div>` : ""}<div class="rtext">${o.typing ? B.text(d).replace(/<\/p>$/, `<span class="caret"></span></p>`) : B.text(d)}</div></section>`}${list.map(sec).join("")}`;
+  if (o.bare) return body;
+  return `<article class="rp" data-theme="${o.theme || "soft"}">${R.head(d, { v: o.v })}<div class="toc">${SEC.map((k, i) => `<span><b>${i + 1}</b>${TITLES[k]}</span>`).join("")}</div>${body}</article>`;
+}
+const toolbar = (o) => { o = o || {}; return `<div class="rtool"><a class="iconbtn sm back" aria-label="Back to Reports">${I("left", 16)}</a><h1 class="trunc">Weekly performance</h1>
+  <div class="acts">${o.edition ? `<span class="edstep"><button aria-label="Earlier edition">${I("left", 15)}</button><span>${I("lock", 14)} ${o.edition}</span><button aria-label="Later edition">${I("right", 15)}</button></span>` : ""}
+    <button class="btn ${o.versions ? "soft" : ""}">${I("clock", 16)} Editions <span class="chip">4</span></button><button class="btn">${I("print", 16)} PDF</button><button class="btn ${o.share ? "soft" : ""}">${I("link", 16)} Share</button>
+    <button class="btn primary">${I("save", 16)} Save version</button></div></div><span class="seg sm hide-desktop" style="margin-bottom:12px"><button class="on">Recipe</button><button>Report</button></span>`; };
+const rq = (q, a, sub, open) => `<div class="rq"><span class="q">${q}</span><span class="a">${a}${sub ? `<small class="tn">${sub}</small>` : ""}</span>${I(open ? "up" : "down", 15)}</div>`;
+const rsec = (k, on, more) => `<div class="rsec ${on ? "" : "off"} ${more ? "open" : ""}"><span class="drag" title="Drag to reorder">${I("drag", 15)}</span><b>${k}</b>${C.switch("", on, "sm")}<span class="faint">${I(more ? "up" : "down", 15)}</span>${more ? `<div class="more">${more}</div>` : ""}</div>`;
+/** The left side: the answers. open: which part is opened. */
+const recipe = (open) => `<section class="card"><div class="card-head"><h3>Recipe</h3>${C.tipIcon("The answers this report is made from. Change one and the report on the right follows.")}</div>
+    ${rq("About", "Performance")}
+    ${open === "period" ? `<div class="rq" style="align-items:flex-start"><span class="q" style="padding-top:8px">Period</span><div class="a" style="margin:-4px 0">${R.periodPop().replace('class="pop rpop"', 'class="rpop" style="width:auto;box-shadow:none"').replace("<h5>Period</h5>", "")}</div></div>` : rq("Period", "Last 7 days", "Today: Dec 18 – 24") + rq("Compared with", "The period before", "Today: Dec 11 – 17")}
+    ${rq("Platforms", "All platforms")}${rq("Products", "All products")}
+    ${open === "period" ? `<div class="rq" style="align-items:flex-start"><span class="q" style="padding-top:8px">Look</span><div class="a" style="margin:-4px 0">${R.lookPop("soft").replace('class="pop rpop"', 'class="rpop" style="width:auto;box-shadow:none"')}</div></div>` : rq("Look", "Soft · teal")}
+    <div class="card-head" style="margin:18px 0 8px"><h3>Sections</h3><span class="muted">6 of 9</span></div>
+    ${rsec("Summary", true)}${rsec("Key figures", true)}${rsec("Spend by day", true)}
+    ${rsec("Top creatives", true, open === "section" ? `${C.field("Rank", C.seg(["Creatives", "Campaigns", "Products"], 0, "sm"))}<div class="row g8">${C.field("By", `<div class="select">Spend</div>`)}${C.field("Rows", `<div class="input" style="width:84px">5</div>`)}</div>${C.switch("A note under it", true, "sm")}` : "")}
+    ${rsec("Budget pace", true)}${rsec("CML", true)}
+    ${rsec("Insights", true, open === "period" ? R.insightSteps() : "")}
+    ${rsec("Top campaigns", false)}${rsec("Top products", false)}${rsec("Spend by platform", false)}</section>`;
+const GROUPS = [["Performance", ["Key figures", "Spend by day", "Top creatives", "Top campaigns", "Spend by platform"]], ["Budget, store and pricing", ["Budget pace", "CML", "Top products"]], ["Words", ["Summary", "A note under each section", "Insights from your Claude"]]];
+const EDS = [["Week 49", "Week 50", "Week 51", "Week 52"], ["October", "November", "!December"], ["Nov 24 – Dec 23"], ["!Dec 11 – 24"]];
+const ABOUT = ["Performance", "Budget", "Creatives", "A mix"];
+
+const S = {
+  list: () => ({ html: `<div class="page-head"><div><h1>Reports</h1><div class="sub">4 reports</div></div><div class="actions"><button class="btn primary">${I("plus", 16)} New report</button></div></div>
+    <section class="card">${C.table({ hover: 0, cols: [
+      { k: "name", label: "Report", pin: true, fmt: (v, r) => `<b>${v}</b><small class="muted" style="display:block">${r.recipe}</small>` },
+      { k: "about", label: "About", fmt: (v) => C.chip(v, "mod") },
+      { k: "eds", label: "Editions", fmt: (v) => `<span class="eds">${v.map((e) => e[0] === "!" ? `<span class="chip todo" title="This period is not saved yet">${e.slice(1)} · save</span>` : `<span class="chip">${I("lock", 11)} ${e}</span>`).join("")}</span>` },
+      { k: "link", label: "Public link", fmt: (v, r) => R.linkChip(r) }, { k: "by", label: "By", fmt: (v) => C.avatar(v, "sm") },
+      { k: "x", label: "", n: true, fmt: () => `<button class="iconbtn flat sm" aria-label="More">${I("dots", 16)}</button>` }], rows: R.REPORTS.map((r, i) => ({ ...r, eds: EDS[i], about: ABOUT[i] })) })}</section>
+    <div class="section-title">Ready reports <small>the questions already answered</small></div>${R.readyCards("steps", "sections")}
+    <div style="margin-top:20px">${R.linksCard()}</div>` }),
+  empty: () => ({ html: R.emptyList("steps", "sections") }),
+  start: () => ({ crumb: "New report", html: `<div class="page-head"><div><h1>New report</h1></div><div class="actions"><button class="btn quiet">Cancel</button></div></div>
+    <div class="stepper"><span class="on"><i>1</i>About</span><span><i>2</i>Period</span><span><i>3</i>Compared with</span><span><i>4</i>Sections</span></div>
+    <div class="rtitle" style="font-size:20px">What is this report about?</div>
+    <div class="qcards">${[["trendUp", "Performance", "Spend, revenue, ROAS, the trend and what drove it", 1], ["wallet", "Budget", "The plan, the pace and where the month will end"], ["image", "Creatives", "Which creatives and angles are working"], ["pricing", "Products and CML", "What sold and what is left after costs"], ["plus", "A mix of my own", "Start empty and tick the sections yourself"]]
+      .map((c) => `<div class="qcard ${c[3] ? "on" : ""}"><span class="ric">${I(c[0], 18)}</span><b>${c[1]}</b><small>${c[2]}</small></div>`).join("")}</div>
+    <div class="row g8" style="margin-top:20px;justify-content:flex-end"><button class="btn primary">Next: period ${I("arrowR", 15)}</button></div>
+    <div class="section-title">Or take a ready report <small>all four questions already answered; you can change any of them after</small></div>${R.readyCards("steps", "sections").replace(/<a class="card link rcard blank">[\s\S]*?<\/a>/, "")}
+    ${R.note(`<b>Starting in C is four questions</b>: about, period, compared with, sections. Steps 2 and 3 are the period and comparison lists drawn under “Period · look · words”. A ready report is the same four answers filled in. “A mix of my own” is the blank start: step 4 with nothing ticked (see Blank).`)}` }),
+  blank: () => ({ crumb: "New report", html: `<div class="page-head"><div><h1>New report</h1></div><div class="actions"><button class="btn quiet">Cancel</button></div></div>
+    <div class="stepper"><span class="done"><i>${I("check", 12)}</i>A mix of my own</span><span class="done"><i>${I("check", 12)}</i>Last 7 days</span><span class="done"><i>${I("check", 12)}</i>The period before</span><span class="on"><i>4</i>Sections</span></div>
+    <div class="rtitle" style="font-size:20px">Which sections do you want?</div>
+    <section class="card"><div class="picks">${GROUPS.map((g) => `<div><h4>${g[0]}</h4>${g[1].map((s) => C.check(s, false)).join("")}</div>`).join("")}</div></section>
+    <div class="row g8 wrap" style="margin-top:20px;justify-content:flex-end"><span class="muted">Nothing ticked yet</span><button class="btn">${I("left", 15)} Back</button><button class="btn primary" disabled title="Tick at least one section">Create report</button></div>` }),
+  build: () => ({ crumb: "Weekly performance", html: toolbar() + `<div class="recipe">${recipe("section")}${sections(d52, { edit: true })}</div>`
+    + R.note(`<b>Building in C.</b><ul><li>There is no layout to manage. A section is switched on or off, dragged in the list to reorder, and opened for its few options (shown: Top creatives).</li><li>A block cannot be placed freely: the nine sections are the whole menu, each in one fixed design. A new kind of section is new work for us, not something you assemble.</li><li>Words go in three fixed places: the Summary, a note under any section, and Insights.</li><li>On the phone, Recipe and Report are two tabs.</li></ul>`) }),
+  period: () => ({ crumb: "Weekly performance", html: toolbar() + `<div class="recipe">${recipe("period")}${sections(d52, { edit: true, typing: true, only: ["figures", "insight"] })}</div>` }),
+  versions: () => ({ crumb: "Weekly performance", html: toolbar({ versions: true, edition: "Week 51 · Dec 11 – 17" })
+    + `<div class="rfrozen"><span class="ic">${I("lock", 16)}</span><div class="grow"><b>Week 51 · saved Dec 18 by Salma Idris</b><p>The same days read $17,102 today: one upload and one exclusion rule came later. This edition keeps $16,950.</p></div>
+      <div class="acts"><button class="btn sm">${I("print", 14)} PDF</button><button class="btn sm">${I("link", 14)} Share</button><button class="btn sm soft">Back to live</button></div></div>
+    <div class="recipe"><section class="card"><div class="card-head"><h3>Editions</h3><span class="muted">one per period</span></div><div class="col g4"><div class="vrow"><span class="ric">${I("refresh", 16)}</span><div class="grow"><b>Live</b><small>Dec 18 – 24 today · already saved as Week 52</small></div></div>
+      ${VERSIONS.map((v, i) => `<div class="vrow ${i === 1 ? "on" : ""}">${C.avatar(v.by, "sm")}<div class="grow"><b>${v.name}</b><small class="tn">${v.range} · saved ${v.saved}</small></div>${v.link === "on" ? `<span class="chip green">${I("link", 12)} On</span>` : ""}<button class="iconbtn flat sm" aria-label="Rename, share, delete">${I("dots", 16)}</button></div>`).join("")}</div>
+      <div style="margin-top:14px">${C.callout("info", "Saving again in the same period", "asks: replace Week 52, or keep both.")}</div></section>${sections(d51, { v: VERSIONS[1] })}</div>
+    <div style="display:grid;place-items:center;margin-top:16px"><span class="toast"><span class="ic">${I("check", 13)}</span>Saved as Week 52<button>Share</button></span></div>` }),
+  share: () => ({ crumb: "Weekly performance", html: toolbar({ share: true, edition: "Week 52 · Dec 18 – 24" }) + `<div class="doc">${sections(d52, { v: VERSIONS[0] })}</div>` + R.shareDialog() }),
+  public: () => ({ bare: true, html: R.publicPage(sections(d52, { v: VERSIONS[0] }), VERSIONS[0]) }),
+  print: () => { const run = (n) => `<div class="run"><span>${R.brand.name} · Weekly performance</span><span class="tn">Dec 18 – 24, 2026</span></div><div class="run foot"><span>Week 52 · saved Dec 25, 09:12</span><span class="tn">${n} / 2</span></div>`;
+    return { bare: true, html: `<div class="printbar"><b>Print preview</b>${C.seg(["Portrait", "Landscape"], 0, "sm")}${C.switch("Each section on a new page", false, "sm")}<span class="chip">A4 · 2 pages</span><button class="btn sm primary">${I("print", 14)} Print or save as PDF</button></div>
+    <div class="sheets"><div class="a4">${run(1)}${R.head(d52, { nostamp: true })}${sections(d52, { bare: true, only: ["figures", "trend"] })}</div>
+      <div class="a4">${run(2)}${sections(d52, { bare: true, nosummary: true, only: ["ranked", "pace", "cml", "insight"], from: 3 })}</div></div>
+    ${R.note(`<b>Sections know how to print.</b> Each fixed section has a print design made once, so a number, its title and its note stay together. Made with the browser&rsquo;s own Print.`)}` }; },
+  access: () => ({ crumb: "Access", html: R.access() }),
+};
+R.mount("C", "Guided recipe", S);
+</script>
+</body>
+</html>
