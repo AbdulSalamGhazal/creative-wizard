@@ -17,12 +17,19 @@ import {
   type Kpis,
 } from "@/db/queries/performance";
 import { pricingResults } from "@/db/queries/price-structure-actual";
+import { storeInsightsDaily, storeInsightsKpis, type StoreInsightsKpis } from "@/db/queries/store-insights";
 import { monthEndIso, monthStartIso } from "@/lib/budget";
 import type { DateRangeValue } from "@/lib/date-presets";
 import { addDays, dayCount } from "@/lib/period";
 import type { Permission } from "@/lib/permissions";
+import { aov, deliveryRate } from "@/lib/store-insights";
 import {
+  REPORT_FIGURE_META,
+  REPORT_RANK_META,
   blockGates,
+  docShows,
+  figureSource,
+  scopeIsOn,
   resolveReportRange,
   type BlockResult,
   type FigureValue,
@@ -31,11 +38,13 @@ import {
   type RankedRow,
   type ReportBlock,
   type ReportDoc,
+  type ReportAdFigure,
   type ReportFigure,
+  type ReportFigureNote,
+  type ReportShown,
   type ReportResults,
   type ReportSnapshot,
   type TrendPoint,
-  type ReportBlockKind,
 } from "@/lib/reports";
 import { reportDocSchema, reportSnapshotSchema } from "@/validators/reports";
 
@@ -233,11 +242,11 @@ export interface ReportVersionSummary {
   range: DateRangeValue;
   /** Links to it that are on and have not ended. */
   liveLinks: number;
-  /** The kinds of block it holds — what a link to it would show. */
-  kinds: ReportBlockKind[];
+  /** Whose numbers it holds — what a link to it would show. */
+  shows: ReportShown[];
 }
 
-export interface ReportVersionRow extends Omit<ReportVersionSummary, "range" | "liveLinks" | "kinds"> {
+export interface ReportVersionRow extends Omit<ReportVersionSummary, "range" | "liveLinks" | "shows"> {
   snapshot: ReportSnapshot;
 }
 
@@ -272,7 +281,7 @@ export async function listReportVersions(acct: string, reportId: string): Promis
         createdByName: byName,
         range: snapshot.results.range,
         liveLinks: links.filter((l) => l.versionId === version.id && l.state === "on").length,
-        kinds: [...new Set(snapshot.doc.blocks.map((blk) => blk.kind))],
+        shows: docShows(snapshot.doc.blocks),
       },
     ];
   });
@@ -537,7 +546,7 @@ export async function publicReportByToken(token: string): Promise<PublicReport |
 
 // ── The numbers ─────────────────────────────────────────────────────────────
 
-const FIGURE_OF: Record<ReportFigure, keyof Kpis> = {
+const FIGURE_OF: Record<ReportAdFigure, keyof Kpis> = {
   spend: "spend",
   revenue: "conversionValue",
   roas: "roas",
@@ -550,8 +559,8 @@ const FIGURE_OF: Record<ReportFigure, keyof Kpis> = {
   clicks: "clicks",
 };
 
-/** The daily series each figure has; revenue is summed off the over-time rows. */
-const SERIES_OF: Record<Exclude<ReportFigure, "revenue">, CompareMetric> = {
+/** The daily series each ad figure has; revenue is summed off the over-time rows. */
+const SERIES_OF: Record<Exclude<ReportAdFigure, "revenue">, CompareMetric> = {
   spend: "spend",
   roas: "roas",
   purchases: "conversions",
@@ -563,9 +572,13 @@ const SERIES_OF: Record<Exclude<ReportFigure, "revenue">, CompareMetric> = {
   clicks: "clicks",
 };
 
-type Scoped = Extract<ReportBlock, { platforms: unknown }>;
+const isAdFigure = (key: ReportFigure): key is ReportAdFigure => REPORT_FIGURE_META[key].source === "ads";
 
-function filtersOf(block: Scoped, range: DateRangeValue, includeExcluded: boolean): KpiFilters {
+type Scoped = Extract<ReportBlock, { platforms: unknown }>;
+type Scope = Pick<Scoped, "platforms" | "productIds">;
+const NO_SCOPE: Scope = { platforms: [], productIds: [] };
+
+function filtersOf(block: Scope, range: DateRangeValue, includeExcluded: boolean): KpiFilters {
   return {
     from: range.from,
     to: range.to,
@@ -575,7 +588,7 @@ function filtersOf(block: Scoped, range: DateRangeValue, includeExcluded: boolea
   };
 }
 
-async function dailySeries(filters: KpiFilters, metric: ReportFigure): Promise<Map<string, number | null>> {
+async function adSeries(filters: KpiFilters, metric: ReportAdFigure): Promise<Map<string, number | null>> {
   if (metric === "revenue") {
     const rows = await metricOverTime(filters, "platform");
     const out = new Map<string, number | null>();
@@ -590,37 +603,245 @@ async function dailySeries(filters: KpiFilters, metric: ReportFigure): Promise<M
   return new Map((series.get(key) ?? []).map((p) => [p.date, p.value]));
 }
 
-const SUMS = new Set<ReportFigure>(["spend", "revenue", "purchases", "impressions", "clicks"]);
+/** A day with no record is 0 for a sum and unknown for a ratio. */
+const SUMS = new Set<ReportFigure>(["spend", "revenue", "purchases", "impressions", "clicks", "orders", "sales"]);
 
-async function trendPoints(
-  block: Extract<ReportBlock, { kind: "trend" }>,
+type Pricing = NonNullable<Awaited<ReturnType<typeof pricingResults>>>;
+
+/**
+ * Where a report's numbers come from: each page's own query, asked once per
+ * report however many blocks print it. Nothing here adds, divides or
+ * converts beyond what the page's own helper does (`aov`, `deliveryRate`).
+ */
+function sources(doc: ReportDoc, brand: string, today: string, range: DateRangeValue, prev: DateRangeValue | null) {
+  const memo = new Map<string, Promise<unknown>>();
+  const once = <T>(key: string, run: () => Promise<T>): Promise<T> => {
+    if (!memo.has(key)) memo.set(key, run());
+    return memo.get(key) as Promise<T>;
+  };
+  return {
+    ads: (filters: KpiFilters) => once(`ads:${JSON.stringify(filters)}`, () => kpis(filters)),
+    budget: (r: DateRangeValue) => once(`budget:${r.from}:${r.to}`, () => homeBudget(brand, r.from, r.to, today)),
+    store: (r: DateRangeValue) => once(`store:${r.from}:${r.to}`, () => storeInsightsKpis(r.from, r.to, {}, brand)),
+    storeDays: () => once("storeDays", () => storeInsightsDaily(range.from, range.to)),
+    pricing: () => once("pricing", () => pricingResults(range.from, range.to, "then", { brand, compare: prev !== null })),
+    scopeOf: (block: Scope, r: DateRangeValue) => filtersOf(block, r, doc.includeExcluded),
+  };
+}
+type Sources = ReturnType<typeof sources>;
+
+/** Why Pricing gives no CML: something sold has no cost, an order has no products, or the ads are missing. */
+function cmlNote(out: Pricing): ReportFigureNote | undefined {
+  const { withheld, hasData, figures } = out.model;
+  if (withheld) return withheld.units > 0 ? "cost" : "products";
+  return figures.cmlPct.value === null && hasData ? "ads" : undefined;
+}
+
+function budgetValue(key: ReportFigure, { model }: Awaited<ReturnType<Sources["budget"]>>): number | null {
+  const bar = model.card.spend.bar;
+  switch (key) {
+    case "budget_plan":
+      return bar.plan > 0 ? bar.plan : null;
+    case "budget_vs_plan":
+      return model.card.spend.unplanned.months === 0 ? bar.deviation : null;
+    case "extra_costs":
+      return model.costs.total.actual;
+    case "reserve_used":
+      // The reserve belongs to a month: a range across two has none to state.
+      return model.reserve.kind === "month" ? model.reserve.used : null;
+    default:
+      return null;
+  }
+}
+
+function storeValue(key: ReportFigure, k: StoreInsightsKpis): number | null {
+  switch (key) {
+    case "orders":
+      return k.orders;
+    case "sales":
+      return k.revenue;
+    case "aov":
+      return aov(k.revenue, k.orders);
+    case "delivery_rate":
+      return deliveryRate({ delivered: k.delivered, lost: k.cancelled + k.refunded, onTheWay: k.onTheWay });
+    default:
+      return null;
+  }
+}
+
+function pricingValue(key: ReportFigure, out: Pricing | null, compared: boolean): Omit<FigureValue, "key"> {
+  if (!out) return { value: null, previous: null, note: "setup" };
+  const f = out.model.figures;
+  const real = (x: (typeof f)["cml"], note?: ReportFigureNote): Omit<FigureValue, "key"> => ({
+    value: x.value,
+    previous: compared ? x.prev : null,
+    plan: x.plan,
+    ...(x.value === null && note ? { note } : {}),
+  });
+  const planned = (x: (typeof f)["cml"]): Omit<FigureValue, "key"> => ({ value: x.plan, previous: null });
+  switch (key) {
+    case "net_revenue":
+      return out.model.hasData ? real(f.netRevenue) : { value: null, previous: compared ? f.netRevenue.prev : null, plan: f.netRevenue.plan };
+    case "cogs_pct":
+      return real(f.cogsPct, cmlNote(out));
+    case "cml":
+      return real(f.cml, cmlNote(out));
+    case "cml_pct":
+      return real(f.cmlPct, cmlNote(out));
+    case "ad_pct":
+      return real(f.adPct, cmlNote(out));
+    case "plan_net_revenue":
+      return planned(f.netRevenue);
+    case "plan_cml":
+      return planned(f.cml);
+    case "plan_cml_pct":
+      return planned(f.cmlPct);
+    default:
+      return { value: null, previous: null };
+  }
+}
+
+type See = "all" | ((perm: Permission) => boolean);
+const canRead = (key: ReportFigure, see: See) => see === "all" || figureSource(key).perms.some((p) => see(p));
+
+/** Each figure's number, from its own page; one a reader may not open says which page, and carries nothing. */
+async function figureValues(
+  keys: readonly ReportFigure[],
+  scope: Scope,
+  src: Sources,
   range: DateRangeValue,
   prev: DateRangeValue | null,
-  includeExcluded: boolean,
-): Promise<TrendPoint[]> {
-  const now = await dailySeries(filtersOf(block, range, includeExcluded), block.metric);
-  const before = prev ? await dailySeries(filtersOf(block, prev, includeExcluded), block.metric) : null;
-  // A day with no record is 0 for a sum and unknown for a ratio.
-  const gap = SUMS.has(block.metric) ? 0 : null;
-  return Array.from({ length: dayCount(range.from, range.to) }, (_, i) => {
+  see: See,
+): Promise<FigureValue[]> {
+  const out: FigureValue[] = [];
+  for (const key of keys) {
+    if (!canRead(key, see)) {
+      out.push({ key, value: null, previous: null, closed: figureSource(key).page });
+      continue;
+    }
+    if (isAdFigure(key)) {
+      const now = await src.ads(src.scopeOf(scope, range));
+      const before = prev ? await src.ads(src.scopeOf(scope, prev)) : null;
+      out.push({ key, value: now[FIGURE_OF[key]], previous: before ? before[FIGURE_OF[key]] : null });
+      continue;
+    }
+    // A platform or product filter cuts ad records only: the other pages have no such cut to give.
+    if (scopeIsOn(scope)) {
+      out.push({ key, value: null, previous: null, note: "filter" });
+      continue;
+    }
+    const source = REPORT_FIGURE_META[key].source;
+    if (source === "budget") {
+      const now = await src.budget(range);
+      const before = prev ? await src.budget(prev) : null;
+      const value = budgetValue(key, now);
+      // No plan to read is said, never left as a bare dash.
+      const unplanned =
+        value === null && (key === "budget_plan" || key === "budget_vs_plan") && now.model.card.spend.bar.plan <= 0;
+      out.push({
+        key,
+        value,
+        previous: before ? budgetValue(key, before) : null,
+        ...(unplanned ? { note: "plan" as const } : {}),
+      });
+    } else if (source === "store") {
+      const now = await src.store(range);
+      const before = prev ? await src.store(prev) : null;
+      out.push({ key, value: storeValue(key, now), previous: before ? storeValue(key, before) : null });
+    } else {
+      out.push({ key, ...pricingValue(key, await src.pricing(), prev !== null) });
+    }
+  }
+  return out;
+}
+
+/** One figure by day, as its page has it. Only an ad figure has the period before by day. */
+async function dailyValues(
+  key: ReportFigure,
+  scope: Scope,
+  src: Sources,
+  r: DateRangeValue,
+  current: boolean,
+): Promise<Map<string, number | null>> {
+  if (isAdFigure(key)) return adSeries(src.scopeOf(scope, r), key);
+  if (!current || scopeIsOn(scope)) return new Map();
+  if (REPORT_FIGURE_META[key].source === "store") {
+    const days = await src.storeDays();
+    return new Map(
+      days.map((d) => [d.day, key === "orders" ? d.orders : key === "sales" ? d.revenue : aov(d.revenue, d.orders)]),
+    );
+  }
+  const pricing = await src.pricing();
+  if (!pricing) return new Map();
+  return new Map(
+    pricing.model.days.map((d) => {
+      if (key === "net_revenue") return [d.day, d.netRevenue];
+      // A day's CML counts once every unit has a cost and that day's ads are in.
+      const known = d.complete && d.adsUploaded;
+      if (key === "cml") return [d.day, known ? d.cml : null];
+      return [d.day, known && d.netRevenue > 0 ? d.cml / d.netRevenue : null];
+    }),
+  );
+}
+
+async function trendResult(
+  block: Extract<ReportBlock, { kind: "trend" }>,
+  src: Sources,
+  range: DateRangeValue,
+  prev: DateRangeValue | null,
+  see: See,
+): Promise<BlockResult> {
+  if (!canRead(block.metric, see)) return { kind: "withheld", page: figureSource(block.metric).page };
+  const second = block.metric2 && canRead(block.metric2, see) ? block.metric2 : undefined;
+  const now = await dailyValues(block.metric, block, src, range, true);
+  // Two lines already fill the chart: the period before is drawn for one only.
+  const before = prev && !second ? await dailyValues(block.metric, block, src, prev, false) : null;
+  const other = second ? await dailyValues(second, block, src, range, true) : null;
+  const gap = (key: ReportFigure) => (SUMS.has(key) ? 0 : null);
+  const points: TrendPoint[] = Array.from({ length: dayCount(range.from, range.to) }, (_, i) => {
     const date = addDays(range.from, i);
     return {
       date,
-      value: now.get(date) ?? gap,
-      previous: before && prev ? (before.get(addDays(prev.from, i)) ?? gap) : null,
+      value: now.size ? (now.get(date) ?? gap(block.metric)) : null,
+      previous: before?.size && prev ? (before.get(addDays(prev.from, i)) ?? gap(block.metric)) : null,
+      ...(second && other ? { second: other.size ? (other.get(date) ?? gap(second)) : null } : {}),
     };
   });
+  return { kind: "trend", metric: block.metric, ...(second ? { metric2: second } : {}), points };
 }
 
 function ranked(rows: RankedRow[], block: RankedBlock): RankedRow[] {
-  const value = (r: RankedRow) => r[block.metric];
-  const known = rows.filter((r) => value(r) != null && (r.spend ?? 0) > 0);
+  const value = (r: RankedRow) => r[REPORT_RANK_META[block.metric].field] ?? null;
+  const live = (r: RankedRow) => (block.dimension === "sold" ? (r.orders ?? 0) > 0 : (r.spend ?? 0) > 0);
+  const known = rows.filter((r) => value(r) != null && live(r));
   // Cost per purchase: the lowest first. Everything else: the highest first.
   known.sort((a, b) => (block.metric === "cpa" ? value(a)! - value(b)! : value(b)! - value(a)!));
   return known.slice(0, block.limit);
 }
 
-async function rankedRows(block: RankedBlock, filters: KpiFilters): Promise<RankedRow[]> {
+const NO_AD_NUMBERS = { spend: null, purchases: null, revenue: null, roas: null, cpa: null };
+
+async function rankedRows(block: RankedBlock, filters: KpiFilters, src: Sources): Promise<RankedRow[]> {
+  if (block.dimension === "sold") {
+    // Pricing · Results' own product rows: what sold, whichever ads brought it.
+    const pricing = await src.pricing();
+    if (!pricing) return [];
+    const withheld = pricing.model.withheld !== null;
+    return ranked(
+      pricing.model.products.map((p) => ({
+        key: p.key,
+        name: p.name,
+        thumbnailUrl: null,
+        platform: null,
+        ...NO_AD_NUMBERS,
+        orders: p.orders,
+        netRevenue: p.revenue,
+        cml: withheld ? null : p.cml,
+        cmlPct: withheld ? null : p.margin.cml,
+      })),
+      block,
+    );
+  }
   if (block.dimension === "creative") {
     const rows = await creativeLeaderboard(filters, 0);
     return ranked(
@@ -672,28 +893,30 @@ async function rankedRows(block: RankedBlock, filters: KpiFilters): Promise<Rank
   );
 }
 
+/** Every number closed to the reader, all from ONE page: the block says so once instead of tile by tile. */
+function closedPage(values: readonly FigureValue[]): string | null {
+  const pages = new Set(values.map((v) => v.closed));
+  const [only] = pages;
+  return pages.size === 1 && only ? only : null;
+}
+
 export interface ComputeOptions {
   /** The brand the report belongs to — the ACTIVE brand of this request. */
   brand: string;
   today: string;
-  /** Who is looking: a block whose page they can't open is withheld. "all" = freeze everything. */
-  see: "all" | ((perm: Permission) => boolean);
+  /** Who is looking: a number whose page they can't open is withheld. "all" = freeze everything. */
+  see: See;
 }
 
 /**
  * A report's numbers, block by block. Blocks run one after another (the pool
- * is one connection in production); two blocks asking the same question share
- * the answer.
+ * is one connection in production); two blocks asking a page the same
+ * question share the answer.
  */
 export async function computeReport(doc: ReportDoc, { brand, today, see }: ComputeOptions): Promise<ReportResults> {
   const { range, prev } = resolveReportRange(doc, today);
   const rate = await brandUsdToSar(brand);
-  const memo = new Map<string, Promise<Kpis>>();
-  const totals = (filters: KpiFilters) => {
-    const key = JSON.stringify(filters);
-    if (!memo.has(key)) memo.set(key, kpis(filters));
-    return memo.get(key)!;
-  };
+  const src = sources(doc, brand, today, range, prev);
 
   const blocks: Record<string, BlockResult> = {};
   for (const block of doc.blocks) {
@@ -704,27 +927,24 @@ export async function computeReport(doc: ReportDoc, { brand, today, see }: Compu
     }
     switch (block.kind) {
       case "figures": {
-        const now = await totals(filtersOf(block, range, doc.includeExcluded));
-        const before = prev ? await totals(filtersOf(block, prev, doc.includeExcluded)) : null;
-        const figures: FigureValue[] = block.figures.map((key) => ({
-          key,
-          value: now[FIGURE_OF[key]],
-          previous: before ? before[FIGURE_OF[key]] : null,
-        }));
-        blocks[block.id] = { kind: "figures", figures };
+        const figures = await figureValues(block.figures, block, src, range, prev, see);
+        const page = closedPage(figures);
+        blocks[block.id] = page ? { kind: "withheld", page } : { kind: "figures", figures };
+        break;
+      }
+      case "statement": {
+        const rows = await figureValues(block.rows, NO_SCOPE, src, range, prev, see);
+        const page = closedPage(rows);
+        blocks[block.id] = page ? { kind: "withheld", page } : { kind: "statement", rows };
         break;
       }
       case "trend":
-        blocks[block.id] = {
-          kind: "trend",
-          metric: block.metric,
-          points: await trendPoints(block, range, prev, doc.includeExcluded),
-        };
+        blocks[block.id] = await trendResult(block, src, range, prev, see);
         break;
       case "ranked":
         blocks[block.id] = {
           kind: "ranked",
-          rows: await rankedRows(block, filtersOf(block, range, doc.includeExcluded)),
+          rows: await rankedRows(block, filtersOf(block, range, doc.includeExcluded), src),
         };
         break;
       case "pace": {
@@ -749,7 +969,7 @@ export async function computeReport(doc: ReportDoc, { brand, today, see }: Compu
         break;
       }
       case "cml": {
-        const out = await pricingResults(range.from, range.to, "then", { brand, compare: prev !== null });
+        const out = await src.pricing();
         if (!out) {
           blocks[block.id] = {
             kind: "cml",
@@ -763,7 +983,8 @@ export async function computeReport(doc: ReportDoc, { brand, today, see }: Compu
           };
           break;
         }
-        const { figures: f, withheld, hasData } = out.model;
+        const { figures: f, hasData } = out.model;
+        const note = cmlNote(out);
         blocks[block.id] = {
           kind: "cml",
           setup: true,
@@ -772,7 +993,7 @@ export async function computeReport(doc: ReportDoc, { brand, today, see }: Compu
           prevPct: prev ? f.cmlPct.prev : null,
           sar: f.cml.value,
           netRevenueSar: hasData ? f.netRevenue.value : null,
-          withheld: withheld ? (withheld.units > 0 ? "cost" : "products") : f.cmlPct.value === null && hasData ? "ads" : null,
+          withheld: note === "cost" || note === "products" || note === "ads" ? note : null,
         };
         break;
       }
@@ -783,24 +1004,77 @@ export async function computeReport(doc: ReportDoc, { brand, today, see }: Compu
   return { range, prev, rate, blocks };
 }
 
+const blank = (v: FigureValue, page: string): FigureValue => ({ key: v.key, value: null, previous: null, closed: page });
+
+/** A frozen block as one reader may see it: a number from a page closed to them is taken out, the rest stay. */
+function withholdBlock(block: ReportBlock, kept: BlockResult, see: (perm: Permission) => boolean): BlockResult {
+  const gate = blockGates(block);
+  if (gate && !gate.perms.some((p) => see(p))) return { kind: "withheld", page: gate.page };
+  const cut = (values: FigureValue[]) => values.map((v) => (canRead(v.key, see) ? v : blank(v, figureSource(v.key).page)));
+  if (kept.kind === "figures") {
+    const figures = cut(kept.figures);
+    const page = closedPage(figures);
+    return page ? { kind: "withheld", page } : { ...kept, figures };
+  }
+  if (kept.kind === "statement") {
+    const rows = cut(kept.rows);
+    const page = closedPage(rows);
+    return page ? { kind: "withheld", page } : { ...kept, rows };
+  }
+  if (kept.kind === "trend") {
+    if (!canRead(kept.metric, see)) return { kind: "withheld", page: figureSource(kept.metric).page };
+    if (kept.metric2 && !canRead(kept.metric2, see)) return withoutSecond(kept);
+  }
+  return kept;
+}
+
+function withoutSecond(kept: Extract<BlockResult, { kind: "trend" }>): BlockResult {
+  return { kind: "trend", metric: kept.metric, points: kept.points.map(({ second: _second, ...p }) => p) };
+}
+
 /**
- * A frozen version as one person may read it in the app: a block whose page
- * is closed to them is withheld, exactly as in the live report.
+ * A frozen version as one person may read it in the app: what a page closed
+ * to them supplied is withheld, exactly as in the live report.
  */
 export function withholdFor(snapshot: ReportSnapshot, see: (perm: Permission) => boolean): ReportSnapshot {
   const blocks: Record<string, BlockResult> = {};
   for (const block of snapshot.doc.blocks) {
-    const gate = blockGates(block);
-    const kept = snapshot.results.blocks[block.id] ?? { kind: "words" };
-    blocks[block.id] = gate && !gate.perms.some((p) => see(p)) ? { kind: "withheld", page: gate.page } : kept;
+    blocks[block.id] = withholdBlock(block, snapshot.results.blocks[block.id] ?? { kind: "words" }, see);
   }
   return { ...snapshot, results: { ...snapshot.results, blocks } };
 }
 
-/** A version as a public link shows it: everything, less CML when the link hides it. */
+const isCml = (key: ReportFigure) => REPORT_FIGURE_META[key].cml === true;
+
+/** A block without its CML numbers, wherever they sit; nothing left = the block is not shared. */
+function withoutCml(block: ReportBlock, kept: BlockResult): BlockResult {
+  if (block.kind === "cml") return { kind: "hidden" };
+  if (kept.kind === "figures") {
+    const figures = kept.figures.filter((f) => !isCml(f.key));
+    return figures.length ? { ...kept, figures } : { kind: "hidden" };
+  }
+  if (kept.kind === "statement") {
+    const rows = kept.rows.filter((f) => !isCml(f.key));
+    return rows.length ? { ...kept, rows } : { kind: "hidden" };
+  }
+  if (kept.kind === "trend") {
+    if (isCml(kept.metric)) return { kind: "hidden" };
+    if (kept.metric2 && isCml(kept.metric2)) return withoutSecond(kept);
+  }
+  if (kept.kind === "ranked" && block.kind === "ranked" && block.dimension === "sold") {
+    if (REPORT_RANK_META[block.metric].cml) return { kind: "hidden" };
+    return { ...kept, rows: kept.rows.map(({ cml: _cml, cmlPct: _cmlPct, ...row }) => row) };
+  }
+  return kept;
+}
+
+/** A version as a public link shows it: everything, less every CML number when the link hides it. */
 export function forPublicLink(snapshot: ReportSnapshot, hideCml: boolean): ReportSnapshot {
   if (!hideCml) return snapshot;
   const blocks = { ...snapshot.results.blocks };
-  for (const block of snapshot.doc.blocks) if (block.kind === "cml") blocks[block.id] = { kind: "hidden" };
+  for (const block of snapshot.doc.blocks) {
+    const kept = blocks[block.id];
+    if (kept) blocks[block.id] = withoutCml(block, kept);
+  }
   return { ...snapshot, results: { ...snapshot.results, blocks } };
 }

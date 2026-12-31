@@ -1,10 +1,19 @@
-import { REPORT_BLOCK_LABEL, periodIsFixed, periodLabel, type ReportSnapshot } from "@/lib/reports";
+import {
+  REPORT_BLOCK_LABEL,
+  REPORT_FIGURE_META,
+  figureSource,
+  periodIsFixed,
+  periodLabel,
+  type FigureValue,
+  type ReportSnapshot,
+} from "@/lib/reports";
 import type { ReportSummary, ReportVersionSummary } from "@/db/queries/reports";
 
 /**
  * What the MCP says about reports (docs/decisions/reports.md): the list, and
- * one report or saved version with the numbers each block printed. Money
- * stays in each block's own unit — the report's currency choice is a display
+ * one report or saved version with the numbers each block printed, and for
+ * every catalogue number the page it came from. Money
+ * stays in each number's own unit — the report's currency choice is a display
  * setting, stated beside the rate, never applied here.
  */
 
@@ -27,7 +36,31 @@ export function reportListPayload(reports: readonly ReportSummary[]): Record<str
   };
 }
 
-const round = (v: number | null): number | null => (v === null ? null : Math.round(v * 10000) / 10000);
+const round = (v: number | null | undefined): number | null => (v == null ? null : Math.round(v * 10000) / 10000);
+
+const NO_NUMBER = {
+  setup: "no live pricing setup",
+  cost: "something sold has no cost in Store",
+  products: "an order lists no products",
+  ads: "the ads for these dates are not uploaded yet",
+  filter: "this block is cut by platform or product, which only ad numbers follow",
+  plan: "Budget has no plan for these dates",
+} as const;
+
+/** One catalogue number as a report printed it: what it is, its page and unit, and why it is missing when it is. */
+function figurePayload(f: FigureValue): Record<string, unknown> {
+  const meta = REPORT_FIGURE_META[f.key];
+  const head = { figure: f.key, name: meta.label, from: figureSource(f.key).page };
+  if (f.closed) return { ...head, withheld: `${f.closed} is closed to you.` };
+  return {
+    ...head,
+    unit: meta.unit ?? (meta.format === "share" || meta.format === "signed" || meta.format === "pct" ? "share (0.25 = 25%)" : null),
+    value: round(f.value),
+    before: round(f.previous),
+    ...(f.plan !== undefined ? { plan: round(f.plan) } : {}),
+    ...(f.note ? { no_number_because: NO_NUMBER[f.note] } : {}),
+  };
+}
 
 export function reportPayload(
   snapshot: ReportSnapshot,
@@ -59,14 +92,23 @@ export function reportPayload(
           return {
             ...head,
             ...scope,
-            figures: result.figures.map((f) => ({ figure: f.key, value: round(f.value), before: round(f.previous) })),
+            figures: result.figures.map(figurePayload),
           };
+        case "statement":
+          return { ...head, lines: result.rows.map(figurePayload) };
         case "trend":
           return {
             ...head,
             ...scope,
             metric: result.metric,
-            days: result.points.map((p) => ({ date: p.date, value: round(p.value), before: round(p.previous) })),
+            metric_from: figureSource(result.metric).page,
+            ...(result.metric2 ? { second_metric: result.metric2, second_metric_from: figureSource(result.metric2).page } : {}),
+            days: result.points.map((p) => ({
+              date: p.date,
+              value: round(p.value),
+              before: round(p.previous),
+              ...(result.metric2 ? { second: round(p.second) } : {}),
+            })),
           };
         case "ranked":
           return {
@@ -74,15 +116,26 @@ export function reportPayload(
             ...scope,
             ranked: "dimension" in block ? block.dimension : null,
             by: "metric" in block ? block.metric : null,
-            rows: result.rows.map((r) => ({
-              name: r.name,
-              platform: r.platform,
-              spend: round(r.spend),
-              purchases: r.purchases,
-              revenue: round(r.revenue),
-              roas: round(r.roas),
-              cost_per_purchase: round(r.cpa),
-            })),
+            rows: result.rows.map((r) =>
+              "dimension" in block && block.dimension === "sold"
+                ? {
+                    name: r.name,
+                    from: "Pricing",
+                    orders: r.orders ?? null,
+                    net_revenue_sar: round(r.netRevenue),
+                    // Absent on a link that hides CML.
+                    ...(r.cml !== undefined ? { cml_sar: round(r.cml), cml_share: round(r.cmlPct) } : {}),
+                  }
+                : {
+                    name: r.name,
+                    platform: r.platform,
+                    spend: round(r.spend),
+                    purchases: r.purchases,
+                    revenue: round(r.revenue),
+                    roas: round(r.roas),
+                    cost_per_purchase: round(r.cpa),
+                  },
+            ),
           };
         case "pace":
           return {

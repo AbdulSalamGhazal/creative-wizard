@@ -22,6 +22,14 @@ export interface TrendSeries {
   key: string;
   label: string;
   color: string;
+  /** Read against the right-hand axis (a second unit beside the first). */
+  right?: boolean;
+}
+
+/** A second axis for series marked `right`, in its own unit. */
+export interface TrendRightAxis {
+  format: (v: number) => string;
+  axisFormat?: (v: number) => string;
 }
 
 export interface TrendPoint {
@@ -47,6 +55,7 @@ export function TrendLines({
   axisFormat = format,
   flagged,
   emptyText,
+  rightAxis,
 }: {
   title: string;
   summary: string;
@@ -59,6 +68,7 @@ export function TrendLines({
   flagged?: ReadonlySet<string>;
   /** Shown when no bucket has a value. */
   emptyText: string;
+  rightAxis?: TrendRightAxis;
 }) {
   const fillId = useFillId();
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -108,7 +118,7 @@ export function TrendLines({
                 <ComposedChart
                   accessibilityLayer
                   data={points as TrendPoint[]}
-                  margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                  margin={{ top: 8, right: rightAxis ? 0 : 12, left: 0, bottom: 0 }}
                 >
                   <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
                   <XAxis
@@ -125,7 +135,19 @@ export function TrendLines({
                     axisLine={false} tickLine={false}
                     width={44}
                     domain={[0, "auto"]}
+                    yAxisId="left"
                   />
+                  {rightAxis && (
+                    <YAxis
+                      yAxisId="right"
+                      orientation="right"
+                      tickFormatter={rightAxis.axisFormat ?? rightAxis.format}
+                      tick={{ fill: "var(--ink-3)", fontSize: 11 }}
+                      axisLine={false} tickLine={false}
+                      width={44}
+                      domain={[0, "auto"]}
+                    />
+                  )}
                   <Tooltip
                     cursor={CHART_CURSOR}
                     content={(p: TooltipProps<number, string>) => {
@@ -141,7 +163,7 @@ export function TrendLines({
                                 <SeriesSwatch seriesKey={s.key} label={s.label} color={s.color} />
                                 <span className="text-ink-2">{s.label}</span>
                                 <span className="ml-auto tabular-nums text-ink">
-                                  {v === null ? "—" : format(v)}
+                                  {v === null ? "—" : s.right && rightAxis ? rightAxis.format(v) : format(v)}
                                 </span>
                                 {point.notes?.[s.key] && (
                                   <span className="tabular-nums text-ink-2">{point.notes[s.key]}</span>
@@ -159,6 +181,7 @@ export function TrendLines({
                       fill={areaFill(fillId, i)}
                       connectNulls={false}
                       key={s.key}
+                      yAxisId={s.right && rightAxis ? "right" : "left"}
                       type="monotone"
                       dataKey={(d: TrendPoint) => d.values[s.key] ?? null}
                       name={s.label}

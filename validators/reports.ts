@@ -6,11 +6,16 @@ import {
   REPORT_COMPARES,
   REPORT_CURRENCIES,
   REPORT_FIGURES,
+  REPORT_FIGURE_META,
+  REPORT_FIGURE_NOTES,
   REPORT_HIGHLIGHTS,
   REPORT_NAME_MAX,
   REPORT_RANK_DIMENSIONS,
   REPORT_RANK_LIMITS,
   REPORT_RANK_METRICS,
+  REPORT_STATEMENT_COLUMNS,
+  REPORT_STATEMENT_ROWS_MAX,
+  rankMetricsFor,
   REPORT_TEMPLATES,
   REPORT_TEXT_MAX,
   REPORT_THEMES,
@@ -33,10 +38,20 @@ const scope = {
   productIds: z.array(z.string().uuid()).max(200).default([]),
 };
 const figure = z.enum(REPORT_FIGURES);
+/** A chart draws only what its page has day by day. */
+const daily = figure.refine((f) => REPORT_FIGURE_META[f].daily === true, "That number has no daily series.");
+const distinct = <T,>(items: T[]) => new Set(items).size === items.length;
 
 const blockSchema = z.discriminatedUnion("kind", [
   z.object({ id, kind: z.literal("figures"), title, figures: z.array(figure).min(1).max(REPORT_FIGURES.length), ...scope }),
-  z.object({ id, kind: z.literal("trend"), title, metric: figure, ...scope }),
+  z.object({
+    id,
+    kind: z.literal("statement"),
+    title,
+    rows: z.array(figure).min(1).max(REPORT_STATEMENT_ROWS_MAX).refine(distinct, "A line is listed twice."),
+    columns: z.array(z.enum(REPORT_STATEMENT_COLUMNS)).max(REPORT_STATEMENT_COLUMNS.length).refine(distinct).default([]),
+  }),
+  z.object({ id, kind: z.literal("trend"), title, metric: daily, metric2: daily.optional(), ...scope }),
   z.object({
     id,
     kind: z.literal("ranked"),
@@ -74,7 +89,12 @@ export const reportDocSchema = z.object({
   blocks: z
     .array(blockSchema)
     .max(REPORT_BLOCKS_MAX)
-    .refine((blocks) => new Set(blocks.map((b) => b.id)).size === blocks.length, "Two blocks share an id."),
+    .refine((blocks) => new Set(blocks.map((b) => b.id)).size === blocks.length, "Two blocks share an id.")
+    .refine(
+      (blocks) => blocks.every((b) => b.kind !== "ranked" || rankMetricsFor(b.dimension).includes(b.metric)),
+      "That table can't be ranked by that number.",
+    )
+    .refine((blocks) => blocks.every((b) => b.kind !== "trend" || b.metric2 !== b.metric), "A chart's two lines are the same number."),
 });
 
 // Pinned to the TS type the browser imports: a field added to one and not the
@@ -101,13 +121,27 @@ const rankedRow = z.object({
   revenue: num,
   roas: num,
   cpa: num,
+  orders: num.optional(),
+  netRevenue: num.optional(),
+  cml: num.optional(),
+  cmlPct: num.optional(),
+});
+const figureValue = z.object({
+  key: figure,
+  value: num,
+  previous: num,
+  plan: num.optional(),
+  closed: z.string().optional(),
+  note: z.enum(REPORT_FIGURE_NOTES).optional(),
 });
 const blockResult = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("figures"), figures: z.array(z.object({ key: figure, value: num, previous: num })) }),
+  z.object({ kind: z.literal("figures"), figures: z.array(figureValue) }),
+  z.object({ kind: z.literal("statement"), rows: z.array(figureValue) }),
   z.object({
     kind: z.literal("trend"),
     metric: figure,
-    points: z.array(z.object({ date: z.string(), value: num, previous: num })),
+    metric2: figure.optional(),
+    points: z.array(z.object({ date: z.string(), value: num, previous: num, second: num.optional() })),
   }),
   z.object({ kind: z.literal("ranked"), rows: z.array(rankedRow) }),
   z.object({

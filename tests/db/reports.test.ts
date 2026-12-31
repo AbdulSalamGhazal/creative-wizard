@@ -27,7 +27,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { auditEvents, reportLinks, reports, reportVersions } from "@/db/schema";
+import { auditEvents, reportLinks, reports, reportVersions, storeOrders } from "@/db/schema";
 import {
   createReport,
   createReportLink,
@@ -48,7 +48,18 @@ import {
   publicReportByToken,
   withholdFor,
 } from "@/db/queries/reports";
-import { newBlock, templateDoc, type FiguresBlock, type RankedBlock, type ReportDoc, type TextBlock } from "@/lib/reports";
+import {
+  newBlock,
+  templateDoc,
+  type BlockResult,
+  type FigureValue,
+  type FiguresBlock,
+  type RankedBlock,
+  type ReportDoc,
+  type StatementBlock,
+  type TextBlock,
+  type TrendBlock,
+} from "@/lib/reports";
 import { resetAndSeed } from "./fixtures";
 
 const PERIOD = "custom:2026-01-01..2026-01-03";
@@ -143,6 +154,94 @@ describe("a report reads the pages' own numbers", () => {
   });
 });
 
+describe("one block, numbers from several pages (2026-12-31)", () => {
+  const mixed: FiguresBlock = { ...(newBlock("figures") as FiguresBlock), figures: ["spend", "orders", "sales", "net_revenue", "cml_pct"] };
+  const statement: StatementBlock = { ...(newBlock("statement") as StatementBlock), rows: ["spend", "orders", "cml"], columns: ["plan", "previous"] };
+  const onlyCml: FiguresBlock = { ...(newBlock("figures") as FiguresBlock), figures: ["cml", "plan_cml_pct"] };
+  const chart: TrendBlock = { ...(newBlock("trend") as TrendBlock), metric: "spend", metric2: "orders" };
+  const blocks = [mixed, statement, onlyCml, chart];
+  const of = (results: { blocks: Record<string, BlockResult> }, block: { id: string }) => {
+    const r = results.blocks[block.id]!;
+    const values: FigureValue[] = r.kind === "figures" ? r.figures : r.kind === "statement" ? r.rows : [];
+    return Object.fromEntries(values.map((f) => [f.key, f]));
+  };
+
+  beforeEach(async () => {
+    await db.delete(storeOrders);
+    await db.insert(storeOrders).values([
+      { accountId: ACCOUNT_A, orderId: "R-1", orderDate: "2026-01-01", totalAmount: "300.00" },
+      { accountId: ACCOUNT_A, orderId: "R-2", orderDate: "2026-01-02", totalAmount: "100.00" },
+      { accountId: ACCOUNT_B, orderId: "R-9", orderDate: "2026-01-02", totalAmount: "777.00" },
+    ]);
+  });
+
+  it("each number is its own page's: ads in USD, the store's orders, and Pricing saying it has no setup", async () => {
+    const results = await computeReport(doc({ blocks }), { brand: ACCOUNT_A, today: "2026-01-04", see: "all" });
+    const f = of(results, mixed);
+    expect(f.spend!.value).toBe(1400);
+    expect(f.orders!.value).toBe(2);
+    expect(f.sales!.value).toBe(400);
+    expect(f.net_revenue).toMatchObject({ value: null, note: "setup" });
+    expect(f.cml_pct).toMatchObject({ value: null, note: "setup" });
+    const lines = of(results, statement);
+    expect(lines.spend!.value).toBe(1400);
+    expect(lines.orders!.value).toBe(2);
+  });
+
+  it("a chart's second line is the other page's days", async () => {
+    const results = await computeReport(doc({ blocks }), { brand: ACCOUNT_A, today: "2026-01-04", see: "all" });
+    const trend = results.blocks[chart.id] as Extract<BlockResult, { kind: "trend" }>;
+    expect(trend.metric2).toBe("orders");
+    expect(trend.points.map((p) => p.second)).toEqual([1, 1, 0]);
+    expect(trend.points.reduce((s, p) => s + (p.value ?? 0), 0)).toBe(1400);
+  });
+
+  it("a closed page takes out ITS numbers and leaves the rest, live and saved alike", async () => {
+    const adsOnly = (p: string) => p === "open.ads";
+    const live = await computeReport(doc({ blocks }), { brand: ACCOUNT_A, today: "2026-01-04", see: adsOnly });
+    const f = of(live, mixed);
+    expect(f.spend!.value).toBe(1400);
+    expect(f.orders).toEqual({ key: "orders", value: null, previous: null, closed: "Store" });
+    expect(f.net_revenue).toMatchObject({ value: null, closed: "Pricing" });
+    // Nothing left to read: the block says so once.
+    expect(live.blocks[onlyCml.id]).toEqual({ kind: "withheld", page: "Pricing" });
+    // The chart keeps the line the reader may see.
+    expect(live.blocks[chart.id]).toMatchObject({ kind: "trend", metric: "spend" });
+    expect((live.blocks[chart.id] as { metric2?: string }).metric2).toBeUndefined();
+    expect(JSON.stringify(live.blocks[chart.id])).not.toContain("second");
+
+    const { id } = await fresh(doc({ blocks }));
+    const saved = await saveReportVersion({ reportId: id, label: "" });
+    const version = (await getReportVersion(ACCOUNT_A, id, saved.versionId!))!;
+    expect(of(version.snapshot.results, mixed).orders!.value).toBe(2);
+    const cut = withholdFor(version.snapshot, adsOnly);
+    expect(of(cut.results, mixed).spend!.value).toBe(1400);
+    expect(of(cut.results, mixed).orders).toEqual({ key: "orders", value: null, previous: null, closed: "Store" });
+    expect(cut.results.blocks[onlyCml.id]).toEqual({ kind: "withheld", page: "Pricing" });
+    expect(JSON.stringify(cut.results.blocks[chart.id])).not.toContain("second");
+  });
+
+  it("a platform filter cuts the ad numbers and silences the rest, never printing them unfiltered", async () => {
+    const cutBlock: FiguresBlock = { ...mixed, platforms: ["tiktok"] };
+    const results = await computeReport(doc({ blocks: [cutBlock] }), { brand: ACCOUNT_A, today: "2026-01-04", see: "all" });
+    const f = of(results, cutBlock);
+    expect(f.spend!.value).not.toBe(1400);
+    expect(f.orders).toEqual({ key: "orders", value: null, previous: null, note: "filter" });
+  });
+
+  it("a link that hides CML takes every CML number out, wherever it sits, and nothing else", async () => {
+    const { id } = await fresh(doc({ blocks: [...blocks, cml] }));
+    const saved = await saveReportVersion({ reportId: id, label: "" });
+    const version = (await getReportVersion(ACCOUNT_A, id, saved.versionId!))!;
+    const shown = forPublicLink(version.snapshot, true);
+    expect(Object.keys(of(shown.results, mixed))).toEqual(["spend", "orders", "sales", "net_revenue"]);
+    expect(Object.keys(of(shown.results, statement))).toEqual(["spend", "orders"]);
+    expect(shown.results.blocks[onlyCml.id]).toEqual({ kind: "hidden" });
+    expect(shown.results.blocks[cml.id]).toEqual({ kind: "hidden" });
+    expect(Object.keys(of(forPublicLink(version.snapshot, false).results, mixed))).toContain("cml_pct");
+  });
+});
+
 describe("saving", () => {
   it("a save based on an older revision is refused, never merged", async () => {
     const { id, revision } = await fresh();
@@ -201,7 +300,7 @@ describe("a saved version is frozen whole", () => {
 
     const list = await listReportVersions(ACCOUNT_A, id);
     expect(list.map((v) => v.number)).toEqual([2, 1]);
-    expect(list[1]!.kinds).toEqual(["figures", "ranked", "pace", "cml", "text"]);
+    expect(list[1]!.shows).toEqual(["ads", "budget", "cml"]);
   });
 });
 

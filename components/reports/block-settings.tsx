@@ -11,19 +11,36 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { plural } from "@/lib/format";
 import {
   REPORT_FIGURES,
+  REPORT_FIGURE_GROUPS,
   REPORT_FIGURE_META,
   REPORT_PLATFORMS,
   REPORT_RANK_DIMENSIONS,
   REPORT_RANK_LABEL,
   REPORT_RANK_LIMITS,
+  REPORT_RANK_META,
+  REPORT_SOURCE_META,
+  REPORT_STATEMENT_COLUMNS,
+  REPORT_STATEMENT_COLUMN_LABEL,
+  REPORT_STATEMENT_ROWS_MAX,
+  followsScope,
+  scopeIsOn,
   REPORT_TEXT_MAX,
   REPORT_TITLE_MAX,
   rankMetricsFor,
@@ -31,16 +48,9 @@ import {
   type ReportFigure,
   type ReportRankDimension,
   type ReportRankMetric,
+  type ReportStatementColumn,
 } from "@/lib/reports";
 import { cn } from "@/lib/utils";
-
-const RANK_METRIC_LABEL: Record<ReportRankMetric, string> = {
-  spend: "Spend",
-  purchases: "Purchases",
-  revenue: "Revenue",
-  roas: "ROAS",
-  cpa: "Cost per purchase",
-};
 
 const toggleClass = (on: boolean) =>
   cn(
@@ -88,6 +98,94 @@ function Toggles<T extends string>({
         );
       })}
     </div>
+  );
+}
+
+const NO_CUT = "A platform or product filter cuts ad numbers only.";
+
+/**
+ * The catalogue, by the page each number comes from. `off` greys a number
+ * that can't be picked right now and says why.
+ */
+function FigurePicker({
+  value,
+  onChange,
+  max,
+  off,
+}: {
+  value: readonly ReportFigure[];
+  onChange: (next: ReportFigure[]) => void;
+  max?: number;
+  off?: (figure: ReportFigure) => string | undefined;
+}) {
+  const full = max !== undefined && value.length >= max;
+  return (
+    <div className="space-y-2">
+      {REPORT_FIGURE_GROUPS.map(({ source, figures }) => {
+        const meta = REPORT_SOURCE_META[source];
+        const unit = figures.map((f) => REPORT_FIGURE_META[f].unit).find(Boolean);
+        return (
+          <div key={source} role="group" aria-label={meta.label} className="grid gap-1.5 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
+            <span className="inline-flex h-8 items-center gap-1.5 text-xs font-medium text-ink-2">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: meta.token }} aria-hidden />
+              {meta.label}
+              {unit && <span className="tabular-nums text-ink-3">{unit}</span>}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {figures.map((f) => {
+              const on = value.includes(f);
+              const reason = on
+                ? value.length <= 1
+                  ? "A block keeps at least one."
+                  : undefined
+                : (off?.(f) ?? (full ? `A statement holds up to ${max} lines.` : undefined));
+              return (
+                <DisabledReason key={f} disabled={reason !== undefined} reason={reason ?? ""}>
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    disabled={reason !== undefined}
+                    onClick={() => {
+                      const next = on ? value.filter((v) => v !== f) : [...value, f];
+                      // Kept in the catalogue's order, so a block reads the same however it was built.
+                      onChange(REPORT_FIGURES.filter((v) => next.includes(v)));
+                    }}
+                    className={cn(toggleClass(on), "disabled:opacity-50")}
+                  >
+                    {on && <Check className="h-3 w-3" aria-hidden />}
+                    {REPORT_FIGURE_META[f].label}
+                  </button>
+                </DisabledReason>
+              );
+            })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A chart's line: the numbers their page has day by day, by page. */
+function DailyOptions({ skip, cut }: { skip?: ReportFigure; cut: boolean }) {
+  return (
+    <>
+      {REPORT_FIGURE_GROUPS.map(({ source, figures }) => {
+        const daily = figures.filter((f) => REPORT_FIGURE_META[f].daily && f !== skip);
+        if (daily.length === 0) return null;
+        return (
+          <SelectGroup key={source}>
+            <SelectLabel>{REPORT_SOURCE_META[source].label}</SelectLabel>
+            {daily.map((f) => (
+              <SelectItem key={f} value={f} disabled={cut && !followsScope(f)} title={cut && !followsScope(f) ? NO_CUT : undefined}>
+                {REPORT_FIGURE_META[f].label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        );
+      })}
+    </>
   );
 }
 
@@ -169,7 +267,9 @@ export function BlockSettings({
   const titleId = useId();
   const bodyId = useId();
   const metricId = useId();
+  const secondId = useId();
   const dimensionId = useId();
+  const cut = "platforms" in block && scopeIsOn(block);
   const [copied, setCopied] = useState(false);
 
   const copyRequest = async () => {
@@ -198,30 +298,71 @@ export function BlockSettings({
 
       {block.kind === "figures" && (
         <Field label="Figures" size="sm" className="sm:col-span-2">
-          <Toggles<ReportFigure>
-            options={REPORT_FIGURES.map((f) => ({ value: f, label: REPORT_FIGURE_META[f].label }))}
+          <FigurePicker
             value={block.figures}
-            min={1}
             onChange={(figures) => onChange({ ...block, figures })}
+            off={(f) => (cut && !followsScope(f) ? NO_CUT : undefined)}
           />
         </Field>
       )}
 
+      {block.kind === "statement" && (
+        <>
+          <Field label="Lines" size="sm" className="sm:col-span-2">
+            <FigurePicker
+              value={block.rows}
+              max={REPORT_STATEMENT_ROWS_MAX}
+              onChange={(rows) => onChange({ ...block, rows })}
+            />
+          </Field>
+          <Field label="Beside each" size="sm" className="sm:col-span-2">
+            <Toggles<ReportStatementColumn>
+              options={REPORT_STATEMENT_COLUMNS.map((c) => ({ value: c, label: REPORT_STATEMENT_COLUMN_LABEL[c] }))}
+              value={block.columns}
+              onChange={(columns) => onChange({ ...block, columns })}
+            />
+          </Field>
+        </>
+      )}
+
       {block.kind === "trend" && (
-        <Field label="Metric" htmlFor={metricId} size="sm">
-          <Select value={block.metric} onValueChange={(v) => onChange({ ...block, metric: v as ReportFigure })}>
-            <SelectTrigger id={metricId} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {REPORT_FIGURES.map((f) => (
-                <SelectItem key={f} value={f}>
-                  {REPORT_FIGURE_META[f].label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <>
+          <Field label="Line" htmlFor={metricId} size="sm">
+            <Select
+              value={block.metric}
+              onValueChange={(v) => {
+                const metric = v as ReportFigure;
+                const { metric2, ...rest } = block;
+                onChange(metric2 && metric2 !== metric ? { ...rest, metric, metric2 } : { ...rest, metric });
+              }}
+            >
+              <SelectTrigger id={metricId} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <DailyOptions cut={cut} />
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Second line" htmlFor={secondId} size="sm">
+            <Select
+              value={block.metric2 ?? "none"}
+              onValueChange={(v) => {
+                const { metric2: _old, ...rest } = block;
+                void _old;
+                onChange(v === "none" ? rest : { ...rest, metric2: v as ReportFigure });
+              }}
+            >
+              <SelectTrigger id={secondId} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                <DailyOptions skip={block.metric} cut={cut} />
+              </SelectContent>
+            </Select>
+          </Field>
+        </>
       )}
 
       {block.kind === "ranked" && (
@@ -236,6 +377,8 @@ export function BlockSettings({
                   ...block,
                   dimension,
                   metric: allowed.includes(block.metric) ? block.metric : allowed[0]!,
+                  // What sold is Pricing's whole row: no platform or product cuts it.
+                  ...(dimension === "sold" ? { platforms: [], productIds: [] } : {}),
                 });
               }}
             >
@@ -259,7 +402,7 @@ export function BlockSettings({
               <SelectContent>
                 {rankMetricsFor(block.dimension).map((m) => (
                   <SelectItem key={m} value={m}>
-                    {RANK_METRIC_LABEL[m]}
+                    {REPORT_RANK_META[m].label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -276,7 +419,7 @@ export function BlockSettings({
         </>
       )}
 
-      {(block.kind === "figures" || block.kind === "trend" || block.kind === "ranked") && (
+      {(block.kind === "figures" || block.kind === "trend" || (block.kind === "ranked" && block.dimension !== "sold")) && (
         <ScopeFields block={block} products={products} onChange={(patch) => onChange({ ...block, ...patch })} />
       )}
 

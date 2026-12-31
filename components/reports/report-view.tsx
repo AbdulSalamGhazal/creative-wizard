@@ -14,17 +14,23 @@ import { cn } from "@/lib/utils";
 import {
   REPORT_FIGURE_META,
   REPORT_HIGHLIGHT_META,
-  REPORT_RANK_LABEL,
+  REPORT_RANK_META,
+  REPORT_RANK_ROW_LABEL,
+  REPORT_STATEMENT_COLUMN_LABEL,
+  figureSource,
   inReportCurrency,
   rankMetricsFor,
   type BlockResult,
   type FigureFormat,
+  type FigureValue,
   type PaceSide,
   type RankedBlock,
   type ReportBlock,
   type ReportCurrency,
   type ReportDoc,
+  type ReportFigure,
   type ReportRankMetric,
+  type StatementBlock,
   type ReportResults,
   type ReportUnit,
 } from "@/lib/reports";
@@ -52,6 +58,8 @@ function formatFigure(
   if (format === "roas") return roas(value);
   if (format === "int") return int(value);
   if (format === "pct") return pct1(value, 2);
+  if (format === "share") return pct1(value);
+  if (format === "signed") return value == null ? "—" : `${value > 0 ? "+" : value < 0 ? "−" : ""}${pct1(Math.abs(value))}`;
   const m = inReportCurrency(value, unit ?? "USD", money.currency, money.rate);
   return moneyFmt(m.unit, format === "money")(m.value);
 }
@@ -59,7 +67,7 @@ function formatFigure(
 function axisFigure(format: FigureFormat, unit: ReportUnit, money: Money): (v: number) => string {
   if (format === "roas") return (v) => roas(v);
   if (format === "int") return (v) => intCompact(v);
-  if (format === "pct") return (v) => pct1(v, 1);
+  if (format === "pct" || format === "share" || format === "signed") return (v) => pct1(v, 1);
   // The points are converted before they are drawn; the axis only words them.
   const target = money.currency === "page" ? (unit ?? "USD") : money.currency;
   // A SAR tick carries no suffix: the axis is 44px wide and "3.2K SAR" was cut to "2K SAR". The
@@ -88,12 +96,57 @@ function BlockNote({ icon, children }: { icon?: ReactNode; children: ReactNode }
   );
 }
 
+/** The dot that says which page a number comes from; its name is read out, not printed. */
+function SourceDot({ figure }: { figure: ReportFigure }) {
+  const source = figureSource(figure);
+  return (
+    <span
+      className="inline-block h-2 w-2 shrink-0 rounded-full"
+      style={{ background: source.token }}
+      title={`From ${source.page}`}
+      role="img"
+      aria-label={`From ${source.page}`}
+    />
+  );
+}
+
+const FIGURE_NOTE = {
+  setup: "No live pricing setup",
+  cost: "Something sold has no cost",
+  products: "An order lists no products",
+  ads: "Ads not uploaded yet",
+  filter: "Can't be cut by platform or product",
+  plan: "No plan in Budget for these dates",
+} as const;
+
+/** How far a number is from another: points for a share, a relative change for everything else. */
+function gapOf(value: number | null, base: number | null, format: FigureFormat): { text: string; up: boolean } | null {
+  if (value == null || base == null) return null;
+  if (format === "share" || format === "pct" || format === "signed") {
+    const pts = (value - base) * 100;
+    if (Math.abs(pts) < 0.05) return { text: "0.0 pts", up: true };
+    return { text: `${pts > 0 ? "+" : "−"}${Math.abs(pts).toFixed(1)} pts`, up: pts > 0 };
+  }
+  if (base === 0) return null;
+  const rel = value / base - 1;
+  return { text: `${rel > 0 ? "+" : rel < 0 ? "−" : ""}${pct1(Math.abs(rel))}`, up: rel >= 0 };
+}
+
+function Gap({ gap, inverted, against }: { gap: { text: string; up: boolean }; inverted?: boolean; against: string }) {
+  return (
+    <span className={cn("tabular-nums", gap.up !== Boolean(inverted) ? "text-pos" : "text-neg")}>
+      {gap.text}
+      <span className="sr-only"> against {against}</span>
+    </span>
+  );
+}
+
 function Figures({
   figures,
   results,
   money,
 }: {
-  figures: Extract<BlockResult, { kind: "figures" }>["figures"];
+  figures: FigureValue[];
   results: ReportResults;
   money: Money;
 }) {
@@ -101,7 +154,31 @@ function Figures({
     <div className="grid grid-cols-2 gap-3 @2xl/report:grid-cols-3">
       {figures.map((f) => {
         const meta = REPORT_FIGURE_META[f.key];
-        const value = formatFigure(f.value, meta.format, meta.unit, money);
+        const fmt = (v: number | null) => formatFigure(v, meta.format, meta.unit, money);
+        const dot = figureSource(f.key).token;
+        if (f.closed || f.note) {
+          return (
+            <div key={f.key} className="@container">
+              <MetricCard
+                variant="quiet"
+                size="sm"
+                hideBreakdown
+                label={meta.label}
+                dot={dot}
+                value="—"
+                empty
+                caption={
+                  <span className="inline-flex items-center gap-1">
+                    {f.closed && <Lock className="h-3 w-3 shrink-0" aria-hidden />}
+                    {f.closed ? `${f.closed} is closed to you` : FIGURE_NOTE[f.note!]}
+                  </span>
+                }
+              />
+            </div>
+          );
+        }
+        // A number its page plans is read against that plan; any other against the period before.
+        const planGap = f.plan != null ? gapOf(f.value, f.plan, meta.format) : null;
         return (
           <div key={f.key} className="@container">
             <MetricCard
@@ -109,28 +186,123 @@ function Figures({
               size="sm"
               hideBreakdown
               label={meta.label}
-              value={value}
+                dot={dot}
+              value={fmt(f.value)}
               empty={f.value == null}
-              delta={results.prev ? computeDelta(f.value, f.previous) : undefined}
+              delta={f.plan == null && results.prev ? computeDelta(f.value, f.previous) : undefined}
               deltaInverted={meta.inverted}
               deltaVs={
-                results.prev
-                  ? deltaVsLabel(
-                      results.range.from,
-                      results.range.to,
-                      formatFigure(f.previous, meta.format, meta.unit, money),
-                    )
+                f.plan == null && results.prev
+                  ? deltaVsLabel(results.range.from, results.range.to, fmt(f.previous))
                   : undefined
               }
               caption={
-                results.prev && f.previous != null ? (
-                  <span className="tabular-nums">{formatFigure(f.previous, meta.format, meta.unit, money)}</span>
+                f.plan != null ? (
+                  <span className="tabular-nums">
+                    plan {fmt(f.plan)}
+                    {planGap && (
+                      <>
+                        {" · "}
+                        <Gap gap={planGap} inverted={meta.inverted} against="plan" />
+                      </>
+                    )}
+                  </span>
+                ) : results.prev && f.previous != null ? (
+                  <span className="tabular-nums">{fmt(f.previous)}</span>
                 ) : undefined
               }
             />
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function Statement({
+  block,
+  rows,
+  results,
+  money,
+}: {
+  block: StatementBlock;
+  rows: FigureValue[];
+  results: ReportResults;
+  money: Money;
+}) {
+  // The period before has no column when the report compares with nothing.
+  const columns = block.columns.filter((c) => results.prev || (c !== "previous" && c !== "change"));
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[26rem] text-sm">
+        <thead>
+          <tr className="text-xs text-ink-2">
+            <th scope="col" className="pb-2 text-left font-medium">
+              <span className="sr-only">Number</span>
+            </th>
+            <th scope="col" className="whitespace-nowrap pb-2 pl-3 text-right font-medium tabular-nums">
+              {monthDay(results.range.from)} – {monthDay(results.range.to)}
+            </th>
+            {columns.map((c) => (
+              <th key={c} scope="col" className="whitespace-nowrap pb-2 pl-3 text-right font-medium tabular-nums">
+                {c === "previous" && results.prev
+                  ? `${monthDay(results.prev.from)} – ${monthDay(results.prev.to)}`
+                  : REPORT_STATEMENT_COLUMN_LABEL[c]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((f) => {
+            const meta = REPORT_FIGURE_META[f.key];
+            const fmt = (v: number | null | undefined) => formatFigure(v ?? null, meta.format, meta.unit, money);
+            const why = f.closed ? `${f.closed} is closed to you` : f.note ? FIGURE_NOTE[f.note] : null;
+            return (
+              <tr key={f.key} className="border-t border-line">
+                <th scope="row" className="py-2 text-left font-medium text-ink">
+                  <span className="inline-flex items-center gap-2">
+                    <SourceDot figure={f.key} />
+                    {meta.label}
+                  </span>
+                </th>
+                {why ? (
+                  <td colSpan={columns.length + 1} className="py-2 pl-3 text-right text-xs text-ink-2">
+                    <span className="inline-flex items-center gap-1">
+                      {f.closed && <Lock className="h-3 w-3 shrink-0" aria-hidden />}
+                      {why}
+                    </span>
+                  </td>
+                ) : (
+                  <>
+                    <td className="whitespace-nowrap py-2 pl-3 text-right font-semibold tabular-nums text-ink">{fmt(f.value)}</td>
+                    {columns.map((c) => {
+                      const gap =
+                        c === "vs_plan"
+                          ? gapOf(f.value, f.plan ?? null, meta.format)
+                          : c === "change"
+                            ? gapOf(f.value, f.previous, meta.format)
+                            : null;
+                      return (
+                        <td key={c} className="whitespace-nowrap py-2 pl-3 text-right tabular-nums text-ink-2">
+                          {c === "plan" ? (
+                            fmt(f.plan)
+                          ) : c === "previous" ? (
+                            fmt(f.previous)
+                          ) : gap ? (
+                            <Gap gap={gap} inverted={meta.inverted} against={c === "vs_plan" ? "plan" : "the period before"} />
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      );
+                    })}
+                  </>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -149,53 +321,70 @@ function Trend({
   highlight: string;
 }) {
   const meta = REPORT_FIGURE_META[result.metric];
-  const series = [
-    { key: "now", label: `${monthDay(results.range.from)} – ${monthDay(results.range.to)}`, color: highlight },
-    ...(results.prev
-      ? [
-          {
-            key: "before",
-            label: `${monthDay(results.prev.from)} – ${monthDay(results.prev.to)}`,
-            color: "var(--ink-3)",
-          },
-        ]
-      : []),
-  ];
+  const other = result.metric2 ? REPORT_FIGURE_META[result.metric2] : null;
+  // The points are already in the report's currency: format them as that unit.
+  const shown: Money = { currency: "page", rate: money.rate };
+  const unitOf = (m: { unit: ReportUnit }) => (m.unit ? inReportCurrency(0, m.unit, money.currency, money.rate).unit : null);
+  const unit = unitOf(meta);
+  // Two numbers in one unit share the axis; two units get one each.
+  const twoAxes = other !== null && (other.format !== meta.format || unitOf(other) !== unit);
+  const series = other
+    ? [
+        { key: "now", label: twoAxes && unit ? `${meta.label} · ${unit}` : meta.label, color: highlight },
+        {
+          key: "second",
+          label: twoAxes && unitOf(other) ? `${other.label} · ${unitOf(other)}` : other.label,
+          // Ink, never a module colour: it must part from whichever highlight the report picked.
+          color: "var(--ink-2)",
+          right: twoAxes,
+        },
+      ]
+    : [
+        { key: "now", label: `${monthDay(results.range.from)} – ${monthDay(results.range.to)}`, color: highlight },
+        ...(results.prev && result.points.some((p) => p.previous !== null)
+          ? [
+              {
+                key: "before",
+                label: `${monthDay(results.prev.from)} – ${monthDay(results.prev.to)}`,
+                color: "var(--ink-3)",
+              },
+            ]
+          : []),
+      ];
   const points = result.points.map((p) => ({
     key: p.date,
     label: monthDay(p.date),
-    values: { now: convert(p.value, meta, money), before: convert(p.previous, meta, money) },
+    values: {
+      now: convert(p.value, meta, money),
+      before: convert(p.previous, meta, money),
+      second: other ? convert(p.second ?? null, other, money) : null,
+    },
   }));
-  // The points are already in the report's currency: format them as that unit.
-  const shown: Money = { currency: "page", rate: money.rate };
-  const unit = meta.unit ? inReportCurrency(0, meta.unit, money.currency, money.rate).unit : null;
+  const named = other ? `${meta.label} and ${other.label}` : meta.label;
   return (
     <TrendLines
-      title={title || `${meta.label} by day`}
-      summary={`${meta.label} by day, ${rangeWords(results.range.from, results.range.to)}`}
+      title={title || `${named} by day`}
+      summary={`${named} by day, ${rangeWords(results.range.from, results.range.to)}`}
       series={series}
       points={points}
       format={(v) => formatFigure(v, meta.format, unit, shown)}
       axisFormat={axisFigure(meta.format, unit, shown)}
-      emptyText="No ad data in these dates."
+      rightAxis={
+        other && twoAxes
+          ? {
+              format: (v) => formatFigure(v, other.format, unitOf(other), shown),
+              axisFormat: axisFigure(other.format, unitOf(other), shown),
+            }
+          : undefined
+      }
+      emptyText="Nothing to draw in these dates."
     />
   );
 }
 
-const RANK_HEAD: Record<ReportRankMetric, string> = {
-  spend: "Spend",
-  purchases: "Purchases",
-  revenue: "Revenue",
-  roas: "ROAS",
-  cpa: "Cost per purchase",
-};
-
 function rankCell(row: Extract<BlockResult, { kind: "ranked" }>["rows"][number], m: ReportRankMetric, money: Money) {
-  if (m === "purchases") return int(row.purchases);
-  if (m === "roas") return roas(row.roas);
-  const precise = m === "cpa";
-  const v = inReportCurrency(row[m], "USD", money.currency, money.rate);
-  return moneyFmt(v.unit, precise)(v.value);
+  const meta = REPORT_RANK_META[m];
+  return formatFigure(row[meta.field] ?? null, meta.format, meta.unit, money);
 }
 
 function Ranked({
@@ -207,9 +396,13 @@ function Ranked({
   rows: Extract<BlockResult, { kind: "ranked" }>["rows"];
   money: Money;
 }) {
-  if (rows.length === 0) return <BlockNote>No ad data in these dates.</BlockNote>;
-  // The ranking metric first, then the rest of what the row carries.
-  const metrics = [block.metric, ...rankMetricsFor(block.dimension).filter((m) => m !== block.metric)];
+  if (rows.length === 0) {
+    return <BlockNote>{block.dimension === "sold" ? "Nothing sold in these dates." : "No ad data in these dates."}</BlockNote>;
+  }
+  // The ranking metric first, then the rest of what the rows carry (a link that hides CML took its columns out).
+  const metrics = [block.metric, ...rankMetricsFor(block.dimension).filter((m) => m !== block.metric)].filter((m) =>
+    rows.some((r) => r[REPORT_RANK_META[m].field] !== undefined),
+  );
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[30rem] text-sm">
@@ -219,11 +412,11 @@ function Ranked({
               <span className="sr-only">Rank</span>
             </th>
             <th scope="col" className="pb-2 font-medium">
-              {REPORT_RANK_LABEL[block.dimension].replace(/s$/, "")}
+              {REPORT_RANK_ROW_LABEL[block.dimension]}
             </th>
             {metrics.map((m) => (
               <th key={m} scope="col" className="pb-2 pl-3 text-right font-medium">
-                {RANK_HEAD[m]}
+                {REPORT_RANK_META[m].label}
               </th>
             ))}
           </tr>
@@ -397,6 +590,9 @@ export function ReportBlockBody({
   if (!result) return <BlockNote icon={<RefreshCw className="h-4 w-4 shrink-0" aria-hidden />}>Filling in…</BlockNote>;
   if (block.kind === "figures" && result.kind === "figures") {
     return <Figures figures={result.figures} results={results} money={money} />;
+  }
+  if (block.kind === "statement" && result.kind === "statement") {
+    return <Statement block={block} rows={result.rows} results={results} money={money} />;
   }
   if (block.kind === "trend" && result.kind === "trend") {
     return <Trend title={block.title} result={result} results={results} money={money} highlight={highlight} />;

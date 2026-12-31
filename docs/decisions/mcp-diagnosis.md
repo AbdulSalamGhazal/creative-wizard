@@ -343,3 +343,10 @@ version by number — with every block's numbers. Gated by `open.reports`, and e
 reader whose page for it is closed, exactly as the page does; a version is never read through a public
 link's whole view. Values are page-native (USD for ads, SAR for CML), not converted to the report's currency
 choice, and the description says so. `db/queries/reports` is `tools` in `lib/mcp/coverage.ts`.
+
+**2026-12-31 — reports mix pages' numbers.** A Figures block, the new Statement block and a chart can now
+hold numbers from Ads, Budget, Store and Pricing together, so `get_report` returns each number with `from`
+(its page), its `unit`, its `plan` where its own page has one, and — when it has no value — why
+(`no_number_because`, or `withheld` when that page is closed to the reader, number by number). A statement
+comes back as `lines`, a two-line chart as `second_metric`/`second`, the "Products sold" table with orders,
+net revenue and CML. No new tool; both descriptions say so.

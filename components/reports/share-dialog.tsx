@@ -16,18 +16,23 @@ import { createReportLink, deleteReportLink, updateReportLink } from "@/app/acti
 import { safeAction } from "@/lib/action-failure";
 import { toastActionFailure } from "@/lib/action-toast";
 import { monthDay } from "@/lib/format";
-import { REPORT_LINK_DEFAULT_DAYS, REPORT_LINK_EXPIRIES, type ReportBlockKind } from "@/lib/reports";
+import { REPORT_LINK_DEFAULT_DAYS, REPORT_LINK_EXPIRIES, type ReportShown } from "@/lib/reports";
 import type { ReportLinkRow, ReportVersionSummary } from "@/db/queries/reports";
 
 const EXPIRY_LABEL = (days: number | null) => (days === null ? "No end" : `${days} days`);
 const expiryKey = (days: number | null) => (days === null ? "none" : String(days));
 
 /** What a link to a version puts in front of someone outside the team. */
-export function versionShows(kinds: readonly ReportBlockKind[], hideCml: boolean): string {
-  const parts: string[] = [];
-  if (kinds.some((k) => k === "figures" || k === "trend" || k === "ranked")) parts.push("ad spend and revenue");
-  if (kinds.includes("pace")) parts.push("the budget plan");
-  if (kinds.includes("cml") && !hideCml) parts.push("CML");
+const SHOWN_WORDS: Record<ReportShown, string> = {
+  ads: "ad spend and revenue",
+  budget: "the budget plan",
+  store: "store orders and sales",
+  pricing: "net revenue and costs",
+  cml: "CML",
+};
+
+export function versionShows(shows: readonly ReportShown[], hideCml: boolean): string {
+  const parts = shows.filter((s) => !(hideCml && s === "cml")).map((s) => SHOWN_WORDS[s]);
   if (parts.length === 0) return "its text only";
   return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
@@ -198,8 +203,8 @@ export function ShareDialog({
 
   const versionId = picked ?? defaultVersionId ?? versions[0]?.id ?? null;
   const version = versions.find((v) => v.id === versionId) ?? null;
-  const hasCml = version?.kinds.includes("cml") ?? false;
-  const kindsOf = (id: string) => versions.find((v) => v.id === id)?.kinds ?? [];
+  const hasCml = version?.shows.includes("cml") ?? false;
+  const showsOf = (id: string) => versions.find((v) => v.id === id)?.shows ?? [];
 
   const create = () => {
     if (!version) return;
@@ -263,7 +268,7 @@ export function ShareDialog({
             </div>
             {version && (
               <p className="text-sm text-ink-2">
-                Shows <span className="font-medium text-ink">{versionShows(version.kinds, hasCml && hideCml)}</span>.
+                Shows <span className="font-medium text-ink">{versionShows(version.shows, hasCml && hideCml)}</span>.
               </p>
             )}
             {hasCml && (
@@ -289,7 +294,7 @@ export function ShareDialog({
                   key={link.id}
                   reportId={reportId}
                   link={link}
-                  hasCml={kindsOf(link.versionId).includes("cml")}
+                  hasCml={showsOf(link.versionId).includes("cml")}
                 />
               ))}
             </ul>
