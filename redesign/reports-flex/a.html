@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports, more freedom — A · One catalogue</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<link rel="stylesheet" href="flex.css">
+</head>
+<body>
+<main class="fx" id="app"></main>
+<script src="flex.js"></script>
+<script>
+/* A · One catalogue. The blocks stay as they are; what changes is what they
+   may hold. Figures, the chart and the table all pick from ONE list of every
+   number the pages print, grouped by where it comes from. */
+const { head, three, picker, dual, bar, dot, mount } = FX;
+const report = (sel) => `<article class="rp">${head()}
+  <section class="blk ${sel === "fig" ? "sel" : ""}"><h3>Key figures <span class="chip outline">Figures</span></h3>${three()}</section>
+  <section class="blk ${sel === "chart" ? "sel" : ""}"><h3>Spend against CML % <span class="chip outline">Chart</span></h3>${dual()}</section>
+  <section class="blk"><h3>By product <span class="chip outline">Table</span></h3><div class="scrollx"><table class="stmt"><thead><tr><th>Product</th><th>${dot("ads")} Spend</th><th>${dot("store")} Orders</th><th>${dot("pricing")} Net revenue</th><th>${dot("pricing")} CML %</th></tr></thead><tbody>
+    <tr><td>Linen set</td><td>$1,840</td><td>312</td><td>41,200 SAR</td><td>26.4%</td></tr><tr><td>Oud candle</td><td>$1,310</td><td>268</td><td>30,900 SAR</td><td>21.8%</td></tr><tr><td>Prayer mat</td><td>$1,205</td><td>200</td><td>24,300 SAR</td><td>17.5%</td></tr></tbody></table></div></section></article>`;
+const figPanel = () => `<aside class="panel"><h4>Key figures</h4>
+  <div><label>Shown, in this order</label><div class="picked"><div>${dot("ads")}Spend<em>⋮⋮</em></div><div>${dot("pricing")}Net revenue<em>⋮⋮</em></div><div>${dot("pricing")}CML %<em>⋮⋮</em></div></div></div>
+  <div><label>Add a figure</label>${picker(["Ads:Spend", "Pricing:Net revenue", "Pricing:CML %"])}</div></aside>`;
+const chartPanel = () => `<aside class="panel"><h4>Chart</h4>
+  <div><label>Left line</label><div class="select">${dot("ads")}&nbsp;Spend</div></div>
+  <div><label>Right line</label><div class="select">${dot("pricing")}&nbsp;CML %</div></div>
+  <p class="note">Two figures with different units get an axis each. Two with the same unit share one.</p>
+  <div><label>By</label><div class="seg sm"><button class="on">Day</button><button>Week</button></div></div></aside>`;
+mount({
+  read: () => `<div class="fx-cols one">${report()}</div>`,
+  build: () => bar("Weekly money view") + `<div class="fx-cols">${report("fig")}${figPanel()}</div>`,
+  chart: () => bar("Weekly money view") + `<div class="fx-cols">${report("chart")}${chartPanel()}</div>`,
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports, more freedom — three approaches</title>
+<meta name="claude:search" content="Three mockup approaches for putting numbers from different modules (ads, budget, store, pricing) into one report block: one catalogue every block picks from, a composed statement table, and free numbers with their own dates and filters. Compared at desktop and phone width, with a recommendation and the open decisions.">
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<style>
+  :root { --m-reports: #0C8599; } [data-theme="dark"] { --m-reports: #3CC6D6; }
+  body { --module: var(--m-reports); } body::before { display: none; }
+  .wrap { max-width: 1760px; margin: 0 auto; padding: 24px 24px 60px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 22px; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .ap, .qs { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 18px; min-width: 0; }
+  .ap { display: flex; flex-direction: column; gap: 12px; }
+  .ap h2, .qs h2 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ap p { color: var(--ink-2); min-height: 88px; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); }
+  .shot.desk { height: 560px; } .shot.desk iframe { width: 1240px; border: 0; transform-origin: 0 0; }
+  .phones { display: flex; justify-content: center; } .shot.phone { width: 375px; height: 640px; max-width: 100%; } .shot.phone iframe { width: 375px; height: 640px; border: 0; }
+  .cap { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .qs { padding: 18px 22px; margin-top: 20px; } .qs h2 { margin-bottom: 10px; }
+  .qs ol, .qs ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; max-width: 1040px; } .qs li span { color: var(--ink-2); }
+  .cmp { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; } .cmp th, .cmp td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .cmp thead th { border-top: 0; font-size: 14px; } .cmp th:first-child { color: var(--ink-2); font-weight: 700; width: 150px; }
+  .scroll { overflow-x: auto; }
+  @media (max-width: 1100px) { .three { grid-template-columns: minmax(0, 1fr); } .ap p { min-height: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Reports: three ways to more freedom</h1>
+  <p class="muted" style="margin-top:6px;max-width:980px">Today a figures block offers ten ad numbers and nothing else, so ad spend, net revenue and CML % cannot sit in one block: the last two only appear inside the separate CML block. All three options below remove that wall. In every one a number is still filled by the page that owns it, so a report and its page can never disagree. Mockups only, invented brand and numbers. The coloured dot on a number says which page it comes from.</p>
+  <div class="ctl">
+    <span class="seg" id="sc"><button data-v="build">Building</button><button data-v="read">As it is read</button></span>
+    <span class="seg" id="th"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+  </div>
+  <div class="three">
+    <section class="ap"><h2><span class="chip mod">A</span> One catalogue <span class="chip green">recommended</span></h2>
+      <p>The blocks you have stay. What changes is what they can hold: figures, the chart and the table all pick from one list of every number the pages print, grouped by Ads, Budget, Store and Pricing. Your three numbers are three ticks in one figures block. The chart can draw two of them, with an axis each.</p>
+      <a class="btn sm" data-open="a">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="a" title="A desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="a" title="A phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">B</span> A statement block</h2>
+      <p>One new kind of block: a small table you compose. Each row is a number from any page; the columns are what you hold it against (the plan, the period before, the change). It reads like a short profit statement. The other blocks stay exactly as they are today.</p>
+      <a class="btn sm" data-open="b">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="b" title="B desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="b" title="B phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">C</span> Free numbers</h2>
+      <p>A number becomes its own piece. Each carries its own figure, its own dates and its own filter, in the size you choose, and pieces sit side by side in a row, beside a chart if you like. The most freedom of the three, and the most to set up and to get wrong.</p>
+      <a class="btn sm" data-open="c">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="c" title="C desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="c" title="C phone"></iframe></div></div></section>
+  </div>
+
+  <section class="qs"><h2>Side by side</h2><div class="scroll"><table class="cmp">
+    <thead><tr><th></th><th>A · One catalogue</th><th>B · A statement block</th><th>C · Free numbers</th></tr></thead><tbody>
+    <tr><th>Your three numbers</th><td>Three ticks in one figures block</td><td>Three rows in one table, each beside its plan</td><td>Three pieces in one row, any size</td></tr>
+    <tr><th>What gets freer</th><td>Every block: figures, chart and table all read every page</td><td>One block; figures, chart and table stay ads only</td><td>Numbers only, but each with its own dates, filter and size, and blocks side by side</td></tr>
+    <tr><th>Best at</th><td>Mixing freely with the least to learn: the report you have, with the wall gone</td><td>The money view: plan against real, line by line</td><td>A designed page: one big number, small ones around it, two periods at once</td></tr>
+    <tr><th>Makes hard</th><td>Plan against real for many numbers at once (each tile shows one comparison)</td><td>A number made big; anything that is not a table</td><td>Keeping a report honest: two tiles can silently be two different weeks unless each says so</td></tr>
+    <tr><th>Reports already saved</th><td>Keep working unchanged</td><td>Keep working unchanged</td><td>Figures blocks are converted into rows of numbers</td></tr>
+    <tr><th>Cost to build</th><td><b>Medium.</b> One catalogue, then three blocks learn to read it</td><td><b>Small to medium.</b> One new block on the same catalogue</td><td><b>Large.</b> Rows and sizes in the editor, on the phone and on paper, plus dates and filters per number</td></tr>
+    <tr><th>Later</th><td>B is one more block on the same catalogue. C&rsquo;s own dates per number can be added to a figure</td><td>Grows into A when the other blocks learn the catalogue</td><td>Nothing further to grow into</td></tr>
+    </tbody></table></div></section>
+
+  <section class="qs"><h2>Recommendation: A, with B&rsquo;s statement as its next block</h2><ul>
+    <li><b>A answers what you asked in the fewest moves.</b> <span>Spend, net revenue and CML % in one block is three ticks, and the same freedom reaches the chart and the table on the same day.</span></li>
+    <li><b>Nothing you built breaks.</b> <span>Saved reports, versions and public links keep working as they are.</span></li>
+    <li><b>B is cheap once A exists.</b> <span>The statement is one more block reading the same catalogue, and it is the best way to show plan against real. I would build it right after, if you want it.</span></li>
+    <li><b>C is where the risk is.</b> <span>Own dates and filters on every number make a report easy to misread, and side-by-side layout has to be solved three times (screen, phone, paper). Worth doing only if A still feels tight.</span></li>
+  </ul></section>
+
+  <section class="qs"><h2>Only you can settle these</h2><ol>
+    <li><b>Which numbers the catalogue offers.</b> <span>Drawn: Ads (spend, revenue, ROAS, purchases, cost per purchase, CTR, CPM, CPC, impressions, clicks) · Budget (planned spend, spend against plan, extra costs, reserve used) · Store (orders, sales incl. VAT, average order, delivery rate) · Pricing real (net revenue, COGS, CML, CML %, ad spend % of net) · Pricing plan (planned net revenue, planned CML, planned CML %). Add or strike any.</span></li>
+    <li><b>What &ldquo;expected net revenue&rdquo; means.</b> <span>Pricing has two: the real one (delivered orders plus what open orders are expected to bring) and the plan&rsquo;s. Recommended: offer both, named &ldquo;Net revenue&rdquo; and &ldquo;Planned net revenue&rdquo;, and let a tile show one beside the other.</span></li>
+    <li><b>USD and SAR in one block.</b> <span>Ads and Budget are in USD, Store and Pricing in SAR. Recommended: keep the report&rsquo;s existing currency choice. On &ldquo;as each page prints&rdquo; every tile prints its own unit, as drawn; on &ldquo;all USD&rdquo; or &ldquo;all SAR&rdquo; everything converts at the brand&rsquo;s rate.</span></li>
+    <li><b>A reader who cannot open one of the pages.</b> <span>Today the whole block is withheld. Recommended: in a mixed block only the numbers from the closed page are withheld; the rest show.</span></li>
+    <li><b>&ldquo;Hide CML&rdquo; on a public link.</b> <span>Today it hides the CML block. Recommended: it hides CML and CML % wherever they sit, and leaves net revenue and COGS showing. Say if those two should go as well.</span></li>
+    <li><b>A block&rsquo;s platform or product filter.</b> <span>Pricing and Budget numbers cannot be cut by platform. Recommended: a number that cannot follow the block&rsquo;s filter is greyed in the list while the filter is on, with the reason.</span></li>
+    <li><b>Your Claude.</b> <span>Recommended: the two report tools return the new numbers with the page each came from.</span></li>
+  </ol></section>
+</div>
+<script>
+const pick = { sc: "build", th: document.documentElement.dataset.theme === "dark" ? "dark" : "light" };
+const url = (p, frame) => `${p}.html?screen=${pick.sc}&theme=${pick.th}${frame ? "&frame=1" : ""}`;
+function fit() { document.querySelectorAll(".shot.desk").forEach((s) => { const k = s.clientWidth / 1240; const f = s.firstElementChild; f.style.transform = `scale(${k})`; f.style.height = (560 / k) + "px"; }); }
+function paint() {
+  document.documentElement.dataset.theme = pick.th;
+  for (const id of ["sc", "th"]) document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle("on", b.dataset.v === pick[id]));
+  document.querySelectorAll("iframe").forEach((f) => { f.src = url(f.dataset.p, true); });
+  document.querySelectorAll("[data-open]").forEach((a) => { a.href = url(a.dataset.open); });
+  fit();
+}
+for (const id of ["sc", "th"]) document.getElementById(id).addEventListener("click", (e) => { const v = e.target.closest("button")?.dataset.v; if (v) { pick[id] = v; paint(); } });
+addEventListener("resize", fit); paint();
+</script>
+</body>
+</html>

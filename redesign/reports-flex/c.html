@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports, more freedom — C · Free numbers</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<link rel="stylesheet" href="flex.css">
+</head>
+<body>
+<main class="fx" id="app"></main>
+<script src="flex.js"></script>
+<script>
+/* C · Free numbers. A number is its own piece. Each one carries its own
+   figure, its own dates and its own filter, in any size, and pieces sit side
+   by side in a row. The most freedom, and the most to set up. */
+const { head, bar, dot, fig, dual, mount } = FX;
+const tags = (...t) => `<div class="tagrow">${t.map((x) => `<span class="chip outline">${x}</span>`).join("")}</div>`;
+const report = (sel) => `<article class="rp">${head()}
+  <section class="blk"><div class="figs four">
+    ${fig("pricing", "CML %", "22.7%", "", `plan 25.0% · <span class="down">−2.3 pts</span>`, "wide" + (sel ? " sel" : ""))}
+    ${fig("ads", "Spend", "$4,355", "", `<span class="down">+16.2%</span>`)}
+    ${fig("pricing", "Net revenue", "96,400", "SAR", `plan 104,000`)}</div></section>
+  <section class="blk"><div class="rowpair"><div><h3>Spend against CML %</h3>${dual()}</div>
+    <div class="figs tight">
+      ${fig("ads", "Spend", "$1,940", "", "", "", tags("TikTok only"))}${fig("ads", "Spend", "$2,415", "", "", "", tags("Meta only"))}
+      ${fig("pricing", "Net revenue", "402,300", "SAR", "", "", tags("This month"))}${fig("store", "Orders", "312", "", "", "", tags("Linen set"))}</div></div></section></article>`;
+const panel = () => `<aside class="panel"><h4>Number</h4>
+  <div><label>Figure</label><div class="select">${dot("pricing")}&nbsp;CML %</div></div>
+  <div><label>Dates</label><div class="seg sm"><button class="on">The report&rsquo;s</button><button>Its own</button></div></div>
+  <div><label>Only</label><div class="select"><span class="ph">All platforms · all products</span></div></div>
+  <div><label>Beside it</label><div class="seg sm"><button>Nothing</button><button>Period before</button><button class="on">Plan</button></div></div>
+  <div><label>Size</label><div class="seg sm"><button>Small</button><button class="on">Wide</button><button>Full row</button></div></div>
+  <p class="note">A number whose dates or filter differ from the report&rsquo;s says so on its tile, so a reader never adds up two different weeks.</p></aside>`;
+mount({
+  read: () => `<div class="fx-cols one">${report()}</div>`,
+  build: () => bar("Weekly money view") + `<div class="fx-cols">${report(true)}${panel()}</div>`,
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports, more freedom — B · A statement block</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<link rel="stylesheet" href="flex.css">
+</head>
+<body>
+<main class="fx" id="app"></main>
+<script src="flex.js"></script>
+<script>
+/* B · A statement block. One new kind of block: a small table you compose.
+   Rows are figures from any page; columns are what you compare them with
+   (plan, the period before, the change). The other blocks stay as they are. */
+const { head, bar, dot, picker, fig, mount } = FX;
+const stmt = () => `<div class="scrollx"><table class="stmt"><thead><tr><th></th><th>Dec 23 – 29</th><th>Plan</th><th>Against plan</th><th>Week before</th></tr></thead><tbody>
+  <tr><td>${dot("ads")} Ad spend</td><td>$4,355</td><td>$4,800</td><td>−9.3%</td><td class="q">$3,748</td></tr>
+  <tr><td>${dot("store")} Orders</td><td>780</td><td>840</td><td>−7.1%</td><td class="q">953</td></tr>
+  <tr><td>${dot("pricing")} Net revenue</td><td>96,400 SAR</td><td>104,000 SAR</td><td>−7.3%</td><td class="q">118,900 SAR</td></tr>
+  <tr><td>${dot("pricing")} COGS</td><td>38,100 SAR</td><td>40,600 SAR</td><td>−6.2%</td><td class="q">46,300 SAR</td></tr>
+  <tr><td>${dot("pricing")} CML</td><td>21,900 SAR</td><td>26,000 SAR</td><td>−15.8%</td><td class="q">31,400 SAR</td></tr>
+  <tr class="total"><td>${dot("pricing")} CML %</td><td>22.7%</td><td>25.0%</td><td>−2.3 pts</td><td class="q">26.4%</td></tr></tbody></table></div>`;
+const report = (sel) => `<article class="rp">${head()}
+  <section class="blk ${sel ? "sel" : ""}"><h3>The week in money <span class="chip outline">Statement</span></h3>${stmt()}</section>
+  <section class="blk"><h3>Key figures <span class="chip outline">Figures · ads only, as today</span></h3><div class="figs">
+    ${fig("ads", "Spend", "$4,355", "", `<span class="down">+16.2%</span> · $3,748`)}${fig("ads", "ROAS", "7.90×", "", `<span class="down">−31.6%</span> · 11.56×`)}${fig("ads", "Purchases", "780", "", `<span class="down">−18.2%</span> · 953`)}</div></section></article>`;
+const panel = () => `<aside class="panel"><h4>Statement</h4>
+  <div><label>Rows, in this order</label><div class="picked"><div>${dot("ads")}Ad spend<em>⋮⋮</em></div><div>${dot("store")}Orders<em>⋮⋮</em></div><div>${dot("pricing")}Net revenue<em>⋮⋮</em></div><div>${dot("pricing")}COGS<em>⋮⋮</em></div><div>${dot("pricing")}CML<em>⋮⋮</em></div><div>${dot("pricing")}CML %<em>⋮⋮</em></div></div></div>
+  <div><label>Columns</label><div style="display:grid;gap:8px"><span class="check on"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M5 12l5 5 9-10"/></svg></i>Plan</span><span class="check on"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M5 12l5 5 9-10"/></svg></i>Against plan</span><span class="check on"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M5 12l5 5 9-10"/></svg></i>Period before</span><span class="check"><i></i>Change on period before</span></div></div>
+  <div><label>Add a row</label>${picker(["Ads:Spend", "Store:Orders", "Pricing:Net revenue", "Pricing:COGS", "Pricing:CML", "Pricing:CML %"])}</div></aside>`;
+mount({
+  read: () => `<div class="fx-cols one">${report()}</div>`,
+  build: () => bar("Weekly money view") + `<div class="fx-cols">${report(true)}${panel()}</div>`,
+});
+</script>
+</body>
+</html>
