@@ -22,6 +22,7 @@ import type { PortfolioCampaignRow } from "@/db/queries/portfolio";
 import { isParentRow, portfolioBudgetTotals, portfolioTotals } from "@/components/portfolio/portfolio-totals";
 import { adSetPath, campaignPath } from "@/lib/campaign";
 import { EmptyState } from "@/components/ui/empty-state";
+import { InfoTip } from "@/components/ui/info-tip";
 import { TotalLabel } from "@/components/ui/total-label";
 import { cn } from "@/lib/utils";
 import { Chip } from "@/components/ui/chip";
@@ -367,7 +368,16 @@ export function PortfolioTable({
         case "cpc":
           return usd(totals.cpc);
         case "budget":
-          return usd(budgetTotals.budget);
+          return budgetTotals.mixed ? (
+            <span className="inline-flex items-center gap-1">
+              {DASH}
+              <InfoTip label="Why there is no Budget total">
+                Daily and lifetime budgets don’t add up to one total.
+              </InfoTip>
+            </span>
+          ) : (
+            usd(budgetTotals.budget)
+          );
         case "budgetUsed":
           return (
             <span className={bandClass(utilizationBand(budgetTotals.used))}>

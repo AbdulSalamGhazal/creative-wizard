@@ -61,11 +61,16 @@ export function portfolioTotals(rows: readonly PortfolioCampaignRow[]) {
  * set's figure is its campaign's, so it is left out; and Meta's `Broad (IG)`
  * and `Broad (FB)` rows share one ad-set budget (`budgetOwnerName`), both
  * carrying the owner's full figures, so the second row adds nothing.
+ *
+ * `mixed`: daily and lifetime amounts in one list have no sum ($500 a day plus
+ * $12,000 for a whole run), so there is no total to state.
  */
 export function portfolioBudgetTotals(rows: readonly PortfolioCampaignRow[]): {
   budget: number | null;
   used: number | null;
+  mixed: boolean;
 } {
+  const types = new Set<PortfolioCampaignRow["budgetType"]>();
   let budget: number | null = null;
   let spend = 0;
   let base = 0;
@@ -75,9 +80,16 @@ export function portfolioBudgetTotals(rows: readonly PortfolioCampaignRow[]): {
     const owner = isParentRow(r) ? r.parentId : JSON.stringify([r.parentId, r.adsetName]);
     if (counted.has(owner)) continue;
     counted.add(owner);
-    if (r.budget !== null && r.budget !== undefined) budget = (budget ?? 0) + r.budget;
-    spend += r.budgetSpend ?? 0;
-    base += r.budgetBase ?? 0;
+    if (r.budget !== null && r.budget !== undefined) {
+      budget = (budget ?? 0) + r.budget;
+      types.add(r.budgetType);
+    }
+    // Spend with no budget to compare it to says nothing about use.
+    if (r.budgetBase) {
+      spend += r.budgetSpend ?? 0;
+      base += r.budgetBase;
+    }
   }
-  return { budget, used: base > 0 ? spend / base : null };
+  const mixed = types.size > 1;
+  return { budget: mixed ? null : budget, used: base > 0 ? spend / base : null, mixed };
 }

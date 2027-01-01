@@ -160,6 +160,9 @@
   - **The lists' Budget and Used footers count each budget ONCE**
     (`portfolioBudgetTotals`): a CBO ad set is left out, and Meta's IG and FB
     rows of one ad set count as one owner (2027-01-01: they counted twice).
+    A list mixing daily and lifetime budgets has no Budget total: "—" and an
+    ⓘ saying why (user decision). Used is a share, so it stays, over the
+    rows that have a budget to compare with.
   - **Both lists say CBO / ABO (2027-01-01)** — the "Budget level" column, on
     by default, in the platforms' words (`BUDGET_LEVEL_SHORT`): CBO = on the
     campaign, ABO = on each ad set, "Setup needed" until the setup is
