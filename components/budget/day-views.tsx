@@ -7,6 +7,7 @@ import { ChartHeader, ChartShell, ExpandButton, plotClass } from "@/components/c
 import { CHART_CURSOR, ChartTooltip } from "@/components/charts/chart-tooltip";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { useTableSort } from "@/components/ui/use-table-sort";
 import { panelClass } from "@/components/ui/panel";
 import { PACING_COLOR } from "@/lib/palette";
 import { int, monthDay, roas as fmtRoas, signedPct } from "@/lib/format";
@@ -453,6 +454,7 @@ export function DayTable({
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grid, csvName, costOn]);
+  const sorting = useTableSort("date", "asc");
   const keys = columns.filter((c) => !c.pinned).map((c) => c.key);
   const cols = useTableColumns({
     tableKey: TABLE_KEYS.BUDGET_DAILY,
@@ -473,8 +475,7 @@ export function DayTable({
       {...cols.tableProps}
       rows={grid}
       rowKey={(c) => c.date}
-      sort="date"
-      dir="asc"
+      {...sorting}
       showTotals
       onRowClick={(c) => onPick(c.date)}
       rowClassName={(c) => cn("cursor-pointer", c.date === day && "bg-surface-2/60")}

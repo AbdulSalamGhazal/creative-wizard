@@ -3,6 +3,7 @@
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { useTableSort } from "@/components/ui/use-table-sort";
 import { int, sar } from "@/lib/format";
 import { CARD_TITLE } from "@/components/budget/budget-shared";
 import { monthLabel } from "@/lib/budget";
@@ -255,6 +256,7 @@ export function CostsTable({
       render: (c) => <span onClick={(e) => e.stopPropagation()}>{menu(c)}</span>,
     });
   }
+  const sorting = useTableSort("days", "desc");
   const cols = useTableColumns({
     tableKey: TABLE_KEYS.BUDGET_COSTS,
     hideable: columns.filter((c) => !c.pinned && !c.lockedVisible).map((c) => c.key),
@@ -268,8 +270,7 @@ export function CostsTable({
       {...cols.tableProps}
       rows={rows}
       rowKey={(c) => c.id}
-      sort="days"
-      dir="desc"
+      {...sorting}
       showTotals
       onRowClick={onEdit ? (c) => live(c) && onEdit(c) : undefined}
       rowClassName={(c) => (onEdit && live(c) ? "cursor-pointer" : "")}
@@ -345,6 +346,7 @@ export function MonthsTable({
       total: () => <Signed value={exact(rows.reduce((s, r) => s + r.difference, 0))} fmt={fmt} />,
     },
   ];
+  const sorting = useTableSort("month", "desc");
   const keys = columns.filter((c) => !c.pinned).map((c) => c.key);
   const cols = useTableColumns({ tableKey: TABLE_KEYS.BUDGET_COST_MONTHS, hideable: keys, defaults: keys });
   return (
@@ -354,8 +356,7 @@ export function MonthsTable({
       {...cols.tableProps}
       rows={rows}
       rowKey={(r) => r.month}
-      sort="month"
-      dir="desc"
+      {...sorting}
       showTotals
       minWidthClass="min-w-[760px]"
       csvFileName="extra-costs-by-month"

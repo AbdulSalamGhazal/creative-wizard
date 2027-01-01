@@ -55,3 +55,29 @@ export function portfolioTotals(rows: readonly PortfolioCampaignRow[]) {
     cvr: t.lpvReported !== null && t.lpvReported > 0 ? t.lpvOrders / t.lpvReported : null,
   };
 }
+
+/**
+ * The Budget and Used footers: component sums, each budget ONCE. A CBO ad
+ * set's figure is its campaign's, so it is left out; and Meta's `Broad (IG)`
+ * and `Broad (FB)` rows share one ad-set budget (`budgetOwnerName`), both
+ * carrying the owner's full figures, so the second row adds nothing.
+ */
+export function portfolioBudgetTotals(rows: readonly PortfolioCampaignRow[]): {
+  budget: number | null;
+  used: number | null;
+} {
+  let budget: number | null = null;
+  let spend = 0;
+  let base = 0;
+  const counted = new Set<string>();
+  for (const r of rows) {
+    if (r.budgetShared) continue;
+    const owner = isParentRow(r) ? r.parentId : JSON.stringify([r.parentId, r.adsetName]);
+    if (counted.has(owner)) continue;
+    counted.add(owner);
+    if (r.budget !== null && r.budget !== undefined) budget = (budget ?? 0) + r.budget;
+    spend += r.budgetSpend ?? 0;
+    base += r.budgetBase ?? 0;
+  }
+  return { budget, used: base > 0 ? spend / base : null };
+}

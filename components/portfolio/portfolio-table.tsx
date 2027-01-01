@@ -19,7 +19,7 @@ import {
   type PortfolioLevel,
 } from "@/components/portfolio/portfolio-columns";
 import type { PortfolioCampaignRow } from "@/db/queries/portfolio";
-import { isParentRow, portfolioTotals } from "@/components/portfolio/portfolio-totals";
+import { isParentRow, portfolioBudgetTotals, portfolioTotals } from "@/components/portfolio/portfolio-totals";
 import { adSetPath, campaignPath } from "@/lib/campaign";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
@@ -163,22 +163,7 @@ export function PortfolioTable({
   // Weighted totals from the visible rows.
   const totals = useMemo(() => portfolioTotals(rows), [rows]);
 
-  // Budget totals (2026-12): component sums over the rows that own their
-  // budget — a CBO ad set's figure is its campaign's, so it is left out
-  // rather than counted once per ad set. Daily-vs-lifetime figures add as
-  // stated (spend ÷ budget over what each row compares).
-  const budgetTotals = useMemo(() => {
-    let budget: number | null = null;
-    let spend = 0;
-    let base = 0;
-    for (const r of rows) {
-      if (r.budgetShared) continue;
-      if (r.budget !== null && r.budget !== undefined) budget = (budget ?? 0) + r.budget;
-      spend += r.budgetSpend ?? 0;
-      base += r.budgetBase ?? 0;
-    }
-    return { budget, used: base > 0 ? spend / base : null };
-  }, [rows]);
+  const budgetTotals = useMemo(() => portfolioBudgetTotals(rows), [rows]);
 
   const columns = useMemo<DataColumn<PortfolioCampaignRow>[]>(() => {
     const renderCell = (r: PortfolioCampaignRow, key: string): React.ReactNode => {

@@ -54,6 +54,15 @@
   (Store orders used it to say why a custom field didn't sort while the
   orders spanned several pages, R-078; since 2026-12-07 every Orders column
   sorts server-side, so the note is gone.)
+- **A `sortable` header must sort (2027-01-01).** `DataTable` draws the sort
+  button from `sortable`, but only `onSort` makes it work: six tables (the
+  pacing board, Daily, both Extra costs tables, Store insights' breakdown and
+  products) shipped dead headers. A table with no URL or comparator of its own
+  spreads `useTableSort(key, dir, scope?)`; `components/ui/table-sort.test.ts`
+  fails on a table that offers sorting without it.
+- **A table of subtotals and their lines sorts in groups** — `sortGrouped`
+  (`lib/group-sort.ts`): heads by the column, each head's lines under it. The
+  wrapper owns it and passes no `sortValue` (the pacing board's table).
 - **A SERVER-PAGINATED table sorts on the server, every column** — Store
   orders (2026-12-07, user request). A page-local sort passes for a global
   one, so its columns carry NO `sortValue` (DataTable would re-sort the page

@@ -183,6 +183,8 @@
   platform. ONE rule, `roasThroughOf`. The ROAS card prints the target so far
   AND the whole month's when they differ (2026-12-24): costs and special days
   make them two numbers, and Plan shows the second.
+  The board table's "Data through" says that real day too (2027-01-01: it
+  showed a finished month's last day), and "—" where nothing was uploaded.
   The aria anchor names the REAL last data day (`lastDataIn`): a month that
   is over is anchored to its end, but its words say "data through <day>",
   never "the last day of data" for a day nothing was uploaded. Never read the latest platform's day as "the" horizon for an

@@ -1844,14 +1844,15 @@ export function coveredThrough(
  * The last day an anchor's data really covers inside the range: `through`
  * (`coveredThrough`), or the raw upload day when that is earlier — a month
  * before today's counts as covered to its end (it is final) while its last
- * upload may stop days short. For the aria anchor's words, never for math.
+ * upload may stop days short. Null when nothing was ever uploaded: no day to
+ * name. For words and the "Data through" column, never for math.
  */
 export function lastDataIn(
   coverage: string | null | undefined,
   through: string | null,
 ): string | null {
-  if (through === null) return null;
-  return coverage && coverage < through ? coverage : through;
+  if (through === null || !coverage) return null;
+  return coverage < through ? coverage : through;
 }
 
 /**

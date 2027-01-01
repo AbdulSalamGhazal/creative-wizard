@@ -157,6 +157,9 @@
   Add campaign requires the setup, an older campaign without one is a gap —
   the Campaigns list's "Budget: Setup needed" filter + per-network bulk
   dialog close it, and an upload naming it is REFUSED (E070).
+  - **The lists' Budget and Used footers count each budget ONCE**
+    (`portfolioBudgetTotals`): a CBO ad set is left out, and Meta's IG and FB
+    rows of one ad set count as one owner (2027-01-01: they counted twice).
   - **Both lists say CBO / ABO (2027-01-01)** — the "Budget level" column, on
     by default, in the platforms' words (`BUDGET_LEVEL_SHORT`): CBO = on the
     campaign, ABO = on each ad set, "Setup needed" until the setup is

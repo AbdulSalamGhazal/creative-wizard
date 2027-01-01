@@ -6,9 +6,11 @@ import { Chip } from "@/components/ui/chip";
 import { Button } from "@/components/ui/button";
 import { PlatformLogo } from "@/components/platform/platform-logo";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { DataTable, type DataColumn } from "@/components/ui/data-table";
+import { compareSortValues, DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { useTableSort } from "@/components/ui/use-table-sort";
 import { TotalLabel } from "@/components/ui/total-label";
+import { sortGrouped } from "@/lib/group-sort";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { Sparkline } from "@/components/charts/sparkline";
 import { int, pct1, roas as fmtRoas, signedPct } from "@/lib/format";
@@ -713,6 +715,8 @@ interface BoardTableRow {
   bar: TrackerBar;
   /** The row's anchor — its platform's coverage; a group's latest. */
   through: string | null;
+  /** The last day really uploaded: what "Data through" says, never the math. */
+  lastData: string | null;
   /** An objective-grouped line with no plan row for this combo. */
   unplanned: boolean;
   /** Platform-reported results for exactly this row's spend. */
@@ -731,6 +735,7 @@ function rowsByPlatform(platforms: readonly RangePlatform[]): BoardTableRow[] {
       sortKey: p.key,
       bar: p,
       through: p.through,
+      lastData: p.lastData,
       // A platform with spend and no plan at all reads "—", never a $0 plan.
       unplanned: p.plan <= 0 && p.actual > 0,
       results: p.results,
@@ -744,6 +749,7 @@ function rowsByPlatform(platforms: readonly RangePlatform[]): BoardTableRow[] {
         sortKey: `${p.key}|${b.label}`,
         bar: b,
         through: b.through,
+        lastData: b.lastData,
         unplanned: false,
         results: b.results,
       });
@@ -768,14 +774,16 @@ function rowsByObjective(platforms: readonly RangePlatform[]): BoardTableRow[] {
   const throughBy = new Map(platforms.map((p) => [p.key, p.through]));
   const throughOf = (platform: string) => throughBy.get(platform) ?? null;
   const byPlatform = new Map(platforms.map((p) => [p.key, p]));
+  const lastDataOf = (platform: string) => byPlatform.get(platform)?.lastData ?? null;
   const comboOf = (platform: string, objective: string) =>
     byPlatform.get(platform)?.resultsByObjective[objective as keyof RangePlatform["resultsByObjective"]];
   groupTrackerByObjective(platforms).forEach((g, i) => {
     const order = String(i).padStart(2, "0");
-    const latest = g.rows.reduce<string | null>((acc, r) => {
-      const t = throughOf(r.platform);
-      return t !== null && (acc === null || t > acc) ? t : acc;
-    }, null);
+    const latestOf = (dayOf: (platform: string) => string | null) =>
+      g.rows.reduce<string | null>((acc, r) => {
+        const t = dayOf(r.platform);
+        return t !== null && (acc === null || t > acc) ? t : acc;
+      }, null);
     out.push({
       key: g.key,
       kind: "subtotal",
@@ -783,7 +791,8 @@ function rowsByObjective(platforms: readonly RangePlatform[]): BoardTableRow[] {
       label: g.label,
       sortKey: order,
       bar: g,
-      through: latest,
+      through: latestOf(throughOf),
+      lastData: latestOf(lastDataOf),
       // An objective nobody planned for reads "—" like its rows, not a $0 plan.
       unplanned: g.rows.every((r) => r.unplanned),
       // Its platforms' combos summed, then divided — never a mean of ROAS.
@@ -803,6 +812,7 @@ function rowsByObjective(platforms: readonly RangePlatform[]): BoardTableRow[] {
         sortKey: `${order}|${r.platform}|${r.unplanned ? 1 : 0}`,
         bar: r,
         through: throughOf(r.platform),
+        lastData: lastDataOf(r.platform),
         unplanned: r.unplanned,
         results:
           comboOf(r.platform, g.key)?.results ??
@@ -823,9 +833,9 @@ function rowsByObjective(platforms: readonly RangePlatform[]): BoardTableRow[] {
  * so both groupings foot to the same range.
  *
  * Default sort differs by grouping ON PURPOSE: by platform the table exists
- * to be ranked, so it opens Δ% desc; by objective the GROUPING is the reading
- * (an unplanned row has no Δ% and would sink out of its objective), so it
- * opens on the identity column, funnel order.
+ * to be ranked, so it opens Δ% desc; by objective the GROUPING is the reading,
+ * so it opens on the identity column, funnel order. Whatever the sort, a
+ * subtotal's lines stay under it (`sortGrouped`).
  */
 /** The board table's optional columns — offered, collapsed on a first visit. */
 const BOARD_DEFAULT_HIDDEN = ["value", "remaining", "used", "through"] as const;
@@ -1099,15 +1109,39 @@ function BoardTable({
         label: "Data through",
         align: "right",
         sortable: true,
-        sortValue: (r) => r.through,
-        csv: (r) => r.through,
+        sortValue: (r) => r.lastData,
+        csv: (r) => r.lastData,
         render: (r) => (
-          <span className="tabular-nums text-ink-2">{r.through ?? "—"}</span>
+          <span className="tabular-nums text-ink-2">{r.lastData ?? "—"}</span>
         ),
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, group, currency, from, to, toDisplay]);
+  // By platform: worst pace first — the ranking somebody opens it for.
+  // By objective: the groups themselves, in funnel order.
+  const byObjective = group === "objective";
+  const sorting = useTableSort(
+    byObjective ? "item" : "deviation",
+    byObjective ? "asc" : "desc",
+    group,
+  );
+  // The WRAPPER sorts, so the lines stay under their subtotal on every column
+  // (a "Conversion" line names its platform only by where it sits); the
+  // columns go down without a `sortValue`, or DataTable would re-sort flat.
+  const sortedRows = useMemo(() => {
+    const value = columns.find((c) => c.key === sorting.sort)?.sortValue;
+    if (!value) return rows;
+    return sortGrouped(
+      rows,
+      (r) => r.kind === "subtotal",
+      (a, b) => compareSortValues(value(a), value(b), sorting.dir),
+    );
+  }, [rows, columns, sorting.sort, sorting.dir]);
+  const tableColumns = useMemo(
+    () => columns.map((c) => ({ ...c, sortValue: undefined })),
+    [columns],
+  );
   // The table's own columns control, remembered per user per brand. The key
   // is the Tracker's — stored, so renaming it would orphan every saved choice.
   const columnKeys = columns.filter((c) => !c.pinned).map((c) => c.key);
@@ -1121,15 +1155,11 @@ function BoardTable({
   return (
     <DataTable<BoardTableRow>
       heading={heading}
-      columns={columns}
+      columns={tableColumns}
       {...cols.tableProps}
-      rows={rows}
+      rows={sortedRows}
       rowKey={(r) => r.key}
-      // By platform: worst pace first — the ranking somebody opens it for.
-      // By objective: the groups themselves, or an unplanned row (no Δ%)
-      // sinks to the bottom and reads as another objective's money.
-      sort={group === "objective" ? "item" : "deviation"}
-      dir={group === "objective" ? "asc" : "desc"}
+      {...sorting}
       showTotals={rows.length > 0}
       minWidthClass="min-w-[1180px]"
       rowClassName={(r) =>

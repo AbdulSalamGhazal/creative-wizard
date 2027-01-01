@@ -29,6 +29,7 @@ import {
   clipThrough,
   comboSeriesKey,
   coveredThrough,
+  lastDataIn,
   expectedPlanPerDay,
   daysLeftAfter,
   isOffPace,
@@ -2080,6 +2081,12 @@ describe("buildRangeBoard", () => {
 });
 
 describe("coverage as a date — coveredThrough (W1-2/W1-4, 2026-10-23)", () => {
+  it("names the real last upload day, and none where nothing was uploaded", () => {
+    expect(lastDataIn("2026-09-10", "2026-09-30")).toBe("2026-09-10");
+    expect(lastDataIn("2026-10-15", "2026-09-30")).toBe("2026-09-30");
+    expect(lastDataIn(null, "2026-09-30")).toBeNull();
+  });
+
   const today = "2026-10-23";
   it("in today's month an anchor counts through its own last day", () => {
     expect(coveredThrough("2026-10-15", "2026-10-01", "2026-10-31", today)).toBe("2026-10-15");

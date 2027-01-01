@@ -10,6 +10,7 @@ import { ExplainSign } from "@/components/explain/explain";
 import { RowToggle } from "@/components/ui/row-split-toggle";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { useTableSort } from "@/components/ui/use-table-sort";
 import { TotalLabel } from "@/components/ui/total-label";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
@@ -720,6 +721,7 @@ const PRODUCT_DEFAULT_HIDDEN = ["salesShare", "lostUnits", "markdown"] as const;
 function ProductsSection({ products }: { products: StoreInsightsProducts }) {
   const { rows, total, ordersWithoutProducts } = products;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const sorting = useTableSort("units", "desc");
 
   const columns = useMemo((): DataColumn<StoreInsightsProduct>[] => {
     // A product opens to its SKUs when it has more than one; a SKU that no
@@ -845,8 +847,7 @@ function ProductsSection({ products }: { products: StoreInsightsProducts }) {
         rows={rows}
         rowKey={(r) => r.key}
         subRows={(r) => (open.has(r.key) ? r.skus : undefined)}
-        sort="units"
-        dir="desc"
+        {...sorting}
         showTotals={rows.length > 0}
         minWidthClass="min-w-[560px]"
         empty={

@@ -36,6 +36,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
+import { useTableSort } from "@/components/ui/use-table-sort";
 import { TotalLabel } from "@/components/ui/total-label";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { cn } from "@/lib/utils";
@@ -306,6 +307,7 @@ export function StoreInsightsView({
   }, [folded, dimension, totals.orders, totals.revenue]);
   const foldedRow = folded.find((r) => r.value === OTHER_VALUE);
 
+  const sorting = useTableSort("orders", "desc");
   const columns = useMemo((): DataColumn<AnalyzerRow>[] => {
     if (!dimension) return [];
     /**
@@ -970,8 +972,7 @@ export function StoreInsightsView({
               {...cols.tableProps}
               rows={rows}
               rowKey={(r) => r.value ?? "__blank__"}
-              sort="orders"
-              dir="desc"
+              {...sorting}
               showTotals={!empty}
               minWidthClass="min-w-[720px]"
               // The ONE EmptyState (R-059); the page-level state carries the

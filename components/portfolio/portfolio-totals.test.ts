@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PortfolioCampaignRow } from "@/db/queries/portfolio";
-import { portfolioTotals } from "@/components/portfolio/portfolio-totals";
+import { portfolioBudgetTotals, portfolioTotals } from "@/components/portfolio/portfolio-totals";
 
 /** Only the fields the footer reads; the rest of a row never reaches it. */
 const row = (over: Partial<PortfolioCampaignRow>): PortfolioCampaignRow =>
@@ -42,5 +42,27 @@ describe("the Campaigns list footer", () => {
     expect(t.cvr).toBeNull();
     expect(t.voc).toBeNull();
     expect(t.lpvReported).toBeNull();
+  });
+});
+
+describe("the Budget footer", () => {
+  const owned = { budget: 100, budgetSpend: 80, budgetBase: 100, budgetShared: false };
+  const ig = row({ parentId: "p1", adsetName: "Broad", ...owned });
+  const fb = row({ parentId: "p1", adsetName: "Broad", ...owned });
+
+  it("counts a Meta ad set's budget once across Instagram and Facebook", () => {
+    const other = row({ parentId: "p1", adsetName: "Lookalike", ...owned, budgetSpend: 20 });
+    const t = portfolioBudgetTotals([ig, fb, other]);
+    expect(t.budget).toBe(200);
+    expect(t.used).toBeCloseTo(100 / 200); // not (80 + 80 + 20) / 300
+  });
+
+  it("the same ad-set name under another campaign is another budget", () => {
+    expect(portfolioBudgetTotals([ig, row({ ...ig, parentId: "p2" })]).budget).toBe(200);
+  });
+
+  it("leaves a CBO ad set out, and has no total when nothing owns a budget", () => {
+    const t = portfolioBudgetTotals([row({ ...ig, budgetShared: true })]);
+    expect(t).toEqual({ budget: null, used: null });
   });
 });
