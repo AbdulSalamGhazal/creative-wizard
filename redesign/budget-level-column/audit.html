@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Column audit: every table</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<style>
+  body::before { display: none; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 24px 24px 60px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  h2 { font-size: 18px; font-weight: 800; margin-bottom: 10px; }
+  .lead { color: var(--ink-2); margin-top: 6px; max-width: 980px; }
+  .box { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 20px 22px; margin: 20px 0; min-width: 0; }
+  .box ol { margin: 0; padding-left: 20px; display: grid; gap: 10px; max-width: 1040px; } .box li span { color: var(--ink-2); }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; min-width: 1060px; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 11px 12px; border-top: 1px solid var(--line); }
+  thead th { border-top: 0; font-weight: 700; }
+  tr.mod td { font-weight: 800; font-size: 15px; padding-top: 20px; }
+  td.n { text-align: left; color: var(--ink-2); font-variant-numeric: tabular-nums; width: 36px; }
+  td.p { width: 220px; } td.p b { display: block; } td.p code { font-size: 12px; color: var(--ink-2); }
+  td ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; }
+  .sub { color: var(--ink-2); font-size: 12.5px; margin-top: 6px; }
+  .none { color: var(--ink-2); }
+  @media (max-width: 760px) {
+    .wrap { padding: 16px 12px 40px; } .box { padding: 14px; }
+    table, tbody, tr, td { display: block; width: auto; min-width: 0; } thead { display: none; }
+    tr { border-top: 1px solid var(--line); padding: 12px 0; } tr.mod { border: 0; padding: 0; }
+    #f { flex-wrap: wrap; } td, td.p, td.n { border: 0; text-align: left; padding: 3px 0; width: auto; } td.nil { display: none; }
+    td[data-l]::before { content: attr(data-l); display: block; font-weight: 700; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Column audit: every table</h1>
+  <p class="lead">The rule we agreed: a table offers every field it already loads, hidden until ticked, and never loads more just to fill a column. Read from the code; nothing was changed. Pick by number. <a class="go" href="index.html">Back to the CBO / ABO mockups</a></p>
+  <section class="box" id="sum"></section>
+  <section class="box">
+    <div class="ctl"><span class="seg" id="f"><button data-v="all">All tables</button><button data-v="gap">Missing columns</button><button data-v="fix">Other problems</button><button data-v="ok">Nothing found</button></span></div>
+    <div class="scroll"><table><thead><tr><th></th><th>Table</th><th>Already loaded, not offered</th><th>One more field to read</th><th>Other problems</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+</div>
+<script src="audit-ads.js"></script>
+<script src="audit-rest.js"></script>
+<script>
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const has = (a) => !!(a && a.length), A = window.AUDIT;
+A.forEach((t, i) => { t.n = i + 1; });
+const num = (key) => A.find((t) => t.key === key).n;
+const gap = (t) => has(t.ready) || has(t.easy), ok = (t) => !gap(t) && !has(t.fix);
+const list = (a, label) => has(a) ? `<td data-l="${label}"><ul>${a.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></td>` : `<td class="nil none">—</td>`;
+let show = new URLSearchParams(location.search).get("show") || "all";
+function paint() {
+  document.querySelectorAll("#f button").forEach((b) => b.classList.toggle("on", b.dataset.v === show));
+  const keep = A.filter((t) => show === "all" || (show === "gap" ? gap(t) : show === "fix" ? has(t.fix) : ok(t)));
+  let mod = "", h = "";
+  for (const t of keep) {
+    if (t.mod !== mod) { mod = t.mod; h += `<tr class="mod"><td colspan="5">${esc(mod)}</td></tr>`; }
+    h += `<tr><td class="n">${t.n}</td><td class="p"><b>${esc(t.page)}</b><code title="${esc(t.file)}">${esc(t.key)}</code>${t.note ? `<div class="sub">${esc(t.note)}</div>` : ""}${t.kept ? `<div class="sub">Left out on purpose: ${esc(t.kept)}</div>` : ""}</td>${list(t.ready, "Already loaded, not offered")}${list(t.easy, "One more field to read")}${list(t.fix, "Other problems")}</tr>`;
+  }
+  document.getElementById("rows").innerHTML = h;
+}
+document.getElementById("f").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { show = b.dataset.v; paint(); } });
+const c = (fn) => A.filter(fn).length;
+document.getElementById("sum").innerHTML = `<h2>${A.length} tables: ${c((t) => has(t.ready))} leave out something they already load, ${c((t) => has(t.fix))} have another problem, ${c(ok)} have nothing to report</h2><ol>${window.TOP.map((x) => `<li><b>${esc(x.t)}</b> <span>${esc(x.d)} ${x.k.map(num).sort((a, b) => a - b).map((n) => "#" + n).join(", ")}</span></li>`).join("")}</ol>`;
+paint();
+</script>
+</body>
+</html>

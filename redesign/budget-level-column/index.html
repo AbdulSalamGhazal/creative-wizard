@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBO / ABO on the Campaigns table — three approaches</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<style>
+  body::before { display: none; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 24px 24px 60px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  .lead { color: var(--ink-2); margin-top: 6px; max-width: 980px; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 22px; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .ap, .qs { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 20px 22px; min-width: 0; margin-bottom: 20px; }
+  .ap h2, .qs h2 { font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .ap h2 .btn { margin-left: auto; }
+  .ap > p { color: var(--ink-2); margin: 8px 0 14px; max-width: 980px; }
+  .shots { display: grid; grid-template-columns: minmax(0, 1fr) 375px; gap: 20px; align-items: start; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); } .shot iframe { border: 0; display: block; transform-origin: 0 0; }
+  .shot.desk { height: 740px; } .shot.desk iframe { width: 1340px; } .shot.phone { width: 375px; max-width: 100%; height: 740px; } .shot.phone iframe { width: 375px; height: 740px; }
+  .cap { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+  .qs h2 { margin-bottom: 10px; } .qs ol, .qs ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; max-width: 1040px; } .qs li span { color: var(--ink-2); }
+  .cmp { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; } .cmp th, .cmp td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line); } .cmp thead th { border-top: 0; font-size: 14px; } .cmp th:first-child { color: var(--ink-2); font-weight: 700; width: 170px; }
+  .scroll { overflow-x: auto; }
+  @media (max-width: 1100px) { .shots { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 640px) { .wrap { padding: 16px 12px 40px; } .ap, .qs { padding: 14px; } .shot.phone { margin: 0 -14px; width: auto; max-width: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CBO / ABO on the Campaigns table</h1>
+  <p class="lead">Every campaign already stores where its budget lives: on the campaign (CBO) or on each ad set (ABO). Today only the campaign&rsquo;s own page shows it. Three ways to bring it to the list. Invented brand and numbers. The tinted column is what changes; the view switch, the Columns button and Filters work inside each mockup.</p>
+  <p class="lead">The other half of your request, the review of every table&rsquo;s columns, is here: <a class="go" href="audit.html">Column audit</a></p>
+  <div class="ctl">
+    <span class="seg" id="view"><button data-v="campaigns">Campaigns</button><button data-v="grouped">With ad sets</button><button data-v="adsets">Ad sets only</button></span>
+    <span class="seg" id="pop"><button data-v="">Table</button><button data-v="columns">Columns open</button><button data-v="filter">Filters open</button></span>
+    <span class="seg" id="th"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+  </div>
+
+  <section class="ap"><h2><span class="chip mod">A</span> Its own column: CBO or ABO <span class="chip green">recommended</span><a class="btn sm" data-open="a">Open full page</a></h2>
+    <p>A &ldquo;Budget level&rdquo; column beside Status, in the words the ad platforms use, on for everyone. Daily or lifetime is a second column you can tick. The Budget filter gains CBO and ABO next to &ldquo;Setup needed&rdquo;, and works on the Ad sets list too.</p>
+    <div class="shots"><div><div class="cap">Desktop</div><div class="shot desk"><iframe data-p="a" title="A desktop"></iframe></div></div><div><div class="cap">Phone · 375, scrolled to the new column</div><div class="shot phone"><iframe data-p="a" title="A phone"></iframe></div></div></div></section>
+
+  <section class="ap"><h2><span class="chip mod">B</span> One setup column, off until you tick it<a class="btn sm" data-open="b">Open full page</a></h2>
+    <p>A &ldquo;Budget setup&rdquo; column that says it all in one cell, &ldquo;Campaign · Daily&rdquo;, in the same words the campaign page prints today. It sits with Budget and Used and is hidden like them, so the table looks exactly as now until you open it. No filter change. <span class="seg sm" id="on"><button data-v="1">After ticking it</button><button data-v="0">As it ships</button></span></p>
+    <div class="shots"><div><div class="cap">Desktop</div><div class="shot desk"><iframe data-p="b" title="B desktop"></iframe></div></div><div><div class="cap">Phone · 375, scrolled to the new column</div><div class="shot phone"><iframe data-p="b" title="B phone"></iframe></div></div></div></section>
+
+  <section class="ap"><h2><span class="chip mod">C</span> No new column: the money shows where it lives<a class="btn sm" data-open="c">Open full page</a></h2>
+    <p>The Budget column you can already tick is rewritten and turned on with Used. A campaign budget prints on the campaign; ad set budgets print on the ad sets, and the campaign says &ldquo;2 budgets&rdquo; before their sum. It reads best under &ldquo;With ad sets&rdquo;. The words CBO and ABO appear only on hover.</p>
+    <div class="shots"><div><div class="cap">Desktop</div><div class="shot desk"><iframe data-p="c" title="C desktop"></iframe></div></div><div><div class="cap">Phone · 375, scrolled to the changed column</div><div class="shot phone"><iframe data-p="c" title="C phone"></iframe></div></div></div></section>
+
+  <section class="qs"><h2>Side by side</h2><div class="scroll"><table class="cmp">
+    <thead><tr><th></th><th>A · Its own column</th><th>B · One hidden setup column</th><th>C · The Budget column says it</th></tr></thead><tbody>
+    <tr><th>Column and words</th><td>Budget level: CBO, ABO</td><td>Budget setup: Campaign · Daily, Ad set · Lifetime · ends 2027-01-31</td><td>Budget: $240 a day, 2 budgets: $105 a day, $1,500 by Jan 15</td></tr>
+    <tr><th>Seen without a click</th><td>Yes</td><td>No, one tick once</td><td>Yes, with the amount</td></tr>
+    <tr><th>Daily or lifetime</th><td>Its own column, hidden</td><td>In the same cell</td><td>In the same cell</td></tr>
+    <tr><th>Sort and filter by it</th><td>Both</td><td>Sort only</td><td>Filter; sorting is by amount</td></tr>
+    <tr><th>No setup yet</th><td>&ldquo;Setup needed&rdquo; in the column</td><td>The same, once ticked</td><td>The same</td></tr>
+    <tr><th>Google</th><td>Always CBO</td><td>Always Campaign</td><td>Always on the campaign</td></tr>
+    <tr><th>Ad sets under a campaign</th><td>Blank; the campaign above says it</td><td>Repeated, lighter when the budget is the campaign&rsquo;s</td><td>Their own amount, or &ldquo;on the campaign&rdquo;</td></tr>
+    <tr><th>Total row</th><td>Blank</td><td>Blank; Budget keeps today's sum</td><td>Daily budgets only, $395 a day. Today daily and lifetime are added together</td></tr>
+    <tr><th>Saved views</th><td>The new column appears in them</td><td>Unchanged</td><td>Budget and Used appear in them</td></tr>
+    <tr><th>Cost to load</th><td>None: the list already reads it</td><td>None for the column</td><td>The budget amounts are read on every visit, not only when ticked</td></tr>
+    <tr><th>Work to build</th><td>Small</td><td>Smallest</td><td>Medium</td></tr>
+    </tbody></table></div></section>
+
+  <section class="qs"><h2>Recommendation: A</h2><ul>
+    <li><b>You looked for CBO / ABO and could not find it.</b> <span>A answers in those words, without a click, and lets you list only the CBO campaigns.</span></li>
+    <li><b>Nothing extra is read.</b> <span>The setup is already loaded with the list, so showing it costs nothing.</span></li>
+    <li><b>The amount stays one tick away.</b> <span>Budget and Used are in the same column list, and C&rsquo;s clearer cell can be added to them later.</span></li>
+  </ul></section>
+
+  <section class="qs"><h2>If you pick A, two things to confirm</h2><ol>
+    <li><b>On for everyone, including in saved views.</b> <span>The house rule is that a new column on this table starts hidden, so saved views never change. A breaks it on purpose for this one column. Recommended: accept that; anyone can untick it.</span></li>
+    <li><b>Google shows CBO.</b> <span>Google has no such word, but its budget always sits on the campaign. Recommended: show CBO, so the filter finds every campaign budget in one pick.</span></li>
+  </ol></section>
+</div>
+<script>
+const q0 = new URLSearchParams(location.search);
+const pick = { view: q0.get("view") || "campaigns", pop: q0.get("pop") || "", on: "1", th: document.documentElement.dataset.theme === "dark" ? "dark" : "light" };
+const url = (p, frame) => `${p}.html?view=${pick.view}&pop=${pick.pop}&theme=${pick.th}${p === "b" ? `&on=${pick.on}` : ""}${frame ? "&frame=1" : ""}`;
+function fit() { document.querySelectorAll(".shot.desk").forEach((s) => { const k = s.clientWidth / 1340, f = s.firstElementChild; f.style.transform = `scale(${k})`; f.style.height = (s.clientHeight / k) + "px"; }); }
+function paint(only) {
+  document.documentElement.dataset.theme = pick.th;
+  for (const id of Object.keys(pick)) document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle("on", b.dataset.v === pick[id]));
+  document.querySelectorAll("iframe").forEach((f) => { if (only && f.dataset.p !== only) return; f.src = url(f.dataset.p, true) + (f.parentElement.classList.contains("phone") || f.dataset.p === "b" ? "&scroll=1" : ""); });
+  document.querySelectorAll("[data-open]").forEach((a) => { a.href = url(a.dataset.open); });
+  fit();
+}
+for (const id of Object.keys(pick)) document.getElementById(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { pick[id] = b.dataset.v; paint(id === "on" ? "b" : undefined); } });
+addEventListener("resize", fit); paint();
+</script>
+</body>
+</html>

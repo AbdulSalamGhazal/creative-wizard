@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBO / ABO on Campaigns — B · One hidden setup column</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css"><link rel="stylesheet" href="bl.css">
+<script src="../approach-c/c.js"></script>
+</head>
+<body>
+<main class="bl" id="app"></main>
+<script src="bl.js"></script>
+<script>
+/* B · One column for the whole setup, in the words the campaign page already
+   prints, offered hidden beside Budget and Used. The filter stays as it is.
+   ?on=1 draws it opened (the three budget columns ticked). */
+const on = new URLSearchParams(location.search).get("on") === "1";
+const setup = { key: "setup", label: "Budget setup", fresh: "new", off: !on,
+  cell: (r, x) => !r.c.level ? BL.needed() : `<span class="${r.kind === "adset" && r.shared ? "q" : ""}">${r.c.level === "campaign" ? "Campaign" : "Ad set"} · ${r.c.type === "daily" ? "Daily" : "Lifetime"}${r.c.end && !x.kid ? `<span class="q2"> · ends ${r.c.end}</span>` : ""}</span>` };
+BL.mount({
+  cols: (l) => BL.after(l, "created", setup).map((c) => on && (c.key === "budget" || c.key === "used") ? { ...c, off: false } : c),
+  filter: [["needed", "Setup needed"], ["set", "Set up"]],
+  test: (r, v) => v === "needed" ? !r.c.level : !!r.c.level,
+});
+</script>
+</body>
+</html>

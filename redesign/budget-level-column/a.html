@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBO / ABO on Campaigns — A · Its own column</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css"><link rel="stylesheet" href="bl.css">
+<script src="../approach-c/c.js"></script>
+</head>
+<body>
+<main class="bl" id="app"></main>
+<script src="bl.js"></script>
+<script>
+/* A · Its own column, in the platforms' own words, shown to everyone. Daily or
+   lifetime is a second column, offered hidden. The Budget filter learns the two words. */
+const LONG = { campaign: "Campaign budget (CBO): one budget, shared by its ad sets", adset: "Ad set budgets (ABO): each ad set has its own" };
+const level = { key: "level", label: "Budget level", fresh: "new · on", info: "CBO: one budget on the campaign, shared by its ad sets. ABO: each ad set has its own.",
+  // Under its campaign the row above already says it.
+  cell: (r, x) => x.kid ? "" : !r.c.level ? BL.needed() : `<span class="chip ${r.c.level === "campaign" ? "mod" : "outline"}" title="${LONG[r.c.level]}">${r.c.level === "campaign" ? "CBO" : "ABO"}</span>` };
+const type = { key: "type", label: "Budget type", fresh: "new", off: true,
+  cell: (r, x) => x.kid || !r.c.type ? (x.kid ? "" : "—") : r.c.type === "daily" ? "Daily" : `Lifetime <span class="q2">· ends ${r.c.end}</span>` };
+BL.mount({
+  cols: (l) => BL.after(BL.after(l, "status", level), "created", type),
+  filter: [["campaign", "CBO"], ["adset", "ABO"], ["needed", "Setup needed"]], filterFresh: true, filterOnAdSets: true,
+  test: (r, v) => v === "needed" ? !r.c.level : r.c.level === v,
+});
+</script>
+</body>
+</html>

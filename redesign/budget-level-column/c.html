@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBO / ABO on Campaigns — C · The Budget column says it</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css"><link rel="stylesheet" href="bl.css">
+<script src="../approach-c/c.js"></script>
+</head>
+<body>
+<main class="bl" id="app"></main>
+<script src="bl.js"></script>
+<script>
+/* C · No new column. The money sits on the row that holds it: on the campaign
+   (CBO) or on its ad sets (ABO). Budget and Used move on by default. */
+const unit = (c) => c.type === "daily" ? `<span class="q"> a day</span>` : `<span class="q"> by ${c.end.slice(5) === "01-31" ? "Jan 31" : "Jan 15"}</span>`;
+const cell = (r, x) => {
+  const c = r.c;
+  if (!c.level) return x.kid ? "—" : BL.needed();
+  if (r.kind === "adset") return r.shared
+    ? `<span class="q2" title="One budget on the campaign, shared by its ad sets (CBO)">${x.kid ? "on the campaign" : `${r.budget == null ? "" : BL.usd0(r.budget)}${unit(c)}, shared`}</span>`
+    : `<b title="This ad set's own budget (ABO)">${BL.usd0(r.budget)}</b>${unit(c)}`;
+  if (c.level === "adset") return `<span class="q2" title="Each ad set has its own budget (ABO)">${r.owners} budgets: </span><span>${BL.usd0(r.budget)}</span>${unit(c)}`;
+  return r.budget == null ? `<span class="q2" title="On the campaign (CBO); the first upload records the amount">not recorded yet</span>` : `<b title="One budget on the campaign, shared by its ad sets (CBO)">${BL.usd0(r.budget)}</b>${unit(c)}`;
+};
+// A daily and a lifetime budget never add up: the total is the daily ones, each once.
+const daily = (top) => { const seen = new Set(top.map((r) => r.c)); return BL.ROWS.campaign.filter((r) => seen.has(r.c) && r.c.type === "daily"); };
+BL.mount({
+  cols: (l) => {
+    const budget = { key: "budget", label: "Budget", n: true, fresh: "changed · on", cell, total: (t, top) => { const d = daily(top); return d.length ? `<span title="Daily budgets only; lifetime ones are left out">${BL.usd0(BL.sumBudget(d).budget)}</span><span class="q"> a day</span>` : ""; }, info: "The amount sits where the budget lives: on the campaign, or on its ad sets." };
+    const used = { key: "used", label: "Used", n: true, fresh: "now on", cell: (r, x) => x.kid && r.shared ? "" : BL.usedCell(r), total: (t, top) => daily(top).length ? BL.usedTotal(daily(top)) : "" };
+    return BL.after(l.filter((c) => c.key !== "budget" && c.key !== "used"), "cr", budget, used);
+  },
+  filter: [["campaign", "On the campaign"], ["adset", "On the ad sets"], ["needed", "Setup needed"]], filterFresh: true, filterOnAdSets: true,
+  test: (r, v) => v === "needed" ? !r.c.level : r.c.level === v,
+});
+</script>
+</body>
+</html>

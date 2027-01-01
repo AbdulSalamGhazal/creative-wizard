@@ -1,0 +1,42 @@
+/* CBO / ABO on the Campaigns table: three mockups. Looks come from approach-c/c.css. */
+body::before { display: none; }
+.bl { max-width: 1500px; margin: 0 auto; padding: 20px var(--gutter, 24px) 80px; }
+.bl h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+.bl .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; } .bl .top h1 { margin-right: auto; }
+.bl .fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; position: relative; }
+.bl .search { height: 36px; min-width: 200px; }
+.bl .tbl td { height: 46px; } .bl .tbl td.n, .bl .tbl th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.bl .tbl th.n { text-align: right; }
+.bl .tbl .pin b { font-weight: 700; } .bl .tbl td.pin { min-width: 220px; }
+.bl .tbl .nm { display: inline-block; vertical-align: bottom; }
+.bl tr.kid td { background: var(--card-2); height: 42px; } .bl tr.kid td.pin { background: var(--card-2); padding-left: 30px; } .bl tr.kid .nm { font-weight: 600; }
+.bl .new { background: color-mix(in srgb, var(--module) 5%, var(--card)); }
+.bl th.new { color: var(--ink); background: color-mix(in srgb, var(--module) 9%, var(--card)); }
+.bl tr.kid td.new { background: color-mix(in srgb, var(--module) 7%, var(--card-2)); }
+.bl .q { color: var(--ink-2); font-weight: 500; } .bl .q2 { color: var(--ink-2); }
+.bl .sdot { display: inline-flex; align-items: center; gap: 7px; } .bl .sdot i { width: 8px; height: 8px; border-radius: 99px; background: var(--good); } .bl .sdot.off i { background: var(--ink-3); } .bl .sdot.off { color: var(--ink-2); }
+.bl .low { color: color-mix(in srgb, var(--behind) 62%, var(--ink)); font-weight: 700; } .bl .cap { color: color-mix(in srgb, var(--ahead) 85%, var(--ink)); font-weight: 700; }
+.bl .frame { position: relative; }
+.bl .colbtn { position: absolute; right: 14px; top: 5px; z-index: 8; width: 30px; height: 30px; border-radius: 10px; border: 0; background: var(--card); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; box-shadow: 0 0 0 4px var(--card); }
+.bl .colbtn.on { background: var(--card-3); color: var(--ink); }
+.bl .colpop { position: absolute; right: 10px; top: 40px; z-index: 20; width: 270px; padding: 0; overflow: hidden; }
+.bl .colpop header { padding: 10px 14px; border-bottom: 1px solid var(--line); } .bl .colpop header small { display: block; color: var(--ink-2); font-size: 12px; }
+.bl .colpop .list { max-height: 350px; overflow: auto; padding: 4px 6px; }
+.bl .colpop .it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; font-size: 13px; font-weight: 600; width: 100%; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.bl .colpop .it:hover { background: var(--card-2); } .bl .colpop .it.off { color: var(--ink-2); } .bl .colpop .it.hl { background: var(--module-soft-2); }
+.bl .colpop .it .check i { width: 17px; height: 17px; border-radius: 6px; } .bl .colpop .it > svg { color: var(--ink-3); flex: none; } .bl .colpop .it small { margin-left: auto; color: var(--ink-2); font-size: 11.5px; }
+.bl .colpop footer { border-top: 1px solid var(--line); padding: 8px 14px; font-size: 12.5px; text-align: right; color: var(--ink-2); font-weight: 700; }
+.bl .fpop { position: absolute; left: 0; top: 100%; margin-top: 6px; z-index: 30; width: min(520px, calc(100vw - 40px)); padding: 14px 16px; display: grid; gap: 12px; }
+.bl .fpop h4 { font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; } .bl .fpop .pill { height: 32px; } .bl .fpop .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.bl .fpop .mark { background: var(--module-soft); border-radius: 14px; padding: 10px; margin: -4px -6px; }
+.bl .empty { padding: 40px; text-align: center; color: var(--ink-2); font-weight: 600; }
+.bl .tipbox { margin-top: 14px; }
+.bl th .i { color: var(--ink-3); display: inline-flex; margin-left: 4px; vertical-align: -2px; }
+.bl .legend { display: grid; gap: 6px; margin-top: 14px; font-size: 13px; color: var(--ink-2); max-width: 980px; } .bl .legend b { color: var(--ink); }
+@media (max-width: 640px) {
+  .bl { padding: 14px 12px 60px; }
+  .bl .tbl td.pin { min-width: 0; } .bl .tbl .nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bl .tbl th, .bl .tbl td { padding: 0 9px; } .bl .tbl-wrap { margin: 0 4px; } .bl tr.kid td.pin { padding-left: 18px; }
+  .bl .seg button { padding: 0 9px; } .bl .card.flush > .card-head { padding: 14px 14px 0; }
+  .bl .colpop .list { max-height: 300px; } .bl .search { min-width: 100%; }
+}
