@@ -1,3 +1,4 @@
+import { BUDGET_LEVEL_MEANING } from "@/lib/campaign-budget";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 
 /**
@@ -25,6 +26,8 @@ export interface CampaignColumnMeta {
   /** The identity column: pinned, never hidden or reordered. */
   pinned?: boolean;
   defaultSortDir?: "asc" | "desc";
+  /** The header's ⓘ. */
+  info?: string;
   /**
    * Offered, hidden by default (2026-11). This table is URL-backed, so its
    * `hide` param carries the opt-in as `!key` (`SHOW_MARKER`): a URL or saved
@@ -44,6 +47,16 @@ export const CAMPAIGN_COLS_META: readonly CampaignColumnMeta[] = [
   { key: "parentCampaign", label: "Campaign", align: "left", sortable: true, defaultSortDir: "asc" },
   { key: "objective", label: "Objective", align: "left", sortable: true, defaultSortDir: "asc" },
   { key: "status", label: "Status", align: "left", sortable: true, defaultSortDir: "asc" },
+  // CBO / ABO (2027-01-01): on by default, so it also shows in saved views —
+  // the ONE exception to "a new column here starts hidden" (user decision).
+  {
+    key: "budgetLevel",
+    label: "Budget level",
+    align: "left",
+    sortable: true,
+    defaultSortDir: "asc",
+    info: `${BUDGET_LEVEL_MEANING.campaign} ${BUDGET_LEVEL_MEANING.adset}`,
+  },
   { key: "platforms", label: "Platform", align: "left", sortable: false },
   { key: "creatives", label: "Creatives", align: "right", sortable: true },
   { key: "spend", label: "Spend", align: "right", sortable: true },
@@ -67,6 +80,7 @@ export const CAMPAIGN_COLS_META: readonly CampaignColumnMeta[] = [
   { key: "cpc", label: METRIC_LABEL.cpc, align: "right", sortable: true, defaultHidden: true },
   { key: "firstDate", label: "First", align: "right", sortable: true, defaultHidden: true },
   { key: "createdAt", label: "Created", align: "right", sortable: true, defaultHidden: true },
+  { key: "budgetType", label: "Budget type", align: "left", sortable: true, defaultSortDir: "asc", defaultHidden: true },
   // ── Budget (2026-12): the latest recorded budget and how much of it the
   //    range used. Read only while one of them is shown (`attachBudgets`). ──
   { key: "budget", label: "Budget", align: "right", sortable: true, defaultHidden: true },
@@ -117,6 +131,8 @@ const NON_NUMERIC = new Set([
   "parentCampaign",
   "objective",
   "status",
+  "budgetLevel",
+  "budgetType",
   "platforms",
   "adSets",
   "createdAt",

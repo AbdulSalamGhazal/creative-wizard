@@ -205,7 +205,7 @@ export default async function CampaignsPage({
   const canEditBudget = can(user, "campaign.edit");
   const neededByNetwork = AD_NETWORKS.map((n) => ({
     network: n,
-    ids: campaigns.filter((c) => c.network === n && !c.budgetSetUp).map((c) => c.campaignId),
+    ids: campaigns.filter((c) => c.network === n && c.budgetLevel === null).map((c) => c.campaignId),
   })).filter((g) => g.ids.length > 0);
   const hasData = await brandHasAdData();
   const table = (

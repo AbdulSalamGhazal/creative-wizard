@@ -54,7 +54,7 @@ const PAGES = {
   },
   campaigns: {
     file: "components/portfolio/portfolio-filter-bar.tsx",
-    defs: ["objectives", "statuses"],
+    defs: ["objectives", "statuses", "budget"],
   },
   canvas: {
     file: "components/canvas/canvas-filter-bar.tsx",

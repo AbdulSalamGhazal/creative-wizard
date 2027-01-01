@@ -24,7 +24,12 @@ import { adSetPath, campaignPath } from "@/lib/campaign";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TotalLabel } from "@/components/ui/total-label";
 import { cn } from "@/lib/utils";
+import { Chip } from "@/components/ui/chip";
 import {
+  BUDGET_LEVEL_MEANING,
+  BUDGET_LEVEL_SHORT,
+  BUDGET_SETUP_NEEDED,
+  BUDGET_TYPE_LABEL,
   UTILIZATION_BAND_LABEL,
   bandClass,
   utilizationBand,
@@ -231,6 +236,30 @@ export function PortfolioTable({
           );
         case "status":
           return <CampaignStatusBadge status={r.status} />;
+        case "budgetLevel":
+          // Under its campaign, the row above already says it.
+          if (childrenOf && !isParentRow(r)) return null;
+          return r.budgetLevel === null ? (
+            <Chip tone="warn">{BUDGET_SETUP_NEEDED}</Chip>
+          ) : (
+            <Chip
+              tone={r.budgetLevel === "campaign" ? "brand" : "outline"}
+              title={BUDGET_LEVEL_MEANING[r.budgetLevel]}
+            >
+              {BUDGET_LEVEL_SHORT[r.budgetLevel]}
+            </Chip>
+          );
+        case "budgetType":
+          if (childrenOf && !isParentRow(r)) return null;
+          if (r.budgetType === null) return DASH;
+          return (
+            <span className="whitespace-nowrap">
+              {BUDGET_TYPE_LABEL[r.budgetType]}
+              {r.budgetEndDate && (
+                <span className="text-ink-2"> · ends {isoDate(r.budgetEndDate)}</span>
+              )}
+            </span>
+          );
         case "adSets":
           return isParentRow(r) ? int(r.adSets) : null;
         case "platforms":
@@ -370,6 +399,10 @@ export function PortfolioTable({
       if (key === "parentCampaign") return r.parentCampaign;
       if (key === "adSets") return isParentRow(r) ? r.adSets : null;
       if (key === "status") return CAMPAIGN_STATUS_ORDER[r.status];
+      if (key === "budgetLevel") return r.budgetLevel && BUDGET_LEVEL_SHORT[r.budgetLevel];
+      if (key === "budgetType") {
+        return r.budgetType && `${BUDGET_TYPE_LABEL[r.budgetType]} ${r.budgetEndDate ?? ""}`;
+      }
       if (key === "lastDate") return r.lastDate ?? "";
       if (key === "firstDate") return r.firstDate ?? "";
       if (key === "createdAt") return r.createdAt;
@@ -383,6 +416,7 @@ export function PortfolioTable({
       sortable: m.sortable,
       pinned: m.pinned,
       defaultSortDir: m.defaultSortDir,
+      info: m.info,
       explain: m.key === "status" ? "ads.activeInactive" : undefined,
       render: (r) => renderCell(r, m.key),
       total: () => renderTotal(m.key),
@@ -400,7 +434,21 @@ export function PortfolioTable({
           ? (r: PortfolioCampaignRow) => r.platforms.join(" | ")
           : m.key === "status"
             ? (r: PortfolioCampaignRow) => CAMPAIGN_STATUS_LABEL[r.status]
-            : undefined,
+            : m.key === "budgetLevel"
+              ? (r: PortfolioCampaignRow) =>
+                  r.budgetLevel ? BUDGET_LEVEL_SHORT[r.budgetLevel] : BUDGET_SETUP_NEEDED
+              : undefined,
+      // Two facts in one cell are two columns in the file.
+      csvColumns:
+        m.key === "budgetType"
+          ? [
+              {
+                label: m.label,
+                value: (r: PortfolioCampaignRow) => r.budgetType && BUDGET_TYPE_LABEL[r.budgetType],
+              },
+              { label: "Budget end date", value: (r: PortfolioCampaignRow) => r.budgetEndDate },
+            ]
+          : undefined,
     }));
   }, [totals, budgetTotals, creativesTotal, rangeFrom, rangeTo, meta, childrenOf]);
 
@@ -437,7 +485,7 @@ export function PortfolioTable({
       }
       showTotals
       csvFileName={meta.csvFileName}
-      minWidthClass="min-w-[1440px]"
+      minWidthClass="min-w-[1540px]"
       heading={heading}
       empty={empty ?? <EmptyState title={meta.emptyTitle} kind="filtered" />}
     />

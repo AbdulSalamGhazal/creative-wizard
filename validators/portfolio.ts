@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { campaignObjectiveEnum, platformEnum } from "@/lib/enums";
+import { BUDGET_FILTERS } from "@/lib/campaign-budget";
 import { CAMPAIGN_STATUSES } from "@/lib/campaign-status";
 import { defaultDateRange } from "@/lib/date-presets";
 import { SORT_DIRS, csvEnum } from "@/validators/shared";
@@ -32,8 +33,8 @@ export const portfolioFiltersSchema = z.object({
   objectives: csvEnum(campaignObjectiveEnum),
   statuses: csvEnum(CAMPAIGN_STATUSES),
   q: z.string().trim().min(1).max(120).optional().catch(undefined),
-  // Campaigns list only: "Budget setup needed" / "Budget set" (2026-12).
-  budget: z.enum(["needed", "set"]).optional().catch(undefined),
+  // Where the campaign's budget lives (CBO / ABO), or its setup still needed.
+  budget: z.enum(BUDGET_FILTERS).optional().catch(undefined),
   includeExcluded: z
     .string()
     .optional()

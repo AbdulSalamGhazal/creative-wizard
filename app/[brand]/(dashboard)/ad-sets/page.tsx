@@ -122,6 +122,7 @@ export default async function AdSetsPage({
     objectives: pref.objectives,
     statuses: pref.statuses,
     q: pickFirst(params.q),
+    budget: pickFirst(params.budget),
     includeExcluded: pickFirst(params.includeExcluded),
     sort: pickFirst(params.sort),
     dir: pickFirst(params.dir),
@@ -148,6 +149,7 @@ export default async function AdSetsPage({
     statuses: parsed.statuses.length > 0 ? parsed.statuses : undefined,
     q: parsed.q,
     includeExcluded,
+    budget: parsed.budget,
   };
 
   const canCreate = can(user, "campaign.create");

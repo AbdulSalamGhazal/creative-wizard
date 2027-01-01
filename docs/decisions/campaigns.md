@@ -157,6 +157,15 @@
   Add campaign requires the setup, an older campaign without one is a gap —
   the Campaigns list's "Budget: Setup needed" filter + per-network bulk
   dialog close it, and an upload naming it is REFUSED (E070).
+  - **Both lists say CBO / ABO (2027-01-01)** — the "Budget level" column, on
+    by default, in the platforms' words (`BUDGET_LEVEL_SHORT`): CBO = on the
+    campaign, ABO = on each ad set, "Setup needed" until the setup is
+    COMPLETE. Google always reads CBO. An ad set nested under its campaign
+    leaves it blank. "Budget type" (Daily / Lifetime · ends …) is offered
+    hidden. Both read the `parent_campaigns` row the lists already load —
+    never `attachBudgets`. The Budget filter is CBO · ABO · Setup needed on
+    both lists (`matchesBudgetFilter`; `?budget=set` still parses for old
+    links) and follows the view switch. MCP: `list_campaigns.budget_setup`.
   - An upload reads `campaign_budget` or `adset_budget` by the campaign's
     level (E072 if the column is absent) and records ONE observation per
     owner, for the file's LAST date only — an export states the budget as of
@@ -202,6 +211,14 @@
     campaign → ad set brought the old ad-set history back.
 
 ## History and rationale
+
+### CBO / ABO on the lists (2027-01-01)
+
+The setup showed only on the campaign's own page. Three mockups
+(`redesign/budget-level-column/`): a column of its own, one hidden setup
+column, or the Budget cell saying where the money lives. The user picked the
+first, "A, as recommended", including that it also appears in existing saved
+views and that Google reads CBO.
 
 ### Campaign budgets (2026-12-04)
 

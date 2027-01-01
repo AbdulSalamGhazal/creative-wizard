@@ -42,7 +42,11 @@ import {
 } from "@/db/queries/campaign-budget";
 import { setCampaignBudgetSetup, deleteCampaign, updateCampaign } from "@/app/actions/campaign";
 import { rollbackBatch } from "@/app/actions/rollback";
-import { portfolioParentCampaignList } from "@/db/queries/portfolio";
+import {
+  portfolioAdSetsUnder,
+  portfolioCampaignList,
+  portfolioParentCampaignList,
+} from "@/db/queries/portfolio";
 import { parentKey } from "@/lib/campaign";
 import type { BudgetObservationDraft } from "@/csv/budgets";
 import {
@@ -128,6 +132,48 @@ describe("recording and reading a budget", () => {
     expect(await record([draft({ campaign: "Camp B" })])).toBe(0);
     expect(await observationsOf(PARENT_B)).toHaveLength(0);
     expect(await campaignBudgetView(PARENT_B, RANGE, "2026-01-03")).toBeNull();
+  });
+
+  it("both lists carry the CBO / ABO setup and filter by it", async () => {
+    await setCampaignBudgetSetup({
+      ids: [PARENT_1],
+      budget: { level: "campaign", type: "lifetime", endDate: "2026-02-01" },
+    });
+    await setCampaignBudgetSetup({
+      ids: [PARENT_2],
+      budget: { level: "adset", type: "daily", endDate: null },
+    });
+    const parents = async (budget?: "campaign" | "adset" | "needed" | "set") =>
+      (await portfolioParentCampaignList({ ...RANGE, budget })).rows;
+    const adSets = async (budget?: "campaign" | "adset" | "needed" | "set") =>
+      (await portfolioCampaignList({ ...RANGE, budget })).rows;
+
+    const cbo = { budgetLevel: "campaign", budgetType: "lifetime", budgetEndDate: "2026-02-01" };
+    const abo = { budgetLevel: "adset", budgetType: "daily", budgetEndDate: null };
+    expect((await parents()).find((r) => r.campaignId === PARENT_1)).toMatchObject(cbo);
+    expect((await parents()).find((r) => r.campaignId === PARENT_2)).toMatchObject(abo);
+    expect((await adSets()).find((r) => r.parentId === PARENT_1)).toMatchObject(cbo);
+    expect((await portfolioAdSetsUnder({ ...RANGE }, [PARENT_1]))[0]).toMatchObject(cbo);
+
+    const ids = (rows: Array<{ parentId: string }>) => new Set(rows.map((r) => r.parentId));
+    for (const list of [parents, adSets]) {
+      expect(ids(await list("campaign")).has(PARENT_1)).toBe(true);
+      expect(ids(await list("campaign")).has(PARENT_2)).toBe(false);
+      expect(ids(await list("adset")).has(PARENT_1)).toBe(false);
+      expect(ids(await list("set")).has(PARENT_1)).toBe(true);
+      expect(ids(await list("needed")).has(PARENT_1)).toBe(false);
+    }
+
+    // An incomplete setup (no end date) is "needed" at both levels, whatever it half-says.
+    await db
+      .update(parentCampaigns)
+      .set({ budgetEndDate: null })
+      .where(eq(parentCampaigns.id, PARENT_1));
+    for (const list of [parents, adSets]) {
+      const needed = (await list("needed")).find((r) => r.parentId === PARENT_1);
+      expect(needed).toMatchObject({ budgetLevel: null, budgetType: null });
+      expect(ids(await list("campaign")).has(PARENT_1)).toBe(false);
+    }
   });
 
   it("lists budget figures on the Campaigns list rows", async () => {

@@ -227,6 +227,9 @@ describe("MCP tools — brand scoping for a restricted user", () => {
     )!;
     expect(parent).toMatchObject({ network: "meta", ad_sets: 1, has_data: true, spend: 200 });
     expect(parent.objectives).toEqual(["Sales"]);
+    // The budget setup rides along at both grains (2027-01-01).
+    expect(parent.budget_setup).toEqual(one.budget_setup);
+    expect(parent).toHaveProperty("budget_setup.type");
     // Another brand's campaign never appears.
     expect(
       (campaigns.campaigns as Array<Record<string, unknown>>).some((c) => c.campaign === "Camp B"),

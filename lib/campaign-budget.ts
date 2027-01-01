@@ -27,6 +27,34 @@ export const BUDGET_LEVEL_LABEL: Record<BudgetLevel, string> = {
   adset: "Ad set",
 };
 
+/** The lists' words (user decision, 2027-01-01): the ad platforms' own. */
+export const BUDGET_LEVEL_SHORT: Record<BudgetLevel, string> = {
+  campaign: "CBO",
+  adset: "ABO",
+};
+
+/** What each word means: the chip's title, and the column's ⓘ. */
+export const BUDGET_LEVEL_MEANING: Record<BudgetLevel, string> = {
+  campaign: "CBO: one budget on the campaign, shared by its ad sets.",
+  adset: "ABO: each ad set has its own budget.",
+};
+
+export const BUDGET_SETUP_NEEDED = "Setup needed";
+
+/** The Budget filter on both lists. `set` (any setup) is kept for old links. */
+export const BUDGET_FILTERS = [...BUDGET_LEVELS, "needed", "set"] as const;
+export type BudgetFilter = (typeof BUDGET_FILTERS)[number];
+
+/** A list row's level is null until its campaign's setup is complete. */
+export function matchesBudgetFilter(
+  level: BudgetLevel | null,
+  filter: BudgetFilter | undefined,
+): boolean {
+  if (filter === undefined) return true;
+  if (filter === "needed") return level === null;
+  return filter === "set" ? level !== null : level === filter;
+}
+
 export const BUDGET_TYPE_LABEL: Record<BudgetType, string> = {
   daily: "Daily",
   lifetime: "Lifetime",

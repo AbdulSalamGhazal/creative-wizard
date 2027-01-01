@@ -12,6 +12,12 @@ import { ViewsControl } from "@/components/summary/views-control";
 import type { SummaryViewRow } from "@/db/queries/summary-views";
 import { ALL_PLATFORMS } from "@/lib/palette";
 import { CAMPAIGN_OBJECTIVES } from "@/lib/campaign";
+import {
+  BUDGET_FILTERS,
+  BUDGET_LEVELS,
+  BUDGET_LEVEL_SHORT,
+  BUDGET_SETUP_NEEDED,
+} from "@/lib/campaign-budget";
 import { CAMPAIGN_STATUSES, CAMPAIGN_STATUS_LABEL } from "@/lib/campaign-status";
 import { rememberIncludeExcluded } from "@/lib/pref-sync";
 import { AD_SETS_VIEW_PAGE, PARENT_CAMPAIGNS_VIEW_PAGE } from "@/lib/saved-view-href";
@@ -139,28 +145,26 @@ export function PortfolioFilterBar({
       values: statuses,
       onChange: (next) => writeMulti("statuses", next),
     },
-    // Campaigns only (2026-12): find the campaigns an upload would refuse.
+    // CBO / ABO, or the campaigns an upload would refuse.
     // Not remembered — a sticky "needed" would hide the rest of the list.
-    ...(level === "campaign"
-      ? [
-          {
-            key: "budget",
-            label: "Budget",
-            type: "single" as const,
-            persist: false,
-            options: [
-              { value: "needed", label: "Setup needed" },
-              { value: "set", label: "Set up" },
-            ],
-            value: budget === "needed" || budget === "set" ? budget : null,
-            onChange: (next: string | null) =>
-              update((p) => {
-                if (next) p.set("budget", next);
-                else p.delete("budget");
-              }),
-          },
-        ]
-      : []),
+    {
+      key: "budget",
+      label: "Budget",
+      type: "single",
+      persist: false,
+      options: [
+        ...BUDGET_LEVELS.map((l) => ({ value: l, label: BUDGET_LEVEL_SHORT[l] })),
+        { value: "needed", label: BUDGET_SETUP_NEEDED },
+        // Only an older link or saved view still asks for it.
+        ...(budget === "set" ? [{ value: "set", label: "Set up" }] : []),
+      ],
+      value: BUDGET_FILTERS.find((v) => v === budget) ?? null,
+      onChange: (next) =>
+        update((p) => {
+          if (next) p.set("budget", next);
+          else p.delete("budget");
+        }),
+    },
   ];
 
 

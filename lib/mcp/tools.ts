@@ -33,6 +33,7 @@ import {
   portfolioCampaigns,
   portfolioParentCampaigns,
   type PortfolioFilters,
+  type RowBudgetSetup,
 } from "@/db/queries/portfolio";
 import {
   campaignMeta,
@@ -546,11 +547,21 @@ export function registerMcpTools(mcp: McpServer): void {
       }),
   );
 
+  /** A list row's budget setup, in `budgetBlock`'s words; null = still needed. */
+  const budgetSetup = (c: RowBudgetSetup) =>
+    c.budgetLevel === null
+      ? null
+      : {
+          level: c.budgetLevel === "campaign" ? "campaign (CBO)" : "ad_set",
+          type: c.budgetType,
+          end_date: c.budgetEndDate,
+        };
+
   // 5 ─ list_campaigns -------------------------------------------------------
   server.registerTool(
     "list_campaigns",
     {
-      description: `The campaign portfolio. ${TWO_LEVELS} Default \`level: "ad_set"\`: one row per AD SET — status (active/inactive), objective, platform(s), and KPIs (spend, orders, revenue, ROAS, CPA, CTR) for a range (defaults to last 30 days); \`campaign\` is its full stored name, \`parent_campaign\` + \`ad_set\` the two parts. \`level: "campaign"\`: one row per CAMPAIGN, its ad sets rolled up (weighted from the summed records, never averaged) — \`ad_sets\` count, every \`objective\` its ad sets carry, active when any ad set is; a campaign that has never run is listed with \`has_data: false\`. Capped at 500 rows. ${CONVENTIONS}`,
+      description: `The campaign portfolio. ${TWO_LEVELS} Default \`level: "ad_set"\`: one row per AD SET — status (active/inactive), objective, platform(s), and KPIs (spend, orders, revenue, ROAS, CPA, CTR) for a range (defaults to last 30 days); \`campaign\` is its full stored name, \`parent_campaign\` + \`ad_set\` the two parts. \`level: "campaign"\`: one row per CAMPAIGN, its ad sets rolled up (weighted from the summed records, never averaged) — \`ad_sets\` count, every \`objective\` its ad sets carry, active when any ad set is; a campaign that has never run is listed with \`has_data: false\`. \`budget_setup\` is the campaign's: level "campaign (CBO)" or "ad_set" (ABO), daily or lifetime with its end date; null = setup still needed (uploads refuse the campaign). Amounts are in get_campaign. Capped at 500 rows. ${CONVENTIONS}`,
       inputSchema: {
         brand: brandField,
         from: fromField,
@@ -588,6 +599,7 @@ export function registerMcpTools(mcp: McpServer): void {
               ad_sets: c.adSets,
               status: c.status,
               objectives: c.objectives,
+              budget_setup: budgetSetup(c),
               platforms: c.platforms,
               has_data: c.hasData,
               creatives: c.hasData ? c.creatives : null,
@@ -617,6 +629,7 @@ export function registerMcpTools(mcp: McpServer): void {
             ad_set: adSetParts(c.campaign, c.platforms[0]).ad_set,
             status: c.status,
             objective: c.objective,
+            budget_setup: budgetSetup(c),
             platforms: c.platforms,
             creatives: c.creatives,
             spend: r2(c.spend),

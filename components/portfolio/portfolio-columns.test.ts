@@ -18,6 +18,7 @@ import {
 import {
   CAMPAIGN_COLUMN_KEYS,
   CAMPAIGN_DEFAULT_HIDDEN,
+  PORTFOLIO_LEVELS,
 } from "@/components/portfolio/portfolio-columns";
 import { summaryFiltersSchema } from "@/validators/summary";
 
@@ -228,6 +229,26 @@ describe("the offered columns (2026-11) stay shut for every existing URL", () =>
       (k) => !CAMPAIGN_DEFAULT_HIDDEN.includes(k),
     );
     expect(url).toEqual(["cpm", "!lpv"]);
+  });
+
+  it("Campaigns: Budget level is the one later column on by default, at both levels", () => {
+    // User decision (2027-01-01): CBO / ABO shows without a click, in saved
+    // views too. Its type stays offered, hidden.
+    for (const level of [PORTFOLIO_LEVELS.adset, PORTFOLIO_LEVELS.campaign]) {
+      expect(level.columnKeys).toContain("budgetLevel");
+      expect(level.defaultHidden).not.toContain("budgetLevel");
+      expect(level.defaultHidden).toContain("budgetType");
+      // Words, not numbers: a never-run campaign still shows them.
+      expect(level.numericKeys.has("budgetLevel")).toBe(false);
+      expect(level.numericKeys.has("budgetType")).toBe(false);
+    }
+  });
+
+  it("the Budget filter parses CBO / ABO, keeps its old values, drops a bad one", () => {
+    for (const v of ["campaign", "adset", "needed", "set"]) {
+      expect(portfolioFiltersSchema.parse({ budget: v }).budget).toBe(v);
+    }
+    expect(portfolioFiltersSchema.parse({ budget: "cbo" }).budget).toBeUndefined();
   });
 
   it("Ads: an old view's four params decode with every offered column shut", () => {

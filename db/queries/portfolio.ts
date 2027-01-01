@@ -43,7 +43,14 @@ import { getActiveAccountId } from "@/lib/tenant";
 import { campaignStatusFor, campaignStatusMap } from "@/db/queries/campaign-status";
 import type { CampaignStatus } from "@/lib/campaign-status";
 import { numOrNull } from "@/db/queries/values";
-import { isBudgetSetUp, type UtilizationBand } from "@/lib/campaign-budget";
+import {
+  isBudgetSetUp,
+  matchesBudgetFilter,
+  type BudgetFilter,
+  type BudgetLevel,
+  type BudgetType,
+  type UtilizationBand,
+} from "@/lib/campaign-budget";
 
 type Platform = (typeof platformEnum)[number];
 type CampaignObjective = (typeof campaignObjectiveEnum)[number];
@@ -63,11 +70,12 @@ export interface PortfolioFilters {
   q?: string;
   includeExcluded?: boolean;
   /**
-   * Campaigns list only (2026-12): `needed` = no budget setup yet — listed
+   * The campaign's budget setup, at both levels: `campaign` (CBO), `adset`
+   * (ABO), `needed` = no setup yet — on the Campaigns list those are listed
    * whatever the range, since an upload of ANY date refuses them (E070);
-   * `set` = the rest.
+   * `set` = any setup.
    */
-  budget?: "needed" | "set";
+  budget?: BudgetFilter;
 }
 
 /**
@@ -249,7 +257,36 @@ const unionSize = (sets: ReadonlyArray<readonly string[] | null>): number => {
 // Per-campaign rows — power the campaigns table
 // =====================================================================
 
-export interface PortfolioCampaignRow {
+/** The campaign's budget setup on a list row; all null until it is complete. */
+export interface RowBudgetSetup {
+  budgetLevel: BudgetLevel | null;
+  budgetType: BudgetType | null;
+  /** A lifetime budget's last day. */
+  budgetEndDate: string | null;
+}
+
+/** Columns of the `parent_campaigns` row both lists already read. */
+const budgetSetupSelect = {
+  budgetLevel: parentCampaigns.budgetLevel,
+  budgetType: parentCampaigns.budgetType,
+  budgetEndDate: parentCampaigns.budgetEndDate,
+};
+
+function readBudgetSetup(row: RowBudgetSetup): RowBudgetSetup {
+  const done = isBudgetSetUp({
+    level: row.budgetLevel,
+    type: row.budgetType,
+    endDate: row.budgetEndDate,
+  });
+  if (!done) return { budgetLevel: null, budgetType: null, budgetEndDate: null };
+  return {
+    budgetLevel: row.budgetLevel,
+    budgetType: row.budgetType,
+    budgetEndDate: row.budgetType === "lifetime" ? row.budgetEndDate : null,
+  };
+}
+
+export interface PortfolioCampaignRow extends RowBudgetSetup {
   campaignId: string;
   campaign: string;
   /** The CAMPAIGN this ad set sits under, and its network — the way up. */
@@ -337,6 +374,7 @@ export async function portfolioCampaignList(
       createdAt: campaigns.createdAt,
       parentId: parentCampaigns.id,
       adsetName: campaigns.adsetName,
+      ...budgetSetupSelect,
     })
     .from(performanceRecords)
     .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
@@ -357,6 +395,7 @@ export async function portfolioCampaignList(
     createdAt: row.createdAt.toISOString(),
     parentId: row.parentId,
     adsetName: row.adsetName,
+    ...readBudgetSetup(row),
   }));
 
   // Attach dynamic status (computed over ALL data — current liveness, not the
@@ -368,7 +407,9 @@ export async function portfolioCampaignList(
     status: campaignStatusFor(statusMap, b.campaignId),
   }));
   const want = f.statuses && f.statuses.length > 0 ? new Set(f.statuses) : null;
-  const kept = want ? rowsWithStatus.filter((row) => want.has(row.status)) : rowsWithStatus;
+  const kept = rowsWithStatus.filter(
+    (row) => (!want || want.has(row.status)) && matchesBudgetFilter(row.budgetLevel, f.budget),
+  );
   return {
     rows: kept,
     creativesTotal: unionSize(kept.map((row) => creativeIdsOf.get(row.campaignId) ?? null)),
@@ -390,8 +431,6 @@ export interface PortfolioParentRow extends PortfolioCampaignRow {
   objectives: CampaignObjective[];
   /** False for a campaign with no record in the range (a never-run one is listed too). */
   hasData: boolean;
-  /** Its budget setup is complete (2026-12) — uploads refuse it otherwise. */
-  budgetSetUp: boolean;
 }
 
 /**
@@ -436,9 +475,7 @@ export async function portfolioParentCampaignList(
         name: parentCampaigns.name,
         network: parentCampaigns.network,
         createdAt: parentCampaigns.createdAt,
-        budgetLevel: parentCampaigns.budgetLevel,
-        budgetType: parentCampaigns.budgetType,
-        budgetEndDate: parentCampaigns.budgetEndDate,
+        ...budgetSetupSelect,
         adSetId: campaigns.id,
         adSetName: campaigns.name,
         objective: campaigns.objective,
@@ -463,7 +500,7 @@ export async function portfolioParentCampaignList(
     createdAt: Date;
     adSets: Array<{ id: string; name: string; objective: CampaignObjective; platform: Platform }>;
     everRan: boolean;
-    budgetSetUp: boolean;
+    budget: RowBudgetSetup;
   }
   const reg = new Map<string, Reg>();
   for (const row of registry) {
@@ -473,11 +510,7 @@ export async function portfolioParentCampaignList(
       createdAt: row.createdAt,
       adSets: [],
       everRan: false,
-      budgetSetUp: isBudgetSetUp({
-        level: row.budgetLevel,
-        type: row.budgetType,
-        endDate: row.budgetEndDate,
-      }),
+      budget: readBudgetSetup(row),
     };
     if (
       row.adSetId !== null &&
@@ -518,7 +551,7 @@ export async function portfolioParentCampaignList(
       createdAt: entry.createdAt.toISOString(),
       parentId,
       adsetName: "",
-      budgetSetUp: entry.budgetSetUp,
+      ...entry.budget,
     };
   };
 
@@ -577,8 +610,7 @@ export async function portfolioParentCampaignList(
   const want = f.statuses && f.statuses.length > 0 ? new Set(f.statuses) : null;
   const rows = all.filter(
     (row) =>
-      (!want || want.has(row.status)) &&
-      (f.budget === undefined || row.budgetSetUp === (f.budget === "set")),
+      (!want || want.has(row.status)) && matchesBudgetFilter(row.budgetLevel, f.budget),
   );
   return {
     rows,
@@ -618,6 +650,7 @@ export async function portfolioAdSetsUnder(
         createdAt: campaigns.createdAt,
         parentId: parentCampaigns.id,
         adsetName: campaigns.adsetName,
+        ...budgetSetupSelect,
       })
       .from(campaigns)
       .innerJoin(parentCampaigns, eq(parentCampaigns.id, campaigns.parentId))
@@ -640,6 +673,7 @@ export async function portfolioAdSetsUnder(
       createdAt: a.createdAt.toISOString(),
       parentId: a.parentId,
       adsetName: a.adsetName,
+      ...readBudgetSetup(a),
       hasData: false,
     });
   }

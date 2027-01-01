@@ -24,6 +24,7 @@ const SHARED_PARAMS = [
   "platforms",
   "objectives",
   "statuses",
+  "budget",
   "q",
   "includeExcluded",
   "by",

@@ -116,6 +116,8 @@
   `hideMetrics=!revenue`). A URL or saved view that never names a new column
   keeps it hidden, so every stored query string renders exactly as before;
   `resolveColumnPrefs` takes the table's `defaultHidden` for this.
+  ONE exception, by user decision (2027-01-01): "Budget level" (CBO / ABO) on
+  Campaigns and Ad sets is on by default, saved views included.
 - **Break down by (2026-12, Ads list 3.19/3.20, 18.16).** A results table's
   row opens in place to show its split — Campaigns and Ad sets: Day · Week ·
   Month; Ads also Ad set. `?by=` is the split (off by default; a saved view
