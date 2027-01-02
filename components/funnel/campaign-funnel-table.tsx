@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { useTableColumns } from "@/components/ui/use-table-columns";
 import { TABLE_KEYS } from "@/lib/table-columns";
-import { DeltaBadge } from "@/components/kpi/delta-badge";
-import { int, isoDate, pct, roas, usd } from "@/lib/format";
+import { ComparedCell } from "@/components/funnel/compared-cell";
+import { int, isoDate, ratePct, roas, usd, usd0 } from "@/lib/format";
+import { FUNNEL_RATE_LABEL, type FunnelRateKey } from "@/lib/funnel-drop";
 import { METRIC_LABEL } from "@/lib/metric-labels";
 import { funnelTotals } from "@/lib/funnel-totals";
 import { PLATFORM_LABEL } from "@/lib/palette";
@@ -16,6 +17,15 @@ import { withDateRange } from "@/lib/url";
 import { adSetPath, campaignPath } from "@/lib/campaign";
 import type { BreakdownLevel } from "@/lib/breakdown-level";
 import { TotalLabel } from "@/components/ui/total-label";
+
+/** A row beside itself on the compared dates. */
+export type ComparedRow = CampaignFunnelRow & {
+  before: CampaignFunnelRow | null;
+  /** Its spend there; NULL when it had none or nothing is compared. */
+  priorSpend: number | null;
+};
+
+const keyOf = (r: CampaignFunnelRow) => r.parentId ?? `${r.platform}::${r.campaign}`;
 
 export type SortKey =
   | "campaign"
@@ -68,8 +78,8 @@ export const DEFAULT_SORT: { key: SortKey; dir: Dir } = { key: "spend", dir: "de
  * wrapper owns the sort (the Library / launch-fatigue precedent).
  */
 export function compareRows(
-  a: CampaignFunnelRow,
-  b: CampaignFunnelRow,
+  a: Omit<ComparedRow, "before">,
+  b: Omit<ComparedRow, "before">,
   key: SortKey,
 ): number {
   if (key === "campaign") return a.campaign.localeCompare(b.campaign);
@@ -102,14 +112,22 @@ export function nextSort(
   return { ...DEFAULT_SORT };
 }
 
-/** Columns a first visit does not show: every rate's own denominator, plus
- *  revenue. The query has always returned them. */
+/** What grows with the number of days; a rate or a cost does not. */
+const COUNTS = new Set<SortKey>([
+  "spend", "conversions", "conversionValue", "impressions", "clicks",
+  "landingPageViews", "addToCart", "addPayment",
+]);
+
+/** Columns a first visit does not show: the counts behind each rate, revenue
+ *  and the row's own facts. The query has always returned them. */
 const DEFAULT_HIDDEN: SortKey[] = [
+  "impressions",
+  "addToCart",
+  "addPayment",
   "clicks",
   "landingPageViews",
   "conversionValue",
   "objective",
-  "cpa",
   "cpc",
   "priorSpend",
   "lastDate",
@@ -130,6 +148,9 @@ const DEFAULT_HIDDEN: SortKey[] = [
 export function CampaignFunnelTable({
   heading,
   rows,
+  before = null,
+  fell = null,
+  perDay = 1,
   from,
   to,
   level = "adset",
@@ -137,6 +158,13 @@ export function CampaignFunnelTable({
   /** The title row inside the table's card. */
   heading?: React.ReactNode;
   rows: CampaignFunnelRow[];
+  /** The same rows over the compared dates; NULL when nothing is compared. */
+  before?: CampaignFunnelRow[] | null;
+  /** The rate of the step that fell the most. */
+  fell?: FunnelRateKey | null;
+  /** Counts from before × this: the two sides hold a different number of days,
+   *  so their counts are compared per day. */
+  perDay?: number;
   /** The range the table ran — carried into each campaign's link (R-015). */
   from?: string;
   to?: string;
@@ -152,46 +180,46 @@ export function CampaignFunnelTable({
   const [sort, setSort] = useState<{ key: SortKey; dir: Dir }>(DEFAULT_SORT);
 
   const sorted = useMemo(() => {
-    const arr = [...rows];
+    const earlier = new Map(before?.map((r) => [keyOf(r), r]));
+    const arr = rows.map((r): ComparedRow => {
+      const b = earlier.get(keyOf(r)) ?? null;
+      return { ...r, before: b, priorSpend: b?.spend ?? null };
+    });
     arr.sort((a, b) => {
       const c = compareRows(a, b, sort.key);
       return sort.dir === "asc" ? c : -c;
     });
     return arr;
-  }, [rows, sort]);
+  }, [rows, before, sort]);
 
   const totals = useMemo(() => funnelTotals(rows), [rows]);
-  /** The prior window's spend summed over the rows that had one — NULL (a
-   *  dash) when none did, never a fabricated $0. */
-  const priorSpendTotal = useMemo(() => {
-    let sum = 0;
-    let any = false;
-    for (const r of rows) {
-      if (r.priorSpend === null) continue;
-      sum += r.priorSpend;
-      any = true;
-    }
-    return any ? sum : null;
-  }, [rows]);
+  const totalsBefore = useMemo(() => (before ? funnelTotals(before) : null), [before]);
 
-  const columns = useMemo<DataColumn<CampaignFunnelRow>[]>(() => {
-    /** Every numeric column is the same cell with a different formatter. */
+  const columns = useMemo<DataColumn<ComparedRow>[]>(() => {
+    type Figure = Extract<SortKey, keyof typeof totals>;
+    /** Every figure is the same cell: the number, and its change under it. */
     const num = (
-      key: SortKey,
+      key: Figure,
       label: string,
-      render: (r: CampaignFunnelRow) => React.ReactNode,
-      total: () => React.ReactNode,
-      csv: (r: CampaignFunnelRow) => number | null,
-    ): DataColumn<CampaignFunnelRow> => ({
-      key,
-      label,
-      align: "right",
-      sortable: true,
-      defaultSortDir: firstDir(key),
-      render,
-      total,
-      csv,
-    });
+      fmt: (v: number | null) => string,
+      tone: "rate" | "up" | "down" | "flat" = "up",
+    ): DataColumn<ComparedRow> => {
+      const scale = COUNTS.has(key) ? perDay : 1;
+      const was = (v: number | null | undefined) => (v == null ? v : v * scale);
+      const shared = { compared: before !== null, fmt, tone, marked: key === fell };
+      return {
+        key,
+        label,
+        align: "right",
+        sortable: true,
+        defaultSortDir: firstDir(key),
+        marked: key === fell,
+        render: (r) => <ComparedCell now={r[key]} before={was(r.before?.[key])} {...shared} />,
+        total: () => <ComparedCell now={totals[key]} before={was(totalsBefore?.[key])} {...shared} />,
+        csv: (r) => r[key],
+      };
+    };
+    const rate = (key: FunnelRateKey) => num(key, FUNNEL_RATE_LABEL[key], ratePct, "rate");
 
     return [
       {
@@ -242,64 +270,24 @@ export function CampaignFunnelTable({
         ),
         csv: (r) => (r.platforms ?? [r.platform]).map((p) => PLATFORM_LABEL[p]).join(" + "),
       },
-      num(
-        "spend",
-        "Spend",
-        (r) => (
-          <span className="inline-flex items-center justify-end gap-1.5 text-ink">
-            {usd(r.spend)}
-            <DeltaBadge delta={r.spendDelta} />
-          </span>
-        ),
-        () => <span className="text-ink">{usd(totals.spend)}</span>,
-        (r) => r.spend,
-      ),
-      num("cpm", "CPM", (r) => <span className="text-ink">{usd(r.cpm)}</span>, () => usd(totals.cpm), (r) => r.cpm),
-      num("ctr", "CTR", (r) => <span className="text-ink">{pct(r.ctr)}</span>, () => pct(totals.ctr), (r) => r.ctr),
-      num("voc", "VOC", (r) => <span className="text-ink">{pct(r.voc)}</span>, () => pct(totals.voc), (r) => r.voc),
-      num("atcRate", "ATC%", (r) => <span className="text-ink">{pct(r.atcRate)}</span>, () => pct(totals.atcRate), (r) => r.atcRate),
-      num("apRate", "AP%", (r) => <span className="text-ink">{pct(r.apRate)}</span>, () => pct(totals.apRate), (r) => r.apRate),
-      num(
-        "purchaseRate",
-        "CvR (AP)",
-        (r) => <span className="text-ink">{pct(r.purchaseRate)}</span>,
-        () => pct(totals.purchaseRate),
-        (r) => r.purchaseRate,
-      ),
-      num("cvr", "CvR (LP)", (r) => <span className="text-ink">{pct(r.cvr)}</span>, () => pct(totals.cvr), (r) => r.cvr),
-      num(
-        "conversions",
-        METRIC_LABEL.conversions,
-        (r) => <span className="text-ink-2">{int(r.conversions)}</span>,
-        () => int(totals.conversions),
-        (r) => r.conversions,
-      ),
-      num("addToCart", "ATC", (r) => <span className="text-ink-2">{int(r.addToCart)}</span>, () => int(totals.addToCart), (r) => r.addToCart),
-      num("addPayment", "AP", (r) => <span className="text-ink-2">{int(r.addPayment)}</span>, () => int(totals.addPayment), (r) => r.addPayment),
-      num("roas", "ROAS", (r) => <span className="text-ink">{roas(r.roas)}</span>, () => roas(totals.roas), (r) => r.roas),
-      num(
-        "impressions",
-        METRIC_LABEL.impressions,
-        (r) => <span className="text-ink-2">{int(r.impressions)}</span>,
-        () => int(totals.impressions),
-        (r) => r.impressions,
-      ),
-      // ── Offered, hidden by default: the denominators behind the rates ──
-      num("clicks", "Clicks", (r) => <span className="text-ink-2">{int(r.clicks)}</span>, () => int(totals.clicks), (r) => r.clicks),
-      num(
-        "landingPageViews",
-        "LP views",
-        (r) => <span className="text-ink-2">{int(r.landingPageViews)}</span>,
-        () => int(totals.landingPageViews),
-        (r) => r.landingPageViews,
-      ),
-      num(
-        "conversionValue",
-        METRIC_LABEL.revenue,
-        (r) => <span className="text-ink">{usd(r.conversionValue)}</span>,
-        () => usd(totals.conversionValue),
-        (r) => r.conversionValue,
-      ),
+      num("spend", METRIC_LABEL.spend, usd0, "flat"),
+      num("cpm", METRIC_LABEL.cpm, usd, "down"),
+      rate("ctr"),
+      rate("voc"),
+      rate("atcRate"),
+      rate("apRate"),
+      rate("purchaseRate"),
+      rate("cvr"),
+      num("conversions", METRIC_LABEL.conversions, int),
+      num("cpa", METRIC_LABEL.cpa, usd, "down"),
+      num("roas", METRIC_LABEL.roas, roas),
+      // ── Offered, hidden by default: the counts behind the rates ──
+      num("impressions", METRIC_LABEL.impressions, int),
+      num("clicks", METRIC_LABEL.clicks, int),
+      num("landingPageViews", METRIC_LABEL.landingPageViews, int),
+      num("addToCart", METRIC_LABEL.addToCart, int),
+      num("addPayment", METRIC_LABEL.addPayment, int),
+      num("conversionValue", METRIC_LABEL.revenue, usd),
       {
         key: "objective",
         label: "Objective",
@@ -313,15 +301,17 @@ export function CampaignFunnelTable({
         ),
         csv: (r) => (r.objectives ?? [r.objective]).join(" · "),
       },
-      num("cpa", METRIC_LABEL.cpa, (r) => <span className="text-ink">{usd(r.cpa)}</span>, () => usd(totals.cpa), (r) => r.cpa),
-      num("cpc", METRIC_LABEL.cpc, (r) => <span className="text-ink">{usd(r.cpc)}</span>, () => usd(totals.cpc), (r) => r.cpc),
-      num(
-        "priorSpend",
-        "Prior spend",
-        (r) => <span className="text-ink-2">{usd(r.priorSpend)}</span>,
-        () => usd(priorSpendTotal),
-        (r) => r.priorSpend,
-      ),
+      num("cpc", METRIC_LABEL.cpc, usd, "down"),
+      {
+        key: "priorSpend",
+        label: "Prior spend",
+        align: "right",
+        sortable: true,
+        defaultSortDir: firstDir("priorSpend"),
+        render: (r) => usd(r.priorSpend),
+        total: () => usd(totalsBefore?.spend),
+        csv: (r) => r.priorSpend,
+      },
       {
         key: "lastDate",
         label: "Last",
@@ -332,7 +322,7 @@ export function CampaignFunnelTable({
         csv: (r) => r.lastDate,
       },
     ];
-  }, [totals, priorSpendTotal, from, to, byCampaign]);
+  }, [totals, totalsBefore, before, fell, perDay, from, to, byCampaign]);
 
   const columnKeys = columns.filter((c) => !c.pinned).map((c) => c.key);
   const cols = useTableColumns({
@@ -349,7 +339,7 @@ export function CampaignFunnelTable({
       rows={sorted}
       // A campaign's id (its name is unique only per network); an ad set's
       // platform + stored name.
-      rowKey={(r) => r.parentId ?? `${r.platform}::${r.campaign}`}
+      rowKey={keyOf}
       sort={sort.key}
       dir={sort.dir}
       onSort={(key) => setSort((prev) => nextSort(prev, key as SortKey))}

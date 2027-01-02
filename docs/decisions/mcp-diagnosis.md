@@ -225,8 +225,15 @@ level, each defaulting to what it has always returned:
   `canvasGraph` + `canvasInsights`); the result echoes `level`, and a campaign
   item carries `network` and `ad_sets`.
 
-Not extended, on purpose: `get_funnel` (it returns totals, not per-campaign
-rows, at either level) and `get_trends` (angles and types — the Changes
+**2027-01:** `get_funnel` reads what the Funnel page reads (`funnelDays` +
+`lib/funnel-days.ts`): the range, the dates it is `against` (`before` ·
+`weekday` · `none` · any `from..to`), the cost of each stage, the platforms
+whose zeros are read as not reported, the step that `fellMost` with the
+platform behind it and the conversions the old rate would have brought, and
+each day on `by_day`. Its description had promised deltas it never returned.
+
+Not extended, on purpose: a campaign level in `get_funnel` (it returns totals,
+not per-campaign rows, at either level) and `get_trends` (angles and types — the Changes
 page's per-entity deltas have never been on the MCP). **2026-12:** `get_trends`
 grew `by_product` (Breakdown's Products view) and `fatigue` (the Fatigue
 page's rows — per creative per platform, active and paused, worst first,

@@ -91,6 +91,9 @@ export interface DataColumn<T> {
    * house `InfoTip`) — e.g. why a column doesn't sort right now.
    */
   info?: string;
+  /** The one column the page is pointing at (Funnel's fallen step): a light
+   *  amber wash down its cells. */
+  marked?: boolean;
 }
 
 const MIN_W = 64;
@@ -496,6 +499,7 @@ export function DataTable<T>({
                 className={cn(
                   "px-3 py-1.5 whitespace-nowrap text-ink-2 overflow-hidden text-ellipsis",
                   c.align === "right" ? "text-right tabular-nums" : "text-left",
+                  c.marked && "bg-behind/10",
                   pinnedCls(
                     c,
                     detail
@@ -569,6 +573,7 @@ export function DataTable<T>({
                   className={cn(
                     "group/th relative px-3 whitespace-nowrap bg-surface",
                     c.align === "right" ? "text-right" : "text-left",
+                    c.marked && "text-behind",
                     // Room for the corner control at rest (scrolled right, the
                     // button's own backdrop does the work instead).
                     i === cols.length - 1 &&
@@ -649,6 +654,7 @@ export function DataTable<T>({
                   className={cn(
                     "px-3 whitespace-nowrap",
                     c.align === "right" ? "text-right tabular-nums" : "text-left",
+                    c.marked && "bg-behind/10",
                     pinnedCls(c, "z-20"),
                   )}
                 >

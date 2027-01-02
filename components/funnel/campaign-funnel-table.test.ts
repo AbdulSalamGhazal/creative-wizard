@@ -9,10 +9,10 @@ import {
   nextSort,
   type SortKey,
 } from "@/components/funnel/campaign-funnel-table";
-import type { CampaignFunnelRow } from "@/db/queries/funnel";
+import type { ComparedRow } from "@/components/funnel/campaign-funnel-table";
 
 /** The row's own platform type — `platformEnum`'s member, as funnel.ts has it. */
-type Platform = CampaignFunnelRow["platform"];
+type Platform = ComparedRow["platform"];
 
 /**
  * REGRESSION for the P3 migration (2026-10): the per-campaign funnel table
@@ -24,8 +24,8 @@ type Platform = CampaignFunnelRow["platform"];
 const row = (
   campaign: string,
   platform: Platform,
-  over: Partial<CampaignFunnelRow> = {},
-): CampaignFunnelRow => ({
+  over: Partial<ComparedRow> = {},
+): ComparedRow => ({
   campaign,
   platform,
   objective: "Sales",
@@ -48,12 +48,20 @@ const row = (
   cpa: 100,
   cpc: 10,
   priorSpend: null,
+  atcOut: 4,
+  atcIn: 8,
+  atcSpend: 100,
+  apOut: 2,
+  apIn: 4,
+  apSpend: 100,
+  buyOut: 1,
+  buyIn: 2,
   lastDate: "2026-10-31",
-  spendDelta: { pct: null, mode: "absent" },
+  before: null,
   ...over,
 });
 
-const order = (rows: CampaignFunnelRow[], key: SortKey, dir: "asc" | "desc") =>
+const order = (rows: ComparedRow[], key: SortKey, dir: "asc" | "desc") =>
   [...rows]
     .sort((a, b) => (dir === "asc" ? compareRows(a, b, key) : -compareRows(a, b, key)))
     .map((r) => r.campaign);

@@ -27,6 +27,11 @@
   bar. Its pills and its phone "Filters · N" Sheet are gone.
 - **Adding a filter to a page is adding ONE `FilterDef` — zero shell edits.**
   The shell derives the panel row, the chip, the badge and the presentation.
+- **A second window is not a filter (2027-01).** Funnel's `?against=` (what
+  its dates are compared with) sits beside the dates through `FilterStrip`'s
+  `afterDate` slot: Clear never touches it and it is not remembered. It is
+  the SAME `DateRangePicker`, its preset list replaced through `quick`; a page
+  that needs other quick choices passes them there, never a new picker.
 - **Clear clears tier-2 filters and nothing else** — never sort, columns, the
   saved view, the date range or any tier-1 control. FilterStrip included
   (D19, 2026-10): its Clear (the shell's) clears products, types and angles

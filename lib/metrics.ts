@@ -4,6 +4,7 @@ import {
   platformsMissingAnyOf,
   type InternalField,
 } from "@/csv/platforms/types";
+import type { SilentSteps } from "@/lib/funnel-totals";
 
 type Platform = (typeof platformEnum)[number];
 
@@ -112,10 +113,67 @@ export const cvr: SQL<number> = sql<number>`${scopedSum(p.conversions, cvrScope)
  * Lower-funnel step rates (shown ×100 as %). The funnel between LP view and
  * purchase: LP views →(atcRate)→ add-to-cart →(apRate)→ add-payment
  * →(purchaseRate)→ conversions.
+ *
+ * Add to cart and Add payment are OPTIONAL upload columns, so a record may
+ * carry one side of a step and not the other. A rate counts only the records
+ * that carry BOTH (2027-01): without that, purchases from uploads with no Add
+ * payment column made CvR (AP) 227%.
  */
-export const atcRate: SQL<number> = sql<number>`${scopedSum(p.addToCart, atcScope)}::numeric / NULLIF(${scopedSum(p.landingPageViews, atcScope)}, 0)`;
-export const apRate: SQL<number> = sql<number>`${scopedSum(p.addPayment, apScope)}::numeric / NULLIF(${scopedSum(p.addToCart, apScope)}, 0)`;
-export const purchaseRate: SQL<number> = sql<number>`${scopedSum(p.conversions, purchaseScope)}::numeric / NULLIF(${scopedSum(p.addPayment, purchaseScope)}, 0)`;
+export interface FunnelStepsSql {
+  /** The counts, without the platforms named silent. */
+  addToCart: SQL<number>;
+  addPayment: SQL<number>;
+  /** Each step's own numerator and denominator, and the spend behind a count. */
+  atcOut: SQL<number>;
+  atcIn: SQL<number>;
+  atcSpend: SQL<number>;
+  apOut: SQL<number>;
+  apIn: SQL<number>;
+  apSpend: SQL<number>;
+  buyOut: SQL<number>;
+  buyIn: SQL<number>;
+}
+
+/** `silent` names platforms whose zeros mean "not reported" (Funnel page). */
+export function funnelSteps(silent: SilentSteps = { addToCart: [], addPayment: [] }): FunnelStepsSql {
+  const reports = (col: Column, mute: readonly string[]): SQL =>
+    mute.length === 0
+      ? sql`${col} IS NOT NULL`
+      : sql`${col} IS NOT NULL AND ${p.platform} NOT IN (${sql.join(mute.map((m) => sql`${m}`), sql`, `)})`;
+  const cart = reports(p.addToCart, silent.addToCart);
+  const pay = reports(p.addPayment, silent.addPayment);
+  const atc = sql`${cart} AND ${p.landingPageViews} IS NOT NULL`;
+  const ap = sql`${pay} AND ${cart}`;
+  const buy = sql`${pay} AND ${p.conversions} IS NOT NULL`;
+  return {
+    addToCart: scopedSum(p.addToCart, silent.addToCart.length ? cart : null),
+    addPayment: scopedSum(p.addPayment, silent.addPayment.length ? pay : null),
+    atcOut: scopedSum(p.addToCart, atcScope, atc),
+    atcIn: scopedSum(p.landingPageViews, atcScope, atc),
+    atcSpend: scopedSum(p.spend, null, cart),
+    apOut: scopedSum(p.addPayment, apScope, ap),
+    apIn: scopedSum(p.addToCart, apScope, ap),
+    apSpend: scopedSum(p.spend, null, pay),
+    buyOut: scopedSum(p.conversions, purchaseScope, buy),
+    buyIn: scopedSum(p.addPayment, purchaseScope, buy),
+  };
+}
+
+/** The three lower-funnel rates over `funnelSteps`' own pairs. */
+export function funnelStepRates(s: FunnelStepsSql): {
+  atcRate: SQL<number>;
+  apRate: SQL<number>;
+  purchaseRate: SQL<number>;
+} {
+  const rate = (out: SQL<number>, into: SQL<number>) => sql<number>`${out}::numeric / NULLIF(${into}, 0)`;
+  return {
+    atcRate: rate(s.atcOut, s.atcIn),
+    apRate: rate(s.apOut, s.apIn),
+    purchaseRate: rate(s.buyOut, s.buyIn),
+  };
+}
+
+export const { atcRate, apRate, purchaseRate } = funnelStepRates(funnelSteps());
 
 // Video-funnel rates — non-video rows carry NULL video views and so are
 // skipped; hookRate's denominator is restricted to rows with video data.

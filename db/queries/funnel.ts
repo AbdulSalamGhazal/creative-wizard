@@ -19,6 +19,8 @@ import {
   atcRate,
   apRate,
   purchaseRate,
+  funnelStepRates,
+  funnelSteps,
   sumAddToCart,
   sumAddPayment,
   sumClicks,
@@ -33,9 +35,9 @@ import { ALL_PLATFORMS, PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { CAMPAIGN_OBJECTIVES, type AdNetwork } from "@/lib/campaign";
 import type { BreakdownLevel } from "@/lib/breakdown-level";
 import { getActiveAccountId } from "@/lib/tenant";
-import { fillDailyGaps } from "@/lib/time-series";
-import { dataHorizon, resolveEntityBounds } from "@/db/queries/series-bounds";
 import { numOrNull } from "@/db/queries/values";
+import type { FunnelDayRow } from "@/lib/funnel-days";
+import { STEP_PAIR_KEYS, type SilentSteps, type StepPairs } from "@/lib/funnel-totals";
 
 /**
  * The "Funnel" lens: campaign-level funnel metrics — CPM, CTR, VOC, CvR — and
@@ -60,10 +62,13 @@ export interface FunnelFilters {
    *  creative with two chosen angles is never counted twice). */
   angles?: string[];
   includeExcluded?: boolean;
+  /** Platforms whose zeros mean "not reported" in this window (`silentSteps`);
+   *  the tables leave them out of that step. */
+  silent?: SilentSteps;
 }
 
 /** The creative-side filters every Funnel query applies (each joins creatives). */
-function creativeConds(f: FunnelFilters): SQL[] {
+function creativeConds(f: Omit<FunnelFilters, "from" | "to">): SQL[] {
   const c: SQL[] = [];
   if (f.productIds && f.productIds.length > 0) {
     c.push(inArray(creatives.productId, f.productIds));
@@ -93,9 +98,13 @@ const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(
  * PLATFORMS_WITH_CREATIVES — never a bare "google" literal.
  */
 function whereFor(f: FunnelFilters, acct: string): SQL {
+  return and(between(performanceRecords.date, f.from, f.to), scopeFor(f, acct))!;
+}
+
+/** `whereFor` without the dates. */
+function scopeFor(f: Omit<FunnelFilters, "from" | "to">, acct: string): SQL {
   const c: SQL[] = [
     eq(performanceRecords.accountId, acct),
-    between(performanceRecords.date, f.from, f.to),
     inArray(performanceRecords.platform, [...PLATFORMS_WITH_CREATIVES]),
   ];
   if (!f.includeExcluded) {
@@ -240,22 +249,8 @@ export async function funnelOverview(f: FunnelFilters): Promise<FunnelOverview> 
 // =====================================================================
 
 
-export interface CampaignFunnelRow {
-  /** The ad set's stored name — or, at campaign level, the campaign's name. */
-  campaign: string;
-  /** An ad set's platform; a campaign's first one (it lists all in `platforms`). */
-  platform: Platform;
-  /** The campaign's registered objective — a PK-join column (grouped by id). */
-  objective: CampaignObjective;
-  // ── Campaign level only (2026-11): the row is a CAMPAIGN, every ad set under
-  // it summed as ONE group. Absent on an ad-set row. ──
-  /** The campaign's id — the row's key (a name is unique only per network). */
-  parentId?: string;
-  network?: AdNetwork;
-  /** Every platform it had rows on in the window, in platform order. */
-  platforms?: Platform[];
-  /** Every objective its ad sets carry, in vocabulary order. */
-  objectives?: CampaignObjective[];
+/** What every funnel table row carries. */
+export interface FunnelFigures extends StepPairs {
   spend: number;
   impressions: number;
   clicks: number;
@@ -280,67 +275,77 @@ export interface CampaignFunnelRow {
   roas: number | null;
   cpa: number | null;
   cpc: number | null;
-  /** The prior equal-length window's spend — the delta's own baseline; NULL
-   *  when the campaign had no rows there. */
-  priorSpend: number | null;
+}
+
+export interface CampaignFunnelRow extends FunnelFigures {
+  /** The ad set's stored name — or, at campaign level, the campaign's name. */
+  campaign: string;
+  /** An ad set's platform; a campaign's first one (it lists all in `platforms`). */
+  platform: Platform;
+  /** The campaign's registered objective — a PK-join column (grouped by id). */
+  objective: CampaignObjective;
+  // ── Campaign level only (2026-11): the row is a CAMPAIGN, every ad set under
+  // it summed as ONE group. Absent on an ad-set row. ──
+  /** The campaign's id — the row's key (a name is unique only per network). */
+  parentId?: string;
+  network?: AdNetwork;
+  /** Every platform it had rows on in the window, in platform order. */
+  platforms?: Platform[];
+  /** Every objective its ad sets carry, in vocabulary order. */
+  objectives?: CampaignObjective[];
   /** The last day in the window this campaign has a record (MAX(date)). */
   lastDate: string | null;
-  spendDelta: Delta;
 }
 
-/** Composite key for (platform, campaign) so the prior-window spend lines up
- *  even when the same campaign_name runs on more than one platform.
- *
- *  The separator is an INVISIBLE U+0001 (SOH) — the same convention
- *  csv/pipeline.ts uses, and deliberately not U+0000: a NUL byte makes grep
- *  treat the whole FILE as binary, so every code search over it silently
- *  returns nothing (this file was invisible to `grep` until 2026-10). It
- *  renders as nothing in diffs and editors, so use Python to edit this line
- *  — the Edit tool cannot match a control character. */
-const pcKey = (platform: string, campaign: string) =>
-  `${platform}${campaign}`;
-
-async function campaignSpend(
-  f: FunnelFilters,
-  acct: string,
-): Promise<Map<string, number>> {
-  const rows = await db
-    .select({
-      platform: performanceRecords.platform,
-      campaign: campaigns.name,
-      spend: sumSpend,
-    })
-    .from(performanceRecords)
-    .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
-    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-    .where(whereFor(f, acct))
-    .groupBy(performanceRecords.platform, campaigns.id);
-  const m = new Map<string, number>();
-  for (const r of rows) m.set(pcKey(r.platform, r.campaign), num(r.spend));
-  return m;
+/** The funnel's per-row columns — one list for every table's rows. */
+function funnelRowMetrics(silent?: SilentSteps) {
+  const steps = funnelSteps(silent);
+  return {
+    spend: sumSpend,
+    impressions: sumImpressions,
+    clicks: sumClicks,
+    landingPageViews: sumLandingPageViews,
+    conversions: sumConversions,
+    conversionValue: sumConversionValue,
+    cpm,
+    ctr,
+    voc,
+    cvr,
+    roas,
+    cpa,
+    cpc,
+    ...steps,
+    ...funnelStepRates(steps),
+  };
 }
 
-/** The funnel's per-row columns — one list for both levels of the row. */
-const funnelRowMetrics = {
-  spend: sumSpend,
-  impressions: sumImpressions,
-  clicks: sumClicks,
-  landingPageViews: sumLandingPageViews,
-  addToCart: sumAddToCart,
-  addPayment: sumAddPayment,
-  conversions: sumConversions,
-  conversionValue: sumConversionValue,
-  cpm,
-  ctr,
-  voc,
-  atcRate,
-  apRate,
-  purchaseRate,
-  cvr,
-  roas,
-  cpa,
-  cpc,
-};
+const pairsOf = (r: Record<keyof StepPairs, unknown>): StepPairs =>
+  Object.fromEntries(STEP_PAIR_KEYS.map((k) => [k, numOrNull(r[k])])) as unknown as StepPairs;
+
+/** One row's figures. A step nobody reported stays NULL, never 0. */
+function toFigures(r: Record<keyof ReturnType<typeof funnelRowMetrics>, unknown>): FunnelFigures {
+  return {
+    spend: num(r.spend),
+    impressions: num(r.impressions),
+    clicks: num(r.clicks),
+    landingPageViews: numOrNull(r.landingPageViews),
+    addToCart: numOrNull(r.addToCart),
+    addPayment: numOrNull(r.addPayment),
+    conversions: num(r.conversions),
+    conversionValue: num(r.conversionValue),
+    cpm: numOrNull(r.cpm),
+    ctr: numOrNull(r.ctr),
+    voc: numOrNull(r.voc),
+    atcRate: numOrNull(r.atcRate),
+    apRate: numOrNull(r.apRate),
+    purchaseRate: numOrNull(r.purchaseRate),
+    cvr: numOrNull(r.cvr),
+    roas: numOrNull(r.roas),
+    cpa: numOrNull(r.cpa),
+    cpc: numOrNull(r.cpc),
+    ...pairsOf(r),
+  };
+}
 
 /** A campaign's platforms / objectives, read off `array_agg`, in house order. */
 const inPlatformOrder = (ps: readonly string[] | null): Platform[] =>
@@ -357,39 +362,25 @@ const inObjectiveOrder = (os: readonly string[] | null): CampaignObjective[] =>
  * Campaigns list's rule).
  */
 async function parentCampaignFunnel(f: FunnelFilters, acct: string): Promise<CampaignFunnelRow[]> {
-  const prev = prevPeriod(f.from, f.to);
-  const base = (filters: FunnelFilters) => whereFor(filters, acct);
-  const [rows, priorRows] = await Promise.all([
-    db
-      .select({
-        parentId: parentCampaigns.id,
-        campaign: parentCampaigns.name,
-        network: parentCampaigns.network,
-        platforms: sql<string[] | null>`array_agg(DISTINCT ${performanceRecords.platform})`,
-        objectives: sql<string[] | null>`array_agg(DISTINCT ${campaigns.objective})`,
-        ...funnelRowMetrics,
-        lastDate: sql<string | null>`MAX(${performanceRecords.date})`,
-      })
-      .from(performanceRecords)
-      .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
-      .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-      .innerJoin(parentCampaigns, eq(parentCampaigns.id, campaigns.parentId))
-      .where(base(f))
-      .groupBy(parentCampaigns.id, parentCampaigns.name, parentCampaigns.network)
-      .orderBy(desc(sumSpend)),
-    db
-      .select({ parentId: parentCampaigns.id, spend: sumSpend })
-      .from(performanceRecords)
-      .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
-      .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-      .innerJoin(parentCampaigns, eq(parentCampaigns.id, campaigns.parentId))
-      .where(base({ ...f, from: prev.from, to: prev.to }))
-      .groupBy(parentCampaigns.id),
-  ]);
-  const priorSpend = new Map(priorRows.map((r) => [r.parentId, num(r.spend)]));
+  const rows = await db
+    .select({
+      parentId: parentCampaigns.id,
+      campaign: parentCampaigns.name,
+      network: parentCampaigns.network,
+      platforms: sql<string[] | null>`array_agg(DISTINCT ${performanceRecords.platform})`,
+      objectives: sql<string[] | null>`array_agg(DISTINCT ${campaigns.objective})`,
+      ...funnelRowMetrics(f.silent),
+      lastDate: sql<string | null>`MAX(${performanceRecords.date})`,
+    })
+    .from(performanceRecords)
+    .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
+    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
+    .innerJoin(parentCampaigns, eq(parentCampaigns.id, campaigns.parentId))
+    .where(whereFor(f, acct))
+    .groupBy(parentCampaigns.id, parentCampaigns.name, parentCampaigns.network)
+    .orderBy(desc(sumSpend));
 
   return rows.map((r) => {
-    const prior = priorSpend.get(r.parentId) ?? null;
     const platforms = inPlatformOrder(r.platforms);
     const objectives = inObjectiveOrder(r.objectives);
     return {
@@ -401,27 +392,8 @@ async function parentCampaignFunnel(f: FunnelFilters, acct: string): Promise<Cam
       // A grouped row always has ≥ 1 platform; the fallback only satisfies the type.
       platform: (platforms[0] ?? PLATFORMS_WITH_CREATIVES[0])!,
       objective: objectives[0] ?? CAMPAIGN_OBJECTIVES[0],
-      spend: num(r.spend),
-      impressions: num(r.impressions),
-      clicks: num(r.clicks),
-      landingPageViews: numOrNull(r.landingPageViews),
-      addToCart: numOrNull(r.addToCart),
-      addPayment: numOrNull(r.addPayment),
-      conversions: num(r.conversions),
-      conversionValue: num(r.conversionValue),
-      cpm: numOrNull(r.cpm),
-      ctr: numOrNull(r.ctr),
-      voc: numOrNull(r.voc),
-      atcRate: numOrNull(r.atcRate),
-      apRate: numOrNull(r.apRate),
-      purchaseRate: numOrNull(r.purchaseRate),
-      cvr: numOrNull(r.cvr),
-      roas: numOrNull(r.roas),
-      cpa: numOrNull(r.cpa),
-      cpc: numOrNull(r.cpc),
-      priorSpend: prior,
+      ...toFigures(r),
       lastDate: r.lastDate ?? null,
-      spendDelta: computeDelta(num(r.spend), prior),
     };
   });
 }
@@ -433,70 +405,28 @@ export async function campaignFunnel(
 ): Promise<CampaignFunnelRow[]> {
   const acct = await getActiveAccountId();
   if (level === "campaign") return parentCampaignFunnel(f, acct);
-  const prev = prevPeriod(f.from, f.to);
-  const [rows, priorSpend] = await Promise.all([
-    db
-      .select({
-        platform: performanceRecords.platform,
-        campaign: campaigns.name,
-        objective: campaigns.objective,
-        spend: sumSpend,
-        impressions: sumImpressions,
-        clicks: sumClicks,
-        landingPageViews: sumLandingPageViews,
-        addToCart: sumAddToCart,
-        addPayment: sumAddPayment,
-        conversions: sumConversions,
-        conversionValue: sumConversionValue,
-        cpm,
-        ctr,
-        voc,
-        atcRate,
-        apRate,
-        purchaseRate,
-        cvr,
-        roas,
-        cpa,
-        cpc,
-        lastDate: sql<string | null>`MAX(${performanceRecords.date})`,
-      })
-      .from(performanceRecords)
-      .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
-      .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-      .where(whereFor(f, acct))
-      .groupBy(performanceRecords.platform, campaigns.id)
-      .orderBy(desc(sumSpend)),
-    campaignSpend({ ...f, from: prev.from, to: prev.to }, acct),
-  ]);
+  const rows = await db
+    .select({
+      platform: performanceRecords.platform,
+      campaign: campaigns.name,
+      objective: campaigns.objective,
+      ...funnelRowMetrics(f.silent),
+      lastDate: sql<string | null>`MAX(${performanceRecords.date})`,
+    })
+    .from(performanceRecords)
+    .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
+    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
+    .where(whereFor(f, acct))
+    .groupBy(performanceRecords.platform, campaigns.id)
+    .orderBy(desc(sumSpend));
 
   return rows.map((r) => {
-    const prior = priorSpend.get(pcKey(r.platform, r.campaign)) ?? null;
     return {
       campaign: r.campaign,
       platform: r.platform as Platform,
       objective: r.objective,
-      spend: num(r.spend),
-      impressions: num(r.impressions),
-      clicks: num(r.clicks),
-      // NULL, not 0 — "never reported" is not "measured zero" (see the row docs).
-      landingPageViews: numOrNull(r.landingPageViews),
-      addToCart: numOrNull(r.addToCart),
-      addPayment: numOrNull(r.addPayment),
-      conversions: num(r.conversions),
-      conversionValue: num(r.conversionValue),
-      cpm: numOrNull(r.cpm),
-      ctr: numOrNull(r.ctr),
-      voc: numOrNull(r.voc),
-      atcRate: numOrNull(r.atcRate),
-      apRate: numOrNull(r.apRate),
-      purchaseRate: numOrNull(r.purchaseRate),
-      cvr: numOrNull(r.cvr),
-      roas: numOrNull(r.roas),
-      cpa: numOrNull(r.cpa),
-      cpc: numOrNull(r.cpc),
-      priorSpend: prior,
+      ...toFigures(r),
       lastDate: r.lastDate ?? null,
-      spendDelta: computeDelta(num(r.spend), prior),
     };
   });
 }
@@ -505,27 +435,8 @@ export async function campaignFunnel(
 // Per-platform funnel (one row per platform — for the platform comparison)
 // =====================================================================
 
-export interface PlatformFunnelRow {
+export interface PlatformFunnelRow extends FunnelFigures {
   platform: Platform;
-  spend: number;
-  impressions: number;
-  clicks: number;
-  landingPageViews: number;
-  addToCart: number;
-  addPayment: number;
-  conversions: number;
-  /** Revenue (Σ conversion value) — same scan as the counts. */
-  conversionValue: number;
-  cpa: number | null;
-  cpc: number | null;
-  roas: number | null;
-  cpm: number | null;
-  ctr: number | null;
-  voc: number | null;
-  atcRate: number | null;
-  apRate: number | null;
-  purchaseRate: number | null;
-  cvr: number | null;
 }
 
 /**
@@ -540,24 +451,7 @@ export async function platformFunnel(
   const rows = await db
     .select({
       platform: performanceRecords.platform,
-      spend: sumSpend,
-      impressions: sumImpressions,
-      clicks: sumClicks,
-      landingPageViews: sumLandingPageViews,
-      addToCart: sumAddToCart,
-      addPayment: sumAddPayment,
-      conversions: sumConversions,
-      conversionValue: sumConversionValue,
-      cpa,
-      cpc,
-      roas,
-      cpm,
-      ctr,
-      voc,
-      atcRate,
-      apRate,
-      purchaseRate,
-      cvr,
+      ...funnelRowMetrics(f.silent),
     })
     .from(performanceRecords)
     .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
@@ -567,24 +461,7 @@ export async function platformFunnel(
 
   return rows.map((r) => ({
     platform: r.platform as Platform,
-    spend: num(r.spend),
-    impressions: num(r.impressions),
-    clicks: num(r.clicks),
-    landingPageViews: num(r.landingPageViews),
-    addToCart: num(r.addToCart),
-    addPayment: num(r.addPayment),
-    conversions: num(r.conversions),
-    conversionValue: num(r.conversionValue),
-    cpa: numOrNull(r.cpa),
-    cpc: numOrNull(r.cpc),
-    roas: numOrNull(r.roas),
-    cpm: numOrNull(r.cpm),
-    ctr: numOrNull(r.ctr),
-    voc: numOrNull(r.voc),
-    atcRate: numOrNull(r.atcRate),
-    apRate: numOrNull(r.apRate),
-    purchaseRate: numOrNull(r.purchaseRate),
-    cvr: numOrNull(r.cvr),
+    ...toFigures(r),
   }));
 }
 
@@ -592,7 +469,7 @@ export async function platformFunnel(
 // Per-platform → per-campaign funnel (drill-down for the comparison table)
 // =====================================================================
 
-export interface PlatformCampaignRow {
+export interface PlatformCampaignRow extends FunnelFigures {
   platform: Platform;
   /** The ad set's stored name — or, at campaign level, the campaign's name. */
   campaign: string;
@@ -603,25 +480,6 @@ export interface PlatformCampaignRow {
   /** Campaign level only: its ad network — with the name, the campaign's
    *  address (`campaignPath`). An ad set's address is its stored name. */
   network?: AdNetwork;
-  spend: number;
-  impressions: number;
-  clicks: number;
-  landingPageViews: number;
-  addToCart: number;
-  addPayment: number;
-  conversions: number;
-  /** Revenue (Σ conversion value) — same scan as the counts. */
-  conversionValue: number;
-  cpa: number | null;
-  cpc: number | null;
-  roas: number | null;
-  cpm: number | null;
-  ctr: number | null;
-  voc: number | null;
-  atcRate: number | null;
-  apRate: number | null;
-  purchaseRate: number | null;
-  cvr: number | null;
 }
 
 /**
@@ -645,7 +503,7 @@ export async function platformCampaignFunnel(
         campaign: parentCampaigns.name,
         network: parentCampaigns.network,
         objectives: sql<string[] | null>`array_agg(DISTINCT ${campaigns.objective})`,
-        ...funnelRowMetrics,
+        ...funnelRowMetrics(f.silent),
       })
       .from(performanceRecords)
       .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
@@ -668,24 +526,7 @@ export async function platformCampaignFunnel(
         network: r.network,
         objective: objectives[0] ?? CAMPAIGN_OBJECTIVES[0],
         objectives,
-        spend: num(r.spend),
-        impressions: num(r.impressions),
-        clicks: num(r.clicks),
-        landingPageViews: num(r.landingPageViews),
-        addToCart: num(r.addToCart),
-        addPayment: num(r.addPayment),
-        conversions: num(r.conversions),
-        conversionValue: num(r.conversionValue),
-        cpa: numOrNull(r.cpa),
-        cpc: numOrNull(r.cpc),
-        roas: numOrNull(r.roas),
-        cpm: numOrNull(r.cpm),
-        ctr: numOrNull(r.ctr),
-        voc: numOrNull(r.voc),
-        atcRate: numOrNull(r.atcRate),
-        apRate: numOrNull(r.apRate),
-        purchaseRate: numOrNull(r.purchaseRate),
-        cvr: numOrNull(r.cvr),
+        ...toFigures(r),
       };
     });
   }
@@ -694,24 +535,7 @@ export async function platformCampaignFunnel(
       platform: performanceRecords.platform,
       campaign: campaigns.name,
       objective: campaigns.objective,
-      spend: sumSpend,
-      impressions: sumImpressions,
-      clicks: sumClicks,
-      landingPageViews: sumLandingPageViews,
-      addToCart: sumAddToCart,
-      addPayment: sumAddPayment,
-      conversions: sumConversions,
-      conversionValue: sumConversionValue,
-      cpa,
-      cpc,
-      roas,
-      cpm,
-      ctr,
-      voc,
-      atcRate,
-      apRate,
-      purchaseRate,
-      cvr,
+      ...funnelRowMetrics(f.silent),
     })
     .from(performanceRecords)
     .innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId))
@@ -727,170 +551,64 @@ export async function platformCampaignFunnel(
     platform: r.platform as Platform,
     campaign: r.campaign,
     objective: r.objective,
-    spend: num(r.spend),
-    impressions: num(r.impressions),
-    clicks: num(r.clicks),
-    landingPageViews: num(r.landingPageViews),
-    addToCart: num(r.addToCart),
-    addPayment: num(r.addPayment),
-    conversions: num(r.conversions),
-    conversionValue: num(r.conversionValue),
-    cpa: numOrNull(r.cpa),
-    cpc: numOrNull(r.cpc),
-    roas: numOrNull(r.roas),
-    cpm: numOrNull(r.cpm),
-    ctr: numOrNull(r.ctr),
-    voc: numOrNull(r.voc),
-    atcRate: numOrNull(r.atcRate),
-    apRate: numOrNull(r.apRate),
-    purchaseRate: numOrNull(r.purchaseRate),
-    cvr: numOrNull(r.cvr),
+    ...toFigures(r),
   }));
 }
 
 // =====================================================================
-// Daily series (blended rates over the window) for the trend chart
+// Each day on each platform, as component sums (the Funnel page, 2027-01)
 // =====================================================================
 
-export interface FunnelDailyPoint {
-  date: string;
-  cpm: number | null;
-  ctr: number | null;
-  voc: number | null;
-  atcRate: number | null;
-  apRate: number | null;
-  purchaseRate: number | null;
-  cvr: number | null;
-}
-
-const FUNNEL_RATE_KEYS = [
-  "cpm",
-  "ctr",
-  "voc",
-  "atcRate",
-  "apRate",
-  "purchaseRate",
-  "cvr",
-] as const;
-
 /**
- * First-ever record date for the funnel's filter set, unbounded by the window
- * (the same conditions as `whereFor` minus the date range) — the leading edge
- * anchor. Null when the filter set has never had a record.
+ * ONE scan for the whole Funnel page above its table: `lib/funnel-days` adds
+ * these rows up into the range, the dates it is compared with, every day and
+ * every platform. Sums only, NULL where nothing reported a step. A day nobody
+ * uploaded has no row.
  */
-async function funnelFirstDay(
-  f: FunnelFilters,
-  acct: string,
-): Promise<string | null> {
-  const c: SQL[] = [
-    eq(performanceRecords.accountId, acct),
-    // whereFor's platform scope: the funnel has no google rows, so google's
-    // earlier records must not pull its leading edge back (audit, 2026-12-06).
-    inArray(performanceRecords.platform, [...PLATFORMS_WITH_CREATIVES]),
-  ];
-  if (!f.includeExcluded) {
-    c.push(eq(performanceRecords.excludedFromAggregates, false));
-  }
-  if (f.platforms && f.platforms.length > 0) {
-    c.push(inArray(performanceRecords.platform, f.platforms));
-  }
-  c.push(...creativeConds(f));
-  const [row] = await db
-    .select({ min: sql<string | null>`MIN(${performanceRecords.date})` })
-    .from(performanceRecords)
-    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
-    .where(and(...c)!);
-  return row?.min ?? null;
-}
-
-export async function funnelDaily(
-  f: FunnelFilters,
-  opts?: { fillEdges?: boolean },
-): Promise<FunnelDailyPoint[]> {
+export async function funnelDays(f: FunnelFilters): Promise<FunnelDayRow[]> {
   const acct = await getActiveAccountId();
-  return fillFunnelDaily(await funnelDailyRows(f, acct), f, acct, opts);
-}
-
-/**
- * The live window's daily series (edge-filled) AND the prior equal-length
- * window's (interior gaps only — the faded overlay), from ONE scan (2026-11):
- * the windows are adjacent, rows are per DAY, and a day belongs to exactly one
- * window — so one GROUP BY date over both, split by date, is the two queries'
- * rows exactly.
- */
-export async function funnelDailyWithPrevious(f: FunnelFilters): Promise<{
-  current: FunnelDailyPoint[];
-  previous: FunnelDailyPoint[];
-}> {
-  const acct = await getActiveAccountId();
-  const prev = prevPeriod(f.from, f.to);
-  const rows = await funnelDailyRows({ ...f, from: prev.from }, acct);
-  const [current, previous] = await Promise.all([
-    fillFunnelDaily(rows.filter((r) => r.date >= f.from), f, acct, { fillEdges: true }),
-    fillFunnelDaily(rows.filter((r) => r.date <= prev.to), { ...f, ...prev }, acct),
-  ]);
-  return { current, previous };
-}
-
-async function funnelDailyRows(f: FunnelFilters, acct: string): Promise<FunnelDailyPoint[]> {
   const rows = await db
     .select({
       date: performanceRecords.date,
-      cpm,
-      ctr,
-      voc,
-      atcRate,
-      apRate,
-      purchaseRate,
-      cvr,
+      platform: performanceRecords.platform,
+      spend: sumSpend,
+      conversionValue: sumConversionValue,
+      impressions: sumImpressions,
+      clicks: sumClicks,
+      landingPageViews: sumLandingPageViews,
+      conversions: sumConversions,
+      ...funnelSteps(),
     })
     .from(performanceRecords)
     .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
     .where(whereFor(f, acct))
-    .groupBy(performanceRecords.date)
+    .groupBy(performanceRecords.date, performanceRecords.platform)
     .orderBy(asc(performanceRecords.date));
   return rows.map((r) => ({
     date: r.date,
-    cpm: numOrNull(r.cpm),
-    ctr: numOrNull(r.ctr),
-    voc: numOrNull(r.voc),
-    atcRate: numOrNull(r.atcRate),
-    apRate: numOrNull(r.apRate),
-    purchaseRate: numOrNull(r.purchaseRate),
-    cvr: numOrNull(r.cvr),
+    platform: r.platform,
+    spend: num(r.spend),
+    conversionValue: num(r.conversionValue),
+    impressions: numOrNull(r.impressions),
+    clicks: numOrNull(r.clicks),
+    landingPageViews: numOrNull(r.landingPageViews),
+    addToCart: numOrNull(r.addToCart),
+    addPayment: numOrNull(r.addPayment),
+    conversions: numOrNull(r.conversions),
+    ...pairsOf(r),
   }));
 }
 
-async function fillFunnelDaily(
-  points: FunnelDailyPoint[],
-  f: FunnelFilters,
-  acct: string,
-  opts?: { fillEdges?: boolean },
-): Promise<FunnelDailyPoint[]> {
-  // Every funnel metric is a RATE → filled days are null so the trend line
-  // BREAKS across a pause (a real 0% would be a different lie). Interior gaps
-  // always; leading/trailing edge zeros only when the caller opts in (the live
-  // window — not the faded previous-period overlay).
-  let fillFrom: string | undefined;
-  let fillTo: string | undefined;
-  if (opts?.fillEdges) {
-    const [firstEver, horizon] = await Promise.all([
-      funnelFirstDay(f, acct),
-      dataHorizon(),
-    ]);
-    ({ fillFrom, fillTo } = resolveEntityBounds({
-      from: f.from,
-      to: f.to,
-      firstEver,
-      horizon,
-    }));
+/**
+ * The newest day with any result for these filters, whatever the dates: where
+ * an empty Funnel page sends the reader. NULL when there has never been one.
+ */
+export async function funnelLastDay(f: Omit<FunnelFilters, "from" | "to">): Promise<string | null> {
+  const acct = await getActiveAccountId();
+  const [row] = await db
+    .select({ max: sql<string | null>`MAX(${performanceRecords.date})` })
+    .from(performanceRecords)
+    .innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId))
+    .where(scopeFor(f, acct));
+  return row?.max ?? null;
   }
-
-  return fillDailyGaps(points as unknown as Array<Record<string, unknown>>, {
-    dateKey: "date",
-    additiveKeys: [],
-    ratioKeys: [...FUNNEL_RATE_KEYS],
-    fillFrom,
-    fillTo,
-  }) as unknown as FunnelDailyPoint[];
-}

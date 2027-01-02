@@ -35,6 +35,11 @@ describe("biggestFall — the step that fell most vs the previous period (9.9)",
     expect(biggestFall(input({ ctr: 0.02 }), input({ ctr: 0.01 }))).toBeNull();
   });
 
+  it("under 3% of the rate itself is noise, 3% is a fall", () => {
+    expect(biggestFall(input({ ctr: 0.0971 }), input({ ctr: 0.1 }))).toBeNull();
+    expect(biggestFall(input({ ctr: 0.0969 }), input({ ctr: 0.1 }))).not.toBeNull();
+  });
+
   it("skips a step with no rate in either window, or none before", () => {
     expect(biggestFall(input({ voc: 0.1 }), input({ voc: null }))).toBeNull();
     expect(biggestFall(input({ voc: 0 }), input({ voc: 0 }))).toBeNull();

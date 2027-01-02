@@ -8,8 +8,13 @@ import { PlatformLogo } from "@/components/platform/platform-logo";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TABLE_KEYS } from "@/lib/table-columns";
 import { METRIC_LABEL } from "@/lib/metric-labels";
-import { PLATFORM_COLOR, PLATFORM_LABEL } from "@/lib/palette";
-import { int, pct, plural, roas, usd } from "@/lib/format";
+import { PLATFORM_LABEL } from "@/lib/palette";
+import { int, plural, ratePct, roas, usd, usd0 } from "@/lib/format";
+import { FUNNEL_RATE_LABEL, type FunnelRateKey, type FunnelStageKey } from "@/lib/funnel-drop";
+import { stepCounts, type FunnelSum } from "@/lib/funnel-days";
+import type { StepPairs } from "@/lib/funnel-totals";
+import { ComparedCell } from "@/components/funnel/compared-cell";
+import { TotalLabel } from "@/components/ui/total-label";
 import { cn } from "@/lib/utils";
 import type { PlatformFunnelRow, PlatformCampaignRow } from "@/db/queries/funnel";
 import type { BreakdownLevel } from "@/lib/breakdown-level";
@@ -17,45 +22,60 @@ import Link from "@/components/nav/link";
 import { adSetPath, campaignPath, type AdNetwork } from "@/lib/campaign";
 import { withDateRange } from "@/lib/url";
 
-type RateKey = "cpm" | "ctr" | "voc" | "atcRate" | "apRate" | "purchaseRate" | "cvr";
+type Metrics = Omit<PlatformFunnelRow, "platform">;
+type MetricKey = Exclude<keyof Metrics, keyof StepPairs>;
+type Tone = "rate" | "up" | "down" | "flat";
 
-const RATES: Array<{
-  key: RateKey;
+interface Figure {
+  key: MetricKey;
   label: string;
   fmt: (v: number | null) => string;
-  /** CPM is a cost — the leader is the LOWEST, the rest are the highest. */
-  lowerBetter: boolean;
-  hint: string;
-}> = [
-  { key: "cpm", label: "CPM", fmt: (v) => usd(v), lowerBetter: true, hint: "cost / 1k impressions" },
-  { key: "ctr", label: "CTR", fmt: (v) => pct(v), lowerBetter: false, hint: "clicks / impressions" },
-  { key: "voc", label: "VOC", fmt: (v) => pct(v), lowerBetter: false, hint: "LP views / clicks" },
-  { key: "atcRate", label: "ATC%", fmt: (v) => pct(v), lowerBetter: false, hint: "add-to-cart / LP views" },
-  { key: "apRate", label: "AP%", fmt: (v) => pct(v), lowerBetter: false, hint: "add-payment / add-to-cart" },
-  { key: "purchaseRate", label: "CvR (AP)", fmt: (v) => pct(v), lowerBetter: false, hint: "conversions / add-payment" },
-  { key: "cvr", label: "CvR (LP)", fmt: (v) => pct(v), lowerBetter: false, hint: "conversions / LP views" },
-];
+  tone: Tone;
+}
 
-type Metrics = Omit<PlatformFunnelRow, "platform">;
-type MetricKey = keyof Metrics;
+/** A rate reads out as the two counts it divides. */
+const RATE_PARTS: Record<FunnelRateKey, [out: FunnelStageKey, of: FunnelStageKey]> = {
+  ctr: ["clicks", "impressions"],
+  voc: ["landingPageViews", "clicks"],
+  atcRate: ["addToCart", "landingPageViews"],
+  apRate: ["addPayment", "addToCart"],
+  purchaseRate: ["conversions", "addPayment"],
+  cvr: ["conversions", "landingPageViews"],
+};
+const rate = (key: FunnelRateKey): Figure => ({
+  key,
+  label: FUNNEL_RATE_LABEL[key],
+  fmt: ratePct,
+  tone: "rate",
+});
 
-/** The plain numbers, in display order. The four volumes after Spend/Conv.
- *  are the counts behind the rates — offered, hidden by default (the
- *  catalog rule: the query already carries them at this grain). */
-const NUMBERS: Array<{ key: MetricKey; label: string; fmt: (v: number | null) => string; quiet?: boolean }> = [
-  { key: "spend", label: METRIC_LABEL.spend, fmt: usd },
-  { key: "conversions", label: METRIC_LABEL.conversions, fmt: int, quiet: true },
-  { key: "cpa", label: METRIC_LABEL.cpa, fmt: usd },
-  { key: "roas", label: METRIC_LABEL.roas, fmt: roas },
-  // Offered, hidden by default (2026-11): revenue and CPC ride the same scan.
-  { key: "conversionValue", label: METRIC_LABEL.revenue, fmt: usd },
-  { key: "cpc", label: METRIC_LABEL.cpc, fmt: usd },
-  { key: "impressions", label: METRIC_LABEL.impressions, fmt: int, quiet: true },
-  { key: "clicks", label: METRIC_LABEL.clicks, fmt: int, quiet: true },
-  { key: "landingPageViews", label: METRIC_LABEL.landingPageViews, fmt: int, quiet: true },
-  { key: "addToCart", label: METRIC_LABEL.addToCart, fmt: int, quiet: true },
-  { key: "addPayment", label: METRIC_LABEL.addPayment, fmt: int, quiet: true },
+/** Every figure in display order. The counts behind the rates, revenue and
+ *  CPC ride the same scan: offered, hidden by default (the catalog rule). */
+const FIGURES: Figure[] = [
+  { key: "spend", label: METRIC_LABEL.spend, fmt: usd0, tone: "flat" },
+  { key: "cpm", label: METRIC_LABEL.cpm, fmt: usd, tone: "down" },
+  rate("ctr"),
+  rate("voc"),
+  rate("atcRate"),
+  rate("apRate"),
+  rate("purchaseRate"),
+  rate("cvr"),
+  { key: "conversions", label: METRIC_LABEL.conversions, fmt: int, tone: "up" },
+  { key: "cpa", label: METRIC_LABEL.cpa, fmt: usd, tone: "down" },
+  { key: "roas", label: METRIC_LABEL.roas, fmt: roas, tone: "up" },
+  { key: "conversionValue", label: METRIC_LABEL.revenue, fmt: usd, tone: "up" },
+  { key: "cpc", label: METRIC_LABEL.cpc, fmt: usd, tone: "down" },
+  { key: "impressions", label: METRIC_LABEL.impressions, fmt: int, tone: "up" },
+  { key: "clicks", label: METRIC_LABEL.clicks, fmt: int, tone: "up" },
+  { key: "landingPageViews", label: METRIC_LABEL.landingPageViews, fmt: int, tone: "up" },
+  { key: "addToCart", label: METRIC_LABEL.addToCart, fmt: int, tone: "up" },
+  { key: "addPayment", label: METRIC_LABEL.addPayment, fmt: int, tone: "up" },
 ];
+/** What grows with the number of days; a rate or a cost does not. */
+const COUNTS = new Set<MetricKey>([
+  "spend", "conversions", "conversionValue", "impressions", "clicks",
+  "landingPageViews", "addToCart", "addPayment",
+]);
 const DEFAULT_HIDDEN = [
   "impressions",
   "clicks",
@@ -66,15 +86,29 @@ const DEFAULT_HIDDEN = [
   "cpc",
   "objective",
 ];
-const COLUMN_KEYS = [
-  "objective",
-  ...NUMBERS.map((n) => n.key as string),
-  ...RATES.map((r) => r.key),
-];
+const COLUMN_KEYS = ["objective", ...FIGURES.map((n) => n.key as string)];
+
+const isRate = (k: MetricKey): k is FunnelRateKey => k in RATE_PARTS;
+/** "3,201 of 26,735 · was 14.1%" on a rate's cell. */
+function rateHint(key: MetricKey, now: Metrics | FunnelSum, before?: Metrics | FunnelSum | null) {
+  if (!isRate(key)) return undefined;
+  if (now[key] === null) return "Not reported";
+  const [out, of] = RATE_PARTS[key];
+  const was = before?.[key] ?? null;
+  // Only the records that carry both sides, as the rate itself counts them.
+  const n = stepCounts(now, of, out);
+  return `${int(n.wentOn)} of ${int(n.arrived)}${was === null ? "" : ` · was ${ratePct(was)}`}`;
+}
 
 /** One table row: a platform, or (while it is expanded) one of its campaigns. */
 type Row =
-  | ({ kind: "platform"; key: string; platform: PlatformFunnelRow["platform"]; campaigns: number } & Metrics)
+  | ({
+      kind: "platform";
+      key: string;
+      platform: PlatformFunnelRow["platform"];
+      campaigns: number;
+      before: Metrics | null;
+    } & Metrics)
   | ({
       kind: "campaign";
       key: string;
@@ -83,21 +117,23 @@ type Row =
       objective: PlatformCampaignRow["objective"];
       objectives?: PlatformCampaignRow["objectives"];
       network?: AdNetwork;
+      before: Metrics | null;
     } & Metrics)
   | { kind: "none"; key: string; platform: PlatformFunnelRow["platform"] };
 
 const metricOf = (r: Row, k: MetricKey): number | null =>
   r.kind === "none" ? null : (r[k] as number | null);
 
+const campaignKey = (c: PlatformCampaignRow) => `${c.platform}::${c.campaign}`;
+
 /**
- * Platforms side-by-side across the funnel, on the shared `DataTable` (D22,
- * 2026-10): the columns control, sort and a pinned identity like the By
- * campaign table under it. A platform's chevron still expands its campaigns
+ * Platforms side by side across the funnel, on the shared `DataTable`. Under
+ * each figure, its change against the page's compared dates; the step that
+ * fell the most is the tinted column. A platform's chevron opens its campaigns
  * in place; the WRAPPER owns the sort (no column carries a `sortValue`) so a
- * platform's campaigns stay under it, sorted the same way. Volumes are plain
- * numbers; the funnel rates keep their magnitude bar and leader highlight.
+ * platform's campaigns stay under it, sorted the same way.
  *
- * An expanded row LINKS to its own page (2026-11) — the campaign's, or the ad
+ * An opened row LINKS to its own page (2026-11) — the campaign's, or the ad
  * set's — carrying the range. And the CSV keeps the two things the first
  * column shows APART: "Platform" is the platform on every line, and the
  * campaign / ad-set name has its own column (blank on a platform's own line).
@@ -106,6 +142,11 @@ export function PlatformFunnelComparison({
   heading,
   platforms,
   campaigns,
+  before = null,
+  total,
+  totalBefore,
+  fell,
+  perDay = 1,
   level = "adset",
   from,
   to,
@@ -114,6 +155,16 @@ export function PlatformFunnelComparison({
   heading?: React.ReactNode;
   platforms: PlatformFunnelRow[];
   campaigns: PlatformCampaignRow[];
+  /** The same rows over the compared dates; NULL when nothing is compared. */
+  before?: { platforms: PlatformFunnelRow[]; campaigns: PlatformCampaignRow[] } | null;
+  /** The page's own totals, so the last line is the funnel above it. */
+  total: FunnelSum;
+  totalBefore: FunnelSum | null;
+  /** The rate of the step that fell the most. */
+  fell: FunnelRateKey | null;
+  /** Counts from before × this: the two sides hold a different number of days,
+   *  so their counts are compared per day. */
+  perDay?: number;
   /** What a platform expands into (2026-11): its campaigns, or its ad sets. */
   level?: BreakdownLevel;
   /** The range the table ran — carried into each row's link (R-015). */
@@ -141,28 +192,13 @@ export function PlatformFunnelComparison({
     return m;
   }, [campaigns]);
 
-  // Per rate: which platform leads, and the max magnitude (for bar scaling).
-  const { best, maxAbs } = useMemo(() => {
-    const best: Partial<Record<RateKey, string>> = {};
-    const maxAbs = {} as Record<RateKey, number>;
-    for (const r of RATES) {
-      let bestPlat: string | null = null;
-      let bestVal: number | null = null;
-      let max = 0;
-      for (const row of platforms) {
-        const v = row[r.key];
-        if (v === null) continue;
-        if (v > max) max = v;
-        if (bestVal === null || (r.lowerBetter ? v < bestVal : v > bestVal)) {
-          bestVal = v;
-          bestPlat = row.platform;
-        }
-      }
-      if (bestPlat) best[r.key] = bestPlat;
-      maxAbs[r.key] = max;
-    }
-    return { best, maxAbs };
-  }, [platforms]);
+  const earlier = useMemo(
+    () => ({
+      platforms: new Map(before?.platforms.map((r) => [r.platform, r])),
+      campaigns: new Map(before?.campaigns.map((r) => [campaignKey(r), r])),
+    }),
+    [before],
+  );
 
   const toggle = (platform: string) =>
     setExpanded((prev) => {
@@ -190,6 +226,7 @@ export function PlatformFunnelComparison({
       kind: "platform",
       key: p.platform,
       campaigns: campaignsByPlatform.get(p.platform)?.length ?? 0,
+      before: earlier.platforms.get(p.platform) ?? null,
       ...p,
     }));
     for (const parent of [...parents].sort(byKey)) {
@@ -202,13 +239,14 @@ export function PlatformFunnelComparison({
       }
       const children: Row[] = camps.map((c) => ({
         kind: "campaign",
-        key: `${c.platform}::${c.campaign}`,
+        key: campaignKey(c),
+        before: earlier.campaigns.get(campaignKey(c)) ?? null,
         ...c,
       }));
       out.push(...children.sort(byKey));
     }
     return out;
-  }, [platforms, campaignsByPlatform, expanded, sortKey, dir]);
+  }, [platforms, campaignsByPlatform, earlier, expanded, sortKey, dir]);
 
   const columns = useMemo<DataColumn<Row>[]>(() => {
     const identity: DataColumn<Row> = {
@@ -224,6 +262,7 @@ export function PlatformFunnelComparison({
           value: (r) => (r.kind === "campaign" ? r.campaign : ""),
         },
       ],
+      total: () => <TotalLabel className="text-ink" />,
       render: (r) => {
         if (r.kind === "none")
           return <span className="pl-7 text-[11px] text-ink-3">No {noun}s in this window.</span>;
@@ -258,7 +297,9 @@ export function PlatformFunnelComparison({
             />
             <PlatformLogo platform={r.platform} />
             <span>{PLATFORM_LABEL[r.platform]}</span>
-            <span className="text-[10px] text-ink-2">{plural(r.campaigns, noun)}</span>
+            <span className="text-xs text-ink-2" title={plural(r.campaigns, noun)}>
+              {int(r.campaigns)}
+            </span>
           </button>
         );
       },
@@ -277,65 +318,45 @@ export function PlatformFunnelComparison({
           </span>
         ) : null,
     };
-    const numbers = NUMBERS.map(
-      (n): DataColumn<Row> => ({
+    const compared = before !== null;
+    const figures = FIGURES.map((n): DataColumn<Row> => {
+      const scale = COUNTS.has(n.key) ? perDay : 1;
+      const was = (v: number | null | undefined) => (v == null ? v : v * scale);
+      return {
         key: n.key,
         label: n.label,
         align: "right",
         sortable: true,
+        marked: n.key === fell,
         csv: (r) => metricOf(r, n.key),
         render: (r) =>
           r.kind === "none" ? null : (
-            <span
-              className={cn(
-                r.kind === "campaign" ? "text-xs text-ink-2" : n.quiet ? "text-ink-2" : "text-ink",
-              )}
-            >
-              {n.fmt(metricOf(r, n.key))}
-            </span>
+            <ComparedCell
+              now={r[n.key]}
+              before={was(r.before?.[n.key])}
+              compared={compared}
+              fmt={n.fmt}
+              tone={n.tone}
+              marked={n.key === fell}
+              hint={rateHint(n.key, r, r.before)}
+              className={r.kind === "campaign" ? "text-xs text-ink-2" : "text-ink"}
+            />
           ),
-      }),
-    );
-    const rates = RATES.map(
-      (rate): DataColumn<Row> => ({
-        key: rate.key,
-        label: rate.label,
-        align: "right",
-        sortable: true,
-        csv: (r) => metricOf(r, rate.key),
-        render: (r) => {
-          if (r.kind === "none") return null;
-          const v = metricOf(r, rate.key);
-          if (r.kind === "campaign")
-            return <span className="text-xs text-ink-2">{rate.fmt(v)}</span>;
-          const isBest = best[rate.key] === r.platform;
-          const widthPct =
-            v !== null && maxAbs[rate.key] > 0 ? Math.max((v / maxAbs[rate.key]) * 100, 4) : 0;
-          return (
-            <div className="flex flex-col items-end gap-1" title={rate.hint}>
-              <span
-                className={cn(isBest ? "font-semibold text-pos" : "text-ink")}
-              >
-                {rate.fmt(v)}
-                {isBest && <span className="sr-only">, best across platforms</span>}
-              </span>
-              <span className="block h-1 w-14 overflow-hidden rounded-sm bg-surface-2">
-                <span
-                  className="block h-full rounded-sm"
-                  style={{
-                    width: `${widthPct}%`,
-                    background: PLATFORM_COLOR[r.platform],
-                    opacity: isBest ? 1 : 0.5,
-                  }}
-                />
-              </span>
-            </div>
-          );
-        },
-      }),
-    );
-    return [identity, objective, ...numbers, ...rates];
-  }, [expanded, best, maxAbs, noun, level, from, to]);
+        total: () => (
+          <ComparedCell
+            now={total[n.key]}
+            before={was(totalBefore?.[n.key])}
+            compared={compared}
+            fmt={n.fmt}
+            tone={n.tone}
+            marked={n.key === fell}
+            hint={rateHint(n.key, total, totalBefore)}
+          />
+        ),
+      };
+    });
+    return [identity, objective, ...figures];
+  }, [expanded, before, total, totalBefore, fell, perDay, noun, level, from, to]);
 
   return (
     <DataTable
@@ -351,6 +372,7 @@ export function PlatformFunnelComparison({
         setDir(d);
       }}
       rowClassName={(r) => (r.kind === "platform" ? "" : "bg-surface-2/25")}
+      showTotals
       csvFileName="funnel-platforms"
       minWidthClass="min-w-[1040px]"
       empty={<EmptyState title="No platform activity in this window." kind="filtered" />}

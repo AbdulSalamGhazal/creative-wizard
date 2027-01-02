@@ -293,14 +293,6 @@ export const EXPLANATIONS = {
     title: "Patterns",
     text: "Losing everywhere: rated Bad in two or more ad sets and Good or Decent in none. Leans on one: one creative took 70% or more of the spend of an ad set that ran two or more. Winner: rated Good and still spending in one ad set, not running in any other yet.",
   },
-  "ads.funnelOverall": {
-    title: "Overall",
-    text: "Purchases over impressions, start to end.",
-  },
-  "ads.funnelBest": {
-    title: "Best in the table",
-    text: "The best among the platforms shown, for that rate.",
-  },
   "ads.mixBalance": {
     title: "Too little and too much",
     text: "Too little: ROAS above the weighted average and a share of spend below an equal share. Too much: the reverse.",

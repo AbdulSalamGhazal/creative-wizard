@@ -56,6 +56,16 @@ function subscribeWide(cb: () => void): () => void {
 }
 const readWide = (): boolean => window.matchMedia(WIDE_QUERY).matches;
 
+/** A caller's own quick choices, in place of the ranges that end today. */
+export interface QuickDates {
+  options: ReadonlyArray<{ key: string; label: string; detail?: string }>;
+  /** The choice in force; NULL when the dates are custom. */
+  value: string | null;
+  onPick: (key: string) => void;
+  /** What the button reads in place of the dates' own label. */
+  shown: string;
+}
+
 export function DateRangePicker({
   from,
   to,
@@ -69,6 +79,7 @@ export function DateRangePicker({
   keys = pageRange,
   named = false,
   name = "Date",
+  quick,
 }: {
   from: string | null;
   to: string | null;
@@ -106,6 +117,8 @@ export function DateRangePicker({
   /** The word in front of the dates (default "Date"). Fatigue says
    *  "Launched between": there the range picks creatives by launch date. */
   name?: string;
+  /** Funnel's "Against" (2027-01): the same picker over a second window. */
+  quick?: QuickDates;
 }) {
   const [open, setOpen] = useState(false);
   const { on: shortcutsOn } = useShortcutMode();
@@ -157,7 +170,8 @@ export function DateRangePicker({
   // a fresh click always starts a new range instead of extending the seeded one.
   const [anchor, setAnchor] = useState<Date | null>(null);
 
-  const label = !explicit && fallbackLabel ? fallbackLabel : presetLabel(eff.from, eff.to);
+  const label =
+    quick?.shown ?? (!explicit && fallbackLabel ? fallbackLabel : presetLabel(eff.from, eff.to));
   const presetActive = activePresetKey(eff.from, eff.to);
 
   // `triggerDate` is the day actually clicked — we ignore react-day-picker's
@@ -203,7 +217,7 @@ export function DateRangePicker({
     onChange(next.from, next.to);
   };
 
-  const presets = DATE_PRESETS.filter((p) => !hidePresets?.includes(p.key));
+  const presets = quick ? [] : DATE_PRESETS.filter((p) => !hidePresets?.includes(p.key));
   const pickPreset = (p: DatePreset) => {
     persist(p.key);
     const res = p.range(todayIso());
@@ -211,6 +225,26 @@ export function DateRangePicker({
     else onChange(null, null);
     setOpen(false);
   };
+
+  /** The quick list as drawn: the house ranges, or the caller's choices. */
+  const quickRows = quick
+    ? quick.options.map((o) => ({
+        ...o,
+        on: quick.value === o.key,
+        shortcut: undefined as string | undefined,
+        pick: () => {
+          quick.onPick(o.key);
+          setOpen(false);
+        },
+      }))
+    : presets.map((p) => ({
+        key: p.key,
+        label: p.label,
+        detail: undefined as string | undefined,
+        on: presetActive === p.key,
+        shortcut: DATE_PRESET_KEYS[p.key],
+        pick: () => pickPreset(p),
+      }));
 
   const onOpenChange = (o: boolean) => {
     setOpen(o);
@@ -259,7 +293,7 @@ export function DateRangePicker({
           {...calendarIntent}
           // The exact dates behind a preset ("Last 30 days"), in ONE place —
           // the page headers no longer restate the range (R-049).
-          title={`${eff.from} → ${eff.to}`}
+          title={quick?.value === "none" ? undefined : `${eff.from} → ${eff.to}`}
           className={cn(
             "inline-flex max-w-full items-center gap-2 h-9 px-3.5 rounded-full border text-[13px] font-semibold transition-colors",
             explicit
@@ -307,28 +341,31 @@ export function DateRangePicker({
         </div>
         <div className="flex flex-col sm:flex-row">
           {/* Quick ranges */}
-          <div className="w-full sm:w-40 p-1 border-b sm:border-b-0 sm:border-r border-line shrink-0">
+          <div className={cn("w-full p-1 border-b sm:border-b-0 sm:border-r border-line shrink-0", quick ? "sm:w-52" : "sm:w-40")}>
             <div className="px-2 py-1.5 text-label text-ink-3">
               Quick ranges
             </div>
             <div ref={presetsRef} className="grid grid-cols-2 gap-0.5 sm:block sm:space-y-0.5">
-              {presets.map((p) => (
+              {quickRows.map((p) => (
                 <button
                   key={p.key}
                   type="button"
-                  aria-pressed={presetActive === p.key}
-                  onClick={() => pickPreset(p)}
+                  aria-pressed={p.on}
+                  onClick={p.pick}
                   className={cn(
                     "w-full flex items-center gap-2 px-2.5 py-2 rounded-sm text-sm hover:bg-surface-2 hover:text-ink",
-                    presetActive === p.key ? "bg-module-soft-2 font-semibold text-module-ink" : "text-ink-2",
+                    p.on ? "bg-module-soft-2 font-semibold text-module-ink" : "text-ink-2",
                   )}
                 >
-                  <span className="flex-1 text-left">{p.label}</span>
-                  {presetActive === p.key && (
-                    <Check className="w-3.5 h-3.5 text-brand" />
-                  )}
-                  {shortcutsOn && DATE_PRESET_KEYS[p.key] && (
-                    <Kbd className="hidden md:inline-flex">{DATE_PRESET_KEYS[p.key]!.toUpperCase()}</Kbd>
+                  <span className="flex-1 text-left">
+                    {p.label}
+                    {p.detail && (
+                      <span className="block text-xs font-medium tabular-nums text-ink-2">{p.detail}</span>
+                    )}
+                  </span>
+                  {p.on && <Check className="w-3.5 h-3.5 text-brand" />}
+                  {shortcutsOn && p.shortcut && (
+                    <Kbd className="hidden md:inline-flex">{p.shortcut.toUpperCase()}</Kbd>
                   )}
                 </button>
               ))}

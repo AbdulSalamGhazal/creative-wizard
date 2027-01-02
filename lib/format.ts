@@ -155,6 +155,26 @@ export function pct(value: number | null | undefined): string {
   return percentFormatter.format(value);
 }
 
+/**
+ * A funnel rate at the precision it can be read at: two decimals under 10%
+ * ("2.62%"), one above ("14.1%"). The Funnel page and its tables share it.
+ */
+export function ratePct(value: number | null | undefined): string {
+  return pct1(value, value != null && Math.abs(value) < 0.1 ? 2 : 1);
+}
+
+/** "Dec 25 – Dec 31", or "Thu, Dec 31" for a single day. ISO calendar dates. */
+export function dayRange(from: string, to: string): string {
+  return from === to ? `${weekday(from)}, ${monthDay(from)}` : `${monthDay(from)} – ${monthDay(to)}`;
+}
+
+const weekdayFormatter = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
+
+/** "Thu" from an ISO calendar date. */
+export function weekday(iso: string): string {
+  return weekdayFormatter.format(new Date(`${iso}T00:00:00Z`));
+}
+
 export function ratio(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return EM_DASH;
   return ratioFormatter.format(value);

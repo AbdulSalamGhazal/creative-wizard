@@ -120,4 +120,14 @@ describe("funnelTotals", () => {
     expect(t.atcRate).toBeNull();
     expect(t.addToCart).toBeNull();
   });
+
+  it("a row that carries its step's pair divides the pair, not its counts", () => {
+    // 90 conversions, of which only 8 came with an Add payment (10 of them).
+    const t = funnelTotals([
+      row({ conversions: 90, addPayment: 10, buyOut: 8, buyIn: 10 }),
+      row({ conversions: 2, addPayment: 10, buyOut: 2, buyIn: 10 }),
+    ]);
+    expect(t.purchaseRate).toBeCloseTo(0.5, 9);
+    expect(t.conversions).toBe(92);
+  });
 });

@@ -54,6 +54,9 @@ interface FilterStripProps {
    * removing it deletes the preference.
    */
   resolvedFilters?: Record<string, string | undefined>;
+  /** A page's own tier-1 control, right after the dates (Funnel: what the
+   *  dates are compared with). */
+  afterDate?: React.ReactNode;
 }
 
 function csv(v: string | null): string[] {
@@ -73,6 +76,7 @@ export function FilterStrip({
   dateName,
   applies,
   resolvedFilters,
+  afterDate,
 }: FilterStripProps = {}) {
   // The house URL writer (D20): writes compose within a tick, the progress bar
   // shows, and every change to a remembered key is written through — the
@@ -202,6 +206,7 @@ export function FilterStrip({
             fullWidth={fullWidth}
             fallback={defaultFrom && defaultTo ? { from: defaultFrom, to: defaultTo } : undefined}
           />
+          {afterDate}
           <PlatformsPill
             options={platformOptions}
             selected={selectedPlatforms}

@@ -114,9 +114,6 @@ as it stood before the restructure.*
     (2026-12-14): an unpicked Platform reads "All except Google", an unfiltered
     side "All data except Google". An ad set's page
     hides Compare for a google ad set, as a campaign's does.
-    **The funnel's leading edge (`funnelFirstDay`) takes `whereFor`'s platform
-    scope too** — google's earlier records had pulled the live series back to
-    their first day, padding it with empty days (audit, 2026-12-06).
     **Brand/campaign granularity keeps google:** the Overview (its What changed included),
     Campaigns, Budget, Reconciliation. **Library shows everything**, google
     totals included.
@@ -131,19 +128,57 @@ as it stood before the restructure.*
     on the query that already runs — NOT a new round-trip) and
     `dailyFunnelRates` shares the scope, so the sparklines match the numbers
     above them.
-  - **The /funnel page (Ads list batch 8, 2026-12):** CPM · CTR · CvR lead
-    the tiles, the four middle steps smaller beside them (Studio, 2026-12-25: the
-    stages then sit beside the rates over time, and the table carries its title
-    and both switches inside its card); the bars are LINEAR (a step's width is its share of the top
-    count, honest even when tiny), a middle stage the brand never reports
-    (Add to cart, Add payment) is LEFT OUT, never drawn as a zero, so its
-    neighbours join (LP views → Conversions, judged by CvR — `drawnStages`),
-    each step says what it lost, and the ONE
-    step whose pass-through fell most against the previous period, relative
-    (`biggestFall`, lib/funnel-drop.ts), is marked — none when nothing fell.
-    The two tables merged into one: "Group by platform" on (default) shows
-    platform rows, best in green, each opening to its campaigns/ad sets; off,
-    the flat list.
+  - **The /funnel page, step by step (2027-01, the user picked mockup A of
+    `redesign/funnel/`).** It answers three questions in order: how big (the
+    strip of stage counts), where people leave (the steps), which days (the
+    chart and the day table). Rules:
+    - **ONE scan feeds everything above the breakdown:** `funnelDays` returns
+      component sums per day and platform; `lib/funnel-days.ts` adds them into
+      the range, the dates compared with, each day and each platform. Never a
+      second query for a figure those rows already hold.
+    - **One percentage: the share that went on.** The loss is only ever a
+      number of people ("Left here").
+    - **A rate counts only records that carry BOTH its steps** (`funnelSteps`
+      in `lib/metrics.ts`, `StepPairs` in JS). Before, a record without Add to
+      cart still put its LP views under the ATC rate, and its conversions over
+      a few Add payments: local data read CvR (AP) 226.7% where it is 80.1%.
+      ATC rate, AP rate and CvR (AP) changed; VOC, CvR (LP), every count and
+      every cost did not. The ? beside a rate says some uploads are out of it.
+    - **A step a platform reports as zero on every day of a window while it has
+      conversions is not reported** (`silentSteps`, judged per window): it
+      leaves that step's count, rates and cost, here and in both breakdowns,
+      and a note names the platform. The SQL takes the list as `silent`.
+    - Cost per person sits under each stage, on the spend of the records that
+      report it (`stageCost`).
+    - A middle stage the uploads never report is LEFT OUT and its neighbours
+      join (`drawnStages`); a note above the page names it.
+    - **The dates compared with are `?against=`**: `before` (the previous
+      period, always the default, never remembered), `weekday` (steps back
+      whole weeks, so a Monday is read against a Monday), `none`, or any dates
+      as `from..to`, before or after the range. They are picked in the
+      system's own date picker (owner, 2027-01: never a second kind of
+      picker). When the two sides hold a different number of days with
+      results, counts are shown and compared PER DAY, and a note says so.
+    - The ONE step whose rate fell most, relative (`biggestFall`), is amber and
+      opens in the chart; "Mostly" names the platform with the largest
+      arrivals × rate drop (`stepBlame`). None when nothing fell. Under 3% of
+      the rate itself (`RATE_NOISE`) is noise: no fall, and its change is grey.
+      "At the old rate" carries the people lost there through the later steps
+      (`missedConversions`).
+    - **The chart draws one rate on its own scale** with its day's volume
+      beneath; never several rates on one axis. A range under 7 days is drawn
+      inside the 14 days that end with it, or inside the list it was picked
+      from (`?days=`), with A and B shaded.
+    - A day nobody uploaded is a gap in the line and "No results" in the
+      table, never zero. In the day table CvR (LP) is read against the same
+      weekday a week before.
+    - **A and B in the day table:** A makes that day the range (the saved
+      range, like the date picker), B the dates compared with; Shift stretches
+      to the day. A rate 10% under or over the listed days' own rate is shaded.
+    - An empty range offers the last days that have results (`funnelLastDay`).
+    - "Group by platform" on (default) shows platform rows, each opening to
+      its campaigns/ad sets; off, the flat list. Both carry the change under
+      each figure.
   - **JS-side rates obey the same rules.** `lib/funnel-totals.ts` is the JS
     mirror of the SQL guard and the ONE implementation: weighted via component
     sums, and a row that didn't report a side joins NEITHER side of that ratio,

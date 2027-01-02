@@ -1,12 +1,13 @@
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_A, ACCOUNT_B } from "./config";
 
 /**
  * The Funnel page compares the live window with the prior equal-length one.
  * Since 2026-11 (agent-04 perf pass) each pair is ONE scan: the overview's
- * totals group by window label, and the daily series is one GROUP BY date
- * split by date. What this pins: the same numbers as one query per window,
- * fewer reads, and the empty-window case.
+ * totals group by window label. The page itself reads `funnelDays` (2027-01).
+ * What this pins: the same numbers as one query per window, fewer reads, and
+ * the empty-window case.
  *
  * Fixture (account A): C1 · ig 2026-01-01 + 2026-01-02 (spend 100 each),
  * C1 · fb 2026-01-01 (spend 200), C2 · ig 2026-01-03 (EXCLUDED, spend 1000).
@@ -22,9 +23,11 @@ vi.mock("@/lib/tenant", () => ({
 
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
-import { funnelDaily, funnelDailyWithPrevious, funnelOverview } from "@/db/queries/funnel";
+import { campaignFunnel, funnelDays, funnelLastDay, funnelOverview, platformFunnel } from "@/db/queries/funnel";
 import { CREATIVE_1, resetAndSeed } from "./fixtures";
-import { creativeAngles } from "@/db/schema";
+import { creativeAngles, performanceRecords } from "@/db/schema";
+import { funnelWindows, inRange, sumDays } from "@/lib/funnel-days";
+import { funnelTotals } from "@/lib/funnel-totals";
 
 const RANGE = { from: "2026-01-02", to: "2026-01-03" };
 const setAccount = (id: string) => vi.mocked(getActiveAccountId).mockResolvedValue(id);
@@ -67,28 +70,43 @@ describe("funnelOverview — both windows' totals in one scan", () => {
   });
 });
 
-describe("funnelDailyWithPrevious — both windows' daily series in one scan", () => {
-  it("equals funnelDaily over each window (live edge-filled, prior interior-only)", async () => {
-    for (const f of [RANGE, { ...RANGE, includeExcluded: true }, { from: "2026-01-01", to: "2026-01-03" }]) {
-      const pair = await funnelDailyWithPrevious(f);
-      const current = await funnelDaily(f, { fillEdges: true });
-      // prevPeriod: same length, ending the day before `from`.
-      const days = (Date.parse(f.to) - Date.parse(f.from)) / 86_400_000 + 1;
-      const prevTo = new Date(Date.parse(f.from) - 86_400_000).toISOString().slice(0, 10);
-      const prevFrom = new Date(Date.parse(prevTo) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
-      const previous = await funnelDaily({ ...f, from: prevFrom, to: prevTo });
-      expect(pair.current).toEqual(current);
-      expect(pair.previous).toEqual(previous);
+describe("funnelDays — the page's one scan, added up in JS", () => {
+  it("a window of its rows equals the database's own totals and rates", async () => {
+    for (const includeExcluded of [false, true]) {
+      const o = await funnelOverview({ ...RANGE, includeExcluded });
+      const rows = await funnelDays({ from: "2026-01-01", to: RANGE.to, includeExcluded });
+      const cur = sumDays(inRange(rows, RANGE))!;
+      const prev = sumDays(inRange(rows, { from: "2026-01-01", to: "2026-01-01" }))!;
+      for (const key of Object.keys(o.current) as Array<keyof typeof o.current>) {
+        for (const [js, db_] of [[cur[key], o.current[key]], [prev[key], o.previous[key]]] as const) {
+          if (db_ === null) expect(js, key).toBeNull();
+          else expect(js, key).toBeCloseTo(db_, 6);
+        }
+      }
     }
   });
 
-  it("one daily scan for the pair (plus the live window's edge anchors)", async () => {
+  it("is one select, a row per day and platform, and stays in the brand", async () => {
     const spy = vi.spyOn(db, "select");
-    await funnelDailyWithPrevious(RANGE);
-    // daily rows · the filter set's first day · the data horizon — two
-    // single-window calls made four.
-    expect(spy).toHaveBeenCalledTimes(3);
+    const rows = await funnelDays({ from: "2026-01-01", to: "2026-01-03" });
+    expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();
+    expect(rows.map((r) => `${r.date} ${r.platform}`).sort()).toEqual([
+      "2026-01-01 facebook",
+      "2026-01-01 instagram",
+      "2026-01-02 instagram",
+    ]);
+    setAccount(ACCOUNT_B);
+    const other = await funnelDays({ from: "2026-01-01", to: "2026-01-03" });
+    expect(sumDays(other)!.spend).toBe(777);
+  });
+});
+
+describe("funnelLastDay — where an empty page sends the reader", () => {
+  it("is the newest day the same filters and the Excluded rule would show", async () => {
+    expect(await funnelLastDay({})).toBe("2026-01-02");
+    expect(await funnelLastDay({ includeExcluded: true })).toBe("2026-01-03");
+    expect(await funnelLastDay({ platforms: ["tiktok"] })).toBeNull();
   });
 });
 
@@ -108,5 +126,66 @@ describe("Type and Angles apply on the Funnel (2026-12)", () => {
     const o = await funnelOverview({ ...ALL, angles: ["Fit-A", "Fit-B"] });
     expect(o.current.spend).toBe(400);
     expect((await funnelOverview({ ...ALL, angles: ["Nobody"] })).current.spend).toBe(0);
+  });
+});
+
+describe("records that carry only some of the steps (2027-01)", () => {
+  const MAY = { from: "2026-05-01", to: "2026-05-01" };
+
+  beforeAll(async () => {
+    setAccount(ACCOUNT_A);
+    const [like] = await db
+      .select({ campaignId: performanceRecords.campaignId, uploadBatchId: performanceRecords.uploadBatchId })
+      .from(performanceRecords)
+      .where(eq(performanceRecords.creativeId, CREATIVE_1))
+      .limit(1);
+    const record = (platform: "instagram" | "facebook" | "tiktok" | "snapchat", o: Record<string, number | null>) => ({
+      ...like!,
+      accountId: ACCOUNT_A,
+      creativeId: CREATIVE_1,
+      platform,
+      date: MAY.from,
+      spend: "10",
+      impressions: 1000,
+      clicks: 100,
+      landingPageViews: 100,
+      conversionValue: "50",
+      rawPayload: {},
+      ...o,
+      conversions: o.conversions ?? 0,
+    });
+    await db.insert(performanceRecords).values([
+      record("instagram", { addToCart: 20, addPayment: 10, conversions: 8 }),
+      record("facebook", { addToCart: null, addPayment: null, conversions: 40 }),
+      record("tiktok", { addToCart: 0, addPayment: 0, conversions: 5 }),
+    ]);
+  });
+
+  it("count in a rate only where both sides are there, in SQL and in JS alike", async () => {
+    const { current } = await funnelOverview(MAY);
+    expect(current.conversions).toBe(53);
+    expect(current.atcRate).toBeCloseTo(20 / 200, 6); // facebook's 100 LP views are out
+    expect(current.purchaseRate).toBeCloseTo(13 / 10, 6); // tiktok's zeros, still read as zeros here
+    const js = sumDays(await funnelDays(MAY))!;
+    expect(js.atcRate).toBeCloseTo(current.atcRate!, 6);
+    expect(js.purchaseRate).toBeCloseTo(current.purchaseRate!, 6);
+  });
+
+  it("a platform reporting only zeros leaves the step in the page's totals and its tables", async () => {
+    const w = funnelWindows(await funnelDays(MAY), MAY, null);
+    expect(w.silent).toEqual({ addToCart: ["tiktok"], addPayment: ["tiktok"] });
+    const page = sumDays(w.now)!;
+    expect(page.purchaseRate).toBeCloseTo(0.8, 6);
+
+    const filters = { ...MAY, silent: w.silent };
+    const tiktok = (await platformFunnel(filters)).find((r) => r.platform === "tiktok")!;
+    expect(tiktok).toMatchObject({ conversions: 5, addToCart: null, atcRate: null, purchaseRate: null });
+    for (const level of ["adset", "campaign"] as const) {
+      const rows = await campaignFunnel(filters, level);
+      if (rows.length === 0) continue; // the fixtures' ad set may have no campaign above it
+      const total = funnelTotals(rows);
+      for (const key of ["atcRate", "apRate", "purchaseRate", "addToCart", "conversions"] as const)
+        expect(total[key], `${level} ${key}`).toBeCloseTo(page[key]!, 6);
+    }
   });
 });

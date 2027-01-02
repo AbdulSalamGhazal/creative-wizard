@@ -1,8 +1,7 @@
 import {
+  ChartCardSkeleton,
   FilterBarSkeleton,
   HeaderSkeleton,
-  KpiRowSkeleton,
-  ChartCardSkeleton,
   TableSkeleton,
 } from "@/components/layout/page-skeletons";
 
@@ -11,20 +10,18 @@ export default function FunnelLoading() {
     <div className="space-y-6">
       <HeaderSkeleton right />
       <FilterBarSkeleton />
-
-      {/* CPM · CTR · CvR large, the four steps smaller beside them (9.5) */}
-      <div className="grid grid-cols-1 gap-3 @4xl/main:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <KpiRowSkeleton count={3} cols="grid-cols-1 @xl/main:grid-cols-3" />
-        <KpiRowSkeleton count={4} cols="grid-cols-2 @xl/main:grid-cols-4 @4xl/main:grid-cols-2" />
+      {/* Spend and the people at each stage */}
+      <ChartCardSkeleton height="h-10" />
+      {/* The steps beside the chosen step's chart */}
+      <div className="grid grid-cols-1 gap-4 @min-[90rem]/main:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
+        <ChartCardSkeleton height="h-80" />
+        <ChartCardSkeleton height="h-80" />
       </div>
-
-      {/* The stages beside the rates over time */}
-      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <ChartCardSkeleton height="h-72" />
-        <ChartCardSkeleton height="h-72" />
+      {/* The days, then the platforms */}
+      <div className="grid grid-cols-1 items-start gap-4 @min-[134rem]/main:grid-cols-2">
+        <TableSkeleton rows={8} wide />
+        <TableSkeleton rows={4} wide />
       </div>
-      {/* The one table: platforms, or the flat list (9.22) */}
-      <TableSkeleton rows={5} wide />
     </div>
   );
 }

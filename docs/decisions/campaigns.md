@@ -329,8 +329,8 @@ pairings now say the network, Compare's option and chip carry it ("Always-On
 campaign's network and ad-set count in the closed control.
 
 Not built, on purpose: a campaign-level per-creative chart in Compare (a side
-is still a filter, not a new chart), and any change to `get_funnel` (it has
-no per-campaign rows at either level).
+is still a filter, not a new chart), and a campaign level in
+`get_funnel` (it has no per-campaign rows at either level).
 
 *The entries below were moved verbatim from CLAUDE.md (2026-10). Line
 references are to the file as it stood before the restructure.*

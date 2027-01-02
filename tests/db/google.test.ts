@@ -21,7 +21,7 @@ vi.mock("@/lib/auth", () => ({
 import { getActiveAccountId } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { performanceRecords, uploadBatches } from "@/db/schema";
-import { campaignFunnel, funnelDaily, funnelOverview } from "@/db/queries/funnel";
+import { campaignFunnel, funnelDays, funnelOverview } from "@/db/queries/funnel";
 import { kpis, compareDimensions, compareSideSeries } from "@/db/queries/performance";
 import { sideFilter } from "@/lib/compare-side";
 import { listCreativeSummary } from "@/db/queries/summary";
@@ -301,8 +301,8 @@ describe("the funnel's leading edge ignores google's records (2026-12-06)", () =
     });
   });
 
-  it("starts the filled series on the first non-google day", async () => {
-    const days = await funnelDaily({ from: "2025-12-01", to: "2026-01-31" }, { fillEdges: true });
+  it("starts on the first non-google day", async () => {
+    const days = await funnelDays({ from: "2025-12-01", to: "2026-01-31" });
     expect(days[0]?.date).toBe("2026-01-01");
   });
 });

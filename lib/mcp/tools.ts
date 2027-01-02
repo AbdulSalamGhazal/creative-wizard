@@ -52,7 +52,17 @@ import { listCreativeSummary, type SummaryRow } from "@/db/queries/summary";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { getRatingConfig } from "@/db/queries/rating";
 import { MIN_SPEND_DAYS, rateBlock, rulesForScope } from "@/lib/rating";
-import { funnelOverview } from "@/db/queries/funnel";
+import { funnelDays } from "@/db/queries/funnel";
+import {
+  FUNNEL_COMPARE_DEFAULT,
+  compareDates, funnelWindows, missedConversions, parseCompare, readDates, stageCost,
+  daysOf,
+  inRange,
+  stepBlame,
+  sumDays,
+  type FunnelSum,
+} from "@/lib/funnel-days";
+import { FUNNEL_STAGE_LABEL, biggestFall, stepRateKey } from "@/lib/funnel-drop";
 import { platformHorizons, dataHorizon } from "@/db/queries/series-bounds";
 import { campaignDiagnosisInput } from "@/db/queries/diagnosis";
 import {
@@ -268,6 +278,38 @@ function rangeEcho(from?: string, to?: string): RangeEcho {
 }
 
 /** Round money/ratio numbers so payloads stay compact; passes null through. */
+/** One window of the funnel as a tool returns it; no rows reads as zeros. */
+function funnelFigures(t: FunnelSum | null) {
+  return {
+    volumes: {
+      impressions: t?.impressions ?? 0,
+      clicks: t?.clicks ?? 0,
+      landingPageViews: t?.landingPageViews ?? 0,
+      addToCart: t?.addToCart ?? 0,
+      addPayment: t?.addPayment ?? 0,
+      conversions: t?.conversions ?? 0,
+      spend: r2(t?.spend ?? 0),
+    },
+    rates: {
+      cpm: r2(t?.cpm),
+      ctr: t?.ctr ?? null,
+      voc: t?.voc ?? null,
+      atcRate: t?.atcRate ?? null,
+      apRate: t?.apRate ?? null,
+      purchaseRate: t?.purchaseRate ?? null,
+      cvr: t?.cvr ?? null,
+    },
+    costEach: {
+      click: r2(t && stageCost(t, "clicks")),
+      landingPageView: r2(t && stageCost(t, "landingPageViews")),
+      addToCart: r2(t && stageCost(t, "addToCart")),
+      addPayment: r2(t && stageCost(t, "addPayment")),
+      conversion: r2(t && stageCost(t, "conversions")),
+    },
+    daysWithResults: t?.days ?? 0,
+  };
+}
+
 function r2(v: number | null | undefined): number | null {
   if (v === null || v === undefined) return null;
   return Math.round(v * 100) / 100;
@@ -964,11 +1006,26 @@ export function registerMcpTools(mcp: McpServer): void {
   server.registerTool(
     "get_funnel",
     {
-      description: `Funnel totals + rates for a range (impressions → clicks → LP views → add-to-cart → add-payment → conversions), with CPM/CTR/VOC/ATC-rate/AP-rate/purchase-rate/CvR and period-over-period deltas. Requires a date range. ${CONVENTIONS}`,
+      description: `The Funnel page for a range: how many people reached each stage (impressions → clicks → LP views → add-to-cart → add-payment → conversions), each step's rate, the same for the dates it is compared with, and the step whose rate fell the most (3% of itself or more) with the platform behind it and about how many more conversions the old rate would have brought. A rate counts only the records that carry both sides of its step, so it is not always the two volumes divided; a platform whose add-to-cart or add-payment is zero throughout while it has conversions is read as not reporting it (\`zeroReadAsNotReported\`). \`by_day\` adds each day. Google is never in it: it reports none of the middle steps. Requires a date range. ${CONVENTIONS}`,
       inputSchema: {
         brand: brandField,
         from: z.string().regex(ISO).describe("Start date (YYYY-MM-DD). Required."),
         to: z.string().regex(ISO).describe("End date (YYYY-MM-DD). Required."),
+        against: z
+          .string()
+          .refine((v) => parseCompare(v) !== null, {
+            message: "Use before, weekday, none or YYYY-MM-DD..YYYY-MM-DD.",
+          })
+          .optional()
+          .default(FUNNEL_COMPARE_DEFAULT)
+          .describe(
+            'What the range is compared with: "before" (the same number of days right before it, default), "weekday" (the same weekdays in the weeks before, so one day is read against the same day last week), "none", or any dates as "YYYY-MM-DD..YYYY-MM-DD". When the two sides hold a different number of days with results (daysWithResults), compare volumes per day.',
+          ),
+        by_day: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe("Also return every day of the range. A day with no results is absent, not zero."),
         platforms: platformsField,
         productIds: productIdsField,
         include_excluded: includeExcludedField,
@@ -976,33 +1033,37 @@ export function registerMcpTools(mcp: McpServer): void {
     },
     async (args) =>
       withBrand(args.brand, async (brand) => {
-        const overview = await funnelOverview({
-          from: args.from,
-          to: args.to,
+        const range = { from: args.from, to: args.to };
+        const compare = compareDates(range, parseCompare(args.against ?? "") ?? FUNNEL_COMPARE_DEFAULT);
+        const rows = await funnelDays({
+          ...readDates(range, compare, range),
           platforms: args.platforms,
           productIds: args.productIds,
           includeExcluded: args.include_excluded,
         });
-        const c = overview.current;
+        const { now: nowRows, before: beforeRows, silent } = funnelWindows(rows, range, compare);
+        const current = sumDays(nowRows);
+        const previous = sumDays(beforeRows);
+        const fall = current && previous && biggestFall(current, previous);
+        const blame = fall && stepBlame(nowRows, beforeRows, fall.from, fall.to);
         return ok(brand, rangeEcho(args.from, args.to), {
-          volumes: {
-            impressions: c.impressions,
-            clicks: c.clicks,
-            landingPageViews: c.landingPageViews,
-            addToCart: c.addToCart,
-            addPayment: c.addPayment,
-            conversions: c.conversions,
-            spend: r2(c.spend),
+          ...funnelFigures(current),
+          zeroReadAsNotReported: silent,
+          against: compare && { ...compare, ...(previous ? funnelFigures(previous) : { results: "none" }) },
+          fellMost: fall && {
+            step: `${FUNNEL_STAGE_LABEL[fall.from]} → ${FUNNEL_STAGE_LABEL[fall.to]}`,
+            rate: stepRateKey(fall.from, fall.to),
+            now: fall.now,
+            before: fall.before,
+            mostlyOn: blame,
+            conversionsAtOldRate: current && missedConversions(current, fall),
           },
-          rates: {
-            cpm: r2(c.cpm),
-            ctr: c.ctr,
-            voc: c.voc,
-            atcRate: c.atcRate,
-            apRate: c.apRate,
-            purchaseRate: c.purchaseRate,
-            cvr: c.cvr,
-          },
+          ...(args.by_day && {
+            days: daysOf(range).flatMap((date) => {
+              const day = sumDays(inRange(nowRows, { from: date, to: date }));
+              return day ? [{ date, ...funnelFigures(day) }] : [];
+            }),
+          }),
         }, excludedEcho(args.include_excluded));
       }),
   );

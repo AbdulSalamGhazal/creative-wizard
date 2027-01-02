@@ -15,7 +15,40 @@
  *    the UI renders "—" — never 0%, NaN% or ∞%.
  */
 
-export interface FunnelSumsRow {
+/**
+ * The lower steps' own pairs (`funnelSteps` in lib/metrics): who arrived and
+ * who went on, over the RECORDS that carry both counts, and the spend behind a
+ * reported count. NULL when no record does.
+ */
+export interface StepPairs {
+  atcOut: number | null;
+  atcIn: number | null;
+  atcSpend: number | null;
+  apOut: number | null;
+  apIn: number | null;
+  apSpend: number | null;
+  buyOut: number | null;
+  buyIn: number | null;
+}
+export const STEP_PAIR_KEYS = [
+  "atcOut",
+  "atcIn",
+  "atcSpend",
+  "apOut",
+  "apIn",
+  "apSpend",
+  "buyOut",
+  "buyIn",
+] as const satisfies ReadonlyArray<keyof StepPairs>;
+
+/** Platforms whose Add to cart / Add payment is zero all through a window
+ *  that still has conversions: read as not reported, never as zero. */
+export interface SilentSteps {
+  addToCart: readonly string[];
+  addPayment: readonly string[];
+}
+
+export interface FunnelSumsRow extends Partial<StepPairs> {
   spend: number;
   impressions: number;
   clicks: number;
@@ -113,9 +146,23 @@ export function funnelTotals(rows: readonly FunnelSumsRow[]): FunnelTotalsResult
     roas: spend > 0 ? conversionValue / spend : null,
     // The funnel steps: guarded both sides.
     voc: ratio(rows, (r) => r.landingPageViews, (r) => r.clicks),
-    atcRate: ratio(rows, (r) => r.addToCart ?? null, (r) => r.landingPageViews),
-    apRate: ratio(rows, (r) => r.addPayment ?? null, (r) => r.addToCart ?? null),
-    purchaseRate: ratio(rows, (r) => r.conversions, (r) => r.addPayment ?? null),
+    // A row that carries its step's pair uses it: inside one row, some records
+    // may lack a step others have.
+    atcRate: ratio(
+      rows,
+      (r) => (r.atcOut === undefined ? (r.addToCart ?? null) : r.atcOut),
+      (r) => (r.atcIn === undefined ? r.landingPageViews : r.atcIn),
+    ),
+    apRate: ratio(
+      rows,
+      (r) => (r.apOut === undefined ? (r.addPayment ?? null) : r.apOut),
+      (r) => (r.apIn === undefined ? (r.addToCart ?? null) : r.apIn),
+    ),
+    purchaseRate: ratio(
+      rows,
+      (r) => (r.buyOut === undefined ? r.conversions : r.buyOut),
+      (r) => (r.buyIn === undefined ? (r.addPayment ?? null) : r.buyIn),
+    ),
     cvr: ratio(rows, (r) => r.conversions, (r) => r.landingPageViews),
   };
 }

@@ -15,7 +15,6 @@ import { db } from "@/lib/db";
 import { performanceRecords } from "@/db/schema";
 import { coverageDayInMonth } from "@/lib/budget";
 import { creativeDailyMetrics } from "@/db/queries/performance";
-import { funnelDaily } from "@/db/queries/funnel";
 import {
   creativePlatformFirstDays,
   dataHorizon,
@@ -178,29 +177,5 @@ describe("creativeDailyMetrics — per-platform edge fill", () => {
       expect(row.ctr).toBeNull();
     }
     expect(byDate.get("2026-03-25")!.spend).toBeCloseTo(50, 4);
-  });
-});
-
-describe("funnelDaily — edge fill (ratios break to null)", () => {
-  it("trails to the account data horizon (03-31) with null rates, not past it", async () => {
-    const rows = await funnelDaily(RANGE, { fillEdges: true });
-    const dates = rows.map((r) => r.date);
-    expect(dates[0]).toBe("2026-03-01");
-    expect(dates[dates.length - 1]).toBe("2026-03-31"); // account horizon
-    // Trailing days after the last real funnel day (03-25) break to null.
-    const byDate = new Map(rows.map((r) => [r.date, r]));
-    for (let n = 26; n <= 31; n++) {
-      const row = byDate.get(day(n))!;
-      expect(row.ctr).toBeNull();
-      expect(row.cvr).toBeNull();
-    }
-    // A real funnel day keeps a defined rate.
-    expect(byDate.get("2026-03-01")!.ctr).not.toBeNull();
-  });
-
-  it("without fillEdges, stops at the last real day (interior fill only)", async () => {
-    const rows = await funnelDaily(RANGE);
-    expect(rows[rows.length - 1]!.date).toBe("2026-03-25");
-    expect(rows.some((r) => r.date > "2026-03-25")).toBe(false);
   });
 });

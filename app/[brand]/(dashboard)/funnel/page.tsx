@@ -11,22 +11,34 @@ import {
 } from "@/db/queries/user-prefs";
 import {
   campaignFunnel,
-  funnelDailyWithPrevious,
-  funnelOverview,
+  funnelDays,
+  funnelLastDay,
   platformFunnel,
   platformCampaignFunnel,
 } from "@/db/queries/funnel";
 import { listProducts } from "@/db/queries/products";
 import { listAllAngles } from "@/db/queries/creatives";
 import { FilterStrip } from "@/components/filters/filter-strip";
-import { FunnelRateTiles } from "@/components/funnel/funnel-rate-tiles";
-import { FunnelStages } from "@/components/funnel/funnel-stages";
-import { FunnelTrendChart } from "@/components/funnel/funnel-trend-chart";
+import { FunnelComparePill } from "@/components/funnel/funnel-compare-pill";
+import { FunnelDaysTable } from "@/components/funnel/funnel-days-table";
+import { FunnelEmpty } from "@/components/funnel/funnel-empty";
+import { FunnelNotes } from "@/components/funnel/funnel-notes";
+import { FunnelSteps } from "@/components/funnel/funnel-steps";
 import { PlatformFunnelComparison } from "@/components/funnel/platform-funnel-comparison";
-import { ExplainSign } from "@/components/explain/explain";
 import { CampaignFunnelTable } from "@/components/funnel/campaign-funnel-table";
-import { dashboardFiltersSchema } from "@/validators/filters";
+import { dashboardFiltersSchema, funnelCompareSchema, funnelDaysSchema } from "@/validators/filters";
 import { pickFirst } from "@/lib/url";
+import { dayRange } from "@/lib/format";
+import { biggestFall, stepRateKey } from "@/lib/funnel-drop";
+import {
+  chartDates,
+  compareDates,
+  funnelWindows,
+  missedConversions,
+  readDates,
+  stepBlame,
+  sumDays,
+} from "@/lib/funnel-days";
 import { PLATFORMS_WITH_CREATIVES } from "@/lib/palette";
 import { AdDataGate } from "@/components/ui/no-ad-data-state";
 import { BREAKDOWN_LEVEL_LABEL, parseBreakdownLevel } from "@/lib/breakdown-level";
@@ -91,8 +103,6 @@ export default async function FunnelPage({
     includeExcluded,
   };
 
-  // The live window's daily series and the prior window's overlay come from
-  // ONE scan (`funnelDailyWithPrevious`), as do the overview's two totals.
   // ONE level for the page's two campaign-side tables (2026-11): by CAMPAIGN
   // (the default, the clean URL) or by AD SET (`?level=adset`).
   const level = parseBreakdownLevel(pickFirst(params.level));
@@ -102,19 +112,41 @@ export default async function FunnelPage({
   // the shown one is read.
   const grouped = pickFirst(params.group) !== "none";
 
-  const [
-    overview,
-    campaigns,
-    { current: daily, previous: dailyPrev },
-    byPlatform,
-    byPlatformCampaign,
-  ] = await Promise.all([
-    funnelOverview(filters),
-    grouped ? Promise.resolve([]) : campaignFunnel(filters, level),
-    funnelDailyWithPrevious(filters),
-    grouped ? platformFunnel(filters) : Promise.resolve([]),
-    grouped ? platformCampaignFunnel(filters, level) : Promise.resolve([]),
-  ]);
+  // The dates compared with (`?against=`): a second window, never a filter.
+  const against = funnelCompareSchema.parse(pickFirst(params.against));
+  const window = { from, to };
+  const compare = compareDates(window, against);
+
+  const listed = chartDates(window, funnelDaysSchema.parse(pickFirst(params.days)));
+
+  // Everything above the last table is summed from ONE scan by day and
+  // platform. It runs first because it also says which platforms report a step
+  // only as zeros, which the table's queries then leave out of that step.
+  const { now, before, all, silent, silentBefore } = funnelWindows(
+    await funnelDays({ ...filters, ...readDates(window, compare, listed) }),
+    window,
+    compare,
+    listed,
+  );
+  const current = sumDays(now);
+  const previous = sumDays(before);
+  const inNow = { ...filters, silent };
+  const inBefore = previous && compare && { ...filters, ...compare, silent: silentBefore };
+  const [campaigns, campaignsBefore, platforms, platformsBefore, inside, insideBefore] =
+    await Promise.all([
+      grouped ? [] : campaignFunnel(inNow, level),
+      grouped || !inBefore ? [] : campaignFunnel(inBefore, level),
+      grouped ? platformFunnel(inNow) : [],
+      grouped && inBefore ? platformFunnel(inBefore) : [],
+      grouped ? platformCampaignFunnel(inNow, level) : [],
+      grouped && inBefore ? platformCampaignFunnel(inBefore, level) : [],
+    ]);
+
+  const fall = current && previous && biggestFall(current, previous);
+  const fell = fall && stepRateKey(fall.from, fall.to);
+  // A different number of days with results: counts are compared per day.
+  const perDay = current && previous ? current.days / previous.days : 1;
+  const lastDay = current ? null : await funnelLastDay(filters);
 
   // The one table's title, and its two switches: platform rows or the flat
   // list, and what a row (or a platform) holds.
@@ -123,10 +155,14 @@ export default async function FunnelPage({
       title={grouped ? "By platform" : `By ${noun}`}
       count={
         grouped
-          ? `${byPlatform.length} platform${byPlatform.length === 1 ? "" : "s"}`
+          ? `${platforms.length} platform${platforms.length === 1 ? "" : "s"}`
           : `${campaigns.length} ${noun}${campaigns.length === 1 ? "" : "s"}`
       }
-      beside={grouped ? <ExplainSign k="ads.funnelBest" /> : undefined}
+      beside={
+        compare && previous ? (
+          <span className="text-xs text-ink-2">against {dayRange(compare.from, compare.to)}</span>
+        ) : undefined
+      }
     >
       <ParamSwitch
         param="group"
@@ -166,34 +202,71 @@ export default async function FunnelPage({
         applies={applies}
         resolvedFilters={resolved}
         platformScope="creative"
+        afterDate={<FunnelComparePill from={from} to={to} value={against} />}
       />
 
-      {/* Headline funnel rates in one row — dashboard "Funnel rates" style */}
-      <FunnelRateTiles overview={overview} daily={daily} />
-
-      <div className="grid grid-cols-1 gap-4 @4xl/main:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <FunnelStages totals={overview.current} compareTotals={overview.previous} />
-        <FunnelTrendChart points={daily} prevPoints={dailyPrev} />
-      </div>
-
       <AdDataGate>
-        {grouped ? (
-          <PlatformFunnelComparison
-            heading={heading}
-            platforms={byPlatform}
-            campaigns={byPlatformCampaign}
-            level={level}
-            from={from}
-            to={to}
-          />
+        {!current ? (
+          <FunnelEmpty from={from} to={to} lastDay={lastDay} />
         ) : (
-          <CampaignFunnelTable
-            heading={heading}
-            rows={campaigns}
-            from={from}
-            to={to}
-            level={level}
-          />
+          <>
+            <FunnelNotes
+              now={now}
+              before={before}
+              silent={silent}
+              range={window}
+              compare={compare}
+              current={current}
+              previous={previous}
+            />
+            <FunnelSteps
+              rows={all}
+              now={now}
+              range={window}
+              listed={listed}
+              compare={compare}
+              current={current}
+              previous={previous}
+              fall={fall}
+              blame={fall && stepBlame(now, before, fall.from, fall.to)}
+              missed={fall && missedConversions(current, fall)}
+            />
+            <div className="grid grid-cols-1 items-start gap-4 @min-[134rem]/main:grid-cols-2 [&>*]:min-w-0">
+              <FunnelDaysTable
+                rows={all}
+                range={window}
+                listed={listed}
+                compare={compare}
+                current={current}
+              />
+              {grouped ? (
+                <PlatformFunnelComparison
+                  heading={heading}
+                  platforms={platforms}
+                  campaigns={inside}
+                  before={previous && { platforms: platformsBefore, campaigns: insideBefore }}
+                  total={current}
+                  totalBefore={previous}
+                  fell={fell}
+                  perDay={perDay}
+                  level={level}
+                  from={from}
+                  to={to}
+                />
+              ) : (
+                <CampaignFunnelTable
+                  heading={heading}
+                  rows={campaigns}
+                  before={previous && campaignsBefore}
+                  fell={fell}
+                  perDay={perDay}
+                  from={from}
+                  to={to}
+                  level={level}
+                />
+              )}
+            </div>
+          </>
         )}
       </AdDataGate>
     </PageShell>

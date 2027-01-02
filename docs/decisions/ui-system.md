@@ -676,7 +676,8 @@ as it stood before the restructure.*
     a dark value (verify on both).
   - **`FUNNEL_METRIC_COLOR`** (lib/palette) is the single color-per-funnel-metric
     map (cpm/ctr/voc/atcRate/apRate/purchaseRate/cvr) — the dashboard funnel-rates
-    card and the /funnel tiles + trend chart all read it; none collides with a
+    card reads it (/funnel draws one rate at a time in the page's colour since
+    2027-01); none collides with a
     platform hue. **`roas()`** in `lib/format` renders ROAS with the `×` suffix —
     use it everywhere ROAS shows.
   - **`PlatformLogo`** (`components/platform/platform-logo.tsx`) is the

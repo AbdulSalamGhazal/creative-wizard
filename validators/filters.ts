@@ -3,6 +3,7 @@ import { platformEnum, creativeTypeEnum } from "@/lib/enums";
 import { defaultDateRange } from "@/lib/date-presets";
 import { csvEnum } from "@/validators/shared";
 import { PERIOD_BREAKDOWNS } from "@/lib/row-breakdown";
+import { FUNNEL_COMPARE_DEFAULT, parseCompare, parseDates } from "@/lib/funnel-days";
 
 // The strip's key lists — a CLIENT module imports them from `lib/filter-keys`.
 export { STRIP_FILTER_KEYS, STRIP_TIER2_KEYS, type StripFilterKey } from "@/lib/filter-keys";
@@ -43,6 +44,20 @@ export const dashboardFiltersSchema = z.object({
     .optional()
     .transform((s) => s === "1" || s === "true"),
 });
+
+/** What the Funnel page's dates are compared with (`?against=`): a named
+ *  choice or `from..to`. Anything else is the previous period. */
+export const funnelCompareSchema = z
+  .string()
+  .catch(FUNNEL_COMPARE_DEFAULT)
+  .transform((v) => parseCompare(v) ?? FUNNEL_COMPARE_DEFAULT);
+
+/** The day list a short range was picked from (`?days=from..to`). */
+export const funnelDaysSchema = z
+  .string()
+  .optional()
+  .catch(undefined)
+  .transform(parseDates);
 
 /**
  * "Break down by" on a results table that splits by period only (2026-12,

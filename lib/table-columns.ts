@@ -94,6 +94,8 @@ export const TABLE_KEYS = {
   TRENDS_TYPES: "trends-types",
   /** Funnel → the platform comparison (platforms expand into campaigns). */
   FUNNEL_PLATFORMS: "funnel-platforms",
+  /** Funnel → the day-by-day table. */
+  FUNNEL_DAYS: "funnel-days",
   /** Upload ads → the batch history. */
   UPLOAD_HISTORY_ADS: "upload-history-ads",
   /** Upload orders → the batch history. */

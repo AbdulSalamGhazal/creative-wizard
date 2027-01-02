@@ -433,6 +433,35 @@ describe("MCP tools — brand scoping for a restricted user", () => {
     expect(await echo("get_data_freshness")).toBeUndefined();
   });
 
+  it("get_funnel reads the range, what it is compared with and, on request, each day", async () => {
+    const tools = loadTools();
+    const call = async (args: Record<string, unknown>) =>
+      parse(
+        await runWithMcpActor({ user: restricted, tokenId: "t" }, () =>
+          tools.get("get_funnel")!({ from: "2026-01-02", to: "2026-01-02", ...args }, {}),
+        ),
+      );
+
+    const day = await call({ against: "before", by_day: true });
+    expect(day.volumes).toMatchObject({ spend: 100, impressions: 1000, clicks: 100 });
+    expect(day.against).toMatchObject({ from: "2026-01-01", to: "2026-01-01", volumes: { spend: 300 } });
+    expect(day.days.map((d: { date: string }) => d.date)).toEqual(["2026-01-02"]);
+
+    // Any dates, and the schema refuses what it can't read.
+    expect((await call({ against: "2026-01-01..2026-01-01" })).against).toMatchObject({ volumes: { spend: 300 } });
+
+    const alone = await call({ against: "none" });
+    expect(alone.against).toBeNull();
+    expect(alone.fellMost).toBeNull();
+    expect(alone.days).toBeUndefined();
+    // Nothing recorded a week earlier: said, never compared with zeros.
+    expect((await call({ against: "weekday" })).against).toEqual({
+      from: "2025-12-26",
+      to: "2025-12-26",
+      results: "none",
+    });
+  });
+
   it("list_creatives exposes stages and filters on them", async () => {
     // Account A's creatives: one declared Retargeting, one left unassigned.
     await db

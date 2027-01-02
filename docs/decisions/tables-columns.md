@@ -327,7 +327,9 @@ as it stood before the restructure.*
     THREE-STATE header cycle is the pure `nextSort` — desc → asc → back to the
     table's default — because DataTable PROPOSES a direction and the consumer
     decides what the table does; a TEXT column therefore never shows
-    descending, which is what it always did. **The totals row is untouched
+    descending, which is what it always did. (2027-01: each figure carries its
+    change under it, and the fallen step's column is washed amber through
+    `DataColumn.marked`.) **The totals row is untouched
     math:** `funnelTotals` keeps an unreported step NULL so it renders "—" and
     not 0%, and a source guard fails the build if a `?? 0` ever lands on a
     totals value. Catalog: clicks · LP views · revenue, `defaultHidden`;
@@ -483,7 +485,10 @@ as it stood before the restructure.*
     the WRAPPER owns the sort (no `sortValue`): platforms sort, and each
     expanded platform's campaigns follow it, sorted the same way. The counts
     behind the rates (impressions, clicks, LP views, ATC, AP) are offered
-    `defaultHidden`.
+    `defaultHidden`. 2027-01: a total row, and the change under each figure.
+  - **Funnel days** (`funnel-days-table.tsx`, key `funnel-days`, 2027-01) —
+    one row per day, newest first; a day without results keeps its row. The
+    day cell carries the A and B buttons.
   - **Upload histories** — one component for the twins (they disagreed: the
     ads one printed the stored `rolled_back`); the file name is pinned, the
     rollback column is `lockedVisible` (the only way to undo a batch), and the
