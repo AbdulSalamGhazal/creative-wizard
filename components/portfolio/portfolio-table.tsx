@@ -59,6 +59,18 @@ const fRatio = (v: number | null) => roas(v);
 const rowPath = (r: PortfolioCampaignRow): string =>
   isParentRow(r) ? campaignPath(r.network, r.campaign) : adSetPath(r.campaign);
 
+/** The Budget and Used footers over a list that mixes daily and lifetime. */
+function NoMixedTotal({ figure }: { figure: "Budget" | "Used" }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {DASH}
+      <InfoTip label={`Why there is no ${figure} total`}>
+        Daily and lifetime budgets don’t add up to one total.
+      </InfoTip>
+    </span>
+  );
+}
+
 /**
  * ONE table, two levels (2026-11): `level="adset"` is one row per AD SET (a
  * `campaigns` row — the list this table has always been), `level="campaign"`
@@ -368,18 +380,15 @@ export function PortfolioTable({
         case "cpc":
           return usd(totals.cpc);
         case "budget":
-          return budgetTotals.mixed ? (
-            <span className="inline-flex items-center gap-1">
-              {DASH}
-              <InfoTip label="Why there is no Budget total">
-                Daily and lifetime budgets don’t add up to one total.
-              </InfoTip>
-            </span>
+          return budgetTotals.budgetMixed ? (
+            <NoMixedTotal figure="Budget" />
           ) : (
             usd(budgetTotals.budget)
           );
         case "budgetUsed":
-          return (
+          return budgetTotals.usedMixed ? (
+            <NoMixedTotal figure="Used" />
+          ) : (
             <span className={bandClass(utilizationBand(budgetTotals.used))}>
               {wholePct(budgetTotals.used)}
             </span>

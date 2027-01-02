@@ -63,12 +63,23 @@ describe("the Budget footer", () => {
 
   it("has no total when daily and lifetime budgets are mixed; one type still adds up", () => {
     const life = row({ ...ig, parentId: "p2", budgetType: "lifetime", budget: 12000 });
-    expect(portfolioBudgetTotals([ig, life])).toMatchObject({ budget: null, mixed: true });
+    expect(portfolioBudgetTotals([ig, life])).toMatchObject({ budget: null, budgetMixed: true, used: null, usedMixed: true });
     const more = row({ ...life, parentId: "p3" });
-    expect(portfolioBudgetTotals([life, more])).toMatchObject({ budget: 24000, mixed: false });
+    expect(portfolioBudgetTotals([life, more])).toMatchObject({ budget: 24000, budgetMixed: false, usedMixed: false });
     // A lifetime campaign with no amount recorded yet adds nothing to mix.
     const none = row({ ...life, budget: null });
-    expect(portfolioBudgetTotals([ig, none])).toMatchObject({ budget: 100, mixed: false });
+    expect(portfolioBudgetTotals([ig, none])).toMatchObject({ budget: 100, budgetMixed: false });
+  });
+
+  it("Used is judged on the rows it counts, not on who has a current budget", () => {
+    // A paused lifetime campaign: no current budget, but use in the range.
+    const paused = row({ ...ig, parentId: "p2", budgetType: "lifetime", budget: null });
+    expect(portfolioBudgetTotals([ig, paused])).toEqual({
+      budget: 100,
+      used: null,
+      budgetMixed: false,
+      usedMixed: true,
+    });
   });
 
   it("Used leaves out spend that has no budget to compare it to", () => {
@@ -78,6 +89,6 @@ describe("the Budget footer", () => {
 
   it("leaves a CBO ad set out, and has no total when nothing owns a budget", () => {
     const t = portfolioBudgetTotals([row({ ...ig, budgetShared: true })]);
-    expect(t).toEqual({ budget: null, used: null, mixed: false });
+    expect(t).toEqual({ budget: null, used: null, budgetMixed: false, usedMixed: false });
   });
 });
