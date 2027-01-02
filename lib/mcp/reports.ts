@@ -1,6 +1,8 @@
 import {
   REPORT_BLOCK_LABEL,
+  REPORT_COMPARE_LABEL,
   REPORT_FIGURE_META,
+  REPORT_TABLE_ROWS_LABEL,
   figureSource,
   periodIsFixed,
   periodLabel,
@@ -72,6 +74,7 @@ export function reportPayload(
     name: snapshot.name,
     reading: version ? { saved_version: version } : "live",
     compared_with: results.prev,
+    comparison: REPORT_COMPARE_LABEL[doc.compare],
     counts_excluded_records: doc.includeExcluded,
     shown_in: doc.currency === "page" ? "each block's own currency" : doc.currency,
     usd_to_sar_rate: results.rate,
@@ -103,13 +106,65 @@ export function reportPayload(
             metric: result.metric,
             metric_from: figureSource(result.metric).page,
             ...(result.metric2 ? { second_metric: result.metric2, second_metric_from: figureSource(result.metric2).page } : {}),
+            one_point_per: block.kind === "trend" ? (block.bucket ?? "day") : "day",
+            ...(block.kind === "trend" && block.running ? { running_total: true } : {}),
+            ...(result.series
+              ? { split_by: block.kind === "trend" ? block.split : null, series: result.series.map((x) => x.label) }
+              : {}),
             days: result.points.map((p) => ({
               date: p.date,
-              value: round(p.value),
-              before: round(p.previous),
+              ...(p.to ? { to: p.to } : {}),
+              ...(result.series
+                ? { by_series: Object.fromEntries(result.series.map((x) => [x.label, round(p.split?.[x.key])])) }
+                : { value: round(p.value), before: round(p.previous) }),
               ...(result.metric2 ? { second: round(p.second) } : {}),
+              ...(p.plan !== undefined ? { plan: round(p.plan) } : {}),
             })),
           };
+        case "table": {
+          // Row by row, as the table prints it; each column says the page its number comes from.
+          const columns = result.columns.map((c) => {
+            const meta = REPORT_FIGURE_META[c.figure];
+            return {
+              figure: c.figure,
+              name: meta.label,
+              from: figureSource(c.figure).page,
+              ...(c.closed
+                ? { withheld: `${c.closed} is closed to you.` }
+                : {
+                    unit:
+                      meta.unit ??
+                      (meta.format === "share" || meta.format === "signed" || meta.format === "pct" ? "share (0.25 = 25%)" : null),
+                    ...(c.note ? { no_number_because: NO_NUMBER[c.note] } : {}),
+                  }),
+            };
+          });
+          const cells = (row: typeof result.rows[number]["cells"]) =>
+            Object.fromEntries(
+              result.columns.map((c, i) => {
+                const cell = row[i];
+                return [
+                  c.figure,
+                  c.closed || !cell
+                    ? null
+                    : {
+                        value: round(cell.value),
+                        ...(cell.previous !== undefined ? { before: round(cell.previous) } : {}),
+                        ...(cell.plan !== undefined ? { plan: round(cell.plan) } : {}),
+                      },
+                ];
+              }),
+            );
+          return {
+            ...head,
+            ...scope,
+            one_row_per: block.kind === "table" ? REPORT_TABLE_ROWS_LABEL[block.rows].toLowerCase() : null,
+            columns,
+            rows: result.rows.map((r) => ({ row: r.label, ...cells(r.cells) })),
+            ...(result.total ? { total: cells(result.total) } : {}),
+            ...(result.more > 0 ? { rows_not_shown: result.more } : {}),
+          };
+        }
         case "ranked":
           return {
             ...head,

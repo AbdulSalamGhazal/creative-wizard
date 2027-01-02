@@ -1,7 +1,7 @@
 import { DATE_PRESETS, decodePreferredRange, type DateRangeValue } from "@/lib/date-presets";
 import { platformEnum } from "@/lib/enums";
 import type { PagePermission } from "@/lib/permissions";
-import { prevPeriod } from "@/lib/period";
+import { addDays, dayCount, prevPeriod } from "@/lib/period";
 
 /**
  * REPORTS (2026-12-30) — the document a report IS, in a module the browser
@@ -22,13 +22,24 @@ export const REPORT_TITLE_MAX = 120;
 export const REPORT_TEXT_MAX = 8000;
 export const REPORT_VERSION_LABEL_MAX = 80;
 
-export const REPORT_BLOCK_KINDS = ["figures", "statement", "trend", "ranked", "pace", "cml", "text", "insight"] as const;
+export const REPORT_BLOCK_KINDS = [
+  "figures",
+  "statement",
+  "table",
+  "trend",
+  "ranked",
+  "pace",
+  "cml",
+  "text",
+  "insight",
+] as const;
 export type ReportBlockKind = (typeof REPORT_BLOCK_KINDS)[number];
 
 export const REPORT_BLOCK_LABEL: Record<ReportBlockKind, string> = {
   figures: "Figures",
   statement: "Statement",
-  trend: "Trend",
+  table: "Table",
+  trend: "Chart",
   ranked: "Ranked table",
   pace: "Budget pace",
   cml: "CML",
@@ -40,7 +51,8 @@ export const REPORT_BLOCK_LABEL: Record<ReportBlockKind, string> = {
 export const REPORT_BLOCK_HINT: Record<ReportBlockKind, string> = {
   figures: "Key numbers from any page, with their change",
   statement: "Numbers from any page as lines, beside plan and the period before",
-  trend: "One or two numbers by day",
+  table: "One row per day, week, platform, campaign or creative, with any numbers as columns",
+  trend: "One or two numbers over time, as a line, bars or split by platform",
   ranked: "Top creatives, ad sets, campaigns or products",
   pace: "The month's spend and revenue against plan",
   cml: "Clean money left, actual against planned",
@@ -135,9 +147,9 @@ export const REPORT_FIGURE_META: Record<ReportFigure, ReportFigureMeta> = {
   cpc: { label: "CPC", format: "money", unit: "USD", source: "ads", inverted: true, daily: true },
   impressions: { label: "Impressions", format: "int", unit: null, source: "ads", daily: true },
   clicks: { label: "Clicks", format: "int", unit: null, source: "ads", daily: true },
-  budget_plan: { label: "Planned spend", format: "money0", unit: "USD", source: "budget" },
+  budget_plan: { label: "Planned spend", format: "money0", unit: "USD", source: "budget", daily: true },
   budget_vs_plan: { label: "Spend against plan", format: "signed", unit: null, source: "budget" },
-  extra_costs: { label: "Extra costs", format: "money0", unit: "USD", source: "budget", inverted: true },
+  extra_costs: { label: "Extra costs", format: "money0", unit: "USD", source: "budget", inverted: true, daily: true },
   reserve_used: { label: "Reserve used", format: "money0", unit: "USD", source: "budget", inverted: true },
   orders: { label: "Orders", format: "int", unit: null, source: "store", daily: true },
   sales: { label: "Sales incl. VAT", format: "money0", unit: "SAR", source: "store", daily: true },
@@ -148,9 +160,9 @@ export const REPORT_FIGURE_META: Record<ReportFigure, ReportFigureMeta> = {
   cml: { label: "CML", format: "money0", unit: "SAR", source: "pricing", daily: true, cml: true },
   cml_pct: { label: "CML %", format: "share", unit: null, source: "pricing", daily: true, cml: true },
   ad_pct: { label: "Ad spend % of net", format: "share", unit: null, source: "pricing", inverted: true },
-  plan_net_revenue: { label: "Planned net revenue", format: "money0", unit: "SAR", source: "plan" },
-  plan_cml: { label: "Planned CML", format: "money0", unit: "SAR", source: "plan", cml: true },
-  plan_cml_pct: { label: "Planned CML %", format: "share", unit: null, source: "plan", cml: true },
+  plan_net_revenue: { label: "Planned net revenue", format: "money0", unit: "SAR", source: "plan", daily: true },
+  plan_cml: { label: "Planned CML", format: "money0", unit: "SAR", source: "plan", cml: true, daily: true },
+  plan_cml_pct: { label: "Planned CML %", format: "share", unit: null, source: "plan", cml: true, daily: true },
 };
 
 /** The catalogue as its pickers list it: by source, in the catalogue's order. */
@@ -167,6 +179,124 @@ export const followsScope = (key: ReportFigure): boolean => REPORT_FIGURE_META[k
 
 export const scopeIsOn = (block: { platforms: readonly unknown[]; productIds: readonly unknown[] }): boolean =>
   block.platforms.length > 0 || block.productIds.length > 0;
+
+/** Figures that add up: a day with no record is 0, a week is its days' sum, and a running total makes sense. */
+export const REPORT_SUM_FIGURES: ReadonlySet<ReportFigure> = new Set<ReportFigure>([
+  "spend",
+  "revenue",
+  "purchases",
+  "impressions",
+  "clicks",
+  "budget_plan",
+  "extra_costs",
+  "orders",
+  "sales",
+  "net_revenue",
+  "cml",
+  "plan_net_revenue",
+  "plan_cml",
+]);
+
+// ── The table ───────────────────────────────────────────────────────────────
+
+/** What one row of a table is. `campaign` and `ad_set` are the UI's words for them. */
+export const REPORT_TABLE_ROWS = [
+  "day",
+  "week",
+  "month",
+  "platform",
+  "campaign",
+  "ad_set",
+  "creative",
+  "product",
+  "landing_page",
+] as const;
+export type ReportTableRows = (typeof REPORT_TABLE_ROWS)[number];
+export const REPORT_TABLE_ROWS_LABEL: Record<ReportTableRows, string> = {
+  day: "Day",
+  week: "Week",
+  month: "Month",
+  platform: "Platform",
+  campaign: "Campaign",
+  ad_set: "Ad set",
+  creative: "Creative",
+  product: "Product",
+  landing_page: "Landing page",
+};
+export const REPORT_BUCKETS = ["day", "week", "month"] as const;
+export type ReportBucket = (typeof REPORT_BUCKETS)[number];
+export const isTimeRows = (rows: ReportTableRows): rows is ReportBucket =>
+  rows === "day" || rows === "week" || rows === "month";
+
+/** What can stand beside a column: the comparison period's value, the change, the number's own plan. */
+export const REPORT_TABLE_BESIDE = ["previous", "change_pct", "change", "plan", "vs_plan"] as const;
+export type ReportTableBeside = (typeof REPORT_TABLE_BESIDE)[number];
+export const REPORT_TABLE_BESIDE_LABEL: Record<ReportTableBeside, string> = {
+  previous: "Period before",
+  change_pct: "Change %",
+  change: "Change",
+  plan: "Plan",
+  vs_plan: "Against plan",
+};
+/** The short word a table's second header row prints. */
+export const REPORT_TABLE_BESIDE_HEAD: Record<ReportTableBeside, string> = {
+  previous: "before",
+  change_pct: "change",
+  change: "change",
+  plan: "plan",
+  vs_plan: "vs plan",
+};
+export const REPORT_TABLE_COLUMNS_MAX = 12;
+export const REPORT_TABLE_LIMITS = [10, 20, 50, 100] as const;
+/** A table of days never runs past a year and a day. */
+export const REPORT_TABLE_TIME_ROWS_MAX = 366;
+
+/** The numbers each page has by day (a week or a month is their days together). */
+const TIME_FIGURES: ReadonlySet<ReportFigure> = new Set<ReportFigure>(
+  REPORT_FIGURES.filter((f) => REPORT_FIGURE_META[f].daily),
+);
+/** Besides the ad numbers, what has a platform: Budget's plan and its extra costs. */
+const PLATFORM_FIGURES: ReadonlySet<ReportFigure> = new Set<ReportFigure>([
+  ...REPORT_AD_FIGURES,
+  "budget_plan",
+  "extra_costs",
+]);
+/** The numbers whose page states a plan by day: Pricing's. */
+const DAILY_PLAN_FIGURES: ReadonlySet<ReportFigure> = new Set<ReportFigure>(["net_revenue", "cml", "cml_pct"]);
+
+/**
+ * Whether a number can be a column of a table with these rows; when it cannot,
+ * the reason its pill prints. Nothing is ever filled with a guess: net revenue
+ * has no platform (revenue is never attributed to one), and a store product
+ * is not a Library product.
+ */
+/** The heading a new table gets; it follows the rows until someone writes their own. */
+export function tableDefaultTitle(rows: ReportTableRows): string {
+  if (rows === "day") return "Day by day";
+  if (rows === "week") return "Week by week";
+  if (rows === "month") return "Month by month";
+  return `By ${REPORT_TABLE_ROWS_LABEL[rows].toLowerCase()}`;
+}
+
+export function tableColumnBlocked(rows: ReportTableRows, figure: ReportFigure): string | null {
+  if (isTimeRows(rows)) return TIME_FIGURES.has(figure) ? null : "Has no value by day";
+  if (rows === "platform") return PLATFORM_FIGURES.has(figure) ? null : "Has no platform";
+  return followsScope(figure)
+    ? null
+    : `Only ad numbers can be split by ${REPORT_TABLE_ROWS_LABEL[rows].toLowerCase()}`;
+}
+
+/** The page whose plan a chart draws beside a number; null = it has none by day. */
+export function chartPlanSource(figure: ReportFigure): ReportSource | null {
+  if (figure === "spend") return "budget";
+  return DAILY_PLAN_FIGURES.has(figure) ? "pricing" : null;
+}
+
+/** Whether a column can show its plan: only where the number's own page states one for each row. */
+export function tablePlanBlocked(rows: ReportTableRows, figure: ReportFigure): string | null {
+  if (isTimeRows(rows) && DAILY_PLAN_FIGURES.has(figure)) return null;
+  return isTimeRows(rows) ? "Its page states no plan for it" : "Its page states no plan by row";
+}
 
 /** What a statement can hold each line against. */
 export const REPORT_STATEMENT_COLUMNS = ["plan", "vs_plan", "previous", "change"] as const;
@@ -270,8 +400,37 @@ export const REPORT_CURRENCY_LABEL: Record<ReportCurrency, string> = {
   SAR: "All in SAR",
 };
 
-export const REPORT_COMPARES = ["previous", "none"] as const;
+export const REPORT_COMPARES = ["previous", "last_year", "prev_month", "custom", "none"] as const;
 export type ReportCompare = (typeof REPORT_COMPARES)[number];
+export const REPORT_COMPARE_LABEL: Record<ReportCompare, string> = {
+  previous: "The period before",
+  last_year: "The same days last year",
+  prev_month: "The month before",
+  custom: "Other dates",
+  none: "Nothing",
+};
+
+// ── The chart ───────────────────────────────────────────────────────────────
+
+export const REPORT_CHART_LOOKS = ["area", "line", "bars", "stacked", "combo"] as const;
+export type ReportChartLook = (typeof REPORT_CHART_LOOKS)[number];
+export const REPORT_CHART_LOOK_LABEL: Record<ReportChartLook, string> = {
+  area: "Area",
+  line: "Line",
+  bars: "Bars",
+  stacked: "Stacked",
+  combo: "Bars + line",
+};
+export const REPORT_CHART_SPLITS = ["none", "platform", "product", "campaign"] as const;
+export type ReportChartSplit = (typeof REPORT_CHART_SPLITS)[number];
+export const REPORT_CHART_SPLIT_LABEL: Record<ReportChartSplit, string> = {
+  none: "None",
+  platform: "Platform",
+  product: "Product",
+  campaign: "Campaign",
+};
+/** A split draws its biggest groups by spend; the rest would be noise. */
+export const REPORT_CHART_SPLIT_MAX = 6;
 
 interface BlockBase {
   id: string;
@@ -299,6 +458,35 @@ export interface TrendBlock extends BlockBase, AdsScope {
   metric: ReportFigure;
   /** A second line, on its own axis when its unit differs. */
   metric2?: ReportFigure;
+  /** How it is drawn; absent = area, as every chart was before 2026-12-31. */
+  look?: ReportChartLook;
+  /** One series per platform, product or campaign — an ad number alone. */
+  split?: ReportChartSplit;
+  /** One point per day, week or month; absent = day. */
+  bucket?: ReportBucket;
+  /** Each point is the sum so far. A number that adds up only. */
+  running?: boolean;
+  /** Leave the comparison period out of this chart. */
+  hideCompare?: boolean;
+  /** Draw the number's own plan: Budget's planned spend, Pricing's planned net revenue or CML. */
+  showPlan?: boolean;
+}
+export interface TableColumn {
+  figure: ReportFigure;
+  beside: ReportTableBeside[];
+}
+export interface TableBlock extends BlockBase, AdsScope {
+  kind: "table";
+  rows: ReportTableRows;
+  columns: TableColumn[];
+  /** A last row with each number for the whole period, from its page. */
+  total: boolean;
+  /** A column shaded by size. */
+  shade?: ReportFigure;
+  /** `by` = a column, or "row" for the row's own order (the date). */
+  sort: { by: ReportFigure | "row"; dir: "asc" | "desc" };
+  /** How many rows, when a row is not a period. */
+  limit: number;
 }
 export interface RankedBlock extends BlockBase, AdsScope {
   kind: "ranked";
@@ -323,6 +511,7 @@ export interface InsightBlock extends BlockBase {
 export type ReportBlock =
   | FiguresBlock
   | StatementBlock
+  | TableBlock
   | TrendBlock
   | RankedBlock
   | PaceBlock
@@ -337,6 +526,8 @@ export interface ReportDoc {
    */
   period: string;
   compare: ReportCompare;
+  /** `compare: "custom"`: the first day of the dates to compare with (as long as the period). */
+  compareFrom?: string;
   /** Saved in the report, never read from the viewer's own toggle. */
   includeExcluded: boolean;
   currency: ReportCurrency;
@@ -360,11 +551,63 @@ export function periodLabel(period: string): string {
 
 /** The dates a report's period means on `today`, and the period before. */
 export function resolveReportRange(
-  doc: Pick<ReportDoc, "period" | "compare">,
+  doc: Pick<ReportDoc, "period" | "compare" | "compareFrom">,
   today: string,
 ): { range: DateRangeValue; prev: DateRangeValue | null } {
   const range = decodePreferredRange(doc.period, today) ?? decodePreferredRange("7", today)!;
-  return { range, prev: doc.compare === "previous" ? prevPeriod(range.from, range.to) : null };
+  return { range, prev: compareRange(range, doc.compare, doc.compareFrom) };
+}
+
+/** `iso` moved back by whole months, its day kept where the month has it (Mar 31 → Feb 28). */
+function monthsBack(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  const first = new Date(Date.UTC(y, m - 1 - months, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(d, last));
+  return first.toISOString().slice(0, 10);
+}
+
+/**
+ * The dates a period is compared with. Always AS LONG as the period, so a
+ * table lines the two up row by row: the days just before, the same dates a
+ * year or a month earlier, or the dates the report names.
+ */
+export function compareRange(range: DateRangeValue, compare: ReportCompare, compareFrom?: string): DateRangeValue | null {
+  const sameLength = (from: string): DateRangeValue => ({ from, to: addDays(from, dayCount(range.from, range.to) - 1) });
+  switch (compare) {
+    case "previous":
+      return prevPeriod(range.from, range.to);
+    case "last_year":
+      return sameLength(monthsBack(range.from, 12));
+    case "prev_month":
+      return sameLength(monthsBack(range.from, 1));
+    case "custom":
+      return compareFrom ? sameLength(compareFrom) : null;
+    case "none":
+      return null;
+  }
+}
+
+/** The start of the house period (a Sunday-start week, a calendar month) a day falls in. */
+export function bucketStart(iso: string, bucket: ReportBucket): string {
+  if (bucket === "day") return iso;
+  if (bucket === "month") return `${iso.slice(0, 7)}-01`;
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.toISOString().slice(0, 10);
+}
+
+/** A range cut into days, weeks or months — each clipped to the range, in order. */
+export function bucketsOf(range: DateRangeValue, bucket: ReportBucket): Array<{ key: string; from: string; to: string }> {
+  const out: Array<{ key: string; from: string; to: string }> = [];
+  for (let i = 0, n = dayCount(range.from, range.to); i < n; i++) {
+    const day = addDays(range.from, i);
+    const key = bucketStart(day, bucket);
+    const last = out.at(-1);
+    if (last && last.key === key) last.to = day;
+    else out.push({ key, from: day, to: day });
+  }
+  return out;
 }
 
 /**
@@ -374,7 +617,10 @@ export function resolveReportRange(
  * statement and a chart are gated NUMBER BY NUMBER instead (`figureSource`):
  * a closed page takes its own numbers out and leaves the rest.
  */
-export function blockGates(block: Pick<ReportBlock, "kind"> & { dimension?: ReportRankDimension }): {
+export function blockGates(
+  // `rows` is a table's row kind (a statement's `rows` is its lines, and never matches).
+  block: Pick<ReportBlock, "kind"> & { dimension?: ReportRankDimension; rows?: unknown },
+): {
   perms: readonly PagePermission[];
   page: string;
 } | null {
@@ -384,6 +630,11 @@ export function blockGates(block: Pick<ReportBlock, "kind"> & { dimension?: Repo
       return block.dimension === "ad_set" || block.dimension === "campaign"
         ? { perms: ["open.campaigns"], page: "Campaigns" }
         : { perms: ["open.ads", "open.overview"], page: "Ads" };
+    case "table":
+      // A table of campaigns or ad sets is the Campaigns page's list, as the ranked table is.
+      return block.rows === "campaign" || block.rows === "ad_set"
+        ? { perms: ["open.campaigns"], page: "Campaigns" }
+        : null;
     case "pace":
       return { perms: ["open.budget_daily"], page: "Budget" };
     case "cml":
@@ -398,6 +649,7 @@ export function blockFigures(block: ReportBlock): ReportFigure[] {
   if (block.kind === "figures") return block.figures;
   if (block.kind === "statement") return block.rows;
   if (block.kind === "trend") return block.metric2 ? [block.metric, block.metric2] : [block.metric];
+  if (block.kind === "table") return block.columns.map((c) => c.figure);
   return [];
 }
 
@@ -447,6 +699,38 @@ export interface TrendPoint {
   previous: number | null;
   /** The second line's value that day. */
   second?: number | null;
+  /** The number's own plan for the point, where the chart asks for it. */
+  plan?: number | null;
+  /** A week or a month: its last day (`date` is its first). */
+  to?: string;
+  /** A split chart: each series' value, by its key. */
+  split?: Record<string, number | null>;
+}
+/** One number of a table row: its value, and what its column asked to stand beside it. */
+export interface TableCell {
+  value: number | null;
+  /** The same row of the comparison period (by position for a period row, by name otherwise). */
+  previous?: number | null;
+  plan?: number | null;
+}
+export interface TableResultColumn {
+  figure: ReportFigure;
+  /** The page it comes from is closed to the reader: its name. */
+  closed?: string;
+  note?: ReportFigureNote;
+}
+export interface TableResultRow {
+  /** A period row: its first day. Otherwise the thing's id. */
+  key: string;
+  /** A period row: `FROM..TO`. Otherwise its name. */
+  label: string;
+  /** One per column, in the columns' order. */
+  cells: TableCell[];
+}
+/** A split chart's series. */
+export interface TrendSeriesKey {
+  key: string;
+  label: string;
 }
 /** What a table row can carry; which of it a row has depends on what is ranked. */
 export interface RankedNumbers {
@@ -479,7 +763,16 @@ export interface PaceSide {
 export type BlockResult =
   | { kind: "figures"; figures: FigureValue[] }
   | { kind: "statement"; rows: FigureValue[] }
-  | { kind: "trend"; metric: ReportFigure; metric2?: ReportFigure; points: TrendPoint[] }
+  | { kind: "trend"; metric: ReportFigure; metric2?: ReportFigure; points: TrendPoint[]; series?: TrendSeriesKey[] }
+  | {
+      kind: "table";
+      columns: TableResultColumn[];
+      rows: TableResultRow[];
+      /** The whole period, each number from its own page; null when the block has no total row. */
+      total: TableCell[] | null;
+      /** Rows left out by the block's limit. */
+      more: number;
+    }
   | { kind: "ranked"; rows: RankedRow[] }
   | { kind: "pace"; month: string; spend: PaceSide; revenue: PaceSide; roas: number | null; planned: boolean }
   | {
@@ -549,8 +842,25 @@ export function newBlock(kind: ReportBlockKind): ReportBlock {
         rows: ["spend", "orders", "net_revenue", "cogs_pct", "cml", "cml_pct"],
         columns: ["plan", "vs_plan", "previous"],
       };
+    case "table":
+      return {
+        id,
+        kind,
+        title: tableDefaultTitle("day"),
+        rows: "day",
+        columns: [
+          { figure: "spend", beside: ["previous", "change_pct"] },
+          { figure: "purchases", beside: ["change_pct"] },
+          { figure: "roas", beside: [] },
+        ],
+        total: true,
+        sort: { by: "row", dir: "asc" },
+        limit: 20,
+        ...scope(),
+      };
     case "trend":
-      return { id, kind, title: "Spend by day", metric: "spend", ...scope() };
+      // No heading of its own: the chart names itself from its settings ("Spend by week").
+      return { id, kind, title: "", metric: "spend", ...scope() };
     case "ranked":
       return { id, kind, title: "Top creatives", dimension: "creative", metric: "spend", limit: 5, ...scope() };
     case "pace":

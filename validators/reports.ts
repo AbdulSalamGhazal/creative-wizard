@@ -3,6 +3,9 @@ import { DATE_PRESETS, explicitRange } from "@/lib/date-presets";
 import { platformEnum } from "@/lib/enums";
 import {
   REPORT_BLOCKS_MAX,
+  REPORT_BUCKETS,
+  REPORT_CHART_LOOKS,
+  REPORT_CHART_SPLITS,
   REPORT_COMPARES,
   REPORT_CURRENCIES,
   REPORT_FIGURES,
@@ -15,7 +18,16 @@ import {
   REPORT_RANK_METRICS,
   REPORT_STATEMENT_COLUMNS,
   REPORT_STATEMENT_ROWS_MAX,
+  REPORT_SUM_FIGURES,
+  REPORT_TABLE_BESIDE,
+  REPORT_TABLE_COLUMNS_MAX,
+  REPORT_TABLE_LIMITS,
+  REPORT_TABLE_ROWS,
+  chartPlanSource,
+  followsScope,
   rankMetricsFor,
+  tableColumnBlocked,
+  tablePlanBlocked,
   REPORT_TEMPLATES,
   REPORT_TEXT_MAX,
   REPORT_THEMES,
@@ -51,7 +63,47 @@ const blockSchema = z.discriminatedUnion("kind", [
     rows: z.array(figure).min(1).max(REPORT_STATEMENT_ROWS_MAX).refine(distinct, "A line is listed twice."),
     columns: z.array(z.enum(REPORT_STATEMENT_COLUMNS)).max(REPORT_STATEMENT_COLUMNS.length).refine(distinct).default([]),
   }),
-  z.object({ id, kind: z.literal("trend"), title, metric: daily, metric2: daily.optional(), ...scope }),
+  z.object({
+    id,
+    kind: z.literal("table"),
+    title,
+    rows: z.enum(REPORT_TABLE_ROWS),
+    columns: z
+      .array(
+        z.object({
+          figure,
+          beside: z.array(z.enum(REPORT_TABLE_BESIDE)).max(REPORT_TABLE_BESIDE.length).refine(distinct).default([]),
+        }),
+      )
+      .min(1)
+      .max(REPORT_TABLE_COLUMNS_MAX)
+      .refine((cols) => distinct(cols.map((c) => c.figure)), "A column is listed twice."),
+    total: z.boolean().default(true),
+    shade: figure.optional(),
+    sort: z
+      .object({ by: z.union([figure, z.literal("row")]), dir: z.enum(["asc", "desc"]) })
+      .default({ by: "row", dir: "asc" }),
+    limit: z
+      .number()
+      .int()
+      .refine((n) => (REPORT_TABLE_LIMITS as readonly number[]).includes(n))
+      .default(20),
+    ...scope,
+  }),
+  z.object({
+    id,
+    kind: z.literal("trend"),
+    title,
+    metric: daily,
+    metric2: daily.optional(),
+    look: z.enum(REPORT_CHART_LOOKS).optional(),
+    split: z.enum(REPORT_CHART_SPLITS).optional(),
+    bucket: z.enum(REPORT_BUCKETS).optional(),
+    running: z.boolean().optional(),
+    hideCompare: z.boolean().optional(),
+    showPlan: z.boolean().optional(),
+    ...scope,
+  }),
   z.object({
     id,
     kind: z.literal("ranked"),
@@ -70,6 +122,39 @@ const blockSchema = z.discriminatedUnion("kind", [
   z.object({ id, kind: z.literal("insight"), title, body: z.string().max(REPORT_TEXT_MAX).default("") }),
 ]);
 
+type Block = z.infer<typeof blockSchema>;
+
+/** A table holds only what its rows can carry — the rule the editor greys by, enforced. */
+function tableIsSound(b: Block): boolean {
+  if (b.kind !== "table") return true;
+  const figures = new Set(b.columns.map((c) => c.figure));
+  return (
+    b.columns.every(
+      (c) =>
+        tableColumnBlocked(b.rows, c.figure) === null &&
+        c.beside.every((x) => (x !== "plan" && x !== "vs_plan") || tablePlanBlocked(b.rows, c.figure) === null),
+    ) &&
+    (b.shade === undefined || figures.has(b.shade)) &&
+    (b.sort.by === "row" || figures.has(b.sort.by))
+  );
+}
+
+/** A chart's options that depend on each other. */
+function chartIsSound(b: Block): boolean {
+  if (b.kind !== "trend") return true;
+  const split = b.split !== undefined && b.split !== "none";
+  if (split && (b.metric2 !== undefined || !followsScope(b.metric))) return false;
+  if (b.look === "stacked" && (!split || !REPORT_SUM_FIGURES.has(b.metric))) return false;
+  if (b.look === "combo" && b.metric2 === undefined) return false;
+  if (b.showPlan && (split || chartPlanSource(b.metric) === null)) return false;
+  if (b.running && (!REPORT_SUM_FIGURES.has(b.metric) || (b.metric2 !== undefined && !REPORT_SUM_FIGURES.has(b.metric2)))) {
+    return false;
+  }
+  return true;
+}
+
+const isoDay = z.string().refine((raw) => explicitRange(raw, raw) !== null, "Pick a date.");
+
 /** A preset key the picker knows, or `custom:FROM..TO` with two real dates in order. */
 const period = z.string().refine((raw) => {
   if (raw.startsWith("custom:")) {
@@ -82,6 +167,7 @@ const period = z.string().refine((raw) => {
 export const reportDocSchema = z.object({
   period,
   compare: z.enum(REPORT_COMPARES).default("previous"),
+  compareFrom: isoDay.optional(),
   includeExcluded: z.boolean().default(true),
   currency: z.enum(REPORT_CURRENCIES).default("page"),
   theme: z.enum(REPORT_THEMES).default("plain"),
@@ -94,7 +180,9 @@ export const reportDocSchema = z.object({
       (blocks) => blocks.every((b) => b.kind !== "ranked" || rankMetricsFor(b.dimension).includes(b.metric)),
       "That table can't be ranked by that number.",
     )
-    .refine((blocks) => blocks.every((b) => b.kind !== "trend" || b.metric2 !== b.metric), "A chart's two lines are the same number."),
+    .refine((blocks) => blocks.every((b) => b.kind !== "trend" || b.metric2 !== b.metric), "A chart's two lines are the same number.")
+    .refine((blocks) => blocks.every(tableIsSound), "That table has a column its rows can't carry.")
+    .refine((blocks) => blocks.every(chartIsSound), "That chart can't be drawn that way."),
 });
 
 // Pinned to the TS type the browser imports: a field added to one and not the
@@ -126,6 +214,7 @@ const rankedRow = z.object({
   cml: num.optional(),
   cmlPct: num.optional(),
 });
+const tableCell = z.object({ value: num, previous: num.optional(), plan: num.optional() });
 const figureValue = z.object({
   key: figure,
   value: num,
@@ -141,7 +230,27 @@ const blockResult = z.discriminatedUnion("kind", [
     kind: z.literal("trend"),
     metric: figure,
     metric2: figure.optional(),
-    points: z.array(z.object({ date: z.string(), value: num, previous: num, second: num.optional() })),
+    points: z.array(
+      z.object({
+        date: z.string(),
+        value: num,
+        previous: num,
+        second: num.optional(),
+        plan: num.optional(),
+        to: z.string().optional(),
+        split: z.record(num).optional(),
+      }),
+    ),
+    series: z.array(z.object({ key: z.string(), label: z.string() })).optional(),
+  }),
+  z.object({
+    kind: z.literal("table"),
+    columns: z.array(
+      z.object({ figure, closed: z.string().optional(), note: z.enum(REPORT_FIGURE_NOTES).optional() }),
+    ),
+    rows: z.array(z.object({ key: z.string(), label: z.string(), cells: z.array(tableCell) })),
+    total: z.array(tableCell).nullable(),
+    more: z.number().int().min(0),
   }),
   z.object({ kind: z.literal("ranked"), rows: z.array(rankedRow) }),
   z.object({
@@ -207,6 +316,9 @@ export const saveReportVersionSchema = z.object({
   /** Empty → the server names it after the period ("Dec 18 – Dec 24"). */
   label: z.string().trim().max(REPORT_VERSION_LABEL_MAX).default(""),
 });
+
+/** One table of a report, as a file: the live report's, or a saved version's. */
+export const exportReportTableSchema = z.object({ reportId: id, versionId: id.optional(), blockId: id });
 
 export const reportVersionIdSchema = z.object({ reportId: id, versionId: id });
 

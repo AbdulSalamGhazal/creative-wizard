@@ -28,9 +28,11 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { auditEvents, reportLinks, reports, reportVersions, storeOrders } from "@/db/schema";
+import * as XLSX from "xlsx";
 import {
   createReport,
   createReportLink,
+  exportReportTable,
   deleteReport,
   deleteReportVersion,
   saveReport,
@@ -57,6 +59,7 @@ import {
   type RankedBlock,
   type ReportDoc,
   type StatementBlock,
+  type TableBlock,
   type TextBlock,
   type TrendBlock,
 } from "@/lib/reports";
@@ -239,6 +242,204 @@ describe("one block, numbers from several pages (2026-12-31)", () => {
     expect(shown.results.blocks[onlyCml.id]).toEqual({ kind: "hidden" });
     expect(shown.results.blocks[cml.id]).toEqual({ kind: "hidden" });
     expect(Object.keys(of(forPublicLink(version.snapshot, false).results, mixed))).toContain("cml_pct");
+  });
+});
+
+describe("a table: one row per day, week, platform or thing (2026-12-31)", () => {
+  type TableResult = Extract<BlockResult, { kind: "table" }>;
+  const table = (patch: Partial<TableBlock>): TableBlock => ({ ...(newBlock("table") as TableBlock), ...patch });
+  const col = (figure: TableBlock["columns"][number]["figure"], ...beside: TableBlock["columns"][number]["beside"]) => ({ figure, beside });
+  const run = async (block: TableBlock, patch: Partial<ReportDoc> = {}, see: "all" | ((p: string) => boolean) = "all") =>
+    (await computeReport(doc({ blocks: [block], ...patch }), { brand: ACCOUNT_A, today: "2026-01-04", see })).blocks[block.id]!;
+  const values = (r: TableResult, i: number) => r.rows.map((row) => row.cells[i]!.value);
+  /** The KPI tiles' own answer for one day: what a day's row must equal. */
+  const dayTiles = async (day: string) => {
+    const block = { ...figures, id: crypto.randomUUID() };
+    const results = await computeReport(doc({ period: `custom:${day}..${day}`, blocks: [block] }), {
+      brand: ACCOUNT_A,
+      today: "2026-01-04",
+      see: "all",
+    });
+    const tiles = results.blocks[block.id] as Extract<BlockResult, { kind: "figures" }>;
+    return Object.fromEntries(tiles.figures.map((f) => [f.key, f.value]));
+  };
+
+  beforeEach(async () => {
+    await db.delete(storeOrders);
+    await db.insert(storeOrders).values([
+      { accountId: ACCOUNT_A, orderId: "R-1", orderDate: "2026-01-01", totalAmount: "300.00" },
+      { accountId: ACCOUNT_A, orderId: "R-2", orderDate: "2026-01-02", totalAmount: "100.00" },
+      { accountId: ACCOUNT_B, orderId: "R-9", orderDate: "2026-01-02", totalAmount: "777.00" },
+    ]);
+  });
+
+  it("by day: every row is that day's own tiles, ads beside the store, and the total is the period's", async () => {
+    const block = table({ rows: "day", columns: [col("spend"), col("roas"), col("orders"), col("sales")] });
+    const r = (await run(block)) as TableResult;
+    expect(r.rows.map((x) => x.key)).toEqual(["2026-01-01", "2026-01-02", "2026-01-03"]);
+    expect(values(r, 0).reduce((a, b) => a! + b!, 0)).toBe(1400);
+    for (const [i, day] of ["2026-01-01", "2026-01-02", "2026-01-03"].entries()) {
+      const tiles = await dayTiles(day);
+      expect(r.rows[i]!.cells[0]!.value).toBe(tiles.spend ?? 0);
+      // A rate is the day's own weighted rate, never worked out here.
+      expect(r.rows[i]!.cells[1]!.value).toBe(tiles.roas ?? null);
+    }
+    expect(values(r, 2)).toEqual([1, 1, 0]);
+    expect(values(r, 3)).toEqual([300, 100, 0]);
+    expect(r.total!.map((c) => c.value)).toEqual([1400, (await run(table({ rows: "day", columns: [col("roas")] })) as TableResult).total![0]!.value, 2, 400]);
+    expect(JSON.stringify(r)).not.toContain("777");
+  });
+
+  it("a week is ONE weighted group of its days (Sunday weeks, clipped to the period), never its days' rates averaged", async () => {
+    const block = table({ rows: "week", columns: [col("spend"), col("roas"), col("orders")] });
+    const r = (await run(block)) as TableResult;
+    // Jan 1 2026 is a Thursday: the three days sit in the week of Sunday Dec 28.
+    expect(r.rows.map((x) => [x.key, x.label])).toEqual([["2025-12-28", "2026-01-01..2026-01-03"]]);
+    expect(r.rows[0]!.cells.map((c) => c.value)).toEqual(r.total!.map((c) => c.value));
+    const month = (await run(table({ rows: "month", columns: [col("spend")] }))) as TableResult;
+    expect(month.rows.map((x) => [x.key, x.cells[0]!.value])).toEqual([["2026-01-01", 1400]]);
+  });
+
+  it("the comparison lines up row by row: a period one day earlier puts yesterday beside today", async () => {
+    const block = table({ rows: "day", columns: [col("spend", "previous", "change_pct"), col("orders", "previous")] });
+    const r = (await run(block, { compare: "custom", compareFrom: "2025-12-31" })) as TableResult;
+    const spend = values(r, 0);
+    expect(r.rows.map((x) => x.cells[0]!.previous)).toEqual([0, spend[0], spend[1]]);
+    expect(r.rows.map((x) => x.cells[1]!.previous)).toEqual([0, 1, 1]);
+    expect(r.total![0]!.previous).toBe(spend[0]! + spend[1]!);
+    // The same shift, by week: the earlier period's days land on the week they are compared with.
+    const week = (await run(table({ rows: "week", columns: [col("spend", "previous")] }), { compare: "custom", compareFrom: "2025-12-31" })) as TableResult;
+    expect(week.rows[0]!.cells[0]).toEqual({ value: 1400, previous: spend[0]! + spend[1]! });
+    // No comparison, or a column that never asked: nothing is carried.
+    const none = (await run(table({ rows: "day", columns: [col("spend", "previous")] }))) as TableResult;
+    expect(none.rows[0]!.cells[0]).toEqual({ value: spend[0] });
+  });
+
+  it("by platform and by creative: each group weighted on its own, biggest first, never another brand", async () => {
+    const platforms = (await run(table({ rows: "platform", columns: [col("spend"), col("roas")], sort: { by: "spend", dir: "desc" } }))) as TableResult;
+    expect(values(platforms, 0).reduce((a, b) => a! + b!, 0)).toBe(1400);
+    expect(values(platforms, 0)).toEqual([...values(platforms, 0)].sort((a, b) => b! - a!));
+    const creatives = (await run(table({ rows: "creative", columns: [col("spend"), col("purchases")], sort: { by: "spend", dir: "desc" } }))) as TableResult;
+    expect(creatives.rows.map((x) => [x.label, x.cells[0]!.value])).toEqual([
+      ["A-Creative-2", 1000],
+      ["A-Creative-1", 400],
+    ]);
+    expect(JSON.stringify(creatives)).not.toContain("B-Creative-1");
+    const asc = (await run(table({ rows: "creative", columns: [col("spend")], sort: { by: "row", dir: "asc" } }))) as TableResult;
+    expect(asc.rows.map((x) => x.label)).toEqual(["A-Creative-1", "A-Creative-2"]);
+    for (const rows of ["campaign", "ad_set", "product", "landing_page"] as const) {
+      const r = (await run(table({ rows, columns: [col("spend")], sort: { by: "spend", dir: "desc" } }))) as TableResult;
+      expect(r.kind).toBe("table");
+      if (rows !== "campaign") expect(values(r, 0).reduce((a, b) => a! + b!, 0)).toBe(1400);
+    }
+  });
+
+  it("excluded records and a platform filter cut the ad columns; the filter silences the rest", async () => {
+    const block = table({ rows: "day", columns: [col("spend"), col("orders")] });
+    const left = (await run(block, { includeExcluded: false })) as TableResult;
+    expect(values(left, 0).reduce((a, b) => a! + b!, 0)).toBe(400);
+    const cut = (await run({ ...block, platforms: ["tiktok"] })) as TableResult;
+    expect(cut.columns[1]).toEqual({ figure: "orders", note: "filter" });
+    expect(values(cut, 1)).toEqual([null, null, null]);
+    expect(cut.total![1]).toEqual({ value: null });
+  });
+
+  it("a closed page takes out ITS columns, live and saved alike; campaigns need Campaigns", async () => {
+    const block = table({ rows: "day", columns: [col("spend"), col("orders"), col("net_revenue")] });
+    const adsOnly = (p: string) => p === "open.ads";
+    const live = (await run(block, {}, adsOnly)) as TableResult;
+    expect(live.columns).toEqual([{ figure: "spend" }, { figure: "orders", closed: "Store" }, { figure: "net_revenue", closed: "Pricing" }]);
+    expect(values(live, 1)).toEqual([null, null, null]);
+    expect(values(live, 0).reduce((a, b) => a! + b!, 0)).toBe(1400);
+    expect(await run(table({ rows: "day", columns: [col("orders")] }), {}, adsOnly)).toEqual({ kind: "withheld", page: "Store" });
+    expect(await run(table({ rows: "campaign", columns: [col("spend")], sort: { by: "spend", dir: "desc" } }), {}, adsOnly)).toEqual({
+      kind: "withheld",
+      page: "Campaigns",
+    });
+
+    const { id } = await fresh(doc({ blocks: [block] }));
+    const saved = await saveReportVersion({ reportId: id, label: "" });
+    const version = (await getReportVersion(ACCOUNT_A, id, saved.versionId!))!;
+    const frozen = version.snapshot.results.blocks[block.id] as TableResult;
+    expect(values(frozen, 1)).toEqual([1, 1, 0]);
+    const cut = withholdFor(version.snapshot, adsOnly).results.blocks[block.id] as TableResult;
+    expect(cut.columns[1]).toEqual({ figure: "orders", closed: "Store" });
+    expect(values(cut, 1)).toEqual([null, null, null]);
+    expect(cut.total![1]).toEqual({ value: null });
+    expect(values(cut, 0)).toEqual(values(frozen, 0));
+  });
+
+  it("a link that hides CML takes the CML columns out of a table and keeps the rest", async () => {
+    const block = table({ rows: "day", columns: [col("spend"), col("cml"), col("cml_pct")] });
+    const onlyCml = table({ rows: "day", columns: [col("cml")] });
+    const { id } = await fresh(doc({ blocks: [block, onlyCml] }));
+    const saved = await saveReportVersion({ reportId: id, label: "" });
+    const version = (await getReportVersion(ACCOUNT_A, id, saved.versionId!))!;
+    const shown = forPublicLink(version.snapshot, true).results;
+    const kept = shown.blocks[block.id] as TableResult;
+    expect(kept.columns.map((c) => c.figure)).toEqual(["spend"]);
+    expect(kept.rows.every((r) => r.cells.length === 1)).toBe(true);
+    expect(kept.total).toHaveLength(1);
+    expect(shown.blocks[onlyCml.id]).toEqual({ kind: "hidden" });
+  });
+
+  it("downloads as an Excel file with the same numbers, cut to the person asking", async () => {
+    const block = table({ title: "Day by day", rows: "day", columns: [col("spend"), col("orders")] });
+    const { id } = await fresh(doc({ blocks: [block] }));
+    const read = (base64: string) => {
+      const book = XLSX.read(base64, { type: "base64" });
+      return XLSX.utils.sheet_to_json<Array<string | number | null>>(book.Sheets[book.SheetNames[0]!]!, { header: 1, defval: null });
+    };
+    const file = await exportReportTable({ reportId: id, blockId: block.id });
+    if (!file.ok) throw new Error(file.error);
+    expect(file.fileName).toBe("Weekly - Day by day.xlsx");
+    const rows = read(file.base64);
+    expect(rows[0]).toEqual(["Day", "Spend (USD)", "Orders"]);
+    expect(rows.slice(1, 4).map((r) => r[0])).toEqual(["2026-01-01", "2026-01-02", "2026-01-03"]);
+    expect(rows.slice(1, 4).map((r) => r[2])).toEqual([1, 1, 0]);
+    expect(rows[4]).toEqual(["Total", 1400, 2]);
+
+    grants = new Set(["open.reports", "open.ads"]);
+    const cut = await exportReportTable({ reportId: id, blockId: block.id });
+    if (!cut.ok) throw new Error(cut.error);
+    expect(read(cut.base64)[4]).toEqual(["Total", 1400, null]);
+    grants = "all";
+
+    const saved = await saveReportVersion({ reportId: id, label: "" });
+    const frozen = await exportReportTable({ reportId: id, versionId: saved.versionId!, blockId: block.id });
+    expect(frozen.ok && read(frozen.base64)[4]).toEqual(["Total", 1400, 2]);
+    expect(await exportReportTable({ reportId: id, blockId: crypto.randomUUID() })).toMatchObject({ ok: false });
+  });
+});
+
+describe("a chart's looks read the same numbers (2026-12-31)", () => {
+  type Trend = Extract<BlockResult, { kind: "trend" }>;
+  const chart = (patch: Partial<TrendBlock>): TrendBlock => ({ ...(newBlock("trend") as TrendBlock), ...patch });
+  const run = async (block: TrendBlock, patch: Partial<ReportDoc> = {}) =>
+    (await computeReport(doc({ blocks: [block], ...patch }), { brand: ACCOUNT_A, today: "2026-01-04", see: "all" })).blocks[block.id] as Trend;
+
+  it("split by platform: the series add back up to the whole, point by point", async () => {
+    const whole = await run(chart({ metric: "spend" }));
+    const split = await run(chart({ metric: "spend", split: "platform", look: "stacked" }));
+    expect(split.series!.length).toBeGreaterThan(0);
+    expect(split.points.map((p) => Object.values(p.split!).reduce((a, b) => a! + (b ?? 0), 0))).toEqual(whole.points.map((p) => p.value));
+  });
+
+  it("one point per week is one weighted group; a running total ends on the period's sum", async () => {
+    const week = await run(chart({ metric: "roas", bucket: "week" }));
+    expect(week.points).toHaveLength(1);
+    expect(week.points[0]).toMatchObject({ date: "2026-01-01", to: "2026-01-03" });
+    const running = await run(chart({ metric: "spend", running: true }));
+    expect(running.points.at(-1)!.value).toBe(1400);
+    expect(running.points.map((p) => p.value)).toEqual([...running.points.map((p) => p.value)].sort((a, b) => a! - b!));
+  });
+
+  it("the comparison is drawn unless the chart leaves it out", async () => {
+    const compared = { compare: "custom" as const, compareFrom: "2025-12-31" };
+    const drawn = await run(chart({ metric: "spend" }), compared);
+    expect(drawn.points.map((p) => p.previous)).toEqual([0, drawn.points[0]!.value, drawn.points[1]!.value]);
+    const left = await run(chart({ metric: "spend", hideCompare: true }), compared);
+    expect(left.points.every((p) => p.previous === null)).toBe(true);
   });
 });
 

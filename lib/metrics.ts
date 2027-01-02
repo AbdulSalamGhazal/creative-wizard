@@ -280,10 +280,14 @@ export function platformMetrics(platform: Platform): MetricBlockSql {
  * group key of "Break down by" (2026-12): the day itself, its SUNDAY-start
  * week (the house week), or its month.
  */
-export function periodStart(by: "day" | "week" | "month"): SQL<string> {
-  if (by === "day") return sql<string>`to_char(${p.date}, 'YYYY-MM-DD')`;
+export function periodStart(by: "day" | "week" | "month", shiftDays = 0): SQL<string> {
+  // `shiftDays` reads each date as that many days later: a comparison period
+  // lands on the periods of the dates it is compared WITH. Inlined (an
+  // integer, never user text) so SELECT and GROUP BY stay the same expression.
+  const date = shiftDays === 0 ? sql`${p.date}` : sql`(${p.date} + ${sql.raw(String(Math.trunc(shiftDays)))})`;
+  if (by === "day") return sql<string>`to_char(${date}, 'YYYY-MM-DD')`;
   if (by === "week") {
-    return sql<string>`to_char(${p.date} - EXTRACT(DOW FROM ${p.date})::int, 'YYYY-MM-DD')`;
+    return sql<string>`to_char(${date} - EXTRACT(DOW FROM ${date})::int, 'YYYY-MM-DD')`;
   }
-  return sql<string>`to_char(date_trunc('month', ${p.date}), 'YYYY-MM-DD')`;
+  return sql<string>`to_char(date_trunc('month', ${date}), 'YYYY-MM-DD')`;
 }

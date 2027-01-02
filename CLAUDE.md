@@ -469,7 +469,7 @@ this map is still a rule you broke.
 
 ### Reports
 
-- A report computes nothing of its own: a jsonb recipe filled by the pages' own queries (`computeReport`); ONE catalogue (`REPORT_FIGURES`) lets a block mix pages' numbers. Live refills; a version is frozen WHOLE, for everyone (`see: "all"`), then cut to the reader (`withholdFor`).
+- A report computes nothing of its own: a jsonb recipe filled by the pages' own queries (`computeReport`); ONE catalogue (`REPORT_FIGURES`) lets a block mix pages' numbers; a table row or chart point is ONE weighted group (`kpisBy`), its total the page's own. Live refills; a version is frozen WHOLE, for everyone (`see: "all"`), then cut to the reader (`withholdFor`).
 - A block — in a mixed block, a NUMBER — whose page is closed is withheld in the app; a public link (`/r/<token>`, no session, ONE version, `reports.share`) shows it all bar an optional Hide CML. Deleting a report or version stops its links.
 
 → **`docs/decisions/reports.md`**

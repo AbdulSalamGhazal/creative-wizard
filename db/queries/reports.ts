@@ -6,27 +6,32 @@ import { accounts, reportLinks, reportVersions, reports, users } from "@/db/sche
 import { brandUsdToSar } from "@/db/queries/fx";
 import { homeBudget } from "@/db/queries/home";
 import {
-  compareSideSeries,
   creativeLeaderboard,
   kpis,
+  kpisBy,
   metricBreakdown,
-  metricOverTime,
   productMix,
-  type CompareMetric,
+  type KpiDimension,
   type KpiFilters,
   type Kpis,
 } from "@/db/queries/performance";
 import { pricingResults } from "@/db/queries/price-structure-actual";
 import { storeInsightsDaily, storeInsightsKpis, type StoreInsightsKpis } from "@/db/queries/store-insights";
-import { monthEndIso, monthStartIso } from "@/lib/budget";
+import { TOTAL_SERIES_KEY, monthEndIso, monthStartIso, platformSeriesKey } from "@/lib/budget";
 import type { DateRangeValue } from "@/lib/date-presets";
 import { addDays, dayCount } from "@/lib/period";
 import type { Permission } from "@/lib/permissions";
 import { aov, deliveryRate } from "@/lib/store-insights";
 import {
+  REPORT_CHART_SPLIT_MAX,
   REPORT_FIGURE_META,
   REPORT_RANK_META,
+  REPORT_SUM_FIGURES,
+  REPORT_TABLE_TIME_ROWS_MAX,
   blockGates,
+  bucketsOf,
+  chartPlanSource,
+  isTimeRows,
   docShows,
   figureSource,
   scopeIsOn,
@@ -39,12 +44,20 @@ import {
   type ReportBlock,
   type ReportDoc,
   type ReportAdFigure,
+  type ReportBucket,
   type ReportFigure,
   type ReportFigureNote,
   type ReportShown,
   type ReportResults,
   type ReportSnapshot,
+  type ReportTableRows,
+  type TableBlock,
+  type TableCell,
+  type TableResultColumn,
+  type TableResultRow,
+  type TrendBlock,
   type TrendPoint,
+  type TrendSeriesKey,
 } from "@/lib/reports";
 import { reportDocSchema, reportSnapshotSchema } from "@/validators/reports";
 
@@ -559,19 +572,6 @@ const FIGURE_OF: Record<ReportAdFigure, keyof Kpis> = {
   clicks: "clicks",
 };
 
-/** The daily series each ad figure has; revenue is summed off the over-time rows. */
-const SERIES_OF: Record<Exclude<ReportAdFigure, "revenue">, CompareMetric> = {
-  spend: "spend",
-  roas: "roas",
-  purchases: "conversions",
-  cpa: "cpa",
-  ctr: "ctr",
-  cpm: "cpm",
-  cpc: "cpc",
-  impressions: "impressions",
-  clicks: "clicks",
-};
-
 const isAdFigure = (key: ReportFigure): key is ReportAdFigure => REPORT_FIGURE_META[key].source === "ads";
 
 type Scoped = Extract<ReportBlock, { platforms: unknown }>;
@@ -588,24 +588,6 @@ function filtersOf(block: Scope, range: DateRangeValue, includeExcluded: boolean
   };
 }
 
-async function adSeries(filters: KpiFilters, metric: ReportAdFigure): Promise<Map<string, number | null>> {
-  if (metric === "revenue") {
-    const rows = await metricOverTime(filters, "platform");
-    const out = new Map<string, number | null>();
-    for (const r of rows) {
-      if (r.conversionValue == null) continue;
-      out.set(r.date, (out.get(r.date) ?? 0) + r.conversionValue);
-    }
-    return out;
-  }
-  const key = SERIES_OF[metric];
-  const series = await compareSideSeries({ ...filters, metrics: [key] });
-  return new Map((series.get(key) ?? []).map((p) => [p.date, p.value]));
-}
-
-/** A day with no record is 0 for a sum and unknown for a ratio. */
-const SUMS = new Set<ReportFigure>(["spend", "revenue", "purchases", "impressions", "clicks", "orders", "sales"]);
-
 type Pricing = NonNullable<Awaited<ReturnType<typeof pricingResults>>>;
 
 /**
@@ -621,6 +603,14 @@ function sources(doc: ReportDoc, brand: string, today: string, range: DateRangeV
   };
   return {
     ads: (filters: KpiFilters) => once(`ads:${JSON.stringify(filters)}`, () => kpis(filters)),
+    adsBy: (filters: KpiFilters, dims: readonly KpiDimension[], shiftDays = 0) =>
+      once(`adsBy:${JSON.stringify(filters)}:${dims.join()}:${shiftDays}`, () => kpisBy(filters, dims, shiftDays)),
+    storeDaysOf: (r: DateRangeValue) => once(`storeDays:${r.from}:${r.to}`, () => storeInsightsDaily(r.from, r.to)),
+    /** Pricing · Results over other dates (the comparison period, day by day). */
+    pricingOf: (r: DateRangeValue) =>
+      r.from === range.from && r.to === range.to
+        ? once("pricing", () => pricingResults(range.from, range.to, "then", { brand, compare: prev !== null }))
+        : once(`pricing:${r.from}:${r.to}`, () => pricingResults(r.from, r.to, "then", { brand, compare: false })),
     budget: (r: DateRangeValue) => once(`budget:${r.from}:${r.to}`, () => homeBudget(brand, r.from, r.to, today)),
     store: (r: DateRangeValue) => once(`store:${r.from}:${r.to}`, () => storeInsightsKpis(r.from, r.to, {}, brand)),
     storeDays: () => once("storeDays", () => storeInsightsDaily(range.from, range.to)),
@@ -755,59 +745,383 @@ async function figureValues(
   return out;
 }
 
-/** One figure by day, as its page has it. Only an ad figure has the period before by day. */
-async function dailyValues(
+// ── A number by period, by platform, by thing ───────────────────────────────
+
+interface Cell {
+  value: number | null;
+  plan?: number | null;
+}
+
+/** What a page has day by day, read over any set of its days — sums added, a rate from its summed parts. */
+interface DayReader {
+  value: (days: readonly string[]) => number | null;
+  plan?: (days: readonly string[]) => number | null;
+}
+
+const sumOf = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+
+/** A non-ad number's daily reader from its own page, over `r`; null = the page has nothing to give (no setup). */
+async function dayReader(key: ReportFigure, src: Sources, r: DateRangeValue): Promise<DayReader | null> {
+  const source = REPORT_FIGURE_META[key].source;
+  if (source === "store") {
+    const byDay = new Map((await src.storeDaysOf(r)).map((d) => [d.day, d]));
+    return {
+      value: (days) => {
+        if (byDay.size === 0) return null;
+        const got = days.flatMap((d) => byDay.get(d) ?? []);
+        const orders = sumOf(got.map((d) => d.orders));
+        const revenue = sumOf(got.map((d) => d.revenue));
+        return key === "orders" ? orders : key === "sales" ? revenue : aov(revenue, orders);
+      },
+    };
+  }
+  if (source === "budget") {
+    const { model } = await src.budget(r);
+    if (key === "extra_costs") {
+      return { value: (days) => sumOf(days.map((d) => model.costs.actual.get(d) ?? 0)) };
+    }
+    // No plan over these dates is no plan to state (the tile's own rule), never a row of zeros.
+    if (model.card.spend.bar.plan <= 0) return { value: () => null };
+    const plan = model.planSpendPerDay.get(TOTAL_SERIES_KEY);
+    return {
+      value: (days) => {
+        // A day not planned yet has no plan to state; a period of only such days has none.
+        const planned = days.filter((d) => !model.unplanned.has(d) && plan?.has(d));
+        return planned.length ? sumOf(planned.map((d) => plan!.get(d) ?? 0)) : null;
+      },
+    };
+  }
+  const out = await src.pricingOf(r);
+  if (!out) return null;
+  const byDay = new Map(out.model.days.map((d) => [d.day, d]));
+  const real = (days: readonly string[]): number | null => {
+    const got = days.flatMap((d) => byDay.get(d) ?? []);
+    if (got.length === 0) return null;
+    const net = sumOf(got.map((d) => d.netRevenue));
+    if (key === "net_revenue") return net;
+    // CML counts once every unit has a cost and the ads of every day are in.
+    if (!got.every((d) => d.complete && d.adsUploaded)) return null;
+    const cml = sumOf(got.map((d) => d.cml));
+    return key === "cml" ? cml : net > 0 ? cml / net : null;
+  };
+  const planned = (as: ReportFigure) => (days: readonly string[]): number | null => {
+    const got = days.flatMap((d) => byDay.get(d)?.plan ?? []);
+    if (got.length === 0) return null;
+    const net = sumOf(got.map((d) => d.netRevenue));
+    if (as === "net_revenue" || as === "plan_net_revenue") return net;
+    const cml = sumOf(got.map((d) => d.cml));
+    return as === "cml" || as === "plan_cml" ? cml : net > 0 ? cml / net : null;
+  };
+  if (source === "plan") return { value: planned(key) };
+  return { value: real, plan: planned(key) };
+}
+
+/**
+ * One number for every day, week or month of `align` — read over `r`, which
+ * is `align` itself or a comparison period as long as it, lined up day for
+ * day. An ad number is the KPI read grouped by the period (one scan); any
+ * other is its page's daily series. Null = the number can't be given at all.
+ */
+async function periodSeries(
   key: ReportFigure,
   scope: Scope,
   src: Sources,
   r: DateRangeValue,
-  current: boolean,
-): Promise<Map<string, number | null>> {
-  if (isAdFigure(key)) return adSeries(src.scopeOf(scope, r), key);
-  if (!current || scopeIsOn(scope)) return new Map();
-  if (REPORT_FIGURE_META[key].source === "store") {
-    const days = await src.storeDays();
-    return new Map(
-      days.map((d) => [d.day, key === "orders" ? d.orders : key === "sales" ? d.revenue : aov(d.revenue, d.orders)]),
-    );
+  bucket: ReportBucket,
+  align: DateRangeValue,
+): Promise<Map<string, Cell> | null> {
+  const shift = dayCount(r.from, align.from) - 1;
+  const buckets = bucketsOf(align, bucket);
+  const out = new Map<string, Cell>();
+  if (isAdFigure(key)) {
+    const rows = await src.adsBy(src.scopeOf(scope, r), [bucket], shift);
+    const got = new Map(rows.map((row) => [row.keys[0]!, row[FIGURE_OF[key]]]));
+    const gap = REPORT_SUM_FIGURES.has(key) ? 0 : null;
+    for (const b of buckets) out.set(b.key, { value: rows.length ? (got.get(b.key) ?? gap) : null });
+    return out;
   }
-  const pricing = await src.pricing();
-  if (!pricing) return new Map();
-  return new Map(
-    pricing.model.days.map((d) => {
-      if (key === "net_revenue") return [d.day, d.netRevenue];
-      // A day's CML counts once every unit has a cost and that day's ads are in.
-      const known = d.complete && d.adsUploaded;
-      if (key === "cml") return [d.day, known ? d.cml : null];
-      return [d.day, known && d.netRevenue > 0 ? d.cml / d.netRevenue : null];
-    }),
-  );
+  // A platform or product filter cuts ad records only.
+  if (scopeIsOn(scope)) return null;
+  const reader = await dayReader(key, src, r);
+  if (!reader) return null;
+  for (const b of buckets) {
+    const days = Array.from({ length: dayCount(b.from, b.to) }, (_, i) => addDays(b.from, i - shift));
+    out.set(b.key, { value: reader.value(days), ...(reader.plan ? { plan: reader.plan(days) } : {}) });
+  }
+  return out;
 }
 
+/** A chart's plan line: Budget's planned spend beside ad spend, Pricing's own plan beside its numbers. */
+async function planSeries(
+  key: ReportFigure,
+  scope: Scope,
+  src: Sources,
+  range: DateRangeValue,
+  bucket: ReportBucket,
+  see: See,
+): Promise<Map<string, number | null> | null> {
+  const source = chartPlanSource(key);
+  if (!source || scopeIsOn(scope)) return null;
+  if (source === "budget") {
+    if (!canRead("budget_plan", see)) return null;
+    const plan = await periodSeries("budget_plan", scope, src, range, bucket, range);
+    return plan && new Map([...plan].map(([k, c]) => [k, c.value]));
+  }
+  const own = await periodSeries(key, scope, src, range, bucket, range);
+  return own && new Map([...own].map(([k, c]) => [k, c.plan ?? null]));
+}
+
+/** Each point becomes the sum so far; a point with no value stays empty and adds nothing. */
+function runningTotal(values: Array<number | null>): Array<number | null> {
+  let sum = 0;
+  return values.map((v) => (v == null ? null : (sum += v)));
+}
+
+const SPLIT_DIM = { platform: "platform", product: "product", campaign: "parent_campaign" } as const;
+const OTHER_SERIES = "other";
+
 async function trendResult(
-  block: Extract<ReportBlock, { kind: "trend" }>,
+  block: TrendBlock,
   src: Sources,
   range: DateRangeValue,
   prev: DateRangeValue | null,
   see: See,
 ): Promise<BlockResult> {
   if (!canRead(block.metric, see)) return { kind: "withheld", page: figureSource(block.metric).page };
+  const bucket = block.bucket ?? "day";
+  const buckets = bucketsOf(range, bucket);
+  const stamp = (b: (typeof buckets)[number]) => ({ date: b.from, ...(bucket === "day" ? {} : { to: b.to }) });
+  const sums = (key: ReportFigure) => block.running === true && REPORT_SUM_FIGURES.has(key);
+
+  const split = block.split && block.split !== "none" ? SPLIT_DIM[block.split] : null;
+  if (split && isAdFigure(block.metric)) {
+    const field = FIGURE_OF[block.metric];
+    const rows = await src.adsBy(src.scopeOf(block, range), [bucket, split]);
+    // The biggest groups by spend are drawn; a number that adds up gathers the rest as one series.
+    const spend = new Map<string, { label: string; spend: number }>();
+    for (const r of rows) {
+      const at = spend.get(r.keys[1]!) ?? { label: r.labels[1]!, spend: 0 };
+      at.spend += r.spend ?? 0;
+      spend.set(r.keys[1]!, at);
+    }
+    const ordered = [...spend].sort((a, b) => b[1].spend - a[1].spend);
+    const top = ordered.slice(0, REPORT_CHART_SPLIT_MAX);
+    const adds = REPORT_SUM_FIGURES.has(block.metric);
+    const rest = adds && ordered.length > top.length;
+    const series: TrendSeriesKey[] = [
+      ...top.map(([key, v]) => ({ key, label: v.label })),
+      ...(rest ? [{ key: OTHER_SERIES, label: "Other" }] : []),
+    ];
+    const shown = new Set(top.map(([key]) => key));
+    const at = new Map<string, Record<string, number | null>>();
+    for (const r of rows) {
+      const cell = at.get(r.keys[0]!) ?? {};
+      const value = r[field];
+      if (shown.has(r.keys[1]!)) cell[r.keys[1]!] = value;
+      else if (rest) cell[OTHER_SERIES] = (cell[OTHER_SERIES] ?? 0) + (value ?? 0);
+      at.set(r.keys[0]!, cell);
+    }
+    const gap = adds ? 0 : null;
+    const columns = series.map((s) => {
+      const values = buckets.map((b) => (rows.length ? (at.get(b.key)?.[s.key] ?? gap) : null));
+      return sums(block.metric) ? runningTotal(values) : values;
+    });
+    const points: TrendPoint[] = buckets.map((b, i) => ({
+      ...stamp(b),
+      value: null,
+      previous: null,
+      split: Object.fromEntries(series.map((s, j) => [s.key, columns[j]![i] ?? null])),
+    }));
+    return { kind: "trend", metric: block.metric, points, series };
+  }
+
   const second = block.metric2 && canRead(block.metric2, see) ? block.metric2 : undefined;
-  const now = await dailyValues(block.metric, block, src, range, true);
-  // Two lines already fill the chart: the period before is drawn for one only.
-  const before = prev && !second ? await dailyValues(block.metric, block, src, prev, false) : null;
-  const other = second ? await dailyValues(second, block, src, range, true) : null;
-  const gap = (key: ReportFigure) => (SUMS.has(key) ? 0 : null);
-  const points: TrendPoint[] = Array.from({ length: dayCount(range.from, range.to) }, (_, i) => {
-    const date = addDays(range.from, i);
-    return {
-      date,
-      value: now.size ? (now.get(date) ?? gap(block.metric)) : null,
-      previous: before?.size && prev ? (before.get(addDays(prev.from, i)) ?? gap(block.metric)) : null,
-      ...(second && other ? { second: other.size ? (other.get(date) ?? gap(second)) : null } : {}),
-    };
-  });
+  const column = (series: Map<string, Cell> | null, key: ReportFigure) => {
+    const values = buckets.map((b) => series?.get(b.key)?.value ?? null);
+    return sums(key) ? runningTotal(values) : values;
+  };
+  const now = column(await periodSeries(block.metric, block, src, range, bucket, range), block.metric);
+  // Two numbers already fill the chart: the comparison is drawn for one only.
+  const before =
+    prev && !second && !block.hideCompare
+      ? column(await periodSeries(block.metric, block, src, prev, bucket, range), block.metric)
+      : null;
+  const other = second ? column(await periodSeries(second, block, src, range, bucket, range), second) : null;
+  const planned = block.showPlan ? await planSeries(block.metric, block, src, range, bucket, see) : null;
+  const plan = planned
+    ? ((values) => (sums(block.metric) ? runningTotal(values) : values))(buckets.map((b) => planned.get(b.key) ?? null))
+    : null;
+  const points: TrendPoint[] = buckets.map((b, i) => ({
+    ...stamp(b),
+    value: now[i] ?? null,
+    previous: before ? (before[i] ?? null) : null,
+    ...(other ? { second: other[i] ?? null } : {}),
+    ...(plan ? { plan: plan[i] ?? null } : {}),
+  }));
   return { kind: "trend", metric: block.metric, ...(second ? { metric2: second } : {}), points };
+}
+
+// ── The table ───────────────────────────────────────────────────────────────
+
+const ROW_DIM: Record<Exclude<ReportTableRows, ReportBucket>, KpiDimension> = {
+  platform: "platform",
+  campaign: "parent_campaign",
+  ad_set: "campaign",
+  creative: "creative",
+  product: "product",
+  landing_page: "landing_page",
+};
+
+const wants = (column: TableBlock["columns"][number], ...what: TableBlock["columns"][number]["beside"]) =>
+  column.beside.some((b) => what.includes(b));
+
+/** What Budget has for one platform over the report's dates: its plan, and the extra costs on it. */
+async function budgetByPlatform(key: ReportFigure, src: Sources, r: DateRangeValue): Promise<Map<string, number | null>> {
+  const { model } = await src.budget(r);
+  const out = new Map<string, number | null>();
+  for (const platform of model.platformKeys) {
+    if (key === "extra_costs") {
+      out.set(platform, model.costs.byPlatform.get(platform)?.actual ?? 0);
+      continue;
+    }
+    const plan = model.card.spend.bar.plan > 0 ? model.planSpendPerDay.get(platformSeriesKey(platform)) : undefined;
+    const planned = plan ? [...plan].filter(([day]) => !model.unplanned.has(day)) : [];
+    out.set(platform, planned.length ? sumOf(planned.map(([, v]) => v)) : null);
+  }
+  return out;
+}
+
+async function tableResult(
+  block: TableBlock,
+  src: Sources,
+  range: DateRangeValue,
+  prev: DateRangeValue | null,
+  see: See,
+): Promise<BlockResult> {
+  const columns: TableResultColumn[] = block.columns.map((c) =>
+    canRead(c.figure, see) ? { figure: c.figure } : { figure: c.figure, closed: figureSource(c.figure).page },
+  );
+  const pages = new Set(columns.map((c) => c.closed));
+  const [only] = pages;
+  if (pages.size === 1 && only) return { kind: "withheld", page: only };
+
+  const open = (i: number) => !columns[i]!.closed;
+  const before = (i: number) => prev !== null && wants(block.columns[i]!, "previous", "change", "change_pct");
+  const planned = (i: number) => wants(block.columns[i]!, "plan", "vs_plan");
+  const EMPTY: TableCell = { value: null };
+
+  let rows: TableResultRow[] = [];
+  if (isTimeRows(block.rows)) {
+    const buckets = bucketsOf(range, block.rows);
+    const filled: Array<{ now: Map<string, Cell> | null; prev: Map<string, Cell> | null }> = [];
+    for (let i = 0; i < block.columns.length; i++) {
+      const figure = block.columns[i]!.figure;
+      if (!open(i)) {
+        filled.push({ now: null, prev: null });
+        continue;
+      }
+      const now = await periodSeries(figure, block, src, range, block.rows, range);
+      if (!now) columns[i] = { figure, note: scopeIsOn(block) && !isAdFigure(figure) ? "filter" : "setup" };
+      filled.push({
+        now,
+        prev: now && before(i) && prev ? await periodSeries(figure, block, src, prev, block.rows, range) : null,
+      });
+    }
+    rows = buckets.map((b) => ({
+      key: b.key,
+      label: `${b.from}..${b.to}`,
+      cells: filled.map(({ now, prev: was }, i): TableCell => {
+        const cell = now?.get(b.key);
+        if (!cell) return EMPTY;
+        return {
+          value: cell.value,
+          ...(before(i) ? { previous: was?.get(b.key)?.value ?? null } : {}),
+          ...(planned(i) ? { plan: cell.plan ?? null } : {}),
+        };
+      }),
+    }));
+  } else {
+    const dim = ROW_DIM[block.rows];
+    const filters = src.scopeOf(block, range);
+    const adColumns = block.columns.some((c, i) => open(i) && isAdFigure(c.figure));
+    const now = adColumns ? await src.adsBy(filters, [dim]) : [];
+    const needBefore = prev !== null && block.columns.some((c, i) => open(i) && isAdFigure(c.figure) && before(i));
+    const was = needBefore && prev ? new Map((await src.adsBy(src.scopeOf(block, prev), [dim])).map((r) => [r.keys[0]!, r])) : null;
+    // Budget's two platform numbers, for a table of platforms.
+    const budget = new Map<number, { now: Map<string, number | null>; prev: Map<string, number | null> | null }>();
+    if (block.rows === "platform") {
+      for (let i = 0; i < block.columns.length; i++) {
+        const figure = block.columns[i]!.figure;
+        if (!open(i) || isAdFigure(figure)) continue;
+        if (scopeIsOn(block)) {
+          columns[i] = { figure, note: "filter" };
+          continue;
+        }
+        budget.set(i, {
+          now: await budgetByPlatform(figure, src, range),
+          prev: before(i) && prev ? await budgetByPlatform(figure, src, prev) : null,
+        });
+      }
+    }
+    const names = new Map(now.map((r) => [r.keys[0]!, r.labels[0]!]));
+    for (const { now: plan } of budget.values()) for (const key of plan.keys()) if (!names.has(key)) names.set(key, key);
+    const byKey = new Map(now.map((r) => [r.keys[0]!, r]));
+    rows = [...names].map(([key, label]) => ({
+      key,
+      label,
+      cells: block.columns.map((c, i): TableCell => {
+        if (!open(i)) return EMPTY;
+        if (isAdFigure(c.figure)) {
+          const field = FIGURE_OF[c.figure];
+          return {
+            value: byKey.get(key)?.[field] ?? null,
+            ...(before(i) ? { previous: was?.get(key)?.[field] ?? null } : {}),
+          };
+        }
+        const at = budget.get(i);
+        if (!at) return EMPTY;
+        return { value: at.now.get(key) ?? null, ...(before(i) ? { previous: at.prev?.get(key) ?? null } : {}) };
+      }),
+    }));
+  }
+
+  // Order: the row's own (its date, its name), or a column — an empty cell always last.
+  const by = block.sort.by;
+  const index = by === "row" ? -1 : block.columns.findIndex((c) => c.figure === by);
+  const flip = block.sort.dir === "desc" ? -1 : 1;
+  rows.sort((a, b) => {
+    if (index < 0) return flip * (isTimeRows(block.rows) ? a.key.localeCompare(b.key) : a.label.localeCompare(b.label));
+    const x = a.cells[index]?.value ?? null;
+    const y = b.cells[index]?.value ?? null;
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    return flip * (x - y);
+  });
+  const limit = isTimeRows(block.rows) ? REPORT_TABLE_TIME_ROWS_MAX : block.limit;
+  const more = Math.max(0, rows.length - limit);
+  rows = rows.slice(0, limit);
+
+  let total: TableCell[] | null = null;
+  if (block.total) {
+    // The whole period, each number from its own page — never the rows added up.
+    const whole = await figureValues(
+      block.columns.map((c) => c.figure),
+      block,
+      src,
+      range,
+      prev,
+      see,
+    );
+    total = whole.map((v, i): TableCell => {
+      if (!open(i) || columns[i]!.note) return EMPTY;
+      if (v.note && !columns[i]!.note) columns[i] = { ...columns[i]!, note: v.note };
+      return {
+        value: v.value,
+        ...(before(i) ? { previous: v.previous } : {}),
+        ...(planned(i) ? { plan: v.plan ?? null } : {}),
+      };
+    });
+  }
+  return { kind: "table", columns, rows, total, more };
 }
 
 function ranked(rows: RankedRow[], block: RankedBlock): RankedRow[] {
@@ -941,6 +1255,9 @@ export async function computeReport(doc: ReportDoc, { brand, today, see }: Compu
       case "trend":
         blocks[block.id] = await trendResult(block, src, range, prev, see);
         break;
+      case "table":
+        blocks[block.id] = await tableResult(block, src, range, prev, see);
+        break;
       case "ranked":
         blocks[block.id] = {
           kind: "ranked",
@@ -1023,13 +1340,35 @@ function withholdBlock(block: ReportBlock, kept: BlockResult, see: (perm: Permis
   }
   if (kept.kind === "trend") {
     if (!canRead(kept.metric, see)) return { kind: "withheld", page: figureSource(kept.metric).page };
-    if (kept.metric2 && !canRead(kept.metric2, see)) return withoutSecond(kept);
+    let out = kept;
+    if (out.metric2 && !canRead(out.metric2, see)) out = withoutSecond(out);
+    // Spend's plan line is Budget's number.
+    if (chartPlanSource(out.metric) === "budget" && !canRead("budget_plan", see)) {
+      out = { ...out, points: out.points.map(({ plan: _plan, ...p }) => p) };
+    }
+    return out;
+  }
+  if (kept.kind === "table") {
+    const closed = kept.columns.map((c) => !canRead(c.figure, see));
+    if (!closed.some(Boolean)) return kept;
+    const columns = kept.columns.map((c, i) => (closed[i] ? { figure: c.figure, closed: figureSource(c.figure).page } : c));
+    const pages = new Set(columns.map((c) => c.closed));
+    const [only] = pages;
+    if (pages.size === 1 && only) return { kind: "withheld", page: only };
+    const cut = (cells: TableCell[]) => cells.map((cell, i): TableCell => (closed[i] ? { value: null } : cell));
+    return {
+      ...kept,
+      columns,
+      rows: kept.rows.map((r) => ({ ...r, cells: cut(r.cells) })),
+      total: kept.total && cut(kept.total),
+    };
   }
   return kept;
 }
 
-function withoutSecond(kept: Extract<BlockResult, { kind: "trend" }>): BlockResult {
-  return { kind: "trend", metric: kept.metric, points: kept.points.map(({ second: _second, ...p }) => p) };
+function withoutSecond(kept: Extract<BlockResult, { kind: "trend" }>): Extract<BlockResult, { kind: "trend" }> {
+  const { metric2: _metric2, ...rest } = kept;
+  return { ...rest, points: kept.points.map(({ second: _second, ...p }) => p) };
 }
 
 /**
@@ -1060,6 +1399,18 @@ function withoutCml(block: ReportBlock, kept: BlockResult): BlockResult {
   if (kept.kind === "trend") {
     if (isCml(kept.metric)) return { kind: "hidden" };
     if (kept.metric2 && isCml(kept.metric2)) return withoutSecond(kept);
+  }
+  if (kept.kind === "table") {
+    const keep = kept.columns.map((c) => !isCml(c.figure));
+    if (keep.every(Boolean)) return kept;
+    if (!keep.some(Boolean)) return { kind: "hidden" };
+    const cut = <T,>(items: T[]) => items.filter((_, i) => keep[i]);
+    return {
+      ...kept,
+      columns: cut(kept.columns),
+      rows: kept.rows.map((r) => ({ ...r, cells: cut(r.cells) })),
+      total: kept.total && cut(kept.total),
+    };
   }
   if (kept.kind === "ranked" && block.kind === "ranked" && block.dimension === "sold") {
     if (REPORT_RANK_META[block.metric].cml) return { kind: "hidden" };

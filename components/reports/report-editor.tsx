@@ -35,16 +35,20 @@ import { Panel } from "@/components/ui/panel";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { saveReport } from "@/app/actions/report";
+import { exportReportTable, saveReport } from "@/app/actions/report";
 import { safeAction } from "@/lib/action-failure";
+import { toastActionFailure } from "@/lib/action-toast";
 import { todayIso } from "@/lib/date-presets";
 import { monthDay } from "@/lib/format";
+import { dayCount, prevPeriod } from "@/lib/period";
 import { afterNavigation } from "@/lib/router-queue";
 import {
   REPORT_BLOCKS_MAX,
   REPORT_BLOCK_HINT,
   REPORT_BLOCK_KINDS,
   REPORT_BLOCK_LABEL,
+  REPORT_COMPARES,
+  REPORT_COMPARE_LABEL,
   REPORT_CURRENCIES,
   REPORT_CURRENCY_LABEL,
   REPORT_HIGHLIGHTS,
@@ -59,6 +63,7 @@ import {
   resolveReportRange,
   type ReportBlock,
   type ReportBlockKind,
+  type ReportCompare,
   type ReportCurrency,
   type ReportDoc,
   type ReportResults,
@@ -90,7 +95,8 @@ function blockSignature(block: ReportBlock): string {
   void _title;
   return JSON.stringify(rest);
 }
-const frameSignature = (doc: ReportDoc) => `${doc.period}|${doc.compare}|${doc.includeExcluded}`;
+const frameSignature = (doc: ReportDoc) =>
+  `${doc.period}|${doc.compare}|${doc.compareFrom ?? ""}|${doc.includeExcluded}`;
 const numbersSignature = (doc: ReportDoc) => `${frameSignature(doc)}#${doc.blocks.map(blockSignature).join("#")}`;
 
 function SaveChip({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
@@ -127,10 +133,11 @@ function ReportToolbar({ doc, onChange }: { doc: ReportDoc; onChange: (patch: Pa
   const toId = useId();
   const currencyId = useId();
   const compareId = useId();
+  const compareFromId = useId();
   const excludedId = useId();
   const today = todayIso();
   const fixed = periodIsFixed(doc.period);
-  const { range } = resolveReportRange(doc, today);
+  const { range, prev } = resolveReportRange(doc, today);
 
   const setFixed = (from: string, to: string) => {
     // Kept in order whichever end was typed, and never past today.
@@ -187,15 +194,44 @@ function ReportToolbar({ doc, onChange }: { doc: ReportDoc; onChange: (patch: Pa
           </div>
         </>
       )}
-      <Field label="Compare with the period before" htmlFor={compareId} size="sm">
-        <div className="flex h-10 items-center">
-          <Switch
-            id={compareId}
-            checked={doc.compare === "previous"}
-            onCheckedChange={(on) => onChange({ compare: on ? "previous" : "none" })}
-          />
-        </div>
+      <Field label="Compared with" htmlFor={compareId} size="sm">
+        <Select
+          value={doc.compare}
+          onValueChange={(v) => {
+            const compare = v as ReportCompare;
+            // Other dates start from the period before, so the choice never opens on nothing.
+            onChange(compare === "custom" ? { compare, compareFrom: doc.compareFrom ?? prevPeriod(range.from, range.to).from } : { compare });
+          }}
+        >
+          <SelectTrigger id={compareId} className="w-52">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {REPORT_COMPARES.map((c) => (
+              <SelectItem key={c} value={c}>
+                {REPORT_COMPARE_LABEL[c]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </Field>
+      {doc.compare === "custom" && (
+        <Field
+          label="Starting"
+          htmlFor={compareFromId}
+          size="sm"
+          hint={prev ? `${dayCount(prev.from, prev.to)} days, to ${monthDay(prev.to)}` : undefined}
+        >
+          <Input
+            id={compareFromId}
+            type="date"
+            value={doc.compareFrom ?? ""}
+            max={today}
+            onChange={(e) => e.target.value && onChange({ compareFrom: e.target.value })}
+            className="w-40 tabular-nums"
+          />
+        </Field>
+      )}
       <Field
         label="Count excluded records"
         htmlFor={excludedId}
@@ -508,6 +544,32 @@ export function ReportEditor({
     };
   }, [editing, flush]);
 
+  // A table as an Excel file: the server fills it again for this person, from the report as saved.
+  const downloadTable = useCallback(
+    async (blockId: string) => {
+      if (editing && !(await flush())) {
+        toast.error("The report isn't saved yet, so the file would be out of date.");
+        return;
+      }
+      const res = await safeAction(() => exportReportTable({ reportId: report.id, versionId: open?.id, blockId }));
+      if (!res.ok) {
+        toastActionFailure(res, "Couldn't make the file");
+        return;
+      }
+      const bytes = Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(
+        new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = res.fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`${res.fileName} downloaded`);
+    },
+    [editing, flush, report.id, open?.id],
+  );
+
   const patchDoc = (patch: Partial<ReportDoc>) => setDoc((d) => ({ ...d, ...patch }));
   const setBlocks = (next: (blocks: ReportBlock[]) => ReportBlock[]) =>
     setDoc((d) => ({ ...d, blocks: next(d.blocks) }));
@@ -633,6 +695,7 @@ export function ReportEditor({
             doc={open.snapshot.doc}
             results={open.snapshot.results}
             chip={<VersionChip number={open.number} label={open.label} savedAt={open.createdAt} />}
+            onDownloadTable={downloadTable}
           />
         ) : results === null ? null : !editing || blocked ? (
           <ReportDocument
@@ -641,6 +704,7 @@ export function ReportEditor({
             doc={doc}
             results={results}
             chip={<Chip tone="brand">Live</Chip>}
+            onDownloadTable={downloadTable}
           />
         ) : (
           <article data-print-root className="@container/report overflow-hidden rounded-lg bg-surface shadow-1">
@@ -740,6 +804,7 @@ export function ReportEditor({
                       <BlockSettings
                         block={block}
                         products={products}
+                        compares={resolveReportRange(doc, todayIso()).prev !== null}
                         onChange={(next) => setBlocks((blocks) => blocks.map((b) => (b.id === next.id ? next : b)))}
                         insightRequest={insightRequest(title, brand.name, null)}
                       />
@@ -762,7 +827,13 @@ export function ReportEditor({
                         className={cn("transition-opacity", stale.has(block.id) && "opacity-50")}
                         aria-busy={stale.has(block.id) || undefined}
                       >
-                        <ReportBlockBody block={block} result={result} results={results} doc={doc} />
+                        <ReportBlockBody
+                          block={block}
+                          result={result}
+                          results={results}
+                          doc={doc}
+                          onDownloadTable={stale.has(block.id) ? undefined : downloadTable}
+                        />
                       </div>
                     )}
                   </section>

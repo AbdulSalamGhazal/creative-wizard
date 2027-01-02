@@ -344,6 +344,11 @@ reader whose page for it is closed, exactly as the page does; a version is never
 link's whole view. Values are page-native (USD for ads, SAR for CML), not converted to the report's currency
 choice, and the description says so. `db/queries/reports` is `tools` in `lib/mcp/coverage.ts`.
 
+**2027-01-02 — `get_report` returns tables and the chart looks.** A report's new table block comes back row by
+row (`one_row_per`, `columns` with each number's page and unit, `rows`, `total`, `rows_not_shown`), a chart
+with its bucket, split series, plan and running total, and the report names its `comparison`. Same gate, same
+withholding; no new tool, no new `db/queries` module (`kpisBy` lives in `performance`, already read).
+
 **2026-12-31 — reports mix pages' numbers.** A Figures block, the new Statement block and a chart can now
 hold numbers from Ads, Budget, Store and Pricing together, so `get_report` returns each number with `from`
 (its page), its `unit`, its `plan` where its own page has one, and — when it has no value — why

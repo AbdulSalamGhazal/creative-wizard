@@ -626,5 +626,14 @@ body::before {
     print-color-adjust: exact;
   }
   [data-print-root] [data-report-block] { break-inside: avoid; }
+  /* A long table (90 days) runs over pages whole: its block may break, a row
+     never splits, the header repeats on every page, and nothing is clipped
+     to a scroller the paper doesn't have. */
+  [data-print-root] [data-report-block]:has([data-report-table]) { break-inside: auto; }
+  [data-print-root] :has(> [data-report-table]) { overflow: visible !important; }
+  [data-print-root] [data-report-table] thead { display: table-header-group; }
+  [data-print-root] [data-report-table] tfoot { display: table-row-group; }
+  [data-print-root] [data-report-table] tr { break-inside: avoid; }
+  [data-print-root] [data-report-table] :is(th, td) { position: static !important; }
   [data-print-root] [data-print-only] { display: block !important; }
 }

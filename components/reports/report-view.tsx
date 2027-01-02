@@ -1,14 +1,16 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
-import { EyeOff, Lock, RefreshCw } from "lucide-react";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { Download, EyeOff, Loader2, Lock, RefreshCw } from "lucide-react";
 import { PaceBar, Verdict } from "@/components/budget/budget-shared";
 import { CommentBody } from "@/components/comments/comment-body";
 import { MetricCard } from "@/components/overview/metric-card";
+import { Button } from "@/components/ui/button";
 import { DeltaBadge } from "@/components/kpi/delta-badge";
-import { TrendLines } from "@/components/store/attribution/trend-lines";
+import { ReportChart, type ReportChartSeries } from "@/components/reports/report-chart";
 import { monthLabel, type TrackerBar } from "@/lib/budget";
 import { int, intCompact, longDate, monthDay, pct1, roas, sar, sar0, usd, usd0, usdCompact } from "@/lib/format";
+import { PLATFORM_COLOR, PLATFORM_LABEL, seriesColor, type PlatformKey } from "@/lib/palette";
 import { computeDelta, deltaVsLabel } from "@/lib/period";
 import { cn } from "@/lib/utils";
 import {
@@ -17,6 +19,8 @@ import {
   REPORT_RANK_META,
   REPORT_RANK_ROW_LABEL,
   REPORT_STATEMENT_COLUMN_LABEL,
+  REPORT_TABLE_BESIDE_HEAD,
+  REPORT_TABLE_ROWS_LABEL,
   figureSource,
   inReportCurrency,
   rankMetricsFor,
@@ -32,7 +36,11 @@ import {
   type ReportRankMetric,
   type StatementBlock,
   type ReportResults,
+  type ReportTableBeside,
   type ReportUnit,
+  type TableBlock,
+  type TableCell,
+  type TrendBlock,
 } from "@/lib/reports";
 
 /**
@@ -307,14 +315,30 @@ function Statement({
   );
 }
 
+const platformName = (key: string) => PLATFORM_LABEL[key as PlatformKey] ?? key;
+
+/** A period as its row or its tooltip names it: a day, a week's dates, a whole month by name. */
+function periodWords(from: string, to: string): string {
+  if (from === to) return monthDay(from);
+  const wholeMonth = from.slice(0, 7) === to.slice(0, 7) && from.endsWith("-01") && to === monthEndOf(from);
+  return wholeMonth ? monthLabel(from.slice(0, 7)) : `${monthDay(from)} – ${monthDay(to)}`;
+}
+
+function monthEndOf(iso: string): string {
+  const [y, m] = iso.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
+const BUCKET_WORD = { day: "day", week: "week", month: "month" } as const;
+
 function Trend({
-  title,
+  block,
   result,
   results,
   money,
   highlight,
 }: {
-  title: string;
+  block: TrendBlock;
   result: Extract<BlockResult, { kind: "trend" }>;
   results: ReportResults;
   money: Money;
@@ -328,48 +352,87 @@ function Trend({
   const unit = unitOf(meta);
   // Two numbers in one unit share the axis; two units get one each.
   const twoAxes = other !== null && (other.format !== meta.format || unitOf(other) !== unit);
-  const series = other
-    ? [
-        { key: "now", label: twoAxes && unit ? `${meta.label} · ${unit}` : meta.label, color: highlight },
-        {
-          key: "second",
-          label: twoAxes && unitOf(other) ? `${other.label} · ${unitOf(other)}` : other.label,
-          // Ink, never a module colour: it must part from whichever highlight the report picked.
-          color: "var(--ink-2)",
-          right: twoAxes,
-        },
-      ]
-    : [
-        { key: "now", label: `${monthDay(results.range.from)} – ${monthDay(results.range.to)}`, color: highlight },
-        ...(results.prev && result.points.some((p) => p.previous !== null)
-          ? [
-              {
-                key: "before",
-                label: `${monthDay(results.prev.from)} – ${monthDay(results.prev.to)}`,
-                color: "var(--ink-3)",
-              },
-            ]
-          : []),
-      ];
+  const look = block.look ?? "area";
+  const main: ReportChartSeries["draw"] = look === "area" ? "area" : look === "line" ? "line" : "bar";
+  const hasBefore = results.prev !== null && result.points.some((p) => p.previous !== null);
+  const hasPlan = result.points.some((p) => p.plan != null);
+
+  let series: ReportChartSeries[];
+  if (result.series) {
+    // One series per platform, product or campaign: a platform in its own colour.
+    series = result.series.map((s, i) => ({
+      key: s.key,
+      label: block.split === "platform" ? platformName(s.key) : s.label,
+      color:
+        s.key === "other"
+          ? "var(--ink-3)"
+          : block.split === "platform"
+            ? (PLATFORM_COLOR[s.key as PlatformKey] ?? seriesColor(i))
+            : seriesColor(i),
+      draw: look === "area" ? "line" : main,
+      stacked: look === "stacked",
+    }));
+  } else if (other) {
+    series = [
+      { key: "now", label: twoAxes && unit ? `${meta.label} · ${unit}` : meta.label, color: highlight, draw: main },
+      {
+        key: "second",
+        label: twoAxes && unitOf(other) ? `${other.label} · ${unitOf(other)}` : other.label,
+        // Ink, never a module colour: it must part from whichever highlight the report picked.
+        color: "var(--ink-2)",
+        draw: look === "combo" ? "line" : main,
+        right: twoAxes,
+      },
+    ];
+  } else {
+    series = [
+      {
+        key: "now",
+        label: hasBefore ? `${monthDay(results.range.from)} – ${monthDay(results.range.to)}` : meta.label,
+        color: highlight,
+        draw: main,
+      },
+      ...(hasBefore && results.prev
+        ? [
+            {
+              key: "before",
+              label: `${monthDay(results.prev.from)} – ${monthDay(results.prev.to)}`,
+              color: main === "bar" ? highlight : "var(--ink-3)",
+              draw: main === "bar" ? ("bar" as const) : ("line" as const),
+              ...(main === "bar" ? { faded: true } : { stroke: "dash" as const }),
+            },
+          ]
+        : []),
+    ];
+    // As bars the earlier period stands on the left, the way time runs.
+    if (main === "bar") series.reverse();
+  }
+  if (hasPlan) series.push({ key: "plan", label: "Plan", color: "var(--ink-2)", draw: "line", stroke: "dot" });
+
+  const planMeta = result.metric === "spend" ? REPORT_FIGURE_META.budget_plan : meta;
   const points = result.points.map((p) => ({
     key: p.date,
-    label: monthDay(p.date),
+    label: p.to && p.to.slice(0, 7) === p.date.slice(0, 7) && block.bucket === "month" ? monthLabel(p.date.slice(0, 7)).slice(0, 3) : monthDay(p.date),
+    title: periodWords(p.date, p.to ?? p.date),
     values: {
       now: convert(p.value, meta, money),
       before: convert(p.previous, meta, money),
       second: other ? convert(p.second ?? null, other, money) : null,
+      plan: convert(p.plan ?? null, planMeta, money),
+      ...Object.fromEntries(Object.entries(p.split ?? {}).map(([k, v]) => [k, convert(v, meta, money)])),
     },
   }));
   const named = other ? `${meta.label} and ${other.label}` : meta.label;
+  const by = `${block.running ? "so far, " : ""}by ${BUCKET_WORD[block.bucket ?? "day"]}`;
   return (
-    <TrendLines
-      title={title || `${named} by day`}
-      summary={`${named} by day, ${rangeWords(results.range.from, results.range.to)}`}
+    <>
+    <ReportChart
+      title={block.title || `${named} ${by}`}
+      summary={`${named} ${by}, ${rangeWords(results.range.from, results.range.to)}`}
       series={series}
       points={points}
-      format={(v) => formatFigure(v, meta.format, unit, shown)}
-      axisFormat={axisFigure(meta.format, unit, shown)}
-      rightAxis={
+      left={{ format: (v) => formatFigure(v, meta.format, unit, shown), axisFormat: axisFigure(meta.format, unit, shown) }}
+      right={
         other && twoAxes
           ? {
               format: (v) => formatFigure(v, other.format, unitOf(other), shown),
@@ -379,6 +442,206 @@ function Trend({
       }
       emptyText="Nothing to draw in these dates."
     />
+    {/* A plan line asked for and not drawn says so: no line is otherwise read as a plan of nothing. */}
+    {block.showPlan && !hasPlan && <p className="mt-2 text-xs text-ink-2">No plan to draw for these dates.</p>}
+    </>
+  );
+}
+
+/** The change as an amount: points for a share, the number's own unit otherwise. */
+function amountGap(
+  value: number | null,
+  base: number | null,
+  format: FigureFormat,
+  fmt: (v: number) => string,
+): { text: string; up: boolean } | null {
+  if (value == null || base == null) return null;
+  if (format === "share" || format === "pct" || format === "signed") return gapOf(value, base, format);
+  const diff = value - base;
+  return { text: `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${fmt(Math.abs(diff))}`, up: diff >= 0 };
+}
+
+function Table({
+  block,
+  result,
+  results,
+  money,
+  highlight,
+  onDownload,
+}: {
+  block: TableBlock;
+  result: Extract<BlockResult, { kind: "table" }>;
+  results: ReportResults;
+  money: Money;
+  highlight: string;
+  /** Hands the table over as an Excel file; absent where no one is signed in. */
+  onDownload?: () => Promise<void> | void;
+}) {
+  const [busy, setBusy] = useState(false);
+  if (result.rows.length === 0) return <BlockNote>No ad data in these dates.</BlockNote>;
+  // A link that hides CML took its columns out: the block's own are matched by number, not by position.
+  const columns = result.columns.map((col) => {
+    const meta = REPORT_FIGURE_META[col.figure];
+    const asked = block.columns.find((c) => c.figure === col.figure)?.beside ?? [];
+    const blocked = Boolean(col.closed || col.note);
+    // The comparison has no column when the report compares with nothing.
+    const beside: ReportTableBeside[] = blocked
+      ? []
+      : asked.filter((b) => results.prev || b === "plan" || b === "vs_plan");
+    return { ...col, meta, beside, fmt: (v: number | null | undefined) => formatFigure(v ?? null, meta.format, meta.unit, money) };
+  });
+  const shadeAt = block.shade ? result.columns.findIndex((c) => c.figure === block.shade) : -1;
+  const shadeMax = shadeAt < 0 ? 0 : Math.max(0, ...result.rows.map((r) => r.cells[shadeAt]?.value ?? 0));
+  const why = columns.filter((c) => c.closed || c.note);
+
+  const rowName = (row: { key: string; label: string }) => {
+    if (block.rows === "day" || block.rows === "week" || block.rows === "month") {
+      const [from, to] = row.label.split("..") as [string, string];
+      return periodWords(from, to ?? from);
+    }
+    return block.rows === "platform" ? platformName(row.key) : row.label;
+  };
+
+  const cells = (row: TableCell[], strong: boolean, shade: boolean) =>
+    columns.map((col, i) => {
+      const cell = row[i] ?? { value: null };
+      const tint =
+        shade && i === shadeAt && shadeMax > 0 && cell.value != null
+          ? { background: `color-mix(in srgb, ${highlight} ${Math.round((Math.max(0, cell.value) / shadeMax) * 26)}%, transparent)` }
+          : undefined;
+      return [
+        <td
+          key={col.figure}
+          style={tint}
+          className={cn(
+            "whitespace-nowrap py-2 pl-4 text-right tabular-nums",
+            strong ? "font-bold text-ink" : "font-semibold text-ink",
+            i > 0 && "border-l border-line",
+          )}
+        >
+          {col.fmt(cell.value)}
+        </td>,
+        ...col.beside.map((b) => {
+          const gap =
+            b === "change_pct"
+              ? gapOf(cell.value, cell.previous ?? null, col.meta.format)
+              : b === "change"
+                ? amountGap(cell.value, cell.previous ?? null, col.meta.format, col.fmt)
+                : b === "vs_plan"
+                  ? gapOf(cell.value, cell.plan ?? null, col.meta.format)
+                  : null;
+          return (
+            <td key={`${col.figure}-${b}`} className="whitespace-nowrap py-2 pl-3 text-right text-xs tabular-nums text-ink-2">
+              {b === "previous" ? (
+                col.fmt(cell.previous)
+              ) : b === "plan" ? (
+                col.fmt(cell.plan)
+              ) : gap ? (
+                <Gap gap={gap} inverted={col.meta.inverted} against={b === "vs_plan" ? "plan" : "the comparison period"} />
+              ) : (
+                "—"
+              )}
+            </td>
+          );
+        }),
+      ];
+    });
+
+  const stick = "sticky left-0 z-[1] bg-surface";
+  return (
+    <div className="space-y-2">
+      <div className="isolate overflow-x-auto">
+        <table className="w-full text-sm" data-report-table>
+          <thead>
+            {/* One header row: what stands beside a number sits right after it, inside the same ruled group. */}
+            <tr className="text-xs text-ink-2">
+              <th scope="col" className={cn(stick, "pb-2 pr-3 text-left align-bottom font-medium")}>
+                {REPORT_TABLE_ROWS_LABEL[block.rows]}
+              </th>
+              {columns.map((col, i) => [
+                <th
+                  key={col.figure}
+                  scope="col"
+                  className={cn("whitespace-nowrap pb-2 pl-4 text-right align-bottom font-medium text-ink", i > 0 && "border-l border-line")}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    {col.closed && <Lock className="h-3 w-3 shrink-0" aria-hidden />}
+                    <SourceDot figure={col.figure} />
+                    {col.meta.label}
+                  </span>
+                </th>,
+                ...col.beside.map((b) => (
+                  <th key={`${col.figure}-${b}`} scope="col" className="whitespace-nowrap pb-2 pl-3 text-right align-bottom font-normal">
+                    <span className="sr-only">{col.meta.label} </span>
+                    {REPORT_TABLE_BESIDE_HEAD[b]}
+                  </th>
+                )),
+              ])}
+            </tr>
+          </thead>
+          <tbody>
+            {result.rows.map((row) => (
+              <tr key={row.key} className="border-t border-line">
+                <th
+                  scope="row"
+                  className={cn(stick, "max-w-[11rem] truncate py-2 pr-3 text-left font-medium tabular-nums text-ink sm:max-w-[16rem]")}
+                  title={rowName(row)}
+                  dir="auto"
+                >
+                  {rowName(row)}
+                </th>
+                {cells(row.cells, false, true)}
+              </tr>
+            ))}
+          </tbody>
+          {result.total && (
+            <tfoot>
+              <tr className="border-t-2 border-ink/20">
+                <th scope="row" className={cn(stick, "py-2 pr-3 text-left font-bold text-ink")}>
+                  Total
+                </th>
+                {cells(result.total, true, false)}
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+      {onDownload && (
+        <div className="flex justify-end" data-print-hide>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onDownload();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : <Download />}
+            Excel
+          </Button>
+        </div>
+      )}
+      {(why.length > 0 || result.more > 0) && (
+        <ul className="space-y-0.5 text-xs text-ink-2">
+          {result.more > 0 && (
+            <li className="tabular-nums">
+              {result.more} more {result.more === 1 ? "row" : "rows"} not shown
+            </li>
+          )}
+          {why.map((c) => (
+            <li key={c.figure}>
+              {c.meta.label}: {c.closed ? `${c.closed} is closed to you` : FIGURE_NOTE[c.note!]}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -558,11 +821,13 @@ export function ReportBlockBody({
   result,
   results,
   doc,
+  onDownloadTable,
 }: {
   block: ReportBlock;
   result: BlockResult | undefined;
   results: ReportResults;
   doc: Pick<ReportDoc, "currency" | "highlight">;
+  onDownloadTable?: (blockId: string) => Promise<void> | void;
 }) {
   const money: Money = { currency: doc.currency, rate: results.rate };
   const highlight = REPORT_HIGHLIGHT_META[doc.highlight].token;
@@ -595,7 +860,19 @@ export function ReportBlockBody({
     return <Statement block={block} rows={result.rows} results={results} money={money} />;
   }
   if (block.kind === "trend" && result.kind === "trend") {
-    return <Trend title={block.title} result={result} results={results} money={money} highlight={highlight} />;
+    return <Trend block={block} result={result} results={results} money={money} highlight={highlight} />;
+  }
+  if (block.kind === "table" && result.kind === "table") {
+    return (
+      <Table
+        block={block}
+        result={result}
+        results={results}
+        money={money}
+        highlight={highlight}
+        onDownload={onDownloadTable ? () => onDownloadTable(block.id) : undefined}
+      />
+    );
   }
   if (block.kind === "ranked" && result.kind === "ranked") {
     return <Ranked block={block} rows={result.rows} money={money} />;
@@ -696,6 +973,7 @@ export function ReportDocument({
   results,
   chip,
   footer,
+  onDownloadTable,
 }: {
   brand: { name: string; logoUrl: string | null };
   name: string;
@@ -703,6 +981,7 @@ export function ReportDocument({
   results: ReportResults;
   chip?: ReactNode;
   footer?: ReactNode;
+  onDownloadTable?: (blockId: string) => Promise<void> | void;
 }) {
   return (
     <article data-print-root className="@container/report overflow-hidden rounded-lg bg-surface shadow-1">
@@ -715,7 +994,9 @@ export function ReportDocument({
             // Words nobody wrote are not printed: a heading over nothing reads as a mistake.
             if ((block.kind === "text" || block.kind === "insight") && !block.body.trim()) return null;
             const result = results.blocks[block.id];
-            const body = <ReportBlockBody block={block} result={result} results={results} doc={doc} />;
+            const body = (
+              <ReportBlockBody block={block} result={result} results={results} doc={doc} onDownloadTable={onDownloadTable} />
+            );
             return (
               <section key={block.id} data-report-block className="space-y-3 px-5 py-5 sm:px-7">
                 <ReportBlockHeading block={block} result={result} />

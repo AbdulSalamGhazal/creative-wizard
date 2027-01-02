@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import * as XLSX from "xlsx";
 import { db } from "@/lib/db";
 import { getActiveAccountId } from "@/lib/tenant";
 import { can, requirePermission, type SessionUser } from "@/lib/auth";
@@ -14,6 +15,7 @@ import {
   templateDoc,
   type ReportResults,
 } from "@/lib/reports";
+import { sheetFileName, tableSheet } from "@/lib/report-table-sheet";
 import {
   REPORT_CONFLICT_MESSAGE,
   REPORT_GONE_MESSAGE,
@@ -34,10 +36,12 @@ import {
   listReportLinks,
   updateReportIfRevision,
   updateReportLinkRow,
+  withholdFor,
 } from "@/db/queries/reports";
 import {
   createReportLinkSchema,
   createReportSchema,
+  exportReportTableSchema,
   reportIdSchema,
   reportLinkIdSchema,
   reportVersionIdSchema,
@@ -324,5 +328,60 @@ export async function deleteReportLink(input: unknown): Promise<{ ok: boolean; e
     return { ok: true };
   } catch (err) {
     return { ok: false, error: actionError(err, "report.deleteLink") };
+  }
+}
+
+export type ExportReportTableResult = { ok: true; fileName: string; base64: string } | { ok: false; error: string };
+
+/**
+ * One table of a report as an Excel file. READ-ONLY: it fills the table
+ * exactly as the page does — for the person asking, so a number from a page
+ * closed to them is as absent from the file as it is from the screen — and
+ * writes nothing. A saved version gives its frozen numbers.
+ */
+export async function exportReportTable(input: unknown): Promise<ExportReportTableResult> {
+  try {
+    const me = await requirePermission("open.reports");
+    const parsed = exportReportTableSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "Invalid input" };
+    const acct = await getActiveAccountId();
+    const { reportId, versionId, blockId } = parsed.data;
+    const see = (p: Permission) => can(me, p);
+
+    let name: string;
+    let doc;
+    let results: ReportResults;
+    if (versionId) {
+      const version = await getReportVersion(acct, reportId, versionId);
+      if (!version) return { ok: false, error: VERSION_GONE_MESSAGE };
+      const snapshot = withholdFor(version.snapshot, see);
+      ({ name, doc, results } = snapshot);
+    } else {
+      const report = await getReport(acct, reportId);
+      if (!report) return { ok: false, error: REPORT_GONE_MESSAGE };
+      name = report.name;
+      // Only the one table is filled: the rest of the report is not asked for.
+      doc = { ...report.data, blocks: report.data.blocks.filter((b) => b.id === blockId) };
+      results = await computeReport(doc, { brand: acct, today: todayIso(), see });
+    }
+    const block = doc.blocks.find((b) => b.id === blockId);
+    const result = results.blocks[blockId];
+    if (!block || block.kind !== "table") return { ok: false, error: "That table is no longer in the report." };
+    if (!result || result.kind !== "table") return { ok: false, error: "There is nothing in that table to download." };
+
+    const cells = tableSheet(block, result, { currency: doc.currency, rate: results.rate, compared: results.prev !== null });
+    const sheet = XLSX.utils.aoa_to_sheet(
+      cells.map((row) => row.map((c) => (c.v === null ? null : c.z ? { v: c.v, t: "n", z: c.z } : { v: c.v, t: "s" }))),
+    );
+    sheet["!cols"] = (cells[0] ?? []).map((c, i) => ({ wch: Math.min(40, Math.max(i === 0 ? 24 : 12, String(c.v ?? "").length + 2)) }));
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, "Table");
+    return {
+      ok: true,
+      fileName: sheetFileName(name, block.title),
+      base64: XLSX.write(book, { type: "base64", bookType: "xlsx" }) as string,
+    };
+  } catch (err) {
+    return { ok: false, error: actionError(err, "report.exportTable") };
   }
 }

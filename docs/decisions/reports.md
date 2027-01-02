@@ -13,8 +13,9 @@
   the SAME queries the pages use — Ads figures and rankings, `buildRangeModel`
   for pace, the Pricing actual-CML reader. A new block kind reads an existing
   query; it never writes SQL or a formula in the module.
-- **Eight block kinds**, declared once in `REPORT_BLOCK_KINDS` (`lib/reports.ts`):
-  figures · statement · trend · ranked · pace · cml · text · insight. Options
+- **Nine block kinds**, declared once in `REPORT_BLOCK_KINDS` (`lib/reports.ts`):
+  figures · statement · table · trend (the UI's "Chart") · ranked · pace · cml ·
+  text · insight. Options
   (figures, metrics, dimensions, periods, themes, highlights) each have ONE
   `*_META` table in `lib/reports.ts`; the editor, the validator and the MCP
   derive from it.
@@ -43,9 +44,52 @@
   reason and the server gives them NO value (`note: "filter"`) — a number is
   never printed unfiltered inside a filtered block. A statement has no filter.
 - **A chart draws what its page has by day** (`daily` in the catalogue; the
-  validator refuses the rest): one line beside the period before, or two
-  lines — on two axes when their units differ (`TrendLines` `rightAxis`).
-  Only ad numbers have the period before by day.
+  validator refuses the rest): one number beside the comparison period, or
+  two numbers — on two axes when their units differ. Its looks are options on
+  the SAME block (`ReportChart`, on the house chart shell): area · line · bars
+  · stacked bars · bars + line, no pie; one point per day, week or month;
+  split by platform, product or campaign (ad numbers only, ONE number; the
+  top `REPORT_CHART_SPLIT_MAX` by spend, the rest as "Other" only for numbers
+  that add up); the comparison (dashed line, or faded bars on the left); the
+  plan (dotted line — Budget's planned spend for spend, Pricing's plan for its
+  three); a running total (numbers that add up only). `chartIsSound` in the
+  validator refuses a look its numbers can't carry. A plan line asked for and
+  absent SAYS so under the chart; a brand with no plan gets no line, never a
+  line of zeros (the tile's own rule: `bar.plan > 0`).
+- **A table is one row per day · week · month · platform · campaign · ad set ·
+  creative · product · landing page, with any catalogue numbers as columns**
+  (`TableBlock`, max `REPORT_TABLE_COLUMNS_MAX`). Every cell is a page's own
+  number for that row — the day reader (`dayReader`/`periodSeries`) for
+  periods, the ONE grouped KPI read (`kpisBy`, the same columns as `kpis`) for
+  everything else — so **a week or a platform is one weighted group, never its
+  days' rates averaged**, and **the total row is each number for the whole
+  period from its page, never the rows added up**. `tableColumnBlocked(rows,
+  figure)` is the one rule for what a row can carry, used by the picker (greyed
+  WITH the printed reason), the validator and `withRows`: a number with no
+  daily value is not a period column; revenue, orders, net revenue and CML have
+  no platform; a campaign, ad set, creative, product or landing page carries ad
+  numbers only (store products are not Library products — nothing maps them).
+  Nothing is guessed. Beside a column: the comparison's value, change %, change
+  as an amount, the plan, against plan (`REPORT_TABLE_BESIDE`); a plan stands
+  beside a column only where its page states one per row (`tablePlanBlocked`:
+  Pricing's three, on period rows). Campaign and ad-set rows are gated by
+  Campaigns like the ranked table; other columns are gated number by number.
+  Hide CML takes the CML columns out. A 92-day table stays whole
+  (`REPORT_TABLE_TIME_ROWS_MAX` = 366); other rows take a limit and say how
+  many are not shown.
+- **ONE comparison per report** (`ReportDoc.compare` + `compareFrom`): the
+  period before · the same days last year · the month before · other dates ·
+  nothing. `compareRange` always returns a period AS LONG AS the report's, so
+  a table lines the two up row by row: the comparison's days are read shifted
+  onto the current ones (`periodStart(by, shiftDays)` in `lib/metrics.ts`,
+  `kpisBy(…, shiftDays)`), which is what makes a week row's "before" the same
+  seven days earlier. Each column and each chart chooses whether to show it.
+- **A table downloads as Excel** through the read-only `exportReportTable`
+  action (`open.reports`): live recomputes that one block FOR THE CALLER, a
+  version is cut by `withholdFor` first, so the file never holds a number the
+  page withheld. Cells are numbers with Excel formats (`lib/report-table-sheet.ts`,
+  pure); the workbook is written on the server — SheetJS never reaches the
+  client. Offered in the app only: a public link has no download.
 - **The table's `sold` dimension is Pricing's own product rows** (what sold:
   orders, net revenue, CML, CML %), gated by Pricing and never filtered. It is
   NOT joined to the Library products the ad tables rank — nothing maps the two.
@@ -106,11 +150,17 @@
   (`report` in the comment anchors and the entity routes of `lib/comments.ts`), on `/reports/<id>`.
   `?v=<versionId>` opens a frozen version on the same page, read-only.
 - **PDF is the browser's print** of the same document (`[data-print-root]` +
-  the print rules in `app/globals.css`) — no PDF library, no server render.
+  the print rules in `app/globals.css`) — no PDF library, no server render. A
+  block prints unbroken EXCEPT one holding a table: that runs over pages with
+  its header repeated and no row split.
 - **MCP: `list_reports` and `get_report`, read-only**, gated by `open.reports`
   and withheld per reader exactly as the page is. Values are page-native (not
   converted to the report's currency), and the tool says so. Every catalogue
   number carries `from` (its page), its unit, its plan and why it has no value.
+  A table comes back row by row (`one_row_per`, `columns` each with `from` and
+  `unit`, `rows`, `total`, `rows_not_shown`); a chart with its `one_point_per`,
+  `split_by`/`series`, `plan` and `running_total`; the report with its
+  `comparison`.
 
 ## History and rationale
 
@@ -170,3 +220,27 @@ Two things differ from the drawing and were reported: COGS is offered as
 total to read), and a block's numbers keep the catalogue's order instead of
 a drag order. No schema change: the recipe is jsonb and every new field is
 optional, so reports and versions saved before it read unchanged.
+
+**2026-12-31 → 2027-01-02 — deeper blocks (tables and chart looks).** The user
+asked for "more detailed reports": a day-by-day table of many numbers from
+different pages, and charts with more looks, compared with other periods.
+Three approaches were drawn (`redesign/reports-depth/`: deeper blocks · one
+view with many looks · a sheet); the user chose **A, deeper blocks, "as
+recommended"**, which settled ten decisions: the nine row kinds; five
+comparisons, one per report; five things beside a column; numbers with no
+daily value greyed with the reason and Budget's planned spend added by day;
+numbers that cannot follow a breakdown greyed, never guessed; no own
+formulas; a long table stays whole with its header repeated in PDF; Excel
+download; five chart looks with splits, buckets, comparison, plan and running
+total; the MCP returns tables row by row. Reported as judgment calls: the
+ranked block stays beside the new table; "Trend" is called "Chart" in the add
+menu; the comparison is now drawn for store and Pricing charts too; "the
+plan" is offered beside a column and as a chart line rather than as a sixth
+report-wide comparison (a report compared only with the plan would blank
+every number that has none); the Excel download is in the app only. Found on
+the walk and fixed before landing: the column picker was a `Select` that never
+took a value and so never opened — it is a menu; a brand with no budget plan
+drew a plan line at zero; default headings ("Day by day", "Spend by day")
+went stale when the rows or the bucket changed — a chart now has no stored
+heading and names itself, a table's unwritten heading follows its rows. No
+schema change: every new field is optional jsonb.

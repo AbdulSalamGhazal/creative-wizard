@@ -410,50 +410,32 @@ export async function filteredPlatformFirstDays(
  * `excluded_from_aggregates = true`; pass `includeExcluded` to drop that
  * filter for diagnostic views.
  */
-export async function kpis(filters: KpiFilters): Promise<Kpis> {
-  const { conditions, needsCreativeJoin, needsAngleJoin } =
-    await buildBaseConditions(filters);
+/** The columns every KPI read selects — ONE list, so a grouped read can never drift from the tiles. */
+const KPI_COLUMNS = {
+  spend: sumSpend,
+  impressions: sumImpressions,
+  clicks: sumClicks,
+  conversions: sumConversions,
+  conversionValue: sumConversionValue,
+  ctr,
+  cpm,
+  cpc,
+  cpa,
+  roas,
+  cvr,
+  voc,
+  landingPageViews: sumLandingPageViews,
+  hookRate,
+  holdRate,
+  addToCart: sumAddToCart,
+  addPayment: sumAddPayment,
+  completeRate,
+  aov,
+  funnelCpm: funnelScoped.cpm,
+  funnelCtr: funnelScoped.ctr,
+};
 
-  let q = db
-    .select({
-      spend: sumSpend,
-      impressions: sumImpressions,
-      clicks: sumClicks,
-      conversions: sumConversions,
-      conversionValue: sumConversionValue,
-      ctr,
-      cpm,
-      cpc,
-      cpa,
-      roas,
-      cvr,
-      voc,
-      landingPageViews: sumLandingPageViews,
-      hookRate,
-      holdRate,
-      addToCart: sumAddToCart,
-      addPayment: sumAddPayment,
-      completeRate,
-      aov,
-      funnelCpm: funnelScoped.cpm,
-      funnelCtr: funnelScoped.ctr,
-    })
-    .from(performanceRecords)
-    .$dynamic();
-
-  if (needsCreativeJoin || needsAngleJoin) {
-    q = q.innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId));
-  }
-  if (needsAngleJoin) {
-    q = q.innerJoin(
-      creativeAngles,
-      eq(creativeAngles.creativeId, performanceRecords.creativeId),
-    );
-  }
-
-  const rows = await q.where(and(...conditions));
-  const row = rows[0];
-
+function kpisOf(row: Partial<Record<keyof Kpis, unknown>> | undefined): Kpis {
   return {
     spend: num(row?.spend),
     impressions: num(row?.impressions),
@@ -478,6 +460,144 @@ export async function kpis(filters: KpiFilters): Promise<Kpis> {
     funnelCtr: num(row?.funnelCtr),
   };
 }
+
+export async function kpis(filters: KpiFilters): Promise<Kpis> {
+  const { conditions, needsCreativeJoin, needsAngleJoin } =
+    await buildBaseConditions(filters);
+
+  let q = db.select(KPI_COLUMNS).from(performanceRecords).$dynamic();
+
+  if (needsCreativeJoin || needsAngleJoin) {
+    q = q.innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId));
+  }
+  if (needsAngleJoin) {
+    q = q.innerJoin(
+      creativeAngles,
+      eq(creativeAngles.creativeId, performanceRecords.creativeId),
+    );
+  }
+
+  const rows = await q.where(and(...conditions));
+  return kpisOf(rows[0]);
+}
+
+/** What `kpisBy` can group the same KPI read by. `campaign` = the AD SET, `parent_campaign` = the CAMPAIGN. */
+export type KpiDimension =
+  | "day"
+  | "week"
+  | "month"
+  | "platform"
+  | "campaign"
+  | "parent_campaign"
+  | "creative"
+  | "product"
+  | "landing_page";
+
+/** A record with no ` @code` ran to the product's own page. */
+export const OWN_LANDING_PAGE_LABEL = "Product page";
+
+export interface KpisByRow extends Kpis {
+  /** One key and one label per dimension asked for, in that order. */
+  keys: string[];
+  labels: string[];
+}
+
+/**
+ * The KPI tiles' own read, GROUPED (2026-12-31, Reports' tables and split
+ * charts): the same columns as `kpis`, so every figure of a group is a
+ * weighted sum of that group's records — never a roll-up of finer ratios.
+ * One scan however many groups. A period dimension uses the house
+ * `periodStart` (Sunday-start weeks). Ordered by spend, highest first.
+ */
+export async function kpisBy(
+  filters: KpiFilters,
+  dimensions: readonly KpiDimension[],
+  /** Read every date as this many days later (a comparison period, keyed by the dates it is compared with). */
+  shiftDays = 0,
+): Promise<KpisByRow[]> {
+  const { conditions, acct } = await buildBaseConditions(filters);
+  const has = (d: KpiDimension) => dimensions.includes(d);
+  const needCampaigns = has("campaign") || has("parent_campaign");
+  const needProducts = has("product");
+  const productScoped = !!(filters.productIds?.length || filters.types?.length);
+  const needCreatives = has("creative") || needProducts || productScoped;
+
+  const dim = (d: KpiDimension): { key: SQL<string>; label: SQL<string>; groupBy: Array<SQL | AnyPgColumn> } => {
+    switch (d) {
+      case "day":
+      case "week":
+      case "month": {
+        const start = periodStart(d, shiftDays);
+        return { key: start, label: start, groupBy: [start] };
+      }
+      case "platform": {
+        const platform = sql<string>`${performanceRecords.platform}::text`;
+        return { key: platform, label: platform, groupBy: [performanceRecords.platform] };
+      }
+      case "campaign":
+        return {
+          key: sql<string>`${campaigns.id}::text`,
+          label: sql<string>`${campaigns.name}::text`,
+          groupBy: [campaigns.id, campaigns.name],
+        };
+      case "parent_campaign":
+        return {
+          key: sql<string>`${parentCampaigns.id}::text`,
+          label: parentCampaignKey(acct, filters.platforms),
+          groupBy: [parentCampaigns.id, parentCampaigns.name, parentCampaigns.network],
+        };
+      case "creative":
+        return {
+          key: sql<string>`${creatives.id}::text`,
+          label: sql<string>`${creatives.name}::text`,
+          groupBy: [creatives.id, creatives.name],
+        };
+      case "product":
+        return {
+          key: sql<string>`${products.id}::text`,
+          label: sql<string>`${products.name}::text`,
+          groupBy: [products.id, products.name],
+        };
+      case "landing_page":
+        return {
+          key: sql<string>`COALESCE(${landingPages.id}::text, '')`,
+          label: sql<string>`COALESCE(${landingPages.name}::text, ${OWN_LANDING_PAGE_LABEL})`,
+          groupBy: [landingPages.id, landingPages.name],
+        };
+    }
+  };
+  const dims = dimensions.map(dim);
+  const keyCols: Record<string, SQL<string>> = {};
+  dims.forEach((d, i) => {
+    keyCols[`k${i}`] = d.key;
+    keyCols[`l${i}`] = d.label;
+  });
+
+  let q = db
+    .select({ ...keyCols, ...KPI_COLUMNS })
+    .from(performanceRecords)
+    .$dynamic();
+  if (needCreatives) q = q.innerJoin(creatives, eq(creatives.id, performanceRecords.creativeId));
+  if (needProducts) q = q.innerJoin(products, eq(products.id, creatives.productId));
+  if (needCampaigns) q = q.innerJoin(campaigns, eq(campaigns.id, performanceRecords.campaignId));
+  if (has("parent_campaign")) q = q.innerJoin(parentCampaigns, eq(parentCampaigns.id, campaigns.parentId));
+  if (has("landing_page")) q = q.leftJoin(landingPages, eq(landingPages.id, performanceRecords.landingPageId));
+
+  const rows = await q
+    .where(and(...conditions))
+    .groupBy(...dims.flatMap((d) => d.groupBy))
+    .orderBy(desc(sumSpend));
+
+  return rows.map((r) => {
+    const raw = r as Record<string, unknown>;
+    return {
+      ...kpisOf(raw),
+      keys: dims.map((_, i) => String(raw[`k${i}`] ?? "")),
+      labels: dims.map((_, i) => String(raw[`l${i}`] ?? "")),
+    };
+  });
+}
+
 
 export interface DailyMetricRow {
   date: string;
