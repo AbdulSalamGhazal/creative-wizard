@@ -509,6 +509,20 @@ body::before {
   }
 }
 
+/* A cell caps a long name so one value can't push the numbers away. On a wide
+   page there is room, so the cap relaxes: every table at once, never per cell.
+   Unlayered on purpose: it has to win over the cells' own `max-w-[…]`. */
+@container main (min-width: 96rem) {
+  .soft-table :is(td, th) [class*="max-w-["]:not(input, select, button, [class*="max-w-none"]) {
+    max-width: 26rem;
+  }
+}
+@container main (min-width: 130rem) {
+  .soft-table :is(td, th) [class*="max-w-["]:not(input, select, button, [class*="max-w-none"]) {
+    max-width: 40rem;
+  }
+}
+
 /* An empty state is a card on the page, and only its words inside one. */
 .shadow-1 [data-slot="empty-state"] {
   background: transparent;

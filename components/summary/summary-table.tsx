@@ -589,7 +589,7 @@ export function SummaryTable({
           table's header row and not in the card's title. */}
       <div className="relative isolate">
       <div className={TABLE_SCROLLER}>
-      <table className="soft-table text-[13px] tabular-nums min-w-max">
+      <table className="soft-table w-full min-w-max text-[13px] tabular-nums">
         {/* Two-row header: top row = group banners; bottom = column labels.
             The whole <thead> is sticky so it stays frozen while the body
             scrolls; an opaque background keeps rows from showing through. */}

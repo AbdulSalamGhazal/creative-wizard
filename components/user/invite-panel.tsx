@@ -190,7 +190,7 @@ export function InvitePanel({
   return (
     <section aria-labelledby="invite-heading" className={panelClass()}>
       <PanelHead title="Invite a person">No email is sent: you hand over the password.</PanelHead>
-      <form onSubmit={submit} className="mt-4 space-y-4">
+      <form onSubmit={submit} className="mt-4 max-w-4xl space-y-4">
         <div className="grid gap-4 @2xl/main:grid-cols-2">
           <Field label="Name" htmlFor={INVITE_NAME_ID}>
             <Input

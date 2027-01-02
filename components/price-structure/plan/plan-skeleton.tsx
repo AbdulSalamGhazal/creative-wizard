@@ -11,7 +11,7 @@ export function PlanBodySkeleton() {
           <Skeleton className="h-5 w-44" />
           <Skeleton className="h-14 w-full max-w-lg" />
           <KpiRowSkeleton variant="quiet" count={2} cols="grid-cols-1 @2xl/main:grid-cols-2" />
-          <KpiRowSkeleton variant="quiet" count={6} cols="grid-cols-2 @2xl/main:grid-cols-3" />
+          <KpiRowSkeleton variant="quiet" count={6} cols="grid-cols-2 @2xl/main:grid-cols-3 @min-[130rem]/main:grid-cols-6" />
         </div>
         <div className="space-y-4 @4xl/main:col-span-4">
           <ChartCardSkeleton height="h-56" />

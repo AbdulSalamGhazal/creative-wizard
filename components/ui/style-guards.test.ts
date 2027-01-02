@@ -71,6 +71,25 @@ describe("design-system spellings", () => {
     expect(rogue, "use panelClass() / <Panel> (or rounded-lg bg-surface shadow-1)").toEqual([]);
   });
 
+  it("the dashboard's page column and top bar have no max-width", () => {
+    // Data pages use the whole window, however wide (2027-01-02: both were
+    // capped at 89rem). Narrow pages take a `PageShell` lane instead.
+    const classesOf = (file: string, tag: RegExp) =>
+      (SOURCES.find((s) => s.file === file)?.text.match(tag) ?? []).join("\n");
+    const main = classesOf("app/[brand]/(dashboard)/layout.tsx", /<main [^>]*>/g);
+    const bar = classesOf("components/layout/top-bar.tsx", /<(header|div) [^>]*>/g);
+    expect(main).toContain("@container/main");
+    expect(bar).toContain("h-[var(--header)]");
+    expect(main + bar, "no max-w-*: use a PageShell lane").not.toMatch(/max-w-|container mx-auto/);
+  });
+
+  it("every table stretches to its frame", () => {
+    // `min-w-max` without `w-full` left the Ads table at its content's width
+    // beside empty space.
+    const rogue = offenders((b) => /(^|\s)soft-table(\s|$)/.test(b) && /\s/.test(b.trim()) && !/(^|\s)w-full(\s|$)/.test(b));
+    expect(rogue, "a soft-table is w-full").toEqual([]);
+  });
+
   it("nothing is set in capitals: a micro-label is text-label or text-eyebrow (R-051)", () => {
     // Both are 12px bold in sentence case: text-label = table header / field
     // caption, text-eyebrow = the line over a title. A boxed tag is a <Chip>.

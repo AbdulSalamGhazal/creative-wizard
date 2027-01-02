@@ -168,9 +168,12 @@ export default async function DashboardLayout({
               />
               <div className="flex flex-1">
                 <div className="flex min-w-0 flex-1 flex-col">
-                  {/* The bottom padding keeps the last row clear of the phone's
-                      tab bar (`--tabbar`, 0 on a desktop). */}
-                  <main className="@container/main mx-auto w-full max-w-[89rem] flex-1 px-[var(--gutter)] pb-[calc(2.5rem+var(--tabbar))] pt-3">
+                  {/* No max-width, ever: a data page uses the whole window
+                      (2027-01-02, style-guards.test.ts). A page that must stay
+                      narrow takes a `PageShell` lane. The bottom padding keeps
+                      the last row clear of the phone's tab bar (`--tabbar`, 0
+                      on a desktop). */}
+                  <main className="@container/main w-full flex-1 px-[var(--gutter)] pb-[calc(2.5rem+var(--tabbar))] pt-3">
                     <PageSlot>{children}</PageSlot>
                   </main>
                 </div>

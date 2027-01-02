@@ -40,7 +40,7 @@ export function CreativeGrid({
         scrolling. The padding + negative margin keep the cards' hover lift
         from clipping at the edges. */}
     <div className="lg:max-h-[70vh] lg:overflow-y-auto overflow-x-hidden px-2 -mx-2 pt-1 pb-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 @3xl/main:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 @3xl/main:grid-cols-3 @min-[96rem]/main:grid-cols-4 @min-[120rem]/main:grid-cols-6 @min-[170rem]/main:grid-cols-8 gap-4">
         {rows.map((row) => (
           <CreativeCard key={row.id} row={row} listCtx={listCtx} />
         ))}

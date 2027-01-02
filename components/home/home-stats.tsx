@@ -181,7 +181,7 @@ export function HomeStatsTiles({ stats, net, range, links }: HomeStatsProps) {
   }
   if (tiles.length === 0) return null;
   return (
-    <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4 @min-[130rem]/main:grid-cols-8">
       {tiles.map((t, i) => (
         <div key={i} className="grid min-w-0">
           {t}

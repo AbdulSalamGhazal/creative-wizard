@@ -52,7 +52,7 @@ export function HomeFiguresSkeleton() {
 /** The eight small figures, two abreast on a phone. */
 export function HomeStatsSkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4 @min-[130rem]/main:grid-cols-8">
       {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className={cn(metricCardFrame("card", "sm"), "min-h-[5.75rem]")}>
           <Skeleton className="h-4 w-24 max-w-full" />

@@ -96,6 +96,9 @@
 - **A PINNED COLUMN MUST FIT THE FRAME.** A sticky cell wider than the visible
   scroll frame stops pinning; free-text pinned cells carry a phone-only cap
   plus `truncate`, and a closed vocabulary needs neither.
+- **A table fills its frame at every width, and a name's desktop cap relaxes on
+  a wide page** (2027-01-02): one rule in `globals.css`, not a class per cell
+  (ui-system.md, Layout).
 - A flat DATA table is a `DataTable`. The only licences to leave it are a
   GROUPED header (the two twins: Ads summary, Attribution's By platform), an
   admin list with inline edit rows, an editor or a pre-save preview, and a

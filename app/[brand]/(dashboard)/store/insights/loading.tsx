@@ -15,7 +15,7 @@ export default function StoreInsightsLoading() {
           products, the section cards by threes, then the explorer. */}
       <KpiRowSkeleton
         count={8}
-        cols="grid-cols-2 @3xl/main:grid-cols-4"
+        cols="grid-cols-2 @3xl/main:grid-cols-4 @min-[130rem]/main:grid-cols-8"
       />
       <div className="grid gap-4 @5xl/main:grid-cols-12 @5xl/main:[&>*:nth-child(odd)]:col-span-8 @5xl/main:[&>*:nth-child(even)]:col-span-4">
         <ChartCardSkeleton height="h-[32rem]" />

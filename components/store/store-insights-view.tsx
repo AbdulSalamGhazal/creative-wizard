@@ -560,7 +560,7 @@ export function StoreInsightsView({
       />
 
       {/* KPIs — deltas only while the comparison toggle is on. */}
-      <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @3xl/main:grid-cols-4 @min-[130rem]/main:grid-cols-8">
         <MetricCard
           label="Orders"
           value={empty ? "—" : int(totals.orders)}

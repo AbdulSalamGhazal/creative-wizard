@@ -412,6 +412,23 @@ and as-you-type name validation.
   focus-visible, and always visible under `hover:none` (R-002, guard).
 
 **Layout**
+- **A data page uses the WHOLE window, at any width (2027-01-02, user rule).**
+  `<main>` and the top bar have no max-width (both were capped at 89rem, so a
+  wide monitor showed margins instead of columns; pinned by
+  `style-guards.test.ts`). More width must mean more data:
+  - Only these stay narrow: the `PageShell` lanes (`admin`, `form`,
+    `import`), the public report page, a form's own fields when it sits under
+    a data table (Team's invite, Brands' new brand: `max-w-4xl`), and prose (a
+    report's text block: `max-w-3xl`).
+  - A tile or card grid adds COLUMNS on a wide `@container/main`
+    (`@min-[130rem]/main:grid-cols-8` for eight tiles) and its skeleton the
+    same step; it doesn't just balloon. Pick a step that fills the rows.
+  - A table's cells relax their name caps with the page, in ONE place
+    (`globals.css`, under `.soft-table`): 26rem from a 96rem page, 40rem from
+    130rem. Never a wide step per cell. Every `soft-table` is `w-full`
+    (guarded): `min-w-max` alone had left the Ads table at its content's width.
+  - An SVG with text in a stretched `viewBox` scales its LABELS too. Draw it at
+    its measured width instead (`status-flow-diagram.tsx`, `roas-ladder.tsx`).
 - **One page gutter: `--gutter`** (16px below sm, 24px from sm). Full-bleed
   bars use `mx-[calc(var(--gutter)*-1)]`, never a literal `-mx-6`/`px-6`
   pair (R-037).

@@ -313,7 +313,7 @@ export function AccountsAdmin({
             e.preventDefault();
             add();
           }}
-          className="mt-3 grid gap-3 @3xl/main:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @3xl/main:items-end"
+          className="mt-3 grid max-w-4xl gap-3 @3xl/main:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @3xl/main:items-end"
         >
           <Field label="Name" htmlFor="new-brand-name">
             <Input

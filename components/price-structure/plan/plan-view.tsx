@@ -201,7 +201,7 @@ export function PlanView({ budget }: { budget: BudgetSide }) {
               />
             </LeadFigure>
           </div>
-          <div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-3 @min-[130rem]/main:grid-cols-6">
             <MetricCard size="sm" variant="quiet" label="Orders" value={num2(Math.round(b.orders * mult * 10) / 10)} icon={Package} hideBreakdown explain={{ k: "pricing.planOrders" }} />
             <MetricCard size="sm" variant="quiet" label="Delivered" value={money0(b.delivered * mult)} icon={PackageCheck} hideBreakdown explain={{ k: "pricing.planOrders" }} />
             <MetricCard size="sm" variant="quiet" label="Units" value={money0(b.units * mult)} icon={Boxes} hideBreakdown />

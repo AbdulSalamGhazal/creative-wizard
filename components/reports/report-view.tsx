@@ -159,7 +159,7 @@ function Figures({
   money: Money;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-3 @2xl/report:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 @2xl/report:grid-cols-3 @min-[90rem]/report:grid-cols-6">
       {figures.map((f) => {
         const meta = REPORT_FIGURE_META[f.key];
         const fmt = (v: number | null) => formatFigure(v, meta.format, meta.unit, money);
@@ -848,7 +848,7 @@ export function ReportBlockBody({
             : undefined
         }
       >
-        <CommentBody body={block.body} mentionNames={[]} className="comment-body text-sm leading-relaxed text-ink" />
+        <CommentBody body={block.body} mentionNames={[]} className="comment-body max-w-3xl text-sm leading-relaxed text-ink" />
       </div>
     );
   }

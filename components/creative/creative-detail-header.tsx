@@ -568,7 +568,7 @@ function PlatformStatusSection({
       <h2 id="platform-status" className="text-base font-bold tracking-tight text-ink">
         Status on each platform
       </h2>
-      <ul className="grid grid-cols-1 gap-2 @[40rem]:grid-cols-2 @[56rem]:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-2 @[40rem]:grid-cols-2 @[56rem]:grid-cols-3 @min-[90rem]:grid-cols-5">
         {ALL_PLATFORMS.map((p) => {
           const ended = terminated.includes(p);
           return (
