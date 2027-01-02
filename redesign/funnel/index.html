@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funnel — three approaches</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<style>
+  body { --module: var(--m-ads, var(--brand)); } body::before { display: none; }
+  .wrap { max-width: 1760px; margin: 0 auto; padding: 24px 24px 60px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 22px; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .ap, .qs { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 18px; min-width: 0; }
+  .ap { display: flex; flex-direction: column; gap: 12px; }
+  .ap h2, .qs h2 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ap p { color: var(--ink-2); min-height: 88px; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); }
+  .shot.desk { height: 560px; } .shot.desk iframe { width: 1440px; border: 0; transform-origin: 0 0; }
+  .phones { display: flex; justify-content: center; } .shot.phone { width: 375px; height: 640px; max-width: 100%; } .shot.phone iframe { width: 375px; height: 640px; border: 0; }
+  .cap { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .qs { padding: 18px 22px; margin-top: 20px; } .qs h2 { margin-bottom: 10px; }
+  .qs ol, .qs ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; max-width: 1040px; } .qs li span { color: var(--ink-2); }
+  .cmp { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; } .cmp th, .cmp td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .cmp thead th { border-top: 0; font-size: 14px; } .cmp th:first-child { color: var(--ink-2); font-weight: 700; width: 150px; }
+  .scroll { overflow-x: auto; } .no { color: var(--bad); font-weight: 800; } .part { color: var(--warn); font-weight: 800; }
+  @media (max-width: 1100px) { .three { grid-template-columns: minmax(0, 1fr); } .ap p { min-height: 0; } }
+  .wide { margin-top: 20px; } .shot.big { height: 700px; } .shot.big iframe { width: 2560px; border: 0; transform-origin: 0 0; }
+  .wide .hd { position: static; padding: 0; background: none; backdrop-filter: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; } .wide .hd h2 { margin: 0; }
+  .ok { color: var(--good); font-weight: 800; }
+  @media (max-width: 760px) { .wrap { padding: 16px 12px 40px; } .ctl { position: static; } .ctl .seg { max-width: 100%; overflow-x: auto; } .qs { padding: 16px 14px; } .shot.big { height: 260px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Funnel: three ways to rebuild it</h1>
+<p class="muted" style="margin-top:6px;max-width:980px">You asked to see the drop, see the scale, compare days with days, and get a graph that is clear. Three different ways of working, not three styles. Mockups only, invented brand and numbers. In all three the same thing happened: from Dec 27, fewer visitors add to cart, mostly on Instagram.</p>
+
+<div class="ctl">
+<span class="seg" id="st"><button data-v="">As it opens</button><button data-v="none">No comparison</button><button data-v="day">One day</button><button data-v="unreported">A step not reported</button><button data-v="empty">No data</button></span>
+<span class="seg" id="th"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+</div>
+<div class="three">
+<section class="ap"><h2><span class="chip mod">A</span> Step by step <span class="chip green">recommended</span></h2>
+<p>Starts from the question &ldquo;where do I lose people?&rdquo;. Each step is drawn against the step before it, so all five stay readable, with a dashed mark where the rate was before. One sentence names the biggest fall and the platform behind it. Choose a step and the chart shows that rate alone. Every day is in a table below.</p><a class="btn sm" data-open="a">Open full page</a>
+<div class="cap">Desktop</div><div class="shot desk"><iframe data-p="a" title="A desktop"></iframe></div>
+<div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="a" title="A phone"></iframe></div></div></section>
+<section class="ap"><h2><span class="chip mod">B</span> Days first</h2>
+<p>Starts from the question &ldquo;how was this day against that one?&rdquo;. Put any day or any range in A and another in B, and the two funnels stand face to face. The list of days is the main tool: click A or B beside a day, or hold Shift to stretch it into a range. Strong and weak days are shaded.</p><a class="btn sm" data-open="b">Open full page</a>
+<div class="cap">Desktop</div><div class="shot desk"><iframe data-p="b" title="B desktop"></iframe></div>
+<div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="b" title="B phone"></iframe></div></div></section>
+<section class="ap"><h2><span class="chip mod">C</span> Six charts, one clock</h2>
+<p>Starts from the question &ldquo;when did it change?&rdquo;. Each rate has its own small chart on its own scale, and moving over one shows the same day on all six. Switch to counts, or split every chart by platform. Click two days to pin them and read them step by step.</p><a class="btn sm" data-open="c">Open full page</a>
+<div class="cap">Desktop</div><div class="shot desk"><iframe data-p="c" title="C desktop"></iframe></div>
+<div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="c" title="C phone"></iframe></div></div></section>
+</div>
+
+<section class="qs wide"><div class="hd"><h2>On a very wide screen · 2560</h2><span class="seg" id="wd"><button data-v="a">A</button><button data-v="b">B</button><button data-v="c">C</button></span></div><div class="shot big"><iframe id="big" title="Wide screen"></iframe></div></section>
+
+<section class="qs"><h2>What is wrong today</h2><p class="muted" style="margin-bottom:10px">Checked in the code and on the running page, with local test data. Production was not opened.</p><div class="scroll"><table class="cmp">
+<thead><tr><th>Point</th><th>Verdict</th><th>What the page does</th></tr></thead><tbody>
+<tr><th>1. The bars hide the funnel</th><td><span class="ok">Right</span></td><td>Every bar is measured against impressions. With 2,113,318 impressions and 52,259 clicks, clicks get 2.5% of the width and every later step is a sliver.</td></tr>
+<tr><th>2. The chart is flat</th><td><span class="ok">Right</span></td><td>All six rates share one 0–100% axis in under half the page width, so a fall from 14% to 11% is hardly visible. Anything above 100% is cut off. A single rate does get its own scale, but only after you switch the other five off.</td></tr>
+<tr><th>3. Comparing is weak</th><td><span class="part">Mostly right</span></td><td>Only &ldquo;the period just before&rdquo; exists, both switches start off, and there is no list of days. One correction: the rate tiles and the &ldquo;biggest fall&rdquo; mark always compare, even with the switches off.</td></tr>
+<tr><th>4. Two opposite percentages</th><td><span class="ok">Right</span></td><td>The steps print the share lost. The tiles and the table print the share that went on.</td></tr>
+<tr><th>5. The answer is spread out</th><td><span class="ok">Right</span></td><td>Steps, tiles, chart and table each hold a part of it, so you join them yourself.</td></tr>
+<tr><th>6. A rate can be impossible</th><td><span class="no">Added</span></td><td>For Apr 1 – Oct 29 the last step reads <b>226.63%</b> and its loss &ldquo;−−126.63%&rdquo;. Days without Add payment still add their conversions. Counting only records that have both gives <b>80.02%</b>. The same fault makes Add to cart read low: 5.15% against 15.00%. It sits in the shared formulas, so other pages may have it too. Not checked there.</td></tr>
+<tr><th>7. Zero and &ldquo;not sent&rdquo; look alike</th><td><span class="no">Added</span></td><td>For Oct 16–29 the page says &ldquo;Add to cart 0, −100%&rdquo;, then 2,485 conversions. One platform with $29 of spend sent zeros; the others sent nothing.</td></tr>
+<tr><th>8. Counts and rates can disagree</th><td><span class="no">Added</span></td><td>A bar counts every platform. The rate beside it counts only the platforms that report that step, and nothing says so.</td></tr>
+<tr><th>9. One day breaks it</th><td><span class="no">Added</span></td><td>A one-day range gives single dots for a chart and flat lines in the tiles.</td></tr>
+<tr><th>10. Any fall is flagged</th><td><span class="no">Added</span></td><td>A fall of 0.1% is marked as &ldquo;the biggest fall&rdquo;, the same as a real one.</td></tr>
+<tr><th>11. The table cannot say who</th><td><span class="no">Added</span></td><td>It has no change per step, so it cannot show which platform or campaign caused a fall.</td></tr>
+<tr><th>12. On a phone it is buried</th><td><span class="no">Added</span></td><td>The steps start about 1,240 px down a 2,600 px page.</td></tr>
+</tbody></table></div></section>
+
+<section class="qs"><h2>What stays true in all three</h2><ul>
+<li><b>Every rate is a sum divided by a sum.</b> <span>Never an average of daily or campaign rates, including totals and both sides of a comparison.</span></li>
+<li><b>Google stays out.</b> <span>It does not report these steps. The page says so once.</span></li>
+<li><b>A step nobody reported is absent, never zero.</b> <span>The steps either side join up. If only some platforms report it, the rate uses those platforms on both sides and an ⓘ names who is missing.</span></li>
+<li><b>The filters stay.</b> <span>Platforms, products, types, angles, dates and the Excluded switch. In the mockups the platforms move into one button and the products, types and angles sit behind Filters.</span></li>
+<li><b>A day with no upload is a gap.</b> <span>It is named, never drawn as zero, and counts are then compared per day.</span></li>
+<li><b>No new data to collect.</b> <span>Everything comes from records already uploaded, through <code>db/queries/funnel.ts</code>. No migration.</span></li>
+</ul></section>
+
+<section class="qs"><h2>Side by side</h2><div class="scroll"><table class="cmp">
+<thead><tr><th></th><th>A · Step by step</th><th>B · Days first</th><th>C · Six charts</th></tr></thead><tbody>
+<tr><th>Best at</th><td>Naming the drop, its size and who caused it, in one look</td><td>Any day or range against any other</td><td>Seeing when each rate moved, and whether others moved with it</td></tr>
+<tr><th>Worst at</th><td>One rate on the chart at a time; you click to see the next</td><td>Says less about the trend; you must choose two sides first</td><td>The loss itself is the least visible; most to read; longest on a phone</td></tr>
+<tr><th>1. Where people drop, and is it worse</th><td><b>Strongest.</b> Headline, amber step, mark for before</td><td>Good. Shown for the two sides you chose</td><td>Fair. An amber chart and an amber rate</td></tr>
+<tr><th>2. Volume on an honest scale</th><td>Counts on top; each bar is out of the people who arrived</td><td>Counts in facing bars; each pair has its own scale, and it says so</td><td>Counts in a strip, no bars; volume by day under each line</td></tr>
+<tr><th>3. Day against day</th><td>Good. One day opens against the same weekday last week; any other date can be chosen; every day is listed</td><td><b>Strongest.</b> Two clicks, in any direction</td><td>Good. Pin two days on any chart</td></tr>
+<tr><th>4. A readable chart</th><td>Good. One large chart, one rate</td><td>Good. One chart, tied to the list of days</td><td><b>Strongest.</b> All six at once</td></tr>
+<tr><th>Platform, campaign, ad set table</th><td>Kept, with the change under every rate</td><td>Kept, A against B</td><td>Kept, with a small line per rate</td></tr>
+<tr><th>One-day range</th><td>Its two weeks stay on the chart, the day is marked</td><td>Natural: it is how the page opens</td><td>Its two weeks stay on the charts, two pins set</td></tr>
+<tr><th>New query</th><td>One scan by day, returning the counts behind each rate; the range and the comparison are added up from it. The table runs for both periods</td><td>The same scan by day, for the listed days and for A and B. The table runs for A and for B</td><td>The scan by day <b>and platform</b>, plus day by campaign or ad set for the small lines. The heaviest</td></tr>
+<tr><th><code>get_funnel</code> gains</th><td>A comparison range of your choice; per step: arrived, went on, lost, rate, before, change; the biggest fall</td><td>One row per day with counts and rates; two chosen ranges side by side</td><td>One row per day and platform with counts and rates</td></tr>
+<tr><th>Cost to build</th><td><b>Medium</b></td><td><b>Medium</b></td><td><b>Largest</b></td></tr>
+</tbody></table></div>
+<p class="muted" style="margin-top:12px;max-width:1040px">Whichever you choose, <code>get_funnel</code> should also take types and angles, return &ldquo;not reported&rdquo; instead of 0, and return the period-on-period change its description already promises but does not deliver.</p></section>
+
+<section class="qs"><h2>Recommendation: A</h2><ul>
+<li><b>It answers your first complaint first.</b> <span>The drop, whether it is worse, and the platform behind it are readable before you touch anything.</span></li>
+<li><b>It covers the other three well enough not to need a second page.</b> <span>Counts on top, a large chart for the chosen rate, every day in a table, and any dates to compare with.</span></li>
+<li><b>Take one thing from B.</b> <span>The A and B buttons beside each day, so two clicks in A&rsquo;s table compare any two days. This is not drawn in A. It makes A a little larger to build and removes its main weakness.</span></li>
+<li><b>Choose B if comparing days is most of what you do here.</b> <span>Choose C if you mostly watch trends and already know the steps by heart.</span></li>
+</ul></section>
+
+<section class="qs"><h2>Only you can settle these</h2><ol>
+<li><b>Which approach?</b> <span>Recommended: A, with B&rsquo;s A and B buttons in the day table.</span></li>
+<li><b>Is the comparison on when the page opens?</b> <span>Recommended: yes. The period just before for a range, the same weekday last week for one day.</span></li>
+<li><b>Which dates does it open on?</b> <span>Recommended: the last 7 days in A, so a recent change is not diluted. B and C are drawn with 14.</span></li>
+<li><b>One percentage everywhere?</b> <span>Recommended: the share that went on, everywhere. The loss is shown as a number of people, never as a second percentage.</span></li>
+<li><b>When is a fall worth marking?</b> <span>Recommended: from 3% of the rate itself (14.0% to 13.5% is marked). Smaller ones stay grey.</span></li>
+<li><b>&ldquo;At the old rate: about 147 more conversions.&rdquo;</b> <span>A new number, and an estimate: it assumes every later step would have held. Recommended: keep it in A, with &ldquo;about&rdquo;.</span></li>
+<li><b>Cost of each step.</b> <span>Also new here: spend divided by the count, such as $2.72 per add to cart. Recommended: keep.</span></li>
+<li><b>Ranges of different lengths.</b> <span>Recommended: compare counts per day and say so; rates need no change.</span></li>
+<li><b>Fix the impossible rates (point 6)?</b> <span>Recommended: yes, first and on its own. A rate counts only records that have both steps. It changes past numbers on this page, and on any other page that uses the same formulas.</span></li>
+<li><b>A step where every value is zero (point 7).</b> <span>Today a blank cell is stored as 0, so the app cannot tell them apart. Recommended: if a platform sends zero for a step all through the range, yet has conversions, treat it as not reported and say so. The risk is hiding a broken tracker, so the note must name the platform.</span></li>
+<li><b>Colours.</b> <span>Recommended: one colour for now, grey for before, amber only for the fall. Platforms keep their own colours, only in C&rsquo;s split.</span></li>
+<li><b>Shaded days.</b> <span>Drawn: 10% above or below the rate of the days listed. Recommended: keep 10%.</span></li>
+</ol></section>
+</div>
+<script>
+const pick = { st: "", th: document.documentElement.dataset.theme === "dark" ? "dark" : "light", wd: "a" };
+const url = (p, frame) => `${p}.html?theme=${pick.th}${pick.st ? "&state=" + pick.st : ""}${frame ? "&frame=1" : ""}`;
+function fit() {
+  document.querySelectorAll(".shot.desk, .shot.big").forEach((s) => { const w = s.classList.contains("big") ? 2560 : 1440, k = s.clientWidth / w, f = s.firstElementChild; f.style.transform = `scale(${k})`; f.style.height = s.clientHeight / k + "px"; });
+}
+function paint(only) {
+  document.documentElement.dataset.theme = pick.th;
+  for (const id of ["st", "th", "wd"]) document.querySelectorAll(`#${id} button`).forEach((b) => { const on = b.dataset.v === pick[id]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  if (only !== "wd") document.querySelectorAll("iframe[data-p]").forEach((f) => { f.src = url(f.dataset.p, true); });
+  document.getElementById("big").src = url(pick.wd, true);
+  document.querySelectorAll("[data-open]").forEach((a) => { a.href = url(a.dataset.open); });
+  fit();
+}
+for (const id of ["st", "th", "wd"]) document.getElementById(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { pick[id] = b.dataset.v; paint(id); } });
+addEventListener("resize", fit); paint();
+</script>
+</body>
+</html>

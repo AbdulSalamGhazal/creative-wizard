@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funnel — C · Six charts, one clock</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css"><link rel="stylesheet" href="funnel.css">
+<script src="../approach-c/c.js"></script>
+</head>
+<body data-page="08-funnel">
+<main class="page" id="app"></main>
+<script src="funnel.js"></script>
+<script>
+/* C · Six charts, one clock. One small chart per rate, each on its own scale,
+   all sharing the same days: point at a day in one and every chart reads that
+   day. Click two days to pin them. Rates or counts; together or by platform. */
+const { st, I } = FN;
+const v = { what: "rate", split: false, pins: [] };
+if (st.state !== "day") st.from = FN.LAST - 13;
+const COL = { instagram: "var(--p-instagram)", facebook: "var(--p-facebook)", tiktok: "var(--p-tiktok)", snapchat: "var(--p-snapchat)" };
+function flow(cur, prev) {
+  const f = FN.fell(cur, prev), sg = FN.stages(), pd = prev && cur.n !== prev.n, d = (k) => prev ? FN.chg(pd ? cur[k] / cur.n : cur[k], pd ? prev[k] / prev.n : prev[k]) : null;
+  return `<section class="card"><div class="flow"><div class="nd" style="flex:0 0 auto;padding-right:24px"><span>Spend</span><b>${FN.usd(cur.spend, 0)}</b>${FN.dtext(d("spend"), { flat: 1 }).replace("—", "")}</div>${sg.map((k, i) => { const key = sg[i + 1] && `${k}>${sg[i + 1]}`, s = key && cur.steps[key], q = key && prev?.steps[key]; return `<div class="nd"><span>${FN.STAGE[k]}</span><b>${FN.n0(cur[k])}</b>${prev ? FN.dtext(d(k)) : ""}</div>${key ? `<div class="lk ${f?.k === key ? "fell" : ""}">${FN.pct(s.rate)}${q ? FN.dtext(FN.chg(s.rate, q.rate), { fell: f?.k === key }) : ""}</div>` : ""}`; }).join("")}</div></section>`;
+}
+function panel(k, cur, prev) {
+  const isRate = v.what === "rate", f = FN.fell(cur, prev), hot = isRate && f?.k === k, [a] = k.split(">"), c0 = FN.ctx(), cw = FN.cmpWin(), cmp = c0.same && prev ? cw : null;
+  const now = isRate ? cur.steps[k].rate : cur[k], was = prev && (isRate ? prev.steps[k].rate : prev[k]);
+  const get = (w, fl) => isRate ? FN.stepSeries(w, k, fl) : FN.series(w, (t) => t[k], fl);
+  const main = get(c0), old = cmp && !v.split ? get(cmp).slice(0, main.length) : null, fmt = isRate ? FN.pct : FN.n0;
+  const lines = v.split ? FN.PLATS.filter((p) => st.plats.has(p)).map((p) => ({ name: FN.PNAME[p], vals: get(c0, (x) => x.p === p), color: COL[p], w: 2, thin: 1 })).filter((s) => s.vals.some((x) => x != null)) : [{ name: FN.win(c0), vals: main, color: hot ? "var(--behind)" : "var(--module)" }, ...(old ? [{ name: FN.win(cmp), vals: old, color: "var(--ink-3)", dash: 1, w: 1.8 }] : [])];
+  const axis = isRate ? null : (x) => x >= 1e6 ? (x / 1e6).toFixed(1) + "M" : x >= 1000 ? (x / 1000).toFixed(x < 10000 ? 1 : 0) + "K" : String(Math.round(x));
+  return `<section class="card ${hot ? "fell" : ""}"><div class="ph"><span class="t">${isRate ? FN.RATE[k] : FN.STAGE[k]} ${isRate ? FN.partial(cur.steps[k]) : ""}</span><span class="v" data-v="${k}">${fmt(now)}</span><span class="s">${isRate ? FN.name(k) : `${FN.cost(cur["c_" + k])} for ${k === "imp" ? "1,000" : "each"}`}</span><span class="w" data-w="${k}">${was != null ? `was ${fmt(was)} ${FN.dtext(FN.chg(now, isRate ? was : was * cur.n / prev.n), { fell: hot })}` : ""}</span></div>
+    ${FN.chart({ h: isRate ? 210 : 180, volH: 32, from: c0.from, label: `${isRate ? FN.RATE[k] : FN.STAGE[k]} by day`, sync: "six", axis, series: lines, shade: c0.same ? null : [st.from - c0.from, st.to - c0.from], marks: v.pins.map((i, n) => ({ i: i - c0.from, t: n + 1, c: n ? "var(--ink-2)" : "var(--ink)" })),
+      vol: isRate ? { vals: FN.series(c0, (t) => t.steps[k]?.ins ?? null), cmp: cmp && !v.split ? FN.series(cmp, (t) => t.steps[k]?.ins ?? null).slice(0, main.length) : null } : null, x: (i) => FN.day(c0.from + i),
+      tip: (i) => `<b>${FN.wday(c0.from + i)} ${FN.day(c0.from + i)}</b>${lines.map((s) => `<span><i style="background:${s.color}"></i>${s.name === FN.win(c0) ? "this day" : s.dash ? FN.day(cmp.from + i) : s.name}<em>${fmt(s.vals[i])}</em></span>`).join("")}`,
+      pick: (i) => { const d = c0.from + i, at = v.pins.indexOf(d); at >= 0 ? v.pins.splice(at, 1) : v.pins.length < 2 ? v.pins.push(d) : v.pins.splice(0, 2, v.pins[1], d); FN.paint(); } })}</section>`;
+}
+function pins() {
+  if (!v.pins.length) return `<p class="quiet">${I("target", 14)}Click a day on any chart to pin it, then another to compare the two.</p>`;
+  const [x, y] = v.pins.map((i) => FN.agg(FN.rows({ from: i, to: i }))), f = y && FN.fell(x, y);
+  const t = (i) => `${FN.wday(i)} ${FN.day(i)}`, row = (l, a, b, c, o, hot) => `<tr class="${hot ? "hl" : ""}"><td>${l}</td><td>${a}</td>${y ? `<td>${b}</td><td>${FN.dtext(c, o)}</td>` : ""}</tr>`;
+  return `<section class="card"><div class="card-head"><h3>${t(v.pins[0])}${v.pins[1] != null ? ` against ${t(v.pins[1])}` : ""}</h3><div class="tools">${v.pins[1] == null ? `<button class="btn sm" data-act="pinlw">Add the same day a week before</button>` : ""}<button class="btn sm quiet" data-act="unpin">Clear the pins</button></div></div>${!x ? `<p class="q">Nothing was uploaded that day.</p>` : `<div class="pins"><table><thead><tr><th>Step</th><th>${t(v.pins[0])}</th>${y ? `<th>${t(v.pins[1])}</th><th>Change</th>` : ""}</tr></thead><tbody>${row("Spend", `<b>${FN.usd(x.spend, 0)}</b>`, y && `<b>${FN.usd(y.spend, 0)}</b>`, y && FN.chg(x.spend, y.spend), { flat: 1 })}${row("Impressions", `<b>${FN.n0(x.imp)}</b>`, y && `<b>${FN.n0(y.imp)}</b>`, y && FN.chg(x.imp, y.imp))}${FN.pairs().map(([a, b]) => { const k = `${a}>${b}`, c = (q) => `<b>${FN.pct(q.steps[k].rate)}</b><small>${FN.n0(q[b])}</small>`; return row(FN.name(k), c(x), y && c(y), y && FN.chg(x.steps[k].rate, y.steps[k].rate), { fell: f?.k === k }, f?.k === k); }).join("")}</tbody></table></div>`}</section>`;
+}
+const seg = (act, val, opts) => `<span class="seg sm">${opts.map(([k, l]) => `<button class="${val === k ? "on" : ""}" aria-pressed="${val === k}" data-act="${act}:${k}">${l}</button>`).join("")}</span>`;
+function controls(prev) {
+  const c0 = FN.ctx(); return `<div class="ctl2">${seg("what", v.what, [["rate", "Rates"], ["count", "Counts"]])}${seg("split", v.split ? "1" : "0", [["0", "All together"], ["1", "By platform"]])}<div class="lgd">${v.split ? FN.PLATS.filter((p) => st.plats.has(p)).map((p) => `<span>${C.pg(p, "sm")}<i class="ln" style="border-color:${COL[p]}"></i></span>`).join("") : `<span><i class="ln"></i>${FN.win(c0)}</span>${prev && c0.same ? `<span><i class="ln dash"></i>${FN.win(FN.cmpWin())}</span>` : ""}`}${v.what === "rate" ? `<span><i class="bx"></i>people who arrived</span>` : ""}</div></div>`;
+}
+let cur, prev, keys;
+FN.onHover = (i) => { // every chart's figure follows the day under the pointer
+  const c0 = FN.ctx(), t = i == null ? cur : FN.agg(FN.rows({ from: c0.from + i, to: c0.from + i })), r = v.what === "rate";
+  keys.forEach((k) => { const el = document.querySelector(`[data-v="${k}"]`); if (el) el.textContent = !t ? "—" : r ? FN.pct(t.steps[k]?.rate) : FN.n0(t[k]); });
+};
+FN.mount(() => {
+  cur = FN.agg(FN.rows(st)); prev = FN.agg(FN.rows(FN.cmpWin())); const top = FN.head() + FN.bar() + FN.notes();
+  if (!cur) return top + FN.empty();
+  const ps = FN.pairs().map((p) => p.join(">")); keys = v.what === "rate" ? (ps.includes("lp>conv") ? ps : [...ps, "lp>conv"]) : FN.stages();
+  return top + flow(cur, prev) + controls(prev) + `<div class="six ${keys.length < 6 ? "n4" : ""}">${keys.map((k) => panel(k, cur, prev)).join("")}</div>` + (v.pins.length ? `<div class="two-up pinrow">` : "") + pins() + FN.breakdown(st, prev ? FN.cmpWin() : null, { spark: true }) + (v.pins.length ? "</div>" : "");
+}, { what: (k) => { v.what = k; }, split: (k) => { v.split = k === "1"; }, unpin: () => { v.pins = []; }, pinlw: () => { v.pins.push(v.pins[0] - 7); if (v.pins[1] < FN.ctx().from) st.from = v.pins[1]; } });
+if (new URLSearchParams(location.search).get("state") !== "empty") { v.pins = st.state === "none" ? [] : [FN.LAST, FN.LAST - 7]; FN.paint(); }
+</script>
+</body>
+</html>

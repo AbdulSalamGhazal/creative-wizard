@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funnel — A · Step by step</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css"><link rel="stylesheet" href="funnel.css">
+<script src="../approach-c/c.js"></script>
+</head>
+<body data-page="08-funnel">
+<main class="page" id="app"></main>
+<script src="funnel.js"></script>
+<script>
+/* A · Step by step. Every step is drawn against the step BEFORE it: the whole
+   bar is the people who arrived, the solid part is who went on. Scale has its
+   own row. Choosing a step opens its chart. */
+const { st, I } = FN;
+// When the two ranges hold a different number of days with results, counts are read per day.
+const perDay = (a, b) => b && a.n !== b.n;
+function scale(cur, prev) {
+  const pd = perDay(cur, prev), div = (t) => pd ? t.n : 1, unit = pd ? ` <small class="q">a day</small>` : "";
+  const cell = (label, v, c, sub, flat) => `<div><span class="l">${label}</span><div class="v"><b>${v}</b>${unit}${FN.delta(c, { flat })}</div><small class="q">${sub}</small></div>`;
+  return `<section class="card"><div class="scale">${cell("Spend", FN.usd(cur.spend / div(cur), 0), prev && FN.chg(cur.spend / div(cur), prev.spend / div(prev)), `${cur.roas.toFixed(2)}× ROAS`, true)}
+    ${FN.stages().map((k) => cell(FN.STAGE[k], FN.n0(cur[k] / div(cur)), prev && FN.chg(cur[k] / div(cur), prev[k] / div(prev)), `${FN.cost(cur["c_" + k])} ${k === "imp" ? "CPM" : "each"}`)).join("")}</div></section>`;
+}
+function say(f, cur, prev) {
+  if (!prev) return `<p class="sayline">${FN.n0(cur.imp)} impressions became ${FN.n0(cur.conv)} conversions</p><p>${FN.pct(cur.steps["lp>conv"].rate)} of LP views bought</p>`;
+  if (!f) return `<p class="sayline">No step fell against ${FN.win(FN.cmpWin())}</p><p>Every step is within 3% of it, or better</p>`;
+  const s = cur.steps[f.k], q = prev.steps[f.k], who = FN.culprit(f.k, st, FN.cmpWin()), more = cur.conv * (q.rate / s.rate - 1);
+  return `<p class="sayline"><em>${FN.name(f.k)}</em> fell the most: ${FN.pct(q.rate)} to ${FN.pct(s.rate)}</p><p>${who && st.plats.size > 1 ? `Mostly ${FN.PNAME[who.p]}, ${FN.pct(who.was)} to ${FN.pct(who.now)}. ` : ""}At the old rate: about ${FN.n0(more)} more conversions.</p>`;
+}
+function ladder(cur, prev) {
+  const f = FN.fell(cur, prev);
+  const row = ([a, b]) => { const k = `${a}>${b}`, s = cur.steps[k], q = prev?.steps[k], hot = f?.k === k, wide = s.rate > .6;
+    return `<button class="lrow2 ${hot ? "fell" : ""} ${st.step === k ? "on" : ""}" aria-pressed="${st.step === k}" data-act="step:${k}">
+      <span class="nmx"><b>${FN.name(k)} ${FN.partial(s).replace(/button/g, "span")}</b><small>${FN.RATE[k]}</small></span>
+      <span class="pass" role="img" aria-label="${FN.n0(s.out)} of ${FN.n0(s.ins)} went on"><i style="width:${(s.rate || 0) * 100}%"></i>${q?.rate != null ? `<u style="left:${Math.min(99.6, q.rate * 100)}%"></u>` : ""}<em class="${wide ? "in" : ""}">${FN.n0(s.out)} of ${FN.n0(s.ins)}</em></span>
+      <span class="big">${FN.pct(s.rate)}</span><span class="was">${q ? `${FN.delta(FN.chg(s.rate, q.rate), { fell: hot })}<small>was ${FN.pct(q.rate)}</small>` : ""}</span>
+      <span class="was lost"><b class="tn">−${FN.n0(s.lost)}</b><small>left here</small></span></button>`; };
+  return `<section class="card">${say(f, cur, prev)}<div class="lhd"><span>Step</span><span>Who went on, out of who arrived</span><span>Went on</span><span>${prev ? "Change" : ""}</span><span>Lost</span></div><div class="lad">${FN.pairs().map(row).join("")}</div>
+    <div class="lgd" style="margin-top:14px"><span><i class="bx" style="background:var(--module);width:16px"></i>went on</span><span><i class="bx" style="width:16px;background:repeating-linear-gradient(135deg,var(--line-2) 0 3px,var(--card) 3px 6px)"></i>left</span>${prev ? `<span><i style="height:14px;border-left:2px dashed var(--ink)"></i>${FN.win(FN.cmpWin())}</span>` : ""}</div></section>`;
+}
+const chartCard = () => `<section class="card"><div class="card-head"><h3>${FN.RATE[st.step]} by day</h3><div class="tools"><span class="seg sm" role="group" aria-label="Step">${[...FN.pairs().map((p) => p.join(">")), ...(FN.stages().includes("atc") ? ["lp>conv"] : [])].map((k) => `<button class="${st.step === k ? "on" : ""}" aria-pressed="${st.step === k}" data-act="step:${k}">${FN.RATE[k]}</button>`).join("")}</span></div></div>${FN.stepChart(st.step, { h: 330, volH: 60 })}<div style="height:10px"></div>${FN.legend(st.step)}</section>`;
+FN.mount(() => {
+  const cur = FN.agg(FN.rows(st)), prev = FN.agg(FN.rows(FN.cmpWin())), top = FN.head() + FN.bar() + FN.notes();
+  if (!cur) return top + FN.empty();
+  return top + scale(cur, prev) + `<div class="two-up">${ladder(cur, prev)}${chartCard()}</div><div class="two-up late"><section class="card flush"><div class="card-head"><h3>Day by day</h3><div class="tools q"><span class="key"><i style="background:color-mix(in srgb,var(--bad) 22%,var(--card))"></i>10% under these days’ rate</span><span class="key"><i style="background:color-mix(in srgb,var(--good) 24%,var(--card))"></i>10% over</span></div></div>${FN.daysTable({ week: true })}</section>${FN.breakdown(st, prev ? FN.cmpWin() : null)}</div>`;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funnel — B · Days first</title>
+<script src="../shared/theme.js"></script><script src="../shared/data.js"></script><script src="../shared/screens.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css"><link rel="stylesheet" href="funnel.css">
+<script src="../approach-c/c.js"></script>
+</head>
+<body data-page="08-funnel">
+<main class="page" id="app"></main>
+<script src="funnel.js"></script>
+<script>
+/* B · Days first. The page is a ledger of days. Any two days, or any two
+   ranges, are A and B, and stand head to head. The page's date range only says
+   which days the ledger lists; A and B are chosen on their own. */
+const { st, I, LAST } = FN;
+const ab = { a: { from: LAST, to: LAST }, b: { from: LAST - 7, to: LAST - 7 } };
+if (st.state !== "day") { st.from = LAST - 13; } // the ledger opens on two weeks
+if (st.state === "none") ab.b = null;
+st.cmp = "none"; st.open = new Set();
+const QUICK = [["lw", "Last day, a week before", () => [[0, 0], [7, 7]]], ["y", "Last day, the day before", () => [[0, 0], [1, 1]]], ["w", "Last 7 days, the 7 before", () => [[6, 0], [13, 7]]], ["m", "Last 30 days, the 30 before", () => [[29, 0], [59, 30]]]];
+const winOf = ([f, t]) => ({ from: LAST - f, to: LAST - t }), same = (x, y) => x && y && x.from === y.from && x.to === y.to;
+function picks() {
+  const side = (k) => { const w = ab[k]; return `<div class="side"><span class="ab ${k}">${k.toUpperCase()}</span>${w ? `<strong class="hide-phone">${FN.win(w)}</strong>${FN.dates(k, w.from, w.to)}${k === "b" ? `<button class="iconbtn flat sm" aria-label="Remove B" title="Remove B" data-act="clear">${I("x", 14)}</button>` : ""}` : `<span class="q">Choose a day below, or</span><button class="btn sm" data-act="quick:lw">a week before</button>`}</div>`; };
+  return `<div class="pickbar"><div class="row g8 wrap chips">${QUICK.map(([k, l, f]) => `<button class="pill ${same(winOf(f()[0]), ab.a) && same(winOf(f()[1]), ab.b) ? "on" : ""}" data-act="quick:${k}">${l}</button>`).join("")}</div><div class="sides">${side("a")}<button class="iconbtn flat sm vs" aria-label="Swap A and B" title="Swap" data-act="swap">${I("swap", 16)}</button>${side("b")}</div></div>`;
+}
+function fly() {
+  const A = FN.agg(FN.rows(ab.a)), B = ab.b && FN.agg(FN.rows(ab.b)), f = FN.fell(A, B), pd = A && B && A.n !== B.n;
+  if (!A || (ab.b && !B)) return `<p class="noline" style="padding:40px 0">Nothing was uploaded for ${FN.win(!A ? ab.a : ab.b)}</p>`;
+  const va = (k) => A[k] == null ? null : pd ? A[k] / A.n : A[k], vb = (k) => !B || B[k] == null ? null : pd ? B[k] / B.n : B[k];
+  const line = (k, label, fmt, o) => { const x = va(k), y = vb(k), m = Math.max(x || 0, y || 0) || 1; return `<div class="frow"><div class="fb l"><b>${fmt(x)}</b><i style="width:${(x || 0) / m * 72}%"></i></div><div class="mid">${label}</div><div class="fb r">${B ? `<i style="width:${(y || 0) / m * 72}%"></i><b>${fmt(y)}</b>` : ""}</div><div class="ch2">${B ? FN.delta(FN.chg(x, y), o) : ""}</div></div>`; };
+  const rate = (a, b) => { const k = `${a}>${b}`, x = A.steps[k], y = B?.steps[k], hot = f?.k === k; return `<button class="frow frate ${hot ? "fell" : ""} ${st.step === k ? "on" : ""}" aria-pressed="${st.step === k}" data-act="step:${k}"><span class="rr l">${FN.pct(x.rate)}</span><span class="mid">↓ ${FN.RATE[k]} ${FN.partial(x).replace(/button/g, "span")}</span><span class="rr r">${y ? FN.pct(y.rate) : ""}</span><span class="ch2">${y ? FN.delta(FN.chg(x.rate, y.rate), { fell: hot }) : ""}</span></button>`; };
+  const sg = FN.stages();
+  return `<div class="fly">${line("spend", "Spend", (v) => FN.usd(v, 0), { flat: 1 })}<div class="divider" style="margin:8px 0"></div>${sg.map((k, i) => line(k, FN.STAGE[k], FN.n0) + (sg[i + 1] ? rate(k, sg[i + 1]) : "")).join("")}</div>
+    <div class="lgd" style="margin-top:14px">${pd ? `<span>Counts are per day: A holds ${A.n} ${A.n === 1 ? "day" : "days"} of results, B holds ${B.n}</span>` : ""}<span>Each pair of bars has its own scale</span><span>${FN.pct(A.steps["lp>conv"].rate)} of LP views bought in A${B ? `, ${FN.pct(B.steps["lp>conv"].rate)} in B` : ""}</span></div>`;
+}
+const inW = (i, w) => w && i >= w.from && i <= w.to;
+const setDay = (k, i, shift) => { const w = ab[k]; ab[k] = shift && w ? { from: Math.min(w.from, i), to: Math.max(w.to, i) } : { from: i, to: i }; };
+const ledger = () => `<section class="card flush"><div class="card-head"><h3>${FN.RATE[st.step]} by day</h3><div class="tools q"><span class="key"><i style="background:color-mix(in srgb,var(--bad) 22%,var(--card))"></i>10% under these days’ rate</span><span class="key"><i style="background:color-mix(in srgb,var(--good) 24%,var(--card))"></i>10% over</span></div></div>
+  <div style="padding:0 20px 6px">${FN.stepChart(st.step, { h: 210, volH: 40, marks: (c) => [...(ab.b ? [{ i: ab.b.to - c.from, t: "B", c: "var(--ink-2)" }] : []), { i: ab.a.to - c.from, t: "A", c: "var(--module)" }], pick: (i) => { ab.b = ab.a; ab.a = { from: i, to: i }; FN.paint(); } })}</div>
+  ${FN.daysTable({ bars: true, stepHead: true, rowCls: (i) => inW(i, ab.a) ? "ra" : inW(i, ab.b) ? "rb" : "", lead: (i) => `<span class="abx"><button class="${inW(i, ab.a) ? "a" : ""}" aria-label="Make ${FN.day(i)} A" title="Make this day A. Hold Shift to stretch A to here" data-act="pa:${i}">A</button><button class="${inW(i, ab.b) ? "b" : ""}" aria-label="Make ${FN.day(i)} B" title="Make this day B. Hold Shift to stretch B to here" data-act="pb:${i}">B</button></span>` })}</section>`;
+FN.mount(() => {
+  const top = FN.head() + FN.bar({ noCmp: true }) + FN.notes();
+  if (!FN.rows(st).length) return top + FN.empty();
+  return top + `<div class="bgrid"><section class="card">${picks()}${fly()}</section>${ledger()}${FN.breakdown(ab.a, ab.b)}</div>`;
+}, {
+  quick: (k) => { const [x, y] = QUICK.find((q) => q[0] === k)[2](); ab.a = winOf(x); ab.b = winOf(y); if (ab.b.from < st.from) { st.from = ab.b.from; st.to = LAST; } },
+  swap: () => { if (ab.b) [ab.a, ab.b] = [ab.b, ab.a]; }, clear: () => { ab.b = null; }, pa: (i, e) => setDay("a", +i, e.shiftKey), pb: (i, e) => setDay("b", +i, e.shiftKey), day: (i) => setDay("a", +i),
+  date: (k, i) => { const w = ab[k[0]]; w[k[1] === "f" ? "from" : "to"] = i; if (w.from > w.to) k[1] === "f" ? (w.to = w.from) : (w.from = w.to); },
+});
+</script>
+</body>
+</html>
