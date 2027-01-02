@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deeper reports — A · Deeper blocks</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<link rel="stylesheet" href="../reports-flex/flex.css">
+<link rel="stylesheet" href="depth.css">
+</head>
+<body>
+<main class="fx" id="app"></main>
+<script src="depth.js"></script>
+<script>
+/* A · Deeper blocks. The report stays a document of blocks. The table and the
+   chart each grow the settings they lack: the table chooses its ROWS (day,
+   week, platform, campaign...), its COLUMNS from the whole catalogue, and what
+   stands BESIDE each column; the chart chooses its look, its split and how the
+   comparison is drawn. */
+const { dot, head, bar, dayTable, chart, looks, opt } = DX;
+const cmp = { spend: "bc", orders: "bc", net: "c", cml: "c" };
+const table = (sel) => `<section class="blk ${sel ? "sel" : ""}"><h3>Day by day <span class="chip outline">Table</span></h3>${dayTable(["spend", "orders", "net", "cml"], cmp, { heat: "spend" })}</section>`;
+const graph = (sel, type, o) => `<section class="blk ${sel ? "sel" : ""}"><h3>${type === "stacked" ? "Spend by platform, against the plan" : "Spend against the week before"} <span class="chip outline">Chart</span></h3>${chart(type, o)}</section>`;
+const report = (sel) => `<article class="rp">${head()}${table(sel === "table")}${graph(sel === "chart", sel === "chart" ? "stacked" : "bars", { planLine: true })}</article>`;
+
+const col = (s, name, on) => `<div><div class="nm">${dot(s)}${name}<em>⋮⋮</em></div><div class="minis">${[["Period before", "b"], ["Change %", "c"], ["Change", "d"], ["Plan", "p"], ["Against plan", "v"]].map(([t, k]) => `<span class="mini ${on.includes(k) ? "on" : ""}">${t}</span>`).join("")}</div></div>`;
+const tablePanel = () => `<aside class="panel"><h4>Table</h4>
+  <div><label>One row per</label><div class="select">Day</div>
+    <p class="note" style="margin-top:6px">Day · Week · Month · Platform · Campaign · Ad set · Creative · Product · Landing page</p></div>
+  <div><label>Columns, in this order</label><div class="colset">
+    ${col("ads", "Spend", "bc")}${col("store", "Orders", "bc")}${col("pricing", "Net revenue", "c")}${col("pricing", "CML %", "c")}</div>
+    <button class="btn sm" style="margin-top:8px">+ Add a column</button></div>
+  <div><label>Also</label><div class="grp">${opt("Total row", true)}${opt("Shade a column by size", true, "Spend")}${opt("Average row", false)}</div></div>
+  <div><label>Sort</label><div class="select">Day, oldest first</div></div>
+  <div><label>Counts</label><div class="tagrow" style="margin:0"><span class="pill">Platforms · All</span><span class="pill">All products</span></div></div></aside>`;
+const chartPanel = () => `<aside class="panel"><h4>Chart</h4>
+  <div><label>Look</label>${looks("stacked", [["line", "Line"], ["area", "Area"], ["bars", "Bars"], ["stacked", "Stacked"], ["combo", "Bars + line"]])}</div>
+  <div><label>Numbers</label><div class="picked"><div>${dot("ads")}Spend<em>⋮⋮</em></div></div><button class="btn sm" style="margin-top:8px">+ Add a number</button></div>
+  <div><label>Split by</label><div class="seg sm"><button>None</button><button class="on">Platform</button><button>Product</button><button>Campaign</button></div></div>
+  <div><label>One point per</label><div class="seg sm"><button class="on">Day</button><button>Week</button><button>Month</button></div></div>
+  <div><label>Compare with</label><div class="grp">${opt("The period before", false, "dashed line or faded bars")}${opt("The plan", true, "dotted line")}${opt("Running total", false)}</div></div></aside>`;
+const reportBar = `<div class="tagrow" style="margin:0 0 14px"><span class="pill on">Last 7 days</span><span class="pill on">Compared with · the 7 days before</span><span class="pill">Same days last year</span><span class="pill">The month before</span><span class="pill">Other dates…</span><span class="pill">Nothing</span></div>`;
+DX.mount({
+  read: () => `<div class="fx-cols one">${report()}</div>`,
+  build: () => bar("Weekly money view") + reportBar + `<div class="fx-cols">${report("table")}${tablePanel()}</div>`,
+  chart: () => bar("Weekly money view") + reportBar + `<div class="fx-cols">${report("chart")}${chartPanel()}</div>`,
+});
+</script>
+</body>
+</html>

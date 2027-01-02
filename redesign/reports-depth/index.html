@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deeper reports — three approaches</title>
+<meta name="claude:search" content="Three mockup approaches for deeper Reports: a table with one row per day, comparison columns, columns mixing numbers from several pages, more chart types and more comparison options. Deeper blocks, one view with many looks, and a spreadsheet with formulas, compared at desktop and phone width with what is possible today, a recommendation and the open decisions.">
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<style>
+  :root { --m-reports: #0C8599; } [data-theme="dark"] { --m-reports: #3CC6D6; }
+  body { --module: var(--m-reports); } body::before { display: none; }
+  .wrap { max-width: 1760px; margin: 0 auto; padding: 24px 24px 60px; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 22px; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .ap, .qs { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--sh-1); padding: 18px; min-width: 0; }
+  .ap { display: flex; flex-direction: column; gap: 12px; }
+  .ap h2, .qs h2 { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ap p { color: var(--ink-2); min-height: 88px; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); }
+  .shot.desk { height: 560px; } .shot.desk iframe { width: 1240px; border: 0; transform-origin: 0 0; }
+  .phones { display: flex; justify-content: center; } .shot.phone { width: 375px; height: 640px; max-width: 100%; } .shot.phone iframe { width: 375px; height: 640px; border: 0; }
+  .cap { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .qs { padding: 18px 22px; margin-top: 20px; } .qs h2 { margin-bottom: 10px; }
+  .qs ol, .qs ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; max-width: 1040px; } .qs li span { color: var(--ink-2); }
+  .cmp { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; } .cmp th, .cmp td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .cmp thead th { border-top: 0; font-size: 14px; } .cmp th:first-child { color: var(--ink-2); font-weight: 700; width: 150px; }
+  .scroll { overflow-x: auto; } .no { color: var(--bad); font-weight: 800; } .part { color: var(--warn); font-weight: 800; }
+  @media (max-width: 1100px) { .three { grid-template-columns: minmax(0, 1fr); } .ap p { min-height: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Reports: three ways to go deeper</h1>
+  <p class="muted" style="margin-top:6px;max-width:980px">You asked for a table broken down by day, comparison columns, columns that mix different things, and more kinds of chart and comparison. First, what the module can and cannot do today, checked in the code. Then three ways to fix it. Mockups only, invented brand and numbers. The coloured dot on a number says which page it comes from.</p>
+
+  <section class="qs" style="margin-top:18px"><h2>What Reports can do today</h2><div class="scroll"><table class="cmp">
+    <thead><tr><th>You asked for</th><th>Today</th><th>Why</th></tr></thead><tbody>
+    <tr><th>A table with a row per day</th><td><span class="no">No</span></td><td>A table&rsquo;s rows can only be creatives, ad sets, campaigns, products or products sold. Days exist only as points on a chart.</td></tr>
+    <tr><th>A comparison column</th><td><span class="part">Only in one block</span></td><td>The Statement block has &ldquo;period before&rdquo; and &ldquo;change&rdquo; columns. The ranked table has none. Tiles show one change each.</td></tr>
+    <tr><th>Columns for several different things</th><td><span class="no">No</span></td><td>A table&rsquo;s columns are fixed by its rows: spend, purchases, revenue, ROAS and cost per purchase for ads; orders, net revenue and CML for products sold. You choose only which one it is sorted by. Numbers from different pages can share a block only as tiles or as Statement lines, never as table columns.</td></tr>
+    <tr><th>Kinds of chart</th><td><span class="no">One</span></td><td>A line with a soft fill, by day, with at most two numbers. No bars, no stacking, no split by platform, no weeks or months, no running total.</td></tr>
+    <tr><th>Kinds of comparison</th><td><span class="no">One</span></td><td>The period just before, or nothing, chosen once for the whole report. No same days last year, no month before, no dates of your choosing. A plan appears only for Pricing numbers. On a chart the period before is drawn only for a single ad number.</td></tr>
+    </tbody></table></div></section>
+
+  <div class="ctl">
+    <span class="seg" id="sc"><button data-v="build">Building a table</button><button data-v="chart">Building a chart</button><button data-v="read">As it is read</button></span>
+    <span class="seg" id="th"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+  </div>
+  <div class="three">
+    <section class="ap"><h2><span class="chip mod">A</span> Deeper blocks <span class="chip green">recommended</span></h2>
+      <p>The report stays a list of blocks, and the two blocks you found thin grow up. A table chooses what its rows are (day, week, month, platform, campaign, ad set, creative, product, landing page), takes any numbers as columns, and each column chooses what stands beside it: the period before, the change, the plan. A chart chooses its look, its split and how the comparison is drawn.</p>
+      <a class="btn sm" data-open="a">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="a" title="A desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="a" title="A phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">B</span> One view, many looks</h2>
+      <p>Tables and charts stop being separate things. You build a view on its own screen by placing pieces on shelves: what runs down, what runs across, which numbers, compared with what. Then you choose how to show it, and the same view is a table, a line, bars, stacked bars or a heat strip. It is the only one that crosses two breakdowns, such as days down and platforms across.</p>
+      <a class="btn sm" data-open="b">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="b" title="B desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="b" title="B phone"></iframe></div></div></section>
+    <section class="ap"><h2><span class="chip mod">C</span> The sheet</h2>
+      <p>A report gets a spreadsheet. A column is a number from any page, the same number for another period, or your own formula over other columns, such as spend divided by orders. Colour rules mark the cells you care about, and charts are drawn from the columns you select. The most freedom, and the only one where the report works out numbers no page prints.</p>
+      <a class="btn sm" data-open="c">Open full page</a>
+      <div class="cap">Desktop</div><div class="shot desk"><iframe data-p="c" title="C desktop"></iframe></div>
+      <div class="cap">Phone · 375</div><div class="phones"><div class="shot phone"><iframe data-p="c" title="C phone"></iframe></div></div></section>
+  </div>
+
+  <section class="qs"><h2>Side by side</h2><div class="scroll"><table class="cmp">
+    <thead><tr><th></th><th>A · Deeper blocks</th><th>B · One view, many looks</th><th>C · The sheet</th></tr></thead><tbody>
+    <tr><th>A row per day</th><td>Yes: &ldquo;one row per&rdquo; is a setting of the table</td><td>Yes: Day on the Rows shelf</td><td>Yes: the sheet&rsquo;s rows</td></tr>
+    <tr><th>Comparison columns</th><td>Per column: period before, change %, change, plan, against plan</td><td>Once for the view: every number gets the same comparison</td><td>Any column can be another period; the change is a formula you write or a ready one</td></tr>
+    <tr><th>Mixed columns</th><td>Any numbers from the catalogue, in your order</td><td>Any numbers, unless the view is split across (then one number reads best)</td><td>Any numbers, plus your own formulas</td></tr>
+    <tr><th>Charts</th><td>Line, area, bars, stacked, bars + line; split by platform, product or campaign; by day, week or month; running total</td><td>The same looks and more (heat strip, share of the day), switched with one click on the same data</td><td>The same looks, drawn from selected columns</td></tr>
+    <tr><th>Comparisons</th><td colspan="3">All three: the period before, the same days last year, the month before, dates of your choosing, the plan, or nothing</td></tr>
+    <tr><th>Days down, platforms across</th><td>Not drawn. Could be added later as &ldquo;split across&rdquo;</td><td><b>Yes</b>, this is what it is for</td><td>Only by adding a column per platform by hand</td></tr>
+    <tr><th>Numbers no page prints</th><td>None: a report and its page can never disagree</td><td>None</td><td><b>Yes</b>: formulas. Freedom, and the first numbers in the app that nothing else checks</td></tr>
+    <tr><th>To learn</th><td>Little: the editor you know, with more settings</td><td>A new screen and the idea of shelves</td><td>A spreadsheet, and its habits</td></tr>
+    <tr><th>Reports already saved</th><td>Keep working unchanged</td><td>Tables and charts are converted into views</td><td>Keep working; the sheet is added beside them</td></tr>
+    <tr><th>Phone and PDF</th><td>Wide tables scroll sideways; PDF repeats the header on each page</td><td>Same for reading; building on a phone is cramped</td><td>Reading is fine; editing a sheet on a phone is poor</td></tr>
+    <tr><th>Cost to build</th><td><b>Medium.</b> Two blocks and the comparison choices</td><td><b>Large.</b> A new builder, every look for every view, converting old blocks</td><td><b>Largest.</b> A grid editor, a formula language, colour rules, and rules for totals</td></tr>
+    </tbody></table></div></section>
+
+  <section class="qs"><h2>Recommendation: A</h2><ul>
+    <li><b>It answers every point you named, in the editor you already know.</b> <span>Day rows, comparison beside any column, mixed columns, five chart looks with splits, and five kinds of comparison.</span></li>
+    <li><b>Nothing you built breaks.</b> <span>Saved reports, versions and public links keep working as they are.</span></li>
+    <li><b>It leaves both other doors open.</b> <span>B&rsquo;s days-down, platforms-across table can be added to A later as one more setting. C&rsquo;s formulas can be added later as a single &ldquo;calculated column&rdquo;, if you decide a report may work out its own numbers.</span></li>
+    <li><b>B is the better tool if you mostly explore.</b> <span>Pick it if you expect to keep re-cutting the same data many ways. It costs a new screen and about twice the build.</span></li>
+    <li><b>C is where the risk is.</b> <span>A formula is a number nobody else in the app checks, and today&rsquo;s rule is that a report prints only what its pages print.</span></li>
+  </ul></section>
+
+  <section class="qs"><h2>Only you can settle these</h2><ol>
+    <li><b>What a table&rsquo;s rows can be.</b> <span>Drawn: day, week, month, platform, campaign, ad set, creative, product, landing page. Add or strike any.</span></li>
+    <li><b>Which comparisons.</b> <span>Drawn: the period before, the same days last year, the month before, dates of your choosing, the plan, nothing. Recommended: all of them, still one choice per report, with each column choosing whether to show it.</span></li>
+    <li><b>How a comparison is shown.</b> <span>Drawn: the other period&rsquo;s value, the change in %, the change as an amount, the plan, against plan. Recommended: all five, per column.</span></li>
+    <li><b>Numbers that have no daily value.</b> <span>Every ad number, store orders, sales and average order, and Pricing&rsquo;s net revenue, CML and CML % exist by day. Delivery rate, reserve used and the planned Pricing numbers do not. Recommended: in a day table those columns are greyed in the picker and say why; planned spend by day is added from Budget · Daily.</span></li>
+    <li><b>Numbers that cannot follow a breakdown.</b> <span>Net revenue and CML have no platform, by the rule that revenue is never attributed to a platform; store products and Library products are not linked. Recommended: such a column is greyed for that breakdown and says why, never filled with a guess.</span></li>
+    <li><b>Your own formulas.</b> <span>Only C has them. Say if you want a calculated column in A or B as well. It would be the first number in the app that no page prints.</span></li>
+    <li><b>Long periods.</b> <span>A 90-day table is 90 rows. Recommended: it stays whole on screen and in the PDF with the header repeated, and week or month rows are one click away.</span></li>
+    <li><b>Download.</b> <span>Drawn in B and C: a table downloads as an Excel file. Recommended for whichever you pick.</span></li>
+    <li><b>Chart looks.</b> <span>Drawn: line, area, bars, stacked bars, bars + line; B adds a heat strip and share of the day. Name any other you want (pie and donut are left out on purpose: they read poorly).</span></li>
+    <li><b>Your Claude.</b> <span>Recommended: the report tools return the new tables row by row, with each column&rsquo;s page.</span></li>
+  </ol></section>
+</div>
+<script>
+const pick = { sc: "build", th: document.documentElement.dataset.theme === "dark" ? "dark" : "light" };
+const url = (p, frame) => `${p}.html?screen=${pick.sc}&theme=${pick.th}${frame ? "&frame=1" : ""}`;
+function fit() { document.querySelectorAll(".shot.desk").forEach((s) => { const k = s.clientWidth / 1240; const f = s.firstElementChild; f.style.transform = `scale(${k})`; f.style.height = (560 / k) + "px"; }); }
+function paint() {
+  document.documentElement.dataset.theme = pick.th;
+  for (const id of ["sc", "th"]) document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle("on", b.dataset.v === pick[id]));
+  document.querySelectorAll("iframe").forEach((f) => { f.src = url(f.dataset.p, true); });
+  document.querySelectorAll("[data-open]").forEach((a) => { a.href = url(a.dataset.open); });
+  fit();
+}
+for (const id of ["sc", "th"]) document.getElementById(id).addEventListener("click", (e) => { const v = e.target.closest("button")?.dataset.v; if (v) { pick[id] = v; paint(); } });
+addEventListener("resize", fit); paint();
+</script>
+</body>
+</html>

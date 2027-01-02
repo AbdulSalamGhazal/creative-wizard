@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deeper reports — B · One view, many looks</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<link rel="stylesheet" href="../reports-flex/flex.css">
+<link rel="stylesheet" href="depth.css">
+</head>
+<body>
+<main class="fx" id="app"></main>
+<script src="depth.js"></script>
+<script>
+/* B · One view, many looks. Tables and charts stop being different blocks.
+   You build a VIEW on its own screen: what the rows are, what runs across,
+   which numbers, compared with what. Then you pick how it is shown. The same
+   view is a table, a line, bars or a heat strip, and a report is a list of
+   saved views. */
+const { dot, head, bar, dayTable, chart, looks, opt, D, PLAT, DAYS, usd, sum } = DX;
+const tok = (html) => `<span class="tok">${html}<u>×</u></span>`;
+const shelves = (across) => `<div class="shelf">
+  <b>Rows</b><div>${tok("Day")}<span class="tok add">+ then by…</span></div>
+  <b>Across</b><div>${across ? tok("Platform") : ""}<span class="tok add">+ split across</span></div>
+  <b>Numbers</b><div>${tok(dot("ads") + "Spend")}${across ? "" : tok(dot("store") + "Orders") + tok(dot("pricing") + "Net revenue") + tok(dot("pricing") + "CML %")}<span class="tok add">+ number</span></div>
+  <b>Compare</b><div>${tok("The 7 days before")}${tok("as change %")}<span class="tok add">+ the plan</span><span class="tok add">+ same days last year</span></div>
+  <b>Only</b><div><span class="tok add">+ platform</span><span class="tok add">+ product</span><span class="tok add">+ campaign</span></div></div>`;
+const LOOKS = [["table", "Table"], ["line", "Line"], ["area", "Area"], ["bars", "Bars"], ["stacked", "Stacked"], ["combo", "Bars + line"], ["heat", "Heat strip"]];
+const lookBar = (on) => `<div class="looks row" style="margin-bottom:12px">${LOOKS.map(([k, t]) => `<button class="${k === on ? "on" : ""}">${DX.thumb(k)}<span>${t}</span></button>`).join("")}</div>`;
+/** Day down, platform across: the pivot. */
+const pivot = () => `<div class="scrollx"><table class="stmt day"><thead><tr><th rowspan="2">Day</th>${PLAT.map(([p]) => `<th colspan="2" class="grp-h">${p}</th>`).join("")}<th colspan="2" class="grp-h">All</th></tr>
+  <tr>${[...PLAT, 0].map(() => `<th>Spend</th><th class="q">change</th>`).join("")}</tr></thead><tbody>
+  ${DAYS.map((d, i) => `<tr><td>${d}</td>${PLAT.map(([, s], k) => { const c = ((D.spend[i] - D.spendB[i]) / D.spendB[i]) * 100 + (k - 1) * 6; return `<td>${usd(D.spend[i] * s)}</td><td class="q">${c >= 0 ? "+" : "−"}${Math.abs(c).toFixed(0)}%</td>`; }).join("")}<td><b>${usd(D.spend[i])}</b></td><td class="q">${(((D.spend[i] - D.spendB[i]) / D.spendB[i]) * 100).toFixed(0)}%</td></tr>`).join("")}
+  <tr class="total"><td>Total</td>${PLAT.map(([, s]) => `<td>${usd(sum(D.spend) * s)}</td><td class="q">+16%</td>`).join("")}<td>${usd(sum(D.spend))}</td><td class="q">+16%</td></tr></tbody></table></div>`;
+const side = () => `<aside class="panel"><h4>Pick from</h4><div class="input"><span class="ph">Search</span></div>
+  <div class="grp"><b>Break down by</b><div class="field-list">${["Day", "Week", "Month", "Platform", "Campaign", "Ad set", "Creative", "Product", "Landing page"].map((t, i) => `<div class="opt ${i === 0 || i === 3 ? "on" : ""}">${t}<small>⋮⋮</small></div>`).join("")}</div></div>
+  <div class="grp"><b>${dot("ads")}Ads</b><div class="field-list"><div class="opt on">Spend<small>⋮⋮</small></div><div class="opt">ROAS<small>⋮⋮</small></div><div class="opt">Purchases<small>⋮⋮</small></div><div class="opt">CTR<small>⋮⋮</small></div></div></div>
+  <div class="grp"><b>${dot("store")}Store</b><div class="field-list"><div class="opt">Orders<small>⋮⋮</small></div><div class="opt">Sales incl. VAT<small>⋮⋮</small></div></div></div>
+  <div class="grp"><b>${dot("pricing")}Pricing</b><div class="field-list"><div class="opt">Net revenue<small>⋮⋮</small></div><div class="opt">CML %<small>⋮⋮</small></div></div></div>
+  <p class="note">Drag onto a shelf, or tap to add. A number that cannot be split the way the view is split (net revenue across platforms) is greyed and says why.</p></aside>`;
+const topBar = (name) => `<div class="fx-head"><h1>${name}</h1><span class="chip outline">A view in &ldquo;Weekly money view&rdquo;</span><button class="btn sm">Duplicate</button><button class="btn sm">Download .xlsx</button><button class="btn sm primary">Done</button></div>`;
+const explorer = (look) => topBar("Spend by platform, day by day") + `<div class="fx-cols"><div>${shelves(true)}
+  <div class="rp" style="padding:16px 18px">${lookBar(look)}${look === "table" ? pivot() : chart("stacked", { planLine: false })}
+  ${look === "table" ? "" : `<div class="tagrow"><span class="pill on">Stacked</span><span class="pill">Side by side</span><span class="pill">As share of the day</span><span class="pill">Running total</span><span class="pill">Show values</span></div>`}</div></div>${side()}</div>`;
+const report = () => `<article class="rp">${head()}
+  <section class="blk"><h3>Day by day <span class="chip outline">View · table</span></h3>${dayTable(["spend", "orders", "net", "cml"], { spend: "c", orders: "c", net: "c", cml: "c" }, {})}</section>
+  <section class="blk"><h3>Spend by platform <span class="chip outline">View · stacked</span></h3>${chart("stacked")}</section>
+  <section class="blk"><h3>The same view, as a table <span class="chip outline">View · table</span></h3>${pivot()}</section></article>`;
+DX.mount({
+  read: () => `<div class="fx-cols one">${report()}</div>`,
+  build: () => explorer("table"),
+  chart: () => explorer("stacked"),
+});
+</script>
+</body>
+</html>

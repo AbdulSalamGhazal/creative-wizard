@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deeper reports — C · The sheet</title>
+<script src="../shared/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../approach-c/c.css">
+<link rel="stylesheet" href="../reports-flex/flex.css">
+<link rel="stylesheet" href="depth.css">
+</head>
+<body>
+<main class="fx" id="app"></main>
+<script src="depth.js"></script>
+<script>
+/* C · The sheet. A report gets a spreadsheet. Its rows are the days (or
+   weeks, platforms...). A column is a number from any page, the same number
+   for another period, or YOUR OWN formula over other columns. Colour rules
+   mark cells. Charts are drawn from the columns you select. */
+const { dot, head, bar, dayTable, chart, looks, opt, D, DAYS, usd, sar, int, pct, sum, COLS } = DX;
+const cpo = D.spend.map((v, i) => v / D.orders[i]);
+// Ad spend (USD, at 3.75 SAR) as a share of net revenue.
+const adShare = D.spend.map((v, i) => (v * 3.75 / D.net[i]) * 100);
+const sheet = (cur) => `<div class="grid-wrap">
+  <div class="fbar"><span class="fx-badge">fx</span><b>F</b><code>= Spend ÷ Orders</code><span class="chip outline">prints as $0.00</span></div>
+  <div class="scrollx"><table class="xl"><thead>
+    <tr><th class="letter"></th>${["A", "B", "C", "D", "E", "F", "G", "H"].map((l) => `<th class="letter ${l === "F" && cur ? "cur" : ""}">${l}</th>`).join("")}<th class="letter"></th></tr>
+    <tr><th></th><th>Day</th><th>${dot("ads")} Spend</th><th>${dot("ads")} Spend · week before</th><th>${dot("store")} Orders</th><th>${dot("pricing")} Net revenue</th><th class="${cur ? "cur" : ""}"><span class="fx-badge">fx</span> Spend per order</th><th><span class="fx-badge">fx</span> Ads % of net</th><th>${dot("pricing")} CML %</th><th class="newcol">+</th></tr></thead><tbody>
+    ${DAYS.map((d, i) => `<tr><td class="n">${i + 1}</td><td>${d}</td><td>${usd(D.spend[i])}</td><td>${usd(D.spendB[i])}</td><td>${int(D.orders[i])}</td><td>${sar(D.net[i])}</td><td class="${cur && i === 4 ? "cur" : ""} ${cpo[i] > 5.3 ? "warnc" : ""}">$${cpo[i].toFixed(2)}</td><td>${pct(adShare[i])}</td><td class="${D.cml[i] >= 24 ? "goodc" : D.cml[i] < 21.5 ? "warnc" : ""}">${pct(D.cml[i])}</td><td></td></tr>`).join("")}
+    <tr class="tot"><td class="n">Σ</td><td>Total</td><td>${usd(sum(D.spend))}</td><td>${usd(sum(D.spendB))}</td><td>${int(sum(D.orders))}</td><td>${sar(sum(D.net))}</td><td>$${(sum(D.spend) / sum(D.orders)).toFixed(2)}</td><td>${pct(sum(D.spend) * 3.75 / sum(D.net) * 100)}</td><td>22.7%</td><td></td></tr></tbody></table></div>
+  <div class="tabs2"><span class="on">By day</span><span>By platform</span><span>By product</span><span>+ sheet</span></div></div>`;
+const side = () => `<aside class="panel"><h4>Column F · Spend per order</h4>
+  <div><label>It is</label><div class="seg sm"><button>A number</button><button>Another period</button><button class="on">A formula</button></div></div>
+  <div><label>Formula</label><div class="input" style="font-family:ui-monospace,Menlo,monospace">= Spend ÷ Orders</div>
+    <p class="note" style="margin-top:6px">+ − × ÷ and brackets over this sheet&rsquo;s columns. The Total row divides the totals; it never averages the days.</p></div>
+  <div><label>Prints as</label><div class="seg sm"><button class="on">$0.00</button><button>0</button><button>0.0%</button><button>0 SAR</button></div></div>
+  <div><label>Colour rules</label><div style="display:grid;gap:6px"><div class="rule"><i style="background:color-mix(in srgb, var(--warn) 40%, transparent)"></i>above $5.30</div><button class="btn sm">+ Add a rule</button></div></div>
+  <div><label>Draw the selected columns</label>${looks("combo", [["line", "Line"], ["bars", "Bars"], ["stacked", "Stacked"], ["combo", "Bars + line"], ["area", "Area"], ["heat", "Heat"]])}</div>
+  <button class="btn sm">Download .xlsx</button></aside>`;
+const report = () => `<article class="rp">${head()}
+  <section class="blk"><h3>Day by day <span class="chip outline">Sheet · By day</span></h3>${dayTable(["spend", "orders", "net", "cpo", "cml"], { spend: "b" }, {})}</section>
+  <section class="blk"><h3>Spend against CML % <span class="chip outline">Chart · columns B and H</span></h3>${chart("combo")}</section></article>`;
+DX.mount({
+  read: () => `<div class="fx-cols one">${report()}</div>`,
+  build: () => bar("Weekly money view", `<span class="chip outline">Sheet</span>`) + `<div class="fx-cols"><div>${sheet(true)}</div>${side()}</div>`,
+  chart: () => bar("Weekly money view", `<span class="chip outline">Sheet</span>`) + `<div class="fx-cols"><div>${sheet(false)}<div class="rp" style="padding:16px 18px;margin-top:14px"><h3 style="font-size:15px;font-weight:800;margin-bottom:10px">Chart from columns B and H</h3>${chart("combo")}</div></div>${side()}</div>`,
+});
+</script>
+</body>
+</html>
